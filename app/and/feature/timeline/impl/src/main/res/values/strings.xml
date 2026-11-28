@@ -19,11 +19,11 @@
     <string name="timeline_not_offered">This server no longer offers this timeline.</string>
 
     <!-- A post with the posts it replies to and its replies. -->
-    <string name="thread_title">Conversation</string>
-    <string name="thread_placeholder">Select a post to read the conversation around it.</string>
+    <string name="thread_title">Post</string>
+    <string name="thread_placeholder">Select a post to read it with its replies.</string>
     <string name="thread_gone">This post was deleted, or you are not allowed to see it.</string>
     <string name="thread_back">Go back</string>
-    <string name="thread_unexpected">Something went wrong while loading this conversation.</string>
+    <string name="thread_unexpected">Something went wrong while loading this post.</string>
 
     <!-- The media of a post, full screen. -->
     <string name="media_close">Close</string>

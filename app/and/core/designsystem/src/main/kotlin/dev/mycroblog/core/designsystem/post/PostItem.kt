@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -65,7 +66,8 @@ import dev.mycroblog.core.model.TimelinePost
  *
  * A tap on the post, but not on a link or a button in it, opens its thread ([onOpen]), and a tap on a medium shown
  * opens the media full screen ([onOpenMedia], with the medium's index). The [focused] post, the one a thread was
- * opened for, shows its full time.
+ * opened for, shows its full time. A reply in a thread at [replyLevel] (1 for a direct reply, 0 for none) says its
+ * level to accessibility services, which do not see its indent.
  */
 @Composable
 fun PostItem(
@@ -78,8 +80,10 @@ fun PostItem(
     onOpen: (() -> Unit)? = null,
     onOpenMedia: ((Int) -> Unit)? = null,
     focused: Boolean = false,
+    replyLevel: Int = 0,
 ) {
     val openLabel = stringResource(R.string.post_open_thread)
+    val level = if (replyLevel > 0) stringResource(R.string.post_reply_level, replyLevel) else null
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -89,7 +93,7 @@ fun PostItem(
     ) {
         val open = onOpen?.let { OpenAction(openLabel, it) }
         post.boostedBy?.let { BoostedBy(it) }
-        Header(post, open, focused)
+        Header(post, open, focused, level)
         val warning = post.contentWarning
         if (warning != null) ContentWarning(warning, post, contentOpen, onToggleContent)
         if (warning == null || contentOpen) {
@@ -203,10 +207,13 @@ private fun String.aroundName(name: List<ContentRun>): List<ContentRun> {
 private const val NAME_SLOT = "\u0000"
 
 @Composable
-private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean) {
+private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, level: String?) {
     val author = post.author
     Row(
-        modifier = Modifier.semantics(mergeDescendants = true) { open?.let { onClick(it.label) { it.run() } } },
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            open?.let { onClick(it.label) { it.run() } }
+            level?.let { stateDescription = it }
+        },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(author.avatar)

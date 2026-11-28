@@ -4,7 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.view.WindowInsets
+import android.view.WindowInsets as ViewInsets
 import android.view.WindowInsetsController
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animate
@@ -20,14 +20,21 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -150,15 +157,29 @@ fun MediaViewerScreen(uiState: MediaViewerUiState, onClose: () -> Unit, modifier
                 Chrome(media, pager, onClose)
             }
         }
-        if (media.isEmpty()) CloseButton(onClose, Modifier.align(Alignment.TopStart).safeDrawingPadding())
+        if (media.isEmpty()) {
+            CloseButton(onClose, Modifier.align(Alignment.TopStart).windowInsetsPadding(viewerInsets()))
+        }
     }
 }
 
+/**
+ * The insets the viewer's controls and text keep clear of: the system bars even while they are hidden (a swipe shows
+ * them over the viewer, and the gesture handle stays), and the display cutout.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun viewerInsets(): WindowInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+
 @Composable
 private fun Chrome(media: List<Media>, pager: PagerState, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val insets = viewerInsets()
+    Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -179,8 +200,10 @@ private fun Chrome(media: List<Media>, pager: PagerState, onClose: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = DescriptionMaxHeight)
                     .background(Scrim)
+                    // Above the gesture handle and the navigation buttons, which the viewer hides only for a while.
+                    .windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .heightIn(max = DescriptionMaxHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             )
@@ -213,7 +236,7 @@ private fun MediaPage(medium: Media, active: Boolean, onZoomed: (Boolean) -> Uni
             MediaType.AUDIO -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Still(medium) }
                 if (active && url != null) {
-                    Box(Modifier.fillMaxWidth().safeDrawingPadding().height(AudioControlsHeight)) {
+                    Box(Modifier.fillMaxWidth().windowInsetsPadding(viewerInsets()).height(AudioControlsHeight)) {
                         PlayerPage(url, loop = false)
                     }
                 }
@@ -381,8 +404,8 @@ private fun HideSystemBars() {
     DisposableEffect(view) {
         val controller = view.context.findActivity()?.window?.insetsController
         controller?.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(WindowInsets.Type.systemBars())
-        onDispose { controller?.show(WindowInsets.Type.systemBars()) }
+        controller?.hide(ViewInsets.Type.systemBars())
+        onDispose { controller?.show(ViewInsets.Type.systemBars()) }
     }
 }
 

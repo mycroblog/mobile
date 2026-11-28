@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,7 +66,23 @@ internal fun MediaGrid(
     onOpen: ((Int) -> Unit)? = null,
 ) {
     val open = onOpen?.takeUnless { covered }
-    Box {
+    val hidden = pluralStringResource(R.plurals.post_media_hidden, media.size, media.size)
+    val showLabel = stringResource(R.string.post_show_media)
+    // While covered, accessibility services hear only that sensitive media are hidden, and the action that shows them:
+    // not the descriptions of what is hidden.
+    val coveredSemantics = if (covered) {
+        Modifier.clearAndSetSemantics {
+            contentDescription = hidden
+            role = Role.Button
+            onClick(showLabel) {
+                onToggle()
+                true
+            }
+        }
+    } else {
+        Modifier
+    }
+    Box(coveredSemantics) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (media.size == 1) {
                 val ratio = (media.single().aspectRatio ?: DEFAULT_RATIO).coerceIn(MIN_RATIO, MAX_RATIO)
@@ -93,12 +110,8 @@ internal fun MediaGrid(
             }
         }
         if (covered) {
-            val show = stringResource(R.string.post_show_media)
-            FilledTonalButton(
-                onClick = onToggle,
-                modifier = Modifier.align(Alignment.Center).buttonSemantics(show, onToggle),
-            ) {
-                Text(show)
+            FilledTonalButton(onClick = onToggle, modifier = Modifier.align(Alignment.Center)) {
+                Text(showLabel)
             }
         } else if (sensitive) {
             val hide = stringResource(R.string.post_hide_media)

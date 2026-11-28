@@ -220,6 +220,8 @@ private fun ThreadItem(
             onOpen = if (focused) null else ({ onOpenPost(id) }),
             onOpenMedia = { index -> onOpenMedia(id, index) },
             focused = focused,
+            // The real depth, not the capped indent.
+            replyLevel = if (item.role == ThreadRole.DESCENDANT) item.depth else 0,
         )
     }
     if (focused) {
