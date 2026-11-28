@@ -123,11 +123,11 @@ class TimelineSync @Inject constructor(
     }
 
     /**
-     * Cuts every timeline to its newest [MAX_ENTRIES] posts and drops the records none holds, as at launch. A store
-     * that fails is left as it is, to be pruned at the next launch.
+     * Cuts every timeline to its newest [MAX_ENTRIES] posts, keeps the [MAX_THREADS] threads read last, and drops the
+     * records none holds, as at launch. A store that fails is left as it is, to be pruned at the next launch.
      */
     suspend fun prune() {
-        writing.withLock { guarded { dao.prune(MAX_ENTRIES).let { TimelineLoad.Loaded } } }
+        writing.withLock { guarded { dao.prune(MAX_ENTRIES, MAX_THREADS).let { TimelineLoad.Loaded } } }
     }
 
     /**
@@ -191,6 +191,9 @@ class TimelineSync @Inject constructor(
 
         /** The most posts the store keeps of a timeline after a launch (ADR-0008 §3). */
         const val MAX_ENTRIES = 1000
+
+        /** The most threads the store keeps after a launch, the ones read last. */
+        const val MAX_THREADS = 50
     }
 }
 
@@ -231,7 +234,7 @@ private const val MILLIS = 1000L
 
 private val StoreJson = storeJson()
 
-private fun PostRecord.toEntity(context: ReaderContext) = PostEntity(
+internal fun PostRecord.toEntity(context: ReaderContext) = PostEntity(
     context = context.origin,
     id = id,
     accountId = accountId,
@@ -239,5 +242,5 @@ private fun PostRecord.toEntity(context: ReaderContext) = PostEntity(
     data = StoreJson.encodeToString(PostRecord.serializer(), this),
 )
 
-private fun Account.toEntity(context: ReaderContext) =
+internal fun Account.toEntity(context: ReaderContext) =
     AccountEntity(context.origin, id, StoreJson.encodeToString(Account.serializer(), this))

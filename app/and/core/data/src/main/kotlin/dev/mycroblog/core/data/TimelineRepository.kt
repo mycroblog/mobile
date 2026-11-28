@@ -80,7 +80,7 @@ internal fun storeJson(): Json = Json { ignoreUnknownKeys = true }
  * The records decoded from their JSON, kept by the JSON, so that a timeline that the store emits again decodes only
  * the records that changed.
  */
-private class DecodedCache<T : Any>(private val serializer: KSerializer<T>) {
+internal class DecodedCache<T : Any>(private val serializer: KSerializer<T>) {
     private val json = storeJson()
     private val decoded = object : LinkedHashMap<String, T>(MAX, LOAD_FACTOR, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?) = size > MAX

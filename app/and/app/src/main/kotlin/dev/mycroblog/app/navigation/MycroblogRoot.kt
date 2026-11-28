@@ -32,7 +32,10 @@ import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +66,7 @@ import dev.mycroblog.feature.notifications.impl.notificationsEntries
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.impl.settingsEntries
+import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
 
 /**
@@ -70,6 +74,7 @@ import dev.mycroblog.feature.timeline.impl.timelineEntries
  * compact width and a navigation rail on a medium width and wider, whatever the height, and the shown back stacks in
  * one NavDisplay (ADR-0010 §2).
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -87,7 +92,7 @@ fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
     LaunchedEffect(offered != null, hidden) { if (offered != null) state.leaveHidden() }
 
     val entryProvider = entryProvider<NavKey> {
-        timelineEntries(state::navigateUp, state::navigate, state::selectKey)
+        timelineEntries(state::navigateUp, state::navigate, state::selectKey, state::openDetail)
         notificationsEntries(state::navigateUp)
         searchEntries(state::navigateUp)
         messagesEntries(state::navigateUp)
@@ -112,23 +117,32 @@ fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
     }
 
     val shownEntries = state.shownStacks.flatMap { entries.getValue(it) }
-    // The same NavDisplay moves between the two layouts, keeping its state when the window changes size.
+    // The same NavDisplay moves between the two layouts, keeping its state when the window changes size. A list and
+    // its detail, such as a timeline and a post's thread, show side by side when the window is wide enough; back
+    // closes the detail shown, one at a time.
     val display = remember {
-        movableContentOf { shown: List<NavEntry<NavKey>> -> NavDisplay(shown, onBack = state::back) }
+        movableContentOf { shown: List<NavEntry<NavKey>> ->
+            val listDetail = rememberListDetailSceneStrategy<NavKey>(
+                backNavigationBehavior = BackNavigationBehavior.PopLatest,
+            )
+            NavDisplay(shown, sceneStrategies = listOf(listDetail), onBack = state::back)
+        }
     }
+    // The media viewer takes the whole window, without the navigation.
+    val immersive = state.shownStacks.last().lastOrNull() is MediaViewerKey
     if (state.barLayout) {
         val barInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).consumeWindowInsets(barInsets)) {
+            Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(barInsets))) {
                 display(shownEntries)
             }
-            RootNavigationBar(state)
+            if (!immersive) RootNavigationBar(state)
         }
     } else {
         val railInsets = NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
         Row(Modifier.fillMaxSize()) {
-            RootNavigationRail(state)
-            Box(Modifier.weight(1f).consumeWindowInsets(railInsets)) {
+            if (!immersive) RootNavigationRail(state)
+            Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets))) {
                 display(shownEntries)
             }
         }

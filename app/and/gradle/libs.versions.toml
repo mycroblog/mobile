@@ -30,6 +30,8 @@ datastore = "1.3.0"
 # The images of posts, and the in-app browser of their links.
 coil = "3.6.3"
 browser = "1.10.0"
+# The player of the media viewer.
+media3 = "1.11.1"
 # The test layers (ADR-0006 §1).
 junit = "4.13.2"
 # The coroutines that Ktor's release depends on.
@@ -42,7 +44,10 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive" }
-androidx-compose-material3-adaptive-navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite" }
+androidx-compose-material3-adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-ui-compose-material3 = { module = "androidx.media3:media3-ui-compose-material3", version.ref = "media3" }
+androidx-compose-material3-adaptive-navigation-suite ={ module = "androidx.compose.material3:material3-adaptive-navigation-suite" }
 androidx-compose-material-icons-core = { module = "androidx.compose.material:material-icons-core", version.ref = "materialIcons" }
 androidx-compose-material-icons-extended ={ module = "androidx.compose.material:material-icons-extended", version.ref = "materialIcons" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }

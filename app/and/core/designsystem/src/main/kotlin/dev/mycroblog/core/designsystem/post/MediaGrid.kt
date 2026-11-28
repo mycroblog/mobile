@@ -2,6 +2,7 @@ package dev.mycroblog.core.designsystem.post
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -51,19 +53,40 @@ import dev.mycroblog.core.model.MediaType
 /**
  * The previews of a post's media: one at its own shape, more two by two, as wide as the post and as high as their
  * shape makes them. While [covered], each shows only its BlurHash, and one button shows them all ([onToggle]); once
- * shown, [sensitive] media have a button that hides them again.
+ * shown, [sensitive] media have a button that hides them again. A tap on a medium shown opens it full screen
+ * ([onOpen], with its index).
  */
 @Composable
-internal fun MediaGrid(media: List<Media>, sensitive: Boolean, covered: Boolean, onToggle: () -> Unit) {
+internal fun MediaGrid(
+    media: List<Media>,
+    sensitive: Boolean,
+    covered: Boolean,
+    onToggle: () -> Unit,
+    onOpen: ((Int) -> Unit)? = null,
+) {
+    val open = onOpen?.takeUnless { covered }
     Box {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (media.size == 1) {
                 val ratio = (media.single().aspectRatio ?: DEFAULT_RATIO).coerceIn(MIN_RATIO, MAX_RATIO)
-                MediaPreview(media.single(), covered, Modifier.fillMaxWidth().aspectRatio(ratio))
+                MediaPreview(
+                    media.single(),
+                    covered,
+                    Modifier.fillMaxWidth().aspectRatio(ratio),
+                    open?.let { { it(0) } },
+                )
             } else {
-                media.chunked(2).forEach { row ->
+                media.chunked(2).forEachIndexed { rowIndex, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEach { MediaPreview(it, covered, Modifier.weight(1f).aspectRatio(DEFAULT_RATIO)) }
+                        row.forEachIndexed { column, item ->
+                            val index = rowIndex * 2 + column
+                            MediaPreview(
+                                item,
+                                covered,
+                                Modifier.weight(1f).aspectRatio(DEFAULT_RATIO),
+                                open?.let { { it(index) } },
+                            )
+                        }
                         if (row.size == 1) Box(Modifier.weight(1f))
                     }
                 }
@@ -94,17 +117,25 @@ private const val MIN_RATIO = 3f / 4f
 private const val MAX_RATIO = 2f
 
 @Composable
-private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier) {
+private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onOpen: (() -> Unit)?) {
     val label = media.label()
     val kind = media.kindLabel()
     val blurhash = rememberBlurhashPainter(media.blurhash)
+    val openLabel = stringResource(R.string.post_open_media)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Image
-            },
+                if (onOpen != null) {
+                    onClick(openLabel) {
+                        onOpen()
+                        true
+                    }
+                }
+            }
+            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
     ) {
         // Beneath everything, the BlurHash, or the placeholder of the kind: what shows while the preview loads, when
         // it fails, and while the medium is covered.

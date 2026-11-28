@@ -13,6 +13,10 @@
     <string name="post_content_warning">Content warning</string>
     <string name="post_unshown_content">This post has content this app does not show yet.</string>
     <string name="post_open_on_server">Open the post</string>
+    <!-- What a tap on a post does, as accessibility services announce it: it opens the post with its replies. -->
+    <string name="post_open_thread">open the conversation</string>
+    <!-- What a tap on a medium of a post does, as accessibility services announce it. -->
+    <string name="post_open_media">view full screen</string>
     <string name="post_media_image">Image</string>
     <string name="post_media_gifv">Animated image</string>
     <string name="post_media_video">Video</string>

@@ -41,7 +41,10 @@ enum class MediaType {
     UNKNOWN,
 }
 
-/** A media attachment as a post shows it: its preview image, its BlurHash, and its description. */
+/**
+ * A media attachment as a post shows it: its preview image, its BlurHash, and its description, and the file the
+ * full-screen viewer shows.
+ */
 @Serializable
 data class Media(
     val type: MediaType,
@@ -52,6 +55,13 @@ data class Media(
     val blurhash: String?,
     /** The width over the height of the original, or null when the server does not know it. */
     val aspectRatio: Float? = null,
+    /**
+     * The file on this server (`url`): the large image, the animation, or the video or audio file; null when the
+     * server has none.
+     */
+    val url: String? = null,
+    /** The largest still of the medium (`variants.large`): an image, the first frame of an animation, or a poster. */
+    val still: String? = null,
 )
 
 @Serializable

@@ -98,6 +98,8 @@ private fun MediaAttachment.toModel(): Media {
         preview = previewUrl?.toString(),
         blurhash = blurhash,
         aspectRatio = if (width != null && height != null && height > 0) width / height.toFloat() else null,
+        url = url?.toString(),
+        still = variants?.large?.url?.toString() ?: previewUrl?.toString(),
     )
 }
 
