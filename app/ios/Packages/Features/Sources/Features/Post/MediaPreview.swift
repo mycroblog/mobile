@@ -3,7 +3,8 @@ import SwiftUI
 import UIKit
 
 /// The media of a post as previews in a grid, behind their blurhash while they are hidden, and the number of media
-/// the server left out. Video and gifv show their preview image only: nothing plays in a timeline.
+/// the server left out. Video and gifv show their preview image only: nothing plays in a list. A tap on a shown
+/// medium opens the media viewer at it (#43).
 struct MediaGrid: View {
     let media: [MediaAttachment]
     let omittedCount: Int
@@ -11,6 +12,8 @@ struct MediaGrid: View {
     /// Whether the media were hidden and the reader showed them, so that they can be hidden again.
     let canHide: Bool
     let toggle: () -> Void
+    /// Opens the media viewer at the medium of the index, or nil when there is no viewer.
+    var open: ((Int) -> Void)?
 
     /// The height of what the reader sees of the list, which no medium is taller than.
     @Environment(\.visibleHeight) private var visibleHeight
@@ -26,7 +29,7 @@ struct MediaGrid: View {
                                 // The size follows the width and the medium's shape, never the text size.
                                 Color.clear
                                     .aspectRatio(aspectRatio(of: attachment), contentMode: .fit)
-                                    .overlay { MediaTile(attachment: attachment, isHidden: isHidden) }
+                                    .overlay { tile(attachment) }
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                     .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
                             }
@@ -64,6 +67,19 @@ struct MediaGrid: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+
+    @ViewBuilder private func tile(_ attachment: MediaAttachment) -> some View {
+        if !isHidden, let open, let index = media.firstIndex(of: attachment) {
+            Button {
+                open(index)
+            } label: {
+                MediaTile(attachment: attachment, isHidden: false)
+            }
+            .buttonStyle(.plain)
+        } else {
+            MediaTile(attachment: attachment, isHidden: isHidden)
         }
     }
 

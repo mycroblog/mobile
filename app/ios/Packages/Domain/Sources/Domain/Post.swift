@@ -63,6 +63,8 @@ public struct MediaAttachment: Sendable, Hashable, Codable, Identifiable {
     public var blurhash: String?
     /// The width divided by the height, when the server knows them.
     public var aspectRatio: Double?
+    /// The file itself (`url`), which the media viewer shows or plays, or nil when the server gave none.
+    public var url: URL?
 
     public init(
         id: String,
@@ -70,7 +72,8 @@ public struct MediaAttachment: Sendable, Hashable, Codable, Identifiable {
         description: String?,
         preview: URL?,
         blurhash: String?,
-        aspectRatio: Double? = nil
+        aspectRatio: Double? = nil,
+        url: URL? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -78,6 +81,7 @@ public struct MediaAttachment: Sendable, Hashable, Codable, Identifiable {
         self.preview = preview
         self.blurhash = blurhash
         self.aspectRatio = aspectRatio
+        self.url = url
     }
 }
 
@@ -101,6 +105,8 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     public var accountID: String
     /// The ID of the boosted post, when this post is a boost.
     public var boostOf: String?
+    /// The ID of the post this one replies to, when it is a reply.
+    public var inReplyToID: String?
     /// The post on the web.
     public var url: URL?
     public var createdAt: Date
@@ -122,6 +128,7 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
         id: String,
         accountID: String,
         boostOf: String? = nil,
+        inReplyToID: String? = nil,
         url: URL? = nil,
         createdAt: Date,
         editedAt: Date? = nil,
@@ -136,6 +143,7 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
         self.id = id
         self.accountID = accountID
         self.boostOf = boostOf
+        self.inReplyToID = inReplyToID
         self.url = url
         self.createdAt = createdAt
         self.editedAt = editedAt

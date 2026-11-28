@@ -47,10 +47,31 @@ public struct TimelineSnapshot: Sendable, Hashable {
     public static let empty = TimelineSnapshot(items: [], hasOlder: false, wasLoaded: false)
 }
 
+/// What the store holds of the thread around a post.
+public struct ThreadSnapshot: Sendable, Hashable {
+    /// The posts of the thread in order: the ancestors, the post, the descendants. Before the thread was read, the post
+    /// alone when the store has it.
+    public var items: [ThreadItem]
+    /// Whether the thread was ever read from the server.
+    public var wasLoaded: Bool
+    /// Whether the server answered that the post is gone or that the reader may not see it.
+    public var isGone: Bool
+
+    public init(items: [ThreadItem], wasLoaded: Bool, isGone: Bool) {
+        self.items = items
+        self.wasLoaded = wasLoaded
+        self.isGone = isGone
+    }
+
+    public static let empty = ThreadSnapshot(items: [], wasLoaded: false, isGone: false)
+}
+
 /// The SQLite store of the app (ADR-0008 §7), which only the app's own process opens (ADR-0008 §5).
 public final class TimelineStore: Sendable {
     /// The most entries a timeline keeps after a launch (ADR-0008 §3).
     public static let maxEntriesPerTimeline = 1000
+    /// The most threads the store keeps after a launch, the ones read last.
+    public static let maxThreads = 50
 
     let writer: any DatabaseWriter
 
@@ -112,6 +133,15 @@ public final class TimelineStore: Sendable {
                         PRIMARY KEY (context, postID));
                     """)
         }
+        migrator.registerMigration("v3: thread") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE thread (
+                        context TEXT NOT NULL, focusID TEXT NOT NULL, ancestors TEXT NOT NULL, descendants TEXT NOT NULL,
+                        isGone INTEGER NOT NULL, readAt REAL NOT NULL,
+                        PRIMARY KEY (context, focusID));
+                    """)
+        }
         return migrator
     }
 
@@ -143,6 +173,80 @@ public final class TimelineStore: Sendable {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// The thread around the post `postID` of `context` now.
+    public func thread(of postID: String, in context: ReaderContext) async throws -> ThreadSnapshot {
+        try await writer.read { db in try Self.thread(db, postID: postID, context: context) }
+    }
+
+    /// The thread around the post `postID` of `context`, now and after every change, such as a post of it changed by
+    /// a timeline (ADR-0008 §2).
+    public func observeThread(
+        of postID: String,
+        in context: ReaderContext
+    ) -> AsyncThrowingStream<ThreadSnapshot, any Error> {
+        let writer = writer
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                let observation = ValueObservation.tracking { db in
+                    try Self.thread(db, postID: postID, context: context)
+                }.removeDuplicates()
+                do {
+                    for try await snapshot in observation.values(in: writer) { continuation.yield(snapshot) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private static func accountsByID(
+        _ db: Database, of posts: some Collection<Post>, context: ReaderContext, decoder: JSONDecoder
+    ) throws -> [String: Account] {
+        var accounts: [String: Account] = [:]
+        for account in try fetchAccounts(
+            db, ids: Array(Set(posts.map(\.accountID))), context: context, decoder: decoder)
+        {
+            accounts[account.id] = account
+        }
+        return accounts
+    }
+
+    private static func thread(_ db: Database, postID: String, context: ReaderContext) throws -> ThreadSnapshot {
+        let row = try Row.fetchOne(
+            db,
+            sql: "SELECT ancestors, descendants, isGone FROM thread WHERE context = ? AND focusID = ?",
+            arguments: [context.key, postID])
+        let decoder = JSONDecoder()
+        func ids(_ column: String) throws -> [String] {
+            guard let row, let json = row[column] as String? else { return [] }
+            return try decoder.decode([String].self, from: Data(json.utf8))
+        }
+        let ancestorIDs = try ids("ancestors")
+        let descendantIDs = try ids("descendants")
+        let isGone: Bool = row.flatMap { $0["isGone"] as Bool? } ?? false
+        var posts: [String: Post] = [:]
+        for post in try fetchPosts(
+            db, ids: ancestorIDs + [postID] + descendantIDs, context: context, decoder: decoder)
+        {
+            posts[post.id] = post
+        }
+        let accounts = try accountsByID(db, of: posts.values, context: context, decoder: decoder)
+        guard !isGone, let focus = posts[postID] else {
+            return ThreadSnapshot(items: [], wasLoaded: row != nil, isGone: isGone)
+        }
+        let entries = ThreadEntry.entries(
+            focus: focus,
+            ancestors: ancestorIDs.compactMap { posts[$0] },
+            descendants: descendantIDs.compactMap { posts[$0] })
+        let items = entries.compactMap { entry -> ThreadItem? in
+            guard let post = posts[entry.id], let author = accounts[post.accountID] else { return nil }
+            return ThreadItem(entry: entry, post: post, author: author)
+        }
+        return ThreadSnapshot(items: items, wasLoaded: row != nil, isGone: false)
     }
 
     /// The IDs of the entries of `timeline`, newest first.
@@ -315,6 +419,46 @@ public final class TimelineStore: Sendable {
         }
     }
 
+    /// Writes the records of the post `postID` and of its thread, and the order of the thread.
+    func write(thread: ThreadContext, post: PostPage, of postID: String, in context: ReaderContext) async throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let posts = try (post.posts + thread.posts).map { ($0, try encoder.encode($0)) }
+        let accounts = try (post.accounts + thread.accounts).map { ($0, try encoder.encode($0)) }
+        let ancestors = String(decoding: try encoder.encode(thread.ancestorIDs), as: UTF8.self)
+        let descendants = String(decoding: try encoder.encode(thread.descendantIDs), as: UTF8.self)
+        try await writer.write { db in
+            for (post, record) in posts {
+                try db.execute(
+                    sql: "INSERT OR REPLACE INTO post (context, id, accountID, boostOf, record) VALUES (?, ?, ?, ?, ?)",
+                    arguments: [context.key, post.id, post.accountID, post.boostOf, record])
+            }
+            for (account, record) in accounts {
+                try db.execute(
+                    sql: "INSERT OR REPLACE INTO account (context, id, record) VALUES (?, ?, ?)",
+                    arguments: [context.key, account.id, record])
+            }
+            try db.execute(
+                sql: """
+                    INSERT OR REPLACE INTO thread (context, focusID, ancestors, descendants, isGone, readAt)
+                    VALUES (?, ?, ?, ?, 0, ?)
+                    """,
+                arguments: [context.key, postID, ancestors, descendants, Date.now.timeIntervalSince1970])
+        }
+    }
+
+    /// Records that the post `postID` is gone or that the reader may not see it.
+    func writeGone(_ postID: String, in context: ReaderContext) async throws {
+        try await writer.write { db in
+            try db.execute(
+                sql: """
+                    INSERT OR REPLACE INTO thread (context, focusID, ancestors, descendants, isGone, readAt)
+                    VALUES (?, ?, '[]', '[]', 1, ?)
+                    """,
+                arguments: [context.key, postID, Date.now.timeIntervalSince1970])
+        }
+    }
+
     func saveReadingPosition(
         _ position: ReadingPosition?,
         of timeline: PublicTimeline,
@@ -336,10 +480,18 @@ public final class TimelineStore: Sendable {
         }
     }
 
-    /// Keeps at most `maxEntries` entries of each timeline, the newest, and deletes the posts and accounts no
-    /// timeline uses. A timeline cut short pages no further back until it is replaced (ADR-0008 §3).
-    func prune(maxEntries: Int) async throws {
+    /// Keeps at most `maxEntries` entries of each timeline, the newest, and the `maxThreads` threads of each context
+    /// read last, and deletes the posts and accounts neither uses. A timeline cut short pages no further back until it
+    /// is replaced (ADR-0008 §3).
+    func prune(maxEntries: Int, maxThreads: Int = TimelineStore.maxThreads) async throws {
         try await writer.write { db in
+            try db.execute(
+                sql: """
+                    DELETE FROM thread WHERE (
+                        SELECT COUNT(*) FROM thread t
+                        WHERE t.context = thread.context AND t.readAt > thread.readAt) >= ?
+                    """,
+                arguments: [maxThreads])
             try db.execute(
                 sql: """
                     UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1
@@ -357,6 +509,11 @@ public final class TimelineStore: Sendable {
                     AND NOT EXISTS (
                         SELECT 1 FROM timelineEntry e JOIN post b ON b.context = e.context AND b.id = e.postID
                         WHERE b.context = post.context AND b.boostOf = post.id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM thread t WHERE t.context = post.context AND (
+                            t.focusID = post.id
+                            OR EXISTS (SELECT 1 FROM json_each(t.ancestors) a WHERE a.value = post.id)
+                            OR EXISTS (SELECT 1 FROM json_each(t.descendants) d WHERE d.value = post.id)))
                     """)
             try db.execute(
                 sql: """

@@ -21,6 +21,11 @@ public struct RootView: View {
     /// When the set of tabs last changed: at the scene's start and when the width changes. Rebuilding the tabs makes the
     /// tab container select its first tab, which is not the reader's choice.
     @State private var tabsChangedAt = Date.now
+    // The media viewer belongs to the scene too, for the same reason.
+    @State private var mediaViewer: MediaViewerRequest?
+    // The posts open from each timeline, with the server they were opened on (#43).
+    @SceneStorage("RootView.localTimelinePosts") private var localTimelinePosts = ""
+    @SceneStorage("RootView.federatedTimelinePosts") private var federatedTimelinePosts = ""
 
     private let session: ReaderSession
 
@@ -49,9 +54,17 @@ public struct RootView: View {
         TabView(selection: tabSelection) {
             ForEach(tabDestinations, id: \.self) { destination in
                 Tab(value: RootSelection.destination(destination)) {
-                    NavigationStack {
-                        DestinationScreen(
-                            destination: destination, session: session, chooseServer: lookUpAServer, open: show)
+                    if let timeline = destination.publicTimeline, let model = session.model(of: timeline) {
+                        TimelineSplitView(
+                            destination: destination, model: model, session: session,
+                            navigation: postNavigation(of: timeline, in: model.context)
+                        )
+                        .id(model.context)
+                    } else {
+                        NavigationStack {
+                            DestinationScreen(
+                                destination: destination, session: session, chooseServer: lookUpAServer, open: show)
+                        }
                     }
                 } label: {
                     TabLabel(title: destination.title, systemImage: destination.systemImage)
@@ -74,7 +87,17 @@ public struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .sidebarOnTheInnerDisplay()
+        .environment(
+            \.openMedia,
+            OpenMediaAction { item, index in
+                mediaViewer = MediaViewerRequest(item: item, index: index)
+            }
+        )
         .opensLinksInAppBrowser()
+        .fullScreenCover(item: $mediaViewer) { request in
+            MediaViewer(media: request.media, index: mediaIndex, close: { mediaViewer = nil })
+                .opensLinksInAppBrowser()
+        }
         .sheet(item: $serverLookup) { model in
             NavigationStack {
                 ServerLookupScreen(model: model) { address, instance in
@@ -107,6 +130,31 @@ public struct RootView: View {
     private func restoreServerLookup() {
         guard isLookingUpAServer, serverLookup == nil else { return }
         serverLookup = ServerLookupModel(lookup: instanceLookup, address: serverAddress)
+    }
+
+    /// The posts open from `timeline` of `context`; none when the saved ones were opened on another server.
+    private func postNavigation(of timeline: PublicTimeline, in context: ReaderContext) -> Binding<PostNavigation> {
+        let saved =
+            switch timeline {
+            case .local: $localTimelinePosts
+            case .federated: $federatedTimelinePosts
+            }
+        let prefix = context.key + " "
+        return Binding {
+            guard saved.wrappedValue.hasPrefix(prefix) else { return PostNavigation() }
+            return PostNavigation(rawValue: String(saved.wrappedValue.dropFirst(prefix.count))) ?? PostNavigation()
+        } set: { navigation in
+            saved.wrappedValue = prefix + navigation.rawValue
+        }
+    }
+
+    /// The medium the media viewer shows.
+    private var mediaIndex: Binding<Int> {
+        Binding {
+            mediaViewer?.index ?? 0
+        } set: { index in
+            mediaViewer?.index = index
+        }
     }
 
     /// The selected tab, which RootNavigation maps to and from what the root shows.
