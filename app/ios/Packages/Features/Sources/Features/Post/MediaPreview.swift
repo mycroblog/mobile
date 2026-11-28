@@ -14,6 +14,9 @@ struct MediaGrid: View {
     let toggle: () -> Void
     /// Opens the media viewer at the medium of the index, or nil when there is no viewer.
     var open: ((Int) -> Void)?
+    /// Opens the post's thread, which a tap on hidden media does as a tap on the post does; nil when the post is the
+    /// one open. The media stay hidden there until the reader shows them.
+    var openPost: (() -> Void)?
 
     /// The height of what the reader sees of the list, which no medium is taller than.
     @Environment(\.visibleHeight) private var visibleHeight
@@ -76,8 +79,14 @@ struct MediaGrid: View {
                 open(index)
             } label: {
                 MediaTile(attachment: attachment, isHidden: false)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .clipped()
+        } else if isHidden, let openPost {
+            MediaTile(attachment: attachment, isHidden: true)
+                .onTapGesture(perform: openPost)
         } else {
             MediaTile(attachment: attachment, isHidden: isHidden)
         }
@@ -115,7 +124,10 @@ private struct MediaTile: View {
                 if !isHidden, let preview = attachment.preview {
                     AsyncImage(url: preview) { phase in
                         if let image = phase.image {
+                            // The frame takes the tile's size whatever the image's shape, so that what overflows is
+                            // only drawn and clipped, never hit or framed for VoiceOver.
                             image.resizable().scaledToFill()
+                                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                         }
                     }
                 }
@@ -130,6 +142,7 @@ private struct MediaTile: View {
                 }
             }
             .clipped()
+            .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityAddTraits(.isImage)

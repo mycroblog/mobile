@@ -18,6 +18,10 @@ struct ThreadScreen: View {
     /// The widest the posts run, so that lines stay readable in a wide window.
     @ScaledMetric(relativeTo: .body) private var readableWidth: CGFloat = 640
     @State private var visibleHeight: CGFloat = .infinity
+    /// The posts laid out on the screen.
+    @State private var visibleIDs: Set<String> = []
+    /// Whether the reader scrolled the thread since it was shown.
+    @State private var didScroll = false
 
     /// The deepest level that is indented further: three levels in compact width, where the text needs the width,
     /// six in regular width. Deeper replies stay at that indent.
@@ -62,9 +66,11 @@ struct ThreadScreen: View {
         }
     }
 
+    // A List, where pull to refresh is the system's (the refreshable modifier names List). The post at the top is
+    // kept in the model, so that a width change, which may build the screen again, scrolls back to it.
     private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+        ScrollViewReader { proxy in
+            List {
                 if case .failed(let error, let retryAt) = model.status {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Could Not Load the Replies")
@@ -76,38 +82,61 @@ struct ThreadScreen: View {
                             .buttonStyle(.bordered)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(.fill.quaternary)
                     .accessibilityElement(children: .contain)
+                    .listRowBackground(Rectangle().fill(.fill.quaternary))
                 }
                 ForEach(model.items) { item in
                     row(item)
-                        .padding(.horizontal)
                         .frame(maxWidth: readableWidth)
                         .frame(maxWidth: .infinity)
-                    Divider()
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .id(item.id)
+                        .onAppear { visibleIDs.insert(item.id) }
+                        .onDisappear {
+                            visibleIDs.remove(item.id)
+                            keepTopPost()
+                        }
                 }
                 if model.status == .refreshing, model.wasLoaded == false {
                     ProgressView()
                         .frame(maxWidth: .infinity)
-                        .padding()
                 }
             }
-            .scrollTargetLayout()
+            .listStyle(.plain)
+            .onScrollGeometryChange(for: CGFloat.self) { scroll in
+                scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom
+            } action: { _, height in
+                guard height > 0 else { return }
+                visibleHeight = height
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { didScroll = true }
+                if phase == .idle { keepTopPost() }
+            }
+            .environment(\.visibleHeight, visibleHeight)
+            .refreshable { await model.refresh() }
+            .onAppear {
+                // The thread opens at the opened post, with its ancestors above it; built again, at the reader's post.
+                scrollToTopPost(with: proxy)
+            }
+            .onChange(of: model.items.map(\.id)) {
+                // The ancestors arrive above the opened post: keep it at the top until the reader scrolls.
+                if !didScroll { scrollToTopPost(with: proxy) }
+            }
         }
-        .scrollPosition(id: $model.topPostID, anchor: .top)
-        .onScrollGeometryChange(for: CGFloat.self) { scroll in
-            scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom
-        } action: { _, height in
-            guard height > 0 else { return }
-            visibleHeight = height
-        }
-        .environment(\.visibleHeight, visibleHeight)
-        .refreshable { await model.refresh() }
-        .onAppear {
-            // The thread opens at the opened post, with its ancestors above it.
-            if model.topPostID == nil { model.topPostID = model.postID }
-        }
+    }
+
+    /// Scrolls to the post the reader was at, or to the opened post.
+    private func scrollToTopPost(with proxy: ScrollViewProxy) {
+        let target = model.topPostID ?? model.postID
+        guard model.items.contains(where: { $0.id == target }) else { return }
+        proxy.scrollTo(target, anchor: .top)
+    }
+
+    /// Keeps the first post the reader sees as where they are in the thread.
+    private func keepTopPost() {
+        guard didScroll, let top = model.items.first(where: { visibleIDs.contains($0.id) })?.id else { return }
+        model.topPostID = top
     }
 
     private func row(_ item: ThreadItem) -> some View {
@@ -131,7 +160,7 @@ struct ThreadScreen: View {
                 HStack(spacing: indentStep - 2) {
                     ForEach(0..<depth, id: \.self) { _ in
                         Rectangle()
-                            .fill(.quaternary)
+                            .fill(.tertiary)
                             .frame(width: replyLineWidth)
                     }
                 }

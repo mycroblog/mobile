@@ -8,12 +8,11 @@ import SwiftUI
 struct TimelineScreen: View {
     let model: TimelineModel
     let title: LocalizedStringKey
-    /// The ID of the post whose thread is open beside the list, which the list marks.
+    /// The ID of the post whose thread is open beside the list, which the list marks; nil in compact width, where the
+    /// thread covers the list.
     var selection: String?
     /// Opens the thread of the post of the ID, or nil when posts do not open.
     var open: ((String) -> Void)?
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var position = ScrollPosition(idType: String.self)
     /// Where the rows are, read without redrawing: the top of each visible row in the scroll view, and the offset.
@@ -83,7 +82,7 @@ struct TimelineScreen: View {
                     .padding(.horizontal)
                     .frame(maxWidth: readableWidth)
                     .frame(maxWidth: .infinity)
-                    .background(isSelected(item) ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
+                    .background(isSelected(item) ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear))
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .scrollView).minY
                     } action: { minY in
@@ -164,9 +163,9 @@ struct TimelineScreen: View {
         Task { await model.retry() }
     }
 
-    /// Whether the thread of `item` is open beside the list; in compact width the thread covers the list instead.
+    /// Whether the thread of `item` is open beside the list.
     private func isSelected(_ item: TimelineItem) -> Bool {
-        horizontalSizeClass != .compact && selection == item.post.id
+        selection == item.post.id
     }
 
     /// Scrolls to where the reader was, once, when the store has been read: to the top of the saved anchor, then by

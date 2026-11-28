@@ -12,10 +12,14 @@ struct TimelineSplitView: View {
     let session: ReaderSession
     @Binding var navigation: PostNavigation
 
+    /// The width of the split view, which is compact when it shows one column.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     var body: some View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
             TimelineScreen(
-                model: model, title: destination.title, selection: navigation.selection,
+                model: model, title: destination.title,
+                selection: horizontalSizeClass == .compact ? nil : navigation.selection,
                 open: { navigation.open($0) })
         } detail: {
             if let selection = navigation.selection {
@@ -48,6 +52,9 @@ struct TimelineSplitView: View {
         Binding {
             navigation.isPostOnTop ? .detail : .sidebar
         } set: { column in
+            // Going back from a post opened from the thread also says the list is on top, before the stack drops that
+            // post: the post it was opened from is still open over the list.
+            if column == .sidebar, !navigation.path.isEmpty { return }
             navigation.isPostOnTop = column == .detail && navigation.selection != nil
         }
     }

@@ -61,7 +61,8 @@ struct PostView: View {
                                 isHidden: isMediaHidden,
                                 canHide: item.isMediaHidden && isMediaShown,
                                 toggle: toggleMedia,
-                                open: openMedia.map { openMedia in { index in openMedia(item, index) } }
+                                open: openMedia.map { openMedia in { index in openMedia(item, index) } },
+                                openPost: open
                             )
                         }
                         if post.hasUnshownParts, let url = post.url {
