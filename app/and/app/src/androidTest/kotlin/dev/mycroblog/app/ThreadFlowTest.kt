@@ -174,8 +174,8 @@ class ThreadFlowTest {
     }
 
     /**
-     * Chooses the local my, unless an earlier test of this run chose it, and opens its Local timeline: in the
-     * navigation bar or, when the bar has no room for it, in "More".
+     * Chooses the local my when Home offers it, and opens its Local timeline: in the navigation bar or, when the bar
+     * has no room for it, in "More".
      */
     private fun chooseTheLocalMyAndOpenLocal() {
         val chooseServer = hasText(string(TimelineR.string.home_choose_server)) and hasClickAction()

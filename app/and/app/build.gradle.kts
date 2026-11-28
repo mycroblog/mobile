@@ -14,7 +14,10 @@ android {
         versionName = "0.1.0"
         // The UI-flow tests (ADR-0006 §1), in src/androidTest, on an emulator (task android:test-flow).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Each test starts from a fresh app, whatever an earlier test, run or drive session left on the device.
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
+    testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"
     // The app has no launcher icon yet (MissingApplicationIcon); the baseline holds only that.
     lint.baseline = file("lint-baseline.xml")
 }
@@ -51,4 +54,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
 }
