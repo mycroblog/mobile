@@ -20,6 +20,7 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
 | `timeline-and-storage.md` | GRDB version and observation, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
 | `swiftui-text-and-links.md` | Text + deprecation, Text interpolation, AttributedString attributes, baselineOffset, SFSafariViewController |
 | `scroll-grdb-api.md` | onScrollGeometryChange, onGeometryChange, GRDB 7.12 API signatures, AsyncImage caching |
+| `split-view-and-media.md` | NavigationSplitView collapse, zoom transition, zoom and pan, AVKit playback, audio session, refreshable |
 
 ## Rules for a line
 
