@@ -60,11 +60,18 @@ struct RunsText: View {
     static func text(of runs: [ContentRun], emoji: (CustomEmoji) -> Text) -> Text {
         var pieces: [Text] = []
         var pending = AttributedString()
+        var previousLink: ContentLink?
         for run in runs {
             switch run.content {
             case .text(let text):
+                // A hashtag or a mention may be several runs, such as its sign and its name: join them too.
+                if let link = run.link, link == previousLink, link.isName {
+                    pending += AttributedString("\u{2060}")
+                }
                 pending += attributed(text, run: run)
+                previousLink = run.link
             case .emoji(let custom):
+                previousLink = nil
                 if !pending.characters.isEmpty {
                     pieces.append(Text(pending))
                     pending = AttributedString()
@@ -81,12 +88,9 @@ struct RunsText: View {
     }
 
     private static func attributed(_ text: String, run: ContentRun) -> AttributedString {
-        // A word joiner after the `#` or `@` of a hashtag or a mention keeps it on the line of its name, which a line
-        // may otherwise break before, as before a CJK character.
-        var text = text
-        if run.link != nil, let sign = text.first, sign == "#" || sign == "@" {
-            text.insert("\u{2060}", at: text.index(after: text.startIndex))
-        }
+        // Word joiners between the characters of a hashtag or a mention keep it on one line, which a line may
+        // otherwise break inside, as between CJK characters or after its sign.
+        let text = run.link?.isName == true ? text.map(String.init).joined(separator: "\u{2060}") : text
         var string = AttributedString(text)
         var intent: InlinePresentationIntent = []
         for style in run.styles {
@@ -181,4 +185,9 @@ extension Array where Element == ContentRun {
         }
         return false
     }
+}
+
+extension ContentLink {
+    /// Whether the link is a name that reads as one word: a hashtag or a mention.
+    fileprivate var isName: Bool { kind == .hashtag || kind == .mention }
 }

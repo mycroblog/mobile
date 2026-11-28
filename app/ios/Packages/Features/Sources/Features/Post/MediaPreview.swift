@@ -27,9 +27,9 @@ struct MediaGrid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(rows.indices, id: \.self) { row in
-                        GridRow {
+                        HStack(spacing: 4) {
                             ForEach(rows[row]) { attachment in
                                 // The size follows the width and the medium's shape, never the text size.
                                 if media.count == 1 {
@@ -39,10 +39,12 @@ struct MediaGrid: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 8))
                                         .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
                                 } else {
-                                    // Several fill their column, square until the visible height caps them.
+                                    // Several are squares two to a row; a medium alone on the last row spans it.
                                     Color.clear
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: tileHeight)
+                                        .frame(
+                                            maxWidth: rows[row].count == 1 ? tileSide * 2 + 4 : tileSide,
+                                            minHeight: tileSide, maxHeight: tileSide
+                                        )
                                         .overlay { tile(attachment) }
                                         .clipShape(RoundedRectangle(cornerRadius: 8))
                                 }
@@ -50,6 +52,7 @@ struct MediaGrid: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.width
                 } action: { width in
@@ -108,10 +111,11 @@ struct MediaGrid: View {
         }
     }
 
-    /// The height of a tile of several: as tall as its column is wide, no taller than the cap.
-    private var tileHeight: CGFloat {
+    /// The side of a square tile of several: as wide as its column, no taller than the cap.
+    private var tileSide: CGFloat {
         let column = max(0, (gridWidth - 4) / 2)
-        return min(column, maxTileHeight)
+        // The visible height caps it, but never below half the column, which would crop each medium to a strip.
+        return min(column, max(maxTileHeight, column / 2))
     }
 
     /// The tallest a tile may be: most of the visible height for one medium, half of it for a row of two.

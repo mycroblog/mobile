@@ -184,7 +184,11 @@ struct PostView: View {
     }
 
     private var time: some View {
-        HStack(spacing: 4) {
+        // At the accessibility sizes "Edited" goes under the time, so that neither wraps beside the other.
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
             Text(post.createdAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
             if post.isEdited {
                 Text("Edited")
