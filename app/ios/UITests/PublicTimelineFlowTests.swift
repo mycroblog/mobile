@@ -72,6 +72,21 @@ final class PublicTimelineFlowTests: XCTestCase {
         return element.exists
     }
 
+    /// Scrolls the timeline up until `element` shows near the top of the screen, at most `swipes` times. An element
+    /// exists while it is off-screen, so only one that can be tapped near the top counts as reached.
+    func scrollUp(to element: XCUIElement, in app: XCUIApplication, swipes: Int = 15) -> Bool {
+        func reached(waiting timeout: TimeInterval) -> Bool {
+            element.waitForExistence(timeout: timeout) && element.isHittable
+                && element.frame.minY < app.frame.height * 0.5
+        }
+        for _ in 0..<swipes {
+            // The page may still be loading.
+            if reached(waiting: 3) { return true }
+            app.swipeDown()
+        }
+        return reached(waiting: 3)
+    }
+
     /// Opens the server screen, from Home before a server is chosen, else from Settings.
     func openTheServerScreen(in app: XCUIApplication) {
         let choose = app.buttons["Choose a Server"]
@@ -121,12 +136,9 @@ final class PublicTimelineFlowTests: XCTestCase {
         openDestination("Local", in: app)
         // The timeline comes back where the reader of an earlier run left it: go up to the newest post.
         let newestPost = element(containing: Self.start(of: newest.text), in: app)
-        for _ in 0..<10 where !newestPost.waitForExistence(timeout: 3) {
-            app.swipeDown()
-        }
         XCTAssertTrue(
-            newestPost.waitForExistence(timeout: 15),
-            "the Local timeline does not show its newest post \"\(newest.text)\""
+            scrollUp(to: newestPost, in: app),
+            "the Local timeline does not show its newest post \"\(newest.text)\" at its top"
         )
 
         var anchor = newest
