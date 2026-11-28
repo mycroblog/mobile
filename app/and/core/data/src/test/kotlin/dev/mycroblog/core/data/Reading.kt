@@ -31,9 +31,14 @@ class ReaderPreferences(private val directory: File) {
     suspend fun close() = scope.coroutineContext.job.cancelAndJoin()
 }
 
-/** The reader, the sync and the timelines of one launch of the app, over [engine], [database] and [preferences]. */
+/**
+ * The reader, the sync, the timelines and the threads of one launch of the app, over [engine], [database] and
+ * [preferences].
+ */
 class Launch(engine: HttpClientEngine, val database: StoreDatabase, val preferences: ReaderPreferences) {
     val readers = ReaderRepository(engine, preferences.store)
     val sync = TimelineSync(engine, database, readers)
     val timelines = TimelineRepository(database)
+    val threadSync = ThreadSync(engine, database)
+    val threads = ThreadRepository(database)
 }

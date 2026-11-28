@@ -24,6 +24,10 @@ import kotlinx.serialization.json.jsonObject
  * The cursor of a page is [cursorAfter] its last post, which holds every reserved character of a query (ADR-0003 §2):
  * the server reads it from the query as a server decodes it (`+` is a space), and answers 400 to a cursor it did not
  * give. [answer] takes over the answer to a timeline when it returns one.
+ *
+ * It answers `GET /api/v1/statuses/{id}` and `GET /api/v1/statuses/{id}/context` for every post it has, with the
+ * replies a test adds by [reply]: the ancestors oldest first, the descendants depth first in posting order, as my
+ * answers them. [contents] changes the content of a post; [statusAnswer] takes over both answers when it returns one.
  */
 class FakeMy {
     val audiences = mutableMapOf("local" to "everyone", "federated" to "everyone")
@@ -33,6 +37,16 @@ class FakeMy {
     var pageSize = 3
     var answer: (suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData?)? = null
 
+    /** The post each reply replies to, by number. */
+    val inReplyTo = mutableMapOf<Int, Int>()
+
+    /** The content of a post, as HTML, in place of `<p>post n</p>`. */
+    val contents = mutableMapOf<Int, String>()
+    var statusAnswer: (suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData?)? = null
+
+    /** The paths of the requests for a post or its context, in order. */
+    val statusRequests = mutableListOf<String>()
+
     /** The timeline requests, in order, as the name of the timeline and the decoded cursor or null. */
     val timelineRequests = mutableListOf<Pair<String, String?>>()
 
@@ -41,10 +55,46 @@ class FakeMy {
     /** Adds [count] posts above the newest of [timeline], and returns their numbers, newest first. */
     fun post(timeline: String, count: Int): List<Int> {
         val list = timelines.getValue(timeline)
-        val start = (timelines.values.flatten().maxOrNull() ?: 0) + 1
+        val start = next()
         val added = (start until start + count).reversed().toList()
         list.addAll(0, added)
         return added
+    }
+
+    /** Adds a reply to post [to], in no timeline, and returns its number. */
+    fun reply(to: Int): Int = next().also { inReplyTo[it] = to }
+
+    private fun posts(): Set<Int> = timelines.values.flatten().toSet() + inReplyTo.keys
+
+    private fun next(): Int = (posts().maxOrNull() ?: 0) + 1
+
+    /** Post [n] as my answers it, replying to its post and with its changed content. */
+    fun answered(n: Int): JsonObject = JsonObject(
+        status(n) + listOfNotNull(
+            inReplyTo[n]?.let { "in_reply_to_id" to JsonPrimitive(id(it)) },
+            contents[n]?.let { "content" to JsonPrimitive(it) },
+        ),
+    )
+
+    private fun ancestors(n: Int): List<Int> = generateSequence(inReplyTo[n]) { inReplyTo[it] }.toList().reversed()
+
+    private fun descendants(n: Int): List<Int> =
+        inReplyTo.filterValues { it == n }.keys.sorted().flatMap { listOf(it) + descendants(it) }
+
+    private suspend fun MockRequestHandleScope.handleStatus(request: HttpRequestData, path: String): HttpResponseData {
+        statusRequests += path
+        statusAnswer?.invoke(this, request)?.let { return it }
+        val rest = path.removePrefix("/api/v1/statuses/")
+        val id = rest.removeSuffix("/context")
+        val n = posts().firstOrNull { id(it) == id } ?: return problem(HttpStatusCode.NotFound)
+        if (rest == id) return json(answered(n).toString())
+        val context = JsonObject(
+            mapOf(
+                "ancestors" to JsonArray(ancestors(n).map(::answered)),
+                "descendants" to JsonArray(descendants(n).map(::answered)),
+            ),
+        )
+        return json(context.toString())
     }
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
@@ -53,6 +103,7 @@ class FakeMy {
             if (!instanceAnswers) throw java.io.IOException("the instance does not answer")
             return json(instance())
         }
+        if (path.startsWith("/api/v1/statuses/")) return handleStatus(request, path)
         val name = path.removePrefix("/api/v1/timelines/")
         val list = timelines[name] ?: return problem(HttpStatusCode.NotFound)
         val cursor = queryValue(request, "cursor")
@@ -67,7 +118,7 @@ class FakeMy {
         }
         val items = list.drop(start).take(pageSize)
         val page = buildMap {
-            put("items", JsonArray(items.map(::status)))
+            put("items", JsonArray(items.map(::answered)))
             if (start + items.size < list.size) put("next_cursor", JsonPrimitive(cursorAfter(items.last())))
         }
         return json(JsonObject(page).toString())

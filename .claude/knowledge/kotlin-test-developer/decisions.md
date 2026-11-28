@@ -13,3 +13,9 @@
 - A UI flow that reaches the local my at 10.0.2.2 grants ACCESS_LOCAL_NETWORK with
   `uiAutomation.grantRuntimePermission` first: the system dialog is outside Compose; on a phone, Local opens from
   "More" (#42, 2026-11-28).
+- A UI flow finds a post of a lazy list with `performScrollToNode` once the list has posts, never by waiting for its
+  text: the list composes only the posts near its restored reading position (#43, 2026-11-29).
+- A UI flow does not assume Home offers to choose a server: the app's data outlives one test, and on drive-phone one
+  run, so it chooses the local my only when Home offers it (#43, 2026-11-29).
+- The server's content in a UI flow is matched by its text with the tags removed, not replaced by spaces: a mention
+  `@<span>yuki</span>` shows as `@yuki` (#43, 2026-11-29).
