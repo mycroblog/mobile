@@ -13,7 +13,7 @@ public protocol TimelineSource: Sendable {
 
 /// Reads pages over the network with the client of the API.
 public struct RemoteTimelineSource: TimelineSource {
-    private let session: URLSession
+    let session: URLSession
 
     public init(session: URLSession = .shared) {
         self.session = session
@@ -31,10 +31,15 @@ public final class TimelineSync: Sendable {
 
     public let store: TimelineStore
     private let source: any TimelineSource
+    /// What reads posts and their threads: `postSource`, or `source` when it reads them too.
+    let postSource: (any PostSource)?
 
-    public init(store: TimelineStore, source: any TimelineSource) {
+    /// A sync that writes to `store` what `source` reads, and the posts and threads that `postSource` reads, or
+    /// `source` when it reads them too.
+    public init(store: TimelineStore, source: any TimelineSource, postSource: (any PostSource)? = nil) {
         self.store = store
         self.source = source
+        self.postSource = postSource ?? (source as? any PostSource)
     }
 
     /// Reads the newest page of `timeline`, and the older ones until they meet the stored list, up to

@@ -1,0 +1,432 @@
+import AVFoundation
+import AVKit
+import Domain
+import SwiftUI
+import UIKit
+
+/// The media of a post that the media viewer shows, and the one it shows first.
+struct MediaViewerRequest: Identifiable, Hashable {
+    /// The ID of the post whose media these are.
+    let postID: String
+    let media: [MediaAttachment]
+    /// The medium shown.
+    var index: Int
+
+    var id: String { postID }
+
+    /// The request of the media of `item` at `index`.
+    init(item: TimelineItem, index: Int) {
+        postID = item.id
+        media = item.post.media
+        self.index = min(max(0, index), max(0, item.post.media.count - 1))
+    }
+}
+
+/// Opens the media viewer at a medium of a post.
+struct OpenMediaAction {
+    let action: (TimelineItem, Int) -> Void
+
+    func callAsFunction(_ item: TimelineItem, _ index: Int) {
+        action(item, index)
+    }
+}
+
+extension EnvironmentValues {
+    /// Opens the media viewer, or nil where there is none.
+    @Entry var openMedia: OpenMediaAction?
+}
+
+/// The media of a post full screen (#43), one at a time, swiped between: an image zooms with a pinch or a double tap
+/// and pans; a video and an audio file play with the system's controls; a gifv loops muted, and waits for a tap when
+/// the system reduces motion. The description reads at the bottom. It closes with its close button and with a swipe
+/// down.
+struct MediaViewer: View {
+    let media: [MediaAttachment]
+    @Binding var index: Int
+    let close: () -> Void
+
+    /// Whether a tap on an image hid the close button and the description.
+    @State private var isChromeHidden = false
+    /// How far a swipe down moved the medium.
+    @State private var dragOffset: CGFloat = 0
+    /// The medium the pager shows, which follows `index` once the pager's pages exist.
+    @State private var page = 0
+    /// Whether the pager shows the medium asked for.
+    @State private var isReady = false
+
+    var body: some View {
+        TabView(selection: $page) {
+            ForEach(media.indices, id: \.self) { position in
+                MediaPage(
+                    attachment: media[position],
+                    isCurrent: position == page,
+                    close: close,
+                    toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { isChromeHidden.toggle() } }
+                )
+                .tag(position)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: media.count > 1 ? .always : .never))
+        .indexViewStyle(.page(backgroundDisplayMode: .always))
+        .offset(y: dragOffset)
+        .background(Color.black.opacity(1 - min(0.6, abs(dragOffset) / 600)).ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .horizontal)
+        // An image's own scroll view takes the swipe, so that it pans while zoomed.
+        .simultaneousGesture(swipeDown, including: isShowingImage ? .subviews : .all)
+        .overlay(alignment: .topLeading) {
+            if !isChromeHidden {
+                Button(action: close) {
+                    Label("Close", systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(.white)
+                .padding()
+                .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !isChromeHidden, media.indices.contains(page), let description = media[page].description {
+                DescriptionView(text: description)
+                    .padding(.bottom, media.count > 1 ? 36 : 0)
+                    .transition(.opacity)
+            }
+        }
+        .statusBarHidden(isChromeHidden)
+        .environment(\.colorScheme, .dark)
+        .accessibilityAction(.escape, close)
+        .opacity(isReady ? 1 : 0)
+        .task {
+            // A pager shows its first page when its selection is set before its pages exist: set it once they do.
+            try? await Task.sleep(for: .milliseconds(50))
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { page = index }
+            isReady = true
+            updateAudioSession()
+        }
+        .onChange(of: page) {
+            guard isReady else { return }
+            index = page
+            updateAudioSession()
+        }
+        .onDisappear { Self.setAudioCategory(.ambient) }
+    }
+
+    private var isShowingImage: Bool {
+        media.indices.contains(page) && media[page].kind == .image
+    }
+
+    /// A swipe down, or up, that closes the viewer when it goes far or fast enough. An image handles its own, since it
+    /// pans when zoomed.
+    private var swipeDown: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onChanged { drag in
+                guard !isShowingImage, abs(drag.translation.height) > abs(drag.translation.width)
+                else { return }
+                dragOffset = drag.translation.height
+            }
+            .onEnded { drag in
+                guard dragOffset != 0 else { return }
+                if abs(dragOffset) > 120 || abs(drag.predictedEndTranslation.height) > 400 {
+                    close()
+                } else {
+                    withAnimation(.spring(duration: 0.3)) { dragOffset = 0 }
+                }
+            }
+    }
+
+    /// Plays sound even when the Ring/Silent switch is set to silent while a video or an audio file is shown; a gifv
+    /// and an image leave the other apps' audio alone.
+    private func updateAudioSession() {
+        guard media.indices.contains(page) else { return }
+        switch media[page].kind {
+        case .video, .audio: Self.setAudioCategory(.playback)
+        case .image, .gifv, .unknown: Self.setAudioCategory(.ambient)
+        }
+    }
+
+    private static func setAudioCategory(_ category: AVAudioSession.Category) {
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != category else { return }
+        try? session.setCategory(category, mode: category == .playback ? .moviePlayback : .default)
+    }
+}
+
+/// The description of a medium, over the bottom of the viewer, scrolled when it is long.
+private struct DescriptionView: View {
+    let text: String
+
+    var body: some View {
+        ScrollView {
+            Text(verbatim: text)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .textSelection(.enabled)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 180)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal)
+        .padding(.bottom, 8)
+    }
+}
+
+/// One medium of the viewer.
+private struct MediaPage: View {
+    let attachment: MediaAttachment
+    let isCurrent: Bool
+    let close: () -> Void
+    let toggleChrome: () -> Void
+
+    var body: some View {
+        Group {
+            switch attachment.kind {
+            case .image:
+                ImagePage(attachment: attachment, close: close, toggleChrome: toggleChrome)
+            case .video, .audio:
+                if let url = attachment.url {
+                    PlayerPage(attachment: attachment, url: url, isCurrent: isCurrent)
+                } else {
+                    UnavailablePage(attachment: attachment)
+                }
+            case .gifv:
+                if let url = attachment.url {
+                    LoopPage(attachment: attachment, url: url, isCurrent: isCurrent)
+                } else {
+                    UnavailablePage(attachment: attachment)
+                }
+            case .unknown:
+                UnavailablePage(attachment: attachment)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// An image, loaded at its full size, that zooms and pans; its preview shows while it loads.
+private struct ImagePage: View {
+    let attachment: MediaAttachment
+    let close: () -> Void
+    let toggleChrome: () -> Void
+
+    @State private var image: UIImage?
+    @State private var didFail = false
+
+    var body: some View {
+        ZStack {
+            if let image {
+                ZoomableImage(
+                    image: image, label: attachment.description, close: close, toggleChrome: toggleChrome)
+            } else {
+                MediaPlaceholder(attachment: attachment)
+                if didFail {
+                    Label("Could Not Load the Image", systemImage: "exclamationmark.triangle")
+                        .padding()
+                        .background(.regularMaterial, in: Capsule())
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .task(id: attachment.id) {
+            guard image == nil, let url = attachment.url ?? attachment.preview else {
+                didFail = image == nil
+                return
+            }
+            if let data = try? await URLSession.shared.data(from: url).0, let loaded = UIImage(data: data) {
+                image = loaded
+            } else {
+                didFail = true
+            }
+        }
+    }
+}
+
+/// The preview of a medium, or its blurhash, fitted to the page.
+private struct MediaPlaceholder: View {
+    let attachment: MediaAttachment
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(attachment.aspectRatio.map { CGFloat($0) } ?? 1, contentMode: .fit)
+            .overlay {
+                if let blurhash = attachment.blurhash { BlurhashImage(hash: blurhash) }
+            }
+            .overlay {
+                if let preview = attachment.preview {
+                    AsyncImage(url: preview) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit() }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A video or an audio file with the system's player and its controls. It pauses when the reader swipes away.
+private struct PlayerPage: View {
+    let attachment: MediaAttachment
+    let url: URL
+    let isCurrent: Bool
+
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VideoPlayer(player: player) {
+            if attachment.kind == .audio {
+                AudioArtwork(attachment: attachment)
+                    .allowsHitTesting(false)
+            }
+        }
+        .accessibilityLabel(attachment.kind == .audio ? Text("Audio") : Text("Video"))
+        .task(id: url) {
+            if player == nil { player = AVPlayer(url: url) }
+        }
+        .onChange(of: isCurrent) { _, isCurrent in
+            if !isCurrent { player?.pause() }
+        }
+        .onDisappear { player?.pause() }
+    }
+}
+
+/// What an audio file shows while it plays: its preview, or a symbol.
+private struct AudioArtwork: View {
+    let attachment: MediaAttachment
+
+    var body: some View {
+        ZStack {
+            if attachment.preview != nil {
+                MediaPlaceholder(attachment: attachment)
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: 64))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A gifv: a video that loops muted, without the player's controls, with a button that plays and pauses it. When the
+/// system reduces motion it shows its first frame and waits for the button.
+private struct LoopPage: View {
+    let attachment: MediaAttachment
+    let url: URL
+    let isCurrent: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var loop: Loop?
+    /// What the reader chose with the button, or nil until they used it.
+    @State private var isPlayingByChoice: Bool?
+    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
+
+    private var isPlaying: Bool { isCurrent && (isPlayingByChoice ?? !reduceMotion) }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            if let loop {
+                LoopingPlayerView(player: loop.player)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("Animation"))
+                    .accessibilityAddTraits(.isImage)
+            } else {
+                MediaPlaceholder(attachment: attachment)
+            }
+            Button {
+                isPlayingByChoice = !isPlaying
+            } label: {
+                Label(
+                    isPlaying ? "Pause Animation" : "Play Animation",
+                    systemImage: isPlaying ? "pause.fill" : "play.fill"
+                )
+                .labelStyle(.iconOnly)
+                .frame(minWidth: buttonSize, minHeight: buttonSize)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .tint(.white)
+            .padding()
+            .padding(.bottom, 48)
+        }
+        .task(id: url) {
+            if loop == nil { loop = Loop(url: url) }
+            update()
+        }
+        .onChange(of: isPlaying) { update() }
+        .onDisappear { loop?.player.pause() }
+    }
+
+    private func update() {
+        guard let loop else { return }
+        if isPlaying { loop.player.play() } else { loop.player.pause() }
+    }
+
+    /// A muted player that loops one item; the looper is kept for as long as the player plays.
+    final class Loop {
+        let player: AVQueuePlayer
+        private let looper: AVPlayerLooper
+
+        init(url: URL) {
+            let item = AVPlayerItem(url: url)
+            player = AVQueuePlayer()
+            player.isMuted = true
+            player.preventsDisplaySleepDuringVideoPlayback = false
+            looper = AVPlayerLooper(player: player, templateItem: item)
+        }
+    }
+}
+
+/// A player's video in a layer, without controls.
+private struct LoopingPlayerView: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerLayerView {
+        let view = PlayerLayerView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateUIView(_ view: PlayerLayerView, context: Context) {
+        if view.playerLayer.player !== player { view.playerLayer.player = player }
+    }
+
+    final class PlayerLayerView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}
+
+/// A medium the viewer cannot show: its preview, and its file to open in the browser when there is one.
+private struct UnavailablePage: View {
+    let attachment: MediaAttachment
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "doc")
+                .font(.system(size: 56))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("This attachment cannot be shown in the app.")
+                .multilineTextAlignment(.center)
+            if let url = attachment.url {
+                Button("Open in Browser") { openURL(url) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding()
+    }
+}

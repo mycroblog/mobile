@@ -5,3 +5,6 @@
 - Before writing an XCUITest, read the labels with `scripts/drive ios install` of the app that `ios:check` built (app/ios/build/app/Build/Products/Debug-iphonesimulator/Mycroblog.app); `task ios:test-flow` is run once (#42, 2026-11-28)
 - Do not assume how many pages a sync reads on an empty store: give a stub server more posts than `maxPagesToMeet` pages hold when a test needs an older page (#42, 2026-11-28)
 - A relaunch in XCUITest: `app.terminate()` 0.5 s after pressing home lost the selected tab that a system kill keeps; wait for `.runningBackgroundSuspended` first (#42, 2026-11-28)
+- In APITests, `StubTransport.Sent.request.path` is relative to `baseURL`, which holds `/api/v1`: compare `baseURL` + path (#43, 2026-11-29)
+- A screen model (TimelineModel, ThreadModel) shows the store only while `run()` runs: start it before checking `items` after a `refresh()` (#43, 2026-11-29)
+- Find a post in XCUITest by its first word when it has a hashtag: the plain text of `#<span>tag</span>` reads `# tag`, its label `#tag` (#43, 2026-11-29)

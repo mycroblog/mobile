@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970001",
+      "role": "ancestor",
+      "depth": 0
+    },
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970002",
+      "role": "ancestor",
+      "depth": 0
+    },
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970003",
+      "role": "focus",
+      "depth": 0
+    },
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970004",
+      "role": "descendant",
+      "depth": 1
+    },
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970005",
+      "role": "descendant",
+      "depth": 2
+    },
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970006",
+      "role": "descendant",
+      "depth": 1
+    },
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970007",
+      "role": "descendant",
+      "depth": 1
+    }
+  ]
+}

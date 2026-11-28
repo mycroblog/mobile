@@ -22,16 +22,17 @@ public struct ReaderContext: Sendable, Hashable, Codable {
     public var host: String { origin.host() ?? origin.absoluteString }
 }
 
-/// Why reading a timeline failed, as the screen tells it apart.
+/// Why reading a timeline or a post's thread failed, as the screen tells it apart.
 public enum TimelineLoadError: Error, Sendable, Hashable {
     /// The server did not answer.
     case unreachable
-    /// The server does not offer the timeline (404): its destination is hidden.
+    /// The server does not offer the timeline (404): its destination is hidden. For a post: it is gone, or the reader
+    /// may not see it.
     case notFound
     /// The rate limit was reached (429); trying again is allowed after `retryAfter` seconds, when the server says.
     case rateLimited(retryAfter: Int?)
     /// The server answered with another problem; `title` is its summary, localized from `Accept-Language`.
     case problem(title: String, status: Int)
-    /// The server answered with something that is not a timeline.
+    /// The server answered with something that is not a timeline, or not a post.
     case invalidAnswer
 }

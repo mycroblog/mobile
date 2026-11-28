@@ -2,6 +2,10 @@ package dev.mycroblog.core.designsystem.post
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,20 +26,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -52,6 +63,11 @@ import dev.mycroblog.core.model.TimelinePost
  *
  * The reader opens a content warning with [onToggleContent] ([contentOpen]), and shows sensitive media with
  * [onToggleMedia] ([mediaShown]); both are screen state, kept apart from the post.
+ *
+ * A tap on the post, but not on a link or a button in it, opens its thread ([onOpen]), and a tap on a medium shown
+ * opens the media full screen ([onOpenMedia], with the medium's index). The [focused] post, the one a thread was
+ * opened for, shows its full time. A reply in a thread at [replyLevel] (1 for a direct reply, 0 for none) says its
+ * level to accessibility services, which do not see its indent.
  */
 @Composable
 fun PostItem(
@@ -61,17 +77,27 @@ fun PostItem(
     mediaShown: Boolean,
     onToggleMedia: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
+    onOpenMedia: ((Int) -> Unit)? = null,
+    focused: Boolean = false,
+    replyLevel: Int = 0,
 ) {
+    val openLabel = stringResource(R.string.post_open_thread)
+    val level = if (replyLevel > 0) stringResource(R.string.post_reply_level, replyLevel) else null
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onOpen != null) Modifier.openOnTap(onOpen) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val open = onOpen?.let { OpenAction(openLabel, it) }
         post.boostedBy?.let { BoostedBy(it) }
-        Header(post)
+        Header(post, open, focused, level)
         val warning = post.contentWarning
         if (warning != null) ContentWarning(warning, post, contentOpen, onToggleContent)
         if (warning == null || contentOpen) {
-            if (post.content.isNotEmpty()) Content(post)
+            if (post.content.isNotEmpty()) Content(post, open)
             if (post.hasUnshownContent) UnshownContent(post.url)
             if (post.media.isNotEmpty()) {
                 MediaGrid(
@@ -79,6 +105,7 @@ fun PostItem(
                     sensitive = post.post.sensitive,
                     covered = post.post.sensitive && !mediaShown,
                     onToggle = onToggleMedia,
+                    onOpen = onOpenMedia,
                 )
             }
             if (post.omittedMediaCount > 0) {
@@ -93,8 +120,53 @@ fun PostItem(
                 )
             }
         }
+        if (focused) FullTime(post.createdAt)
         Counts(post)
     }
+}
+
+/** What opens a post's thread, for the elements accessibility services offer it on. */
+private class OpenAction(val label: String, private val onOpen: () -> Unit) {
+    fun run(): Boolean {
+        onOpen()
+        return true
+    }
+}
+
+/**
+ * A tap anywhere on a post that no link or button in it takes, with the ripple of a press. It adds no semantics, so
+ * that the header and the content stay elements of their own; they carry the action for accessibility services.
+ */
+@Composable
+private fun Modifier.openOnTap(onOpen: () -> Unit): Modifier {
+    val interactions = remember { MutableInteractionSource() }
+    val current by rememberUpdatedState(onOpen)
+    return indication(interactions, ripple()).pointerInput(Unit) {
+        detectTapGestures(
+            onPress = { offset ->
+                val press = PressInteraction.Press(offset)
+                interactions.emit(press)
+                val released = tryAwaitRelease()
+                interactions.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+            },
+            onTap = { current() },
+        )
+    }
+}
+
+/** The date and time a post was posted, in full, as the post a thread was opened for shows it. */
+@Composable
+private fun FullTime(createdAt: Long) {
+    val context = LocalContext.current
+    val time = remember(createdAt) {
+        DateUtils.formatDateTime(
+            context,
+            createdAt,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or
+                DateUtils.FORMAT_SHOW_WEEKDAY,
+        )
+    }
+    Text(time, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -135,10 +207,13 @@ private fun String.aroundName(name: List<ContentRun>): List<ContentRun> {
 private const val NAME_SLOT = "\u0000"
 
 @Composable
-private fun Header(post: TimelinePost) {
+private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, level: String?) {
     val author = post.author
     Row(
-        modifier = Modifier.semantics(mergeDescendants = true) {},
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            open?.let { onClick(it.label) { it.run() } }
+            level?.let { stateDescription = it }
+        },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(author.avatar)
@@ -160,15 +235,22 @@ private fun Header(post: TimelinePost) {
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            val time = remember(post.createdAt) {
-                DateUtils.getRelativeTimeSpanString(
-                    post.createdAt,
-                    System.currentTimeMillis(),
-                    DateUtils.MINUTE_IN_MILLIS,
-                    DateUtils.FORMAT_ABBREV_RELATIVE,
-                ).toString()
+            // The focused post shows its full time under its content instead.
+            if (!focused) {
+                val time = remember(post.createdAt) {
+                    DateUtils.getRelativeTimeSpanString(
+                        post.createdAt,
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS,
+                        DateUtils.FORMAT_ABBREV_RELATIVE,
+                    ).toString()
+                }
+                Text(
+                    time,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (post.edited) {
                 Text(
                     text = stringResource(R.string.post_edited),
@@ -252,14 +334,14 @@ private fun UnshownContent(url: String?) {
 }
 
 @Composable
-private fun Content(post: TimelinePost) {
+private fun Content(post: TimelinePost, open: OpenAction?) {
     val colors = postTextColors()
     val text = remember(post.content, colors) { postAnnotatedString(post.content, colors) }
     // Its own element for accessibility services, which offer its links. It is as wide as the post, so that a
     // paragraph aligns to the start of its own direction: a right-to-left paragraph to the right.
     Text(
         text = text,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics { open?.let { onClick(it.label) { it.run() } } },
         // Each paragraph takes the direction of its own words, whatever the layout's direction.
         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
         inlineContent = rememberEmojiContent(post.post.emojis),

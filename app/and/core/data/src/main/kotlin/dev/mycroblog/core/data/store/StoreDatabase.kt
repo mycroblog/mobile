@@ -13,8 +13,8 @@ import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The store (ADR-0008): one record per post and per account, keyed by (context, id) (§2), the order of each timeline,
- * and the screen state of each timeline kept apart from the records. A record's [PostEntity.data] is the JSON of its
+ * The store (ADR-0008): one record per post and per account, keyed by (context, id) (§2), the order of each timeline
+ * and of each thread read, and the screen state of each timeline kept apart from the records. A record's [PostEntity.data] is the JSON of its
  * domain record. Everything here can be fetched again; the database is a cache that may be thrown away.
  */
 @Database(
@@ -24,8 +24,10 @@ import kotlinx.coroutines.flow.Flow
         TimelineEntryEntity::class,
         TimelineEntity::class,
         PostStateEntity::class,
+        ThreadEntity::class,
+        ThreadEntryEntity::class,
     ],
-    version = 2,
+    version = 3,
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -84,6 +86,32 @@ data class PostStateEntity(
     @ColumnInfo(name = "content_open") val contentOpen: Boolean,
     @ColumnInfo(name = "media_shown") val mediaShown: Boolean,
 )
+
+/** A thread read of a context, by the post it was read for, and when it was read (to keep the newest ones). */
+@Entity(tableName = "threads", primaryKeys = ["context", "post_id"])
+data class ThreadEntity(
+    val context: String,
+    @ColumnInfo(name = "post_id") val postId: String,
+    @ColumnInfo(name = "loaded_at") val loadedAt: Long,
+)
+
+/** The post at [position] (0 the oldest ancestor) of the thread of [threadId], with its role and reply depth. */
+@Entity(
+    tableName = "thread_entries",
+    primaryKeys = ["context", "thread_id", "position"],
+    indices = [Index("context", "post_id")],
+)
+data class ThreadEntryEntity(
+    val context: String,
+    @ColumnInfo(name = "thread_id") val threadId: String,
+    val position: Int,
+    @ColumnInfo(name = "post_id") val postId: String,
+    val role: String,
+    val depth: Int,
+)
+
+/** A row of a thread: its post and author, and the post's role and reply depth. */
+data class ThreadRow(val post: String, val account: String, val role: String, val depth: Int)
 
 /** A row of a timeline: its entry's post and author, and for a boost the boosted post and its author. */
 data class TimelineRow(
@@ -178,10 +206,15 @@ abstract class TimelineDao {
         )
     }
 
-    /** Cuts every timeline to its newest [max] entries, then drops the records no timeline holds (ADR-0008 §3). */
+    /**
+     * Cuts every timeline to its newest [max] entries and keeps the [maxThreads] threads read last, then drops the
+     * records no timeline or thread holds (ADR-0008 §3).
+     */
     @Transaction
-    open suspend fun prune(max: Int) {
+    open suspend fun prune(max: Int, maxThreads: Int) {
         deleteEntriesFrom(max)
+        deleteOldThreads(maxThreads)
+        deleteUnheldThreadEntries()
         deleteUnheldPosts()
         deleteUnheldAccounts()
         deleteUnheldPostStates()
@@ -206,10 +239,87 @@ abstract class TimelineDao {
         ) AND NOT EXISTS (
             SELECT 1 FROM timeline_entries e JOIN posts w ON w.context = e.context AND w.id = e.post_id
             WHERE w.context = posts.context AND w.boost_id = posts.id
+        ) AND NOT EXISTS (
+            SELECT 1 FROM thread_entries t WHERE t.context = posts.context AND t.post_id = posts.id
         )
         """,
     )
     abstract suspend fun deleteUnheldPosts()
+
+    @Query("DELETE FROM threads WHERE rowid NOT IN (SELECT rowid FROM threads ORDER BY loaded_at DESC LIMIT :max)")
+    abstract suspend fun deleteOldThreads(max: Int)
+
+    @Query(
+        """
+        DELETE FROM thread_entries WHERE NOT EXISTS (
+            SELECT 1 FROM threads t WHERE t.context = thread_entries.context AND t.post_id = thread_entries.thread_id
+        )
+        """,
+    )
+    abstract suspend fun deleteUnheldThreadEntries()
+
+    /** The rows of the thread read for the post [threadId], in order; a row whose records are missing is left out. */
+    @Query(
+        """
+        SELECT p.data AS post, a.data AS account, e.role AS role, e.depth AS depth
+        FROM thread_entries e
+        JOIN posts p ON p.context = e.context AND p.id = e.post_id
+        JOIN accounts a ON a.context = p.context AND a.id = p.account_id
+        WHERE e.context = :context AND e.thread_id = :threadId
+        ORDER BY e.position
+        """,
+    )
+    abstract fun threadRows(context: String, threadId: String): Flow<List<ThreadRow>>
+
+    /** The post [id] with its author, and for a boost the boosted post and its author; null when it is not stored. */
+    @Query(
+        """
+        SELECT p.data AS post, a.data AS account, b.data AS boost, ba.data AS boost_account
+        FROM posts p
+        JOIN accounts a ON a.context = p.context AND a.id = p.account_id
+        LEFT JOIN posts b ON b.context = p.context AND b.id = p.boost_id
+        LEFT JOIN accounts ba ON ba.context = b.context AND ba.id = b.account_id
+        WHERE p.context = :context AND p.id = :id
+        """,
+    )
+    abstract fun postRow(context: String, id: String): Flow<TimelineRow?>
+
+    @Query("SELECT * FROM threads WHERE context = :context AND post_id = :threadId")
+    abstract fun observeThread(context: String, threadId: String): Flow<ThreadEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsertThread(thread: ThreadEntity)
+
+    @Insert
+    abstract suspend fun insertThreadEntries(entries: List<ThreadEntryEntity>)
+
+    @Query("DELETE FROM thread_entries WHERE context = :context AND thread_id = :threadId")
+    abstract suspend fun deleteThreadEntries(context: String, threadId: String)
+
+    @Query("DELETE FROM threads WHERE context = :context AND post_id = :threadId")
+    abstract suspend fun deleteThreadRecord(context: String, threadId: String)
+
+    /** Writes a thread's records and its order at once, so that a screen never sees the order without its posts. */
+    @Transaction
+    open suspend fun writeThread(
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+        thread: ThreadEntity,
+        entries: List<ThreadEntryEntity>,
+    ) {
+        upsertAccounts(accounts)
+        upsertPosts(posts)
+        deleteThreadEntries(thread.context, thread.postId)
+        insertThreadEntries(entries)
+        upsertThread(thread)
+    }
+
+    /** Forgets the thread read for the post [threadId], as when the server says the post is gone. */
+    @Transaction
+    open suspend fun deleteThread(context: String, threadId: String) {
+        deleteThreadEntries(context, threadId)
+        deleteThreadRecord(context, threadId)
+    }
 
     @Query(
         """

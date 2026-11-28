@@ -114,6 +114,17 @@ class RootNavigationState(
         stacks.getValue(selected).add(key)
     }
 
+    /**
+     * Opens [key] as the detail of the root of the selected destination, such as a post's thread beside a timeline: in
+     * place of the screens over the root, so that one detail sits above the list.
+     */
+    fun openDetail(key: NavKey) {
+        showingMore = false
+        val stack = stacks.getValue(selected)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        stack.add(key)
+    }
+
     /** Shows the top-level destination whose root is [key]; any other key opens over the screen shown. */
     fun selectKey(key: NavKey) {
         TopLevelDestination.entries.firstOrNull { it.key == key }?.let(::select) ?: navigate(key)

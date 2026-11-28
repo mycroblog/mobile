@@ -13,6 +13,17 @@
     <string name="post_content_warning">Content warning</string>
     <string name="post_unshown_content">This post has content this app does not show yet.</string>
     <string name="post_open_on_server">Open the post</string>
+    <!-- What a tap on a post does, as accessibility services announce it: it opens the post with its replies. -->
+    <string name="post_open_thread">open the post</string>
+    <!-- What a tap on a medium of a post does, as accessibility services announce it. -->
+    <string name="post_open_media">view full screen</string>
+    <!-- What accessibility services say of a reply in a post's replies: %d is how deep it is, 1 for a direct reply. -->
+    <string name="post_reply_level">Reply, level %d</string>
+    <!-- What accessibility services say of sensitive media while they are hidden; %d is how many there are. -->
+    <plurals name="post_media_hidden">
+        <item quantity="one">%d sensitive attachment hidden</item>
+        <item quantity="other">%d sensitive attachments hidden</item>
+    </plurals>
     <string name="post_media_image">Image</string>
     <string name="post_media_gifv">Animated image</string>
     <string name="post_media_video">Video</string>

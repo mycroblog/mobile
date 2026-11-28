@@ -35,7 +35,7 @@ extension APIClient {
         }
     }
 
-    private static func timelineError(status: Int, _ answer: Components.Responses.Problem) -> TimelineLoadError {
+    package static func timelineError(status: Int, _ answer: Components.Responses.Problem) -> TimelineLoadError {
         switch status {
         case 404: return .notFound
         case 429: return .rateLimited(retryAfter: answer.headers.retryAfter)
@@ -47,7 +47,7 @@ extension APIClient {
     }
 
     /// What a failure of the generated client means to the screen; a cancellation is thrown again as itself.
-    private static func timelineError(_ error: any Error) throws -> TimelineLoadError {
+    package static func timelineError(_ error: any Error) throws -> TimelineLoadError {
         let underlying = (error as? ClientError)?.underlyingError ?? error
         if underlying is CancellationError || (underlying as? URLError)?.code == .cancelled {
             throw CancellationError()
@@ -106,12 +106,15 @@ extension Post {
             id: status.id,
             accountID: status.account.id,
             boostOf: status.boost?.id,
+            inReplyToID: status.inReplyToId,
             url: status.url.flatMap(URL.init(string:)),
             createdAt: status.createdAt,
             editedAt: status.editedAt,
             contentWarning: status.spoilerText.isEmpty
                 ? nil : PostContentParser.runs(text: status.spoilerText, emojis: emojis),
-            content: PostContentParser.blocks(html: status.content, emojis: emojis),
+            // An article's body comes only with the post read alone; the app does not show articles yet, so a post
+            // looks the same in a timeline and opened (the line of its unshown parts).
+            content: status.article == nil ? PostContentParser.blocks(html: status.content, emojis: emojis) : [],
             isSensitive: status.sensitive,
             media: status.mediaAttachments.map { MediaAttachment($0) },
             omittedMediaCount: status.omittedMediaCount ?? 0,
@@ -169,7 +172,8 @@ extension MediaAttachment {
             description: attachment.description.flatMap { $0.isEmpty ? nil : $0 },
             preview: attachment.previewUrl.flatMap(URL.init(string:)),
             blurhash: attachment.blurhash,
-            aspectRatio: aspectRatio
+            aspectRatio: aspectRatio,
+            url: attachment.url.flatMap(URL.init(string:))
         )
     }
 }

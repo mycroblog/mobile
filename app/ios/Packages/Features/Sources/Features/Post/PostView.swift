@@ -3,6 +3,9 @@ import SwiftUI
 
 /// A post as every list of posts shows it (#41): who boosted it, the author, the time, the content warning, the
 /// content, the media and the counts. VoiceOver reads it as one element, whose links and buttons are its actions.
+///
+/// A tap on the post, not on a link or a button of it, opens it with `open` (#43); a tap on a medium opens the media
+/// viewer. The post opened in its thread is emphasized and shows its full time.
 struct PostView: View {
     let item: TimelineItem
     /// Whether the reader opened the content warning.
@@ -12,8 +15,13 @@ struct PostView: View {
     let toggleContent: () -> Void
     /// Shows the hidden media, or hides them again.
     let toggleMedia: () -> Void
+    /// Opens the post's thread, or nil when the post is the one open.
+    var open: (() -> Void)?
+    /// Whether the post is the one opened in its thread.
+    var isFocused = false
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.openMedia) private var openMedia
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
 
@@ -44,6 +52,9 @@ struct PostView: View {
                     if !isContentHidden {
                         if !post.content.isEmpty {
                             PostContentView(blocks: post.content)
+                                .font(isFocused ? .title3 : .body)
+                                // All of it, whatever height a list proposes for the row.
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         if !post.media.isEmpty || post.omittedMediaCount > 0 {
                             MediaGrid(
@@ -51,23 +62,43 @@ struct PostView: View {
                                 omittedCount: post.omittedMediaCount,
                                 isHidden: isMediaHidden,
                                 canHide: item.isMediaHidden && isMediaShown,
-                                toggle: toggleMedia
+                                toggle: toggleMedia,
+                                open: openMedia.map { openMedia in { index in openMedia(item, index) } },
+                                openPost: open
                             )
                         }
                         if post.hasUnshownParts, let url = post.url {
                             UnshownPartsLine(url: url)
                         }
                     }
+                    if isFocused {
+                        fullTime
+                    }
                     PostCountsView(counts: post.counts)
                 }
             }
         }
         .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .onTapGesture { open?() }
         .accessibilityElement(children: .combine)
         // A post is one element whatever it holds: not a button, not an image, not plain text. Its buttons are its
         // actions.
         .accessibilityRemoveTraits([.isButton, .isImage, .isStaticText, .isLink])
+        .accessibilityAction {
+            open?()
+        }
+        .accessibilityHint(open == nil ? Text(verbatim: "") : Text("Opens the post and its replies."))
         .accessibilityActions {
+            if !isContentHidden, !isMediaHidden, openMedia != nil {
+                ForEach(post.media.indices, id: \.self) { index in
+                    Button {
+                        openMedia?(item, index)
+                    } label: {
+                        Text(post.media.count == 1 ? "Open Media" : "Open Media \(index + 1)")
+                    }
+                }
+            }
             if post.contentWarning != nil {
                 Button(isContentOpen ? LocalizedStringKey("Hide Content") : "Show Content", action: toggleContent)
             }
@@ -87,7 +118,20 @@ struct PostView: View {
         }
     }
 
-    private var header: some View {
+    @ViewBuilder private var header: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // One to a line, so that nothing wraps into its neighbour.
+            VStack(alignment: .leading, spacing: 2) {
+                authorName
+                handle
+                time
+            }
+        } else {
+            compactHeader
+        }
+    }
+
+    private var compactHeader: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 authorName
@@ -126,8 +170,25 @@ struct PostView: View {
         }
     }
 
+    /// The date and time of the post, and of its last edit, in full: the opened post shows them under its content.
+    private var fullTime: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(post.createdAt, format: .dateTime.year().month(.wide).day().hour().minute())
+            if let editedAt = post.editedAt {
+                Text("Edited \(Text(editedAt, format: .dateTime.year().month(.wide).day().hour().minute()))")
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(.top, 2)
+    }
+
     private var time: some View {
-        HStack(spacing: 4) {
+        // At the accessibility sizes "Edited" goes under the time, so that neither wraps beside the other.
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
             Text(post.createdAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
             if post.isEdited {
                 Text("Edited")
@@ -135,7 +196,7 @@ struct PostView: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-        .lineLimit(1)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
     }
 
     private func contentWarning(_ warning: [ContentRun]) -> some View {
@@ -287,6 +348,8 @@ private struct UnshownPartsLine: View {
             .foregroundStyle(.secondary)
             Button("Open on the Web") { openURL(url) }
                 .font(.subheadline)
+                // Only the button opens the web, not the whole row of a list.
+                .buttonStyle(.borderless)
                 .accessibilityHidden(true)
         }
     }

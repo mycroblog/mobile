@@ -31,6 +31,7 @@ test('other loops, single process lookups and other tools pass', () => {
     'while read -r line; do echo "$line"; done < list.txt',
     'sleep 1',
     'grep -n "until" docs/adr/0008-data-and-sync.md',
+    'ps -axo pid,command | grep -E "until |while .*sleep|pgrep -f"',
   ]) {
     assert.equal(bash(command), null, command);
   }

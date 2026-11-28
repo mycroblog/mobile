@@ -46,6 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.feature.timeline.api.MediaViewerKey
+import dev.mycroblog.feature.timeline.api.ThreadKey
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,8 +56,15 @@ import kotlinx.coroutines.flow.filter
 
 /** A public timeline's screen with its ViewModel. */
 @Composable
-internal fun PublicTimelineRoute(title: String, viewModel: PublicTimelineViewModel, onUp: (() -> Unit)?) {
+internal fun PublicTimelineRoute(
+    title: String,
+    viewModel: PublicTimelineViewModel,
+    onUp: (() -> Unit)?,
+    onOpenThread: (ThreadKey) -> Unit,
+    onOpenMedia: (MediaViewerKey) -> Unit,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val origin = uiState.server?.origin
     PublicTimelineScreen(
         title = title,
         uiState = uiState,
@@ -66,13 +76,17 @@ internal fun PublicTimelineRoute(title: String, viewModel: PublicTimelineViewMod
         onToggleContent = viewModel::toggleContent,
         onToggleMedia = viewModel::toggleMedia,
         onUp = onUp,
+        // A boost opens the boosted post.
+        onOpenPost = { post -> origin?.let { onOpenThread(ThreadKey(it, post.post.id)) } },
+        onOpenMedia = { post, index -> origin?.let { onOpenMedia(MediaViewerKey(it, post.post.id, index)) } },
     )
 }
 
 /**
  * A public timeline: its posts, pull to refresh, older posts at the end of the list, and its loading, empty and error
  * states. It holds no state but the list's scroll, which it restores once from [PublicTimelineUiState.restore] and
- * reports with [onScrolled].
+ * reports with [onScrolled]. A tap on a post opens its thread ([onOpenPost]), and on a medium its media full screen
+ * ([onOpenMedia]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +102,8 @@ fun PublicTimelineScreen(
     onToggleMedia: (String) -> Unit,
     modifier: Modifier = Modifier,
     onUp: (() -> Unit)? = null,
+    onOpenPost: (TimelinePost) -> Unit = {},
+    onOpenMedia: (TimelinePost, Int) -> Unit = { _, _ -> },
 ) {
     Scaffold(
         modifier = modifier,
@@ -137,6 +153,8 @@ fun PublicTimelineScreen(
                             onScrolled,
                             onToggleContent,
                             onToggleMedia,
+                            onOpenPost,
+                            onOpenMedia,
                         )
                     }
                 }
@@ -156,6 +174,8 @@ private fun Posts(
     onScrolled: (String, Int) -> Unit,
     onToggleContent: (String) -> Unit,
     onToggleMedia: (String) -> Unit,
+    onOpenPost: (TimelinePost) -> Unit,
+    onOpenMedia: (TimelinePost, Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val posts by rememberUpdatedState(uiState.posts)
@@ -191,6 +211,8 @@ private fun Posts(
                         mediaShown = post.id in uiState.shownMedia,
                         onToggleMedia = { onToggleMedia(post.id) },
                         modifier = Modifier.widthIn(max = ContentMaxWidth),
+                        onOpen = { onOpenPost(post) },
+                        onOpenMedia = { index -> onOpenMedia(post, index) },
                     )
                     HorizontalDivider()
                 }

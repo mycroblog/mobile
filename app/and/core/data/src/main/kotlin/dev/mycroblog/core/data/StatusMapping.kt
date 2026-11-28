@@ -72,7 +72,9 @@ private fun Status.toPostRecord(): PostRecord {
         createdAt = createdAt.toEpochMilliseconds(),
         url = url?.toString(),
         contentWarning = spoilerText.takeIf { it.isNotEmpty() }?.let { PostContentParser.parsePlainRuns(it, emojis) },
-        content = PostContentParser.parseHtml(content, emojis),
+        // An article's body comes only from `GET /statuses/{id}`, never in a list. This app does not show articles
+        // yet, so a record keeps none, and an article shows the same wherever it was read.
+        content = if (article != null) emptyList() else PostContentParser.parseHtml(content, emojis),
         sensitive = sensitive,
         media = mediaAttachments.map { it.toModel() },
         omittedMediaCount = omittedMediaCount ?: 0,
@@ -98,6 +100,8 @@ private fun MediaAttachment.toModel(): Media {
         preview = previewUrl?.toString(),
         blurhash = blurhash,
         aspectRatio = if (width != null && height != null && height > 0) width / height.toFloat() else null,
+        url = url?.toString(),
+        still = variants?.large?.url?.toString() ?: previewUrl?.toString(),
     )
 }
 

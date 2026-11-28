@@ -16,6 +16,12 @@ public final class ReaderSession {
     @ObservationIgnored private let sync: TimelineSync?
     @ObservationIgnored private let serverStore: ChosenServerStore
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
+    @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
+
+    private struct ThreadKey: Hashable {
+        let context: ReaderContext
+        let postID: String
+    }
 
     private struct TimelineKey: Hashable {
         let context: ReaderContext
@@ -73,6 +79,17 @@ public final class ReaderSession {
             self?.timelineIsUnavailable(timeline, in: context)
         }
         timelineModels[key] = model
+        return model
+    }
+
+    /// The model of the thread of the post `postID` of the chosen server, kept while the session lives so that a
+    /// width change keeps its place; nil when no server is chosen or no store could be opened.
+    public func threadModel(of postID: String) -> ThreadModel? {
+        guard let context = server?.context, let sync else { return nil }
+        let key = ThreadKey(context: context, postID: postID)
+        if let model = threadModels[key] { return model }
+        let model = ThreadModel(postID: postID, context: context, sync: sync)
+        threadModels[key] = model
         return model
     }
 

@@ -3,7 +3,8 @@ import SwiftUI
 import UIKit
 
 /// The media of a post as previews in a grid, behind their blurhash while they are hidden, and the number of media
-/// the server left out. Video and gifv show their preview image only: nothing plays in a timeline.
+/// the server left out. Video and gifv show their preview image only: nothing plays in a list. A tap on a shown
+/// medium opens the media viewer at it (#43).
 struct MediaGrid: View {
     let media: [MediaAttachment]
     let omittedCount: Int
@@ -11,27 +12,51 @@ struct MediaGrid: View {
     /// Whether the media were hidden and the reader showed them, so that they can be hidden again.
     let canHide: Bool
     let toggle: () -> Void
+    /// Opens the media viewer at the medium of the index, or nil when there is no viewer.
+    var open: ((Int) -> Void)?
+    /// Opens the post's thread, which a tap on hidden media does as a tap on the post does; nil when the post is the
+    /// one open. The media stay hidden there until the reader shows them.
+    var openPost: (() -> Void)?
 
     /// The height of what the reader sees of the list, which no medium is taller than.
     @Environment(\.visibleHeight) private var visibleHeight
     @ScaledMetric(relativeTo: .body) private var minimumHitTarget: CGFloat = 44
+    /// The width of the grid, which sets the height of its tiles.
+    @State private var gridWidth: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(rows.indices, id: \.self) { row in
-                        GridRow {
+                        HStack(spacing: 4) {
                             ForEach(rows[row]) { attachment in
                                 // The size follows the width and the medium's shape, never the text size.
-                                Color.clear
-                                    .aspectRatio(aspectRatio(of: attachment), contentMode: .fit)
-                                    .overlay { MediaTile(attachment: attachment, isHidden: isHidden) }
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
+                                if media.count == 1 {
+                                    Color.clear
+                                        .aspectRatio(aspectRatio(of: attachment), contentMode: .fit)
+                                        .overlay { tile(attachment) }
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
+                                } else {
+                                    // Several are squares two to a row; a medium alone on the last row spans it.
+                                    Color.clear
+                                        .frame(
+                                            maxWidth: rows[row].count == 1 ? tileSide * 2 + 4 : tileSide,
+                                            minHeight: tileSide, maxHeight: tileSide
+                                        )
+                                        .overlay { tile(attachment) }
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
                             }
                         }
                     }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { width in
+                    gridWidth = width
                 }
                 if isHidden {
                     Button(action: toggle) {
@@ -67,6 +92,32 @@ struct MediaGrid: View {
         }
     }
 
+    @ViewBuilder private func tile(_ attachment: MediaAttachment) -> some View {
+        if !isHidden, let open, let index = media.firstIndex(of: attachment) {
+            Button {
+                open(index)
+            } label: {
+                MediaTile(attachment: attachment, isHidden: false)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .clipped()
+        } else if isHidden, let openPost {
+            MediaTile(attachment: attachment, isHidden: true)
+                .onTapGesture(perform: openPost)
+        } else {
+            MediaTile(attachment: attachment, isHidden: isHidden)
+        }
+    }
+
+    /// The side of a square tile of several: as wide as its column, no taller than the cap.
+    private var tileSide: CGFloat {
+        let column = max(0, (gridWidth - 4) / 2)
+        // The visible height caps it, but never below half the column, which would crop each medium to a strip.
+        return min(column, max(maxTileHeight, column / 2))
+    }
+
     /// The tallest a tile may be: most of the visible height for one medium, half of it for a row of two.
     private var maxTileHeight: CGFloat {
         guard visibleHeight.isFinite, visibleHeight > 0 else { return .infinity }
@@ -99,7 +150,10 @@ private struct MediaTile: View {
                 if !isHidden, let preview = attachment.preview {
                     AsyncImage(url: preview) { phase in
                         if let image = phase.image {
+                            // The frame takes the tile's size whatever the image's shape, so that what overflows is
+                            // only drawn and clipped, never hit or framed for VoiceOver.
                             image.resizable().scaledToFill()
+                                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                         }
                     }
                 }
@@ -114,6 +168,7 @@ private struct MediaTile: View {
                 }
             }
             .clipped()
+            .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityAddTraits(.isImage)

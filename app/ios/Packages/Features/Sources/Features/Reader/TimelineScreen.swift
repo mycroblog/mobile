@@ -3,10 +3,16 @@ import Domain
 import SwiftUI
 
 /// The screen of a public timeline (#42): the posts the store holds, newest first, pulled to refresh, with older
-/// pages read when the reader reaches the end, and the reading position kept across launches (ADR-0008 §3).
+/// pages read when the reader reaches the end, and the reading position kept across launches (ADR-0008 §3). A tap on a
+/// post opens its thread, the boosted post's for a boost (#43).
 struct TimelineScreen: View {
     let model: TimelineModel
     let title: LocalizedStringKey
+    /// The ID of the post whose thread is open beside the list, which the list marks; nil in compact width, where the
+    /// thread covers the list.
+    var selection: String?
+    /// Opens the thread of the post of the ID, or nil when posts do not open.
+    var open: ((String) -> Void)?
 
     @State private var position = ScrollPosition(idType: String.self)
     /// Where the rows are, read without redrawing: the top of each visible row in the scroll view, and the offset.
@@ -66,14 +72,18 @@ struct TimelineScreen: View {
                 ForEach(model.items) { item in
                     PostView(
                         item: item,
-                        isContentOpen: model.openedContentWarnings.contains(item.id),
-                        isMediaShown: model.shownMedia.contains(item.id),
-                        toggleContent: { model.toggleContentWarning(of: item.id) },
-                        toggleMedia: { model.toggleMedia(of: item.id) }
+                        // Kept by post, the boosted one for a boost, so that the thread shows the same choice.
+                        isContentOpen: model.openedContentWarnings.contains(item.post.id),
+                        isMediaShown: model.shownMedia.contains(item.post.id),
+                        toggleContent: { model.toggleContentWarning(of: item.post.id) },
+                        toggleMedia: { model.toggleMedia(of: item.post.id) },
+                        open: open.map { open in { open(item.post.id) } }
                     )
+                    .accessibilityAddTraits(isSelected(item) ? .isSelected : [])
                     .padding(.horizontal)
                     .frame(maxWidth: readableWidth)
                     .frame(maxWidth: .infinity)
+                    .background(isSelected(item) ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear))
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .scrollView).minY
                     } action: { minY in
@@ -152,6 +162,11 @@ struct TimelineScreen: View {
 
     private func retry() {
         Task { await model.retry() }
+    }
+
+    /// Whether the thread of `item` is open beside the list.
+    private func isSelected(_ item: TimelineItem) -> Bool {
+        selection == item.post.id
     }
 
     /// Scrolls to where the reader was, once, when the store has been read: to the top of the saved anchor, then by
