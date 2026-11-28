@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -113,22 +114,24 @@ fun MediaViewerScreen(uiState: MediaViewerUiState, onClose: () -> Unit, modifier
     val dismissDistance = with(LocalDensity.current) { DismissDistance.toPx() }
     var zoomed by remember { mutableStateOf(false) }
     val fade = (abs(dismiss) / (dismissDistance * DISMISS_FADE)).coerceIn(0f, MAX_FADE)
+    // The swipe down that dismisses the viewer is detected on each page, inside the pager, so that the pager's
+    // horizontal swipe has no gesture above it to compete with.
+    val dismissDrag = Modifier.draggable(
+        orientation = Orientation.Vertical,
+        enabled = !zoomed,
+        state = rememberDraggableState { delta -> dismiss += delta },
+        onDragStopped = { velocity ->
+            if (abs(dismiss) > dismissDistance || abs(velocity) > DISMISS_VELOCITY) {
+                onClose()
+            } else {
+                animate(dismiss, 0f) { value, _ -> dismiss = value }
+            }
+        },
+    )
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Backdrop.copy(alpha = 1f - fade))
-            .draggable(
-                orientation = Orientation.Vertical,
-                enabled = !zoomed,
-                state = rememberDraggableState { delta -> dismiss += delta },
-                onDragStopped = { velocity ->
-                    if (abs(dismiss) > dismissDistance || abs(velocity) > DISMISS_VELOCITY) {
-                        onClose()
-                    } else {
-                        animate(dismiss, 0f) { value, _ -> dismiss = value }
-                    }
-                },
-            ),
+            .background(Backdrop.copy(alpha = 1f - fade)),
     ) {
         when {
             uiState.read && media.isEmpty() -> Text(
@@ -146,12 +149,15 @@ fun MediaViewerScreen(uiState: MediaViewerUiState, onClose: () -> Unit, modifier
                     state = pager,
                     userScrollEnabled = !zoomed,
                     key = { it },
+                    // A slow swipe past a quarter of the page turns it, not only one past half.
+                    flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = PAGE_THRESHOLD),
                     modifier = Modifier.fillMaxSize().graphicsLayer { translationY = dismiss },
                 ) { page ->
                     MediaPage(
                         medium = media[page],
                         active = pager.settledPage == page,
                         onZoomed = { if (pager.currentPage == page) zoomed = it },
+                        modifier = dismissDrag,
                     )
                 }
                 Chrome(media, pager, onClose)
@@ -225,9 +231,9 @@ private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
 
 /** One medium of the viewer; only the [active] page plays, so that a page swiped away stops and frees its player. */
 @Composable
-private fun MediaPage(medium: Media, active: Boolean, onZoomed: (Boolean) -> Unit) {
+private fun MediaPage(medium: Media, active: Boolean, onZoomed: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val url = medium.url
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (medium.type) {
             MediaType.IMAGE -> ZoomableImage(url ?: medium.still ?: medium.preview, onZoomed)
 
@@ -429,5 +435,6 @@ private const val DISMISS_FADE = 3f
 private const val MAX_FADE = 0.6f
 private val DescriptionMaxHeight = 160.dp
 private val AudioControlsHeight = 160.dp
+private const val PAGE_THRESHOLD = 0.25f
 private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f

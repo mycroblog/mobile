@@ -1,5 +1,10 @@
 package dev.mycroblog.feature.settings.impl
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +39,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.NavigateUpButton
@@ -97,6 +104,18 @@ internal fun ChooseServerRoute(
             action()
         }
     }
+    // Whether the permission is still missing is read again whenever the screen resumes, as after the app's settings.
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumed++
+        onPauseOrDispose {}
+    }
+    val lookup = uiState.lookup
+    val localNetworkDenied = remember(lookup, resumed) {
+        lookup is ServerLookupState.Failed &&
+            lookup.failure == InstanceLookupFailure.NoAnswer &&
+            context.needsLocalNetworkPermission(uiState.address)
+    }
     ChooseServerScreen(
         address = address,
         uiState = uiState,
@@ -104,12 +123,26 @@ internal fun ChooseServerRoute(
         onRetry = { withLocalNetwork(viewModel::retry) },
         onRead = { ServerAddress.parse(uiState.address)?.let(onRead) },
         onUp = onUp,
+        localNetworkDenied = localNetworkDenied,
+        onOpenAppSettings = { context.openAppSettings() },
     )
+}
+
+/** Opens the system's page of this app, where its permissions are granted. */
+private fun Context.openAppSettings() {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // A system without that page: the message still says how to grant the permission.
+    }
 }
 
 /**
  * The server screen: a field for the address of a server, "Look up", and the instance it found, with [onRead] to read
  * it without an account, or why it found none. It holds no state: [address] is the field's text and [uiState] the rest.
+ * When a server of the local network did not answer because the reader denied the permission to reach it
+ * ([localNetworkDenied]), it says so and how to grant it, with [onOpenAppSettings].
  */
 @Composable
 fun ChooseServerScreen(
@@ -120,6 +153,8 @@ fun ChooseServerScreen(
     modifier: Modifier = Modifier,
     onRead: () -> Unit = {},
     onUp: (() -> Unit)? = null,
+    localNetworkDenied: Boolean = false,
+    onOpenAppSettings: () -> Unit = {},
 ) {
     // A lookup that starts, its result, or an address found invalid ends the field's focus and hides the keyboard, so
     // that the result or the error shows. The keyboard is hidden by itself too: after the permission dialog, the window
@@ -169,7 +204,7 @@ fun ChooseServerScreen(
                     LookUpButton(uiState, onLookUp, Modifier.align(Alignment.End))
                 }
                 Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
-                    LookupResult(uiState.lookup, onRetry, onRead)
+                    LookupResult(uiState.lookup, onRetry, onRead, localNetworkDenied, onOpenAppSettings)
                 }
             }
         }
@@ -231,7 +266,13 @@ private fun AddressField(
 }
 
 @Composable
-private fun LookupResult(lookup: ServerLookupState, onRetry: () -> Unit, onRead: () -> Unit) {
+private fun LookupResult(
+    lookup: ServerLookupState,
+    onRetry: () -> Unit,
+    onRead: () -> Unit,
+    localNetworkDenied: Boolean,
+    onOpenAppSettings: () -> Unit,
+) {
     when (lookup) {
         ServerLookupState.Idle, ServerLookupState.InvalidAddress -> Unit
 
@@ -268,17 +309,33 @@ private fun LookupResult(lookup: ServerLookupState, onRetry: () -> Unit, onRead:
         }
 
         is ServerLookupState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val host = lookup.host.isolated()
             Text(
-                text = lookup.failure.message(lookup.host.isolated()),
+                text = if (localNetworkDenied) {
+                    stringResource(R.string.choose_server_local_network_denied, host)
+                } else {
+                    lookup.failure.message(host)
+                },
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = SentenceDirection),
                 color = MaterialTheme.colorScheme.error,
             )
-            val tryAgain = stringResource(R.string.choose_server_try_again)
-            OutlinedButton(
-                onClick = onRetry,
-                modifier = Modifier.buttonSemantics(tryAgain, enabled = true, onClick = onRetry),
-            ) {
-                Text(tryAgain)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (localNetworkDenied) {
+                    val settings = stringResource(R.string.choose_server_open_app_settings)
+                    Button(
+                        onClick = onOpenAppSettings,
+                        modifier = Modifier.buttonSemantics(settings, enabled = true, onClick = onOpenAppSettings),
+                    ) {
+                        Text(settings)
+                    }
+                }
+                val tryAgain = stringResource(R.string.choose_server_try_again)
+                OutlinedButton(
+                    onClick = onRetry,
+                    modifier = Modifier.buttonSemantics(tryAgain, enabled = true, onClick = onRetry),
+                ) {
+                    Text(tryAgain)
+                }
             }
         }
     }

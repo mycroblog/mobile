@@ -14,6 +14,9 @@
     <string name="choose_server_looking_up">Looking up %1$s…</string>
     <!-- %1$s is the host that was looked up. -->
     <string name="choose_server_no_answer">Could not reach %1$s. Check the address and your connection.</string>
+    <!-- %1$s is the host on the local network, which the app may not reach without the permission. -->
+    <string name="choose_server_local_network_denied">%1$s is on your local network, and this app needs the Nearby devices permission to reach it. Open the app\'s settings, choose Permissions, then Nearby devices, and allow it. Then try again.</string>
+    <string name="choose_server_open_app_settings">Open app settings</string>
     <string name="choose_server_not_mycroblog">%1$s is not a mycroblog server.</string>
     <!-- %1$s is the host, %2$s the reason the server gave. -->
     <string name="choose_server_problem">%1$s could not be read: %2$s</string>
