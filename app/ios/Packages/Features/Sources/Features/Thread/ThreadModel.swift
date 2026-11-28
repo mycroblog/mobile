@@ -61,11 +61,22 @@ public final class ThreadModel {
         }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.observeStore() }
+            group.addTask { await self.observeDisplayStates() }
             if !didRefreshOnOpen {
                 didRefreshOnOpen = true
                 group.addTask { await self.refresh() }
             }
         }
+    }
+
+    /// Follows what the reader opened or showed, which another screen of the same post may change.
+    private func observeDisplayStates() async {
+        do {
+            for try await states in sync.store.observeDisplayStates(in: context) {
+                openedContentWarnings = Set(states.filter { $0.value.isContentOpen }.keys)
+                shownMedia = Set(states.filter { $0.value.isMediaShown }.keys)
+            }
+        } catch {}
     }
 
     private func observeStore() async {

@@ -72,10 +72,11 @@ struct TimelineScreen: View {
                 ForEach(model.items) { item in
                     PostView(
                         item: item,
-                        isContentOpen: model.openedContentWarnings.contains(item.id),
-                        isMediaShown: model.shownMedia.contains(item.id),
-                        toggleContent: { model.toggleContentWarning(of: item.id) },
-                        toggleMedia: { model.toggleMedia(of: item.id) },
+                        // Kept by post, the boosted one for a boost, so that the thread shows the same choice.
+                        isContentOpen: model.openedContentWarnings.contains(item.post.id),
+                        isMediaShown: model.shownMedia.contains(item.post.id),
+                        toggleContent: { model.toggleContentWarning(of: item.post.id) },
+                        toggleMedia: { model.toggleMedia(of: item.post.id) },
                         open: open.map { open in { open(item.post.id) } }
                     )
                     .accessibilityAddTraits(isSelected(item) ? .isSelected : [])

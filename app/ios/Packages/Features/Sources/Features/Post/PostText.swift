@@ -81,6 +81,12 @@ struct RunsText: View {
     }
 
     private static func attributed(_ text: String, run: ContentRun) -> AttributedString {
+        // A word joiner after the `#` or `@` of a hashtag or a mention keeps it on the line of its name, which a line
+        // may otherwise break before, as before a CJK character.
+        var text = text
+        if run.link != nil, let sign = text.first, sign == "#" || sign == "@" {
+            text.insert("\u{2060}", at: text.index(after: text.startIndex))
+        }
         var string = AttributedString(text)
         var intent: InlinePresentationIntent = []
         for style in run.styles {

@@ -53,6 +53,8 @@ struct PostView: View {
                         if !post.content.isEmpty {
                             PostContentView(blocks: post.content)
                                 .font(isFocused ? .title3 : .body)
+                                // All of it, whatever height a list proposes for the row.
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         if !post.media.isEmpty || post.omittedMediaCount > 0 {
                             MediaGrid(
@@ -116,7 +118,20 @@ struct PostView: View {
         }
     }
 
-    private var header: some View {
+    @ViewBuilder private var header: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // One to a line, so that nothing wraps into its neighbour.
+            VStack(alignment: .leading, spacing: 2) {
+                authorName
+                handle
+                time
+            }
+        } else {
+            compactHeader
+        }
+    }
+
+    private var compactHeader: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 authorName
@@ -177,7 +192,7 @@ struct PostView: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-        .lineLimit(1)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
     }
 
     private func contentWarning(_ warning: [ContentRun]) -> some View {
@@ -329,6 +344,8 @@ private struct UnshownPartsLine: View {
             .foregroundStyle(.secondary)
             Button("Open on the Web") { openURL(url) }
                 .font(.subheadline)
+                // Only the button opens the web, not the whole row of a list.
+                .buttonStyle(.borderless)
                 .accessibilityHidden(true)
         }
     }

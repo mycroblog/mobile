@@ -112,7 +112,9 @@ extension Post {
             editedAt: status.editedAt,
             contentWarning: status.spoilerText.isEmpty
                 ? nil : PostContentParser.runs(text: status.spoilerText, emojis: emojis),
-            content: PostContentParser.blocks(html: status.content, emojis: emojis),
+            // An article's body comes only with the post read alone; the app does not show articles yet, so a post
+            // looks the same in a timeline and opened (the line of its unshown parts).
+            content: status.article == nil ? PostContentParser.blocks(html: status.content, emojis: emojis) : [],
             isSensitive: status.sensitive,
             media: status.mediaAttachments.map { MediaAttachment($0) },
             omittedMediaCount: status.omittedMediaCount ?? 0,

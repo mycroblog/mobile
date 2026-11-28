@@ -21,6 +21,8 @@ struct MediaGrid: View {
     /// The height of what the reader sees of the list, which no medium is taller than.
     @Environment(\.visibleHeight) private var visibleHeight
     @ScaledMetric(relativeTo: .body) private var minimumHitTarget: CGFloat = 44
+    /// The width of the grid, which sets the height of its tiles.
+    @State private var gridWidth: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -30,14 +32,28 @@ struct MediaGrid: View {
                         GridRow {
                             ForEach(rows[row]) { attachment in
                                 // The size follows the width and the medium's shape, never the text size.
-                                Color.clear
-                                    .aspectRatio(aspectRatio(of: attachment), contentMode: .fit)
-                                    .overlay { tile(attachment) }
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
+                                if media.count == 1 {
+                                    Color.clear
+                                        .aspectRatio(aspectRatio(of: attachment), contentMode: .fit)
+                                        .overlay { tile(attachment) }
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
+                                } else {
+                                    // Several fill their column, square until the visible height caps them.
+                                    Color.clear
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: tileHeight)
+                                        .overlay { tile(attachment) }
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
                             }
                         }
                     }
+                }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { width in
+                    gridWidth = width
                 }
                 if isHidden {
                     Button(action: toggle) {
@@ -90,6 +106,12 @@ struct MediaGrid: View {
         } else {
             MediaTile(attachment: attachment, isHidden: isHidden)
         }
+    }
+
+    /// The height of a tile of several: as tall as its column is wide, no taller than the cap.
+    private var tileHeight: CGFloat {
+        let column = max(0, (gridWidth - 4) / 2)
+        return min(column, maxTileHeight)
     }
 
     /// The tallest a tile may be: most of the visible height for one medium, half of it for a row of two.

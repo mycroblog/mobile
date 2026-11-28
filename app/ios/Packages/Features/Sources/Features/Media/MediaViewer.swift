@@ -49,13 +49,17 @@ struct MediaViewer: View {
     @State private var isChromeHidden = false
     /// How far a swipe down moved the medium.
     @State private var dragOffset: CGFloat = 0
+    /// The medium the pager shows, which follows `index` once the pager's pages exist.
+    @State private var page = 0
+    /// Whether the pager shows the medium asked for.
+    @State private var isReady = false
 
     var body: some View {
-        TabView(selection: $index) {
+        TabView(selection: $page) {
             ForEach(media.indices, id: \.self) { position in
                 MediaPage(
                     attachment: media[position],
-                    isCurrent: position == index,
+                    isCurrent: position == page,
                     close: close,
                     toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { isChromeHidden.toggle() } }
                 )
@@ -85,7 +89,7 @@ struct MediaViewer: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if !isChromeHidden, media.indices.contains(index), let description = media[index].description {
+            if !isChromeHidden, media.indices.contains(page), let description = media[page].description {
                 DescriptionView(text: description)
                     .padding(.bottom, media.count > 1 ? 36 : 0)
                     .transition(.opacity)
@@ -94,13 +98,26 @@ struct MediaViewer: View {
         .statusBarHidden(isChromeHidden)
         .environment(\.colorScheme, .dark)
         .accessibilityAction(.escape, close)
-        .onAppear(perform: updateAudioSession)
-        .onChange(of: index) { updateAudioSession() }
+        .opacity(isReady ? 1 : 0)
+        .task {
+            // A pager shows its first page when its selection is set before its pages exist: set it once they do.
+            try? await Task.sleep(for: .milliseconds(50))
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { page = index }
+            isReady = true
+            updateAudioSession()
+        }
+        .onChange(of: page) {
+            guard isReady else { return }
+            index = page
+            updateAudioSession()
+        }
         .onDisappear { Self.setAudioCategory(.ambient) }
     }
 
     private var isShowingImage: Bool {
-        media.indices.contains(index) && media[index].kind == .image
+        media.indices.contains(page) && media[page].kind == .image
     }
 
     /// A swipe down, or up, that closes the viewer when it goes far or fast enough. An image handles its own, since it
@@ -125,8 +142,8 @@ struct MediaViewer: View {
     /// Plays sound even when the Ring/Silent switch is set to silent while a video or an audio file is shown; a gifv
     /// and an image leave the other apps' audio alone.
     private func updateAudioSession() {
-        guard media.indices.contains(index) else { return }
-        switch media[index].kind {
+        guard media.indices.contains(page) else { return }
+        switch media[page].kind {
         case .video, .audio: Self.setAudioCategory(.playback)
         case .image, .gifv, .unknown: Self.setAudioCategory(.ambient)
         }

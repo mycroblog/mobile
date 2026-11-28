@@ -92,10 +92,9 @@ struct ThreadScreen: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .id(item.id)
                         .onAppear { visibleIDs.insert(item.id) }
-                        .onDisappear {
-                            visibleIDs.remove(item.id)
-                            keepTopPost()
-                        }
+                        // Rows also go when another post is pushed over the thread: the place is kept only when
+                        // the reader stops scrolling.
+                        .onDisappear { visibleIDs.remove(item.id) }
                 }
                 if model.status == .refreshing, model.wasLoaded == false {
                     ProgressView()

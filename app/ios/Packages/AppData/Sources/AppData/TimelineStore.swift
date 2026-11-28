@@ -326,22 +326,45 @@ public final class TimelineStore: Sendable {
         Array(repeating: "?", count: count).joined(separator: ",")
     }
 
-    /// What the reader opened or showed of the posts of `context`, by the ID of the timeline entry; a post that is
-    /// missing has its content warning closed and its hidden media hidden.
-    public func displayStates(in context: ReaderContext) async throws -> [String: PostDisplayState] {
-        try await writer.read { db in
-            var states: [String: PostDisplayState] = [:]
-            for row in try Row.fetchAll(
-                db,
-                sql: "SELECT postID, isContentOpen, isMediaShown FROM postDisplay WHERE context = ?",
-                arguments: [context.key])
-            {
-                let postID: String = row["postID"]
-                states[postID] = PostDisplayState(
-                    isContentOpen: row["isContentOpen"], isMediaShown: row["isMediaShown"])
+    /// What the reader opened or showed of the posts of `context`, by post ID, now and after every change, so that
+    /// every screen of a post shows the one kept choice.
+    public func observeDisplayStates(in context: ReaderContext) -> AsyncThrowingStream<
+        [String: PostDisplayState], any Error
+    > {
+        let writer = writer
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                let observation = ValueObservation.tracking { db in
+                    try Self.displayStates(db, context: context)
+                }.removeDuplicates()
+                do {
+                    for try await states in observation.values(in: writer) { continuation.yield(states) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
             }
-            return states
+            continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// What the reader opened or showed of the posts of `context`, by post ID; a post that is missing has its content
+    /// warning closed and its hidden media hidden.
+    public func displayStates(in context: ReaderContext) async throws -> [String: PostDisplayState] {
+        try await writer.read { db in try Self.displayStates(db, context: context) }
+    }
+
+    private static func displayStates(_ db: Database, context: ReaderContext) throws -> [String: PostDisplayState] {
+        var states: [String: PostDisplayState] = [:]
+        for row in try Row.fetchAll(
+            db,
+            sql: "SELECT postID, isContentOpen, isMediaShown FROM postDisplay WHERE context = ?",
+            arguments: [context.key])
+        {
+            let postID: String = row["postID"]
+            states[postID] = PostDisplayState(isContentOpen: row["isContentOpen"], isMediaShown: row["isMediaShown"])
+        }
+        return states
     }
 
     // MARK: Writing (TimelineSync only)
