@@ -10,7 +10,6 @@ KNOWLEDGE_LIMIT=4096 # bytes per file of .claude/knowledge, .claude/agents and .
 IOS="$ROOT/app/ios"
 IOS_BUILD="$IOS/build"
 IOS_SIM_DESTINATION="generic/platform=iOS Simulator"
-IOS_BUNDLE_ID="dev.mycroblog.app"
 # The seats of this Mac (ADR-0012 §2): one compile and one booted device at a time, across every check and
 # scripts/drive.
 SLOT="$ROOT/scripts/check/slot.sh"
@@ -540,7 +539,6 @@ ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 # Where avdmanager writes the AVDs and the emulator reads them: newer tools follow XDG_CONFIG_HOME, the emulator does not.
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 ANDROID_APP="$ROOT/app/and"
-ANDROID_PACKAGE="dev.mycroblog.app"
 ANDROID_SDK_PACKAGES=("platforms;android-37.2" "build-tools;37.0.0" "platform-tools" "emulator" "cmdline-tools;latest")
 # The emulator image of this machine's architecture: arm64 on Apple silicon, x86_64 on a Linux CI runner.
 case "$(uname -m)" in
