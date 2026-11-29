@@ -462,6 +462,10 @@ ios_test_integration() {
     (cd "$IOS/Packages/$pkg" && TEST_RUNNER_MY_URL="$url" ios_test_layer "integration-$pkg" -scheme "$pkg" \
       -derivedDataPath "$IOS_BUILD/packages/$pkg" -only-testing:"$target") || failed=1
   done
+  # The tests that need the Keychain, as the layer integration-keychain: hosted by the app, signed as the app is.
+  [[ "$IOS_TEST_PHASE" == build ]] && check_ios_generate
+  TEST_RUNNER_MY_URL="$url" ios_test_layer integration-keychain -project "$IOS/Mycroblog.xcodeproj" \
+    -scheme MycroblogKeychainTests -derivedDataPath "$IOS_BUILD/app" ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"} || failed=1
   (( failed == 0 )) ||
     fail "the integration tests against my at $url failed: read the issues above; scripts/my.sh says where my's log is (.tmp/my.log)."
 }

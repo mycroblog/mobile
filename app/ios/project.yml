@@ -22,6 +22,10 @@ packages:
     path: Packages/Features
   AppData:
     path: Packages/AppData
+  API:
+    path: Packages/API
+  Domain:
+    path: Packages/Domain
 
 targets:
   Mycroblog:
@@ -71,6 +75,34 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Mycroblog
 
+  # The integration tests that need the Keychain (ADR-0006 §1), against a local my: hosted by the app, so that they run
+  # in its process with its entitlements, which a package's test process on the simulator lacks (`task ios:test`).
+  # They use the packages the app links, through the app (BUNDLE_LOADER), so that one copy of each is in the process.
+  MycroblogKeychainTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: KeychainTests
+    dependencies:
+      - target: Mycroblog
+      - package: AppData
+        product: AppData
+        link: false
+      - package: API
+        product: API
+        link: false
+      - package: Domain
+        product: Domain
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app.keychaintests
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Mycroblog.app/Mycroblog
+        BUNDLE_LOADER: $(TEST_HOST)
+
 schemes:
   Mycroblog:
     build:
@@ -79,3 +111,12 @@ schemes:
     test:
       targets:
         - MycroblogUITests
+  # The Keychain integration tests only, apart from the UI flows (scripts/check/run.sh ios-test).
+  MycroblogKeychainTests:
+    build:
+      targets:
+        Mycroblog: all
+        MycroblogKeychainTests: [test]
+    test:
+      targets:
+        - MycroblogKeychainTests

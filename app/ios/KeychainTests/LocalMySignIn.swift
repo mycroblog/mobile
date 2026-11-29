@@ -3,8 +3,8 @@ import Foundation
 import Security
 
 /// Signs a person of the local my's seed in without a browser, as the authorization page would, and approves the
-/// consent: the tests get authorization codes and tokens of a real sign-in. The integration tests of API and AppData and
-/// the UI-flow tests share this file.
+/// consent: the tests get authorization codes and tokens of a real sign-in. The Keychain integration tests (hosted by
+/// the app) and the UI-flow tests share this file.
 ///
 /// my limits sign-ins and registrations per client IP and sign-ins per person, so every request of one test process
 /// comes from one random client IP (`X-Forwarded-For`, which the local my trusts from this machine), the process
@@ -324,7 +324,7 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
 }
 
 /// Whether this process may use the Keychain. A package's test process on the simulator has no entitlements and gets
-/// errSecMissingEntitlement (-34018) for every item; only an app's process, such as the UI-flow tests' app, has one.
+/// errSecMissingEntitlement (-34018) for every item; the app's process, which hosts KeychainTests, has them.
 enum TestKeychain {
     static let status: OSStatus = {
         let query: [String: Any] = [
