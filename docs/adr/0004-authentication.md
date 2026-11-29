@@ -16,7 +16,8 @@ OAuth の扱いは、サーバーの決定 (my ADR-0090 §3) に従う。my ADR-
 
 ### 2. 端末での扱い
 
-- 認可の画面は、iOS は `ASWebAuthenticationSession`、Android は Custom Tabs で開く。WebView では開かない。WebView は、アプリが利用者の資格情報を見られる形になるからである。
+- 認可の画面は、iOS は `ASWebAuthenticationSession`、Android は Auth Tab で開く。Auth Tab を持たないブラウザでは Custom Tabs で開き、redirect は App Links で受ける。WebView では開かない。WebView は、アプリが利用者の資格情報を見られる形になるからである。
+- Android で Auth Tab を先にする理由は、redirect をアプリへの結果として直接返し、アプリに結びつけて検証していないドメインへの redirect を拒むからである。Custom Tabs では、redirect はリンクとしてアプリに届き、検証が済んでいなければブラウザで開く。
 - トークンは iOS は Keychain、Android は Keystore で守った領域に置く。
 
 ### 3. 複数のサーバーと複数のアカウント
@@ -37,6 +38,7 @@ OAuth の扱いは、サーバーの決定 (my ADR-0090 §3) に従う。my ADR-
 
 - private-use URI scheme の redirect: サイトに何も置かずに済む。しかし OS がスキームの持ち主を検証しないので、ほかのアプリが応答を横取りできる (my ADR-0090 §3)。
 - 試験のためのホストを別に立てる: 本番の文書を壊さずに試せる。しかし、本番の名前に移すときに、識別子もアプリの設定も検証もやり直すことになる。まだ本番の利用者はいない。
+- Android で Custom Tabs だけを使う: どのブラウザでも同じ経路で済む。しかし redirect がリンクとして届くので、App Links の検証が済む前や失敗したときにブラウザで開き、ログインが終わらない。
 
 ## 見直す条件
 
