@@ -8,6 +8,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `entry-points.md` | Shares, Direct Share, App Links, notifications and their actions |
 | `background-and-push.md` | WorkManager, foreground services, user-initiated transfers, FCM |
 | `auth-app-links.md` | assetlinks.json, App Links verification and testing, Auth Tab and Custom Tabs for OAuth sign-in |
+| `auth-testing-and-storage.md` | Auth Tab result codes, Play images and Chrome, adb reverse, UI Automator on web content, security-crypto deprecation |
 | `data-and-di.md` | Room, Paging, Hilt and other DI |
 | `build-and-versions.md` | AGP, Gradle, Kotlin, KSP, Hilt and Jetpack stable versions, compileSdk DSL, built-in Kotlin |
 | `adaptive-and-system-ui.md` | NavigationSuiteScaffold, predictive back, edge-to-edge |
