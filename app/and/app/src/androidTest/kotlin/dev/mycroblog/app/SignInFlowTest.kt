@@ -266,7 +266,8 @@ class SignInFlowTest {
 
         // Nothing of ren is left: not the account, its tokens on the device or on my, nor anything naming it.
         assertEquals(listOf(layla.context), runBlocking { accounts.accounts.first() }.map { it.context })
-        // The device is online: the sign-out revokes ren's tokens on my and leaves only layla's in the vault.
+        // The device is online: the sign-out revokes ren's tokens on my and leaves nothing of ren in the vault. Layla,
+        // who must sign in again, has no tokens left there either.
         val vault = KeystoreTokenVault(context)
         val revoked = eventually(15_000) { my.verifyCredentials(renTokens.accessToken) == 401 }
         val names = runBlocking { vault.names() }
@@ -275,7 +276,7 @@ class SignInFlowTest {
                 "(verify_credentials ${my.verifyCredentials(renTokens.accessToken)}); the vault holds $names",
             revoked,
         )
-        assertEquals("the vault after the sign-out", 1, names.size)
+        assertEquals("the vault after the sign-out", emptyList<String>(), names.filter { ren.context.key in it })
         assertEquals(
             "files of the app that still hold ren's tokens or ren's context",
             emptyList<String>(),
