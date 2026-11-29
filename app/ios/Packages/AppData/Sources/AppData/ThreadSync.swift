@@ -19,11 +19,11 @@ public protocol PostSource: Sendable {
 
 extension RemoteTimelineSource: PostSource {
     public func post(id: String, in context: ReaderContext) async throws -> PostPage {
-        try await APIClient(origin: context.origin, session: session).post(id: id)
+        try await client(of: context).post(id: id)
     }
 
     public func context(of id: String, in context: ReaderContext) async throws -> ThreadContext {
-        try await APIClient(origin: context.origin, session: session).context(of: id)
+        try await client(of: context).context(of: id)
     }
 }
 

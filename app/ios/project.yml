@@ -9,6 +9,14 @@ options:
   createIntermediateGroups: true
   generateEmptyDirectories: false
 
+# Local builds are signed by the project's team, so that the entitlements are real on a device (Associated Domains for
+# the sign-in's https callback, the App Group that holds the Keychain items and the refresh lease). CI has no identity
+# of the team and builds for the simulator signed to run locally (scripts/check/run.sh).
+settings:
+  base:
+    DEVELOPMENT_TEAM: WWCT3WSFQR
+    CODE_SIGN_STYLE: Automatic
+
 packages:
   Features:
     path: Packages/Features
@@ -30,6 +38,7 @@ targets:
       base:
         PRODUCT_NAME: Mycroblog
         PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app
+        CODE_SIGN_ENTITLEMENTS: App/Mycroblog.entitlements
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"

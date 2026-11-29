@@ -26,6 +26,11 @@ public struct Instance: Sendable, Hashable, Codable {
     public var publicTimelinesForReaders: [PublicTimeline] {
         PublicTimeline.offeredToReaders(timelines: timelines, isSingleUser: isSingleUser)
     }
+
+    /// The server-provided timelines offered to a signed-in account, in the order of ADR-0002 §6.
+    public var publicTimelinesForAccounts: [PublicTimeline] {
+        PublicTimeline.offeredToAccounts(timelines: timelines, isSingleUser: isSingleUser)
+    }
 }
 
 /// Who may read something public of an instance (`InstanceAudience`).
@@ -62,6 +67,18 @@ public enum PublicTimeline: String, Sendable, Hashable, Codable, CaseIterable {
             switch timeline {
             case .local: timelines.local == .everyone
             case .federated: timelines.federated == .everyone
+            }
+        }
+    }
+
+    /// The timelines offered to a signed-in account: each whose audience is everyone or the signed-in users, unless
+    /// the server is single-user.
+    public static func offeredToAccounts(timelines: InstanceTimelines, isSingleUser: Bool) -> [PublicTimeline] {
+        guard !isSingleUser else { return [] }
+        return allCases.filter { timeline in
+            switch timeline {
+            case .local: timelines.local != .off
+            case .federated: timelines.federated != .off
             }
         }
     }

@@ -279,9 +279,16 @@ check_ios_packages() {
   return "$failed"
 }
 
+# How the app is signed for the simulator. On this Mac, by the team of app/ios/project.yml. On CI, which has no
+# identity of the team, ad hoc with no team: Xcode still embeds the simulated entitlements (the App Group, Associated
+# Domains), which the Keychain and the shared container need on the simulator.
+IOS_SIGNING=()
+[[ -n "${CI:-}" ]] && IOS_SIGNING=(DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
+
 check_ios_build() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
-  ios_xcodebuild -project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" -quiet ||
+  ios_xcodebuild -project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" -quiet \
+    ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"} ||
     fail "the iOS app does not build: fix the errors above."
 }
 
@@ -468,7 +475,8 @@ check_ios_test() {
 # scripts/my.sh, which the task starts.
 check_ios_test_flow() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
-  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app") url
+  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app"
+    ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"}) url
   IOS_TEST_PHASE=build
   ios_test_layer flow "${args[@]}" || fail "the UI-flow tests do not build: fix the errors above."
   url="$("$ROOT/scripts/my.sh" url)" || fail "no local my answers: start it with task my:up (task ios:test-flow does)."

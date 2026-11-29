@@ -9,14 +9,22 @@ import OpenAPIURLSession
 public struct APIClient: Sendable {
     /// The generated client, for the operations this package wraps.
     package let generated: Client
+    /// The origin of the server.
+    public let origin: URL
 
-    /// A client of the server at `origin` (such as `https://example.social`), over `session`.
-    public init(origin: URL, session: URLSession = .shared) {
-        self.init(origin: origin, transport: URLSessionTransport(configuration: .init(session: session)))
+    /// A client of the server at `origin` (such as `https://example.social`), over `session`; with `tokens`, its
+    /// requests are those of the signed-in account whose access token it gives.
+    public init(origin: URL, session: URLSession = .shared, tokens: (any AccessTokenProvider)? = nil) {
+        self.init(
+            origin: origin,
+            transport: URLSessionTransport(configuration: .init(session: session)),
+            middlewares: tokens.map { [AuthenticationMiddleware(tokens: $0)] } ?? []
+        )
     }
 
     /// A client of the server at `origin` over `transport`, such as a stub in a test.
     package init(origin: URL, transport: any ClientTransport, middlewares: [any ClientMiddleware] = []) {
+        self.origin = origin
         generated = Client(
             serverURL: Self.baseURL(of: origin),
             configuration: Configuration(dateTranscoder: RFC3339DateTranscoder()),

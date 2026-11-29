@@ -1,22 +1,34 @@
-// Reading a server without an account: the reader context of ADR-0007 §3, an account bundle without an account,
-// keyed by the server's origin.
+// The context the store keys its records by (ADR-0007 §3, ADR-0008 §2): a reader who has not signed in, keyed by the
+// server's origin, or a signed-in account, keyed by the server's origin and the account's ID.
 import Foundation
 
-/// The context of a reader who has not signed in: the server they read. The store keys its records by it.
+/// The context of the records of one reader: the server they read, and the account they signed in with, if any.
 public struct ReaderContext: Sendable, Hashable, Codable {
     /// The origin of the server, such as `https://example.social`.
     public var origin: URL
+    /// The ID of the signed-in account on the server, or nil for a reader who has not signed in.
+    public var accountID: String?
 
-    public init(origin: URL) {
+    public init(origin: URL, accountID: String? = nil) {
         self.origin = origin
+        self.accountID = accountID
     }
 
     public init(server: ServerAddress) {
         self.init(origin: server.origin)
     }
 
+    /// Whether the context is a signed-in account's.
+    public var isSignedIn: Bool { accountID != nil }
+
     /// The key of the context in the store.
-    public var key: String { "reader:" + origin.absoluteString }
+    public var key: String {
+        if let accountID {
+            "account:" + accountID + "@" + origin.absoluteString
+        } else {
+            "reader:" + origin.absoluteString
+        }
+    }
 
     /// The host of the server, as a screen shows it.
     public var host: String { origin.host() ?? origin.absoluteString }

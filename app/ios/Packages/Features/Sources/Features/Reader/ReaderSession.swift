@@ -3,20 +3,29 @@ import Domain
 import Foundation
 import Observation
 
-/// The reader of the app who has not signed in: the server they chose, the public timelines it offers, and the models
-/// of those timelines. The app owns one and passes it to every scene (ADR-0009 §6).
+/// The readers of the app: the server read without an account, the signed-in accounts, and the models of their
+/// timelines and threads, each keyed by its context (ADR-0007 §3). Which of them a window shows is the window's own
+/// state. The app owns one and passes it to every scene (ADR-0009 §6).
 @Observable
 public final class ReaderSession {
-    /// The chosen server, or nil before one is chosen.
+    /// The server read without an account, or nil when none is.
     public private(set) var server: ChosenServer?
-    /// The timelines that answered 404 for the chosen server; their destinations are hidden.
-    public private(set) var unavailableTimelines: Set<PublicTimeline> = []
+    /// The signed-in accounts, in the order they were added.
+    public private(set) var accounts: [SignedInAccount] = []
+    /// The timelines that answered 404 for the server read without an account; their destinations are hidden.
+    public var unavailableTimelines: Set<PublicTimeline> {
+        server.map { unavailable[$0.context] ?? [] } ?? []
+    }
+    /// The accounts whose need to sign in again the user put off in this launch.
+    public private(set) var postponedSignIns: Set<String> = []
 
     @ObservationIgnored public let instanceLookup: any InstanceLookup
+    @ObservationIgnored public let accountManager: AccountManager?
     @ObservationIgnored private let sync: TimelineSync?
     @ObservationIgnored private let serverStore: ChosenServerStore
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
+    private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
 
     private struct ThreadKey: Hashable {
         let context: ReaderContext
@@ -29,25 +38,75 @@ public final class ReaderSession {
     }
 
     /// A session that remembers its server in `serverStore`, keeps its timelines in step with `sync` (none, and no
-    /// timeline is read, when the store could not be opened), and looks up servers with `instanceLookup`. It restores
-    /// the server chosen last.
-    public init(instanceLookup: any InstanceLookup, sync: TimelineSync?, serverStore: ChosenServerStore) {
+    /// timeline is read, when the store could not be opened), looks up servers with `instanceLookup`, and signs in
+    /// with `accountManager`. It restores the server chosen last and the accounts.
+    public init(
+        instanceLookup: any InstanceLookup,
+        sync: TimelineSync?,
+        serverStore: ChosenServerStore,
+        accountManager: AccountManager? = nil
+    ) {
         self.instanceLookup = instanceLookup
         self.sync = sync
         self.serverStore = serverStore
+        self.accountManager = accountManager
         server = serverStore.load()
+        if let accountManager {
+            accounts = accountManager.accounts()
+            Task { [weak self, accountManager] in
+                for await accounts in accountManager.updates() {
+                    guard let self else { return }
+                    if accounts != self.accounts { self.accounts = accounts }
+                }
+            }
+        }
     }
 
-    /// The public timelines whose destinations are shown, in the order of ADR-0002 §6.
-    public var publicTimelines: [PublicTimeline] {
-        (server?.publicTimelines ?? []).filter { !unavailableTimelines.contains($0) }
+    // MARK: What a window shows
+
+    /// The context a window shows, from what it saved (an account's ID, or ``readerSelection``): that account, the
+    /// server read without an account, or else the first account, or else the server; nil when there is neither.
+    public func shownContext(saved: String) -> ReaderContext? {
+        if let account = accounts.first(where: { $0.id == saved }) { return account.context }
+        if saved == Self.readerSelection, let server { return server.context }
+        return accounts.first?.context ?? server?.context
     }
+
+    /// What a window saves to show the server read without an account.
+    public static let readerSelection = "reader"
+
+    /// The signed-in account of `context`, or nil for the server read without an account.
+    public func account(of context: ReaderContext?) -> SignedInAccount? {
+        guard let context, context.isSignedIn else { return nil }
+        return accounts.first { $0.context == context }
+    }
+
+    /// The public timelines whose destinations are shown for the server read without an account, in the order of
+    /// ADR-0002 §6.
+    public var publicTimelines: [PublicTimeline] {
+        publicTimelines(in: server?.context)
+    }
+
+    /// The public timelines whose destinations are shown for `context`, in the order of ADR-0002 §6.
+    public func publicTimelines(in context: ReaderContext?) -> [PublicTimeline] {
+        guard let context else { return [] }
+        let offered: [PublicTimeline]
+        if context.isSignedIn {
+            guard let account = account(of: context), !account.needsSignIn else { return [] }
+            offered = account.publicTimelines
+        } else {
+            offered = server?.context == context ? server?.publicTimelines ?? [] : []
+        }
+        return offered.filter { !(unavailable[context]?.contains($0) ?? false) }
+    }
+
+    // MARK: The server read without an account
 
     /// Reads `address` from now on, whose instance is `instance`.
     public func choose(_ address: ServerAddress, instance: Instance) {
         let chosen = ChosenServer(
             context: ReaderContext(server: address), publicTimelines: instance.publicTimelinesForReaders)
-        if chosen.context != server?.context { unavailableTimelines = [] }
+        if chosen.context != server?.context { unavailable[chosen.context] = nil }
         server = chosen
         serverStore.save(chosen)
     }
@@ -69,10 +128,92 @@ public final class ReaderSession {
         try? await sync?.prune()
     }
 
-    /// The model of `timeline` of the chosen server, kept while the session lives so that rebuilding a destination
-    /// keeps its state; nil when no server is chosen or no store could be opened.
+    // MARK: Accounts
+
+    /// Starts a sign-in to the server at `origin`: the page to open in the browser.
+    public func beginSignIn(to origin: URL) async throws(SignInError) -> SignInRequest {
+        guard let accountManager else { throw .unsupportedServer }
+        return try await accountManager.beginSignIn(to: origin)
+    }
+
+    /// Whether `url` is the redirect that a sign-in comes back to.
+    public func isSignInCallback(_ url: URL) -> Bool {
+        accountManager?.isSignInCallback(url) ?? false
+    }
+
+    /// Ends the sign-in that waits for `callback`. Signing in to the server read without an account replaces its
+    /// reader context: the server is no longer read without the account, and what was kept of it is deleted.
+    public func finishSignIn(callback: URL) async throws(SignInError) -> SignedInAccount {
+        guard let accountManager else { throw .mismatchedCallback }
+        let account = try await accountManager.finishSignIn(callback: callback)
+        await signedIn(account)
+        return account
+    }
+
+    /// What follows a sign-in, through the browser or the test seam.
+    public func signedIn(_ account: SignedInAccount) async {
+        accounts = accountManager?.accounts() ?? accounts
+        postponedSignIns.remove(account.id)
+        unavailable[account.context] = nil
+        forgetModels(of: account.context)
+        if let server, server.context.origin == account.origin {
+            self.server = nil
+            serverStore.save(nil)
+            forgetModels(of: server.context)
+            try? await sync?.forget(server.context)
+        }
+    }
+
+    /// Signs `account` out and leaves nothing of it (ADR-0007 §6).
+    public func signOut(_ account: SignedInAccount) async {
+        forgetModels(of: account.context)
+        await accountManager?.signOut(account)
+        accounts = accountManager?.accounts() ?? []
+        unavailable[account.context] = nil
+        postponedSignIns.remove(account.id)
+    }
+
+    /// The accounts that have to sign in again and that the user has not put off in this launch.
+    public var accountsToSignInAgain: [SignedInAccount] {
+        accounts.filter { $0.needsSignIn && !postponedSignIns.contains($0.id) }
+    }
+
+    /// Puts off signing `account` in again until the next launch.
+    public func postponeSignIn(of account: SignedInAccount) {
+        postponedSignIns.insert(account.id)
+    }
+
+    /// Reads the accounts again and sends the revocations that waited; the app calls it when it opens.
+    public func refreshAccounts() async {
+        await accountManager?.sendPendingRevocations()
+        await accountManager?.refreshAccounts()
+        accounts = accountManager?.accounts() ?? accounts
+    }
+
+    private func forgetModels(of context: ReaderContext) {
+        timelineModels = timelineModels.filter { $0.key.context != context }
+        threadModels = threadModels.filter { $0.key.context != context }
+    }
+
+    // MARK: Models
+
+    private func sync(of context: ReaderContext) -> TimelineSync? {
+        if context.isSignedIn {
+            guard let account = account(of: context) else { return nil }
+            return accountManager?.sync(of: account)
+        }
+        return server?.context == context ? sync : nil
+    }
+
+    /// The model of `timeline` of the server read without an account; see ``model(of:in:)``.
     public func model(of timeline: PublicTimeline) -> TimelineModel? {
-        guard let context = server?.context, let sync else { return nil }
+        server.flatMap { model(of: timeline, in: $0.context) }
+    }
+
+    /// The model of `timeline` of `context`, kept while the session lives so that rebuilding a destination keeps its
+    /// state; nil when `context` is neither the server read nor an account, or no store could be opened.
+    public func model(of timeline: PublicTimeline, in context: ReaderContext) -> TimelineModel? {
+        guard let sync = sync(of: context) else { return nil }
         let key = TimelineKey(context: context, timeline: timeline)
         if let model = timelineModels[key] { return model }
         let model = TimelineModel(timeline: timeline, context: context, sync: sync) { [weak self] in
@@ -82,10 +223,16 @@ public final class ReaderSession {
         return model
     }
 
-    /// The model of the thread of the post `postID` of the chosen server, kept while the session lives so that a
-    /// width change keeps its place; nil when no server is chosen or no store could be opened.
+    /// The model of the thread of the post `postID` of the server read without an account; see
+    /// ``threadModel(of:in:)``.
     public func threadModel(of postID: String) -> ThreadModel? {
-        guard let context = server?.context, let sync else { return nil }
+        server.flatMap { threadModel(of: postID, in: $0.context) }
+    }
+
+    /// The model of the thread of the post `postID` of `context`, kept while the session lives so that a width change
+    /// keeps its place; nil when `context` is neither the server read nor an account, or no store could be opened.
+    public func threadModel(of postID: String, in context: ReaderContext) -> ThreadModel? {
+        guard let sync = sync(of: context) else { return nil }
         let key = ThreadKey(context: context, postID: postID)
         if let model = threadModels[key] { return model }
         let model = ThreadModel(postID: postID, context: context, sync: sync)
@@ -94,7 +241,6 @@ public final class ReaderSession {
     }
 
     private func timelineIsUnavailable(_ timeline: PublicTimeline, in context: ReaderContext) {
-        guard server?.context == context else { return }
-        unavailableTimelines.insert(timeline)
+        unavailable[context, default: []].insert(timeline)
     }
 }

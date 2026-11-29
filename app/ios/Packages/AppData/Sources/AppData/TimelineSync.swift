@@ -14,13 +14,21 @@ public protocol TimelineSource: Sendable {
 /// Reads pages over the network with the client of the API.
 public struct RemoteTimelineSource: TimelineSource {
     let session: URLSession
+    let tokens: (any AccessTokenProvider)?
 
-    public init(session: URLSession = .shared) {
+    /// A source over `session`, for a reader who has not signed in; with `tokens`, for the signed-in account whose
+    /// access token they give.
+    public init(session: URLSession = .shared, tokens: (any AccessTokenProvider)? = nil) {
         self.session = session
+        self.tokens = tokens
+    }
+
+    func client(of context: ReaderContext) -> APIClient {
+        APIClient(origin: context.origin, session: session, tokens: context.isSignedIn ? tokens : nil)
     }
 
     public func page(of timeline: PublicTimeline, in context: ReaderContext, cursor: String?) async throws -> PostPage {
-        try await APIClient(origin: context.origin, session: session).page(of: timeline, cursor: cursor)
+        try await client(of: context).page(of: timeline, cursor: cursor)
     }
 }
 
@@ -120,6 +128,12 @@ public final class TimelineSync: Sendable {
         in context: ReaderContext
     ) async throws {
         try await store.saveReadingPosition(position, of: timeline, in: context)
+    }
+
+    /// Deletes everything the store holds of `context`: the reader context replaced by a sign-in, or an account that
+    /// signed out (ADR-0007 §6).
+    public func forget(_ context: ReaderContext) async throws {
+        try await store.forget(context)
     }
 
     /// Cuts each timeline to its newest `maxEntries` and deletes what no timeline uses. The app calls it at launch.

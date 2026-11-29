@@ -46,11 +46,15 @@ extension APIClient {
         }
     }
 
-    /// What a failure of the generated client means to the screen; a cancellation is thrown again as itself.
+    /// What a failure of the generated client means to the screen; a cancellation is thrown again as itself, and so
+    /// is an account that has no access token to give (``AuthenticationError``).
     package static func timelineError(_ error: any Error) throws -> TimelineLoadError {
         let underlying = (error as? ClientError)?.underlyingError ?? error
         if underlying is CancellationError || (underlying as? URLError)?.code == .cancelled {
             throw CancellationError()
+        }
+        if let authentication = underlying as? AuthenticationError {
+            throw authentication
         }
         if underlying is URLError {
             return .unreachable

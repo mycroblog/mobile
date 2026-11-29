@@ -503,6 +503,17 @@ public final class TimelineStore: Sendable {
         }
     }
 
+    /// Deletes every record of `context`: the posts, accounts, timelines, threads and screen state it keyed.
+    func forget(_ context: ReaderContext) async throws {
+        try await writer.write { db in
+            for table in [
+                "account", "post", "timelineEntry", "timelineState", "readingPosition", "postDisplay", "thread",
+            ] {
+                try db.execute(sql: "DELETE FROM \(table) WHERE context = ?", arguments: [context.key])
+            }
+        }
+    }
+
     /// Keeps at most `maxEntries` entries of each timeline, the newest, and the `maxThreads` threads of each context
     /// read last, and deletes the posts and accounts neither uses. A timeline cut short pages no further back until it
     /// is replaced (ADR-0008 §3).
