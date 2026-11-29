@@ -6,6 +6,13 @@
 # It runs the my commit of shared/api/my-commit, so that the server speaks the API the clients were generated from: a
 # detached worktree of the my checkout (MY, default ../my next to the main checkout) in the main checkout's .tmp/my,
 # shared by every worktree of this repository. MY_PORT (default 8790) is its port.
+#
+# `scripts/my.sh up-https` starts a second local my, independent of the first, at https://my.localhost:<MY_HTTPS_PORT,
+# default 8791>, for signing in through the browser on the iOS Simulator, whose browser sends my's Secure cookies over
+# HTTPS alone. It takes the steps of my's demo server (web/e2e/src/server/demo.ts) with my's own commands, my serving
+# HTTPS itself (tls = files) under a certificate of mkcert for my.localhost, made once and kept in the main checkout's
+# .tmp/my-https/certs with the CA that signed it. `down-https` stops it, `url-https` prints its URL, and `ca-https`
+# prints the file of that CA, which a simulator must trust.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,6 +25,12 @@ TREE="$STATE/my"
 PIDFILE="$STATE/my.pid"
 LOG="$STATE/my.log"
 READY_TIMEOUT=900 # seconds; the first start builds bin/my and the web client
+HTTPS_PORT="${MY_HTTPS_PORT:-8791}"
+HTTPS="$STATE/my-https"
+HTTPS_DATA="$HTTPS/data" # made anew on every start, as the demo's: the fake payments keep their side in memory alone
+CERTS="$HTTPS/certs"
+HTTPS_PIDFILE="$HTTPS/my.pid"
+HTTPS_LOG="$HTTPS/my.log"
 
 fail() { printf 'my: %s\n' "$*" >&2; exit 1; }
 
@@ -90,11 +103,191 @@ down() {
   rm -f "$PIDFILE"
 }
 
+https_url() { printf 'https://my.localhost:%s\n' "$HTTPS_PORT"; }
+
+https_running() { [[ -f "$HTTPS_PIDFILE" ]] && kill -0 "$(cat "$HTTPS_PIDFILE")" 2>/dev/null; }
+
+https_get() { curl -fsS -o /dev/null --max-time 5 --cacert "$CERTS/ca.pem" "$(https_url)$1" 2>/dev/null; }
+
+https_answers() { [[ -f "$CERTS/ca.pem" ]] && https_get /api/v1/instance; }
+
+# The certificate of my.localhost and the CA of mkcert that signed it, made once and kept while it is valid.
+https_cert() {
+  mkdir -p "$CERTS"
+  if [[ -f "$CERTS/ca.pem" && -f "$CERTS/my.localhost-key.pem" ]] &&
+    openssl x509 -checkend $((30 * 86400)) -noout -in "$CERTS/my.localhost.pem" >/dev/null 2>&1; then
+    return
+  fi
+  command -v mkcert >/dev/null 2>&1 || fail "mkcert is not installed: brew install mkcert, then try again."
+  local caroot
+  caroot="$(mkcert -CAROOT)"
+  # Without -install: mkcert makes its CA in CAROOT when missing, and only the simulators are told to trust it.
+  mkcert -cert-file "$CERTS/my.localhost.pem" -key-file "$CERTS/my.localhost-key.pem" my.localhost >/dev/null 2>&1 ||
+    fail "mkcert could not make a certificate for my.localhost: run mkcert my.localhost to see why."
+  cp "$caroot/rootCA.pem" "$CERTS/ca.pem"
+}
+
+# bin/my as the test build (GO_TAGS=e2e_fakes) of the recorded commit, built under the compile seat when it is not.
+https_bin() {
+  local want have
+  want="$(git -C "$TREE" describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)"
+  have="$("$TREE/bin/my" version 2>/dev/null || true)"
+  if [[ "$have" == "my $want" ]] && "$TREE/bin/my" dev 2>&1 | grep -q oidc-provider; then return; fi
+  "$ROOT/scripts/check/slot.sh" take compile "$$" "scripts/my.sh up-https: building my"
+  if ! (cd "$TREE" && scripts/task.sh go:bin GO_TAGS=e2e_fakes) >>"$HTTPS_LOG" 2>&1; then
+    "$ROOT/scripts/check/slot.sh" release compile "$$"
+    tail -n 30 "$HTTPS_LOG" >&2
+    fail "bin/my did not build: read $HTTPS_LOG."
+  fi
+  "$ROOT/scripts/check/slot.sh" release compile "$$"
+}
+
+# A port that nothing listens on now.
+free_port() {
+  (cd "$TREE" && bun -e 'const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
+console.log(s.port); s.stop(true);')
+}
+
+# The settings of my's demo server on https://my.localhost:<port>, with TLS from the certificate files, and nothing of
+# another my that this shell's environment may name.
+https_env() {
+  local name
+  for name in $(compgen -e); do if [[ "$name" == MY_* ]]; then unset "$name"; fi; done
+  export MY_PROFILE=development
+  export MY_HOST="my.localhost:$HTTPS_PORT"
+  export MY_LISTEN="127.0.0.1:$HTTPS_PORT"
+  export MY_WEB_ORIGIN="https://my.localhost:$HTTPS_PORT"
+  export MY_TLS=files
+  export MY_TLS_CERT_FILE="$CERTS/my.localhost.pem"
+  export MY_TLS_KEY_FILE="$CERTS/my.localhost-key.pem"
+  export MY_TLS_HTTP_LISTEN="" # no plain HTTP port that redirects to HTTPS
+  export MY_DATABASE=sqlite
+  export MY_DATABASE_URL="$HTTPS_DATA/my.db"
+  export MY_BLOB=fs
+  export MY_BLOB_FS_DIR="$HTTPS_DATA/blobs"
+  export MY_KEK_FILE="$HTTPS_DATA/kek"
+  export MY_VAPID_PRIVATE_KEY_FILE="$HTTPS_DATA/vapid"
+  export MY_MAIL=fake
+  export MY_MAIL_FROM=noreply@demo.test
+  export MY_PAYMENTS=fake
+  export MY_TRANSLATOR_FAKE=true
+  export MY_VOICE=p2p
+  export MY_TRUSTED_PROXIES=127.0.0.1
+  export MY_INSTANCE_SETTINGS_CACHE_TTL=0
+  export MY_PUSH_ALLOWED_DESTINATIONS=localhost
+  export MY_LOGIN_PROVIDER_ALLOWED_DESTINATIONS=localhost
+  # The public roots, the CA of the fakes (my's scripts/mailpit-cert.sh) and the CA of my.localhost, for my and the seed.
+  export SSL_CERT_FILE="$HTTPS_DATA/roots.pem"
+  export NODE_EXTRA_CA_CERTS="$CERTS/ca.pem"
+  export E2E_MY_BIN="$TREE/bin/my"
+}
+
+up_https() {
+  if https_running && https_answers; then
+    https_url
+    return
+  fi
+  https_running && down_https
+  if nc -z 127.0.0.1 "$HTTPS_PORT" 2>/dev/null; then
+    fail "something else listens on port $HTTPS_PORT: stop it, or set MY_HTTPS_PORT to a free port."
+  fi
+  mkdir -p "$HTTPS"
+  : >"$HTTPS_LOG"
+  https_cert
+  prepare_tree
+  https_bin
+  rm -rf "$HTTPS_DATA"
+  mkdir -p "$HTTPS_DATA/blobs"
+  local fakes="$TREE/.tmp/mailpit" push_port oidc_port client
+  push_port="$(free_port)"
+  oidc_port="$(free_port)"
+  client="$(cd "$TREE" && bun --conditions=@mycroblog/source -e \
+    'const { loginProvider: p } = await import("./web/e2e/src/scenario.ts"); console.log(p.clientId + " " + p.clientSecret);')"
+  if ! (
+    cd "$TREE"
+    https_env
+    MAILPIT_CERTS="$fakes" scripts/mailpit-cert.sh >/dev/null
+    (umask 077 && openssl rand -base64 32 >"$MY_KEK_FILE")
+    (umask 077 && bin/my config vapid-key | sed -n 's/^vapid_private_key *= *//p' >"$MY_VAPID_PRIVATE_KEY_FILE")
+    [[ -s "$MY_VAPID_PRIVATE_KEY_FILE" ]] || fail "my config vapid-key printed no vapid_private_key."
+    { bun -e 'console.log(require("node:tls").rootCertificates.join("\n"))'; cat "$fakes/ca.pem" "$CERTS/ca.pem"; } >"$SSL_CERT_FILE"
+    bin/my schema apply >/dev/null
+    bin/my db upgrade
+  ) >>"$HTTPS_LOG" 2>&1; then
+    tail -n 30 "$HTTPS_LOG" >&2
+    fail "my's database could not be made: read $HTTPS_LOG."
+  fi
+  # Job control gives the server and its fakes one process group of their own, which down-https signals as a whole.
+  set -m
+  (
+    set +m
+    cd "$TREE"
+    https_env
+    bin/my dev push-service -listen "127.0.0.1:$push_port" -origin "https://localhost:$push_port" \
+      -cert "$fakes/push-service.pem" -key "$fakes/push-service.key" >"$HTTPS_DATA/push-service.out" &
+    bin/my dev oidc-provider -listen "127.0.0.1:$oidc_port" -issuer "https://localhost:$oidc_port" \
+      -cert "$fakes/oidc-provider.pem" -key "$fakes/oidc-provider.key" \
+      -client-id "${client% *}" -client-secret "${client#* }" >"$HTTPS_DATA/oidc-provider.out" &
+    # Each fake prints "<name>: listening on ..." once it accepts connections; my serve starts after both.
+    for _ in $(seq 1 50); do
+      if grep -qs "listening on" "$HTTPS_DATA/push-service.out" && grep -qs "listening on" "$HTTPS_DATA/oidc-provider.out"; then
+        exec bin/my serve
+      fi
+      sleep 0.2
+    done
+    echo "my.sh: my dev push-service or my dev oidc-provider did not start" >&2
+    kill -TERM 0
+  ) >>"$HTTPS_LOG" 2>&1 &
+  echo $! >"$HTTPS_PIDFILE"
+  set +m
+  local waited=0
+  until https_get /readyz; do
+    if ! https_running; then
+      tail -n 30 "$HTTPS_LOG" >&2
+      fail "my stopped before it was ready: read $HTTPS_LOG."
+    fi
+    (( waited >= 60 )) && { down_https; fail "my did not answer /readyz within a minute: read $HTTPS_LOG."; }
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if ! (
+    cd "$TREE"
+    https_env
+    bun --conditions=@mycroblog/source web/e2e/src/seed/main.ts --server "$(https_url)" \
+      --state "$HTTPS_DATA/seed-state.json" --oidc-issuer "https://localhost:$oidc_port"
+  ) >>"$HTTPS_LOG" 2>&1; then
+    tail -n 30 "$HTTPS_LOG" >&2
+    down_https
+    fail "the seed failed: read the lines above."
+  fi
+  https_url
+}
+
+down_https() {
+  if https_running; then
+    local pid
+    pid="$(cat "$HTTPS_PIDFILE")"
+    # my serve and its fakes stop on SIGTERM; signal their whole process group.
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$pid" 2>/dev/null; then kill -KILL -- "-$pid" 2>/dev/null || true; fi
+  fi
+  rm -f "$HTTPS_PIDFILE"
+  rm -rf "$HTTPS_DATA"
+}
+
 case "${1:-}" in
   up) up ;;
   down) down ;;
   url)
     if ! { running && answers; }; then fail "no local my is running: start it with task my:up."; fi
     url ;;
-  *) fail "usage: scripts/my.sh up | down | url" ;;
+  up-https) up_https ;;
+  down-https) down_https ;;
+  url-https | ca-https)
+    if ! { https_running && https_answers; }; then
+      fail "no local my over HTTPS is running: start it with scripts/my.sh up-https."
+    fi
+    if [[ "$1" == url-https ]]; then https_url; else printf '%s\n' "$CERTS/ca.pem"; fi ;;
+  *) fail "usage: scripts/my.sh up | down | url | up-https | down-https | url-https | ca-https" ;;
 esac

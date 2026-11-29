@@ -297,6 +297,30 @@ test('a start builds under the compile seat, then boots under the device seat, w
   assert.ok(order.includes('slot set device 7 pid=4242'), 'the runner holds the seat');
 });
 
+test('a start makes the booted simulator trust the CA of the local my over HTTPS while it runs', async () => {
+  const startWith = async (ca) => {
+    const f = fakeDeps({
+      sh: (cmd, args) => {
+        if (args.join(' ').includes('list devices')) return JSON.stringify({ devices: { r: [{ name: 'drive-phone', udid: 'UDID' }] } });
+        if (cmd === 'find') return '/state/ios-build/Build/Products/x.xctestrun\n';
+        if (cmd === '/repo/scripts/my.sh') {
+          if (ca === null) throw new Error('no local my over HTTPS is running');
+          return `${ca}\n`;
+        }
+        return '';
+      },
+    });
+    assert.equal(await main(['ios', 'start'], f.deps), 0, f.calls.err);
+    return f.calls.sh;
+  };
+  const running = await startWith('/main/.tmp/my-https/certs/ca.pem');
+  const trust = running.indexOf('xcrun simctl keychain UDID add-root-cert /main/.tmp/my-https/certs/ca.pem');
+  assert.ok(trust > running.indexOf('xcrun simctl bootstatus UDID -b'), 'after the boot');
+  assert.ok(trust < running.findIndex((c) => c.startsWith('spawn xcodebuild test-without-building')), 'before the runner');
+  const stopped = await startWith(null);
+  assert.ok(!stopped.some((c) => c.includes('keychain')), 'nothing to trust when it does not run');
+});
+
 test('a failed start shuts its simulator down and gives the device seat back', async () => {
   const f = fakeDeps({
     sh: (cmd, args) => {

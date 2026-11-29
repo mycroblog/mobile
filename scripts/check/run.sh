@@ -384,6 +384,12 @@ ios_test_boot() {
   IOS_BOOTED="$IOS_TEST_UDID"
   seat_device "ios:$IOS_TEST_UDID"
   xcrun simctl bootstatus "$IOS_TEST_UDID" -b >/dev/null || fail "the simulator $name did not boot: open Simulator and boot $name to see why."
+  # While the local my over HTTPS runs (scripts/my.sh up-https), the simulator trusts the CA of its certificate.
+  local ca
+  if ca="$("$ROOT/scripts/my.sh" ca-https 2>/dev/null)"; then
+    xcrun simctl keychain "$IOS_TEST_UDID" add-root-cert "$ca" ||
+      fail "the simulator $name did not take the CA of the local my over HTTPS ($ca): read the error above."
+  fi
 }
 
 # The phase of the iOS tests: build (for testing, under the compile seat, with no simulator), then run (on the booted
