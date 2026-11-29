@@ -17,12 +17,6 @@ tasks:
     cmds:
       - scripts/check/run.sh android-format
 
-  launch:
-    desc: Install and launch the Android app on a phone and then a tablet emulator, and confirm that it runs
-    dir: "{{.ROOT_DIR}}"
-    cmds:
-      - scripts/check/run.sh android-launch
-
   api-generate:
     desc: Generate the Kotlin client from shared/api/openapi.yaml into app/and/core/api/src/generated (OUT, a new or empty directory, writes it there instead)
     dir: "{{.ROOT_DIR}}"

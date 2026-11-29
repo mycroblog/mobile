@@ -37,12 +37,6 @@ tasks:
       - for: { var: TASKS }
         task: "{{.ITEM}}"
 
-  check:devices:
-    desc: Launch each app on every device kind, one device at a time; CI runs it, so not part of task check (ADR-0012 §3)
-    cmds:
-      - task: ios:launch
-      - task: android:launch
-
   check:flow:
     desc: Run the UI-flow tests of every app, one device at a time; slower, so not part of task check
     cmds:

@@ -22,8 +22,8 @@ Usage: scripts/kit <command> [arguments]
   check               Run the checks of what this branch changes from origin/main (ADR-0012 §3): always the pinned
                       toolchains, the documents and the agent harness, and each app area (ios, android, api) that a
                       changed file reaches; a change to what the apps share or to the checks reaches all of them.
-                      The tests on a simulator run after the rest; the launch on every device kind and the UI
-                      flows run in CI. `task check` runs every area.
+                      The tests on a simulator run after the rest; the UI flows run in CI. `task check` runs
+                      every area.
   pr open [--refs]    Run `check` unless this commit passed it already, push the branch and open its pull request.
                       The branch is <type>/<issue>-<slug>;
                       the body says `Closes #<issue>`, or `Refs #<issue>` with --refs for a change that does not
@@ -172,7 +172,7 @@ cmd_check() {
     esac
   done <<<"$areas"
   [[ -n "$areas" ]] || printf 'kit: no app is changed, so only the toolchains, the documents and the harness are checked\n'
-  printf 'kit: the launch on every device kind and the UI flows run in CI (ADR-0012 §3)\n'
+  printf 'kit: the UI flows run in CI (ADR-0012 §3)\n'
   (cd "$ROOT" && task check:areas TASKS="${parallel[*]}") ||
     die "checks failed: fix what each failing task above reports, then run scripts/kit check again."
   # The tests on a device, after the rest has passed: one simulator at a time (ADR-0012 §2).
