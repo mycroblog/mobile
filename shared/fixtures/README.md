@@ -18,6 +18,8 @@ fails both.
   the content and the media; `sensitive` hides the media.
 - `public-timelines/cases.json`: the `timelines` and `single_user` of an instance, and the server-provided timelines
   a client offers a reader who has not signed in.
+- `signed-in-timelines/cases.json`: the same inputs, and the server-provided timelines a client offers a signed-in
+  account.
 - `thread/`: a post (`status.json`) and its `GET /api/v1/statuses/{id}/context` (`context.json`), and the order a
   client shows them in with each one's role and reply depth (`expected.json`): the ancestors oldest first at depth 0,
   the post at depth 0, then the descendants in the server's order, each one deeper by one than the post or descendant
