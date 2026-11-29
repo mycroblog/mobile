@@ -481,6 +481,7 @@ check_ios_test_flow() {
 # The version a tool of .tool-versions reports, in the form .tool-versions pins it, or nothing when it does not run.
 installed_version() {
   case "$1" in
+    bun) bun --version 2>/dev/null ;;
     nodejs) node --version 2>/dev/null | sed 's/^v//' ;;
     shellcheck) shellcheck --version 2>/dev/null | sed -n 's/^version: //p' ;;
     java) java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -n 1 ;;
@@ -798,6 +799,35 @@ check_android_test_flow() {
   release_device
 }
 
+# The push relay (ADR-0005): its dependencies at the versions of relay/bun.lock, the type check, the lint, and the bundle
+# of the Worker (relay/src/worker.ts), built as Cloudflare Workers loads it.
+check_relay() {
+  need bun "install bun with asdf install bun (CONTRIBUTING.md)"
+  cd "$ROOT/relay"
+  bun install --frozen-lockfile ||
+    fail 'bun install failed in relay/: when relay/package.json changed, run bun install there and commit relay/bun.lock.'
+  bun run typecheck || fail 'the relay does not type-check: fix what tsc says above (cd relay && bun run typecheck).'
+  bun run lint || fail 'the relay has lint findings: fix them, or apply the safe fixes with cd relay && bun run lint --write.'
+  bun run build || fail 'the Worker does not bundle: fix what bun build says above (cd relay && bun run build).'
+  printf 'check: the relay type-checks, lints and bundles\n'
+}
+
+# The relay's tests (ADR-0006 §1): the unit tests of relay/test with fake APNs and FCM, then the integration tests of
+# relay/integration, where the local my sends its Web Push through the relay. my reaches the relay over HTTPS with the
+# certificate my makes for its fake push service, whose CA it trusts (MY_CERTS).
+check_relay_test() {
+  need bun "install bun with asdf install bun (CONTRIBUTING.md)"
+  local url main
+  url="$("$ROOT/scripts/my.sh" url)" || fail "no local my answers: start it with task my:up (task relay:test does)."
+  main="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")"
+  cd "$ROOT/relay"
+  bun install --frozen-lockfile >/dev/null || fail 'bun install failed in relay/: run it there to see why.'
+  bun test test || fail 'the relay unit tests failed: fix what each failed test says above (cd relay && bun test test).'
+  MY_URL="$url" MY_CERTS="$main/.tmp/my/.tmp/mailpit" bun test integration ||
+    fail 'the relay integration tests failed: fix what each failed test says above; my logs to .tmp/my.log.'
+  printf 'check: the relay tests pass, against fakes and against the local my\n'
+}
+
 case "${1:-}" in
   markdown) check_markdown ;;
   fullwidth-parens) check_fullwidth_parens ;;
@@ -826,5 +856,7 @@ case "${1:-}" in
   android-test-flow) check_android_test_flow ;;
   android-api-generate) check_android_api_generate "${2:-}" ;;
   android-api-check) check_android_api_check ;;
+  relay-check) check_relay ;;
+  relay-test) check_relay_test ;;
   *) fail "unknown check ${1:-(none)}: run the checks with task check (task --list shows them)." ;;
 esac

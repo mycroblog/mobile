@@ -90,6 +90,10 @@ must agree on is under [shared/fixtures](shared/fixtures/README.md); the unit te
 slower, so it runs in a task of its own: `task check:flow` runs it for both apps (`task ios:test-flow`,
 `task android:test-flow`). Whatever runs on a simulator or emulator takes the device seat.
 
+The push relay under `relay/` (ADR-0005) has the first two layers: unit tests in `relay/test`, against fake APNs and
+FCM, and integration tests in `relay/integration`, where the local my sends its Web Push through the relay.
+`task relay:test` runs both with Bun.
+
 ### A local my
 
 The integration tests talk to my's demo server, with its fakes and seeded scenario (my ADR-0015), which

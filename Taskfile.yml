@@ -12,6 +12,7 @@ includes:
   harness: ./tasks/harness.yml
   ios: ./tasks/ios.yml
   my: ./tasks/my.yml
+  relay: ./tasks/relay.yml
   toolchain: ./tasks/toolchain.yml
 
 tasks:
@@ -26,6 +27,8 @@ tasks:
       - ios:check
       - android:check
       - android:test
+      - relay:check
+      - relay:test
     # The tests on a simulator run after every area has passed: one device at a time (ADR-0012 §2).
     cmds:
       - task: ios:test

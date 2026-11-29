@@ -152,8 +152,9 @@ reached_areas() {
   awk '
     function reach(area, file) { if (!(area in seen)) { seen[area] = file; order[++n] = area } }
     /^(scripts\/check\/|scripts\/my\.sh$|tasks\/|Taskfile\.yml$|\.tool-versions$|\.xcode-version$|\.github\/|shared\/)/ {
-      reach("ios", $0); reach("android", $0); reach("api", $0); next
+      reach("ios", $0); reach("android", $0); reach("api", $0); reach("relay", $0); next
     }
+    /^relay\// { reach("relay", $0); next }
     /^app\/ios\// { reach("ios", $0); if ($0 ~ /\/API\//) reach("api", $0); next }
     /^app\/and\// { reach("android", $0); if ($0 ~ /\/api\//) reach("api", $0); next }
     END { for (i = 1; i <= n; i++) print order[i], seen[order[i]] }
@@ -176,6 +177,7 @@ cmd_check() {
       api) parallel+=(api:check) ;;
       ios) parallel+=(ios:check); after+=(ios:test) ;;
       android) parallel+=(android:check android:test) ;;
+      relay) parallel+=(relay:check relay:test) ;;
     esac
   done <<<"$areas"
   [[ -n "$areas" ]] || printf 'kit: no app is changed, so only the toolchains, the documents and the harness are checked\n'
