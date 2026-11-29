@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -30,6 +31,8 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -59,7 +62,11 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
+import dev.mycroblog.core.data.SignInStatus
 import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.SignInFailure
+import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
@@ -76,7 +83,7 @@ import dev.mycroblog.feature.timeline.impl.timelineEntries
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
+fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = hiltViewModel()) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val offered by viewModel.offered.collectAsStateWithLifecycle()
     val known = offered.orEmpty()
@@ -90,18 +97,38 @@ fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
     )
     // Only once the offered timelines are known: a destination restored after the process ended stays selected.
     LaunchedEffect(offered != null, hidden) { if (offered != null) state.leaveHidden() }
+    // Another account shown, or the shown one signed out: its destinations start again from Home.
+    LaunchedEffect(viewModel) { viewModel.shownChanges.collect { state.showHome() } }
+    val snackbars = remember { SnackbarHostState() }
+    val signInStatus by viewModel.signInStatus.collectAsStateWithLifecycle()
+    val failedMessage = (signInStatus as? SignInStatus.Finished)?.result?.let { it as? SignInResult.Failed }
+        ?.failure?.let { signInFailureMessage(it) }
+    LaunchedEffect(signInStatus) {
+        val finished = signInStatus as? SignInStatus.Finished ?: return@LaunchedEffect
+        when (finished.result) {
+            is SignInResult.SignedIn -> state.showHome()
+            is SignInResult.Failed -> failedMessage?.let { snackbars.showSnackbar(it) }
+        }
+        // Last: the status it changes is this effect's key.
+        viewModel.acknowledgeSignIn()
+    }
 
     val entryProvider = entryProvider<NavKey> {
-        timelineEntries(state::navigateUp, state::navigate, state::selectKey, state::openDetail)
+        timelineEntries(state::navigateUp, state::navigate, state::selectKey, state::openDetail, onSignIn)
         notificationsEntries(state::navigateUp)
         searchEntries(state::navigateUp)
         messagesEntries(state::navigateUp)
         profileEntries(state::navigateUp)
         bookmarksEntries(state::navigateUp)
-        settingsEntries(state::navigateUp, state::navigate) { address ->
-            viewModel.readServer(address)
-            state.showHome()
-        }
+        settingsEntries(
+            navigateUp = state::navigateUp,
+            navigate = state::navigate,
+            readServer = { address ->
+                viewModel.readServer(address)
+                state.showHome()
+            },
+            signIn = onSignIn,
+        )
         entry<MoreKey> { MoreScreen(destinations = state.moreItems, onSelect = state::select) }
     }
     // Each back stack keeps the saved state and the ViewModels of its entries while another one is shown.
@@ -130,11 +157,26 @@ fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
     }
     // The media viewer takes the whole window, without the navigation.
     val immersive = state.shownStacks.last().lastOrNull() is MediaViewerKey
+    Box(Modifier.fillMaxSize()) {
+        RootLayout(state, immersive) { display(shownEntries) }
+        SnackbarHost(
+            snackbars,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(bottom = if (state.barLayout && !immersive) BarHeight else 0.dp),
+        )
+    }
+}
+
+/** The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive]. */
+@Composable
+private fun RootLayout(state: RootNavigationState, immersive: Boolean, content: @Composable () -> Unit) {
     if (state.barLayout) {
         val barInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(barInsets))) {
-                display(shownEntries)
+                content()
             }
             if (!immersive) RootNavigationBar(state)
         }
@@ -143,10 +185,30 @@ fun MycroblogRoot(viewModel: RootViewModel = hiltViewModel()) {
         Row(Modifier.fillMaxSize()) {
             if (!immersive) RootNavigationRail(state)
             Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets))) {
-                display(shownEntries)
+                content()
             }
         }
     }
+}
+
+/** The height of the navigation bar, which a snackbar stays above. */
+private val BarHeight = 80.dp
+
+/** What the root says when a sign-in did not finish; nothing when the user closed the browser themselves. */
+@Composable
+private fun signInFailureMessage(failure: SignInFailure): String? = when (failure) {
+    SignInFailure.Cancelled -> null
+
+    SignInFailure.Denied -> stringResource(R.string.sign_in_denied)
+
+    SignInFailure.NoBrowser -> stringResource(R.string.sign_in_no_browser)
+
+    SignInFailure.Mismatch -> stringResource(R.string.sign_in_mismatch)
+
+    SignInFailure.NoAnswer -> stringResource(R.string.sign_in_no_answer)
+
+    is SignInFailure.Refused -> failure.reason?.let { stringResource(R.string.sign_in_refused_reason, it) }
+        ?: stringResource(R.string.sign_in_refused)
 }
 
 /**

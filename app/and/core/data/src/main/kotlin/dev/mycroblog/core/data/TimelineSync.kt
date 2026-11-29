@@ -38,6 +38,7 @@ class TimelineSync @Inject constructor(
     private val engine: HttpClientEngine,
     private val database: StoreDatabase,
     private val readers: ReaderRepository,
+    private val accounts: AccountRepository? = null,
 ) {
     private val dao = database.timelines()
     private val writing = Mutex()
@@ -52,7 +53,7 @@ class TimelineSync @Inject constructor(
     }
 
     private suspend fun refreshLocked(context: ReaderContext, timeline: PublicTimeline): TimelineLoad {
-        val stored = dao.ids(context.origin, timeline.apiName)
+        val stored = dao.ids(context.key, timeline.apiName)
         // With nothing stored there is nothing to meet: the newest page is the timeline, and older ones load as the
         // reader scrolls, so that opening a timeline costs one request of the server's rate limit.
         if (stored.isEmpty()) return loadNewestPage(context, timeline)
@@ -84,7 +85,7 @@ class TimelineSync @Inject constructor(
         val newIds = statuses.map { it.id.toString() }
         val (ids, next) = when {
             met >= 0 -> (newIds + stored.subList(met, stored.size)).distinct() to
-                dao.timeline(context.origin, timeline.apiName)?.nextCursor
+                dao.timeline(context.key, timeline.apiName)?.nextCursor
 
             end -> newIds.distinct() to null
 
@@ -109,14 +110,14 @@ class TimelineSync @Inject constructor(
     }
 
     private suspend fun loadOlderLocked(context: ReaderContext, timeline: PublicTimeline): TimelineLoad {
-        val state = dao.timeline(context.origin, timeline.apiName)
+        val state = dao.timeline(context.key, timeline.apiName)
         if (state == null || !state.loaded) return refreshLocked(context, timeline)
         val cursor = state.nextCursor ?: return TimelineLoad.Loaded
         val page = when (val result = fetch(context, timeline, cursor)) {
             is Fetched.Page -> result.page
             is Fetched.Failure -> return fail(context, timeline, result.failure)
         }
-        val stored = dao.ids(context.origin, timeline.apiName)
+        val stored = dao.ids(context.key, timeline.apiName)
         val ids = (stored + page.items.map { it.id.toString() }).distinct()
         write(context, timeline, page.items, ids, page.nextCursor)
         return TimelineLoad.Loaded
@@ -143,7 +144,9 @@ class TimelineSync @Inject constructor(
     }
 
     private suspend fun fail(context: ReaderContext, timeline: PublicTimeline, failure: TimelineFailure): TimelineLoad {
-        if (failure == TimelineFailure.NotOffered) readers.hide(context, timeline)
+        if (failure == TimelineFailure.NotOffered) {
+            if (context.accountId == null) readers.hide(context, timeline) else accounts?.hide(context, timeline)
+        }
         return TimelineLoad.Failed(failure)
     }
 
@@ -160,12 +163,12 @@ class TimelineSync @Inject constructor(
             val accounts = records.flatMap { it.accounts }.distinctBy { it.id }.map { it.toEntity(context) }
             posts to accounts
         }
-        dao.write(posts, accounts, context.origin, timeline.apiName, ids, nextCursor)
+        dao.write(posts, accounts, context.key, timeline.apiName, ids, nextCursor)
     }
 
     private suspend fun fetch(context: ReaderContext, timeline: PublicTimeline, cursor: String?): Fetched {
         val retryAfter = RetryAfterRecorder()
-        val result = apiClient(engine, context.origin, retryAfter).use { client ->
+        val result = contextClient(engine, accounts, context, retryAfter).use { client ->
             val api = TimelinesClient(client)
             val encoded = cursor?.let(::queryValue)
             when (timeline) {
@@ -235,7 +238,7 @@ private const val MILLIS = 1000L
 private val StoreJson = storeJson()
 
 internal fun PostRecord.toEntity(context: ReaderContext) = PostEntity(
-    context = context.origin,
+    context = context.key,
     id = id,
     accountId = accountId,
     boostId = boostId,
@@ -243,4 +246,4 @@ internal fun PostRecord.toEntity(context: ReaderContext) = PostEntity(
 )
 
 internal fun Account.toEntity(context: ReaderContext) =
-    AccountEntity(context.origin, id, StoreJson.encodeToString(Account.serializer(), this))
+    AccountEntity(context.key, id, StoreJson.encodeToString(Account.serializer(), this))

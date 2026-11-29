@@ -799,9 +799,14 @@ check_android_test_flow() {
   port="${url##*:}"
   take_device "the Android UI-flow tests"
   boot_android phone pixel_9
-  # The emulator reaches the host's loopback, where the local my listens, at 10.0.2.2.
+  port="${port%%/*}"
+  # The emulator reaches the host's loopback, where the local my listens, at 10.0.2.2 (myUrl). Signing in needs the
+  # issuer my names, http://localhost:PORT (myLocalUrl): adb reverse takes the app's and the browser's localhost there.
+  "$ANDROID_SDK/platform-tools/adb" -s "emulator-$ANDROID_CONSOLE_PORT" reverse "tcp:$port" "tcp:$port" >/dev/null ||
+    fail "adb reverse tcp:$port failed on drive-phone: run it by hand to see why, then check again."
   ANDROID_SERIAL="emulator-$ANDROID_CONSOLE_PORT" android_gradle :app:connectedDebugAndroidTest \
-    "-Pandroid.testInstrumentationRunnerArguments.myUrl=http://10.0.2.2:${port%%/*}" ||
+    "-Pandroid.testInstrumentationRunnerArguments.myUrl=http://10.0.2.2:$port" \
+    "-Pandroid.testInstrumentationRunnerArguments.myLocalUrl=http://localhost:$port" ||
     fail "the Android UI-flow tests failed on drive-phone: fix what each failed test says above; the report is app/and/app/build/reports/androidTests/connected/debug/index.html."
   printf 'check: the UI-flow tests pass on drive-phone (pixel_9)\n'
   release_device

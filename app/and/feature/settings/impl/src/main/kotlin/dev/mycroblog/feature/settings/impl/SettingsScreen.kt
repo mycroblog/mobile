@@ -1,18 +1,36 @@
 package dev.mycroblog.feature.settings.impl
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -20,20 +38,54 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignedInAccount
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-/** What the settings show of the reader: the host of the server being read, or null before one is chosen. */
+/** What the settings show: the accounts and the one shown, and the server read without an account. */
+data class SettingsUiState(
+    /** The accounts signed in to, in the order they were added. */
+    val accounts: List<SignedInAccount> = emptyList(),
+    /** The key of the context of the shown account, or null when none is shown. */
+    val shownKey: String? = null,
+    /** The host of the server read without an account, or null when none is chosen. */
+    val server: String? = null,
+)
+
+/** The state of the settings: the accounts, and switching to one or signing one out. */
 @HiltViewModel
-class SettingsViewModel @Inject constructor(readers: ReaderRepository) : ViewModel() {
-    val server: StateFlow<String?> = readers.reader
-        .map { it?.server?.host }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+class SettingsViewModel @Inject constructor(private val accounts: AccountRepository, readers: ReaderRepository) :
+    ViewModel() {
+    val uiState: StateFlow<SettingsUiState> = combine(accounts.accounts, accounts.shown, readers.reader) {
+            list,
+            shown,
+            reader,
+        ->
+        SettingsUiState(
+            accounts = list,
+            shownKey = (shown as? ShownContext.SignedIn)?.account?.context?.key,
+            server = reader?.server?.host,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
+
+    /** Shows [account]. */
+    fun switchTo(account: SignedInAccount) {
+        viewModelScope.launch { accounts.show(account) }
+    }
+
+    /** Signs [account] out (ADR-0007 §6). */
+    fun signOut(account: SignedInAccount) {
+        viewModelScope.launch { accounts.signOut(account) }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -44,25 +96,42 @@ class SettingsViewModel @Inject constructor(readers: ReaderRepository) : ViewMod
 @Composable
 internal fun SettingsRoute(
     onChangeServer: () -> Unit,
+    onAddAccount: () -> Unit,
+    onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val server by viewModel.server.collectAsStateWithLifecycle()
-    SettingsScreen(server = server, onChangeServer = onChangeServer, onUp = onUp)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    SettingsScreen(
+        uiState = uiState,
+        onChangeServer = onChangeServer,
+        onAddAccount = onAddAccount,
+        onSwitch = viewModel::switchTo,
+        onSignIn = onSignIn,
+        onSignOut = viewModel::signOut,
+        onUp = onUp,
+    )
 }
 
 /**
- * The settings: the server being read ([server], null before one is chosen) with the action that changes it
- * ([onChangeServer]). With [onUp], it has an Up button. Accounts come with signing in (#44).
+ * The settings: the accounts ([SettingsUiState.accounts]), the shown one marked, with switching to one ([onSwitch]),
+ * signing in again to one that must ([onSignIn]), signing one out after a confirmation ([onSignOut]), and adding
+ * another ([onAddAccount]). Without an account, the server being read, with the action that changes it
+ * ([onChangeServer]). With [onUp], it has an Up button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    server: String?,
+    uiState: SettingsUiState,
     onChangeServer: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddAccount: () -> Unit = {},
+    onSwitch: (SignedInAccount) -> Unit = {},
+    onSignIn: (ServerAddress) -> Unit = {},
+    onSignOut: (SignedInAccount) -> Unit = {},
     onUp: (() -> Unit)? = null,
 ) {
+    var confirming by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -73,35 +142,133 @@ fun SettingsScreen(
         },
     ) { padding ->
         LazyColumn(contentPadding = padding) {
-            item {
-                ListItem(modifier = Modifier.semantics { heading() }) {
-                    Text(
-                        stringResource(R.string.settings_server_section),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+            item { SectionHeader(stringResource(R.string.settings_accounts_section)) }
+            items(uiState.accounts, key = { it.context.key }) { account ->
+                AccountItem(
+                    account = account,
+                    shown = account.context.key == uiState.shownKey,
+                    onClick = {
+                        val server = ServerAddress.parse(account.origin)
+                        if (account.needsSignIn && server != null) onSignIn(server) else onSwitch(account)
+                    },
+                    onSignOut = { confirming = account.context.key },
+                )
             }
             item {
                 ListItem(
-                    supportingContent = {
-                        Text(
-                            text = server ?: stringResource(R.string.settings_no_server),
-                            // A host reads left to right in every language.
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                textDirection = if (server != null) TextDirection.Ltr else TextDirection.Content,
-                            ),
-                        )
-                    },
-                    modifier = Modifier.clickable(onClick = onChangeServer),
+                    leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onAddAccount),
                 ) {
-                    Text(
-                        stringResource(
-                            if (server != null) R.string.settings_change_server else R.string.settings_choose_server,
-                        ),
-                    )
+                    Text(stringResource(R.string.settings_add_account))
                 }
+            }
+            if (uiState.accounts.isEmpty()) {
+                item { SectionHeader(stringResource(R.string.settings_server_section)) }
+                item { ServerItem(uiState.server, onChangeServer) }
             }
         }
     }
+    val account = uiState.accounts.firstOrNull { it.context.key == confirming }
+    if (account != null) {
+        SignOutDialog(
+            account = account,
+            onConfirm = {
+                confirming = null
+                onSignOut(account)
+            },
+            onDismiss = { confirming = null },
+        )
+    }
 }
+
+@Composable
+private fun SectionHeader(text: String) {
+    ListItem(modifier = Modifier.semantics { heading() }) {
+        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** An account: its name and handle, marked when it is the one shown, and a menu with "Sign out". */
+@Composable
+private fun AccountItem(account: SignedInAccount, shown: Boolean, onClick: () -> Unit, onSignOut: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    ListItem(
+        leadingContent = {
+            Icon(
+                if (shown) Icons.Filled.CheckCircle else Icons.Filled.AccountCircle,
+                contentDescription = null,
+                tint = if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        supportingContent = {
+            Text(
+                if (account.needsSignIn) {
+                    stringResource(R.string.settings_account_needs_sign_in, account.handle.isolated())
+                } else {
+                    account.handle
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    textDirection = if (account.needsSignIn) TextDirection.Content else TextDirection.Ltr,
+                ),
+                color = MaterialTheme.colorScheme.run { if (account.needsSignIn) error else onSurfaceVariant },
+            )
+        },
+        trailingContent = {
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.settings_account_options, account.handle),
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.settings_sign_out)) },
+                        onClick = {
+                            menu = false
+                            onSignOut()
+                        },
+                    )
+                }
+            }
+        },
+        modifier = Modifier
+            .semantics { selected = shown }
+            .clickable(onClick = onClick),
+    ) {
+        Text(account.displayName)
+    }
+}
+
+@Composable
+private fun ServerItem(server: String?, onChangeServer: () -> Unit) {
+    ListItem(
+        supportingContent = {
+            Text(
+                text = server ?: stringResource(R.string.settings_no_server),
+                // A host reads left to right in every language.
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    textDirection = if (server != null) TextDirection.Ltr else TextDirection.Content,
+                ),
+            )
+        },
+        modifier = Modifier.clickable(onClick = onChangeServer),
+    ) {
+        Text(stringResource(if (server != null) R.string.settings_change_server else R.string.settings_choose_server))
+    }
+}
+
+/** Asks before signing [account] out: what it removes from the device. */
+@Composable
+private fun SignOutDialog(account: SignedInAccount, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_sign_out_title, account.handle.isolated())) },
+        text = { Text(stringResource(R.string.settings_sign_out_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_sign_out)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+/** An account's handle as a left-to-right isolate in the sentence it is put in. */
+private fun String.isolated(): String = "\u2066$this\u2069"

@@ -6,7 +6,13 @@
 
     <string name="home_choose_server_message">Choose a server to read the posts it shares with everyone.</string>
     <string name="home_choose_server">Choose a server</string>
-    <string name="home_signed_out_message">Once you sign in, Home shows the posts of the accounts you follow. Signing in comes in a later version; until then, read the timelines this server shares with everyone.</string>
+    <string name="home_signed_out_message">Sign in to follow accounts and post. Until then, read the timelines this server shares with everyone.</string>
+    <string name="home_sign_in">Sign in</string>
+    <!-- %1$s is the account, such as @alice@example.social. -->
+    <string name="home_signed_in_message">You are signed in as %1$s. Home will show the posts of the accounts you follow in a later version; until then, read this server\'s timelines.</string>
+    <!-- %1$s is the account, such as @alice@example.social. -->
+    <string name="home_needs_sign_in_message">Your sign-in to %1$s has ended, and notifications for this account stopped with it. Sign in again to use this account and get its notifications.</string>
+    <string name="home_sign_in_again">Sign in again</string>
     <string name="home_open_local">Read the Local timeline</string>
     <string name="home_open_federated">Read the Federated timeline</string>
 

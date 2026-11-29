@@ -1,6 +1,7 @@
 package dev.mycroblog.feature.timeline.api
 
 import androidx.navigation3.runtime.NavKey
+import dev.mycroblog.core.model.ReaderContext
 import kotlinx.serialization.Serializable
 
 /** The home timeline. */
@@ -16,12 +17,28 @@ data object LocalTimelineKey : NavKey
 data object FederatedTimelineKey : NavKey
 
 /**
- * The thread of the post [postId] of the server at [origin] (the reader's context, ADR-0007 §3): the detail of a
- * timeline at an expanded width (ADR-0010 §4), pushed on the stack otherwise.
+ * The thread of the post [postId] of the server at [origin], read as its account [accountId], or without an account
+ * when it is null (the context, ADR-0007 §3): the detail of a timeline at an expanded width (ADR-0010 §4), pushed on
+ * the stack otherwise.
  */
 @Serializable
-data class ThreadKey(val origin: String, val postId: String) : NavKey
+data class ThreadKey(val origin: String, val postId: String, val accountId: String? = null) : NavKey {
+    constructor(context: ReaderContext, postId: String) : this(context.origin, postId, context.accountId)
 
-/** The full-screen viewer of the media of the post [postId] of the server at [origin], opened at the medium [index]. */
+    val context: ReaderContext
+        get() = ReaderContext(origin, accountId)
+}
+
+/**
+ * The full-screen viewer of the media of the post [postId] of the server at [origin], read as its account
+ * [accountId] or without one, opened at the medium [index].
+ */
 @Serializable
-data class MediaViewerKey(val origin: String, val postId: String, val index: Int) : NavKey
+data class MediaViewerKey(val origin: String, val postId: String, val index: Int, val accountId: String? = null) :
+    NavKey {
+    constructor(context: ReaderContext, postId: String, index: Int) :
+        this(context.origin, postId, index, context.accountId)
+
+    val context: ReaderContext
+        get() = ReaderContext(origin, accountId)
+}

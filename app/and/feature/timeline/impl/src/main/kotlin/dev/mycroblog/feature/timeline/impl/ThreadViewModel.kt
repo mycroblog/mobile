@@ -67,7 +67,7 @@ class ThreadViewModel @AssistedInject constructor(
         fun create(key: ThreadKey): ThreadViewModel
     }
 
-    private val context = ReaderContext(key.origin)
+    private val context = key.context
     private val postId = key.postId
     private val state = MutableStateFlow(ThreadUiState(postId))
     val uiState: StateFlow<ThreadUiState> = state.asStateFlow()

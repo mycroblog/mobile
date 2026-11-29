@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.HomeTimelineKey
@@ -18,7 +19,7 @@ import dev.mycroblog.feature.timeline.api.ThreadKey
  * The destinations of the timeline feature, for the app's NavDisplay. [navigateUp] says what the Up button
  * of the screen of a key does, or null when it has none, [navigate] opens a key over the shown destination, and
  * [openDestination] shows the top-level destination of a key, such as the local timeline's. [openDetail] opens a key
- * as the detail of the list shown, in place of the detail open.
+ * as the detail of the list shown, in place of the detail open, and [signIn] signs in to a server.
  *
  * A timeline is a list pane, and a thread its detail pane (ListDetailSceneStrategy): side by side at an expanded
  * width (ADR-0010 §4), one over the other otherwise. A post opened from a thread opens over it; the media viewer opens
@@ -30,11 +31,13 @@ fun EntryProviderScope<NavKey>.timelineEntries(
     navigate: (NavKey) -> Unit,
     openDestination: (NavKey) -> Unit = navigate,
     openDetail: (NavKey) -> Unit = navigate,
+    signIn: (ServerAddress) -> Unit = {},
 ) {
     entry<HomeTimelineKey> { key ->
         HomeRoute(
             onChooseServer = { navigate(ChooseServerKey) },
             onOpenTimeline = openDestination,
+            onSignIn = signIn,
             onUp = navigateUp(key),
         )
     }
@@ -65,8 +68,8 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(
                 creationCallback = { factory -> factory.create(key) },
             ),
-            onOpenPost = { postId -> navigate(ThreadKey(key.origin, postId)) },
-            onOpenMedia = { postId, index -> navigate(MediaViewerKey(key.origin, postId, index)) },
+            onOpenPost = { postId -> navigate(ThreadKey(key.context, postId)) },
+            onOpenMedia = { postId, index -> navigate(MediaViewerKey(key.context, postId, index)) },
             onBack = back,
             onUp = navigateUp(key).takeUnless { besideList },
         )

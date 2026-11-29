@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a cloud backup and a device transfer leave out: the accounts and the sign-in under way, so that no account is
+     restored without its tokens. The tokens are in the no-backup directory, which neither ever carries (ADR-0007 §4). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/accounts.preferences_pb" />
+        <exclude domain="file" path="datastore/sign_in.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/accounts.preferences_pb" />
+        <exclude domain="file" path="datastore/sign_in.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

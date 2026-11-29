@@ -77,15 +77,20 @@ import dev.mycroblog.core.model.ServerAddress
 /**
  * The server screen with its ViewModel: the address field's text is saved with the screen and sent to the ViewModel.
  * Before a lookup of an address of the local network, it asks for [ACCESS_LOCAL_NETWORK] when the app needs it, and
- * looks up whatever the answer. [onRead] reads the server that was found without an account.
+ * looks up whatever the answer. [onRead] reads the server that was found without an account, and [onSignIn] signs in
+ * to it.
  */
 @Composable
 internal fun ChooseServerRoute(
     onUp: (() -> Unit)?,
     onRead: (ServerAddress) -> Unit,
+    onSignIn: (ServerAddress) -> Unit,
     viewModel: ChooseServerViewModel = hiltViewModel(),
+    signIn: SignInStatusViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val signingIn by signIn.signingIn.collectAsStateWithLifecycle()
+    val canRead by signIn.canRead.collectAsStateWithLifecycle()
     val address = rememberTextFieldState()
     LaunchedEffect(address) {
         snapshotFlow { address.text.toString() }.collect(viewModel::onAddressChange)
@@ -122,6 +127,9 @@ internal fun ChooseServerRoute(
         onLookUp = { withLocalNetwork(viewModel::lookUp) },
         onRetry = { withLocalNetwork(viewModel::retry) },
         onRead = { ServerAddress.parse(uiState.address)?.let(onRead) },
+        onSignIn = { ServerAddress.parse(uiState.address)?.let(onSignIn) },
+        signingIn = signingIn,
+        canRead = canRead,
         onUp = onUp,
         localNetworkDenied = localNetworkDenied,
         onOpenAppSettings = { context.openAppSettings() },
@@ -139,8 +147,9 @@ private fun Context.openAppSettings() {
 }
 
 /**
- * The server screen: a field for the address of a server, "Look up", and the instance it found, with [onRead] to read
- * it without an account, or why it found none. It holds no state: [address] is the field's text and [uiState] the rest.
+ * The server screen: a field for the address of a server, "Look up", and the instance it found, with [onSignIn] to
+ * sign in to it (disabled while a sign-in is under way, [signingIn]) and, when [canRead], [onRead] to read it without
+ * an account, or why it found none. It holds no state: [address] is the field's text and [uiState] the rest.
  * When a server of the local network did not answer because the reader denied the permission to reach it
  * ([localNetworkDenied]), it says so and how to grant it, with [onOpenAppSettings].
  */
@@ -152,6 +161,9 @@ fun ChooseServerScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onRead: () -> Unit = {},
+    onSignIn: () -> Unit = {},
+    signingIn: Boolean = false,
+    canRead: Boolean = true,
     onUp: (() -> Unit)? = null,
     localNetworkDenied: Boolean = false,
     onOpenAppSettings: () -> Unit = {},
@@ -204,7 +216,15 @@ fun ChooseServerScreen(
                     LookUpButton(uiState, onLookUp, Modifier.align(Alignment.End))
                 }
                 Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
-                    LookupResult(uiState.lookup, onRetry, onRead, localNetworkDenied, onOpenAppSettings)
+                    LookupResult(
+                        uiState.lookup,
+                        onRetry,
+                        onRead.takeIf { canRead },
+                        onSignIn,
+                        signingIn,
+                        localNetworkDenied,
+                        onOpenAppSettings,
+                    )
                 }
             }
         }
@@ -269,7 +289,9 @@ private fun AddressField(
 private fun LookupResult(
     lookup: ServerLookupState,
     onRetry: () -> Unit,
-    onRead: () -> Unit,
+    onRead: (() -> Unit)?,
+    onSignIn: () -> Unit,
+    signingIn: Boolean,
     localNetworkDenied: Boolean,
     onOpenAppSettings: () -> Unit,
 ) {
@@ -299,12 +321,23 @@ private fun LookupResult(
                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val read = stringResource(R.string.choose_server_read)
+            val signIn =
+                stringResource(if (signingIn) R.string.choose_server_signing_in else R.string.choose_server_sign_in)
             Button(
-                onClick = onRead,
-                modifier = Modifier.buttonSemantics(read, enabled = true, onClick = onRead),
+                onClick = onSignIn,
+                enabled = !signingIn,
+                modifier = Modifier.buttonSemantics(signIn, enabled = !signingIn, onClick = onSignIn),
             ) {
-                Text(read)
+                Text(signIn)
+            }
+            if (onRead != null) {
+                val read = stringResource(R.string.choose_server_read)
+                OutlinedButton(
+                    onClick = onRead,
+                    modifier = Modifier.buttonSemantics(read, enabled = true, onClick = onRead),
+                ) {
+                    Text(read)
+                }
             }
         }
 

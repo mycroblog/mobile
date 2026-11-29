@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.mycroblog.android.library)
     alias(libs.plugins.mycroblog.hilt)
     alias(libs.plugins.androidx.room3)
+    // The tokens of the vault are kept as JSON (auth/TokenVault.kt).
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // The schema of each version of the store, committed, so that a change to it shows in review.
@@ -21,6 +23,10 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled)
     ksp(libs.androidx.room3.compiler)
     implementation(libs.androidx.datastore.preferences)
+    // The revocations of signed-out accounts are sent once the device is online (auth/Revocations.kt).
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

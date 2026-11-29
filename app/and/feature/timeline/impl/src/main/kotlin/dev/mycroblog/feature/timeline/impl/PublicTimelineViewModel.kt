@@ -3,12 +3,13 @@ package dev.mycroblog.feature.timeline.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.ReaderRepository
+import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.data.TimelineRepository
 import dev.mycroblog.core.data.TimelineSync
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelinePosition
@@ -27,11 +28,11 @@ import kotlinx.coroutines.launch
 /**
  * The state of a public timeline's screen ([timeline]) in the reader's context: the posts come from the store, and it
  * asks [TimelineSync] to load the newest posts when it opens and on pull to refresh, and older ones at the end of the
- * list. Choosing another server switches it to that server's timeline. [now] is the clock, for the rate limit.
+ * list. Choosing another server, or showing another account, switches it to that context's timeline. [now] is the clock, for the rate limit.
  */
 abstract class PublicTimelineViewModel(
     private val timeline: PublicTimeline,
-    readers: ReaderRepository,
+    accounts: AccountRepository,
     private val repository: TimelineRepository,
     private val sync: TimelineSync,
     private val now: () -> Long = System::currentTimeMillis,
@@ -46,12 +47,12 @@ abstract class PublicTimelineViewModel(
 
     init {
         viewModelScope.launch {
-            readers.reader.map { it?.server }.distinctUntilChanged().collectLatest { server ->
+            accounts.shown.map { it.context }.distinctUntilChanged().collectLatest { shown ->
                 refreshJob?.cancel()
                 olderJob?.cancel()
                 blockedUntil = 0L
-                state.value = PublicTimelineUiState(server = server)
-                context = server?.let { ReaderContext(it.origin) }
+                state.value = PublicTimelineUiState(server = shown?.origin?.let(ServerAddress::parse), context = shown)
+                context = shown
                 val current = context ?: return@collectLatest
                 launch {
                     repository.posts(current, timeline).collect { posts -> state.update { it.copy(posts = posts) } }
@@ -168,15 +169,15 @@ private fun Set<String>.with(id: String, present: Boolean): Set<String> = if (pr
 /** The local timeline's screen state. */
 @HiltViewModel
 class LocalTimelineViewModel @Inject constructor(
-    readers: ReaderRepository,
+    accounts: AccountRepository,
     repository: TimelineRepository,
     sync: TimelineSync,
-) : PublicTimelineViewModel(PublicTimeline.LOCAL, readers, repository, sync)
+) : PublicTimelineViewModel(PublicTimeline.LOCAL, accounts, repository, sync)
 
 /** The federated timeline's screen state. */
 @HiltViewModel
 class FederatedTimelineViewModel @Inject constructor(
-    readers: ReaderRepository,
+    accounts: AccountRepository,
     repository: TimelineRepository,
     sync: TimelineSync,
-) : PublicTimelineViewModel(PublicTimeline.FEDERATED, readers, repository, sync)
+) : PublicTimelineViewModel(PublicTimeline.FEDERATED, accounts, repository, sync)

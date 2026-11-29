@@ -31,7 +31,11 @@ import kotlinx.coroutines.withContext
  * it wrote through [ThreadRepository]. The time of each read orders the threads for pruning.
  */
 @Singleton
-class ThreadSync @Inject constructor(private val engine: HttpClientEngine, database: StoreDatabase) {
+class ThreadSync @Inject constructor(
+    private val engine: HttpClientEngine,
+    database: StoreDatabase,
+    private val accounts: AccountRepository? = null,
+) {
     private val now: () -> Long = System::currentTimeMillis
     private val dao = database.timelines()
 
@@ -54,7 +58,7 @@ class ThreadSync @Inject constructor(private val engine: HttpClientEngine, datab
             return gone(context, postId)
         }
         val retryAfter = RetryAfterRecorder()
-        val (status, thread) = apiClient(engine, context.origin, retryAfter).use { client ->
+        val (status, thread) = contextClient(engine, accounts, context, retryAfter).use { client ->
             val api = StatusesClient(client)
             val status = when (val result = api.getStatus(id)) {
                 is NetworkResult.Success -> result.data
@@ -78,11 +82,11 @@ class ThreadSync @Inject constructor(private val engine: HttpClientEngine, datab
             val accounts = records.flatMap { it.accounts }.distinctBy { it.id }.map { it.toEntity(context) }
             val order = threadOrder(status, thread)
             val entries = order.mapIndexed { index, entry ->
-                ThreadEntryEntity(context.origin, postId, index, entry.id, entry.role.name, entry.depth)
+                ThreadEntryEntity(context.key, postId, index, entry.id, entry.role.name, entry.depth)
             }
             Triple(posts, accounts, entries)
         }
-        dao.writeThread(posts, accounts, ThreadEntity(context.origin, postId, now()), entries)
+        dao.writeThread(posts, accounts, ThreadEntity(context.key, postId, now()), entries)
     }
 
     private suspend fun failed(
@@ -96,7 +100,7 @@ class ThreadSync @Inject constructor(private val engine: HttpClientEngine, datab
     }
 
     private suspend fun gone(context: ReaderContext, postId: String): ThreadLoad {
-        dao.deleteThread(context.origin, postId)
+        dao.deleteThread(context.key, postId)
         return ThreadLoad.Failed(ThreadFailure.Gone)
     }
 }

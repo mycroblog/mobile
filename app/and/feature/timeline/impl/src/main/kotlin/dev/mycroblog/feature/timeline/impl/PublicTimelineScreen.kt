@@ -64,7 +64,7 @@ internal fun PublicTimelineRoute(
     onOpenMedia: (MediaViewerKey) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val origin = uiState.server?.origin
+    val context = uiState.context
     PublicTimelineScreen(
         title = title,
         uiState = uiState,
@@ -77,8 +77,8 @@ internal fun PublicTimelineRoute(
         onToggleMedia = viewModel::toggleMedia,
         onUp = onUp,
         // A boost opens the boosted post.
-        onOpenPost = { post -> origin?.let { onOpenThread(ThreadKey(it, post.post.id)) } },
-        onOpenMedia = { post, index -> origin?.let { onOpenMedia(MediaViewerKey(it, post.post.id, index)) } },
+        onOpenPost = { post -> context?.let { onOpenThread(ThreadKey(it, post.post.id)) } },
+        onOpenMedia = { post, index -> context?.let { onOpenMedia(MediaViewerKey(it, post.post.id, index)) } },
     )
 }
 

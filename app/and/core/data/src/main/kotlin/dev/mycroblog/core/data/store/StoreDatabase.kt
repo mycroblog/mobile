@@ -321,6 +321,39 @@ abstract class TimelineDao {
         deleteThreadRecord(context, threadId)
     }
 
+    /** Drops every record of the context [context], as when its account signs out (ADR-0007 §6). */
+    @Transaction
+    open suspend fun deleteContext(context: String) {
+        deleteEntryRows(context)
+        deleteTimelineRows(context)
+        deleteThreadEntryRows(context)
+        deleteThreadRows(context)
+        deletePostStateRows(context)
+        deletePostRows(context)
+        deleteAccountRows(context)
+    }
+
+    @Query("DELETE FROM timeline_entries WHERE context = :context")
+    abstract suspend fun deleteEntryRows(context: String)
+
+    @Query("DELETE FROM timelines WHERE context = :context")
+    abstract suspend fun deleteTimelineRows(context: String)
+
+    @Query("DELETE FROM thread_entries WHERE context = :context")
+    abstract suspend fun deleteThreadEntryRows(context: String)
+
+    @Query("DELETE FROM threads WHERE context = :context")
+    abstract suspend fun deleteThreadRows(context: String)
+
+    @Query("DELETE FROM post_states WHERE context = :context")
+    abstract suspend fun deletePostStateRows(context: String)
+
+    @Query("DELETE FROM posts WHERE context = :context")
+    abstract suspend fun deletePostRows(context: String)
+
+    @Query("DELETE FROM accounts WHERE context = :context")
+    abstract suspend fun deleteAccountRows(context: String)
+
     @Query(
         """
         DELETE FROM accounts WHERE NOT EXISTS (

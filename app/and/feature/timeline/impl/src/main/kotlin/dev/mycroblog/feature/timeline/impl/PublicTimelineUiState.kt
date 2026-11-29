@@ -1,5 +1,6 @@
 package dev.mycroblog.feature.timeline.impl
 
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePosition
@@ -9,6 +10,8 @@ import dev.mycroblog.core.model.TimelinePost
 data class PublicTimelineUiState(
     /** The server read, or null before one is chosen. */
     val server: ServerAddress? = null,
+    /** The context the timeline is read in: the server, and the account when one is signed in to it. */
+    val context: ReaderContext? = null,
     /** The posts the store holds, newest first. */
     val posts: List<TimelinePost> = emptyList(),
     /** Whether the store has loaded the timeline at least once, so that no posts means it is empty. */

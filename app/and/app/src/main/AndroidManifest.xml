@@ -4,10 +4,18 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The browsers that offer Custom Tabs and the Auth Tab, which the sign-in looks for (MainActivity). -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <!-- enableOnBackInvokedCallback opts Android 13 to 15 in to predictive back (ADR-0010 §2); from Android 16 it
          is on by default for this target SDK, and Android 12 ignores it (tools:targetApi). -->
     <application
         android:name=".MycroblogApplication"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -15,14 +23,23 @@
         tools:targetApi="33">
 
         <!-- adjustResize: the keyboard reaches Compose as the ime insets, which the screens keep their content above,
-             instead of the window being panned up under the status bar. -->
+             instead of the window being panned up under the status bar. singleTop: the sign-in's redirect, as an App
+             Link from a Custom Tab, reaches the activity already open (onNewIntent). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The redirect of a sign-in (ADR-0004 §4), verified with assetlinks.json of mobile.mycroblog.dev. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="mobile.mycroblog.dev" android:path="/oauth/callback" />
             </intent-filter>
         </activity>
 

@@ -13,4 +13,13 @@
     <string name="destination_bookmarks">Bookmarks</string>
     <string name="destination_settings">Settings</string>
     <string name="destination_more">More</string>
+
+    <!-- Why a sign-in did not finish. -->
+    <string name="sign_in_denied">Sign-in was declined on the server.</string>
+    <string name="sign_in_no_browser">Could not open the server\'s sign-in page. Install or update a browser such as Chrome, then try again.</string>
+    <string name="sign_in_mismatch">The server\'s answer did not match this sign-in. Try signing in again.</string>
+    <string name="sign_in_no_answer">The server did not answer. Check your connection, then try again.</string>
+    <string name="sign_in_refused">The server refused the sign-in. Try again later.</string>
+    <!-- %1$s is the reason the server gave. -->
+    <string name="sign_in_refused_reason">The server refused the sign-in: %1$s</string>
 </resources>

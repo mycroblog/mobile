@@ -5,6 +5,17 @@
     <string name="settings_change_server">Change server</string>
     <string name="settings_choose_server">Choose a server</string>
     <string name="settings_no_server">No server chosen</string>
+    <string name="settings_accounts_section">Accounts</string>
+    <string name="settings_add_account">Add an account</string>
+    <!-- %1$s is the account, such as @alice@example.social. -->
+    <string name="settings_account_needs_sign_in">%1$s · Sign in again</string>
+    <!-- %1$s is the account, such as @alice@example.social. -->
+    <string name="settings_account_options">Options for %1$s</string>
+    <string name="settings_sign_out">Sign out</string>
+    <!-- %1$s is the account, such as @alice@example.social. -->
+    <string name="settings_sign_out_title">Sign out of %1$s?</string>
+    <string name="settings_sign_out_message">The posts of this account kept on this device are removed, and it stops getting notifications. You can sign in to it again later.</string>
+    <string name="settings_cancel">Cancel</string>
 
     <string name="choose_server_title">Choose a server</string>
     <string name="choose_server_address_label">Server address</string>
@@ -22,4 +33,6 @@
     <string name="choose_server_problem">%1$s could not be read: %2$s</string>
     <string name="choose_server_try_again">Try again</string>
     <string name="choose_server_read">Read this server</string>
+    <string name="choose_server_sign_in">Sign in</string>
+    <string name="choose_server_signing_in">Signing in…</string>
 </resources>

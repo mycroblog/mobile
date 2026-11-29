@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -26,9 +27,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.ReaderRepository
+import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
 import javax.inject.Inject
@@ -37,23 +40,46 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** What Home shows before the reader signs in. */
+/** What Home shows. */
 sealed interface HomeUiState {
-    /** The remembered reader is being read. */
+    /** The remembered reader and accounts are being read. */
     data object Loading : HomeUiState
 
-    /** No server is chosen yet. */
+    /** No account, and no server chosen yet. */
     data object NoServer : HomeUiState
 
-    /** A server is read without an account; [firstTimeline] is the first timeline it offers, or null for none. */
-    data class Reading(val firstTimeline: PublicTimeline?) : HomeUiState
+    /**
+     * The server at [server] is read without an account; [firstTimeline] is the first timeline it offers, or null for
+     * none.
+     */
+    data class Reading(val server: ServerAddress, val firstTimeline: PublicTimeline?) : HomeUiState
+
+    /** The account [handle] is shown; [firstTimeline] is the first timeline its server offers it, or null for none. */
+    data class SignedIn(val handle: String, val firstTimeline: PublicTimeline?) : HomeUiState
+
+    /** The account [handle] of the server at [server] must sign in again: its refresh token expired (ADR-0007 §4). */
+    data class NeedsSignIn(val handle: String, val server: ServerAddress) : HomeUiState
 }
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(readers: ReaderRepository) : ViewModel() {
-    val uiState: StateFlow<HomeUiState> = readers.reader
-        .map { reader ->
-            if (reader == null) HomeUiState.NoServer else HomeUiState.Reading(reader.timelines.firstOrNull())
+class HomeViewModel @Inject constructor(accounts: AccountRepository) : ViewModel() {
+    val uiState: StateFlow<HomeUiState> = accounts.shown
+        .map { shown ->
+            when (shown) {
+                ShownContext.None -> HomeUiState.NoServer
+
+                is ShownContext.Anonymous -> HomeUiState.Reading(shown.reader.server, shown.timelines.firstOrNull())
+
+                is ShownContext.SignedIn -> {
+                    val account = shown.account
+                    val server = ServerAddress.parse(account.origin)
+                    if (account.needsSignIn && server != null) {
+                        HomeUiState.NeedsSignIn(account.handle, server)
+                    } else {
+                        HomeUiState.SignedIn(account.handle, shown.timelines.firstOrNull())
+                    }
+                }
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState.Loading)
 
@@ -63,18 +89,20 @@ class HomeViewModel @Inject constructor(readers: ReaderRepository) : ViewModel()
 }
 
 /**
- * Home before the reader signs in: before a server is chosen, the way to choose one ([onChooseServer]); after, what
- * Home will hold once they sign in, and the way to the first timeline the server offers ([onOpenTimeline]).
+ * Home: before a server is chosen, the way to choose one ([onChooseServer]); with a server read without an account,
+ * the way to sign in to it ([onSignIn]) and to the first timeline it offers ([onOpenTimeline]); signed in, the way to
+ * that timeline, or to sign in again when the account must.
  */
 @Composable
 internal fun HomeRoute(
     onChooseServer: () -> Unit,
     onOpenTimeline: (NavKey) -> Unit,
+    onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(uiState, onChooseServer, onOpenTimeline, onUp = onUp)
+    HomeScreen(uiState, onChooseServer, onOpenTimeline, onSignIn = onSignIn, onUp = onUp)
 }
 
 @Composable
@@ -83,6 +111,7 @@ fun HomeScreen(
     onChooseServer: () -> Unit,
     onOpenTimeline: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
+    onSignIn: (ServerAddress) -> Unit = {},
     onUp: (() -> Unit)? = null,
 ) {
     when (uiState) {
@@ -96,33 +125,50 @@ fun HomeScreen(
             onUp = onUp,
         )
 
-        is HomeUiState.Reading -> {
-            val timeline = uiState.firstTimeline
-            HomeMessage(
-                message = stringResource(R.string.home_signed_out_message),
-                action = timeline?.let {
-                    stringResource(
-                        when (it) {
-                            PublicTimeline.LOCAL -> R.string.home_open_local
-                            PublicTimeline.FEDERATED -> R.string.home_open_federated
-                        },
-                    )
-                },
-                onAction = {
-                    when (timeline) {
-                        PublicTimeline.LOCAL -> onOpenTimeline(LocalTimelineKey)
-                        PublicTimeline.FEDERATED -> onOpenTimeline(FederatedTimelineKey)
-                        null -> Unit
-                    }
-                },
-                modifier = modifier,
-                onUp = onUp,
-            )
-        }
+        is HomeUiState.Reading -> HomeMessage(
+            message = stringResource(R.string.home_signed_out_message),
+            action = stringResource(R.string.home_sign_in),
+            onAction = { onSignIn(uiState.server) },
+            secondary = uiState.firstTimeline?.let { stringResource(it.openLabel) },
+            onSecondary = { uiState.firstTimeline?.let { onOpenTimeline(it.key) } },
+            modifier = modifier,
+            onUp = onUp,
+        )
+
+        is HomeUiState.SignedIn -> HomeMessage(
+            message = stringResource(R.string.home_signed_in_message, uiState.handle.isolated()),
+            action = uiState.firstTimeline?.let { stringResource(it.openLabel) },
+            onAction = { uiState.firstTimeline?.let { onOpenTimeline(it.key) } },
+            modifier = modifier,
+            onUp = onUp,
+        )
+
+        is HomeUiState.NeedsSignIn -> HomeMessage(
+            message = stringResource(R.string.home_needs_sign_in_message, uiState.handle.isolated()),
+            action = stringResource(R.string.home_sign_in_again),
+            onAction = { onSignIn(uiState.server) },
+            modifier = modifier,
+            onUp = onUp,
+        )
     }
 }
 
-/** Home's title, a [message] in the middle (none while loading), and an optional [action]. */
+private val PublicTimeline.openLabel: Int
+    get() = when (this) {
+        PublicTimeline.LOCAL -> R.string.home_open_local
+        PublicTimeline.FEDERATED -> R.string.home_open_federated
+    }
+
+private val PublicTimeline.key: NavKey
+    get() = when (this) {
+        PublicTimeline.LOCAL -> LocalTimelineKey
+        PublicTimeline.FEDERATED -> FederatedTimelineKey
+    }
+
+/** An account's handle as a left-to-right isolate in the sentence it is put in, so that it reads the same anywhere. */
+private fun String.isolated(): String = "\u2066$this\u2069"
+
+/** Home's title, a [message] in the middle (none while loading), an optional [action] and a [secondary] one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeMessage(
@@ -130,6 +176,8 @@ private fun HomeMessage(
     modifier: Modifier = Modifier,
     action: String? = null,
     onAction: () -> Unit = {},
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
     onUp: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -154,6 +202,7 @@ private fun HomeMessage(
                 )
             }
             if (action != null) Button(onClick = onAction) { Text(action) }
+            if (secondary != null) OutlinedButton(onClick = onSecondary) { Text(secondary) }
         }
     }
 }

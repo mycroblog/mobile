@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // The server screen lays out its form by the window's height class (ADR-0010 §4).
     implementation(libs.androidx.compose.material3.adaptive)
+    // The icons of the accounts in the settings.
+    implementation(libs.androidx.compose.material.icons.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

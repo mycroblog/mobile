@@ -66,6 +66,22 @@ class ReaderRepository @Inject constructor(
         return true
     }
 
+    /**
+     * Forgets the reader's server when it is the one at [origin], as when the user signed in to it: the account's
+     * context replaces the reader's. True when it was forgotten.
+     */
+    suspend fun forget(origin: String): Boolean {
+        var forgotten = false
+        preferences.edit {
+            if (it[ORIGIN] == origin) {
+                it.remove(ORIGIN)
+                it.remove(TIMELINES)
+                forgotten = true
+            }
+        }
+        return forgotten
+    }
+
     /** Stops offering [timeline] in [context], as when it answered 404. */
     suspend fun hide(context: ReaderContext, timeline: PublicTimeline) {
         preferences.edit {
@@ -85,7 +101,7 @@ class ReaderRepository @Inject constructor(
     }
 }
 
-private fun InstanceAudience.toModel(): TimelineAudience = when (this) {
+internal fun InstanceAudience.toModel(): TimelineAudience = when (this) {
     InstanceAudience.OFF -> TimelineAudience.OFF
     InstanceAudience.SIGNED_IN -> TimelineAudience.SIGNED_IN
     InstanceAudience.EVERYONE -> TimelineAudience.EVERYONE

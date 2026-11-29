@@ -129,6 +129,8 @@ const steps = {
     }
     const avd = `drive-${kind}`;
     const device = `emulator-${ctx.consolePort}`;
+    // The port of the local my (scripts/my.sh).
+    const myPort = Number(deps.env.MY_PORT ?? 8790);
     let holder = deps.pid;
     deps.slot(['take', 'device', String(holder), `scripts/drive android on ${kind}`]);
     let emulatorPid = null;
@@ -152,6 +154,9 @@ const steps = {
       ctx.adb('install', '-r', '-t', path.join(apks, 'debug/runner-debug.apk'));
       ctx.adb('install', '-r', '-t', path.join(apks, 'androidTest/debug/runner-debug-androidTest.apk'));
       ctx.adb('forward', `tcp:${ctx.port}`, `tcp:${DEVICE_PORT}`);
+      // The app and the browser reach the local my as http://localhost:PORT, the issuer my names in its answers, so
+      // that a sign-in on the emulator checks out (RFC 9207).
+      ctx.adb('reverse', `tcp:${myPort}`, `tcp:${myPort}`);
       const runnerPid = deps.spawnDetached(ctx.adbPath, ['-s', device, 'shell', 'am', 'instrument', '-w',
         '-e', 'class', `${RUNNER}.Server#serve`, '-e', 'port', String(DEVICE_PORT),
         `${RUNNER}.test/androidx.test.runner.AndroidJUnitRunner`], { log: path.join(deps.stateDir, 'android-runner.log') });
