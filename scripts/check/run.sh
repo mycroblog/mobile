@@ -822,8 +822,8 @@ check_relay_test() {
   main="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")"
   cd "$ROOT/relay"
   bun install --frozen-lockfile >/dev/null || fail 'bun install failed in relay/: run it there to see why.'
-  bun test test || fail 'the relay unit tests failed: fix what each failed test says above (cd relay && bun test test).'
-  MY_URL="$url" MY_CERTS="$main/.tmp/my/.tmp/mailpit" bun test integration ||
+  bun test ./test || fail 'the relay unit tests failed: fix what each failed test says above (cd relay && bun test ./test).'
+  MY_URL="$url" MY_CERTS="$main/.tmp/my/.tmp/mailpit" bun test ./integration ||
     fail 'the relay integration tests failed: fix what each failed test says above; my logs to .tmp/my.log.'
   printf 'check: the relay tests pass, against fakes and against the local my\n'
 }
