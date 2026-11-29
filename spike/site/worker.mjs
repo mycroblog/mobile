@@ -41,7 +41,7 @@ export default {
     const doc = documents[pathname];
     if (doc) {
       return new Response(JSON.stringify(doc), {
-        headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
+        headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" },
       });
     }
     if (pathname === "/oauth/callback") {

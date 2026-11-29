@@ -1,0 +1,25 @@
+name: SignInSpike
+options:
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  SignInSpike:
+    type: application
+    platform: iOS
+    sources: [Spike]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app
+        DEVELOPMENT_TEAM: WWCT3WSFQR
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_ENTITLEMENTS: Spike/Spike.entitlements
+    info:
+      path: Spike/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: Reach the local my on this network.
