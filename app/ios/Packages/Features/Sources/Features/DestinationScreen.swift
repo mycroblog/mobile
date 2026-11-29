@@ -13,7 +13,7 @@ struct RootActions {
     let show: (String) -> Void
     /// Signs in to the server at an origin.
     let signIn: (URL) -> Void
-    /// Asks to sign an account out.
+    /// Signs an account out, once the control that offered it had it confirmed.
     let signOut: (SignedInAccount) -> Void
 }
 
@@ -30,6 +30,7 @@ struct SignInFailure: Hashable {
         case .rateLimited: String(localized: "Too many attempts. Wait a moment, then try again.")
         case .refused(let description):
             description ?? String(localized: "The server refused to sign in. Try again.")
+        case .browserFailed: String(localized: "The server's sign-in page could not be opened. Try again in a moment.")
         }
     }
 }

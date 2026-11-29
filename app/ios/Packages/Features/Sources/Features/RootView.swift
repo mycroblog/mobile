@@ -35,8 +35,6 @@ public struct RootView: View {
     /// The host being signed in to, while a sign-in runs.
     @State private var signingIn: String?
     @State private var signInFailure: SignInFailure?
-    /// The account whose sign-out waits for the user's confirmation.
-    @State private var accountToSignOut: SignedInAccount?
 
     private let session: ReaderSession
 
@@ -73,7 +71,7 @@ public struct RootView: View {
             open: show,
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
-            signOut: { accountToSignOut = $0 }
+            signOut: { account in Task { await session.signOut(account) } }
         )
     }
 
@@ -163,7 +161,7 @@ public struct RootView: View {
             .onChange(of: tabDestinations) { tabsChangedAt = .now }
     }
 
-    /// The alerts and the dialog of signing in and out, and the redirect of a sign-in that arrives as a link.
+    /// The alerts of signing in, and the redirect of a sign-in that arrives as a link.
     private func accountPrompts(_ content: some View) -> some View {
         content
             .alert(
@@ -186,16 +184,6 @@ public struct RootView: View {
                     )
                 }
             )
-            .confirmationDialog(
-                "Sign out of \(accountToSignOut?.address ?? "")?", isPresented: isConfirmingSignOut,
-                titleVisibility: .visible, presenting: accountToSignOut,
-                actions: { account in
-                    Button("Sign Out", role: .destructive) {
-                        Task { await session.signOut(account) }
-                    }
-                },
-                message: { _ in Text("The app forgets this account and everything it kept of it.") }
-            )
             .onOpenURL(perform: receiveCallback)
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { receiveCallback(url) }
@@ -211,7 +199,7 @@ public struct RootView: View {
     /// another account of the same server can be added. The window then shows the account.
     private func signIn(to origin: URL) async {
         guard signingIn == nil else { return }
-        signingIn = origin.host() ?? origin.absoluteString
+        signingIn = ReaderContext(origin: origin).host
         defer { signingIn = nil }
         do {
             let request = try await session.beginSignIn(to: origin)
@@ -226,12 +214,9 @@ public struct RootView: View {
             serverLookup = nil
         } catch let error as SignInError {
             signInFailure = SignInFailure(error: error)
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            return
-        } catch is CancellationError {
-            return
         } catch {
-            signInFailure = SignInFailure(error: .refused(description: error.localizedDescription))
+            // Only the user closing the browser's sheet ends a sign-in silently; anything else is told.
+            if case .failed(let failure) = BrowserSignInEnd(error) { signInFailure = SignInFailure(error: failure) }
         }
     }
 
@@ -264,18 +249,10 @@ public struct RootView: View {
 
     private var isAskingToSignInAgain: Binding<Bool> {
         Binding {
-            signingIn == nil && accountToSignOut == nil && !session.accountsToSignInAgain.isEmpty
+            signingIn == nil && !session.accountsToSignInAgain.isEmpty
         } set: { isPresented in
             // Asked once per launch; Settings signs the account in again later.
             if !isPresented, let account = session.accountsToSignInAgain.first { session.postponeSignIn(of: account) }
-        }
-    }
-
-    private var isConfirmingSignOut: Binding<Bool> {
-        Binding {
-            accountToSignOut != nil
-        } set: {
-            if !$0 { accountToSignOut = nil }
         }
     }
 

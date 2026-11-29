@@ -33,6 +33,8 @@ public enum SignInError: Error, Sendable, Hashable {
     case rateLimited(retryAfter: Int?)
     /// The server refused for another reason, which it may describe.
     case refused(description: String?)
+    /// The system's browser could not show the server's page, or ended without the user closing it.
+    case browserFailed
 
     init(_ error: any Error) {
         switch error {

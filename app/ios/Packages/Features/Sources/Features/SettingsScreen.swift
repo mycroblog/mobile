@@ -12,6 +12,7 @@ struct SettingsScreen: View {
     let shown: ReaderContext?
     let signingIn: String?
     let actions: RootActions
+    @State private var isConfirmingSignOut = false
 
     var body: some View {
         List {
@@ -56,9 +57,10 @@ struct SettingsScreen: View {
             }
             if let account = session.account(of: shown) {
                 Section {
-                    Button("Sign Out", role: .destructive) { actions.signOut(account) }
+                    Button("Sign Out", role: .destructive) { isConfirmingSignOut = true }
+                        .confirmsSignOut(of: account, isPresented: $isConfirmingSignOut, actions: actions)
                 } footer: {
-                    Text("Signs \(account.address) out of this device.")
+                    Text("Signs \(HandleText.breakable(account.address)) out of this device.")
                 }
             }
             Section {
@@ -83,6 +85,7 @@ private struct AccountRow: View {
     let account: SignedInAccount
     let isShown: Bool
     let actions: RootActions
+    @State private var isConfirmingSignOut = false
 
     var body: some View {
         Button {
@@ -100,7 +103,7 @@ private struct AccountRow: View {
                 }
             } label: {
                 Text(account.displayName)
-                Text(account.address)
+                HandleText(address: account.address)
                 if account.needsSignIn {
                     Text("Signed out by its server; notifications stopped. Tap to sign in again.")
                         .foregroundStyle(.red)
@@ -111,7 +114,7 @@ private struct AccountRow: View {
         .accessibilityAddTraits(isShown ? .isSelected : [])
         // Not the destructive role, which removes the row at once: the sign-out waits for its confirmation.
         .swipeActions {
-            Button("Sign Out") { actions.signOut(account) }
+            Button("Sign Out") { isConfirmingSignOut = true }
                 .tint(.red)
         }
         .contextMenu {
@@ -119,8 +122,25 @@ private struct AccountRow: View {
                 Button("Show", systemImage: "person.crop.circle") { actions.show(account.id) }
             }
             Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                actions.signOut(account)
+                isConfirmingSignOut = true
             }
+        }
+        .confirmsSignOut(of: account, isPresented: $isConfirmingSignOut, actions: actions)
+    }
+}
+
+extension View {
+    /// Asks to confirm signing `account` out, from the control this is attached to: in regular width the dialog is a
+    /// popover that points at it, rather than a sheet that covers it.
+    fileprivate func confirmsSignOut(
+        of account: SignedInAccount, isPresented: Binding<Bool>, actions: RootActions
+    ) -> some View {
+        confirmationDialog(
+            "Sign out of \(HandleText.breakable(account.address))?", isPresented: isPresented, titleVisibility: .visible
+        ) {
+            Button("Sign Out", role: .destructive) { actions.signOut(account) }
+        } message: {
+            Text("The app forgets this account and everything it kept of it.")
         }
     }
 }

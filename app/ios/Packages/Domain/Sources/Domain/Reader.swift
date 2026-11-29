@@ -30,8 +30,14 @@ public struct ReaderContext: Sendable, Hashable, Codable {
         }
     }
 
-    /// The host of the server, as a screen shows it.
-    public var host: String { origin.host() ?? origin.absoluteString }
+    /// The host of the server as a screen shows it, with the port when it is not the scheme's default, so that two
+    /// servers on one host stay apart: `example.social`, `my.localhost:8791`.
+    public var host: String {
+        guard let host = origin.host() else { return origin.absoluteString }
+        let defaultPort = origin.scheme?.lowercased() == "http" ? 80 : 443
+        guard let port = origin.port, port != defaultPort else { return host }
+        return host + ":" + String(port)
+    }
 }
 
 /// Why reading a timeline or a post's thread failed, as the screen tells it apart.

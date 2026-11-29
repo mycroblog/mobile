@@ -44,9 +44,10 @@ public struct SignedInAccount: Sendable, Hashable, Codable, Identifiable {
     /// The context the store keys the account's records by.
     public var context: ReaderContext { ReaderContext(origin: origin, accountID: accountID) }
 
-    /// The host of its server, such as `example.social`.
+    /// The host of its server, such as `example.social`, with the port when it is not the scheme's default.
     public var host: String { context.host }
 
-    /// The account's address, such as `@alice@example.social`.
+    /// The account's address, such as `@alice@example.social`, or `@alice@my.localhost:8791` on a server at a port
+    /// that is not the scheme's default.
     public var address: String { "@" + username + "@" + host }
 }

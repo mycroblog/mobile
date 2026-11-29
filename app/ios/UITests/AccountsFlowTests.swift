@@ -19,8 +19,12 @@ final class AccountsFlowTests: XCTestCase {
         let username: String
         let tokens: LocalMySignIn.Tokens
 
-        /// How the app shows the account: `@username@host`.
-        var address: String { "@\(username)@\(origin.host() ?? "")" }
+        /// How the app shows the account: `@username@host`, with the port of a server at a port that is not the
+        /// scheme's default.
+        var address: String {
+            let isDefaultPort = origin.port == nil || origin.port == (origin.scheme == "http" ? 80 : 443)
+            return "@\(username)@\(origin.host() ?? "")" + (isDefaultPort ? "" : ":\(origin.port ?? 0)")
+        }
 
         var seamEntry: String {
             "\(origin.absoluteString) \(tokens.accessToken) \(tokens.refreshToken) \(tokens.clientID)"
