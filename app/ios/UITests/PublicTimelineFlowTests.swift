@@ -121,6 +121,8 @@ final class PublicTimelineFlowTests: XCTestCase {
         let newest = try XCTUnwrap(posts.first, "the local timeline of the local my is empty")
         let warned = posts.first { !$0.spoiler.isEmpty }
         let app = XCUIApplication()
+        // The flow reads without an account: forget those an earlier run left in the Keychain.
+        app.launchArguments = ["-accountsForTesting", ""]
         app.launch()
 
         openTheServerScreen(in: app)
@@ -177,6 +179,8 @@ final class PublicTimelineFlowTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
         app.terminate()
+        // A relaunch as a person's: nothing forgotten.
+        app.launchArguments = []
         app.launch()
 
         XCTAssertTrue(app.tabBars.buttons["Local"].waitForExistence(timeout: 10), "a relaunch forgot the server")

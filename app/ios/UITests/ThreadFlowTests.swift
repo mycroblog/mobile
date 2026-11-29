@@ -114,6 +114,8 @@ final class ThreadFlowTests: XCTestCase {
             "no post of the local timeline of the local my has replies"
         )
         let app = XCUIApplication()
+        // The flow reads without an account: forget those an earlier run left in the Keychain.
+        app.launchArguments = ["-accountsForTesting", ""]
         app.launch()
 
         try chooseTheLocalMy(in: app)

@@ -9,6 +9,8 @@ final class MoreFlowTests: XCTestCase {
 
     func testSettingsOpensFromMore() {
         let app = XCUIApplication()
+        // The flow needs no account: forget those an earlier run left in the Keychain.
+        app.launchArguments = ["-accountsForTesting", ""]
         app.launch()
 
         app.tabBars.buttons["More"].tap()
