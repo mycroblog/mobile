@@ -113,7 +113,7 @@ export function createApp(deps: Dependencies): Hono {
     const ttlHeader = c.req.header("ttl")?.trim();
     if (!ttlHeader || !/^\d+$/.test(ttlHeader)) return c.json({ error: "TTL is required" }, 400);
     const ttl = Math.min(Number(ttlHeader), MAX_TTL_SECONDS);
-    const topic = c.req.header("topic")?.trim() || null;
+    const topic = c.req.header("topic")?.trim() ?? null;
     if (topic !== null && !/^[A-Za-z0-9_-]{1,32}$/.test(topic)) {
       return c.json({ error: "Topic must be at most 32 base64url characters" }, 400);
     }
