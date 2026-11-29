@@ -20,8 +20,9 @@ import dev.mycroblog.feature.settings.api.ChooseServerKey
  * goes to Home, and back from Home leaves the app.
  *
  * In the navigation bar's layout ([barLayout]), the destinations the bar has no room for are opened from the "More"
- * list ([MoreKey]), and back from their root goes to that list. The "More" item keeps its place like the others: it
- * reopens the destination last opened from it ([moreDestination]), and opens the list when it is already selected.
+ * list ([MoreKey]), and back and Up from their root both go to that list. The "More" item keeps its place like the
+ * others: it reopens what it showed last, the list or the destination opened from it ([moreDestination]), and shows
+ * the list when it is already selected. Back from the list goes to Home, like back from any other destination's root.
  */
 class RootNavigationState(
     /** The back stack of each top-level destination, whose root is the destination's key. */
@@ -42,7 +43,7 @@ class RootNavigationState(
     var showingMore by showingMore
         private set
 
-    /** The destination the bar's "More" item reopens, the last one opened from the "More" list and not left by back. */
+    /** The destination the bar's "More" item reopens, or null for the list: the one it showed last over the list. */
     var moreDestination by moreDestination
         private set
 
@@ -93,10 +94,16 @@ class RootNavigationState(
         if (!destination.inBar) moreDestination = destination
     }
 
-    /** The bar's "More" item: back to where the user was under it, or to the list when it is already selected. */
+    /** The bar's "More" item: back to what it showed last, or to the list when it is already selected. */
     fun openMore() {
         val destination = moreDestination
-        if (moreSelected || destination == null) showingMore = true else select(destination)
+        if (moreSelected || destination == null) showMoreList() else select(destination)
+    }
+
+    /** Shows the "More" list, which the "More" item then reopens until a destination is opened from it. */
+    private fun showMoreList() {
+        showingMore = true
+        moreDestination = null
     }
 
     /**
@@ -161,12 +168,7 @@ class RootNavigationState(
         val stack = stacks.getValue(selected)
         when {
             selectedShown && stack.size > 1 -> stack.removeAt(stack.lastIndex)
-
-            barLayout && !showingMore && !selected.inBar -> {
-                showingMore = true
-                moreDestination = null
-            }
-
+            barLayout && !showingMore && !selected.inBar -> showMoreList()
             else -> select(TopLevelDestination.HOME)
         }
     }

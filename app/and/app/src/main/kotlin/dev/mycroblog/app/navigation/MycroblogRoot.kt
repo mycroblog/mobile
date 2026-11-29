@@ -208,7 +208,7 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
     val entryProvider = entryProvider<NavKey> {
         timelineEntries(state::navigateUp, state::navigate, state::selectKey, state::openDetail, onSignIn)
         notificationsEntries(state::navigateUp, access)
-        searchEntries(state::navigateUp, access)
+        searchEntries(state::navigateUp)
         messagesEntries(state::navigateUp, access)
         profileEntries(state::navigateUp, access)
         bookmarksEntries(state::navigateUp, access)

@@ -126,7 +126,13 @@ fun HomeScreen(
         )
 
         is HomeUiState.Reading -> HomeMessage(
-            message = stringResource(R.string.home_signed_out_message),
+            message = stringResource(
+                if (uiState.firstTimeline == null) {
+                    R.string.home_signed_out_no_timeline_message
+                } else {
+                    R.string.home_signed_out_message
+                },
+            ),
             action = stringResource(R.string.home_sign_in),
             onAction = { onSignIn(uiState.server) },
             secondary = uiState.firstTimeline?.let { stringResource(it.openLabel) },
