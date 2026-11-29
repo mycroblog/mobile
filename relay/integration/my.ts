@@ -1,17 +1,22 @@
 // A client of the local my that signs a person in without a browser: OAuth 2 with PKCE (RFC 7636) through my's HTML
 // sign-in and consent screens. my sets __Host- cookies, which a cookie jar would not send over http, so this keeps
-// and sends them itself. my rate-limits registration and sign-in: register one client and sign in once per person.
+// and sends them itself. my rate-limits registration and sign-in by client IP and by account: every request of a run
+// comes from one random private IP, which the demo my takes from X-Forwarded-For as it is sent from this machine, so
+// that runs do not share the IP limits; and the people these tests sign in (hana, marco) are theirs alone, at most once
+// per run, under the account limit.
 import { b64url, randomBytes, utf8 } from "../test/support/bytes";
 
 export const MY_URL = process.env.MY_URL ?? "http://localhost:8790";
 const REDIRECT_URI = "http://127.0.0.1/callback";
 const SCOPE = "read write push";
+const CLIENT_IP = `10.${[...randomBytes(3)].join(".")}`;
 
 class Session {
   private readonly cookies = new Map<string, string>();
 
   async fetch(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
+    headers.set("x-forwarded-for", CLIENT_IP);
     if (this.cookies.size > 0) {
       headers.set("cookie", [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; "));
     }
@@ -63,7 +68,7 @@ async function screen(response: Response): Promise<AuthScreen> {
 export async function registerClient(): Promise<string> {
   const response = await fetch(new URL("/oauth/register", MY_URL), {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-forwarded-for": CLIENT_IP },
     body: JSON.stringify({ client_name: "relay integration test", redirect_uris: [REDIRECT_URI], scope: SCOPE }),
   });
   if (!response.ok) throw new Error(`/oauth/register answered ${response.status}: ${await response.text()}`);
