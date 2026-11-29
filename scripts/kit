@@ -24,6 +24,8 @@ Usage: scripts/kit <command> [arguments]
                       changed file reaches; a change to what the apps share or to the checks reaches all of them.
                       The tests on a simulator run after the rest; the UI flows run in CI. `task check` runs
                       every area.
+  areas <base> <head> Print the app areas (ios, android, api) that the commits from <base> to <head> reach, one per
+                      line, as `check` decides them; the merge queue runs the jobs of these areas only.
   pr open [--refs]    Run `check` unless this commit passed it already, push the branch and open its pull request.
                       The branch is <type>/<issue>-<slug>;
                       the body says `Closes #<issue>`, or `Refs #<issue>` with --refs for a change that does not
@@ -158,6 +160,11 @@ reached_areas() {
   '
 }
 
+cmd_areas() {
+  (( $# == 2 )) || die "usage: scripts/kit areas <base> <head>"
+  git -C "$ROOT" diff --name-only "$1" "$2" | reached_areas | awk '{ print $1 }'
+}
+
 cmd_check() {
   need task "install go-task: asdf plugin add task && asdf install task (CONTRIBUTING.md)"
   local areas area file parallel=(toolchain:check docs:check harness:check) after=()
@@ -279,6 +286,7 @@ case "${1:-help}" in
     esac ;;
   ctx) shift; cmd_ctx "$@" ;;
   check) cmd_check ;;
+  areas) shift; cmd_areas "$@" ;;
   pr)
     case "${2:-}" in
       open) shift 2; cmd_pr_open "$@" ;;

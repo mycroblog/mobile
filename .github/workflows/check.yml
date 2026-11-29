@@ -6,6 +6,9 @@
 # author's `scripts/kit check` checked what the branch changes. Run on every push of a pull request, and again on main,
 # they would spend an hour of macOS runner on the same tree each time (ADR-0012 §1). On a pull request they are
 # skipped, which a required check counts as passed; only the documents and the harness are checked there.
+# In the merge queue, a job of an app runs only when the queued commits reach its area, as `scripts/kit areas` decides
+# it for `scripts/kit check`; a change of the documents alone runs no job of an app. When the areas job fails, every
+# job of an app runs.
 name: check
 
 on:
@@ -35,9 +38,34 @@ jobs:
         working-directory: mobile
         run: task docs:check harness:check
 
+  areas:
+    name: areas
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      reached: ${{ steps.areas.outputs.reached }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mobile
+          fetch-depth: 0
+      - id: areas
+        working-directory: mobile
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          reached="$(scripts/kit areas "$BASE" "$HEAD" | tr '\n' ' ')"
+          echo "reached: ${reached:-none}"
+          echo "reached=$reached" >> "$GITHUB_OUTPUT"
+
   ios:
     name: ios
-    if: github.event_name == 'merge_group'
+    needs: areas
+    if: >-
+      !cancelled() && github.event_name == 'merge_group' &&
+      (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'ios'))
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -66,7 +94,10 @@ jobs:
 
   ios-flow:
     name: ios-flow
-    if: github.event_name == 'merge_group'
+    needs: areas
+    if: >-
+      !cancelled() && github.event_name == 'merge_group' &&
+      (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'ios'))
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -92,7 +123,10 @@ jobs:
 
   android:
     name: android
-    if: github.event_name == 'merge_group'
+    needs: areas
+    if: >-
+      !cancelled() && github.event_name == 'merge_group' &&
+      (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'android'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -132,7 +166,10 @@ jobs:
 
   android-flow:
     name: android-flow
-    if: github.event_name == 'merge_group'
+    needs: areas
+    if: >-
+      !cancelled() && github.event_name == 'merge_group' &&
+      (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'android'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
