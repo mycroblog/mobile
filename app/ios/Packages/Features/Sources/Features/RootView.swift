@@ -24,9 +24,10 @@ public struct RootView: View {
     @State private var tabsChangedAt = Date.now
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer: MediaViewerRequest?
-    // The posts open from each timeline, with the server they were opened on (#43).
-    @SceneStorage("RootView.localTimelinePosts") private var localTimelinePosts = ""
-    @SceneStorage("RootView.federatedTimelinePosts") private var federatedTimelinePosts = ""
+    // The posts open from each timeline, for each account and the server read without one (ADR-0007 §3).
+    @SceneStorage("RootView.localTimelineNavigations") private var localTimelineNavigations = ContextNavigations()
+    @SceneStorage("RootView.federatedTimelineNavigations") private var federatedTimelineNavigations =
+        ContextNavigations()
     // The account the window shows, by its ID, or ReaderSession.readerSelection for the server read without one; the
     // shown account is screen state only (ADR-0007 §3).
     @SceneStorage("RootView.shownAccount") private var shownAccount = ""
@@ -157,6 +158,8 @@ public struct RootView: View {
                 isLookingUpAServer = !isClosed
             }
             .onAppear(perform: restoreServerLookup)
+            .onAppear(perform: dropRemovedContexts)
+            .onChange(of: remainingContexts) { dropRemovedContexts() }
             .onChange(of: tabDestinations) { tabsChangedAt = .now }
     }
 
@@ -286,20 +289,30 @@ public struct RootView: View {
         serverLookup = ServerLookupModel(lookup: instanceLookup, address: serverAddress)
     }
 
-    /// The posts open from `timeline` of `context`; none when the saved ones were opened on another server.
+    /// The posts open from `timeline` of `context`, which keeps them while the window shows another context.
     private func postNavigation(of timeline: PublicTimeline, in context: ReaderContext) -> Binding<PostNavigation> {
         let saved =
             switch timeline {
-            case .local: $localTimelinePosts
-            case .federated: $federatedTimelinePosts
+            case .local: $localTimelineNavigations
+            case .federated: $federatedTimelineNavigations
             }
-        let prefix = context.key + " "
         return Binding {
-            guard saved.wrappedValue.hasPrefix(prefix) else { return PostNavigation() }
-            return PostNavigation(rawValue: String(saved.wrappedValue.dropFirst(prefix.count))) ?? PostNavigation()
+            saved.wrappedValue[context]
         } set: { navigation in
-            saved.wrappedValue = prefix + navigation.rawValue
+            saved.wrappedValue[context] = navigation
         }
+    }
+
+    /// The contexts that can still be shown: the accounts signed in, and the server read without one.
+    private var remainingContexts: [ReaderContext] {
+        session.accounts.map(\.context) + [session.server?.context].compactMap { $0 }
+    }
+
+    /// Drops the stacks of the accounts signed out and of a server no longer read, also when restoring the scene.
+    private func dropRemovedContexts() {
+        let contexts = remainingContexts
+        localTimelineNavigations.keep(only: contexts)
+        federatedTimelineNavigations.keep(only: contexts)
     }
 
     /// The medium the media viewer shows.
