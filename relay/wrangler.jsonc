@@ -1,0 +1,19 @@
+// The Worker of the push relay (ADR-0005 §3, §9). It answers only mobile.mycroblog.dev/push/*: the rest of the host is
+// the Worker mobile-site, which serves the sign-in documents (ADR-0004 §4). Secrets are set with wrangler secret put:
+// APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT (src/config.ts). The D1 database is created on the
+// first deploy; apply migrations/ with wrangler d1 migrations apply mobile-relay --remote.
+{
+  "name": "mobile-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-15",
+  "workers_dev": false,
+  "routes": [{ "pattern": "mobile.mycroblog.dev/push/*", "zone_name": "mycroblog.dev" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "mobile-relay", "migrations_dir": "migrations" }],
+  "vars": {
+    "ORIGIN": "https://mobile.mycroblog.dev",
+    "APNS_ORIGIN": "https://api.push.apple.com",
+    "APNS_TOPIC": "dev.mycroblog.app",
+    "FCM_ORIGIN": "https://fcm.googleapis.com",
+    "OAUTH_TOKEN_URL": "https://oauth2.googleapis.com/token"
+  }
+}
