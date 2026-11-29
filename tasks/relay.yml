@@ -1,0 +1,16 @@
+# The push relay of ADR-0005 under relay/: TypeScript with Hono for Cloudflare Workers, checked and tested with Bun.
+version: "3"
+
+tasks:
+  check:
+    desc: Install the relay's locked dependencies, type-check and lint it, and bundle its Worker
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh relay-check
+
+  test:
+    desc: Run the relay's tests against fake APNs and FCM, and through the local my (started first)
+    dir: "{{.ROOT_DIR}}"
+    deps: [":my:up"]
+    cmds:
+      - scripts/check/run.sh relay-test
