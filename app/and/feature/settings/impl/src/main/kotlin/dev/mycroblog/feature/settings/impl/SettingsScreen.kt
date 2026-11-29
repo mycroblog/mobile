@@ -16,12 +16,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,10 +31,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -215,11 +221,15 @@ private fun AccountItem(account: SignedInAccount, shown: Boolean, onClick: () ->
         },
         trailingContent = {
             Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(
-                        Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.settings_account_options, account.handle),
-                    )
+                // The list item lowers the minimum touch target of its trailing content by its padding, which is not
+                // part of the button: the button keeps the full 48dp.
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides MinimumTouchTarget) {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.settings_account_options, account.handle),
+                        )
+                    }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
@@ -258,16 +268,35 @@ private fun ServerItem(server: String?, onChangeServer: () -> Unit) {
     }
 }
 
+/** The smallest touch target of a control (Material Design, Android accessibility). */
+private val MinimumTouchTarget = 48.dp
+
 /** Asks before signing [account] out: what it removes from the device. */
 @Composable
 private fun SignOutDialog(account: SignedInAccount, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_sign_out_title, account.handle.isolated())) },
+        title = {
+            // Accessibility services read the title without the word joiners that keep the handle on one line.
+            val read = stringResource(R.string.settings_sign_out_title, account.handle.isolated())
+            Text(
+                stringResource(R.string.settings_sign_out_title, account.handle.unbroken().isolated()),
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(read) },
+            )
+        },
         text = { Text(stringResource(R.string.settings_sign_out_message)) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_sign_out)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
+}
+
+/**
+ * An account's handle with a word joiner (U+2060) between its characters, so that a line breaks before it rather than
+ * inside it, unless it is too long for a line of its own.
+ */
+private fun String.unbroken(): String {
+    val points = codePoints().toArray()
+    return points.joinToString("\u2060") { String(Character.toChars(it)) }
 }
 
 /** An account's handle as a left-to-right isolate in the sentence it is put in. */

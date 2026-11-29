@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import dev.mycroblog.feature.settings.api.ChooseServerKey
 
 /**
  * The back stacks of the root (ADR-0010 §2): one per top-level destination, so that each keeps its place when the
@@ -136,6 +137,17 @@ class RootNavigationState(
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         stacks.getValue(TopLevelDestination.HOME).let { home -> while (home.size > 1) home.removeAt(home.lastIndex) }
         select(TopLevelDestination.HOME)
+    }
+
+    /**
+     * Closes the server screen and what was opened over it, on every back stack, as after a sign-in started from it
+     * finished: each stack is left as it was before the server screen opened, such as the settings.
+     */
+    fun closeServerChoice() {
+        (stacks.values + listOf(moreStack)).forEach { stack ->
+            val at = stack.indexOf(ChooseServerKey)
+            if (at > 0) while (stack.size > at) stack.removeAt(stack.lastIndex)
+        }
     }
 
     /** Leaves a destination that is no longer offered for Home. */

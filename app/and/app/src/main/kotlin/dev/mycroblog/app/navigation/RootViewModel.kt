@@ -1,5 +1,6 @@
 package dev.mycroblog.app.navigation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,8 @@ import dev.mycroblog.core.data.SignInStatus
 import dev.mycroblog.core.data.TimelineSync
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignedInAccount
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +34,7 @@ class RootViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val signIn: SignInRepository,
     sync: TimelineSync,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
     /**
      * The timelines offered, none before a server is chosen; null until the remembered reader and accounts are read,
@@ -59,6 +63,23 @@ class RootViewModel @Inject constructor(
     /** Where signing in is. */
     val signInStatus: StateFlow<SignInStatus> = signIn.status
 
+    /** The shown context, which the destinations that need an account follow; null until it is read. */
+    val shown: StateFlow<ShownContext?> = accounts.shown
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * The keys of the contexts whose server screen a finished sign-in closes: the one each was started from, which
+     * may no longer be shown. Saved across process death, as is the context the sign-in under way started from.
+     */
+    val closingServerChoice: StateFlow<Set<String>> = saved.getStateFlow(CLOSING, arrayListOf<String>())
+        .map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** The keys of the contexts that a finished sign-in shows at Home: the accounts signed in to. */
+    val showingHome: StateFlow<Set<String>> = saved.getStateFlow(HOME, arrayListOf<String>())
+        .map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     init {
         viewModelScope.launch {
             sync.prune()
@@ -86,6 +107,33 @@ class RootViewModel @Inject constructor(
         stores.clear()
     }
 
+    /** A sign-in starts from the screens of the context [key]. */
+    fun signInStarted(key: String) {
+        saved[STARTED] = key
+    }
+
+    /**
+     * The sign-in to [account] finished: the context it started from closes its server screen, and the account's
+     * shows Home.
+     */
+    fun signedIn(account: SignedInAccount) {
+        saved.get<String>(STARTED)?.let { saved[CLOSING] = ArrayList(keys(CLOSING) + it) }
+        saved[STARTED] = null
+        saved[HOME] = ArrayList(keys(HOME) + account.context.key)
+    }
+
+    /** The context [key] closed its server screen after a sign-in. */
+    fun closedServerChoice(key: String) {
+        saved[CLOSING] = ArrayList(keys(CLOSING) - key)
+    }
+
+    /** The context [key] showed Home after a sign-in to its account. */
+    fun showedHome(key: String) {
+        saved[HOME] = ArrayList(keys(HOME) - key)
+    }
+
+    private fun keys(name: String): Set<String> = saved.get<List<String>>(name).orEmpty().toSet()
+
     /** The root showed how the last sign-in ended. */
     fun acknowledgeSignIn() {
         signIn.acknowledge()
@@ -94,5 +142,8 @@ class RootViewModel @Inject constructor(
     private companion object {
         /** The key of the context before any server is chosen or signed in to. */
         const val NO_CONTEXT = ""
+        const val STARTED = "signInStartedFrom"
+        const val CLOSING = "closingServerChoice"
+        const val HOME = "showingHome"
     }
 }

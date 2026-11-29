@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
  * The one activity of the app (ADR-0010 §1). It opens a server's sign-in page in the Auth Tab (ADR-0004 §2), whose
  * result comes back to the launcher it registers at every creation, so that a sign-in whose process ended while the
  * browser was open still completes. A browser without the Auth Tab opens a Custom Tab instead, and the server's
- * redirect then comes as an App Link to this activity.
+ * redirect then comes as an App Link to this activity. Each sign-in asks for ephemeral browsing, as iOS's sign-in
+ * session is ephemeral; a browser without it shares its cookies with the sign-in page.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -77,7 +78,11 @@ class MainActivity : ComponentActivity() {
             }
             val redirect = signIn.redirectUri
             try {
-                AuthTabIntent.Builder().build().launch(authTab, url, redirect.host, redirect.path)
+                // Ephemeral, where the browser supports it: the sign-in page shares no cookies with the browser, so
+                // that adding another account of the same server signs in afresh rather than as the one signed in
+                // there.
+                AuthTabIntent.Builder().setEphemeralBrowsingEnabled(true).build()
+                    .launch(authTab, url, redirect.host, redirect.path)
             } catch (_: ActivityNotFoundException) {
                 signIn.fail(SignInFailure.NoBrowser)
             }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -74,8 +75,10 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
 import dev.mycroblog.core.data.SignInStatus
+import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
@@ -83,6 +86,7 @@ import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
+import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
@@ -107,6 +111,8 @@ fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = 
         gone.forEach { key ->
             holder.removeState(key)
             viewModel.dropViewModels(key)
+            viewModel.closedServerChoice(key)
+            viewModel.showedHome(key)
         }
         composed = composed - gone.toSet()
     }
@@ -116,7 +122,14 @@ fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = 
     val owner = remember(key, parent) { ContextViewModelStoreOwner(viewModel.viewModelStore(key), parent) }
     holder.SaveableStateProvider(key) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-            ContextRoot(onSignIn, viewModel)
+            ContextRoot(
+                key = key,
+                onSignIn = { address ->
+                    viewModel.signInStarted(key)
+                    onSignIn(address)
+                },
+                viewModel = viewModel,
+            )
         }
     }
 }
@@ -138,13 +151,13 @@ private class ContextViewModelStoreOwner(
 }
 
 /**
- * The navigation of one context: the top-level destinations in the adaptive navigation (ADR-0010 §4), a navigation
- * bar on a compact width and a navigation rail on a medium width and wider, whatever the height, and the shown back
- * stacks in one NavDisplay (ADR-0010 §2).
+ * The navigation of the context [key]: the top-level destinations in the adaptive navigation (ADR-0010 §4), a
+ * navigation bar on a compact width and a navigation rail on a medium width and wider, whatever the height, and the
+ * shown back stacks in one NavDisplay (ADR-0010 §2).
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun ContextRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel) {
+private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val offered by viewModel.offered.collectAsStateWithLifecycle()
     val known = offered.orEmpty()
@@ -164,23 +177,41 @@ private fun ContextRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewMo
         ?.failure?.let { signInFailureMessage(it) }
     LaunchedEffect(signInStatus) {
         val finished = signInStatus as? SignInStatus.Finished ?: return@LaunchedEffect
-        when (finished.result) {
-            // The account signed in to is shown now, in its own stacks: they start at Home.
-            is SignInResult.SignedIn -> state.showHome()
-
+        when (val result = finished.result) {
+            is SignInResult.SignedIn -> viewModel.signedIn(result.account)
             is SignInResult.Failed -> failedMessage?.let { snackbars.showSnackbar(it) }
         }
         // Last: the status it changes is this effect's key.
         viewModel.acknowledgeSignIn()
     }
+    // After a sign-in, the context it started from closes the server screen it was started on, whether or not that
+    // context is still shown, and the account signed in to shows Home, in its own stacks.
+    val closing by viewModel.closingServerChoice.collectAsStateWithLifecycle()
+    val showingHome by viewModel.showingHome.collectAsStateWithLifecycle()
+    LaunchedEffect(key in closing) {
+        if (key !in closing) return@LaunchedEffect
+        state.closeServerChoice()
+        viewModel.closedServerChoice(key)
+    }
+    LaunchedEffect(key in showingHome) {
+        if (key !in showingHome) return@LaunchedEffect
+        state.showHome()
+        viewModel.showedHome(key)
+    }
+    val shown by viewModel.shown.collectAsStateWithLifecycle()
+    // Read by the destinations' screens themselves, so that they follow the context as it changes.
+    val accessState = rememberUpdatedState(
+        accountAccess(shown, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
+    )
+    val access = { accessState.value }
 
     val entryProvider = entryProvider<NavKey> {
         timelineEntries(state::navigateUp, state::navigate, state::selectKey, state::openDetail, onSignIn)
-        notificationsEntries(state::navigateUp)
-        searchEntries(state::navigateUp)
-        messagesEntries(state::navigateUp)
-        profileEntries(state::navigateUp)
-        bookmarksEntries(state::navigateUp)
+        notificationsEntries(state::navigateUp, access)
+        searchEntries(state::navigateUp, access)
+        messagesEntries(state::navigateUp, access)
+        profileEntries(state::navigateUp, access)
+        bookmarksEntries(state::navigateUp, access)
         settingsEntries(
             navigateUp = state::navigateUp,
             navigate = state::navigate,
@@ -228,6 +259,21 @@ private fun ContextRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewMo
                 .padding(bottom = if (state.barLayout && !immersive) BarHeight else 0.dp),
         )
     }
+}
+
+/**
+ * How the shown context reaches a destination that needs an account: with one, it does; without one, it signs in to
+ * the server it reads ([onSignIn]), or first chooses a server ([onChooseServer]), as Home does.
+ */
+private fun accountAccess(
+    shown: ShownContext?,
+    onSignIn: (ServerAddress) -> Unit,
+    onChooseServer: () -> Unit,
+): AccountAccess = when (shown) {
+    null -> AccountAccess.Loading
+    ShownContext.None -> AccountAccess.NoServer(onChooseServer)
+    is ShownContext.Anonymous -> AccountAccess.SignedOut { onSignIn(shown.reader.server) }
+    is ShownContext.SignedIn -> AccountAccess.SignedIn
 }
 
 /** The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive]. */

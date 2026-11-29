@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="placeholder_signed_out">This comes with signing in to an account. Signing in comes in a later version.</string>
+    <!-- A destination that needs an account, for a reader without one, and for an account while the app does not show it yet. -->
+    <string name="placeholder_signed_out">This needs an account. Sign in to this server to use it.</string>
+    <string name="placeholder_sign_in">Sign in</string>
+    <string name="placeholder_no_server">This needs an account. Choose a server to sign in to.</string>
+    <string name="placeholder_choose_server">Choose a server</string>
+    <string name="placeholder_signed_in">This app does not show this yet.</string>
     <string name="navigate_up">Navigate up</string>
 
     <!-- A post (#41). %1$s is the display name of the account that boosted it. -->
