@@ -16,7 +16,8 @@ OAuth の扱いは、サーバーの決定 (my ADR-0090 §3) に従う。my ADR-
 
 ### 2. 端末での扱い
 
-- 認可の画面は、iOS は `ASWebAuthenticationSession`、Android は Custom Tabs で開く。WebView では開かない。WebView は、アプリが利用者の資格情報を見られる形になるからである。
+- 認可の画面は、iOS は `ASWebAuthenticationSession`、Android は Auth Tab で開く。Auth Tab を持たないブラウザでは Custom Tabs で開き、redirect は App Links で受ける。WebView では開かない。WebView は、アプリが利用者の資格情報を見られる形になるからである。
+- Android で Auth Tab を先にする理由は、redirect をアプリへの結果として直接返し、アプリに結びつけて検証していないドメインへの redirect を拒むからである。Custom Tabs では、redirect はリンクとしてアプリに届き、検証が済んでいなければブラウザで開く。
 - トークンは iOS は Keychain、Android は Keystore で守った領域に置く。
 
 ### 3. 複数のサーバーと複数のアカウント
@@ -25,12 +26,21 @@ OAuth の扱いは、サーバーの決定 (my ADR-0090 §3) に従う。my ADR-
 
 ### 4. サイトに置くもの
 
-`client_id` の文書、`apple-app-site-association`、`assetlinks.json` は、プロジェクトのサイトに置く。置き場所と配信の方法は、ログインを実装するときに決める。
+- `client_id` の文書、`apple-app-site-association`、`assetlinks.json` は、`mobile.mycroblog.dev` に置く。redirect URI もこのホストの `https` の URL にする。通知の中継サーバーも同じホストに置く (ADR-0005 §9)。
+- これらの文書は、Cloudflare から静的なファイルとして配信する。中継サーバーの処理からは配信しない。
+- 試験のための別のホストは作らない。動作を確かめるときも、このホストに本番と同じ文書を置く。
+
+ホストを 1 つに決めて最初から使う理由は、名前を後から変える費用が大きいからである。`client_id` はサーバーがアプリを見分ける識別子で、ドメインはアプリの署名された設定に入り、App Links は変えると検証し直しになる。
+
+文書を中継サーバーから配信しない理由は、`client_id` の文書が、認可の応答を返してよい先を決めるからである。どの送り手からも受ける中継サーバーが破られても、ログインの応答の行き先は変えられないようにする。
 
 ## 採らなかった案
 
 - private-use URI scheme の redirect: サイトに何も置かずに済む。しかし OS がスキームの持ち主を検証しないので、ほかのアプリが応答を横取りできる (my ADR-0090 §3)。
+- 試験のためのホストを別に立てる: 本番の文書を壊さずに試せる。しかし、本番の名前に移すときに、識別子もアプリの設定も検証もやり直すことになる。まだ本番の利用者はいない。
+- Android で Custom Tabs だけを使う: どのブラウザでも同じ経路で済む。しかし redirect がリンクとして届くので、App Links の検証が済む前や失敗したときにブラウザで開き、ログインが終わらない。
 
 ## 見直す条件
 
 - my ADR-0090 §3 の結論が変わったとき。
+- `mobile.mycroblog.dev` で、文書と中継サーバーを分けて配信できなくなったとき。
