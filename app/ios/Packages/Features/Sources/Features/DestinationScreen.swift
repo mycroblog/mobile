@@ -61,13 +61,22 @@ struct DestinationScreen: View {
                 TimelineScreen(model: model, title: destination.title)
                     .id(model.context)
             } else {
-                DestinationPlaceholder(destination: destination, isSignedIn: context?.isSignedIn ?? false)
+                DestinationPlaceholder(destination: destination)
             }
         case .settings:
             SettingsScreen(session: session, shown: context, signingIn: signingIn, actions: actions)
-        default:
-            DestinationPlaceholder(destination: destination, isSignedIn: context?.isSignedIn ?? false)
+        case .notifications, .directMessages, .profile, .bookmarks:
+            DestinationPlaceholder(destination: destination, access: access, signingIn: signingIn, actions: actions)
+        case .search:
+            DestinationPlaceholder(destination: destination)
         }
+    }
+
+    /// How the shown context reaches a destination that needs an account.
+    private var access: AccountAccess {
+        guard let context else { return .noServer }
+        if context.isSignedIn { return .signedIn }
+        return .signedOut(host: context.host, origin: context.origin)
     }
 }
 
@@ -120,9 +129,16 @@ private struct HomeScreen: View {
     }
 
     private var description: LocalizedStringKey {
-        if context == nil { return "Choose a server to read its public timelines, or to sign in to it." }
+        guard let context else { return "Choose a server to read its public timelines, or to sign in to it." }
         guard let account else {
-            return "Once you sign in, Home shows the posts of the accounts you follow."
+            // What signing in gives in this version: the timelines a server shares only with its accounts.
+            let host = context.host
+            if firstTimeline == nil {
+                return
+                    "\(host) shares no timeline with everyone. Sign in to read the timelines it shares only with its accounts, if it has any."
+            }
+            return
+                "Signing in lets you read the timelines \(host) shares only with its accounts, if it has any. Until then, read the ones it shares with everyone."
         }
         if account.needsSignIn {
             return "\(account.address) was signed out by its server, and its notifications stopped."
@@ -131,12 +147,25 @@ private struct HomeScreen: View {
     }
 }
 
-/// The screen of a destination whose feature has not landed: it says when it comes. Its symbol is decorative, so
+/// How the shown context reaches a destination that needs an account.
+enum AccountAccess {
+    /// An account is shown.
+    case signedIn
+    /// The server at `origin` is read without an account.
+    case signedOut(host: String, origin: URL)
+    /// No server is chosen and no account signed in to.
+    case noServer
+}
+
+/// The screen of a destination this app does not show yet. For a destination that needs an account (`access`), a
+/// reader without one is told so, with the way to sign in, or to choose a server first. Its symbol is decorative, so
 /// VoiceOver skips it.
 struct DestinationPlaceholder: View {
     let destination: TopLevelDestination
-    /// Whether the window shows a signed-in account.
-    var isSignedIn = false
+    /// How the shown context reaches the destination, or nil when it needs no account.
+    var access: AccountAccess?
+    var signingIn: String?
+    var actions: RootActions?
 
     var body: some View {
         ContentUnavailableView {
@@ -147,10 +176,25 @@ struct DestinationPlaceholder: View {
                     .accessibilityHidden(true)
             }
         } description: {
-            if isSignedIn {
-                Text("This comes later.")
-            } else {
-                Text("This comes with signing in.")
+            switch access {
+            case nil, .signedIn:
+                Text("This app doesn't show this yet.")
+            case .signedOut(let host, _):
+                Text("This needs an account. Sign in to \(host) to use it.")
+            case .noServer:
+                Text("This needs an account. Choose a server to sign in to.")
+            }
+        } actions: {
+            if let actions {
+                if signingIn != nil {
+                    ProgressView("Signing In…")
+                } else if case .signedOut(let host, let origin) = access {
+                    Button("Sign In to \(host)") { actions.signIn(origin) }
+                        .buttonStyle(.borderedProminent)
+                } else if case .noServer = access {
+                    Button("Choose a Server", action: actions.chooseServer)
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
         .navigationTitle(destination.title)
