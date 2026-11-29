@@ -28,6 +28,10 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpHeaders
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -58,6 +62,7 @@ class AccountRepository @Inject constructor(
     private val now: () -> Long = System::currentTimeMillis
     private val sessions = mutableMapOf<String, AccountSession>()
     private val sessionsLock = Mutex()
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** The accounts, in the order they were added. */
     val accounts: Flow<List<SignedInAccount>> = preferences.data
@@ -129,11 +134,20 @@ class AccountRepository @Inject constructor(
      * Signs [account] out (ADR-0007 §6): it is no longer shown or listed, its tokens and every record of its context
      * are dropped, and its tokens are revoked at the server. When the server cannot be reached, the revocation is kept
      * and sent later, and the rest goes ahead.
+     *
+     * Once called, the sign-out finishes even when the caller is cancelled, as when the screen that asked for it is
+     * dropped because its account left: it runs in this repository's own scope, and the caller only waits for it.
      */
     suspend fun signOut(account: SignedInAccount) {
-        val key = account.context.key
+        background.async { finishSignOut(account.context.key) }.await()
+    }
+
+    private suspend fun finishSignOut(key: String) {
         val tokens = vault.read(key)
-        if (tokens != null) vault.write(REVOKE_PREFIX + key, tokens)
+        if (tokens != null) {
+            vault.write(REVOKE_PREFIX + key, tokens)
+            revocations.schedule()
+        }
         preferences.edit { prefs ->
             prefs.setAccounts(prefs.accounts().filterNot { it.context.key == key })
             if (prefs[SHOWN] == key) prefs.remove(SHOWN)

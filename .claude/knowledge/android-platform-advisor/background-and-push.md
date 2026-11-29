@@ -6,3 +6,4 @@
 - Android 15: dataSync and mediaProcessing foreground services get 6 hours per 24 hours [https://developer.android.com/develop/background-work/services/fgs/timeout, checked 2026-11-27]
 - FCM onMessageReceived has a short window ("several seconds"); show the notification at once; longer work to WorkManager [https://firebase.google.com/docs/cloud-messaging/android/receive-messages, https://firebase.blog/posts/2025/04/fcm-on-android, checked 2026-11-27]
 - High-priority messages that show no notification are deprioritized, also when the user disabled notifications [https://firebase.google.com/docs/cloud-messaging/android/message-priority, checked 2026-11-27]
+- WorkManager enqueue and enqueueUniqueWork return an Operation: the command "occurs asynchronously"; Operation.await() (suspend) returns at SUCCESS or throws -> await it when the caller must know the work is stored [https://developer.android.com/reference/kotlin/androidx/work/Operation, checked 2026-11-29]
