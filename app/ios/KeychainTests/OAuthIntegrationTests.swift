@@ -44,10 +44,10 @@ final class OAuthIntegrationTests: XCTestCase {
             .signedInAccount()
     }
 
-    /// A Keychain store of its own for one test, and a lease directory of its own; the test is skipped where the
+    /// A Keychain store of its own for one test, and a lease directory of its own; the test fails where the
     /// Keychain refuses this process.
     func stores() throws -> (CredentialStore, RefreshLease) {
-        try XCTSkipUnless(TestKeychain.isAvailable, TestKeychain.unavailable)
+        try TestKeychain.require()
         return (
             CredentialStore(service: "dev.mycroblog.tests.\(UUID().uuidString)", accessGroup: nil),
             RefreshLease(directory: directory.appending(path: "Leases"))

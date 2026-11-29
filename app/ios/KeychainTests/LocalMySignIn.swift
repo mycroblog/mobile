@@ -344,4 +344,14 @@ enum TestKeychain {
         "the Keychain refuses this test process (OSStatus \(status)): a package's tests on the simulator have no "
             + "entitlements; these tests need a test target hosted by the app"
     }
+
+    /// Fails the test, rather than skipping it, where the Keychain refuses this process: in the test bundle hosted by
+    /// the app it must work, and a skip would leave the check green with these tests covering nothing.
+    static func require() throws {
+        guard isAvailable else { throw Unavailable(description: unavailable) }
+    }
+
+    struct Unavailable: Error, CustomStringConvertible {
+        let description: String
+    }
 }

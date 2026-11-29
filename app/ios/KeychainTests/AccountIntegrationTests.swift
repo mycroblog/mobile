@@ -23,7 +23,7 @@ final class AccountIntegrationTests: XCTestCase {
 
     override func setUp() async throws {
         // The accounts keep their credentials and pending revocations in the Keychain.
-        try XCTSkipUnless(TestKeychain.isAvailable, TestKeychain.unavailable)
+        try TestKeychain.require()
         origin = try LocalMySignIn.origin()
         directory = FileManager.default.temporaryDirectory.appending(path: "AccountIntegration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
