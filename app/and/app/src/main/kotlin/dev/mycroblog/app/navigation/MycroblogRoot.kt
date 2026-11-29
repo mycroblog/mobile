@@ -40,10 +40,15 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -52,7 +57,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -77,13 +88,63 @@ import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
 
 /**
- * The root of the app: the top-level destinations in the adaptive navigation (ADR-0010 §4), a navigation bar on a
- * compact width and a navigation rail on a medium width and wider, whatever the height, and the shown back stacks in
- * one NavDisplay (ADR-0010 §2).
+ * The root of the app: the shown context's navigation ([ContextRoot]). Each context (an account, or a server read
+ * without one) keeps its own back stacks and their ViewModels (ADR-0007 §3): showing another account shows its
+ * stacks as they were, and the stacks of an account that signed out, or of a context that no longer exists after the
+ * process ended, are dropped.
+ */
+@Composable
+fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = hiltViewModel()) {
+    val shownKey by viewModel.shownKey.collectAsStateWithLifecycle()
+    val liveKeys by viewModel.liveKeys.collectAsStateWithLifecycle()
+    val holder = rememberSaveableStateHolder()
+    // The contexts whose state the holder has: those composed, kept across process death to drop the gone ones.
+    var composed by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(liveKeys, composed) {
+        val live = liveKeys ?: return@LaunchedEffect
+        val gone = composed.filterNot { it in live }
+        if (gone.isEmpty()) return@LaunchedEffect
+        gone.forEach { key ->
+            holder.removeState(key)
+            viewModel.dropViewModels(key)
+        }
+        composed = composed - gone.toSet()
+    }
+    val key = shownKey ?: return
+    LaunchedEffect(key) { if (key !in composed) composed = composed + key }
+    val parent = checkNotNull(LocalViewModelStoreOwner.current) { "the root needs a ViewModelStoreOwner" }
+    val owner = remember(key, parent) { ContextViewModelStoreOwner(viewModel.viewModelStore(key), parent) }
+    holder.SaveableStateProvider(key) {
+        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+            ContextRoot(onSignIn, viewModel)
+        }
+    }
+}
+
+/**
+ * The owner of the ViewModels of one context's screens: the context's own [viewModelStore], with the factory of
+ * [parent] (the activity's, which makes Hilt's ViewModels).
+ */
+private class ContextViewModelStoreOwner(
+    override val viewModelStore: ViewModelStore,
+    private val parent: ViewModelStoreOwner,
+) : ViewModelStoreOwner,
+    HasDefaultViewModelProviderFactory {
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+        get() = (parent as HasDefaultViewModelProviderFactory).defaultViewModelProviderFactory
+
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = (parent as HasDefaultViewModelProviderFactory).defaultViewModelCreationExtras
+}
+
+/**
+ * The navigation of one context: the top-level destinations in the adaptive navigation (ADR-0010 §4), a navigation
+ * bar on a compact width and a navigation rail on a medium width and wider, whatever the height, and the shown back
+ * stacks in one NavDisplay (ADR-0010 §2).
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = hiltViewModel()) {
+private fun ContextRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val offered by viewModel.offered.collectAsStateWithLifecycle()
     val known = offered.orEmpty()
@@ -97,8 +158,6 @@ fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = 
     )
     // Only once the offered timelines are known: a destination restored after the process ended stays selected.
     LaunchedEffect(offered != null, hidden) { if (offered != null) state.leaveHidden() }
-    // Another account shown, or the shown one signed out: its destinations start again from Home.
-    LaunchedEffect(viewModel) { viewModel.shownChanges.collect { state.showHome() } }
     val snackbars = remember { SnackbarHostState() }
     val signInStatus by viewModel.signInStatus.collectAsStateWithLifecycle()
     val failedMessage = (signInStatus as? SignInStatus.Finished)?.result?.let { it as? SignInResult.Failed }
@@ -106,7 +165,9 @@ fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = 
     LaunchedEffect(signInStatus) {
         val finished = signInStatus as? SignInStatus.Finished ?: return@LaunchedEffect
         when (finished.result) {
+            // The account signed in to is shown now, in its own stacks: they start at Home.
             is SignInResult.SignedIn -> state.showHome()
+
             is SignInResult.Failed -> failedMessage?.let { snackbars.showSnackbar(it) }
         }
         // Last: the status it changes is this effect's key.

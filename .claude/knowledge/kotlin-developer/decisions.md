@@ -7,3 +7,4 @@
 - Give a ViewModel the NavKey it shows by assisted injection: `@HiltViewModel(assistedFactory = ...)` with `@AssistedInject` and `hiltViewModel<VM, VM.Factory>(creationCallback = { it.create(key) })`; Navigation 3 puts no key arguments in a SavedStateHandle (#43, 2026-11-28)
 - A drive swipe prints the tree before a pager settles: `look` after it (#43, 2026-11-29)
 - Read the store of a context by `ReaderContext.key` (origin, or origin#account) and send its requests through `contextClient`, never `apiClient(context.origin)`: an account's records and tokens stay its own (#44, 2026-11-29)
+- Keep each context's back stacks and ViewModels apart (SaveableStateProvider and a ViewModelStore per context key in the root), and drop a gone context's: ADR-0007 §3 binds it, so resetting to Home on a switch is not a cheap shortcut (#44, 2026-11-29)
