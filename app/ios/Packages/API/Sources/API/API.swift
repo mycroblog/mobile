@@ -14,10 +14,14 @@ public struct APIClient: Sendable {
 
     /// A client of the server at `origin` (such as `https://example.social`), over `session`; with `tokens`, its
     /// requests are those of the signed-in account whose access token it gives.
+    ///
+    /// The bodies are buffered, not streamed: the operations read every answer whole, and the streaming mode of
+    /// URLSessionTransport 1.4.0, which suspends the task above 32 KiB of unread body, at times leaves an answer my sent
+    /// unfinished until the request times out.
     public init(origin: URL, session: URLSession = .shared, tokens: (any AccessTokenProvider)? = nil) {
         self.init(
             origin: origin,
-            transport: URLSessionTransport(configuration: .init(session: session)),
+            transport: URLSessionTransport(configuration: .init(session: session, httpBodyProcessingMode: .buffered)),
             middlewares: tokens.map { [AuthenticationMiddleware(tokens: $0)] } ?? []
         )
     }

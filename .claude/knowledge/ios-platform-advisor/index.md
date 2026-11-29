@@ -14,6 +14,7 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
 | `scene-restoration.md` | SceneStorage and scene session restoration, Tab accessibility |
 | `tabs-launch-plist.md` | TabView and sidebarAdaptable, simctl launch and bootstatus, Info.plist keys |
 | `swift-openapi-generator.md` | swift-openapi-generator, runtime, urlsession: versions, CLI, config, 3.1 limits |
+| `urlsession-transport.md` | swift-openapi-urlsession 1.4.0: streaming vs buffered, suspend/resume backpressure, timeouts |
 | `layout-check-apis.md` | APIs revealing idiom, orientation, screen size; allowed alternatives; swift-format |
 | `testing-and-tooling.md` | swift-snapshot-testing, xcresulttool attachments, xcodebuild test flags and TEST_RUNNER_, ATS and localhost |
 | `hig-sheets-forms.md` | HIG for sheets, text fields, data entry; SubmitLabel, accessibility announcements |
