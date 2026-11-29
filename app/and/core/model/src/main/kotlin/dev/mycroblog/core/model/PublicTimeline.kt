@@ -33,11 +33,15 @@ fun offeredPublicTimelines(
 }
 
 /**
- * The context of a reader who has not signed in (ADR-0007 §3 with no account): the server at [origin]. The store keys
- * its records by it, so that the posts of two servers never mix.
+ * The context the app reads in (ADR-0007 §3): the server at [origin], as a reader who has not signed in when
+ * [accountId] is null, or as the account [accountId] of that server. The store keys its records by [key], so that the
+ * posts of two servers, or of two accounts, never mix.
  */
-@JvmInline
-value class ReaderContext(val origin: String)
+data class ReaderContext(val origin: String, val accountId: String? = null) {
+    /** The key of the context's records in the store: the origin alone without an account. */
+    val key: String
+        get() = if (accountId == null) origin else "$origin#$accountId"
+}
 
 /** The server a reader chose, and the timelines it offers them; [timelines] is empty until the instance is read. */
 data class Reader(val server: ServerAddress, val timelines: List<PublicTimeline>) {

@@ -11,11 +11,21 @@ public struct ServerLookupScreen: View {
     @FocusState private var isAddressFocused: Bool
 
     private let choose: ((ServerAddress, Instance) -> Void)?
+    private let signIn: ((ServerAddress) -> Void)?
+    private let signingIn: String?
 
-    /// The screen of `model`; with `choose`, a server that was looked up can be chosen to read.
-    public init(model: ServerLookupModel, choose: ((ServerAddress, Instance) -> Void)? = nil) {
+    /// The screen of `model`; with `choose`, a server that was looked up can be chosen to read, and with `signIn`,
+    /// signed in to. `signingIn` is the host being signed in to, while a sign-in runs.
+    public init(
+        model: ServerLookupModel,
+        choose: ((ServerAddress, Instance) -> Void)? = nil,
+        signIn: ((ServerAddress) -> Void)? = nil,
+        signingIn: String? = nil
+    ) {
         self.model = model
         self.choose = choose
+        self.signIn = signIn
+        self.signingIn = signingIn
     }
 
     public var body: some View {
@@ -54,6 +64,22 @@ public struct ServerLookupScreen: View {
                 }
             }
             ServerLookupResult(state: model.state, tryAgain: tryAgain)
+            if let signIn, let server = model.loadedServer {
+                Section {
+                    if let signingIn {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Signing in to \(signingIn)…")
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Button("Sign In") { signIn(server.address) }
+                    }
+                } footer: {
+                    Text("Sign in with your account on this server, on the server's own page.")
+                }
+            }
             if let choose, let server = model.loadedServer {
                 Section {
                     Button("Read This Server") { choose(server.address, server.instance) }

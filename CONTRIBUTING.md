@@ -105,3 +105,15 @@ The integration tests talk to my's demo server, with its fakes and seeded scenar
   `task my:up` makes, when it says one is missing.
 
 The first start builds my and takes about two minutes. `MY_PORT` changes its port from 8790.
+
+To sign in through the browser on the iOS Simulator, run a second local my over HTTPS: the browser of a sign-in sends
+my's Secure cookies over HTTPS alone. It needs [mkcert](https://github.com/FiloSottile/mkcert) (`brew install mkcert`),
+which makes the certificate of `my.localhost` once.
+
+```bash
+scripts/my.sh up-https    # https://my.localhost:8791 (MY_HTTPS_PORT), with the same scenario
+scripts/my.sh down-https
+```
+
+While it runs, the simulators that `scripts/drive ios start` and the iOS tests boot trust its certificate, so start it
+first. It runs beside the first one, which the tests keep using.

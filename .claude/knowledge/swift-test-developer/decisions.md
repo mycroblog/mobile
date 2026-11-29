@@ -8,3 +8,8 @@
 - In APITests, `StubTransport.Sent.request.path` is relative to `baseURL`, which holds `/api/v1`: compare `baseURL` + path (#43, 2026-11-29)
 - A screen model (TimelineModel, ThreadModel) shows the store only while `run()` runs: start it before checking `items` after a `refresh()` (#43, 2026-11-29)
 - Find a post in XCUITest by its first word when it has a hashtag: the plain text of `#<span>tag</span>` reads `# tag`, its label `#tag` (#43, 2026-11-29)
+- A package's tests on the simulator get -34018 from the Keychain for every item: cover what needs it in the UI flows and skip it in packages with `TestKeychain.unavailable` (#44, 2026-11-29)
+- Tokens of the local my: `LocalMySignIn` (one client IP, one client, one sign-in per person per process), symlinked into each test target that needs it (#44, 2026-11-29)
+- my gives a spent refresh token its unused successor again (my ADR-0090 §18): count `/oauth/token` requests (`TokenRequests`) to show one refresh (#44, 2026-11-29)
+- The local my's issuer is its localhost origin under 127.0.0.1 too, so discovery rightly refuses that origin: two servers need two my (#44, 2026-11-29)
+- `scripts/drive` cannot pass launch arguments: read the labels of a seam's state from `print(app.debugDescription)` in one flow run (#44, 2026-11-29)

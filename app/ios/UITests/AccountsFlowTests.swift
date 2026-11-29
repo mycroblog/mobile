@@ -1,0 +1,199 @@
+import Foundation
+import XCTest
+
+/// A person with two accounts switches between them, each keeping the post it opened, and signs one out, which leaves
+/// nothing of it; an account whose refresh token my refused asks to sign in again, once per launch (#44, ADR-0007 §3,
+/// §4, §6). The browser sign-in cannot run on the simulator against the local my, so the accounts are signed in through
+/// the app's test seam (`-accountsForTesting`) with tokens of a real authorization (LocalMySignIn): `yuki` and `sam` of
+/// the local my's seed. There is one local my, and its issuer is its localhost origin under every address, so both
+/// accounts are on that one server.
+@MainActor
+final class AccountsFlowTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// An account of the local my, with the tokens the test seam signs it in with.
+    struct Account {
+        let origin: URL
+        let username: String
+        let tokens: LocalMySignIn.Tokens
+
+        /// How the app shows the account: `@username@host`, with the port of a server at a port that is not the
+        /// scheme's default.
+        var address: String {
+            let isDefaultPort = origin.port == nil || origin.port == (origin.scheme == "http" ? 80 : 443)
+            return "@\(username)@\(origin.host() ?? "")" + (isDefaultPort ? "" : ":\(origin.port ?? 0)")
+        }
+
+        var seamEntry: String {
+            "\(origin.absoluteString) \(tokens.accessToken) \(tokens.refreshToken) \(tokens.clientID)"
+        }
+    }
+
+    /// `person` signed in to the local my.
+    func account(_ person: String) async throws -> Account {
+        let tokens = try await LocalMySignIn.shared.tokens(of: person)
+        let status = try await LocalMySignIn.shared.verifyStatus(of: tokens.accessToken)
+        XCTAssertEqual(status, 200, "the token of \(person) does not work")
+        return Account(origin: try LocalMySignIn.origin(), username: person, tokens: tokens)
+    }
+
+    func launch(signedInAs accounts: [Account]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-accountsForTesting", accounts.map(\.seamEntry).joined(separator: ";")]
+        app.launch()
+        return app
+    }
+
+    /// Ends the app as the system does once it is suspended, and launches it again as a person would: no seam.
+    func relaunch(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+    }
+
+    /// Opens the destination `name` from the tab bar, or from More when it does not fit there.
+    func openDestination(_ name: String, in app: XCUIApplication) {
+        let tab = app.tabBars.buttons[name]
+        if tab.waitForExistence(timeout: 3) {
+            tab.tap()
+            return
+        }
+        app.tabBars.buttons["More"].tap()
+        let back = app.navigationBars.buttons["BackButton"]
+        if back.waitForExistence(timeout: 2) { back.tap() }
+        let row = app.buttons[name]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "neither the tab bar nor More has \(name)")
+        row.tap()
+    }
+
+    /// The row of `account` in the Accounts section of Settings.
+    func row(of account: Account, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", account.address)).firstMatch
+    }
+
+    /// Opens Settings and shows `account` from its row, which is checked then.
+    func show(_ account: Account, in app: XCUIApplication) {
+        openDestination("Settings", in: app)
+        let accountRow = row(of: account, in: app)
+        XCTAssertTrue(accountRow.waitForExistence(timeout: 10), "Settings does not list \(account.address)")
+        accountRow.tap()
+        XCTAssertTrue(
+            accountRow.wait(for: \.isSelected, toEqual: true, timeout: 5),
+            "the row of \(account.address) is not checked after tapping it"
+        )
+    }
+
+    /// Opens Local and the newest post on it, and returns the thread's navigation bar.
+    func openALocalPost(in app: XCUIApplication) -> XCUIElement {
+        openDestination("Local", in: app)
+        XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 10), "Local did not open")
+        // A post is one element, whose label reads all of it (#41); its top is its author, not a link or a medium.
+        let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", "@")).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 15), "Local shows no post")
+        post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        let thread = app.navigationBars["Post"]
+        XCTAssertTrue(thread.waitForExistence(timeout: 10), "tapping the post did not open its thread")
+        return thread
+    }
+
+    func testTwoAccountsAreSwitchedEachKeepsItsPostAndOneIsSignedOutLeavingNothing() async throws {
+        let yuki = try await account("yuki")
+        let sam = try await account("sam")
+        let app = launch(signedInAs: [yuki, sam])
+
+        // Both accounts are listed, and the window shows the first.
+        openDestination("Settings", in: app)
+        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "Settings does not list yuki")
+        XCTAssertTrue(row(of: sam, in: app).waitForExistence(timeout: 5), "Settings does not list sam")
+        XCTAssertTrue(row(of: yuki, in: app).isSelected, "the window does not show the first account")
+        XCTAssertFalse(row(of: sam, in: app).isSelected, "two accounts are checked")
+        // The local my offers the federated timeline to signed-in accounts only.
+        XCTAssertTrue(app.tabBars.buttons["Federated"].exists, "a signed-in account is not offered Federated")
+
+        // Yuki opens a post; sam, shown next, has none open on Local; yuki finds it open again.
+        let thread = openALocalPost(in: app)
+        show(sam, in: app)
+        openDestination("Local", in: app)
+        XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 10), "sam's Local did not open")
+        XCTAssertFalse(thread.exists, "sam's Local shows the post yuki opened")
+        show(yuki, in: app)
+        openDestination("Local", in: app)
+        XCTAssertTrue(thread.waitForExistence(timeout: 10), "yuki's Local lost the post yuki opened")
+
+        // Sam is signed out from its row, which asks first.
+        openDestination("Settings", in: app)
+        let samRow = row(of: sam, in: app)
+        XCTAssertTrue(samRow.waitForExistence(timeout: 5))
+        samRow.swipeLeft()
+        // Settings has a Sign Out of the shown account too: the swipe's is the one level with sam's row.
+        let swiped = app.buttons.matching(identifier: "Sign Out").allElementsBoundByIndex.first {
+            $0.frame.midY > samRow.frame.minY && $0.frame.midY < samRow.frame.maxY
+        }
+        let signOut = try XCTUnwrap(swiped, "swiping sam's row offers no Sign Out: \(app.debugDescription)")
+        signOut.tap()
+        let sheet = app.sheets.buttons["Sign Out"]
+        let alert = app.alerts.buttons["Sign Out"]
+        XCTAssertTrue(
+            sheet.waitForExistence(timeout: 5) || alert.exists,
+            "signing sam out is not confirmed: \(app.debugDescription)"
+        )
+        (sheet.exists ? sheet : alert).tap()
+        XCTAssertTrue(samRow.waitForNonExistence(timeout: 15), "sam is still listed after signing out")
+        XCTAssertTrue(row(of: yuki, in: app).exists, "yuki left with sam")
+
+        // Nothing of sam is left: my no longer takes its token, and a relaunch knows only yuki.
+        var status = 0
+        for _ in 0..<20 {
+            status = try await LocalMySignIn.shared.verifyStatus(of: sam.tokens.accessToken)
+            if status == 401 { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        XCTAssertEqual(status, 401, "sam's access token still works after signing out")
+        let yukiStatus = try await LocalMySignIn.shared.verifyStatus(of: yuki.tokens.accessToken)
+        XCTAssertEqual(yukiStatus, 200, "signing sam out revoked yuki's token")
+        relaunch(app)
+        openDestination("Settings", in: app)
+        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "a relaunch lost yuki")
+        XCTAssertFalse(row(of: sam, in: app).exists, "a relaunch brought sam back")
+    }
+
+    func testAnAccountWhoseRefreshTokenWasRefusedAsksToSignInAgainOncePerLaunch() async throws {
+        let yuki = try await account("yuki")
+        let app = launch(signedInAs: [yuki])
+        openDestination("Settings", in: app)
+        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "Settings does not list yuki")
+
+        // my refuses the tokens from now on, as after 30 days unused.
+        try await LocalMySignIn.shared.revoke(yuki.tokens.refreshToken)
+        relaunch(app)
+
+        let alert = app.alerts["Sign In Again"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "the expired account does not ask to sign in again")
+        XCTAssertTrue(
+            alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", yuki.address)).firstMatch.exists,
+            "the alert does not name the account"
+        )
+        XCTAssertTrue(
+            alert.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "notifications stopped")).firstMatch
+                .exists,
+            "the alert does not say that notifications stopped"
+        )
+        XCTAssertTrue(alert.buttons["Sign In"].exists, "the alert offers no Sign In")
+        alert.buttons["Not Now"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Not Now did not close the alert")
+
+        // The account stays, marked, and the alert does not come back in this launch.
+        openDestination("Settings", in: app)
+        let yukiRow = row(of: yuki, in: app)
+        XCTAssertTrue(yukiRow.waitForExistence(timeout: 5), "the expired account was removed")
+        XCTAssertTrue(
+            yukiRow.label.contains("sign in again"), "the row does not say to sign in again: \(yukiRow.label)")
+        openDestination("Home", in: app)
+        openDestination("Settings", in: app)
+        XCTAssertFalse(app.alerts["Sign In Again"].waitForExistence(timeout: 3), "the alert came back in one launch")
+    }
+}

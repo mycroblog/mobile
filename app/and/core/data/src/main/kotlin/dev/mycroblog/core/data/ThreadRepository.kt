@@ -32,7 +32,7 @@ class ThreadRepository @Inject constructor(database: StoreDatabase) {
      * The post [postId] of [context] as the store holds it now and whenever it changes, or null when it holds none.
      * For a boost, the boosted post with its booster.
      */
-    fun post(context: ReaderContext, postId: String): Flow<TimelinePost?> = dao.postRow(context.origin, postId)
+    fun post(context: ReaderContext, postId: String): Flow<TimelinePost?> = dao.postRow(context.key, postId)
         .map { it?.toPost() }
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
@@ -42,8 +42,8 @@ class ThreadRepository @Inject constructor(database: StoreDatabase) {
      * post alone as its focus, when the store holds it.
      */
     fun thread(context: ReaderContext, postId: String): Flow<StoredThread> = combine(
-        dao.observeThread(context.origin, postId),
-        dao.threadRows(context.origin, postId),
+        dao.observeThread(context.key, postId),
+        dao.threadRows(context.key, postId),
         post(context, postId),
     ) { thread, rows, post ->
         if (thread != null && rows.isNotEmpty()) {

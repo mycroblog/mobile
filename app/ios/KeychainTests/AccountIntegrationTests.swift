@@ -1,0 +1,231 @@
+import API
+import AppData
+import Domain
+import Foundation
+import XCTest
+
+/// The accounts of the app against a local my (#44, ADR-0007 §3, §4, §6): a sign-in from the callback adds an account
+/// that reads the timelines for signed-in accounts; signing out revokes its tokens at my, later when my cannot be
+/// reached, and leaves nothing of it; a refresh token my refuses asks for sign-in again. The authorization page is
+/// approved without a browser (LocalMySignIn), as `sam` of my's seed.
+final class AccountIntegrationTests: XCTestCase {
+    static let person = "sam"
+
+    var origin: URL!
+    var directory: URL!
+    var configuration: OAuthConfiguration!
+    var accounts: AccountDirectory!
+    var credentials: CredentialStore!
+    var revocations: CredentialStore!
+    var lease: RefreshLease!
+    var store: TimelineStore!
+    var suite: String!
+
+    override func setUp() async throws {
+        // The accounts keep their credentials and pending revocations in the Keychain.
+        try TestKeychain.require()
+        origin = try LocalMySignIn.origin()
+        directory = FileManager.default.temporaryDirectory.appending(path: "AccountIntegration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        configuration = OAuthConfiguration(
+            clientID: try await LocalMySignIn.shared.clientID(),
+            redirectURI: LocalMySignIn.redirectURI,
+            scope: LocalMySignIn.scope
+        )
+        let id = UUID().uuidString
+        accounts = AccountDirectory(url: directory.appending(path: "Accounts/accounts.json"))
+        credentials = CredentialStore(service: "dev.mycroblog.tests.credentials.\(id)", accessGroup: nil)
+        revocations = CredentialStore(service: "dev.mycroblog.tests.revocations.\(id)", accessGroup: nil)
+        lease = RefreshLease(directory: directory.appending(path: "Leases"))
+        store = try TimelineStore.inMemory()
+        suite = "dev.mycroblog.tests.\(id)"
+    }
+
+    override func tearDown() async throws {
+        // A skipped test set up nothing.
+        guard let credentials, let revocations, let suite, let directory else { return }
+        for key in (try? credentials.keys()) ?? [] { try? credentials.delete(key) }
+        for key in (try? revocations.keys()) ?? [] { try? revocations.delete(key) }
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// A manager of the accounts of this test, whose requests go through `session`.
+    func manager(session: URLSession = LocalMySignIn.session) -> AccountManager {
+        AccountManager(
+            directory: accounts,
+            credentials: credentials,
+            revocations: revocations,
+            lease: lease,
+            configuration: configuration,
+            session: session,
+            sync: TimelineSync(store: store, source: RemoteTimelineSource()),
+            defaultsSuite: suite
+        )
+    }
+
+    /// An account signed in with tokens got without the manager, as the test seam signs one in.
+    func signedIn(to manager: AccountManager, expiresAt: Date = .now.addingTimeInterval(3600)) async throws -> (
+        SignedInAccount, LocalMySignIn.Tokens
+    ) {
+        let tokens = try await LocalMySignIn.shared.tokens(of: Self.person)
+        do {
+            let account = try await manager.signIn(
+                to: origin, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+                clientID: tokens.clientID, expiresAt: expiresAt
+            )
+            return (account, tokens)
+        } catch {
+            throw LocalMySignIn.Failure("the sign-in with tokens failed: \(error)")
+        }
+    }
+
+    func testASignInFromTheCallbackAddsTheAccount() async throws {
+        let manager = manager()
+        let request: SignInRequest
+        do { request = try await manager.beginSignIn(to: origin) } catch {
+            throw LocalMySignIn.Failure("the sign-in did not begin: \(error)")
+        }
+        let callback = try await LocalMySignIn.shared.callback(approving: request.url, as: Self.person)
+        XCTAssertTrue(manager.isSignInCallback(callback), "\(callback) is not taken as the sign-in's callback")
+
+        let account: SignedInAccount
+        do { account = try await manager.finishSignIn(callback: callback) } catch {
+            throw LocalMySignIn.Failure("the sign-in did not finish: \(error)")
+        }
+
+        XCTAssertEqual(account.username, Self.person)
+        XCTAssertEqual(account.origin, origin)
+        XCTAssertFalse(account.needsSignIn)
+        // The local my offers the local timeline to everyone and the federated one to signed-in accounts.
+        XCTAssertEqual(account.publicTimelines, [.local, .federated])
+        XCTAssertEqual(manager.accounts(), [account])
+        XCTAssertEqual(accounts.load(), [account], "the account record does not hold the account")
+        XCTAssertEqual(try credentials.keys(), [account.id])
+        let token = try await manager.tokens(of: account).accessToken()
+        let status = try await LocalMySignIn.shared.verifyStatus(of: token)
+        XCTAssertEqual(status, 200)
+    }
+
+    /// A new manager on the same records, as after a relaunch, has the account.
+    func testTheAccountComesBackInANewManager() async throws {
+        let (account, _) = try await signedIn(to: manager())
+
+        let relaunched = manager()
+
+        XCTAssertEqual(relaunched.accounts().map(\.id), [account.id])
+        let token = try await relaunched.tokens(of: account).accessToken()
+        let status = try await LocalMySignIn.shared.verifyStatus(of: token)
+        XCTAssertEqual(status, 200)
+    }
+
+    /// The account reads the federated timeline, which my refuses to a reader without an account.
+    func testTheAccountReadsTheTimelineForSignedInAccounts() async throws {
+        let manager = manager()
+        let (account, _) = try await signedIn(to: manager)
+        let sync = try XCTUnwrap(manager.sync(of: account), "the account has no sync")
+
+        try await sync.refresh(.federated, in: account.context)
+
+        let snapshot = try await sync.store.snapshot(of: .federated, in: account.context)
+        XCTAssertTrue(snapshot.wasLoaded, "the federated timeline of the account was not loaded")
+    }
+
+    /// Signing out revokes the tokens at my and leaves nothing of the account: no account, no credential, no pending
+    /// revocation, no stored timeline, no sync (ADR-0007 §6).
+    func testSigningOutRevokesTheTokensAndLeavesNothing() async throws {
+        let manager = manager()
+        let (account, tokens) = try await signedIn(to: manager)
+        let sync = try XCTUnwrap(manager.sync(of: account))
+        try await sync.refresh(.local, in: account.context)
+        let stored = try await store.entryIDs(of: .local, in: account.context)
+        XCTAssertFalse(stored.isEmpty, "the account's local timeline was not stored")
+
+        await manager.signOut(account)
+
+        XCTAssertEqual(manager.accounts(), [])
+        XCTAssertEqual(accounts.load(), [])
+        XCTAssertNil(try credentials.credential(of: account.id))
+        XCTAssertEqual(try credentials.keys(), [])
+        XCTAssertEqual(manager.pendingRevocationCount(), 0)
+        XCTAssertNil(manager.sync(of: account), "a signed-out account still has a sync")
+        let left = try await store.entryIDs(of: .local, in: account.context)
+        XCTAssertEqual(left, [], "the signed-out account's timeline is still stored")
+        let status = try await LocalMySignIn.shared.verifyStatus(of: tokens.accessToken)
+        XCTAssertEqual(status, 401, "the access token still works after signing out")
+        do {
+            _ = try await OAuthClient(configuration: configuration, session: LocalMySignIn.session).refresh(
+                Credential(
+                    server: try await OAuthClient(configuration: configuration, session: LocalMySignIn.session)
+                        .authorizationServer(at: origin),
+                    configuration: configuration,
+                    tokens: TokenSet(
+                        accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: .now)
+                )
+            )
+            XCTFail("the refresh token still refreshes after signing out")
+        } catch {
+            XCTAssertEqual(error, .invalidGrant)
+        }
+    }
+
+    /// When my cannot be reached, signing out still leaves nothing of the account here and keeps the revocation, which
+    /// is sent later.
+    func testARevocationThatCannotBeSentIsSentLater() async throws {
+        let online = manager()
+        let (account, tokens) = try await signedIn(to: online)
+        let offline = manager(session: URLSession(configuration: Offline.configuration()))
+        XCTAssertEqual(offline.accounts().map(\.id), [account.id])
+
+        await offline.signOut(account)
+
+        XCTAssertEqual(offline.accounts(), [])
+        XCTAssertNil(try credentials.credential(of: account.id))
+        XCTAssertEqual(offline.pendingRevocationCount(), 1)
+        let before = try await LocalMySignIn.shared.verifyStatus(of: tokens.accessToken)
+        XCTAssertEqual(before, 200, "the token stopped working without a revocation")
+
+        await online.sendPendingRevocations()
+
+        XCTAssertEqual(online.pendingRevocationCount(), 0)
+        let after = try await LocalMySignIn.shared.verifyStatus(of: tokens.accessToken)
+        XCTAssertEqual(after, 401, "the pending revocation was not sent")
+    }
+
+    /// A refresh token my no longer accepts, as after 30 days unused, keeps the account and asks it to sign in again.
+    func testARefusedRefreshTokenAsksTheAccountToSignInAgain() async throws {
+        let manager = manager()
+        let (account, tokens) = try await signedIn(to: manager, expiresAt: .now)
+        try await LocalMySignIn.shared.revoke(tokens.refreshToken)
+
+        do {
+            let token = try await manager.tokens(of: account).accessToken()
+            XCTFail("an expired access token with a refused refresh token gave \(token)")
+        } catch {
+            XCTAssertEqual(error as? AuthenticationError, .signInAgain)
+        }
+
+        var needsSignIn = false
+        for _ in 0..<50 where !needsSignIn {
+            needsSignIn = manager.accounts().first { $0.id == account.id }?.needsSignIn ?? false
+            if !needsSignIn { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        XCTAssertTrue(needsSignIn, "the account does not ask to sign in again")
+        XCTAssertEqual(manager.accounts().map(\.id), [account.id], "the account was removed")
+        XCTAssertNil(try credentials.credential(of: account.id), "the refused credential is kept")
+    }
+}
+
+/// A network that never answers: every request fails as if the device were offline.
+final class Offline: URLProtocol, @unchecked Sendable {
+    static func configuration() -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Offline.self]
+        return configuration
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+    override func stopLoading() {}
+}

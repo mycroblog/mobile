@@ -2,33 +2,101 @@ package dev.mycroblog.app
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.browser.auth.AuthTabIntent
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.app.navigation.MycroblogRoot
+import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.designsystem.MycroblogTheme
+import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.SignInFailure
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 
-/** The one activity of the app (ADR-0010 §1). */
+/**
+ * The one activity of the app (ADR-0010 §1). It opens a server's sign-in page in the Auth Tab (ADR-0004 §2), whose
+ * result comes back to the launcher it registers at every creation, so that a sign-in whose process ended while the
+ * browser was open still completes. A browser without the Auth Tab opens a Custom Tab instead, and the server's
+ * redirect then comes as an App Link to this activity. Each sign-in asks for ephemeral browsing, as iOS's sign-in
+ * session is ephemeral; a browser without it shares its cookies with the sign-in page.
+ */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var signIn: SignInRepository
+
+    private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
+        when (result.resultCode) {
+            AuthTabIntent.RESULT_OK -> result.resultUri?.let { complete(it.toString()) }
+
+            // A Custom Tab of the fallback answers this when it closes, and its redirect may still come as an App Link,
+            // so the sign-in started is kept.
+            AuthTabIntent.RESULT_CANCELED -> signIn.fail(SignInFailure.Cancelled)
+
+            else -> signIn.fail(SignInFailure.NoBrowser)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // A recreated activity is handed the intent it was first started with, which was handled then.
+        if (savedInstanceState == null) handleRedirect(intent)
         val uriHandler = CustomTabsUriHandler(this)
         setContent {
             MycroblogTheme {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    MycroblogRoot()
+                    MycroblogRoot(onSignIn = ::startSignIn)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleRedirect(intent)
+    }
+
+    /** Opens the sign-in page of the server at [address]. */
+    private fun startSignIn(address: ServerAddress) {
+        lifecycleScope.launch {
+            val url = signIn.start(address).toUri()
+            if (CustomTabsClient.getPackageName(this@MainActivity, null) == null) {
+                signIn.fail(SignInFailure.NoBrowser)
+                return@launch
+            }
+            val redirect = signIn.redirectUri
+            try {
+                // Ephemeral, where the browser supports it: the sign-in page shares no cookies with the browser, so
+                // that adding another account of the same server signs in afresh rather than as the one signed in
+                // there.
+                AuthTabIntent.Builder().setEphemeralBrowsingEnabled(true).build()
+                    .launch(authTab, url, redirect.host, redirect.path)
+            } catch (_: ActivityNotFoundException) {
+                signIn.fail(SignInFailure.NoBrowser)
+            }
+        }
+    }
+
+    /** The server's redirect, when it came as an App Link (the Custom Tab fallback). */
+    private fun handleRedirect(intent: Intent?) {
+        val data = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
+        if (signIn.isRedirect(data)) complete(data)
+    }
+
+    private fun complete(redirect: String) {
+        signIn.completeInBackground(redirect)
     }
 }
 

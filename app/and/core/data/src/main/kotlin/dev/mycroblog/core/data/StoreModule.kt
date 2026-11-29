@@ -21,6 +21,16 @@ import javax.inject.Singleton
 @Retention(AnnotationRetention.BINARY)
 annotation class ReaderPreferences
 
+/** The accounts signed in to, and which one is shown (not their secrets, which are in the TokenVault). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AccountPreferences
+
+/** The sign-in under way: its server, its `state` and its PKCE verifier. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SignInPreferences
+
 /**
  * The store and the preferences, one of each for the process (a second DataStore of the same file throws). A test
  * replaces this module, or builds [StoreDatabase] in memory with `Room.inMemoryDatabaseBuilder`.
@@ -42,4 +52,16 @@ object StoreModule {
     @ReaderPreferences
     fun readerPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("reader") }
+
+    @Provides
+    @Singleton
+    @AccountPreferences
+    fun accountPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("accounts") }
+
+    @Provides
+    @Singleton
+    @SignInPreferences
+    fun signInPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("sign_in") }
 }

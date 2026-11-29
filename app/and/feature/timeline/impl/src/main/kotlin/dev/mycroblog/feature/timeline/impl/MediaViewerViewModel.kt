@@ -43,7 +43,7 @@ class MediaViewerViewModel @AssistedInject constructor(@Assisted key: MediaViewe
 
     init {
         viewModelScope.launch {
-            repository.post(ReaderContext(key.origin), key.postId).collect { post ->
+            repository.post(key.context, key.postId).collect { post ->
                 state.update { it.copy(post = post, read = true) }
             }
         }

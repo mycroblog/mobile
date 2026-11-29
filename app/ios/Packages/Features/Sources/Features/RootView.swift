@@ -1,4 +1,5 @@
 import AppData
+import AuthenticationServices
 import Domain
 import Foundation
 import SwiftUI
@@ -23,9 +24,17 @@ public struct RootView: View {
     @State private var tabsChangedAt = Date.now
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer: MediaViewerRequest?
-    // The posts open from each timeline, with the server they were opened on (#43).
-    @SceneStorage("RootView.localTimelinePosts") private var localTimelinePosts = ""
-    @SceneStorage("RootView.federatedTimelinePosts") private var federatedTimelinePosts = ""
+    // The posts open from each timeline, for each account and the server read without one (ADR-0007 §3).
+    @SceneStorage("RootView.localTimelineNavigations") private var localTimelineNavigations = ContextNavigations()
+    @SceneStorage("RootView.federatedTimelineNavigations") private var federatedTimelineNavigations =
+        ContextNavigations()
+    // The account the window shows, by its ID, or ReaderSession.readerSelection for the server read without one; the
+    // shown account is screen state only (ADR-0007 §3).
+    @SceneStorage("RootView.shownAccount") private var shownAccount = ""
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    /// The host being signed in to, while a sign-in runs.
+    @State private var signingIn: String?
+    @State private var signInFailure: SignInFailure?
 
     private let session: ReaderSession
 
@@ -38,11 +47,32 @@ public struct RootView: View {
 
     private var isCompact: Bool { horizontalSizeClass == .compact }
 
-    /// The destinations shown: all but the server-provided timelines the chosen server does not offer (ADR-0002 §6).
+    /// The context the window shows: its account, or the server read without one.
+    private var shownContext: ReaderContext? { session.shownContext(saved: shownAccount) }
+
+    /// The destinations shown: all but the server-provided timelines the shown server does not offer (ADR-0002 §6).
     private var availableDestinations: [TopLevelDestination] {
-        TopLevelDestination.allCases.filter { destination in
-            destination.publicTimeline.map { session.publicTimelines.contains($0) } ?? true
+        let offered = session.publicTimelines(in: shownContext)
+        return TopLevelDestination.allCases.filter { destination in
+            destination.publicTimeline.map { offered.contains($0) } ?? true
         }
+    }
+
+    private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
+        guard let timeline = destination.publicTimeline, let context = shownContext,
+            session.publicTimelines(in: context).contains(timeline)
+        else { return nil }
+        return session.model(of: timeline, in: context)
+    }
+
+    private var actions: RootActions {
+        RootActions(
+            chooseServer: lookUpAServer,
+            open: show,
+            show: { shownAccount = $0 },
+            signIn: { origin in Task { await signIn(to: origin) } },
+            signOut: { account in Task { await session.signOut(account) } }
+        )
     }
 
     private var tabDestinations: [TopLevelDestination] {
@@ -50,11 +80,11 @@ public struct RootView: View {
         return isCompact ? RootSelection.compactTabBarDestinations.filter { available.contains($0) } : available
     }
 
-    public var body: some View {
+    private var tabs: some View {
         TabView(selection: tabSelection) {
             ForEach(tabDestinations, id: \.self) { destination in
                 Tab(value: RootSelection.destination(destination)) {
-                    if let timeline = destination.publicTimeline, let model = session.model(of: timeline) {
+                    if let timeline = destination.publicTimeline, let model = timelineModel(of: destination) {
                         TimelineSplitView(
                             destination: destination, model: model, session: session,
                             navigation: postNavigation(of: timeline, in: model.context)
@@ -63,8 +93,10 @@ public struct RootView: View {
                     } else {
                         NavigationStack {
                             DestinationScreen(
-                                destination: destination, session: session, chooseServer: lookUpAServer, open: show)
+                                destination: destination, session: session, context: shownContext,
+                                signingIn: signingIn, actions: actions)
                         }
+                        .id(shownContext)
                     }
                 } label: {
                     TabLabel(title: destination.title, systemImage: destination.systemImage)
@@ -76,8 +108,8 @@ public struct RootView: View {
                         OverflowList()
                             .navigationDestination(for: TopLevelDestination.self) { destination in
                                 DestinationScreen(
-                                    destination: destination, session: session, chooseServer: lookUpAServer,
-                                    open: show)
+                                    destination: destination, session: session, context: shownContext,
+                                    signingIn: signingIn, actions: actions)
                             }
                     }
                 } label: {
@@ -100,26 +132,128 @@ public struct RootView: View {
         }
         .sheet(item: $serverLookup) { model in
             NavigationStack {
-                ServerLookupScreen(model: model) { address, instance in
-                    session.choose(address, instance: instance)
-                    serverLookup = nil
-                }
+                ServerLookupScreen(
+                    model: model,
+                    choose: { address, instance in
+                        session.choose(address, instance: instance)
+                        shownAccount = ReaderSession.readerSelection
+                        serverLookup = nil
+                    },
+                    signIn: { address in Task { await signIn(to: address.origin) } },
+                    signingIn: signingIn
+                )
             }
         }
-        .task { await session.refreshInstance() }
-        .onChange(of: serverLookup?.address) { _, address in
-            serverAddress = address ?? ""
-        }
-        .onChange(of: serverLookup == nil) { _, isClosed in
-            isLookingUpAServer = !isClosed
-        }
-        .onAppear(perform: restoreServerLookup)
-        .onChange(of: tabDestinations) { tabsChangedAt = .now }
+    }
+
+    public var body: some View {
+        accountPrompts(tabs)
+            .task { await session.refreshInstance() }
+            .onChange(of: serverLookup?.address) { _, address in
+                serverAddress = address ?? ""
+            }
+            .onChange(of: serverLookup == nil) { _, isClosed in
+                isLookingUpAServer = !isClosed
+            }
+            .onAppear(perform: restoreServerLookup)
+            .onAppear(perform: dropRemovedContexts)
+            .onChange(of: remainingContexts) { dropRemovedContexts() }
+            .onChange(of: tabDestinations) { tabsChangedAt = .now }
+    }
+
+    /// The alerts of signing in, and the redirect of a sign-in that arrives as a link.
+    private func accountPrompts(_ content: some View) -> some View {
+        content
+            .alert(
+                "Could Not Sign In", isPresented: isShowingSignInFailure, presenting: signInFailure,
+                actions: { _ in Button("OK", role: .cancel) {} },
+                message: { failure in Text(failure.message) }
+            )
+            .alert(
+                "Sign In Again", isPresented: isAskingToSignInAgain, presenting: session.accountsToSignInAgain.first,
+                actions: { account in
+                    Button("Sign In") {
+                        shownAccount = account.id
+                        Task { await signIn(to: account.origin) }
+                    }
+                    Button("Not Now", role: .cancel) { session.postponeSignIn(of: account) }
+                },
+                message: { account in
+                    Text(
+                        "\(account.address) was signed out by its server, and its notifications stopped. Sign in again to use it."
+                    )
+                }
+            )
+            .onOpenURL(perform: receiveCallback)
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL { receiveCallback(url) }
+            }
     }
 
     /// Shows the top-level destination `destination`.
     private func show(_ destination: TopLevelDestination) {
         navigation.select(tab: .destination(destination))
+    }
+
+    /// Signs in to the server at `origin` in the browser: the server's page, in a session that keeps no cookie, so that
+    /// another account of the same server can be added. The window then shows the account.
+    private func signIn(to origin: URL) async {
+        guard signingIn == nil else { return }
+        signingIn = ReaderContext(origin: origin).host
+        defer { signingIn = nil }
+        do {
+            let request = try await session.beginSignIn(to: origin)
+            let callback = try await webAuthenticationSession.authenticate(
+                using: request.url,
+                callback: .https(host: request.callbackHost, path: request.callbackPath),
+                preferredBrowserSession: .ephemeral,
+                additionalHeaderFields: [:]
+            )
+            let account = try await session.finishSignIn(callback: callback)
+            shownAccount = account.id
+            serverLookup = nil
+        } catch let error as SignInError {
+            signInFailure = SignInFailure(error: error)
+        } catch {
+            // Only the user closing the browser's sheet ends a sign-in silently; anything else is told.
+            if case .failed(let failure) = BrowserSignInEnd(error) { signInFailure = SignInFailure(error: failure) }
+        }
+    }
+
+    /// The redirect of a sign-in that arrives as a link: the system ended the browser's session meanwhile, or the
+    /// app, and the sign-in waited for it.
+    private func receiveCallback(_ url: URL) {
+        guard session.isSignInCallback(url) else { return }
+        Task {
+            do {
+                let account = try await session.finishSignIn(callback: url)
+                shownAccount = account.id
+                serverLookup = nil
+            } catch SignInError.mismatchedCallback {
+                // The browser's session took it already, or it is an old link.
+            } catch let error as SignInError {
+                signInFailure = SignInFailure(error: error)
+            } catch {
+                signInFailure = SignInFailure(error: .refused(description: nil))
+            }
+        }
+    }
+
+    private var isShowingSignInFailure: Binding<Bool> {
+        Binding {
+            signInFailure != nil
+        } set: {
+            if !$0 { signInFailure = nil }
+        }
+    }
+
+    private var isAskingToSignInAgain: Binding<Bool> {
+        Binding {
+            signingIn == nil && !session.accountsToSignInAgain.isEmpty
+        } set: { isPresented in
+            // Asked once per launch; Settings signs the account in again later.
+            if !isPresented, let account = session.accountsToSignInAgain.first { session.postponeSignIn(of: account) }
+        }
     }
 
     private func lookUpAServer() {
@@ -132,20 +266,30 @@ public struct RootView: View {
         serverLookup = ServerLookupModel(lookup: instanceLookup, address: serverAddress)
     }
 
-    /// The posts open from `timeline` of `context`; none when the saved ones were opened on another server.
+    /// The posts open from `timeline` of `context`, which keeps them while the window shows another context.
     private func postNavigation(of timeline: PublicTimeline, in context: ReaderContext) -> Binding<PostNavigation> {
         let saved =
             switch timeline {
-            case .local: $localTimelinePosts
-            case .federated: $federatedTimelinePosts
+            case .local: $localTimelineNavigations
+            case .federated: $federatedTimelineNavigations
             }
-        let prefix = context.key + " "
         return Binding {
-            guard saved.wrappedValue.hasPrefix(prefix) else { return PostNavigation() }
-            return PostNavigation(rawValue: String(saved.wrappedValue.dropFirst(prefix.count))) ?? PostNavigation()
+            saved.wrappedValue[context]
         } set: { navigation in
-            saved.wrappedValue = prefix + navigation.rawValue
+            saved.wrappedValue[context] = navigation
         }
+    }
+
+    /// The contexts that can still be shown: the accounts signed in, and the server read without one.
+    private var remainingContexts: [ReaderContext] {
+        session.accounts.map(\.context) + [session.server?.context].compactMap { $0 }
+    }
+
+    /// Drops the stacks of the accounts signed out and of a server no longer read, also when restoring the scene.
+    private func dropRemovedContexts() {
+        let contexts = remainingContexts
+        localTimelineNavigations.keep(only: contexts)
+        federatedTimelineNavigations.keep(only: contexts)
     }
 
     /// The medium the media viewer shows.
@@ -213,106 +357,6 @@ private struct OverflowList: View {
             }
         }
         .navigationTitle("More")
-    }
-}
-
-/// The screen of a top-level destination: its feature, or its placeholder until the feature lands.
-private struct DestinationScreen: View {
-    let destination: TopLevelDestination
-    let session: ReaderSession
-    let chooseServer: () -> Void
-    let open: (TopLevelDestination) -> Void
-
-    var body: some View {
-        switch destination {
-        case .home:
-            HomeScreen(
-                server: session.server,
-                firstTimeline: session.publicTimelines.first,
-                chooseServer: chooseServer,
-                open: open
-            )
-        case .localTimeline, .federatedTimeline:
-            if let timeline = destination.publicTimeline, let model = session.model(of: timeline) {
-                TimelineScreen(model: model, title: destination.title)
-                    .id(model.context)
-            } else {
-                DestinationPlaceholder(destination: destination)
-            }
-        case .settings:
-            SettingsScreen(server: session.server, chooseServer: chooseServer)
-        default:
-            DestinationPlaceholder(destination: destination)
-        }
-    }
-}
-
-/// Home. Before a server is chosen, it offers to choose one; its timeline needs signing in.
-private struct HomeScreen: View {
-    let server: ChosenServer?
-    /// The first public timeline the server offers, which Home offers to open until the reader can sign in.
-    let firstTimeline: PublicTimeline?
-    let chooseServer: () -> Void
-    let open: (TopLevelDestination) -> Void
-
-    var body: some View {
-        if server == nil {
-            ContentUnavailableView {
-                Label {
-                    Text(TopLevelDestination.home.title)
-                } icon: {
-                    Image(systemName: TopLevelDestination.home.systemImage)
-                        .accessibilityHidden(true)
-                }
-            } description: {
-                Text("Choose a server to read its public timelines.")
-            } actions: {
-                Button("Choose a Server", action: chooseServer)
-                    .buttonStyle(.borderedProminent)
-            }
-            .navigationTitle(TopLevelDestination.home.title)
-        } else {
-            ContentUnavailableView {
-                Label {
-                    Text(TopLevelDestination.home.title)
-                } icon: {
-                    Image(systemName: TopLevelDestination.home.systemImage)
-                        .accessibilityHidden(true)
-                }
-            } description: {
-                Text("Once you sign in, Home shows the posts of the accounts you follow. Signing in comes later.")
-            } actions: {
-                if let destination = firstTimeline.map(TopLevelDestination.init(publicTimeline:)) {
-                    Button {
-                        open(destination)
-                    } label: {
-                        Text("Open \(Text(destination.title))")
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            }
-            .navigationTitle(TopLevelDestination.home.title)
-        }
-    }
-}
-
-/// The screen of a destination that needs signing in, for a reader who has not signed in: it says the destination
-/// comes with signing in, which comes later. Its symbol is decorative, so VoiceOver skips it.
-struct DestinationPlaceholder: View {
-    let destination: TopLevelDestination
-
-    var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text(destination.title)
-            } icon: {
-                Image(systemName: destination.systemImage)
-                    .accessibilityHidden(true)
-            }
-        } description: {
-            Text("This comes with signing in. Signing in comes later.")
-        }
-        .navigationTitle(destination.title)
     }
 }
 

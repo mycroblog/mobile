@@ -19,3 +19,10 @@
   run, so it chooses the local my only when Home offers it (#43, 2026-11-29).
 - The server's content in a UI flow is matched by its text with the tags removed, not replaced by spaces: a mention
   `@<span>yuki</span>` shows as `@yuki` (#43, 2026-11-29).
+- Tokens without a browser come from `HeadlessMy` (`:core:data` integration tests, app androidTest): one
+  X-Forwarded-For per run, each person signed in once per run, then a consent per code; Android uses layla, ren and
+  the CIMD client. A flow polls my once a second, never with `waitUntil`: its 429s hit the app's requests too (#44,
+  2026-11-29).
+- On my, revoking an access token ends its refresh token, and a used refresh token is accepted again: a 401 that a
+  refresh fixes is made by replacing the access token in the test's vault (#44, 2026-11-29).
+- A handle in a formatted UI string is wrapped in U+2066..U+2069: match with the marks removed (#44, 2026-11-29).

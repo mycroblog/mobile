@@ -279,9 +279,16 @@ check_ios_packages() {
   return "$failed"
 }
 
+# How the app is signed for the simulator. On this Mac, by the team of app/ios/project.yml. On CI, which has no
+# identity of the team, ad hoc with no team: Xcode still embeds the simulated entitlements (the App Group, Associated
+# Domains), which the Keychain and the shared container need on the simulator.
+IOS_SIGNING=()
+[[ -n "${CI:-}" ]] && IOS_SIGNING=(DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
+
 check_ios_build() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
-  ios_xcodebuild -project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" -quiet ||
+  ios_xcodebuild -project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" -quiet \
+    ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"} ||
     fail "the iOS app does not build: fix the errors above."
 }
 
@@ -377,6 +384,12 @@ ios_test_boot() {
   IOS_BOOTED="$IOS_TEST_UDID"
   seat_device "ios:$IOS_TEST_UDID"
   xcrun simctl bootstatus "$IOS_TEST_UDID" -b >/dev/null || fail "the simulator $name did not boot: open Simulator and boot $name to see why."
+  # While the local my over HTTPS runs (scripts/my.sh up-https), the simulator trusts the CA of its certificate.
+  local ca
+  if ca="$("$ROOT/scripts/my.sh" ca-https 2>/dev/null)"; then
+    xcrun simctl keychain "$IOS_TEST_UDID" add-root-cert "$ca" ||
+      fail "the simulator $name did not take the CA of the local my over HTTPS ($ca): read the error above."
+  fi
 }
 
 # The phase of the iOS tests: build (for testing, under the compile seat, with no simulator), then run (on the booted
@@ -449,6 +462,10 @@ ios_test_integration() {
     (cd "$IOS/Packages/$pkg" && TEST_RUNNER_MY_URL="$url" ios_test_layer "integration-$pkg" -scheme "$pkg" \
       -derivedDataPath "$IOS_BUILD/packages/$pkg" -only-testing:"$target") || failed=1
   done
+  # The tests that need the Keychain, as the layer integration-keychain: hosted by the app, signed as the app is.
+  [[ "$IOS_TEST_PHASE" == build ]] && check_ios_generate
+  TEST_RUNNER_MY_URL="$url" ios_test_layer integration-keychain -project "$IOS/Mycroblog.xcodeproj" \
+    -scheme MycroblogKeychainTests -derivedDataPath "$IOS_BUILD/app" ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"} || failed=1
   (( failed == 0 )) ||
     fail "the integration tests against my at $url failed: read the issues above; scripts/my.sh says where my's log is (.tmp/my.log)."
 }
@@ -468,7 +485,8 @@ check_ios_test() {
 # scripts/my.sh, which the task starts.
 check_ios_test_flow() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
-  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app") url
+  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app"
+    ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"}) url
   IOS_TEST_PHASE=build
   ios_test_layer flow "${args[@]}" || fail "the UI-flow tests do not build: fix the errors above."
   url="$("$ROOT/scripts/my.sh" url)" || fail "no local my answers: start it with task my:up (task ios:test-flow does)."
@@ -791,9 +809,14 @@ check_android_test_flow() {
   port="${url##*:}"
   take_device "the Android UI-flow tests"
   boot_android phone pixel_9
-  # The emulator reaches the host's loopback, where the local my listens, at 10.0.2.2.
+  port="${port%%/*}"
+  # The emulator reaches the host's loopback, where the local my listens, at 10.0.2.2 (myUrl). Signing in needs the
+  # issuer my names, http://localhost:PORT (myLocalUrl): adb reverse takes the app's and the browser's localhost there.
+  "$ANDROID_SDK/platform-tools/adb" -s "emulator-$ANDROID_CONSOLE_PORT" reverse "tcp:$port" "tcp:$port" >/dev/null ||
+    fail "adb reverse tcp:$port failed on drive-phone: run it by hand to see why, then check again."
   ANDROID_SERIAL="emulator-$ANDROID_CONSOLE_PORT" android_gradle :app:connectedDebugAndroidTest \
-    "-Pandroid.testInstrumentationRunnerArguments.myUrl=http://10.0.2.2:${port%%/*}" ||
+    "-Pandroid.testInstrumentationRunnerArguments.myUrl=http://10.0.2.2:$port" \
+    "-Pandroid.testInstrumentationRunnerArguments.myLocalUrl=http://localhost:$port" ||
     fail "the Android UI-flow tests failed on drive-phone: fix what each failed test says above; the report is app/and/app/build/reports/androidTests/connected/debug/index.html."
   printf 'check: the UI-flow tests pass on drive-phone (pixel_9)\n'
   release_device

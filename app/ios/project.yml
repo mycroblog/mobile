@@ -9,11 +9,23 @@ options:
   createIntermediateGroups: true
   generateEmptyDirectories: false
 
+# Local builds are signed by the project's team, so that the entitlements are real on a device (Associated Domains for
+# the sign-in's https callback, the App Group that holds the Keychain items and the refresh lease). CI has no identity
+# of the team and builds for the simulator signed to run locally (scripts/check/run.sh).
+settings:
+  base:
+    DEVELOPMENT_TEAM: WWCT3WSFQR
+    CODE_SIGN_STYLE: Automatic
+
 packages:
   Features:
     path: Packages/Features
   AppData:
     path: Packages/AppData
+  API:
+    path: Packages/API
+  Domain:
+    path: Packages/Domain
 
 targets:
   Mycroblog:
@@ -30,6 +42,7 @@ targets:
       base:
         PRODUCT_NAME: Mycroblog
         PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app
+        CODE_SIGN_ENTITLEMENTS: App/Mycroblog.entitlements
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -62,6 +75,34 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Mycroblog
 
+  # The integration tests that need the Keychain (ADR-0006 §1), against a local my: hosted by the app, so that they run
+  # in its process with its entitlements, which a package's test process on the simulator lacks (`task ios:test`).
+  # They use the packages the app links, through the app (BUNDLE_LOADER), so that one copy of each is in the process.
+  MycroblogKeychainTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: KeychainTests
+    dependencies:
+      - target: Mycroblog
+      - package: AppData
+        product: AppData
+        link: false
+      - package: API
+        product: API
+        link: false
+      - package: Domain
+        product: Domain
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app.keychaintests
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Mycroblog.app/Mycroblog
+        BUNDLE_LOADER: $(TEST_HOST)
+
 schemes:
   Mycroblog:
     build:
@@ -70,3 +111,12 @@ schemes:
     test:
       targets:
         - MycroblogUITests
+  # The Keychain integration tests only, apart from the UI flows (scripts/check/run.sh ios-test).
+  MycroblogKeychainTests:
+    build:
+      targets:
+        Mycroblog: all
+        MycroblogKeychainTests: [test]
+    test:
+      targets:
+        - MycroblogKeychainTests

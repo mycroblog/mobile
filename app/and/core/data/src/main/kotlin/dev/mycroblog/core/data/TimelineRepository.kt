@@ -30,35 +30,35 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) {
 
     /** The posts of [timeline] in [context], newest first, as the store holds them now and whenever it changes. */
     fun posts(context: ReaderContext, timeline: PublicTimeline): Flow<List<TimelinePost>> =
-        dao.rows(context.origin, timeline.apiName)
+        dao.rows(context.key, timeline.apiName)
             .map { rows -> rows.mapNotNull { it.toPost() } }
             .flowOn(Dispatchers.Default)
 
     /** Whether [timeline] in [context] was loaded, and whether it has older posts to load. */
     fun state(context: ReaderContext, timeline: PublicTimeline): Flow<StoredTimeline> =
-        dao.observeTimeline(context.origin, timeline.apiName)
+        dao.observeTimeline(context.key, timeline.apiName)
             .map { StoredTimeline(loaded = it?.loaded == true, hasOlder = it?.nextCursor != null) }
             .distinctUntilChanged()
 
     /** The saved reading position of [timeline] in [context], or null when none was saved. */
     suspend fun position(context: ReaderContext, timeline: PublicTimeline): TimelinePosition? {
-        val state = dao.timeline(context.origin, timeline.apiName) ?: return null
+        val state = dao.timeline(context.key, timeline.apiName) ?: return null
         return state.anchorId?.let { TimelinePosition(it, state.anchorOffset) }
     }
 
     /** Saves the reading position of [timeline] in [context], once it was loaded; null forgets it. */
     suspend fun savePosition(context: ReaderContext, timeline: PublicTimeline, position: TimelinePosition?) {
-        dao.updatePosition(context.origin, timeline.apiName, position?.anchorId, position?.offset ?: 0)
+        dao.updatePosition(context.key, timeline.apiName, position?.anchorId, position?.offset ?: 0)
     }
 
     /** What the reader opened of the posts of [context], by post id; a post with no entry has [PostState]'s defaults. */
-    fun postStates(context: ReaderContext): Flow<Map<String, PostState>> = dao.postStates(context.origin)
+    fun postStates(context: ReaderContext): Flow<Map<String, PostState>> = dao.postStates(context.key)
         .map { states -> states.associate { it.postId to PostState(it.contentOpen, it.mediaShown) } }
         .distinctUntilChanged()
 
     /** Saves what the reader opened of the post [postId] in [context]. */
     suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) {
-        dao.upsertPostState(PostStateEntity(context.origin, postId, state.contentOpen, state.mediaShown))
+        dao.upsertPostState(PostStateEntity(context.key, postId, state.contentOpen, state.mediaShown))
     }
 
     private fun TimelineRow.toPost(): TimelinePost? {

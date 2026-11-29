@@ -59,7 +59,7 @@ struct TimelineSplitView: View {
     }
 
     @ViewBuilder private func thread(of postID: String) -> some View {
-        if let threadModel = session.threadModel(of: postID) {
+        if let threadModel = session.threadModel(of: postID, in: model.context) {
             ThreadScreen(model: threadModel, open: { navigation.push($0) }, back: { navigation.back() })
                 .id(postID)
         }

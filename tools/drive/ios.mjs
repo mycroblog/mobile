@@ -65,7 +65,19 @@ function context(deps) {
     return udid;
   }
 
-  return { deps, runner, port, simctl, udid, look, pidOf, requireRunning, device };
+  // While the local my over HTTPS runs (scripts/my.sh up-https), the booted simulator trusts the CA of its certificate,
+  // so that the app and the browser of a sign-in reach https://my.localhost.
+  function trustLocalMy(id) {
+    let ca = '';
+    try {
+      ca = deps.sh(path.join(deps.root, 'scripts/my.sh'), ['ca-https']).trim();
+    } catch {
+      return; // it does not run
+    }
+    if (ca) simctl('keychain', id, 'add-root-cert', ca);
+  }
+
+  return { deps, runner, port, simctl, udid, look, pidOf, requireRunning, device, trustLocalMy };
 }
 
 const steps = {
@@ -105,6 +117,7 @@ const steps = {
         // already booted
       }
       ctx.simctl('bootstatus', udid, '-b');
+      ctx.trustLocalMy(udid);
       const startRunner = () => {
         runnerPid = deps.spawnDetached('xcodebuild', ['test-without-building', '-xctestrun', xctestrun,
           '-destination', `id=${udid}`, '-only-testing:DriveRunner/RunnerTests/testServe'], {
