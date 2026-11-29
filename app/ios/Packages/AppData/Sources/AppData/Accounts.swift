@@ -125,9 +125,10 @@ public final class AccountManager: Sendable {
         state.withLock { tokens(ofKey: account.id, in: &$0) }
     }
 
-    /// The sync of `account`'s timelines, whose requests are the account's; nil when the store could not be opened.
+    /// The sync of `account`'s timelines, whose requests are the account's; nil when the store could not be opened or
+    /// the account is not signed in here.
     public func sync(of account: SignedInAccount) -> TimelineSync? {
-        guard let sync else { return nil }
+        guard let sync, accounts().contains(where: { $0.id == account.id }) else { return nil }
         return state.withLock { state in
             if let accountSync = state.syncs[account.id] { return accountSync }
             let source = RemoteTimelineSource(session: session, tokens: tokens(ofKey: account.id, in: &state))
@@ -275,11 +276,12 @@ public final class AccountManager: Sendable {
 
     private func forgetLocally(_ account: SignedInAccount) {
         try? credentials.delete(account.id)
+        // The record first, so that no sync of the account is made again once its sync is dropped.
+        change { accounts in accounts.removeAll { $0.id == account.id } }
         state.withLock { state in
             state.refreshers[account.id] = nil
             state.syncs[account.id] = nil
         }
-        change { accounts in accounts.removeAll { $0.id == account.id } }
     }
 
     /// Sends the revocations queued by signing out; one whose server does not answer stays queued.
