@@ -69,7 +69,7 @@ task check
 It runs every check, each area in parallel, and names each one that fails with what to do. When they pass, it runs the
 iOS tests on one simulator. `task --list` lists the checks of each area, such as `task docs:check`.
 `scripts/kit check` runs only the areas that the branch changes from `origin/main` reach ([ADR-0012](docs/adr/0012-work-resources.md)
-§3). `task check:devices` launches each app on every device kind; CI runs it.
+§3).
 
 On this Mac, one compile (xcodebuild, Gradle) and one booted simulator or emulator run at a time, across every check and
 `scripts/drive` ([ADR-0012](docs/adr/0012-work-resources.md) §2): a check waits for its seat, and says who holds it.

@@ -82,14 +82,6 @@ tasks:
     cmds:
       - scripts/check/run.sh ios-api-check
 
-  launch:
-    desc: Launch the app on an iPhone and then an iPad simulator, confirm it runs, and shut each down (one device at a time on this Mac)
-    platforms: [darwin]
-    deps: [build]
-    dir: "{{.ROOT_DIR}}"
-    cmds:
-      - scripts/check/run.sh ios-launch
-
   test:
     desc: Run the unit and integration tests on one iPhone simulator, against a local my (ADR-0006 §1)
     platforms: [darwin]

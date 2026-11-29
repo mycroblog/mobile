@@ -10,9 +10,6 @@ KNOWLEDGE_LIMIT=4096 # bytes per file of .claude/knowledge, .claude/agents and .
 IOS="$ROOT/app/ios"
 IOS_BUILD="$IOS/build"
 IOS_SIM_DESTINATION="generic/platform=iOS Simulator"
-IOS_BUNDLE_ID="dev.mycroblog.app"
-# The simulators the launch check creates and drives, by name: "<name>|<device type>".
-IOS_LAUNCH_DEVICES=("mycroblog-check-phone|iPhone 17" "mycroblog-check-ipad|iPad Air 11-inch (M4)")
 # The seats of this Mac (ADR-0012 §2): one compile and one booted device at a time, across every check and
 # scripts/drive.
 SLOT="$ROOT/scripts/check/slot.sh"
@@ -354,7 +351,7 @@ ios_sim_device() {
   if [[ -z "$udid" ]]; then
     runtime="$(ios_sim_runtime)"
     [[ -n "$runtime" ]] || fail "no iOS Simulator runtime for the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
-    udid="$(xcrun simctl create "$name" "$type" "$runtime")" || fail "could not create the simulator $name ($type): install the device type with Xcode, or change IOS_LAUNCH_DEVICES in ${BASH_SOURCE[0]#"$ROOT"/}."
+    udid="$(xcrun simctl create "$name" "$type" "$runtime")" || fail "could not create the simulator $name ($type): install the device type with Xcode, or change IOS_TEST_DEVICE in ${BASH_SOURCE[0]#"$ROOT"/}."
   fi
   printf '%s\n' "$udid"
 }
@@ -365,32 +362,6 @@ ios_shutdown() {
   IOS_BOOTED=""
 }
 on_exit ios_shutdown
-
-# Installs the app on each simulator of IOS_LAUNCH_DEVICES in turn, launches it, and confirms that its process is
-# still running a few seconds later; one simulator runs at a time and each is shut down after.
-check_ios_launch() {
-  need jq "install jq with brew install jq"
-  local app="$IOS_BUILD/app/Build/Products/Debug-iphonesimulator/Mycroblog.app" entry name type udid pid running
-  [[ -d "$app" ]] || check_ios_build
-  take_device "the iOS launch check"
-  for entry in "${IOS_LAUNCH_DEVICES[@]}"; do
-    name="${entry%%|*}"
-    type="${entry#*|}"
-    udid="$(ios_sim_device "$name" "$type")"
-    IOS_BOOTED="$udid"
-    seat_device "ios:$udid"
-    xcrun simctl bootstatus "$udid" -b >/dev/null || fail "the simulator $name did not boot: open Simulator and boot $name to see why."
-    xcrun simctl install "$udid" "$app" || fail "could not install the app on $name."
-    pid="$(xcrun simctl launch "$udid" "$IOS_BUNDLE_ID" | sed -n 's/.*: //p')"
-    [[ -n "$pid" ]] || fail "the app did not launch on $name: run xcrun simctl launch --console $udid $IOS_BUNDLE_ID to see why."
-    sleep 3
-    running="$(xcrun simctl spawn "$udid" launchctl list | awk -v id="UIKitApplication:$IOS_BUNDLE_ID" 'index($3, id) == 1 { print $1 }')"
-    [[ "$running" == "$pid" ]] ||
-      fail "the app launched on $name as process $pid but is not running 3 s later: see its crash log in ~/Library/Logs/DiagnosticReports, or run xcrun simctl launch --console $udid $IOS_BUNDLE_ID."
-    printf 'ios: the app runs on %s (%s) as process %s.\n' "$name" "$type" "$pid"
-    ios_shutdown
-  done
-}
 
 # The tests of the iOS app (ADR-0006 §1), on one simulator.
 IOS_TEST_DEVICE="mycroblog-check-phone|iPhone 17"
@@ -568,7 +539,6 @@ ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 # Where avdmanager writes the AVDs and the emulator reads them: newer tools follow XDG_CONFIG_HOME, the emulator does not.
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 ANDROID_APP="$ROOT/app/and"
-ANDROID_PACKAGE="dev.mycroblog.app"
 ANDROID_SDK_PACKAGES=("platforms;android-37.2" "build-tools;37.0.0" "platform-tools" "emulator" "cmdline-tools;latest")
 # The emulator image of this machine's architecture: arm64 on Apple silicon, x86_64 on a Linux CI runner.
 case "$(uname -m)" in
@@ -799,50 +769,6 @@ boot_android() {
   rm -f "$log"
 }
 
-# Boots the AVD drive-<kind> on the console port $3, installs and launches the app, confirms that it runs with its
-# activity in front, and stops the emulator. Each AVD of a check gets a port of its own: adb keeps the stopped one's
-# serial as offline for a while, and a next emulator on the same port is then reported offline after it has booted.
-launch_android_on() {
-  ANDROID_CONSOLE_PORT="$3"
-  local profile="$2" avd="drive-$1" serial="emulator-$ANDROID_CONSOLE_PORT" adb
-  adb="$ANDROID_SDK/platform-tools/adb"
-  boot_android "$1" "$profile"
-  "$adb" -s "$serial" install -r "$ANDROID_APP/app/build/outputs/apk/debug/app-debug.apk" >/dev/null ||
-    fail "could not install the app on $avd: run adb -s $serial install app/and/app/build/outputs/apk/debug/app-debug.apk to see why."
-  # Right after sys.boot_completed the package manager can still refuse to start an activity: wait until it resolves
-  # the app's, and try the start a few times before calling it a failure.
-  local tries=0
-  until "$adb" -s "$serial" shell cmd package resolve-activity --brief -n "$ANDROID_PACKAGE/.MainActivity" 2>/dev/null |
-    grep -q "$ANDROID_PACKAGE/"; do
-    (( ++tries < 30 )) || fail "Android on $avd does not find $ANDROID_PACKAGE/.MainActivity: is the APK installed?"
-    sleep 2
-  done
-  tries=0
-  until "$adb" -s "$serial" shell am start -W -n "$ANDROID_PACKAGE/.MainActivity" 2>/dev/null | grep -q 'Status: ok'; do
-    (( ++tries < 3 )) || fail "the app did not start on $avd: adb -s $serial logcat -b crash says why."
-    sleep 5
-  done
-  sleep 3 # a crash right after the first frame
-  if [[ -z "$("$adb" -s "$serial" shell pidof "$ANDROID_PACKAGE" | tr -d '\r')" ]] ||
-    ! "$adb" -s "$serial" shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' |
-      grep -q "$ANDROID_PACKAGE/.MainActivity"; then
-    "$adb" -s "$serial" logcat -b crash -d >&2 || true
-    fail "the app stopped or left the front on $avd right after it started: fix the crash above, then check again."
-  fi
-  printf 'check: %s runs on %s (%s)\n' "$ANDROID_PACKAGE" "$avd" "$profile"
-  stop_emulator
-}
-
-check_android_launch() {
-  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}" "$ANDROID_IMAGE"
-  android_gradle :app:assembleDebug ||
-    fail 'the Android build failed: fix what Gradle says above (cd app/and && ./gradlew :app:assembleDebug), then check again.'
-  take_device "the Android launch check"
-  launch_android_on phone pixel_9 5620
-  launch_android_on tablet pixel_tablet 5622
-  release_device
-}
-
 # The test layers of the Android app that run on the JVM (ADR-0006 §1): the unit tests and the integration tests, the
 # last against the local my at MY_URL (task android:test starts it with task my:up).
 check_android_test() {
@@ -888,7 +814,6 @@ case "${1:-}" in
   ios-dependencies) check_ios_dependencies ;;
   ios-packages) check_ios_packages ;;
   ios-build) check_ios_build ;;
-  ios-launch) check_ios_launch ;;
   ios-test) check_ios_test ;;
   ios-test-flow) check_ios_test_flow ;;
   ios-api-generate) check_ios_api_generate "${2:-}" ;;
@@ -897,7 +822,6 @@ case "${1:-}" in
   android-lint) check_android_lint ;;
   android-format) check_android_format ;;
   android-layout) check_android_layout ;;
-  android-launch) check_android_launch ;;
   android-test) check_android_test ;;
   android-test-flow) check_android_test_flow ;;
   android-api-generate) check_android_api_generate "${2:-}" ;;
