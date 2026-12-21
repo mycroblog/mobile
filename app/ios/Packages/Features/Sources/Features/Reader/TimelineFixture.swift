@@ -19,6 +19,29 @@
 
         var store: Self { self }
 
+        func observeNotifications(in context: ReaderContext) -> AsyncThrowingStream<NotificationSnapshot, any Error> {
+            AsyncThrowingStream { continuation in
+                if self == .posts, let post = Self.items.first {
+                    let item = NotificationItem(
+                        id: "mention", kind: "mention", createdAt: post.post.createdAt, isRead: false,
+                        account: post.author, status: post)
+                    continuation.yield(
+                        NotificationSnapshot(items: [item], unreadCount: 7, hasOlder: true, wasLoaded: true))
+                } else {
+                    continuation.yield(.empty)
+                }
+                continuation.finish()
+            }
+        }
+
+        @concurrent func refreshNotifications(in context: ReaderContext) async throws {
+            if self == .offline { throw TimelineLoadError.unreachable }
+        }
+        @concurrent func loadOlderNotifications(in context: ReaderContext) async throws {}
+        @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws {
+            if self == .offline { throw TimelineLoadError.unreachable }
+        }
+
         func observe(
             _ timeline: PublicTimeline, in context: ReaderContext
         ) -> AsyncThrowingStream<TimelineSnapshot, any Error> {

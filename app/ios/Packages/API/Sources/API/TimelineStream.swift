@@ -9,6 +9,8 @@ public enum TimelineEvent: Sendable {
     case update(PostPage)
     case edit(PostPage)
     case delete(String)
+    case notification(ServerNotification)
+    case notificationsRead(NotificationMarker)
 }
 
 extension APIClient {
@@ -140,6 +142,9 @@ package struct TimelineStreamFrame {
     package func event() throws -> TimelineEvent? {
         struct Deletion: Decodable { let id: String }
         switch kind {
+        case "notification": return .notification(try ServerNotification(decodingJSON: data))
+        case "notifications_read":
+            return .notificationsRead(try JSONDecoder().decode(NotificationMarker.self, from: data))
         case "update": return .update(try PostPage(decodingStatusJSON: data))
         case "status_update": return .edit(try PostPage(decodingStatusJSON: data))
         case "delete": return .delete(try JSONDecoder().decode(Deletion.self, from: data).id)
@@ -183,7 +188,9 @@ package struct TimelineStreamParser {
             }
             guard !data.isEmpty else { return nil }
             data.removeLast()
-            let kind = ["update", "status_update", "delete"].contains(name) ? name : "unknown"
+            let kind =
+                ["update", "status_update", "delete", "notification", "notifications_read"].contains(name)
+                ? name : "unknown"
             return TimelineStreamFrame(kind: kind, data: data)
         }
         let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)

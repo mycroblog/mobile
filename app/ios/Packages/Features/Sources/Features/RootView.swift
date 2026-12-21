@@ -11,6 +11,7 @@ import SwiftUI
 /// second navigation bar under the system's own.
 public struct RootView: View {
     @SceneStorage("RootView.navigation") private var navigation = RootNavigation()
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     // The server screen belongs to the scene, above the tab container, so that rebuilding the destinations when the
     // width changes does not close it; whether it is open and the address typed in it are restored with the scene
@@ -23,7 +24,8 @@ public struct RootView: View {
     @State private var tabsChangedAt = Date.now
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer: MediaViewerRequest?
-    // The posts open from each timeline, for each account and the server read without one (ADR-0007 §3).
+    // The open notifications and posts for each account and the server read without one (ADR-0007 §3).
+    @SceneStorage("RootView.notificationNavigations") private var notificationNavigations = ContextNavigations()
     @SceneStorage("RootView.homeNavigations") private var homeNavigations = ContextNavigations()
     @SceneStorage("RootView.localTimelineNavigations") private var localTimelineNavigations = ContextNavigations()
     @SceneStorage("RootView.federatedTimelineNavigations") private var federatedTimelineNavigations =
@@ -58,6 +60,10 @@ public struct RootView: View {
         }
     }
 
+    private var notifications: NotificationsModel? {
+        shownContext.flatMap { session.notifications(in: $0) }
+    }
+
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
         guard let context = shownContext else { return nil }
         if destination == .home { return session.model(of: .home, in: context) }
@@ -90,9 +96,15 @@ public struct RootView: View {
         TabView(selection: tabSelection) {
             ForEach(tabDestinations, id: \.self) { destination in
                 Tab(value: RootSelection.destination(destination)) {
-                    if let model = timelineModel(of: destination) {
-                        TimelineSplitView(
-                            destination: destination, model: model, session: session,
+                    if destination == .notifications, let notifications {
+                        ReaderSplitView(
+                            source: .notifications(notifications), session: session,
+                            navigation: stack(in: notifications.context, saved: $notificationNavigations)
+                        )
+                        .id(notifications.context)
+                    } else if let model = timelineModel(of: destination) {
+                        ReaderSplitView(
+                            source: .timeline(destination, model), session: session,
                             navigation: postNavigation(of: model.timeline, in: model.context)
                         )
                         .id(model.context)
@@ -107,6 +119,7 @@ public struct RootView: View {
                 } label: {
                     TabLabel(title: destination.title, systemImage: destination.systemImage)
                 }
+                .badge(destination == .notifications ? (notifications?.snapshot.unreadCount ?? 0) : 0)
             }
             if isCompact {
                 Tab(value: RootSelection.overflowList) {
@@ -155,6 +168,13 @@ public struct RootView: View {
     public var body: some View {
         accountPrompts(tabs)
             .modifier(PostingPresentation(session: session, account: session.account(of: shownContext)))
+            // The user stream carries both home and notifications, even when neither tab is visible.
+            .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
+                guard scenePhase == .active, let notifications else { return }
+                async let observation: Void = notifications.observe()
+                await session.model(of: .home, in: notifications.context)?.followWhileVisible()
+                await observation
+            }
             .task { await session.refreshInstance() }
             .onChange(of: serverLookup?.address) { _, address in
                 serverAddress = address ?? ""
@@ -281,7 +301,11 @@ public struct RootView: View {
             case .local: $localTimelineNavigations
             case .federated: $federatedTimelineNavigations
             }
-        return Binding {
+        return stack(in: context, saved: saved)
+    }
+
+    private func stack(in context: ReaderContext, saved: Binding<ContextNavigations>) -> Binding<PostNavigation> {
+        Binding {
             saved.wrappedValue[context]
         } set: { navigation in
             saved.wrappedValue[context] = navigation
@@ -296,6 +320,7 @@ public struct RootView: View {
     /// Drops the stacks of the accounts signed out and of a server no longer read, also when restoring the scene.
     private func dropRemovedContexts() {
         let contexts = remainingContexts
+        notificationNavigations.keep(only: contexts)
         homeNavigations.keep(only: contexts)
         localTimelineNavigations.keep(only: contexts)
         federatedTimelineNavigations.keep(only: contexts)

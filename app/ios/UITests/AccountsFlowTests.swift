@@ -214,6 +214,29 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(row.label.contains(reply))
     }
 
+    func testNotificationsOpenALiveMentionAndMarkItRead() async throws {
+        let reader = try await account("layla")
+        let other = try await account("ren")
+        let app = launch(signedInAs: [reader])
+        openDestination("Notifications", in: app)
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15))
+        let marker = "A live mention \(UUID().uuidString.prefix(8))"
+        let id = try await LocalMySignIn.changePost(token: other.tokens.accessToken, text: "@layla " + marker)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 45))
+        XCTAssertTrue(row.label.contains("@ren mentioned you"))
+        XCTAssertEqual(row.value as? String, "Unread")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 15))
+        let post = app.otherElements["thread-post-\(id)"]
+        XCTAssertTrue(post.waitForExistence(timeout: 20))
+        XCTAssertTrue(post.label.contains(marker))
+        app.navigationBars.buttons["BackButton"].tap()
+        let read = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND value == %@", marker, "Read"))
+        XCTAssertTrue(read.firstMatch.waitForExistence(timeout: 20))
+        _ = try await LocalMySignIn.changePost(token: other.tokens.accessToken, id: id)
+    }
+
     func testHomeUpdatesWithoutPullingToRefresh() async throws {
         let reader = try await account("yuki")
         let token = reader.tokens.accessToken

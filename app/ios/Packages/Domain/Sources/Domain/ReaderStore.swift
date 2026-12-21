@@ -62,6 +62,7 @@ public struct ThreadSnapshot: Sendable, Hashable {
 
 /// The records that a screen reads. Only the sync can change them (ADR-0008 §1).
 public protocol ReaderStore: Sendable {
+    func observeNotifications(in context: ReaderContext) -> AsyncThrowingStream<NotificationSnapshot, any Error>
     func observe(_ timeline: PublicTimeline, in context: ReaderContext) -> AsyncThrowingStream<
         TimelineSnapshot, any Error
     >
@@ -75,6 +76,10 @@ public protocol ReaderStore: Sendable {
 public protocol ReaderSync: Sendable {
     associatedtype Store: ReaderStore
     var store: Store { get }
+
+    @concurrent func refreshNotifications(in context: ReaderContext) async throws
+    @concurrent func loadOlderNotifications(in context: ReaderContext) async throws
+    @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws
 
     /// Keeps a signed-in timeline current while a window shows it.
     @concurrent func follow(_ timeline: PublicTimeline, in context: ReaderContext) async throws

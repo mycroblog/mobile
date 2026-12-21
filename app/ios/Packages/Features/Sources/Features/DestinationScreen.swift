@@ -67,7 +67,30 @@ struct DestinationScreen: View {
             }
         case .settings:
             SettingsScreen(session: session, shown: context, signingIn: signingIn, actions: actions)
-        case .notifications, .directMessages, .profile, .bookmarks:
+        case .notifications:
+            if let account = session.account(of: context) {
+                // The root shows the list whenever this account can use its store.
+                ContentUnavailableView {
+                    Label("Notifications Not Available", systemImage: "bell.slash")
+                } description: {
+                    if account.needsSignIn {
+                        Text("\(account.address) was signed out by its server, and its notifications stopped.")
+                    } else {
+                        Text("Could not open notifications for \(account.address).")
+                    }
+                } actions: {
+                    if signingIn != nil {
+                        ProgressView("Signing In…")
+                    } else if account.needsSignIn {
+                        Button("Sign In Again") { actions.signIn(account.origin) }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+                .navigationTitle(destination.title)
+            } else {
+                DestinationPlaceholder(destination: destination, access: access, signingIn: signingIn, actions: actions)
+            }
+        case .directMessages, .profile, .bookmarks:
             DestinationPlaceholder(destination: destination, access: access, signingIn: signingIn, actions: actions)
         case .search:
             DestinationPlaceholder(destination: destination)

@@ -258,7 +258,7 @@ private struct BoostedByLine: View {
 }
 
 /// The avatar of an account, or a symbol when it has none or while it loads.
-private struct Avatar: View {
+struct Avatar: View {
     let url: URL?
 
     var body: some View {
