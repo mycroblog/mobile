@@ -19,6 +19,153 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /accounts/verify_credentials`.
     /// - Remark: Generated from `#/paths//accounts/verify_credentials/get(verifyAccountCredentials)`.
     func verifyAccountCredentials(_ input: Operations.VerifyAccountCredentials.Input) async throws -> Operations.VerifyAccountCredentials.Output
+    /// Change the authenticated user's profile
+    ///
+    /// Records a new revision of the profile. Properties left out of the request keep their
+    /// current values. The note and the field values are plain text that the server renders
+    /// to HTML like the text of a post (mentions, hashtags, and URLs become links). A 422
+    /// problem names the property that is invalid in `detail`. When the server's automated review
+    /// refuses the change, the answer is a 422 `/api/v1/problems/profile-rejected` with fixed text
+    /// and no decision to appeal, and the profile stays as it was.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /accounts/update_credentials`.
+    /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)`.
+    func updateAccountCredentials(_ input: Operations.UpdateAccountCredentials.Input) async throws -> Operations.UpdateAccountCredentials.Output
+    /// Get the viewer's relationships with accounts
+    ///
+    /// Returns one relationship per requested account, in the order of the request. Accounts
+    /// that do not exist, are not active, or block the viewer are left out. `blocking` needs
+    /// `read:blocks` and `muting` and `muting_notifications` need `read:mutes` as well: without
+    /// them the fields are absent.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/relationships`.
+    /// - Remark: Generated from `#/paths//accounts/relationships/get(getRelationships)`.
+    func getRelationships(_ input: Operations.GetRelationships.Input) async throws -> Operations.GetRelationships.Output
+    /// Search accounts by name
+    ///
+    /// The accounts whose username, `username@domain`, or a word of the display name starts
+    /// with `q`, and the accounts of this server whose username or display name contains `q`,
+    /// for the autocomplete of mentions and the account search. The search covers the local accounts and the remote accounts that the
+    /// instance knows with a handle WebFinger confirmed; it fetches nothing from other servers
+    /// (look an unknown `username@domain` up with `GET /api/v1/accounts/lookup` and
+    /// `resolve=true`).
+    ///
+    /// `q` is compared under NFKC and lowercase. A display name is matched whole and word by
+    /// word, split at white space and without its `:shortcode:`s, so a display name in a script
+    /// without spaces (Chinese, Japanese) matches from its start.
+    ///
+    /// An account of this server that is not `discoverable` is found only by its whole username,
+    /// unless the viewer follows it; a remote account's `discoverable` does not matter.
+    /// Accounts that the viewer blocks, mutes, or is blocked by, accounts that are deactivated,
+    /// deleted, or suspended, and accounts of a suspended domain are left out. An account's
+    /// `indexable` does not matter. The results come in this order: an exact match of the
+    /// username or `username@domain`, then the matches from the start of a name, then the
+    /// accounts that the viewer follows, then the local accounts, then those with more
+    /// followers. There is no paging.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/search`.
+    /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)`.
+    func searchAccounts(_ input: Operations.SearchAccounts.Input) async throws -> Operations.SearchAccounts.Output
+    /// Get an account
+    ///
+    /// An account that blocks the viewer, is deactivated, or is deleted is a 404, the same as
+    /// an unknown one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/get(getAccount)`.
+    func getAccount(_ input: Operations.GetAccount.Input) async throws -> Operations.GetAccount.Output
+    /// Block an account
+    ///
+    /// Ends the follows between the viewer and the account in both directions and keeps
+    /// either from following the other until the block is lifted. Blocking an
+    /// account that the viewer already blocks changes nothing, and an account that blocks the
+    /// viewer can be blocked back. Blocking a remote account
+    /// also sends a Block to its server.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/block`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/block/post(blockAccount)`.
+    func blockAccount(_ input: Operations.BlockAccount.Input) async throws -> Operations.BlockAccount.Output
+    /// Unblock an account
+    ///
+    /// The follows that the block ended stay ended. Without a block it changes nothing. It also
+    /// works on an account that blocks the user.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/block`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/block/delete(unblockAccount)`.
+    func unblockAccount(_ input: Operations.UnblockAccount.Input) async throws -> Operations.UnblockAccount.Output
+    /// Follow an account
+    ///
+    /// Follows the account at once, or sends a follow request when the account is locked:
+    /// then `requested` is true until the account accepts it. Following an
+    /// account that the viewer already follows or has requested to follow changes only the
+    /// preferences in the body. Following an account that the viewer blocks is a 409
+    /// `/api/v1/problems/blocking`, following oneself is a 422, and following an account while
+    /// moderation keeps the viewer from interacting with it is a 403. A user whose account moved
+    /// gets a 403 `/api/v1/problems/account-moved`. A follow of an account on another server is a request
+    /// until that server accepts it. While the instance does not follow remote accounts
+    /// (`Instance.federation.mode` `off` or `outbound`), following an account on another
+    /// server that the viewer does not follow or request yet is a 403
+    /// `/api/v1/problems/federation-restricted`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/follow`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follow/post(followAccount)`.
+    func followAccount(_ input: Operations.FollowAccount.Input) async throws -> Operations.FollowAccount.Output
+    /// Unfollow an account
+    ///
+    /// Ends the follow or withdraws the follow request. Without one it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/follow`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follow/delete(unfollowAccount)`.
+    func unfollowAccount(_ input: Operations.UnfollowAccount.Input) async throws -> Operations.UnfollowAccount.Output
+    /// List the followers of an account
+    ///
+    /// The accounts that actively follow the account, newest follow first. Followers that
+    /// block the viewer, are deactivated, or are deleted are left out, so a page may hold
+    /// fewer than `limit` accounts before the last.
+    ///
+    /// When the account's `follows_visibility` keeps its followers from the viewer, the answer is
+    /// `/api/v1/problems/follows-hidden` (403); the owner always reads them.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/followers`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/followers/get(listAccountFollowers)`.
+    func listAccountFollowers(_ input: Operations.ListAccountFollowers.Input) async throws -> Operations.ListAccountFollowers.Output
+    /// List the accounts that an account follows
+    ///
+    /// The accounts that the account actively follows, newest follow first, leaving out the
+    /// same accounts as `listAccountFollowers`.
+    ///
+    /// When the account's `follows_visibility` keeps its follows from the viewer, the answer is
+    /// `/api/v1/problems/follows-hidden` (403); the owner always reads them.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/following`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/following/get(listAccountFollowing)`.
+    func listAccountFollowing(_ input: Operations.ListAccountFollowing.Input) async throws -> Operations.ListAccountFollowing.Output
+    /// Mute an account
+    ///
+    /// Hides the account's posts, and unless `notifications` is false its notifications,
+    /// from the viewer. Muting an account that the viewer already mutes replaces the
+    /// settings and the expiry.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/mute`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/mute/post(muteAccount)`.
+    func muteAccount(_ input: Operations.MuteAccount.Input) async throws -> Operations.MuteAccount.Output
+    /// Unmute an account
+    ///
+    /// Without a mute it changes nothing. It also works on an account that blocks the user.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/mute`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)`.
+    func unmuteAccount(_ input: Operations.UnmuteAccount.Input) async throws -> Operations.UnmuteAccount.Output
     /// Get a media file that the user uploaded
     ///
     /// Returns a media file of the authenticated user with its processing state. A file of
@@ -100,6 +247,16 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /push/subscription`.
     /// - Remark: Generated from `#/paths//push/subscription/delete(deletePushSubscription)`.
     func deletePushSubscription(_ input: Operations.DeletePushSubscription.Input) async throws -> Operations.DeletePushSubscription.Output
+    /// List the posts the authenticated user bookmarked, newest bookmark first
+    ///
+    /// - Remark: HTTP `GET /bookmarks`.
+    /// - Remark: Generated from `#/paths//bookmarks/get(listBookmarks)`.
+    func listBookmarks(_ input: Operations.ListBookmarks.Input) async throws -> Operations.ListBookmarks.Output
+    /// List the posts the authenticated user favourited, newest favourite first
+    ///
+    /// - Remark: HTTP `GET /favourites`.
+    /// - Remark: Generated from `#/paths//favourites/get(listFavourites)`.
+    func listFavourites(_ input: Operations.ListFavourites.Input) async throws -> Operations.ListFavourites.Output
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
@@ -117,6 +274,39 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /statuses`.
     /// - Remark: Generated from `#/paths//statuses/post(createStatus)`.
     func createStatus(_ input: Operations.CreateStatus.Input) async throws -> Operations.CreateStatus.Output
+    /// Search the text of posts
+    ///
+    /// The posts that contain every word of `q`, newest first, as `Status` objects like those of a
+    /// timeline. It looks in the text, the content warning, and the alternative texts of the current
+    /// version of a post. A word's matching, including in Japanese, depends on the search engine of
+    /// the server, and there is no order by relevance. `q` is plain text: nothing in it is an operator.
+    ///
+    /// Read `Instance.full_text_search` before offering this: it says whether the server has a search
+    /// engine (`available`) and which visibilities the search covers (`visibilities`). Without one,
+    /// the response is a 404 of the type `/api/v1/problems/search-unavailable`. When the engine fails,
+    /// it is a 503 of the type `/api/v1/problems/search-failed`, which only this operation answers;
+    /// try again later.
+    ///
+    /// Only signed-in users can search, and only `public` and `local` posts of accounts with
+    /// `indexable` turned on are found, within the visibilities the server covers. The results never
+    /// include `unlisted`, `private`, or `direct` posts, even the viewer's own. Posts of accounts or
+    /// domains that the viewer blocks, mutes, or is blocked by are left out.
+    ///
+    /// A page can hold fewer posts than `limit`, or none at all, while more follow, because posts are
+    /// left out after the search engine answered. Continue while the response has a `next_cursor`, and
+    /// stop only when it has none. A cursor works only on the search it came from: changing `q` needs
+    /// a new first page. A cursor the search engine did not issue is a 400.
+    ///
+    /// The query is part of the URL, so a reverse proxy or CDN in front of the server may log it. The
+    /// server itself writes it to no log or trace, and the response is `private, no-store`.
+    ///
+    /// Past 30 searches in 5 minutes by one account, in addition to the limit of the API as a whole,
+    /// the response is a 429 with `Retry-After`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/search`.
+    /// - Remark: Generated from `#/paths//statuses/search/get(searchStatuses)`.
+    func searchStatuses(_ input: Operations.SearchStatuses.Input) async throws -> Operations.SearchStatuses.Output
     /// Get a status
     ///
     /// A status that the viewer may not see is a 404, the same as a missing one. An article comes
@@ -127,6 +317,67 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /statuses/{id}`.
     /// - Remark: Generated from `#/paths//statuses/{id}/get(getStatus)`.
     func getStatus(_ input: Operations.GetStatus.Input) async throws -> Operations.GetStatus.Output
+    /// Edit the authenticated user's status
+    ///
+    /// Replaces the text, content warning, sensitivity, language, and media of a status; the
+    /// previous content stays in the edit history. The visibility and reply target never
+    /// change. Attached media must be the user's own uploads that finished processing (422
+    /// otherwise). A status with a poll cannot be edited (422): its votes belong to its poll. An
+    /// article is edited with `editArticle` (422 here).
+    /// When the server's automated review refuses the edit, the answer is a 422
+    /// `/api/v1/problems/status-rejected` with fixed text and no decision to appeal, and the
+    /// status stays as it was. Another account's status is a 403 when the user may see it and a 404 otherwise. A `direct`
+    /// status is a 404 to a token without `read:direct`, the user's own included.
+    /// A post of the board of an event is edited here while its author may post on the board: a 403
+    /// `/api/v1/problems/event-board-not-reader` or `/api/v1/problems/event-board-not-writer`
+    /// otherwise, and a 409 `/api/v1/problems/event-board-closed` once the board is read-only.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/put(editStatus)`.
+    func editStatus(_ input: Operations.EditStatus.Input) async throws -> Operations.EditStatus.Output
+    /// Delete the authenticated user's status
+    ///
+    /// Another account's status is a 403 when the user may see it and a 404 otherwise. A `direct`
+    /// status is a 404 to a token without `read:direct`, the user's own included, and nothing
+    /// is deleted. The author deletes a post of the board of an event here, the board read-only or
+    /// not.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/delete(deleteStatus)`.
+    func deleteStatus(_ input: Operations.DeleteStatus.Input) async throws -> Operations.DeleteStatus.Output
+    /// Bookmark a status
+    ///
+    /// Bookmarking a status that is already bookmarked changes nothing.
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/bookmark`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/post(bookmarkStatus)`.
+    func bookmarkStatus(_ input: Operations.BookmarkStatus.Input) async throws -> Operations.BookmarkStatus.Output
+    /// Remove the bookmark of a status
+    ///
+    /// Without a bookmark it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/bookmark`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/delete(unbookmarkStatus)`.
+    func unbookmarkStatus(_ input: Operations.UnbookmarkStatus.Input) async throws -> Operations.UnbookmarkStatus.Output
+    /// Boost a status
+    ///
+    /// Boosting a status that is already boosted changes nothing. A status whose visibility
+    /// does not allow boosting is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/boost`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/boost/post(boostStatus)`.
+    func boostStatus(_ input: Operations.BoostStatus.Input) async throws -> Operations.BoostStatus.Output
+    /// Retract the boost of a status
+    ///
+    /// Without a boost it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/boost`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/boost/delete(unboostStatus)`.
+    func unboostStatus(_ input: Operations.UnboostStatus.Input) async throws -> Operations.UnboostStatus.Output
     /// Get the thread around a status
     ///
     /// The ancestors and descendants of a status that the viewer may see. A status that the
@@ -139,6 +390,87 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /statuses/{id}/context`.
     /// - Remark: Generated from `#/paths//statuses/{id}/context/get(getStatusContext)`.
     func getStatusContext(_ input: Operations.GetStatusContext.Input) async throws -> Operations.GetStatusContext.Output
+    /// Favourite a status
+    ///
+    /// Favouriting a status that is already favourited changes nothing. A user has one
+    /// favourite or one emoji reaction on a status, so favouriting takes back the reaction.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/favourite`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/favourite/post(favouriteStatus)`.
+    func favouriteStatus(_ input: Operations.FavouriteStatus.Input) async throws -> Operations.FavouriteStatus.Output
+    /// Remove the favourite of a status
+    ///
+    /// Without a favourite it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/favourite`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/favourite/delete(unfavouriteStatus)`.
+    func unfavouriteStatus(_ input: Operations.UnfavouriteStatus.Input) async throws -> Operations.UnfavouriteStatus.Output
+    /// Vote in the poll of a status
+    ///
+    /// Votes for one or more choices of the poll of a status. `poll_id` names the poll
+    /// the user saw: a poll that an edit of the status replaced is a 409. A status without a
+    /// poll, a poll that has ended, a second vote, or choices the poll does not take (none, an
+    /// unknown one, the same one twice, or several in a single-choice poll) is a 422. A vote in
+    /// a poll of another server is sent to that server, whose counts in `poll` include it once
+    /// the server reports them again.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/poll/votes`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/poll/votes/post(voteInPoll)`.
+    func voteInPoll(_ input: Operations.VoteInPoll.Input) async throws -> Operations.VoteInPoll.Output
+    /// Get the source of the authenticated user's status, for editing it
+    ///
+    /// Another account's status is a 404, the same as a missing one, and so is a `direct` status
+    /// without `read:direct`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/source`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/source/get(getStatusSource)`.
+    func getStatusSource(_ input: Operations.GetStatusSource.Input) async throws -> Operations.GetStatusSource.Output
+    /// List the posts and boosts of an account
+    ///
+    /// The account's posts and boosts that the viewer may see, newest first: its public and unlisted posts
+    /// for everyone, its local posts for logged-in viewers, its followers-only posts for its
+    /// followers, and its direct posts addressed to the viewer. With `pinned`, the page lists
+    /// the account's pinned posts instead, newest pin first, in a single page. With `articles`, the page
+    /// lists only the account's articles, newest first, and `exclude_replies` and `exclude_boosts`
+    /// change nothing; a page may hold fewer items than `limit` and still have a `next_cursor`. With
+    /// `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
+    /// with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
+    /// `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
+    /// `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+    ///
+    /// The page lists only the posts this server has received. For a remote account, the first
+    /// page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
+    /// recent public posts from its server in the background; `remote_fetch_started` tells
+    /// that it did. It does at most once a day per account, for at most 30 accounts per viewer
+    /// in 5 minutes, and never for an account that the viewer blocks or that blocks the viewer.
+    ///
+    /// An account that is not found by `getAccount` is a 404 here too: an unknown, suspended,
+    /// deactivated, or deleted account, the instance actor, and an account that blocks the viewer.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/statuses`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/statuses/get(listAccountStatuses)`.
+    func listAccountStatuses(_ input: Operations.ListAccountStatuses.Input) async throws -> Operations.ListAccountStatuses.Output
+    /// Search hashtags by prefix
+    ///
+    /// The hashtags whose name starts with `q`, for the autocomplete of hashtags in the compose
+    /// form and the hashtag search. `q` and the names are compared
+    /// under NFKC and lowercase.
+    ///
+    /// Only the hashtags that a post of visibility `public`, `local`, or `unlisted` carries now
+    /// are found: a hashtag of private and direct posts only, or one whose posts are all deleted
+    /// or edited away, is left out. The results come in this order: the hashtag equal to `q`,
+    /// then those carried by more posts, then the more recently used. There is no paging.
+    ///
+    ///
+    /// - Remark: HTTP `GET /tags/search`.
+    /// - Remark: Generated from `#/paths//tags/search/get(searchTags)`.
+    func searchTags(_ input: Operations.SearchTags.Input) async throws -> Operations.SearchTags.Output
     /// Get the home timeline
     ///
     /// The viewer's own posts and boosts and those of the accounts the viewer follows, and the
@@ -188,6 +520,68 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /timelines/tag/{hashtag}`.
     /// - Remark: Generated from `#/paths//timelines/tag/{hashtag}/get(getHashtagTimeline)`.
     func getHashtagTimeline(_ input: Operations.GetHashtagTimeline.Input) async throws -> Operations.GetHashtagTimeline.Output
+    /// List the direct messages by conversation
+    ///
+    /// Every conversation with a `direct` post that the user sent or received, whether or not the
+    /// user follows its author, the one with the newest such post first. Each shows its newest
+    /// direct post that the user may see, as the home timeline would show it: the posts of
+    /// accounts that the user blocks, is blocked by, or mutes, and of suspended accounts and
+    /// domains, are skipped for the one before, and a conversation with none left is left out.
+    /// The user's timeline languages do not apply. A conversation that the user hid
+    /// (`hideConversation`) is left out until a newer direct post arrives in it.
+    ///
+    /// A page may hold fewer conversations than `limit` while `next_cursor` is still given, when
+    /// some have no post left that the user may see.
+    ///
+    ///
+    /// - Remark: HTTP `GET /conversations`.
+    /// - Remark: Generated from `#/paths//conversations/get(listConversations)`.
+    func listConversations(_ input: Operations.ListConversations.Input) async throws -> Operations.ListConversations.Output
+    /// Get a conversation of the direct messages
+    ///
+    /// The conversation as `listConversations` shows it, even when the user hid it. A conversation
+    /// in which the user sent or received no direct post, or none that the user may see, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /conversations/{id}`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/get(getConversation)`.
+    func getConversation(_ input: Operations.GetConversation.Input) async throws -> Operations.GetConversation.Output
+    /// Mark a conversation read
+    ///
+    /// Marks the conversation read up to its newest direct post, on every device of the user:
+    /// `unread` is false until a newer direct post by another account arrives. The user's open
+    /// streams receive the conversation again (`conversation`). Marking it again changes nothing.
+    /// A conversation in which the user sent or received no direct post is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /conversations/{id}/read`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/read/post(markConversationRead)`.
+    func markConversationRead(_ input: Operations.MarkConversationRead.Input) async throws -> Operations.MarkConversationRead.Output
+    /// Hide a conversation
+    ///
+    /// Takes the conversation out of `listConversations` until a newer direct post arrives in it,
+    /// on every device of the user. Its posts stay, and so do they for the other accounts. Hiding
+    /// it again changes nothing. A conversation in which the user sent or received no direct post
+    /// is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /conversations/{id}/hide`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)`.
+    func hideConversation(_ input: Operations.HideConversation.Input) async throws -> Operations.HideConversation.Output
+    /// Report an account
+    ///
+    /// Reports an account, and optionally some of its posts, to the moderators. The
+    /// report waits, open, in the moderators' queue; nothing tells the account of it, and
+    /// nothing that the account can read names the reporter. 422 when the account does not
+    /// exist or is the user's own (`account_id`), when a post is not the account's or the
+    /// user may not see it (`status_ids`), when `rule_ids` cite a rule that is not in effect
+    /// or the category is not `violation`, or when the comment is too long. Reports are
+    /// limited to 30 per hour per account (429 beyond).
+    ///
+    ///
+    /// - Remark: HTTP `POST /reports`.
+    /// - Remark: Generated from `#/paths//reports/post(createReport)`.
+    func createReport(_ input: Operations.CreateReport.Input) async throws -> Operations.CreateReport.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -205,6 +599,257 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//accounts/verify_credentials/get(verifyAccountCredentials)`.
     package func verifyAccountCredentials(headers: Operations.VerifyAccountCredentials.Input.Headers = .init()) async throws -> Operations.VerifyAccountCredentials.Output {
         try await verifyAccountCredentials(Operations.VerifyAccountCredentials.Input(headers: headers))
+    }
+    /// Change the authenticated user's profile
+    ///
+    /// Records a new revision of the profile. Properties left out of the request keep their
+    /// current values. The note and the field values are plain text that the server renders
+    /// to HTML like the text of a post (mentions, hashtags, and URLs become links). A 422
+    /// problem names the property that is invalid in `detail`. When the server's automated review
+    /// refuses the change, the answer is a 422 `/api/v1/problems/profile-rejected` with fixed text
+    /// and no decision to appeal, and the profile stays as it was.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /accounts/update_credentials`.
+    /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)`.
+    package func updateAccountCredentials(
+        headers: Operations.UpdateAccountCredentials.Input.Headers = .init(),
+        body: Operations.UpdateAccountCredentials.Input.Body
+    ) async throws -> Operations.UpdateAccountCredentials.Output {
+        try await updateAccountCredentials(Operations.UpdateAccountCredentials.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the viewer's relationships with accounts
+    ///
+    /// Returns one relationship per requested account, in the order of the request. Accounts
+    /// that do not exist, are not active, or block the viewer are left out. `blocking` needs
+    /// `read:blocks` and `muting` and `muting_notifications` need `read:mutes` as well: without
+    /// them the fields are absent.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/relationships`.
+    /// - Remark: Generated from `#/paths//accounts/relationships/get(getRelationships)`.
+    package func getRelationships(
+        query: Operations.GetRelationships.Input.Query,
+        headers: Operations.GetRelationships.Input.Headers = .init()
+    ) async throws -> Operations.GetRelationships.Output {
+        try await getRelationships(Operations.GetRelationships.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Search accounts by name
+    ///
+    /// The accounts whose username, `username@domain`, or a word of the display name starts
+    /// with `q`, and the accounts of this server whose username or display name contains `q`,
+    /// for the autocomplete of mentions and the account search. The search covers the local accounts and the remote accounts that the
+    /// instance knows with a handle WebFinger confirmed; it fetches nothing from other servers
+    /// (look an unknown `username@domain` up with `GET /api/v1/accounts/lookup` and
+    /// `resolve=true`).
+    ///
+    /// `q` is compared under NFKC and lowercase. A display name is matched whole and word by
+    /// word, split at white space and without its `:shortcode:`s, so a display name in a script
+    /// without spaces (Chinese, Japanese) matches from its start.
+    ///
+    /// An account of this server that is not `discoverable` is found only by its whole username,
+    /// unless the viewer follows it; a remote account's `discoverable` does not matter.
+    /// Accounts that the viewer blocks, mutes, or is blocked by, accounts that are deactivated,
+    /// deleted, or suspended, and accounts of a suspended domain are left out. An account's
+    /// `indexable` does not matter. The results come in this order: an exact match of the
+    /// username or `username@domain`, then the matches from the start of a name, then the
+    /// accounts that the viewer follows, then the local accounts, then those with more
+    /// followers. There is no paging.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/search`.
+    /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)`.
+    package func searchAccounts(
+        query: Operations.SearchAccounts.Input.Query,
+        headers: Operations.SearchAccounts.Input.Headers = .init()
+    ) async throws -> Operations.SearchAccounts.Output {
+        try await searchAccounts(Operations.SearchAccounts.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get an account
+    ///
+    /// An account that blocks the viewer, is deactivated, or is deleted is a 404, the same as
+    /// an unknown one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/get(getAccount)`.
+    package func getAccount(
+        path: Operations.GetAccount.Input.Path,
+        headers: Operations.GetAccount.Input.Headers = .init()
+    ) async throws -> Operations.GetAccount.Output {
+        try await getAccount(Operations.GetAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Block an account
+    ///
+    /// Ends the follows between the viewer and the account in both directions and keeps
+    /// either from following the other until the block is lifted. Blocking an
+    /// account that the viewer already blocks changes nothing, and an account that blocks the
+    /// viewer can be blocked back. Blocking a remote account
+    /// also sends a Block to its server.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/block`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/block/post(blockAccount)`.
+    package func blockAccount(
+        path: Operations.BlockAccount.Input.Path,
+        headers: Operations.BlockAccount.Input.Headers = .init()
+    ) async throws -> Operations.BlockAccount.Output {
+        try await blockAccount(Operations.BlockAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Unblock an account
+    ///
+    /// The follows that the block ended stay ended. Without a block it changes nothing. It also
+    /// works on an account that blocks the user.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/block`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/block/delete(unblockAccount)`.
+    package func unblockAccount(
+        path: Operations.UnblockAccount.Input.Path,
+        headers: Operations.UnblockAccount.Input.Headers = .init()
+    ) async throws -> Operations.UnblockAccount.Output {
+        try await unblockAccount(Operations.UnblockAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Follow an account
+    ///
+    /// Follows the account at once, or sends a follow request when the account is locked:
+    /// then `requested` is true until the account accepts it. Following an
+    /// account that the viewer already follows or has requested to follow changes only the
+    /// preferences in the body. Following an account that the viewer blocks is a 409
+    /// `/api/v1/problems/blocking`, following oneself is a 422, and following an account while
+    /// moderation keeps the viewer from interacting with it is a 403. A user whose account moved
+    /// gets a 403 `/api/v1/problems/account-moved`. A follow of an account on another server is a request
+    /// until that server accepts it. While the instance does not follow remote accounts
+    /// (`Instance.federation.mode` `off` or `outbound`), following an account on another
+    /// server that the viewer does not follow or request yet is a 403
+    /// `/api/v1/problems/federation-restricted`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/follow`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follow/post(followAccount)`.
+    package func followAccount(
+        path: Operations.FollowAccount.Input.Path,
+        headers: Operations.FollowAccount.Input.Headers = .init(),
+        body: Operations.FollowAccount.Input.Body? = nil
+    ) async throws -> Operations.FollowAccount.Output {
+        try await followAccount(Operations.FollowAccount.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Unfollow an account
+    ///
+    /// Ends the follow or withdraws the follow request. Without one it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/follow`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follow/delete(unfollowAccount)`.
+    package func unfollowAccount(
+        path: Operations.UnfollowAccount.Input.Path,
+        headers: Operations.UnfollowAccount.Input.Headers = .init()
+    ) async throws -> Operations.UnfollowAccount.Output {
+        try await unfollowAccount(Operations.UnfollowAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the followers of an account
+    ///
+    /// The accounts that actively follow the account, newest follow first. Followers that
+    /// block the viewer, are deactivated, or are deleted are left out, so a page may hold
+    /// fewer than `limit` accounts before the last.
+    ///
+    /// When the account's `follows_visibility` keeps its followers from the viewer, the answer is
+    /// `/api/v1/problems/follows-hidden` (403); the owner always reads them.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/followers`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/followers/get(listAccountFollowers)`.
+    package func listAccountFollowers(
+        path: Operations.ListAccountFollowers.Input.Path,
+        query: Operations.ListAccountFollowers.Input.Query = .init(),
+        headers: Operations.ListAccountFollowers.Input.Headers = .init()
+    ) async throws -> Operations.ListAccountFollowers.Output {
+        try await listAccountFollowers(Operations.ListAccountFollowers.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the accounts that an account follows
+    ///
+    /// The accounts that the account actively follows, newest follow first, leaving out the
+    /// same accounts as `listAccountFollowers`.
+    ///
+    /// When the account's `follows_visibility` keeps its follows from the viewer, the answer is
+    /// `/api/v1/problems/follows-hidden` (403); the owner always reads them.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/following`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/following/get(listAccountFollowing)`.
+    package func listAccountFollowing(
+        path: Operations.ListAccountFollowing.Input.Path,
+        query: Operations.ListAccountFollowing.Input.Query = .init(),
+        headers: Operations.ListAccountFollowing.Input.Headers = .init()
+    ) async throws -> Operations.ListAccountFollowing.Output {
+        try await listAccountFollowing(Operations.ListAccountFollowing.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Mute an account
+    ///
+    /// Hides the account's posts, and unless `notifications` is false its notifications,
+    /// from the viewer. Muting an account that the viewer already mutes replaces the
+    /// settings and the expiry.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/mute`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/mute/post(muteAccount)`.
+    package func muteAccount(
+        path: Operations.MuteAccount.Input.Path,
+        headers: Operations.MuteAccount.Input.Headers = .init(),
+        body: Operations.MuteAccount.Input.Body? = nil
+    ) async throws -> Operations.MuteAccount.Output {
+        try await muteAccount(Operations.MuteAccount.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Unmute an account
+    ///
+    /// Without a mute it changes nothing. It also works on an account that blocks the user.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/mute`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)`.
+    package func unmuteAccount(
+        path: Operations.UnmuteAccount.Input.Path,
+        headers: Operations.UnmuteAccount.Input.Headers = .init()
+    ) async throws -> Operations.UnmuteAccount.Output {
+        try await unmuteAccount(Operations.UnmuteAccount.Input(
+            path: path,
+            headers: headers
+        ))
     }
     /// Get a media file that the user uploaded
     ///
@@ -333,6 +978,32 @@ extension APIProtocol {
     package func deletePushSubscription(headers: Operations.DeletePushSubscription.Input.Headers = .init()) async throws -> Operations.DeletePushSubscription.Output {
         try await deletePushSubscription(Operations.DeletePushSubscription.Input(headers: headers))
     }
+    /// List the posts the authenticated user bookmarked, newest bookmark first
+    ///
+    /// - Remark: HTTP `GET /bookmarks`.
+    /// - Remark: Generated from `#/paths//bookmarks/get(listBookmarks)`.
+    package func listBookmarks(
+        query: Operations.ListBookmarks.Input.Query = .init(),
+        headers: Operations.ListBookmarks.Input.Headers = .init()
+    ) async throws -> Operations.ListBookmarks.Output {
+        try await listBookmarks(Operations.ListBookmarks.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the posts the authenticated user favourited, newest favourite first
+    ///
+    /// - Remark: HTTP `GET /favourites`.
+    /// - Remark: Generated from `#/paths//favourites/get(listFavourites)`.
+    package func listFavourites(
+        query: Operations.ListFavourites.Input.Query = .init(),
+        headers: Operations.ListFavourites.Input.Headers = .init()
+    ) async throws -> Operations.ListFavourites.Output {
+        try await listFavourites(Operations.ListFavourites.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
@@ -358,6 +1029,47 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Search the text of posts
+    ///
+    /// The posts that contain every word of `q`, newest first, as `Status` objects like those of a
+    /// timeline. It looks in the text, the content warning, and the alternative texts of the current
+    /// version of a post. A word's matching, including in Japanese, depends on the search engine of
+    /// the server, and there is no order by relevance. `q` is plain text: nothing in it is an operator.
+    ///
+    /// Read `Instance.full_text_search` before offering this: it says whether the server has a search
+    /// engine (`available`) and which visibilities the search covers (`visibilities`). Without one,
+    /// the response is a 404 of the type `/api/v1/problems/search-unavailable`. When the engine fails,
+    /// it is a 503 of the type `/api/v1/problems/search-failed`, which only this operation answers;
+    /// try again later.
+    ///
+    /// Only signed-in users can search, and only `public` and `local` posts of accounts with
+    /// `indexable` turned on are found, within the visibilities the server covers. The results never
+    /// include `unlisted`, `private`, or `direct` posts, even the viewer's own. Posts of accounts or
+    /// domains that the viewer blocks, mutes, or is blocked by are left out.
+    ///
+    /// A page can hold fewer posts than `limit`, or none at all, while more follow, because posts are
+    /// left out after the search engine answered. Continue while the response has a `next_cursor`, and
+    /// stop only when it has none. A cursor works only on the search it came from: changing `q` needs
+    /// a new first page. A cursor the search engine did not issue is a 400.
+    ///
+    /// The query is part of the URL, so a reverse proxy or CDN in front of the server may log it. The
+    /// server itself writes it to no log or trace, and the response is `private, no-store`.
+    ///
+    /// Past 30 searches in 5 minutes by one account, in addition to the limit of the API as a whole,
+    /// the response is a 429 with `Retry-After`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/search`.
+    /// - Remark: Generated from `#/paths//statuses/search/get(searchStatuses)`.
+    package func searchStatuses(
+        query: Operations.SearchStatuses.Input.Query,
+        headers: Operations.SearchStatuses.Input.Headers = .init()
+    ) async throws -> Operations.SearchStatuses.Output {
+        try await searchStatuses(Operations.SearchStatuses.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// Get a status
     ///
     /// A status that the viewer may not see is a 404, the same as a missing one. An article comes
@@ -372,6 +1084,117 @@ extension APIProtocol {
         headers: Operations.GetStatus.Input.Headers = .init()
     ) async throws -> Operations.GetStatus.Output {
         try await getStatus(Operations.GetStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Edit the authenticated user's status
+    ///
+    /// Replaces the text, content warning, sensitivity, language, and media of a status; the
+    /// previous content stays in the edit history. The visibility and reply target never
+    /// change. Attached media must be the user's own uploads that finished processing (422
+    /// otherwise). A status with a poll cannot be edited (422): its votes belong to its poll. An
+    /// article is edited with `editArticle` (422 here).
+    /// When the server's automated review refuses the edit, the answer is a 422
+    /// `/api/v1/problems/status-rejected` with fixed text and no decision to appeal, and the
+    /// status stays as it was. Another account's status is a 403 when the user may see it and a 404 otherwise. A `direct`
+    /// status is a 404 to a token without `read:direct`, the user's own included.
+    /// A post of the board of an event is edited here while its author may post on the board: a 403
+    /// `/api/v1/problems/event-board-not-reader` or `/api/v1/problems/event-board-not-writer`
+    /// otherwise, and a 409 `/api/v1/problems/event-board-closed` once the board is read-only.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/put(editStatus)`.
+    package func editStatus(
+        path: Operations.EditStatus.Input.Path,
+        headers: Operations.EditStatus.Input.Headers = .init(),
+        body: Operations.EditStatus.Input.Body
+    ) async throws -> Operations.EditStatus.Output {
+        try await editStatus(Operations.EditStatus.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete the authenticated user's status
+    ///
+    /// Another account's status is a 403 when the user may see it and a 404 otherwise. A `direct`
+    /// status is a 404 to a token without `read:direct`, the user's own included, and nothing
+    /// is deleted. The author deletes a post of the board of an event here, the board read-only or
+    /// not.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/delete(deleteStatus)`.
+    package func deleteStatus(
+        path: Operations.DeleteStatus.Input.Path,
+        headers: Operations.DeleteStatus.Input.Headers = .init()
+    ) async throws -> Operations.DeleteStatus.Output {
+        try await deleteStatus(Operations.DeleteStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Bookmark a status
+    ///
+    /// Bookmarking a status that is already bookmarked changes nothing.
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/bookmark`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/post(bookmarkStatus)`.
+    package func bookmarkStatus(
+        path: Operations.BookmarkStatus.Input.Path,
+        headers: Operations.BookmarkStatus.Input.Headers = .init()
+    ) async throws -> Operations.BookmarkStatus.Output {
+        try await bookmarkStatus(Operations.BookmarkStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Remove the bookmark of a status
+    ///
+    /// Without a bookmark it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/bookmark`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/delete(unbookmarkStatus)`.
+    package func unbookmarkStatus(
+        path: Operations.UnbookmarkStatus.Input.Path,
+        headers: Operations.UnbookmarkStatus.Input.Headers = .init()
+    ) async throws -> Operations.UnbookmarkStatus.Output {
+        try await unbookmarkStatus(Operations.UnbookmarkStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Boost a status
+    ///
+    /// Boosting a status that is already boosted changes nothing. A status whose visibility
+    /// does not allow boosting is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/boost`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/boost/post(boostStatus)`.
+    package func boostStatus(
+        path: Operations.BoostStatus.Input.Path,
+        headers: Operations.BoostStatus.Input.Headers = .init()
+    ) async throws -> Operations.BoostStatus.Output {
+        try await boostStatus(Operations.BoostStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Retract the boost of a status
+    ///
+    /// Without a boost it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/boost`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/boost/delete(unboostStatus)`.
+    package func unboostStatus(
+        path: Operations.UnboostStatus.Input.Path,
+        headers: Operations.UnboostStatus.Input.Headers = .init()
+    ) async throws -> Operations.UnboostStatus.Output {
+        try await unboostStatus(Operations.UnboostStatus.Input(
             path: path,
             headers: headers
         ))
@@ -393,6 +1216,139 @@ extension APIProtocol {
     ) async throws -> Operations.GetStatusContext.Output {
         try await getStatusContext(Operations.GetStatusContext.Input(
             path: path,
+            headers: headers
+        ))
+    }
+    /// Favourite a status
+    ///
+    /// Favouriting a status that is already favourited changes nothing. A user has one
+    /// favourite or one emoji reaction on a status, so favouriting takes back the reaction.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/favourite`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/favourite/post(favouriteStatus)`.
+    package func favouriteStatus(
+        path: Operations.FavouriteStatus.Input.Path,
+        headers: Operations.FavouriteStatus.Input.Headers = .init()
+    ) async throws -> Operations.FavouriteStatus.Output {
+        try await favouriteStatus(Operations.FavouriteStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Remove the favourite of a status
+    ///
+    /// Without a favourite it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/favourite`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/favourite/delete(unfavouriteStatus)`.
+    package func unfavouriteStatus(
+        path: Operations.UnfavouriteStatus.Input.Path,
+        headers: Operations.UnfavouriteStatus.Input.Headers = .init()
+    ) async throws -> Operations.UnfavouriteStatus.Output {
+        try await unfavouriteStatus(Operations.UnfavouriteStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Vote in the poll of a status
+    ///
+    /// Votes for one or more choices of the poll of a status. `poll_id` names the poll
+    /// the user saw: a poll that an edit of the status replaced is a 409. A status without a
+    /// poll, a poll that has ended, a second vote, or choices the poll does not take (none, an
+    /// unknown one, the same one twice, or several in a single-choice poll) is a 422. A vote in
+    /// a poll of another server is sent to that server, whose counts in `poll` include it once
+    /// the server reports them again.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/poll/votes`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/poll/votes/post(voteInPoll)`.
+    package func voteInPoll(
+        path: Operations.VoteInPoll.Input.Path,
+        headers: Operations.VoteInPoll.Input.Headers = .init(),
+        body: Operations.VoteInPoll.Input.Body
+    ) async throws -> Operations.VoteInPoll.Output {
+        try await voteInPoll(Operations.VoteInPoll.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the source of the authenticated user's status, for editing it
+    ///
+    /// Another account's status is a 404, the same as a missing one, and so is a `direct` status
+    /// without `read:direct`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/source`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/source/get(getStatusSource)`.
+    package func getStatusSource(
+        path: Operations.GetStatusSource.Input.Path,
+        headers: Operations.GetStatusSource.Input.Headers = .init()
+    ) async throws -> Operations.GetStatusSource.Output {
+        try await getStatusSource(Operations.GetStatusSource.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the posts and boosts of an account
+    ///
+    /// The account's posts and boosts that the viewer may see, newest first: its public and unlisted posts
+    /// for everyone, its local posts for logged-in viewers, its followers-only posts for its
+    /// followers, and its direct posts addressed to the viewer. With `pinned`, the page lists
+    /// the account's pinned posts instead, newest pin first, in a single page. With `articles`, the page
+    /// lists only the account's articles, newest first, and `exclude_replies` and `exclude_boosts`
+    /// change nothing; a page may hold fewer items than `limit` and still have a `next_cursor`. With
+    /// `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
+    /// with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
+    /// `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
+    /// `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+    ///
+    /// The page lists only the posts this server has received. For a remote account, the first
+    /// page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
+    /// recent public posts from its server in the background; `remote_fetch_started` tells
+    /// that it did. It does at most once a day per account, for at most 30 accounts per viewer
+    /// in 5 minutes, and never for an account that the viewer blocks or that blocks the viewer.
+    ///
+    /// An account that is not found by `getAccount` is a 404 here too: an unknown, suspended,
+    /// deactivated, or deleted account, the instance actor, and an account that blocks the viewer.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/statuses`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/statuses/get(listAccountStatuses)`.
+    package func listAccountStatuses(
+        path: Operations.ListAccountStatuses.Input.Path,
+        query: Operations.ListAccountStatuses.Input.Query = .init(),
+        headers: Operations.ListAccountStatuses.Input.Headers = .init()
+    ) async throws -> Operations.ListAccountStatuses.Output {
+        try await listAccountStatuses(Operations.ListAccountStatuses.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Search hashtags by prefix
+    ///
+    /// The hashtags whose name starts with `q`, for the autocomplete of hashtags in the compose
+    /// form and the hashtag search. `q` and the names are compared
+    /// under NFKC and lowercase.
+    ///
+    /// Only the hashtags that a post of visibility `public`, `local`, or `unlisted` carries now
+    /// are found: a hashtag of private and direct posts only, or one whose posts are all deleted
+    /// or edited away, is left out. The results come in this order: the hashtag equal to `q`,
+    /// then those carried by more posts, then the more recently used. There is no paging.
+    ///
+    ///
+    /// - Remark: HTTP `GET /tags/search`.
+    /// - Remark: Generated from `#/paths//tags/search/get(searchTags)`.
+    package func searchTags(
+        query: Operations.SearchTags.Input.Query,
+        headers: Operations.SearchTags.Input.Headers = .init()
+    ) async throws -> Operations.SearchTags.Output {
+        try await searchTags(Operations.SearchTags.Input(
+            query: query,
             headers: headers
         ))
     }
@@ -477,6 +1433,108 @@ extension APIProtocol {
             path: path,
             query: query,
             headers: headers
+        ))
+    }
+    /// List the direct messages by conversation
+    ///
+    /// Every conversation with a `direct` post that the user sent or received, whether or not the
+    /// user follows its author, the one with the newest such post first. Each shows its newest
+    /// direct post that the user may see, as the home timeline would show it: the posts of
+    /// accounts that the user blocks, is blocked by, or mutes, and of suspended accounts and
+    /// domains, are skipped for the one before, and a conversation with none left is left out.
+    /// The user's timeline languages do not apply. A conversation that the user hid
+    /// (`hideConversation`) is left out until a newer direct post arrives in it.
+    ///
+    /// A page may hold fewer conversations than `limit` while `next_cursor` is still given, when
+    /// some have no post left that the user may see.
+    ///
+    ///
+    /// - Remark: HTTP `GET /conversations`.
+    /// - Remark: Generated from `#/paths//conversations/get(listConversations)`.
+    package func listConversations(
+        query: Operations.ListConversations.Input.Query = .init(),
+        headers: Operations.ListConversations.Input.Headers = .init()
+    ) async throws -> Operations.ListConversations.Output {
+        try await listConversations(Operations.ListConversations.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get a conversation of the direct messages
+    ///
+    /// The conversation as `listConversations` shows it, even when the user hid it. A conversation
+    /// in which the user sent or received no direct post, or none that the user may see, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /conversations/{id}`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/get(getConversation)`.
+    package func getConversation(
+        path: Operations.GetConversation.Input.Path,
+        headers: Operations.GetConversation.Input.Headers = .init()
+    ) async throws -> Operations.GetConversation.Output {
+        try await getConversation(Operations.GetConversation.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Mark a conversation read
+    ///
+    /// Marks the conversation read up to its newest direct post, on every device of the user:
+    /// `unread` is false until a newer direct post by another account arrives. The user's open
+    /// streams receive the conversation again (`conversation`). Marking it again changes nothing.
+    /// A conversation in which the user sent or received no direct post is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /conversations/{id}/read`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/read/post(markConversationRead)`.
+    package func markConversationRead(
+        path: Operations.MarkConversationRead.Input.Path,
+        headers: Operations.MarkConversationRead.Input.Headers = .init()
+    ) async throws -> Operations.MarkConversationRead.Output {
+        try await markConversationRead(Operations.MarkConversationRead.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Hide a conversation
+    ///
+    /// Takes the conversation out of `listConversations` until a newer direct post arrives in it,
+    /// on every device of the user. Its posts stay, and so do they for the other accounts. Hiding
+    /// it again changes nothing. A conversation in which the user sent or received no direct post
+    /// is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /conversations/{id}/hide`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)`.
+    package func hideConversation(
+        path: Operations.HideConversation.Input.Path,
+        headers: Operations.HideConversation.Input.Headers = .init()
+    ) async throws -> Operations.HideConversation.Output {
+        try await hideConversation(Operations.HideConversation.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Report an account
+    ///
+    /// Reports an account, and optionally some of its posts, to the moderators. The
+    /// report waits, open, in the moderators' queue; nothing tells the account of it, and
+    /// nothing that the account can read names the reporter. 422 when the account does not
+    /// exist or is the user's own (`account_id`), when a post is not the account's or the
+    /// user may not see it (`status_ids`), when `rule_ids` cite a rule that is not in effect
+    /// or the category is not `violation`, or when the comment is too long. Reports are
+    /// limited to 30 per hour per account (429 beyond).
+    ///
+    ///
+    /// - Remark: HTTP `POST /reports`.
+    /// - Remark: Generated from `#/paths//reports/post(createReport)`.
+    package func createReport(
+        headers: Operations.CreateReport.Input.Headers = .init(),
+        body: Operations.CreateReport.Input.Body
+    ) async throws -> Operations.CreateReport.Output {
+        try await createReport(Operations.CreateReport.Input(
+            headers: headers,
+            body: body
         ))
     }
 }

@@ -10,6 +10,16 @@ package import Foundation
 extension Components {
     /// Types generated from the `#/components/parameters` section of the OpenAPI document.
     package enum Parameters {
+        /// The account ID.
+        ///
+        /// - Remark: Generated from `#/components/parameters/AccountId`.
+        package typealias AccountId = Components.Schemas.Id
+        /// The ID of the conversation. The ID of a conversation that was merged into another, once a
+        /// reply showed both to be one thread, names the conversation it was merged into.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/parameters/ConversationId`.
+        package typealias ConversationId = Components.Schemas.Id
         /// The `next_cursor` of the previous page; omitted for the first page.
         ///
         /// - Remark: Generated from `#/components/parameters/Cursor`.
@@ -31,6 +41,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/Limit`.
         package typealias Limit = Swift.Int
+        /// The maximum number of results of a prefix search for the autocomplete.
+        ///
+        /// - Remark: Generated from `#/components/parameters/SearchLimit`.
+        package typealias SearchLimit = Swift.Int
         /// The ID of the status.
         ///
         /// - Remark: Generated from `#/components/parameters/StatusId`.

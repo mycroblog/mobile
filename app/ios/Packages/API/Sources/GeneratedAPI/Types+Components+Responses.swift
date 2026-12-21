@@ -10,6 +10,202 @@ package import Foundation
 extension Components {
     /// Types generated from the `#/components/responses` section of the OpenAPI document.
     package enum Responses {
+        package struct AccountPage: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/AccountPage/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/AccountPage/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.AccountPage.Headers
+            /// - Remark: Generated from `#/components/responses/AccountPage/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/AccountPage/content/application\/json`.
+                case json(Components.Schemas.AccountPage)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.AccountPage {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.AccountPage.Body
+            /// Creates a new `AccountPage`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.AccountPage.Headers = .init(),
+                body: Components.Responses.AccountPage.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct AccountProfile: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/AccountProfile/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/AccountProfile/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.AccountProfile.Headers
+            /// - Remark: Generated from `#/components/responses/AccountProfile/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/AccountProfile/content/application\/json`.
+                case json(Components.Schemas.Account)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.Account {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.AccountProfile.Body
+            /// Creates a new `AccountProfile`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.AccountProfile.Headers = .init(),
+                body: Components.Responses.AccountProfile.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct AccountStatusPage: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/AccountStatusPage/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/AccountStatusPage/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.AccountStatusPage.Headers
+            /// - Remark: Generated from `#/components/responses/AccountStatusPage/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/AccountStatusPage/content/application\/json`.
+                case json(Components.Schemas.AccountStatusPage)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.AccountStatusPage {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.AccountStatusPage.Body
+            /// Creates a new `AccountStatusPage`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.AccountStatusPage.Headers = .init(),
+                body: Components.Responses.AccountStatusPage.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct Conversation: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/Conversation/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/Conversation/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.Conversation.Headers
+            /// - Remark: Generated from `#/components/responses/Conversation/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/Conversation/content/application\/json`.
+                case json(Components.Schemas.Conversation)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.Conversation {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.Conversation.Body
+            /// Creates a new `Conversation`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.Conversation.Headers = .init(),
+                body: Components.Responses.Conversation.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
         package struct Problem: Sendable, Hashable {
             /// - Remark: Generated from `#/components/responses/Problem/headers`.
             package struct Headers: Sendable, Hashable {
@@ -86,6 +282,55 @@ extension Components {
                 self.body = body
             }
         }
+        package struct Relationship: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/Relationship/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/Relationship/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.Relationship.Headers
+            /// - Remark: Generated from `#/components/responses/Relationship/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/Relationship/content/application\/json`.
+                case json(Components.Schemas.Relationship)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.Relationship {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.Relationship.Body
+            /// Creates a new `Relationship`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.Relationship.Headers = .init(),
+                body: Components.Responses.Relationship.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
         package struct StatusRejectedProblem: Sendable, Hashable {
             /// - Remark: Generated from `#/components/responses/StatusRejectedProblem/headers`.
             package struct Headers: Sendable, Hashable {
@@ -139,6 +384,55 @@ extension Components {
             package init(
                 headers: Components.Responses.StatusRejectedProblem.Headers = .init(),
                 body: Components.Responses.StatusRejectedProblem.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct StatusAfterAction: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/StatusAfterAction/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/StatusAfterAction/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.StatusAfterAction.Headers
+            /// - Remark: Generated from `#/components/responses/StatusAfterAction/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/StatusAfterAction/content/application\/json`.
+                case json(Components.Schemas.Status)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.Status {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.StatusAfterAction.Body
+            /// Creates a new `StatusAfterAction`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.StatusAfterAction.Headers = .init(),
+                body: Components.Responses.StatusAfterAction.Body
             ) {
                 self.headers = headers
                 self.body = body

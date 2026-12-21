@@ -325,6 +325,1964 @@ package enum Operations {
             }
         }
     }
+    /// Change the authenticated user's profile
+    ///
+    /// Records a new revision of the profile. Properties left out of the request keep their
+    /// current values. The note and the field values are plain text that the server renders
+    /// to HTML like the text of a post (mentions, hashtags, and URLs become links). A 422
+    /// problem names the property that is invalid in `detail`. When the server's automated review
+    /// refuses the change, the answer is a 422 `/api/v1/problems/profile-rejected` with fixed text
+    /// and no decision to appeal, and the profile stays as it was.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /accounts/update_credentials`.
+    /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)`.
+    package enum UpdateAccountCredentials {
+        package static let id: Swift.String = "updateAccountCredentials"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UpdateAccountCredentials.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UpdateAccountCredentials.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UpdateAccountCredentials.Input.Headers
+            /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/requestBody`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/requestBody/content/application\/json`.
+                case json(Components.Schemas.UpdateCredentialsRequest)
+            }
+            package var body: Operations.UpdateAccountCredentials.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            package init(
+                headers: Operations.UpdateAccountCredentials.Input.Headers = .init(),
+                body: Operations.UpdateAccountCredentials.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.UpdateAccountCredentials.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/accounts/update_credentials/PATCH/responses/200/content/application\/json`.
+                    case json(Components.Schemas.CredentialAccount)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.CredentialAccount {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.UpdateAccountCredentials.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.UpdateAccountCredentials.Output.Ok.Headers = .init(),
+                    body: Operations.UpdateAccountCredentials.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The account with its new profile.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.UpdateAccountCredentials.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.UpdateAccountCredentials.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Get the viewer's relationships with accounts
+    ///
+    /// Returns one relationship per requested account, in the order of the request. Accounts
+    /// that do not exist, are not active, or block the viewer are left out. `blocking` needs
+    /// `read:blocks` and `muting` and `muting_notifications` need `read:mutes` as well: without
+    /// them the fields are absent.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/relationships`.
+    /// - Remark: Generated from `#/paths//accounts/relationships/get(getRelationships)`.
+    package enum GetRelationships {
+        package static let id: Swift.String = "getRelationships"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/relationships/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The account IDs, repeated (`?id=a&id=b`).
+                ///
+                /// - Remark: Generated from `#/paths/accounts/relationships/GET/query/id`.
+                package var id: [Components.Schemas.Id]
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - id: The account IDs, repeated (`?id=a&id=b`).
+                package init(id: [Components.Schemas.Id]) {
+                    self.id = id
+                }
+            }
+            package var query: Operations.GetRelationships.Input.Query
+            /// - Remark: Generated from `#/paths/accounts/relationships/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetRelationships.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetRelationships.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.GetRelationships.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.GetRelationships.Input.Query,
+                headers: Operations.GetRelationships.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/accounts/relationships/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/accounts/relationships/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.GetRelationships.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/accounts/relationships/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/accounts/relationships/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.RelationshipList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.RelationshipList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.GetRelationships.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.GetRelationships.Output.Ok.Headers = .init(),
+                    body: Operations.GetRelationships.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The relationships.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/relationships/get(getRelationships)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetRelationships.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.GetRelationships.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/relationships/get(getRelationships)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Search accounts by name
+    ///
+    /// The accounts whose username, `username@domain`, or a word of the display name starts
+    /// with `q`, and the accounts of this server whose username or display name contains `q`,
+    /// for the autocomplete of mentions and the account search. The search covers the local accounts and the remote accounts that the
+    /// instance knows with a handle WebFinger confirmed; it fetches nothing from other servers
+    /// (look an unknown `username@domain` up with `GET /api/v1/accounts/lookup` and
+    /// `resolve=true`).
+    ///
+    /// `q` is compared under NFKC and lowercase. A display name is matched whole and word by
+    /// word, split at white space and without its `:shortcode:`s, so a display name in a script
+    /// without spaces (Chinese, Japanese) matches from its start.
+    ///
+    /// An account of this server that is not `discoverable` is found only by its whole username,
+    /// unless the viewer follows it; a remote account's `discoverable` does not matter.
+    /// Accounts that the viewer blocks, mutes, or is blocked by, accounts that are deactivated,
+    /// deleted, or suspended, and accounts of a suspended domain are left out. An account's
+    /// `indexable` does not matter. The results come in this order: an exact match of the
+    /// username or `username@domain`, then the matches from the start of a name, then the
+    /// accounts that the viewer follows, then the local accounts, then those with more
+    /// followers. There is no paging.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/search`.
+    /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)`.
+    package enum SearchAccounts {
+        package static let id: Swift.String = "searchAccounts"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/search/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The start of a username, a `username@domain`, or a word of a display name: 1 to 100
+                /// characters after a leading `@`, which is ignored. Anything else is a 400.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/search/GET/query/q`.
+                package var q: Swift.String
+                /// The maximum number of results of a prefix search for the autocomplete.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/search/GET/query/limit`.
+                package var limit: Components.Parameters.SearchLimit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - q: The start of a username, a `username@domain`, or a word of a display name: 1 to 100
+                ///   - limit: The maximum number of results of a prefix search for the autocomplete.
+                package init(
+                    q: Swift.String,
+                    limit: Components.Parameters.SearchLimit? = nil
+                ) {
+                    self.q = q
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.SearchAccounts.Input.Query
+            /// - Remark: Generated from `#/paths/accounts/search/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SearchAccounts.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SearchAccounts.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.SearchAccounts.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.SearchAccounts.Input.Query,
+                headers: Operations.SearchAccounts.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/accounts/search/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// `private, max-age=30`: the results depend on the viewer.
+                    ///
+                    /// - Remark: Generated from `#/paths/accounts/search/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: `private, max-age=30`: the results depend on the viewer.
+                    package init(cacheControl: Swift.String? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.SearchAccounts.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/accounts/search/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/accounts/search/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.AccountList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.AccountList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.SearchAccounts.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.SearchAccounts.Output.Ok.Headers = .init(),
+                    body: Operations.SearchAccounts.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The accounts, best match first.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SearchAccounts.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.SearchAccounts.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Get an account
+    ///
+    /// An account that blocks the viewer, is deactivated, or is deleted is a 404, the same as
+    /// an unknown one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/get(getAccount)`.
+    package enum GetAccount {
+        package static let id: Swift.String = "getAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/GET/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/GET/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.GetAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetAccount.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.GetAccount.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.GetAccount.Input.Path,
+                headers: Operations.GetAccount.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The account, with its follow counts.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/get(getAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.AccountProfile)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.AccountProfile {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/get(getAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Block an account
+    ///
+    /// Ends the follows between the viewer and the account in both directions and keeps
+    /// either from following the other until the block is lifted. Blocking an
+    /// account that the viewer already blocks changes nothing, and an account that blocks the
+    /// viewer can be blocked back. Blocking a remote account
+    /// also sends a Block to its server.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/block`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/block/post(blockAccount)`.
+    package enum BlockAccount {
+        package static let id: Swift.String = "blockAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/block/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/block/POST/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.BlockAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/block/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/block/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.BlockAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.BlockAccount.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.BlockAccount.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.BlockAccount.Input.Path,
+                headers: Operations.BlockAccount.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The viewer's relationship with the account after the change.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/block/post(blockAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Relationship)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Relationship {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/block/post(blockAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Unblock an account
+    ///
+    /// The follows that the block ended stay ended. Without a block it changes nothing. It also
+    /// works on an account that blocks the user.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/block`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/block/delete(unblockAccount)`.
+    package enum UnblockAccount {
+        package static let id: Swift.String = "unblockAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/block/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/block/DELETE/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.UnblockAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/block/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/block/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnblockAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnblockAccount.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UnblockAccount.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.UnblockAccount.Input.Path,
+                headers: Operations.UnblockAccount.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The viewer's relationship with the account after the change.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/block/delete(unblockAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Relationship)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Relationship {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/block/delete(unblockAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Follow an account
+    ///
+    /// Follows the account at once, or sends a follow request when the account is locked:
+    /// then `requested` is true until the account accepts it. Following an
+    /// account that the viewer already follows or has requested to follow changes only the
+    /// preferences in the body. Following an account that the viewer blocks is a 409
+    /// `/api/v1/problems/blocking`, following oneself is a 422, and following an account while
+    /// moderation keeps the viewer from interacting with it is a 403. A user whose account moved
+    /// gets a 403 `/api/v1/problems/account-moved`. A follow of an account on another server is a request
+    /// until that server accepts it. While the instance does not follow remote accounts
+    /// (`Instance.federation.mode` `off` or `outbound`), following an account on another
+    /// server that the viewer does not follow or request yet is a 403
+    /// `/api/v1/problems/federation-restricted`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/follow`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follow/post(followAccount)`.
+    package enum FollowAccount {
+        package static let id: Swift.String = "followAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/follow/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/follow/POST/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.FollowAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/follow/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/follow/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FollowAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FollowAccount.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.FollowAccount.Input.Headers
+            /// - Remark: Generated from `#/paths/accounts/{id}/follow/POST/requestBody`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/accounts/{id}/follow/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.FollowAccountRequest)
+            }
+            package var body: Operations.FollowAccount.Input.Body?
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            package init(
+                path: Operations.FollowAccount.Input.Path,
+                headers: Operations.FollowAccount.Input.Headers = .init(),
+                body: Operations.FollowAccount.Input.Body? = nil
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The viewer's relationship with the account after the change.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/follow/post(followAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Relationship)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Relationship {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/follow/post(followAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Unfollow an account
+    ///
+    /// Ends the follow or withdraws the follow request. Without one it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/follow`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follow/delete(unfollowAccount)`.
+    package enum UnfollowAccount {
+        package static let id: Swift.String = "unfollowAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/follow/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/follow/DELETE/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.UnfollowAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/follow/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/follow/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnfollowAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnfollowAccount.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UnfollowAccount.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.UnfollowAccount.Input.Path,
+                headers: Operations.UnfollowAccount.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The viewer's relationship with the account after the change.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/follow/delete(unfollowAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Relationship)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Relationship {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/follow/delete(unfollowAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// List the followers of an account
+    ///
+    /// The accounts that actively follow the account, newest follow first. Followers that
+    /// block the viewer, are deactivated, or are deleted are left out, so a page may hold
+    /// fewer than `limit` accounts before the last.
+    ///
+    /// When the account's `follows_visibility` keeps its followers from the viewer, the answer is
+    /// `/api/v1/problems/follows-hidden` (403); the owner always reads them.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/followers`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/followers/get(listAccountFollowers)`.
+    package enum ListAccountFollowers {
+        package static let id: Swift.String = "listAccountFollowers"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/followers/GET/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/followers/GET/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.ListAccountFollowers.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/followers/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/followers/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/followers/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListAccountFollowers.Input.Query
+            /// - Remark: Generated from `#/paths/accounts/{id}/followers/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListAccountFollowers.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListAccountFollowers.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListAccountFollowers.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            package init(
+                path: Operations.ListAccountFollowers.Input.Path,
+                query: Operations.ListAccountFollowers.Input.Query = .init(),
+                headers: Operations.ListAccountFollowers.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// A page of accounts.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/followers/get(listAccountFollowers)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.AccountPage)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.AccountPage {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/followers/get(listAccountFollowers)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// List the accounts that an account follows
+    ///
+    /// The accounts that the account actively follows, newest follow first, leaving out the
+    /// same accounts as `listAccountFollowers`.
+    ///
+    /// When the account's `follows_visibility` keeps its follows from the viewer, the answer is
+    /// `/api/v1/problems/follows-hidden` (403); the owner always reads them.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/following`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/following/get(listAccountFollowing)`.
+    package enum ListAccountFollowing {
+        package static let id: Swift.String = "listAccountFollowing"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/following/GET/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/following/GET/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.ListAccountFollowing.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/following/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/following/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/following/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListAccountFollowing.Input.Query
+            /// - Remark: Generated from `#/paths/accounts/{id}/following/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListAccountFollowing.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListAccountFollowing.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListAccountFollowing.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            package init(
+                path: Operations.ListAccountFollowing.Input.Path,
+                query: Operations.ListAccountFollowing.Input.Query = .init(),
+                headers: Operations.ListAccountFollowing.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// A page of accounts.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/following/get(listAccountFollowing)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.AccountPage)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.AccountPage {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/following/get(listAccountFollowing)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Mute an account
+    ///
+    /// Hides the account's posts, and unless `notifications` is false its notifications,
+    /// from the viewer. Muting an account that the viewer already mutes replaces the
+    /// settings and the expiry.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/mute`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/mute/post(muteAccount)`.
+    package enum MuteAccount {
+        package static let id: Swift.String = "muteAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/mute/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/mute/POST/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.MuteAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/mute/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/mute/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MuteAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MuteAccount.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.MuteAccount.Input.Headers
+            /// - Remark: Generated from `#/paths/accounts/{id}/mute/POST/requestBody`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/accounts/{id}/mute/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.MuteAccountRequest)
+            }
+            package var body: Operations.MuteAccount.Input.Body?
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            package init(
+                path: Operations.MuteAccount.Input.Path,
+                headers: Operations.MuteAccount.Input.Headers = .init(),
+                body: Operations.MuteAccount.Input.Body? = nil
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The viewer's relationship with the account after the change.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/mute/post(muteAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Relationship)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Relationship {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/mute/post(muteAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Unmute an account
+    ///
+    /// Without a mute it changes nothing. It also works on an account that blocks the user.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/mute`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)`.
+    package enum UnmuteAccount {
+        package static let id: Swift.String = "unmuteAccount"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/mute/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account ID.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/mute/DELETE/path/id`.
+                package var id: Components.Parameters.AccountId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account ID.
+                package init(id: Components.Parameters.AccountId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.UnmuteAccount.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/mute/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/mute/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnmuteAccount.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnmuteAccount.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UnmuteAccount.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.UnmuteAccount.Input.Path,
+                headers: Operations.UnmuteAccount.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The viewer's relationship with the account after the change.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Relationship)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Relationship {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
     /// Get a media file that the user uploaded
     ///
     /// Returns a media file of the authenticated user with its processing state. A file of
@@ -1689,6 +3647,382 @@ package enum Operations {
             }
         }
     }
+    /// List the posts the authenticated user bookmarked, newest bookmark first
+    ///
+    /// - Remark: HTTP `GET /bookmarks`.
+    /// - Remark: Generated from `#/paths//bookmarks/get(listBookmarks)`.
+    package enum ListBookmarks {
+        package static let id: Swift.String = "listBookmarks"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/bookmarks/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/bookmarks/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/bookmarks/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListBookmarks.Input.Query
+            /// - Remark: Generated from `#/paths/bookmarks/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListBookmarks.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListBookmarks.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListBookmarks.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.ListBookmarks.Input.Query = .init(),
+                headers: Operations.ListBookmarks.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/bookmarks/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/bookmarks/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.ListBookmarks.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/bookmarks/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/bookmarks/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.StatusPage)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.StatusPage {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.ListBookmarks.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.ListBookmarks.Output.Ok.Headers = .init(),
+                    body: Operations.ListBookmarks.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// A page of bookmarked posts. Posts that the user can no longer see are left out, so
+            /// a page may hold fewer posts than `limit` and still have a `next_cursor`. `direct` posts
+            /// need `read:direct`.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//bookmarks/get(listBookmarks)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListBookmarks.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.ListBookmarks.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//bookmarks/get(listBookmarks)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// List the posts the authenticated user favourited, newest favourite first
+    ///
+    /// - Remark: HTTP `GET /favourites`.
+    /// - Remark: Generated from `#/paths//favourites/get(listFavourites)`.
+    package enum ListFavourites {
+        package static let id: Swift.String = "listFavourites"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/favourites/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/favourites/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/favourites/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListFavourites.Input.Query
+            /// - Remark: Generated from `#/paths/favourites/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListFavourites.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListFavourites.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListFavourites.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.ListFavourites.Input.Query = .init(),
+                headers: Operations.ListFavourites.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/favourites/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/favourites/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.ListFavourites.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/favourites/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/favourites/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.StatusPage)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.StatusPage {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.ListFavourites.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.ListFavourites.Output.Ok.Headers = .init(),
+                    body: Operations.ListFavourites.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// A page of favourited posts. Posts that the user can no longer see, and the posts of the
+            /// boards of events, are left out, so a page may hold fewer posts than `limit` and still have
+            /// a `next_cursor`. `direct` posts need `read:direct`.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//favourites/get(listFavourites)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListFavourites.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.ListFavourites.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//favourites/get(listFavourites)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
@@ -1856,6 +4190,177 @@ package enum Operations {
             /// An error, as an RFC 9457 problem document.
             ///
             /// - Remark: Generated from `#/paths//statuses/post(createStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Search the text of posts
+    ///
+    /// The posts that contain every word of `q`, newest first, as `Status` objects like those of a
+    /// timeline. It looks in the text, the content warning, and the alternative texts of the current
+    /// version of a post. A word's matching, including in Japanese, depends on the search engine of
+    /// the server, and there is no order by relevance. `q` is plain text: nothing in it is an operator.
+    ///
+    /// Read `Instance.full_text_search` before offering this: it says whether the server has a search
+    /// engine (`available`) and which visibilities the search covers (`visibilities`). Without one,
+    /// the response is a 404 of the type `/api/v1/problems/search-unavailable`. When the engine fails,
+    /// it is a 503 of the type `/api/v1/problems/search-failed`, which only this operation answers;
+    /// try again later.
+    ///
+    /// Only signed-in users can search, and only `public` and `local` posts of accounts with
+    /// `indexable` turned on are found, within the visibilities the server covers. The results never
+    /// include `unlisted`, `private`, or `direct` posts, even the viewer's own. Posts of accounts or
+    /// domains that the viewer blocks, mutes, or is blocked by are left out.
+    ///
+    /// A page can hold fewer posts than `limit`, or none at all, while more follow, because posts are
+    /// left out after the search engine answered. Continue while the response has a `next_cursor`, and
+    /// stop only when it has none. A cursor works only on the search it came from: changing `q` needs
+    /// a new first page. A cursor the search engine did not issue is a 400.
+    ///
+    /// The query is part of the URL, so a reverse proxy or CDN in front of the server may log it. The
+    /// server itself writes it to no log or trace, and the response is `private, no-store`.
+    ///
+    /// Past 30 searches in 5 minutes by one account, in addition to the limit of the API as a whole,
+    /// the response is a 429 with `Retry-After`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/search`.
+    /// - Remark: Generated from `#/paths//statuses/search/get(searchStatuses)`.
+    package enum SearchStatuses {
+        package static let id: Swift.String = "searchStatuses"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/search/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The words to find, 1 to 200 characters. Anything else is a 400.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/search/GET/query/q`.
+                package var q: Swift.String
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/search/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/search/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - q: The words to find, 1 to 200 characters. Anything else is a 400.
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    q: Swift.String,
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.q = q
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.SearchStatuses.Input.Query
+            /// - Remark: Generated from `#/paths/statuses/search/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SearchStatuses.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SearchStatuses.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.SearchStatuses.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.SearchStatuses.Input.Query,
+                headers: Operations.SearchStatuses.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// A page of posts and boosts, newest first.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/search/get(searchStatuses)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusPage)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusPage {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/search/get(searchStatuses)/responses/default`.
             ///
             /// HTTP response code: `default`.
             case `default`(statusCode: Swift.Int, Components.Responses.Problem)
@@ -2090,6 +4595,991 @@ package enum Operations {
             }
         }
     }
+    /// Edit the authenticated user's status
+    ///
+    /// Replaces the text, content warning, sensitivity, language, and media of a status; the
+    /// previous content stays in the edit history. The visibility and reply target never
+    /// change. Attached media must be the user's own uploads that finished processing (422
+    /// otherwise). A status with a poll cannot be edited (422): its votes belong to its poll. An
+    /// article is edited with `editArticle` (422 here).
+    /// When the server's automated review refuses the edit, the answer is a 422
+    /// `/api/v1/problems/status-rejected` with fixed text and no decision to appeal, and the
+    /// status stays as it was. Another account's status is a 403 when the user may see it and a 404 otherwise. A `direct`
+    /// status is a 404 to a token without `read:direct`, the user's own included.
+    /// A post of the board of an event is edited here while its author may post on the board: a 403
+    /// `/api/v1/problems/event-board-not-reader` or `/api/v1/problems/event-board-not-writer`
+    /// otherwise, and a 409 `/api/v1/problems/event-board-closed` once the board is read-only.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/put(editStatus)`.
+    package enum EditStatus {
+        package static let id: Swift.String = "editStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/PUT/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/PUT/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.EditStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/PUT/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/PUT/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.EditStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.EditStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.EditStatus.Input.Headers
+            /// - Remark: Generated from `#/paths/statuses/{id}/PUT/requestBody`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/statuses/{id}/PUT/requestBody/content/application\/json`.
+                case json(Components.Schemas.EditStatusRequest)
+            }
+            package var body: Operations.EditStatus.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            package init(
+                path: Operations.EditStatus.Input.Path,
+                headers: Operations.EditStatus.Input.Headers = .init(),
+                body: Operations.EditStatus.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/statuses/{id}/PUT/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/statuses/{id}/PUT/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.EditStatus.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/statuses/{id}/PUT/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/statuses/{id}/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.Status)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.Status {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.EditStatus.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.EditStatus.Output.Ok.Headers = .init(),
+                    body: Operations.EditStatus.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The edited status.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/put(editStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.EditStatus.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.EditStatus.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/put(editStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Delete the authenticated user's status
+    ///
+    /// Another account's status is a 403 when the user may see it and a 404 otherwise. A `direct`
+    /// status is a 404 to a token without `read:direct`, the user's own included, and nothing
+    /// is deleted. The author deletes a post of the board of an event here, the board read-only or
+    /// not.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/delete(deleteStatus)`.
+    package enum DeleteStatus {
+        package static let id: Swift.String = "deleteStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/DELETE/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.DeleteStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.DeleteStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.DeleteStatus.Input.Path,
+                headers: Operations.DeleteStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                package init() {}
+            }
+            /// The status is deleted.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/delete(deleteStatus)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.DeleteStatus.Output.NoContent)
+            /// The status is deleted.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/delete(deleteStatus)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            package static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            package var noContent: Operations.DeleteStatus.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/delete(deleteStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Bookmark a status
+    ///
+    /// Bookmarking a status that is already bookmarked changes nothing.
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/bookmark`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/post(bookmarkStatus)`.
+    package enum BookmarkStatus {
+        package static let id: Swift.String = "bookmarkStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/POST/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.BookmarkStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.BookmarkStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.BookmarkStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.BookmarkStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.BookmarkStatus.Input.Path,
+                headers: Operations.BookmarkStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/post(bookmarkStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/post(bookmarkStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Remove the bookmark of a status
+    ///
+    /// Without a bookmark it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/bookmark`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/delete(unbookmarkStatus)`.
+    package enum UnbookmarkStatus {
+        package static let id: Swift.String = "unbookmarkStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/DELETE/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.UnbookmarkStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/bookmark/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnbookmarkStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnbookmarkStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UnbookmarkStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.UnbookmarkStatus.Input.Path,
+                headers: Operations.UnbookmarkStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/delete(unbookmarkStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/delete(unbookmarkStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Boost a status
+    ///
+    /// Boosting a status that is already boosted changes nothing. A status whose visibility
+    /// does not allow boosting is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/boost`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/boost/post(boostStatus)`.
+    package enum BoostStatus {
+        package static let id: Swift.String = "boostStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/boost/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/boost/POST/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.BoostStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/boost/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/boost/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.BoostStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.BoostStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.BoostStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.BoostStatus.Input.Path,
+                headers: Operations.BoostStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/boost/post(boostStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/boost/post(boostStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Retract the boost of a status
+    ///
+    /// Without a boost it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/boost`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/boost/delete(unboostStatus)`.
+    package enum UnboostStatus {
+        package static let id: Swift.String = "unboostStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/boost/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/boost/DELETE/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.UnboostStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/boost/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/boost/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnboostStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnboostStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UnboostStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.UnboostStatus.Input.Path,
+                headers: Operations.UnboostStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/boost/delete(unboostStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/boost/delete(unboostStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
     /// Get the thread around a status
     ///
     /// The ancestors and descendants of a status that the viewer may see. A status that the
@@ -2220,6 +5710,1070 @@ package enum Operations {
             /// An error, as an RFC 9457 problem document.
             ///
             /// - Remark: Generated from `#/paths//statuses/{id}/context/get(getStatusContext)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Favourite a status
+    ///
+    /// Favouriting a status that is already favourited changes nothing. A user has one
+    /// favourite or one emoji reaction on a status, so favouriting takes back the reaction.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/favourite`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/favourite/post(favouriteStatus)`.
+    package enum FavouriteStatus {
+        package static let id: Swift.String = "favouriteStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/favourite/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/favourite/POST/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.FavouriteStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/favourite/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/favourite/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FavouriteStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FavouriteStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.FavouriteStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.FavouriteStatus.Input.Path,
+                headers: Operations.FavouriteStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/favourite/post(favouriteStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/favourite/post(favouriteStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Remove the favourite of a status
+    ///
+    /// Without a favourite it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/favourite`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/favourite/delete(unfavouriteStatus)`.
+    package enum UnfavouriteStatus {
+        package static let id: Swift.String = "unfavouriteStatus"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/favourite/DELETE/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/favourite/DELETE/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.UnfavouriteStatus.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/favourite/DELETE/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/favourite/DELETE/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnfavouriteStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UnfavouriteStatus.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.UnfavouriteStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.UnfavouriteStatus.Input.Path,
+                headers: Operations.UnfavouriteStatus.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/favourite/delete(unfavouriteStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/favourite/delete(unfavouriteStatus)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Vote in the poll of a status
+    ///
+    /// Votes for one or more choices of the poll of a status. `poll_id` names the poll
+    /// the user saw: a poll that an edit of the status replaced is a 409. A status without a
+    /// poll, a poll that has ended, a second vote, or choices the poll does not take (none, an
+    /// unknown one, the same one twice, or several in a single-choice poll) is a 422. A vote in
+    /// a poll of another server is sent to that server, whose counts in `poll` include it once
+    /// the server reports them again.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/poll/votes`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/poll/votes/post(voteInPoll)`.
+    package enum VoteInPoll {
+        package static let id: Swift.String = "voteInPoll"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/poll/votes/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/poll/votes/POST/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.VoteInPoll.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/poll/votes/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/poll/votes/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.VoteInPoll.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.VoteInPoll.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.VoteInPoll.Input.Headers
+            /// - Remark: Generated from `#/paths/statuses/{id}/poll/votes/POST/requestBody`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/statuses/{id}/poll/votes/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.VoteInPollRequest)
+            }
+            package var body: Operations.VoteInPoll.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            package init(
+                path: Operations.VoteInPoll.Input.Path,
+                headers: Operations.VoteInPoll.Input.Headers = .init(),
+                body: Operations.VoteInPoll.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The status after the action, as the authenticated user sees it. The scope of the action is
+            /// enough to read this response. A status that is gone is a 404 and nothing changes. A status
+            /// that the token may not see is a 404 too, which shows nothing of it: an action changes
+            /// nothing, while an un-action (removing a favourite, boost, reaction, bookmark, or pin) still
+            /// takes back what the user had on it.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/poll/votes/post(voteInPoll)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusAfterAction)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusAfterAction {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/poll/votes/post(voteInPoll)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Get the source of the authenticated user's status, for editing it
+    ///
+    /// Another account's status is a 404, the same as a missing one, and so is a `direct` status
+    /// without `read:direct`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/source`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/source/get(getStatusSource)`.
+    package enum GetStatusSource {
+        package static let id: Swift.String = "getStatusSource"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the status.
+                ///
+                /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/path/id`.
+                package var id: Components.Parameters.StatusId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the status.
+                package init(id: Components.Parameters.StatusId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.GetStatusSource.Input.Path
+            /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetStatusSource.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetStatusSource.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.GetStatusSource.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.GetStatusSource.Input.Path,
+                headers: Operations.GetStatusSource.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.GetStatusSource.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/statuses/{id}/source/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.StatusSource)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.StatusSource {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.GetStatusSource.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.GetStatusSource.Output.Ok.Headers = .init(),
+                    body: Operations.GetStatusSource.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The source.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/source/get(getStatusSource)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetStatusSource.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.GetStatusSource.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//statuses/{id}/source/get(getStatusSource)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// List the posts and boosts of an account
+    ///
+    /// The account's posts and boosts that the viewer may see, newest first: its public and unlisted posts
+    /// for everyone, its local posts for logged-in viewers, its followers-only posts for its
+    /// followers, and its direct posts addressed to the viewer. With `pinned`, the page lists
+    /// the account's pinned posts instead, newest pin first, in a single page. With `articles`, the page
+    /// lists only the account's articles, newest first, and `exclude_replies` and `exclude_boosts`
+    /// change nothing; a page may hold fewer items than `limit` and still have a `next_cursor`. With
+    /// `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
+    /// with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
+    /// `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
+    /// `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+    ///
+    /// The page lists only the posts this server has received. For a remote account, the first
+    /// page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
+    /// recent public posts from its server in the background; `remote_fetch_started` tells
+    /// that it did. It does at most once a day per account, for at most 30 accounts per viewer
+    /// in 5 minutes, and never for an account that the viewer blocks or that blocks the viewer.
+    ///
+    /// An account that is not found by `getAccount` is a 404 here too: an unknown, suspended,
+    /// deactivated, or deleted account, the instance actor, and an account that blocks the viewer.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/statuses`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/statuses/get(listAccountStatuses)`.
+    package enum ListAccountStatuses {
+        package static let id: Swift.String = "listAccountStatuses"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/path`.
+            package struct Path: Sendable, Hashable {
+                /// The account.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/path/id`.
+                package var id: Components.Schemas.Id
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The account.
+                package init(id: Components.Schemas.Id) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.ListAccountStatuses.Input.Path
+            /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// Leave out the account's replies.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/exclude_replies`.
+                package var excludeReplies: Swift.Bool?
+                /// Leave out the account's boosts.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/exclude_boosts`.
+                package var excludeBoosts: Swift.Bool?
+                /// List only the account's pinned posts.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/pinned`.
+                package var pinned: Swift.Bool?
+                /// List only the account's articles; `pinned` takes precedence.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/articles`.
+                package var articles: Swift.Bool?
+                /// List only the account's posts with this hashtag, by its name with or without `#` and in any
+                /// case; a name that no post used lists nothing. `pinned` and `articles` take precedence.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/tagged`.
+                package var tagged: Swift.String?
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - excludeReplies: Leave out the account's replies.
+                ///   - excludeBoosts: Leave out the account's boosts.
+                ///   - pinned: List only the account's pinned posts.
+                ///   - articles: List only the account's articles; `pinned` takes precedence.
+                ///   - tagged: List only the account's posts with this hashtag, by its name with or without `#` and in any
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    excludeReplies: Swift.Bool? = nil,
+                    excludeBoosts: Swift.Bool? = nil,
+                    pinned: Swift.Bool? = nil,
+                    articles: Swift.Bool? = nil,
+                    tagged: Swift.String? = nil,
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.excludeReplies = excludeReplies
+                    self.excludeBoosts = excludeBoosts
+                    self.pinned = pinned
+                    self.articles = articles
+                    self.tagged = tagged
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListAccountStatuses.Input.Query
+            /// - Remark: Generated from `#/paths/accounts/{id}/statuses/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListAccountStatuses.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListAccountStatuses.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListAccountStatuses.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            package init(
+                path: Operations.ListAccountStatuses.Input.Path,
+                query: Operations.ListAccountStatuses.Input.Query = .init(),
+                headers: Operations.ListAccountStatuses.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// A page of the posts and boosts of an account, newest first.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/statuses/get(listAccountStatuses)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.AccountStatusPage)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.AccountStatusPage {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//accounts/{id}/statuses/get(listAccountStatuses)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Search hashtags by prefix
+    ///
+    /// The hashtags whose name starts with `q`, for the autocomplete of hashtags in the compose
+    /// form and the hashtag search. `q` and the names are compared
+    /// under NFKC and lowercase.
+    ///
+    /// Only the hashtags that a post of visibility `public`, `local`, or `unlisted` carries now
+    /// are found: a hashtag of private and direct posts only, or one whose posts are all deleted
+    /// or edited away, is left out. The results come in this order: the hashtag equal to `q`,
+    /// then those carried by more posts, then the more recently used. There is no paging.
+    ///
+    ///
+    /// - Remark: HTTP `GET /tags/search`.
+    /// - Remark: Generated from `#/paths//tags/search/get(searchTags)`.
+    package enum SearchTags {
+        package static let id: Swift.String = "searchTags"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/tags/search/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The start of a hashtag: 1 to 100 characters after a leading `#`, which is ignored.
+                /// Anything else is a 400.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/tags/search/GET/query/q`.
+                package var q: Swift.String
+                /// The maximum number of results of a prefix search for the autocomplete.
+                ///
+                /// - Remark: Generated from `#/paths/tags/search/GET/query/limit`.
+                package var limit: Components.Parameters.SearchLimit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - q: The start of a hashtag: 1 to 100 characters after a leading `#`, which is ignored.
+                ///   - limit: The maximum number of results of a prefix search for the autocomplete.
+                package init(
+                    q: Swift.String,
+                    limit: Components.Parameters.SearchLimit? = nil
+                ) {
+                    self.q = q
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.SearchTags.Input.Query
+            /// - Remark: Generated from `#/paths/tags/search/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SearchTags.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SearchTags.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.SearchTags.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.SearchTags.Input.Query,
+                headers: Operations.SearchTags.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/tags/search/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// `private, max-age=30`: a client may reuse the results while the user types the same prefix again.
+                    ///
+                    /// - Remark: Generated from `#/paths/tags/search/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: `private, max-age=30`: a client may reuse the results while the user types the same prefix again.
+                    package init(cacheControl: Swift.String? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.SearchTags.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/tags/search/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/tags/search/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.TagSuggestionList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.TagSuggestionList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.SearchTags.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.SearchTags.Output.Ok.Headers = .init(),
+                    body: Operations.SearchTags.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The hashtags, best match first.
+            ///
+            /// - Remark: Generated from `#/paths//tags/search/get(searchTags)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SearchTags.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.SearchTags.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//tags/search/get(searchTags)/responses/default`.
             ///
             /// HTTP response code: `default`.
             case `default`(statusCode: Swift.Int, Components.Responses.Problem)
@@ -2811,6 +7365,842 @@ package enum Operations {
             /// An error, as an RFC 9457 problem document.
             ///
             /// - Remark: Generated from `#/paths//timelines/tag/{hashtag}/get(getHashtagTimeline)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// List the direct messages by conversation
+    ///
+    /// Every conversation with a `direct` post that the user sent or received, whether or not the
+    /// user follows its author, the one with the newest such post first. Each shows its newest
+    /// direct post that the user may see, as the home timeline would show it: the posts of
+    /// accounts that the user blocks, is blocked by, or mutes, and of suspended accounts and
+    /// domains, are skipped for the one before, and a conversation with none left is left out.
+    /// The user's timeline languages do not apply. A conversation that the user hid
+    /// (`hideConversation`) is left out until a newer direct post arrives in it.
+    ///
+    /// A page may hold fewer conversations than `limit` while `next_cursor` is still given, when
+    /// some have no post left that the user may see.
+    ///
+    ///
+    /// - Remark: HTTP `GET /conversations`.
+    /// - Remark: Generated from `#/paths//conversations/get(listConversations)`.
+    package enum ListConversations {
+        package static let id: Swift.String = "listConversations"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/conversations/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/conversations/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/conversations/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListConversations.Input.Query
+            /// - Remark: Generated from `#/paths/conversations/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListConversations.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListConversations.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListConversations.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.ListConversations.Input.Query = .init(),
+                headers: Operations.ListConversations.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/conversations/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/conversations/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.ListConversations.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/conversations/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/conversations/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ConversationPage)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.ConversationPage {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.ListConversations.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.ListConversations.Output.Ok.Headers = .init(),
+                    body: Operations.ListConversations.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// A page of conversations.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/get(listConversations)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListConversations.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.ListConversations.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/get(listConversations)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Get a conversation of the direct messages
+    ///
+    /// The conversation as `listConversations` shows it, even when the user hid it. A conversation
+    /// in which the user sent or received no direct post, or none that the user may see, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /conversations/{id}`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/get(getConversation)`.
+    package enum GetConversation {
+        package static let id: Swift.String = "getConversation"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/conversations/{id}/GET/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the conversation. The ID of a conversation that was merged into another, once a
+                /// reply showed both to be one thread, names the conversation it was merged into.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/conversations/{id}/GET/path/id`.
+                package var id: Components.Parameters.ConversationId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the conversation. The ID of a conversation that was merged into another, once a
+                package init(id: Components.Parameters.ConversationId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.GetConversation.Input.Path
+            /// - Remark: Generated from `#/paths/conversations/{id}/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetConversation.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetConversation.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.GetConversation.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.GetConversation.Input.Path,
+                headers: Operations.GetConversation.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The conversation.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/get(getConversation)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Conversation)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Conversation {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/get(getConversation)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Mark a conversation read
+    ///
+    /// Marks the conversation read up to its newest direct post, on every device of the user:
+    /// `unread` is false until a newer direct post by another account arrives. The user's open
+    /// streams receive the conversation again (`conversation`). Marking it again changes nothing.
+    /// A conversation in which the user sent or received no direct post is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /conversations/{id}/read`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/read/post(markConversationRead)`.
+    package enum MarkConversationRead {
+        package static let id: Swift.String = "markConversationRead"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/conversations/{id}/read/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the conversation. The ID of a conversation that was merged into another, once a
+                /// reply showed both to be one thread, names the conversation it was merged into.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/conversations/{id}/read/POST/path/id`.
+                package var id: Components.Parameters.ConversationId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the conversation. The ID of a conversation that was merged into another, once a
+                package init(id: Components.Parameters.ConversationId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.MarkConversationRead.Input.Path
+            /// - Remark: Generated from `#/paths/conversations/{id}/read/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/conversations/{id}/read/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MarkConversationRead.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MarkConversationRead.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.MarkConversationRead.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.MarkConversationRead.Input.Path,
+                headers: Operations.MarkConversationRead.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// The conversation.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/read/post(markConversationRead)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.Conversation)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.Conversation {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/read/post(markConversationRead)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Hide a conversation
+    ///
+    /// Takes the conversation out of `listConversations` until a newer direct post arrives in it,
+    /// on every device of the user. Its posts stay, and so do they for the other accounts. Hiding
+    /// it again changes nothing. A conversation in which the user sent or received no direct post
+    /// is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /conversations/{id}/hide`.
+    /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)`.
+    package enum HideConversation {
+        package static let id: Swift.String = "hideConversation"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/conversations/{id}/hide/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the conversation. The ID of a conversation that was merged into another, once a
+                /// reply showed both to be one thread, names the conversation it was merged into.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/conversations/{id}/hide/POST/path/id`.
+                package var id: Components.Parameters.ConversationId
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the conversation. The ID of a conversation that was merged into another, once a
+                package init(id: Components.Parameters.ConversationId) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.HideConversation.Input.Path
+            /// - Remark: Generated from `#/paths/conversations/{id}/hide/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/conversations/{id}/hide/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.HideConversation.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.HideConversation.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.HideConversation.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.HideConversation.Input.Path,
+                headers: Operations.HideConversation.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                package init() {}
+            }
+            /// The conversation is hidden.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.HideConversation.Output.NoContent)
+            /// The conversation is hidden.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            package static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            package var noContent: Operations.HideConversation.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Report an account
+    ///
+    /// Reports an account, and optionally some of its posts, to the moderators. The
+    /// report waits, open, in the moderators' queue; nothing tells the account of it, and
+    /// nothing that the account can read names the reporter. 422 when the account does not
+    /// exist or is the user's own (`account_id`), when a post is not the account's or the
+    /// user may not see it (`status_ids`), when `rule_ids` cite a rule that is not in effect
+    /// or the category is not `violation`, or when the comment is too long. Reports are
+    /// limited to 30 per hour per account (429 beyond).
+    ///
+    ///
+    /// - Remark: HTTP `POST /reports`.
+    /// - Remark: Generated from `#/paths//reports/post(createReport)`.
+    package enum CreateReport {
+        package static let id: Swift.String = "createReport"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/reports/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/reports/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CreateReport.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CreateReport.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.CreateReport.Input.Headers
+            /// - Remark: Generated from `#/paths/reports/POST/requestBody`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/reports/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.CreateReportRequest)
+            }
+            package var body: Operations.CreateReport.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            package init(
+                headers: Operations.CreateReport.Input.Headers = .init(),
+                body: Operations.CreateReport.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/reports/POST/responses/201/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/reports/POST/responses/201/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.CreateReport.Output.Created.Headers
+                /// - Remark: Generated from `#/paths/reports/POST/responses/201/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/reports/POST/responses/201/content/application\/json`.
+                    case json(Components.Schemas.Report)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.Report {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.CreateReport.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.CreateReport.Output.Created.Headers = .init(),
+                    body: Operations.CreateReport.Output.Created.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The filed report.
+            ///
+            /// - Remark: Generated from `#/paths//reports/post(createReport)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.CreateReport.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            package var created: Operations.CreateReport.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//reports/post(createReport)/responses/default`.
             ///
             /// HTTP response code: `default`.
             case `default`(statusCode: Swift.Int, Components.Responses.Problem)
