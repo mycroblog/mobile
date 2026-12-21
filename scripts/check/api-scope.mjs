@@ -5,6 +5,7 @@ const operations = [
   'verifyAccountCredentials',
   'getStatus',
   'getStatusContext',
+  'getHomeTimeline',
   'getLocalTimeline',
   'getFederatedTimeline',
   'getHashtagTimeline', // Android's path encoding test

@@ -41,6 +41,16 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /statuses/{id}/context`.
     /// - Remark: Generated from `#/paths//statuses/{id}/context/get(getStatusContext)`.
     func getStatusContext(_ input: Operations.GetStatusContext.Input) async throws -> Operations.GetStatusContext.Output
+    /// Get the home timeline
+    ///
+    /// The viewer's own posts and boosts and those of the accounts the viewer follows, and the
+    /// `public` and `local` posts of other accounts with a hashtag the viewer follows (which
+    /// carry `followed_tags`), newest first, each once, in the viewer's timeline languages.
+    ///
+    ///
+    /// - Remark: HTTP `GET /timelines/home`.
+    /// - Remark: Generated from `#/paths//timelines/home/get(getHomeTimeline)`.
+    func getHomeTimeline(_ input: Operations.GetHomeTimeline.Input) async throws -> Operations.GetHomeTimeline.Output
     /// Get the local timeline
     ///
     /// The public posts of the instance's accounts, newest first, and their local posts for a
@@ -133,6 +143,24 @@ extension APIProtocol {
     ) async throws -> Operations.GetStatusContext.Output {
         try await getStatusContext(Operations.GetStatusContext.Input(
             path: path,
+            headers: headers
+        ))
+    }
+    /// Get the home timeline
+    ///
+    /// The viewer's own posts and boosts and those of the accounts the viewer follows, and the
+    /// `public` and `local` posts of other accounts with a hashtag the viewer follows (which
+    /// carry `followed_tags`), newest first, each once, in the viewer's timeline languages.
+    ///
+    ///
+    /// - Remark: HTTP `GET /timelines/home`.
+    /// - Remark: Generated from `#/paths//timelines/home/get(getHomeTimeline)`.
+    package func getHomeTimeline(
+        query: Operations.GetHomeTimeline.Input.Query = .init(),
+        headers: Operations.GetHomeTimeline.Input.Headers = .init()
+    ) async throws -> Operations.GetHomeTimeline.Output {
+        try await getHomeTimeline(Operations.GetHomeTimeline.Input(
+            query: query,
             headers: headers
         ))
     }
