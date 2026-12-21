@@ -30,10 +30,11 @@ trap run_cleanups EXIT
 # Runs the rest under the compile seat, described by $1, and gives the seat back after. A check that holds the device
 # seat may compile; one that holds the compile seat never waits for the device (take_device), so none wait in a circle.
 compiling() {
-  local what="$1" status=0
+  local what="$1" status=0 start=$SECONDS
   shift
   "$SLOT" take compile $$ "$what"
   COMPILING=1 "$@" || status=$?
+  printf 'compile: %s took %s s (including seat wait)\n' "$what" "$(( SECONDS - start ))" >&2
   "$SLOT" release compile $$ || true
   return "$status"
 }
@@ -180,15 +181,15 @@ check_ios_layout() {
 }
 
 # The edges of the package graph that ADR-0009 §7 allows, as "<package>|<the packages it may declare>". The
-# extensions use only Domain and API (ADR-0007 §1), which therefore declare no UI and not AppData; only the app and
-# Features declare AppData, the store and the sync (ADR-0008 §5); the screens read the store, never the API
+# extensions use only Domain and API (ADR-0007 §1), which therefore declare no UI and not AppData; only the app and its tests
+# declare AppData, the store and the sync (ADR-0008 §5); screens use the contracts in Domain
 # (ADR-0008 §1); DesignSystem stands on nothing. A new package needs a line here, with the ADR that allows its edges.
 IOS_PACKAGE_EDGES=(
   "Domain|"
   "DesignSystem|"
   "API|Domain"
   "AppData|Domain API"
-  "Features|Domain AppData DesignSystem"
+  "Features|Domain DesignSystem"
 )
 # What a target of app/ios/project.yml other than the app and its tests may declare: an extension (ADR-0007 §1).
 IOS_EXTENSION_PACKAGES="Domain API"
@@ -256,7 +257,7 @@ check_ios_dependencies() {
 
 # Runs an xcodebuild build for the iOS Simulator and prints only its errors when it fails.
 ios_xcodebuild() {
-  local out
+  local out start=$SECONDS
   out="$(mktemp)"
   if ! compiling "xcodebuild $*" xcodebuild -destination "$IOS_SIM_DESTINATION" "$@" build >"$out" 2>&1; then
     grep -E 'error:|BUILD FAILED' "$out" >&2 || tail -n 30 "$out" >&2
@@ -264,6 +265,7 @@ ios_xcodebuild() {
     return 1
   fi
   rm -f "$out"
+  printf 'ios: build %s took %s s.\n' "$*" "$(( SECONDS - start ))"
 }
 
 # Each package builds on its own, with a build folder of its own that holds only what it declares; an import of a
@@ -292,27 +294,38 @@ check_ios_build() {
     fail "the iOS app does not build: fix the errors above."
 }
 
+# Both generators consume the same operation subset and the components it references.
+mobile_api_workdir() {
+  local work
+  need bun "install bun at the version pinned in .tool-versions"
+  work="$(mktemp -d)" || fail "could not create a temporary directory for the mobile API."
+  bun "$ROOT/scripts/check/api-scope.mjs" >"$work/openapi.json" || {
+    rm -rf "$work"
+    fail "could not select the mobile operations from shared/api/openapi.yaml: check scripts/check/api-scope.mjs."
+  }
+  printf '%s\n' "$work"
+}
+
 # The Swift client of the API (ADR-0003 §2): swift-openapi-generator, pinned by the tool package APIGenerator, writes
 # it from my's document into the committed target GeneratedAPI of the API package.
-API_DOCUMENT="$ROOT/shared/api/openapi.yaml"
 IOS_API="$IOS/Packages/API"
 IOS_API_GENERATED="$IOS_API/Sources/GeneratedAPI"
 IOS_API_GENERATOR="$IOS/Tools/APIGenerator"
 
 # Generates the Swift client into the directory $1 (relative to the root of the repository), which it creates; prints the generator's output when it fails.
 ios_api_generate_into() {
-  local out="$1" log
+  local out="$1" work
   [[ "$out" == /* ]] || out="$ROOT/$out"
-  need swift "install Xcode $(tr -d '[:space:]' <"$ROOT/.xcode-version") (CONTRIBUTING.md)"
+  need swift "install Swift 6.2 or later on Linux or use the selected Xcode on a Mac (CONTRIBUTING.md)"
   mkdir -p "$out"
-  log="$(mktemp)"
+  work="$(mobile_api_workdir)"
   if ! (cd "$IOS_API_GENERATOR" && compiling "swift-openapi-generator" swift run -c release swift-openapi-generator generate \
-    --config "$IOS_API/openapi-generator-config.yaml" --output-directory "$out" "$API_DOCUMENT") >"$log" 2>&1; then
-    grep -E 'error' "$log" >&2 || tail -n 30 "$log" >&2
-    rm -f "$log"
+    --config "$IOS_API/openapi-generator-config.yaml" --output-directory "$out" "$work/openapi.json") >"$work/log" 2>&1; then
+    grep -E 'error' "$work/log" >&2 || tail -n 30 "$work/log" >&2
+    rm -rf "$work"
     fail "swift-openapi-generator could not generate the Swift client from shared/api/openapi.yaml: fix what it says above in my, then import the document again (task api:import)."
   fi
-  rm -f "$log"
+  rm -rf "$work"
 }
 
 # Writes the Swift client into the API package, replacing what is there, or into the directory $1 when given.
@@ -408,12 +421,13 @@ ios_test_layer() {
   start=$SECONDS
   if [[ "$IOS_TEST_PHASE" == build ]]; then
     local arg build=()
-    for arg in "$@"; do [[ "$arg" == -only-testing:* ]] || build+=("$arg"); done # which tests run is for the run phase
+    for arg in "$@"; do [[ "$arg" == -only-testing:* || "$arg" == -skip-testing:* ]] || build+=("$arg"); done # which tests run is for the run phase
     compiling "the iOS $layer tests" xcodebuild build-for-testing -destination "$IOS_SIM_DESTINATION" "${build[@]}" >"$log" 2>&1 || {
       grep -E 'error:|BUILD FAILED' "$log" >&2 || tail -n 30 "$log" >&2
       printf 'ios: the %s tests do not build; the log is %s.\n' "$layer" "${log#"$ROOT"/}" >&2
       return 1
     }
+    printf 'ios: built %s for testing in %s s.\n' "$layer" "$(( SECONDS - start ))"
     return 0
   fi
   rm -rf "$result"
@@ -459,10 +473,14 @@ ios_test_integration() {
     url="$("$ROOT/scripts/my.sh" url)" || fail "no local my answers: start it with task my:up (task ios:test does)."
   for entry in "${IOS_INTEGRATION_TESTS[@]}"; do
     pkg="${entry%%:*}" target="${entry#*:}"
+    # The scheme's unit build includes all its integration targets, too.
+    if [[ "$IOS_TEST_PHASE" == build && " ${IOS_UNIT_TESTS[*]}" == *" $pkg:"* ]]; then continue; fi
     (cd "$IOS/Packages/$pkg" && TEST_RUNNER_MY_URL="$url" ios_test_layer "integration-$pkg" -scheme "$pkg" \
       -derivedDataPath "$IOS_BUILD/packages/$pkg" -only-testing:"$target") || failed=1
   done
-  # The tests that need the Keychain, as the layer integration-keychain: hosted by the app, signed as the app is.
+  (( failed == 0 )) || fail "integration tests failed against $url"
+  [[ "${1:-}" != packages ]] || return 0
+  # The real-store reader tests and the app-hosted Keychain tests share a scheme.
   [[ "$IOS_TEST_PHASE" == build ]] && check_ios_generate
   TEST_RUNNER_MY_URL="$url" ios_test_layer integration-keychain -project "$IOS/Mycroblog.xcodeproj" \
     -scheme MycroblogKeychainTests -derivedDataPath "$IOS_BUILD/app" ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"} || failed=1
@@ -485,7 +503,7 @@ check_ios_test() {
 # scripts/my.sh, which the task starts.
 check_ios_test_flow() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
-  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app"
+  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" -only-testing:MycroblogUITests
     ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"}) url
   IOS_TEST_PHASE=build
   ios_test_layer flow "${args[@]}" || fail "the UI-flow tests do not build: fix the errors above."
@@ -494,6 +512,49 @@ check_ios_test_flow() {
   ios_test_boot
   TEST_RUNNER_MY_URL="$url" ios_test_layer flow "${args[@]}" ||
     fail "the UI-flow tests failed: the result bundle above holds a screen recording and the screens of each step."
+}
+
+# Each package keeps an isolated build root. For packages under test the scheme's
+# build-for-testing builds the package and its tests together.
+ios_package_build() {
+  local pkg
+  for pkg in $(ios_packages); do
+    if [[ " ${IOS_UNIT_TESTS[*]} ${IOS_INTEGRATION_TESTS[*]}" != *" $pkg:"* ]]; then
+      (cd "$IOS/Packages/$pkg" && ios_xcodebuild -scheme "$pkg" -derivedDataPath "$IOS_BUILD/packages/$pkg" -quiet)
+    fi
+  done
+  ios_test_unit
+  ios_test_integration packages
+}
+
+ios_package_tests() {
+  IOS_TEST_PHASE=run
+  ios_test_boot
+  ios_test_unit
+  ios_test_integration packages
+}
+
+# One archive per commit. The xctestrun refers to products relative to its own
+# location. Keep the directory structure, permissions and symlinks together.
+ios_app_products() {
+  local products="$IOS_BUILD/app/Build/Products"
+  ios_test_layer app -project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app"     "${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"}"
+  tar -cf "$IOS_BUILD/tests.tar" -C "$products" .
+}
+
+ios_run_products() {
+  local suite="$1" url runs=("$IOS_BUILD/app/Build/Products/"*.xctestrun) args=()
+  [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]] || fail 'expected one Mycroblog .xctestrun in the build products'
+  case "$suite" in
+    hosted) args=(-skip-testing:MycroblogUITests) ;;
+    accounts) args=(-only-testing:MycroblogUITests/AccountsFlowTests) ;;
+    reader) args=(-only-testing:MycroblogUITests -skip-testing:MycroblogUITests/AccountsFlowTests) ;;
+    *) fail "unknown iOS suite: $suite" ;;
+  esac
+  url="$("$ROOT/scripts/my.sh" url)"
+  IOS_TEST_PHASE=run
+  ios_test_boot
+  TEST_RUNNER_MY_URL="$url" ios_test_layer "$suite" -xctestrun "${runs[0]}" "${args[@]}"
 }
 
 # The version a tool of .tool-versions reports, in the form .tool-versions pins it, or nothing when it does not run.
@@ -555,10 +616,11 @@ check_xcode_version() {
 
 # The Android app (app/and) and the SDK packages it is built and launched with (CONTRIBUTING.md).
 ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+if [[ -z "${ANDROID_HOME:-}" && "$(uname -s)" == Linux ]]; then ANDROID_SDK="$HOME/Android/Sdk"; fi
 # Where avdmanager writes the AVDs and the emulator reads them: newer tools follow XDG_CONFIG_HOME, the emulator does not.
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 ANDROID_APP="$ROOT/app/and"
-ANDROID_SDK_PACKAGES=("platforms;android-37.2" "build-tools;37.0.0" "platform-tools" "emulator" "cmdline-tools;latest")
+ANDROID_SDK_PACKAGES=("platforms;android-37.2" "build-tools;37.0.0" "platform-tools")
 # The emulator image of this machine's architecture: arm64 on Apple silicon, x86_64 on a Linux CI runner.
 case "$(uname -m)" in
   arm64 | aarch64) ANDROID_ABI="arm64-v8a" ;;
@@ -579,10 +641,12 @@ need_android_sdk() {
   done
 }
 
-# Runs Gradle under the compile seat. No daemon is kept, and Kotlin compiles inside Gradle: an idle daemon would keep
+# Runs Gradle under the compile seat. Only Linux workstations keep a daemon between edits. On Mac it would keep
 # its memory after the seat is given back, and the next compile on the seat would not fit (ADR-0012 §1, §2).
 android_gradle() {
-  (cd "$ANDROID_APP" && ANDROID_HOME="$ANDROID_SDK" compiling "gradle $*" ./gradlew --console=plain -q --no-daemon \
+  local daemon=--no-daemon
+  if [[ -z "${CI:-}" && "$(uname -s)" == Linux ]]; then daemon=--daemon; fi
+  (cd "$ANDROID_APP" && ANDROID_HOME="$ANDROID_SDK" compiling "gradle $*" ./gradlew --console=plain -q "$daemon" \
     -Pkotlin.compiler.execution.strategy=in-process "$@")
 }
 
@@ -671,7 +735,6 @@ FABRIKT_VERSION="29.2.0"
 FABRIKT_SHA256="3166eac8c37ebdae70cfc3c52a953c25ab20f03494675a56f1c8b3c9de603458"
 FABRIKT_URL="https://repo1.maven.org/maven2/io/fabrikt/fabrikt/$FABRIKT_VERSION/fabrikt-$FABRIKT_VERSION.jar"
 FABRIKT_JAR="$ANDROID_APP/build/tools/fabrikt-$FABRIKT_VERSION.jar"
-ANDROID_API_SPEC="$ROOT/shared/api/openapi.yaml"
 ANDROID_API_SOURCES="$ANDROID_APP/core/api/src/generated/kotlin"
 ANDROID_API_PACKAGE="dev.mycroblog.core.api"
 FABRIKT_OPTIONS=(
@@ -690,10 +753,10 @@ need_fabrikt() {
 android_api_generate() {
   local dest="$1" work
   need_fabrikt
-  work="$(mktemp -d)"
+  work="$(mobile_api_workdir)"
   # The English locale keeps Fabrikt's messages, and anything it derives from the locale, the same on every machine.
   java -Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 -jar "$FABRIKT_JAR" \
-    --api-file "$ANDROID_API_SPEC" --base-package "$ANDROID_API_PACKAGE" --output-directory "$work" \
+    --api-file "$work/openapi.json" --base-package "$ANDROID_API_PACKAGE" --output-directory "$work" \
     "${FABRIKT_OPTIONS[@]}" >"$work/log" 2>&1 || {
     cat "$work/log" >&2
     rm -rf "$work"
@@ -790,18 +853,28 @@ boot_android() {
 
 # The test layers of the Android app that run on the JVM (ADR-0006 §1): the unit tests and the integration tests, the
 # last against the local my at MY_URL (task android:test starts it with task my:up).
+check_android_verify() {
+  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}"
+  local failed=0
+  android_ktlint || { echo 'android:check failed: run task android:format and fix remaining ktlint errors.' >&2; failed=1; }
+  (check_android_layout) || failed=1
+  check_android_test assembleDebug lint || failed=1
+  return "$failed"
+}
+
 check_android_test() {
   need_android_sdk "${ANDROID_SDK_PACKAGES[@]}"
   local url="${MY_URL:-}" tasks=(:core:model:test :core:api:test testDebugUnitTest :core:api:integrationTest :core:data:integrationTest)
   [[ -n "$url" ]] || url="$("$ROOT/scripts/my.sh" url)"
-  MY_URL="$url" android_gradle "${tasks[@]}" --continue ||
-    fail "the Android tests failed: fix what each failed test says above."
+  MY_URL="$url" android_gradle "$@" "${tasks[@]}" --continue ||
+    fail "Android verification failed. See each failing Gradle task above: assembleDebug/lint belong to android:check, test and integrationTest tasks to android:test."
+
 }
 
 # The UI-flow tests of the Android app (ADR-0006 §1), the instrumented tests of app/src/androidTest, on the phone
 # emulator drive-phone under the device seat.
 check_android_test_flow() {
-  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}" "$ANDROID_IMAGE"
+  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}" emulator "cmdline-tools;latest" "$ANDROID_IMAGE"
   android_gradle :app:assembleDebug :app:assembleDebugAndroidTest ||
     fail 'the Android build failed: fix what Gradle says above (cd app/and && ./gradlew :app:assembleDebugAndroidTest), then check again.'
   local url port
@@ -868,6 +941,11 @@ case "${1:-}" in
   ios-packages) check_ios_packages ;;
   ios-build) check_ios_build ;;
   ios-test) check_ios_test ;;
+  ios-quick) (cd "$IOS/Packages/Features" && ios_xcodebuild -scheme Features -derivedDataPath "$IOS_BUILD/packages/Features" -quiet) ;;
+  ios-package-build) ios_package_build ;;
+  ios-package-tests) ios_package_tests ;;
+  ios-app-products) ios_app_products ;;
+  ios-run-products) ios_run_products "${2:-}" ;;
   ios-test-flow) check_ios_test_flow ;;
   ios-api-generate) check_ios_api_generate "${2:-}" ;;
   ios-api-check) check_ios_api ;;
@@ -875,6 +953,8 @@ case "${1:-}" in
   android-lint) check_android_lint ;;
   android-format) check_android_format ;;
   android-layout) check_android_layout ;;
+  android-verify) check_android_verify ;;
+  android-quick) android_gradle :core:model:test :feature:timeline:impl:testDebugUnitTest :feature:settings:impl:compileDebugKotlin ;;
   android-test) check_android_test ;;
   android-test-flow) check_android_test_flow ;;
   android-api-generate) check_android_api_generate "${2:-}" ;;

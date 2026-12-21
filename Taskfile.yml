@@ -25,8 +25,7 @@ tasks:
       - harness:check
       - api:check
       - ios:check
-      - android:check
-      - android:test
+      - android:verify
       - relay:check
       - relay:test
     # The tests on a simulator run after every area has passed: one device at a time (ADR-0012 §2).
