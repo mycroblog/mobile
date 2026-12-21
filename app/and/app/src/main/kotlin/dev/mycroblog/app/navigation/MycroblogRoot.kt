@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -443,7 +444,7 @@ private val RailWidth = 80.dp
 private fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Int) {
     val icon = if (selected) destination.selectedIcon else destination.icon
     if (destination == TopLevelDestination.NOTIFICATIONS && unread > 0) {
-        val label = stringResource(R.string.notification_count, unread)
+        val label = pluralStringResource(R.plurals.notification_count, unread, unread)
         BadgedBox(
             badge = {
                 Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
