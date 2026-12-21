@@ -42,6 +42,11 @@ ids.each do |target, id|
 end
 raise unless spec.dig("targets", "Mycroblog", "settings", "base", "SWIFT_ACTIVE_COMPILATION_CONDITIONS").include?("BETA_WITHOUT_PUSH")
 rights = Beta.ios_entitlements(push: false)
+info = Plist.parse_xml(File.join(Beta::IOS, spec.dig("targets", "Mycroblog", "settings", "base", "INFOPLIST_FILE")))
+# The embedded WebRTC framework references both capture APIs, even in audio-only rooms.
+%w[NSCameraUsageDescription NSMicrophoneUsageDescription].each do |key|
+  raise "Missing purpose string for #{key}" if info[key].to_s.strip.empty?
+end
 raise if rights.key?("aps-environment")
 raise unless rights.fetch("com.apple.developer.associated-domains").include?("applinks:mobile.mycroblog.dev")
 raise unless rights.fetch("com.apple.security.application-groups").include?("group.dev.mycroblog.app")

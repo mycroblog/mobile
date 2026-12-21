@@ -9,6 +9,8 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Share your voice when you turn on the microphone in a voice room.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The calling library supports camera video, but mycroblog voice rooms use audio only. You can deny camera access and still join calls.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
