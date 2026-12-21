@@ -140,6 +140,14 @@ jobs:
       - name: Build the app and tests once
         working-directory: mobile
         run: task ios:app-products
+      - name: Keep the Xcode build log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-app-build-log
+          path: mobile/app/ios/build/test/app-build.log
+          if-no-files-found: ignore
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-products
