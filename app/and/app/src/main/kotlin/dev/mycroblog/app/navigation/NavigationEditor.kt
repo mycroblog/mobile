@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -146,7 +145,10 @@ internal fun FundingScreen(
     var section by androidx.compose.runtime.saveable.rememberSaveable(context.key) {
         androidx.compose.runtime.mutableStateOf<dev.mycroblog.core.model.AccountSection?>(null)
     }
-    val active = section
+    val active = section?.takeIf {
+        it == dev.mycroblog.core.model.AccountSection.ABOUT ||
+            it == dev.mycroblog.core.model.AccountSection.RESTRICTIONS
+    }
     if (active != null) {
         dev.mycroblog.feature.settings.impl.InformationPage(context, active) { section = null }
         return
@@ -161,7 +163,6 @@ internal fun FundingScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            dev.mycroblog.feature.settings.impl.PublicInformation { section = it }
             Text(meter.month, style = MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(progress = {
                 (meter.percent / 100f).coerceIn(0f, 1f)
@@ -169,13 +170,7 @@ internal fun FundingScreen(
             Text(stringResource(R.string.funding_progress, meter.percent))
             if (meter.covered) Text(stringResource(R.string.funding_covered))
             if (meter.estimated) Text(stringResource(R.string.funding_estimated))
-            meter.income?.let {
-                ListItem(supportingContent = { Text(it) }) { Text(stringResource(R.string.funding_income)) }
-            }
-            meter.target?.let {
-                val label = if (meter.targetIsCosts) R.string.funding_costs else R.string.funding_target
-                ListItem(supportingContent = { Text(it) }) { Text(stringResource(label)) }
-            }
+            dev.mycroblog.feature.settings.impl.PublicInformation(context) { section = it }
         }
     }
 }

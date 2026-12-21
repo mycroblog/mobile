@@ -173,12 +173,12 @@ struct RootNavigationTests {
         #expect(window.resolved(in: noMore).selection == .destination(.settings))
     }
 
-    @Test func supportersRespectTheAudienceEvenWhenOtherSectionsArePublic() {
+    @Test func supporterDirectoryRespectsAudienceWithoutOfferingPlansOrTips() {
         let server = ServerNavigation(
             bar: ["supporters"], menu: [], voiceEnabled: false, supporters: .signedIn,
             plansEnabled: true, tipsEnabled: true)
-        #expect(server.supporterSections(signedIn: false) == [.plans, .tips])
-        #expect(server.supporterSections(signedIn: true) == [.plans, .tips, .supporters])
+        #expect(server.supporterSections(signedIn: false).isEmpty)
+        #expect(server.supporterSections(signedIn: true) == [.supporters])
     }
 
     @Test func localOverridesAreIsolatedByAccountAndServerAndResetToTheCurrentDefault() throws {

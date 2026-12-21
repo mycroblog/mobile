@@ -36,10 +36,11 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     }
     entry<AccountSectionKey> { key ->
         val up = navigateUp(key)
-        if (up != null && context != null) {
+        val section = AccountSection.entries.firstOrNull { it.name == key.section }
+        if (up != null && context != null && section != null && section !in retiredSections) {
             AccountSectionScreen(
                 context,
-                AccountSection.valueOf(key.section),
+                section,
                 up,
                 key.preferenceGroup?.let(PreferenceGroup::valueOf),
             )
@@ -51,3 +52,13 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         ChooseServerRoute(onUp = navigateUp(key), onRead = readServer, onSignIn = signIn, onReviewLogin = onReviewLogin)
     }
 }
+
+// A restored stack can still contain keys from older app versions.
+private val retiredSections = setOf(
+    AccountSection.COSTS,
+    AccountSection.INCOME,
+    AccountSection.RATES,
+    AccountSection.FINANCE,
+    AccountSection.TIPS,
+    AccountSection.PLANS,
+)

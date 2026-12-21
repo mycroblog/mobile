@@ -1,9 +1,12 @@
 package dev.mycroblog.core.data
 
+import dev.mycroblog.core.api.installApi
+import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.Instance
 import dev.mycroblog.core.model.InstanceLookup
 import dev.mycroblog.core.model.InstanceLookupFailure
 import dev.mycroblog.core.model.ServerAddress
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -16,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.io.IOException
 import java.net.ConnectException
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -41,6 +45,37 @@ class InstanceRepositoryTest {
         status: HttpStatusCode = HttpStatusCode.OK,
         type: String = "application/json",
     ) = respond(body, status, headersOf(HttpHeaders.ContentType, type))
+
+    @Test
+    fun aboutSeparatesRulesFromTheServerNameAndSurvivesMissingStatistics() = runTest {
+        val body = JsonObject(
+            Json.parseToJsonElement(response).jsonObject + Json.parseToJsonElement(
+                """
+                {"description":"A longer introduction","terms_url":"https://example.social/terms",
+                "contact":{"email":"admin@example.social"},
+                "rules":[{"id":"075c646b-b856-498b-be66-cf6475eaeaa1","text":"Members","hint":"Be kind"}]}
+                """,
+            ).jsonObject,
+        )
+        val engine = MockEngine { request ->
+            if (request.url.encodedPath.endsWith("/overview")) {
+                json("{}", HttpStatusCode.NotFound)
+            } else {
+                json(body.toString())
+            }
+        }
+        HttpClient(engine) { installApi(address.origin) }.use { client ->
+            val page = serverBooks(client, AccountSection.ABOUT, 2026, LocalDate.of(2026, 1, 1))
+            val about = requireNotNull(page.about)
+            assertEquals("A longer introduction", about.introduction)
+            assertEquals("admin@example.social", about.email)
+            assertEquals("Members", about.rules.single().text)
+            assertEquals("Be kind", about.rules.single().hint)
+            assertEquals("https://example.social/terms", about.terms)
+            assertEquals(null, about.members)
+            assertEquals(0, page.items.size)
+        }
+    }
 
     @Test
     fun itAsksForTheInstanceOfTheOrigin() {

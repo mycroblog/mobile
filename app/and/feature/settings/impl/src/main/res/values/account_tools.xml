@@ -78,5 +78,5 @@
     <string name="tools_about">About this server</string>
     <string name="tools_finance">Detailed server finances</string>
     <string name="tools_public">Server information</string>
-    <string name="tools_open">Open link</string>
+    <string name="server_finances_web">Server finances · View on the web</string>
 </resources>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="about_members">%1$s members</string>
+    <string name="about_since">Started %1$s</string>
+    <string name="about_closure">Server closure</string>
+    <string name="about_closes">Service ends %1$s</string>
+    <string name="about_export">Export by %1$s</string>
+    <string name="about_rules">Server rules</string>
+    <string name="about_contact">Contact the operators</string>
+    <string name="about_policies">Policies</string>
+    <string name="about_terms">Terms of service</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_commerce">Commercial disclosure</string>
+    <string name="about_status">Service status</string>
+    <string name="about_source">Source code</string>
+    <string name="about_version">Software version %1$s</string>
+</resources>

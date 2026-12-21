@@ -14,7 +14,9 @@ import dev.mycroblog.core.model.AccountItem
 import dev.mycroblog.core.model.AccountPage
 import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.AccountToolUnavailable
+import dev.mycroblog.core.model.ServerProfile
 import io.ktor.client.HttpClient
+import java.net.URI
 import java.time.LocalDate
 
 internal val publicInformation = setOf(
@@ -76,27 +78,30 @@ private fun ExchangeRatesInUse.rows() = rates.map {
 
 private suspend fun about(instance: InstanceClient): AccountPage {
     val server = instance.getInstance().result()
-    val rows = mutableListOf(AccountItem(server.name, server.shortDescription ?: server.domain))
-    server.closure?.let {
-        rows += AccountItem("Server closure", listOfNotNull(it.message, it.closesAt, it.exportUntil).joinToString("\n"))
-    }
-    rows += server.rules.map { AccountItem(it.text, it.hint.orEmpty()) }
-    val overview = instance.getInstanceOverview()
-    if (overview is NetworkResult.Success) {
-        overview.data.counts?.let { rows += AccountItem("Members", "${it.members} · Since ${it.startedAt}") }
-    }
-    for ((title, url) in listOf(
-        "Terms" to server.termsUrl,
-        "Privacy" to server.privacyPolicyUrl,
-        "Commerce" to server.commerceDisclosureUrl,
-        "Service status" to server.statusPageUrl,
-        "Server software ${server.version}" to server.sourceUrl,
-    )) {
-        if (url != null && url.scheme?.lowercase() in listOf("http", "https")) {
-            rows += AccountItem(title, url.toString(), url.toString())
-        }
-    }
-    return AccountPage(rows)
+    val counts = (instance.getInstanceOverview() as? NetworkResult.Success)?.data?.counts
+    fun URI?.web(): String? = this?.takeIf {
+        it.scheme?.lowercase() in listOf("http", "https") && it.host != null && it.userInfo == null
+    }?.toString()
+    val profile = ServerProfile(
+        name = server.name,
+        domain = server.domain,
+        introduction = server.description?.takeIf { it.isNotBlank() } ?: server.shortDescription,
+        image = server.thumbnail?.url.web(),
+        imageAlt = server.thumbnail?.alt,
+        members = counts?.members,
+        startedAt = counts?.startedAt,
+        closure = server.closure?.let { ServerProfile.Closure(it.message, it.closesAt, it.exportUntil) },
+        rules = server.rules.map { ServerProfile.Rule(it.text, it.hint?.takeIf(String::isNotBlank)) },
+        contact = server.contact?.account?.acct,
+        email = server.contact?.email,
+        terms = server.termsUrl.web(),
+        privacy = server.privacyPolicyUrl.web(),
+        commerce = server.commerceDisclosureUrl.web(),
+        status = server.statusPageUrl.web(),
+        source = server.sourceUrl.web(),
+        version = server.version,
+    )
+    return AccountPage(emptyList(), about = profile)
 }
 
 internal suspend fun serverBooks(http: HttpClient, section: AccountSection, year: Int, today: LocalDate): AccountPage {

@@ -97,7 +97,12 @@ public struct AccountToolPage: Sendable {
     public let items: [AccountItem]
     public let cursor: String?
 
-    public init(_ items: [AccountItem], cursor: String? = nil, options: DisplayOptions? = nil) {
+    public let about: ServerProfile?
+
+    public init(
+        _ items: [AccountItem], cursor: String? = nil, options: DisplayOptions? = nil, about: ServerProfile? = nil
+    ) {
+        self.about = about
         self.options = options
         self.items = items
         self.cursor = cursor

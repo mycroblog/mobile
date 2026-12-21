@@ -327,30 +327,29 @@ extension APIClient: AccountTools {
             switch try await generated.getInstance() {
             case .ok(let response):
                 let value = try response.body.json
-                var rows = [AccountItem(value.name, value.shortDescription ?? value.domain)]
+                var server = ServerProfile(name: value.name, domain: value.domain, version: value.version)
+                let introduction = value.description?.trimmingCharacters(in: .whitespacesAndNewlines)
+                server.introduction = introduction?.isEmpty == false ? introduction : value.shortDescription
+                server.image = ServerProfile.webURL(value.thumbnail?.url)
+                server.imageAlt = value.thumbnail?.alt
                 if let closure = value.closure {
-                    rows.append(
-                        .init(
-                            "Server closure",
-                            [
-                                closure.message, closure.closesAt.formatted(),
-                                "Export until " + closure.exportUntil.formatted(),
-                            ].compactMap { $0 }.joined(separator: "\n")))
+                    server.closure = (closure.message, closure.closesAt, closure.exportUntil)
                 }
-                rows += value.rules.map { .init($0.text, $0.hint ?? "") }
+                server.rules = value.rules.map { (text: $0.text, hint: $0.hint) }
+                server.contact = value.contact?.account?.value1.acct
+                server.email = value.contact?.email
                 if case .ok(let summary) = try? await generated.getInstanceOverview(),
-                    let counts = try summary.body.json.counts
+                    let counts = try? summary.body.json.counts
                 {
-                    rows.append(.init("Members", "\(counts.members) · Since \(counts.startedAt.formatted())"))
+                    server.members = counts.members
+                    server.startedAt = counts.startedAt
                 }
-                for (name, url) in [
-                    ("Terms", value.termsUrl), ("Privacy", value.privacyPolicyUrl),
-                    ("Commerce", value.commerceDisclosureUrl), ("Service status", value.statusPageUrl),
-                    ("Server software " + value.version, Optional(value.sourceUrl)),
-                ] {
-                    if let url { rows.append(.init(name, url, url)) }
-                }
-                return AccountToolPage(rows)
+                server.terms = ServerProfile.webURL(value.termsUrl)
+                server.privacy = ServerProfile.webURL(value.privacyPolicyUrl)
+                server.commerce = ServerProfile.webURL(value.commerceDisclosureUrl)
+                server.status = ServerProfile.webURL(value.statusPageUrl)
+                server.source = ServerProfile.webURL(value.sourceUrl)
+                return AccountToolPage([], about: server)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .costs:

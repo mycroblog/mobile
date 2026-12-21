@@ -68,7 +68,12 @@ data class DisplayOptions(
         languages.any { it.equals(language, true) }
 }
 
-data class AccountPage(val items: List<AccountItem>, val cursor: String? = null, val options: DisplayOptions? = null)
+data class AccountPage(
+    val items: List<AccountItem>,
+    val cursor: String? = null,
+    val options: DisplayOptions? = null,
+    val about: ServerProfile? = null,
+)
 
 data class EmojiSubmission(val shortcode: String, val replacing: String? = null) {
     val valid: Boolean get() = replacing != null || shortcode.matches(Regex("[A-Za-z0-9_]{2,30}"))

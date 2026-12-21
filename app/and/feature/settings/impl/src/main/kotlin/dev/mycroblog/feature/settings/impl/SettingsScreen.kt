@@ -198,7 +198,7 @@ fun AccountSwitcher(
     var information by rememberSaveable { mutableStateOf<AccountSection?>(null) }
     val guest = uiState.reader
     val here = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey }?.origin ?: guest?.origin
-    val current = information
+    val current = information?.takeIf { it == AccountSection.ABOUT || it == AccountSection.RESTRICTIONS }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -264,7 +264,7 @@ fun AccountSwitcher(
                             onAddAccount()
                         }
                     }
-                    if (uiState.shownKey == null) item { PublicInformation { information = it } }
+                    if (uiState.shownKey == null) item { PublicInformation(guest) { information = it } }
                 }
             }
         }
@@ -410,9 +410,18 @@ private fun String.isolated(): String = "\u2066$this\u2069"
 
 @Composable
 internal fun BrowserSetting(origin: String, path: String, @androidx.annotation.StringRes label: Int) {
+    BrowserLink(origin.trimEnd('/') + "/settings/" + path, label)
+}
+
+@Composable
+internal fun ServerFinances(origin: String) {
+    BrowserLink(origin.trimEnd('/') + "/about/costs", R.string.server_finances_web)
+}
+
+@Composable
+internal fun BrowserLink(url: String, @androidx.annotation.StringRes label: Int) {
     val handler = androidx.compose.ui.platform.LocalUriHandler.current
     val browser = stringResource(R.string.account_open_web)
-    val url = origin.trimEnd('/') + "/settings/" + path
     var failed by remember(url) { mutableStateOf(false) }
     TextButton(onClick = {
         try {

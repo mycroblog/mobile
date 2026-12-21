@@ -500,7 +500,6 @@
 "Manage Event" = "イベントを管理";
 "Manage Lists" = "リストを管理";
 "Manage Participant" = "参加者を管理";
-"Manage Supporter Plan" = "支援プランを管理";
 "Manage in Browser" = "ブラウザで管理";
 "Manual" = "手動";
 "Map link (optional)" = "地図のリンク（任意）";
@@ -810,7 +809,6 @@
 "Search" = "検索";
 "Security and Sessions" = "セキュリティとログイン履歴";
 "Security and sign-in" = "セキュリティとログイン";
-"Send a Tip" = "チップを送る";
 "Send to Requests" = "リクエストに振り分ける";
 "Sending · %@" = "送信中 · %@";
 "Sending…" = "送信中…";
@@ -1093,3 +1091,16 @@
 "Scan a mycroblog sign-in code or enter the server address manually." = "mycroblogのログイン用QRコードを読み取るか、サーバーのアドレスを手入力してください。";
 "Allow camera access in Settings or enter the server address manually." = "設定でカメラの使用を許可するか、サーバーのアドレスを手入力してください。";
 "The camera can’t scan right now. Try again or enter the server address manually." = "現在カメラで読み取れません。再試行するか、サーバーのアドレスを手入力してください。";
+"Server finances" = "サーバーの収支";
+"View on the web" = "Web で確認する";
+"Service ends" = "サービス終了";
+"Export deadline" = "データの書き出し期限";
+"Server rules" = "サーバーのルール";
+"Contact the operators" = "運営へのお問い合わせ";
+"Policies" = "規約・ポリシー";
+"Terms of service" = "利用規約";
+"Privacy policy" = "プライバシーポリシー";
+"Commercial disclosure" = "特定商取引法に基づく表記";
+"Source code" = "ソースコード";
+"Software version" = "ソフトウェアのバージョン";
+"Started %@" = "%@ 開設";

@@ -163,13 +163,8 @@ internal fun AccountSettingsScreen(
                 AccountGroup.SERVER -> {
                     section(AccountSection.ABOUT)
                     section(AccountSection.RESTRICTIONS)
-                    if (server?.plans != false) section(AccountSection.PLANS)
-                    if (server?.tips != false) section(AccountSection.TIPS)
-                    if (server?.supporters != false) section(AccountSection.SUPPORTERS)
-                    section(AccountSection.FINANCE)
-                    section(AccountSection.COSTS)
-                    section(AccountSection.INCOME)
-                    section(AccountSection.RATES)
+                    if (server?.supporters == true) section(AccountSection.SUPPORTERS)
+                    item { ServerFinances(account.origin) }
                 }
             }
             if (group == AccountGroup.SECURITY || group == AccountGroup.DATA || group == AccountGroup.SAFETY) {

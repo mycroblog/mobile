@@ -22,6 +22,24 @@ struct InstanceLookupTests {
     /// The bytes of `json`, an object written in a test.
     static func json(_ json: String) -> Data { Data(json.utf8) }
 
+    @Test func aboutKeepsTheProfileOutOfGenericRows() async throws {
+        let fixture = try SharedFixture.data("instance/response.json")
+        var data = try #require(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        data["description"] = "Full description"
+        data["contact"] = ["email": "admin@example.social"]
+        data["rules"] = [["id": UUID().uuidString, "text": "Members", "hint": "Be kind"]]
+        let transport = StubTransport(
+            status: .ok, contentType: "application/json", body: try JSONSerialization.data(withJSONObject: data))
+        let page = try await APIClient(origin: Self.origin, transport: transport).page(.about, cursor: nil)
+        let server = try #require(page.about)
+        #expect(page.items.isEmpty)
+        #expect(server.introduction == "Full description")
+        #expect(server.rules.first?.text == "Members")
+        #expect(server.rules.first?.hint == "Be kind")
+        #expect(server.email == "admin@example.social")
+        #expect(server.members == nil)
+    }
+
     @Test func fetchesTheInstanceFromTheOrigin() async throws {
         let transport = StubTransport(
             status: .ok,

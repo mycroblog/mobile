@@ -79,5 +79,5 @@
     <string name="tools_about">このサーバーについて</string>
     <string name="tools_finance">サーバーの収支詳細</string>
     <string name="tools_public">サーバー情報</string>
-    <string name="tools_open">リンクを開く</string>
+    <string name="server_finances_web">サーバーの収支を Web で確認する</string>
 </resources>

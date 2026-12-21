@@ -147,8 +147,6 @@ struct AccountSectionScreen: View {
         switch section {
         case .retention: "account/auto-delete"
         case .aliases: "account/aliases"
-        case .membership, .plans: "supporter"
-        case .tips: "supporter/tip"
         case .emojis, .emojiRequests: "custom-emojis"
         default: nil
         }

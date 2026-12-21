@@ -17,7 +17,4 @@
     <string name="funding_progress">%1$d%% of the monthly target</string>
     <string name="funding_estimated">The current figures are estimates.</string>
     <string name="funding_covered">The monthly target has been met.</string>
-    <string name="funding_income">Net income</string>
-    <string name="funding_target">Monthly target</string>
-    <string name="funding_costs">Monthly costs</string>
 </resources>

@@ -63,7 +63,7 @@ class NavigationLayout private constructor(
                 if (PublicTimeline.FEDERATED !in shown.timelines) add(TopLevelDestination.FEDERATED)
                 if (server?.voice != true && !inCall) add(TopLevelDestination.VOICE)
                 if (server?.funding == null) add(TopLevelDestination.FUNDING)
-                if (server == null || (!server.plans && !server.tips && !server.supporters)) {
+                if (server?.supporters != true) {
                     add(TopLevelDestination.SUPPORTERS)
                 }
             }

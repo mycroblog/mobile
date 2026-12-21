@@ -127,8 +127,6 @@ public struct ServerNavigation: Sendable, Hashable, Codable {
 
     public func supporterSections(signedIn: Bool) -> [AccountSection] {
         var sections = [AccountSection]()
-        if plansEnabled { sections.append(.plans) }
-        if tipsEnabled { sections.append(.tips) }
         if supporters == .everyone || (signedIn && supporters == .signedIn) { sections.append(.supporters) }
         return sections
     }

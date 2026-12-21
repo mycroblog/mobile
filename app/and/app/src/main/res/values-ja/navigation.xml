@@ -17,7 +17,4 @@
     <string name="funding_progress">月間目標の%1$d%%</string>
     <string name="funding_estimated">現在の金額は概算です。</string>
     <string name="funding_covered">今月の目標を達成しました。</string>
-    <string name="funding_income">純収入</string>
-    <string name="funding_target">月間目標</string>
-    <string name="funding_costs">毎月の費用</string>
 </resources>

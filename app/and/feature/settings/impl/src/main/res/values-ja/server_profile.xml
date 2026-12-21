@@ -1,0 +1,16 @@
+<resources>
+    <string name="about_members">メンバー %1$s 人</string>
+    <string name="about_since">%1$s 開設</string>
+    <string name="about_closure">サーバーの閉鎖</string>
+    <string name="about_closes">サービス終了　%1$s</string>
+    <string name="about_export">データの書き出し期限　%1$s</string>
+    <string name="about_rules">サーバーのルール</string>
+    <string name="about_contact">運営へのお問い合わせ</string>
+    <string name="about_policies">規約・ポリシー</string>
+    <string name="about_terms">利用規約</string>
+    <string name="about_privacy">プライバシーポリシー</string>
+    <string name="about_commerce">特定商取引法に基づく表記</string>
+    <string name="about_status">稼働状況</string>
+    <string name="about_source">ソースコード</string>
+    <string name="about_version">ソフトウェアのバージョン %1$s</string>
+</resources>

@@ -57,6 +57,13 @@ class NavigationLayoutTest {
     }
 
     @Test
+    fun plansAndTipsDoNotExposeAHiddenSupporterDirectory() {
+        val shown = ShownContext.SignedIn(account.copy(navigation = server.copy(supporters = false)))
+        val layout = NavigationLayout.resolve(shown, false)
+        assertFalse(TopLevelDestination.SUPPORTERS in layout.bar + layout.menu)
+    }
+
+    @Test
     fun unavailablePlacesAreSkippedBeforeLimitingAndRetainedInTheSavedOrder() {
         val shown = ShownContext.SignedIn(
             account.copy(

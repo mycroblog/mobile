@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +28,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -70,23 +68,8 @@ internal fun AccountSectionScreen(
 @Composable
 fun SupportersScreen(context: ReaderContext, navigation: ServerNavigation, up: (() -> Unit)?) {
     val model = hiltViewModel<AccountToolsViewModel>()
-    val sections = buildList {
-        if (navigation.plans) add(AccountSection.PLANS)
-        if (navigation.tips) add(AccountSection.TIPS)
-        if (navigation.supporters) add(AccountSection.SUPPORTERS)
-    }
-    var selected by rememberSaveable { mutableStateOf<AccountSection?>(null) }
-    val current = selected?.takeIf { it in sections } ?: sections.firstOrNull() ?: return
-    key(context, current) {
-        AccountPageView(context, current, model.tools, up, title = R.string.tools_supporters) {
-            FlowRow {
-                sections.forEach {
-                    FilterChip(selected = current == it, onClick = {
-                        selected = it
-                    }, label = { Text(stringResource(it.label())) })
-                }
-            }
-        }
+    if (navigation.supporters) {
+        key(context) { AccountPageView(context, AccountSection.SUPPORTERS, model.tools, up) }
     }
 }
 
@@ -99,14 +82,12 @@ private fun AccountPageView(
     back: (() -> Unit)?,
     title: Int = section.label(),
     preferences: PreferenceGroup? = null,
-    header: (@Composable () -> Unit)? = null,
 ) {
     var page by remember { mutableStateOf(AccountPage(emptyList())) }
     var pending by remember { mutableStateOf<Pair<AccountItem, AccountButton>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val links = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val updateDisplay = dev.mycroblog.core.designsystem.LocalUpdateDisplay.current
 
@@ -144,7 +125,12 @@ private fun AccountPageView(
         )
     }) { padding ->
         LazyColumn(contentPadding = padding) {
-            if (header != null) item { header() }
+            if (section == AccountSection.ABOUT) {
+                if (busy) item { LinearProgressIndicator() }
+                if (failed || unavailable) item { Text(stringResource(R.string.tools_failed), Modifier.padding(16.dp)) }
+                page.about?.let { serverProfile(it) }
+                return@LazyColumn
+            }
             val note = when {
                 preferences == PreferenceGroup.WRITING -> R.string.pref_instructions
                 section == AccountSection.REQUESTS -> R.string.pref_rule_explain
@@ -160,8 +146,6 @@ private fun AccountPageView(
             val web = when (section) {
                 AccountSection.RETENTION -> "account/auto-delete"
                 AccountSection.ALIASES -> "account/aliases"
-                AccountSection.MEMBERSHIP, AccountSection.PLANS -> "supporter"
-                AccountSection.TIPS -> "supporter/tip"
                 AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS -> "custom-emojis"
                 else -> null
             }
@@ -224,11 +208,6 @@ private fun AccountPageView(
                                 SelectionContainer { Text(detail) }
                             }
                             FlowRow {
-                                if (section == AccountSection.ABOUT && row.target.isNotEmpty()) {
-                                    TextButton(onClick = { links.openUri(row.target) }) {
-                                        Text(stringResource(R.string.tools_open))
-                                    }
-                                }
                                 row.buttons.filterNot { it == toggle }.forEach { action ->
                                     TextButton(onClick = { pending = row to action }, enabled = !busy) {
                                         Text(stringResource(action.label()))
@@ -320,18 +299,13 @@ private fun AccountConfirmation(
 }
 
 @Composable
-fun PublicInformation(select: (AccountSection) -> Unit) {
+fun PublicInformation(context: ReaderContext, select: (AccountSection) -> Unit) {
     FlowRow {
-        for (section in listOf(
-            AccountSection.ABOUT,
-            AccountSection.COSTS,
-            AccountSection.INCOME,
-            AccountSection.RATES,
-            AccountSection.RESTRICTIONS,
-        )) {
+        for (section in listOf(AccountSection.ABOUT, AccountSection.RESTRICTIONS)) {
             TextButton(onClick = { select(section) }) { Text(stringResource(section.label())) }
         }
     }
+    ServerFinances(context.origin)
 }
 
 @Composable

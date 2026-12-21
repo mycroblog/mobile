@@ -16,8 +16,6 @@ struct FundingScreen: View {
                 }
                 .accessibilityValue(Text("\(meter.percent)%"))
                 if meter.covered { Label("Target Reached", systemImage: "checkmark.circle") }
-                if let income = meter.income { LabeledContent("Income", value: income) }
-                if let target = meter.target { LabeledContent("Target", value: target) }
             } footer: {
                 if meter.estimated { Text("The estimate may change before the billing period closes.") }
             }
@@ -35,12 +33,6 @@ struct SupportersScreen: View {
     var body: some View {
         let account = session.account(of: context)
         List {
-            if server.plansEnabled {
-                Link("Manage Supporter Plan", destination: context.origin.appending(path: "settings/supporter"))
-            }
-            if server.tipsEnabled {
-                Link("Send a Tip", destination: context.origin.appending(path: "settings/supporter/tip"))
-            }
             ForEach(server.supporterSections(signedIn: account?.needsSignIn == false), id: \.self) { section in
                 SupportSection(section: section) { cursor in
                     if let account, !account.needsSignIn,
@@ -75,11 +67,6 @@ private struct SupportSection: View {
                 VStack(alignment: .leading) {
                     Text(verbatim: item.title)
                     if !item.detail.isEmpty { Text(verbatim: item.detail).foregroundStyle(.secondary) }
-                    if section == .about, let url = URL(string: item.target),
-                        ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-                    {
-                        Link("Open Link", destination: url)
-                    }
                 }
             }
             if loading {
@@ -116,25 +103,38 @@ struct ServerInformation: View {
     let session: ReaderSession
     let context: ReaderContext
 
+    private func load(_ section: AccountSection, cursor: String?) async throws -> AccountToolPage {
+        if let account = session.account(of: context), !account.needsSignIn,
+            let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
+        {
+            return try await tools.page(section, cursor: cursor)
+        }
+        guard let lookup = session.instanceLookup as? any PublicSupporterAccess else {
+            throw TimelineLoadError.unreachable
+        }
+        return try await lookup.supporters(
+            section, in: ReaderContext(origin: context.origin), cursor: cursor)
+    }
+
     var body: some View {
-        ForEach([AccountSection.about, .costs, .income, .rates, .restrictions], id: \.self) { section in
+        ForEach([AccountSection.about, .restrictions], id: \.self) { section in
             NavigationLink(LocalizedStringKey(section.rawValue)) {
                 List {
-                    SupportSection(section: section) { cursor in
-                        if let account = session.account(of: context), !account.needsSignIn,
-                            let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
-                        {
-                            return try await tools.page(section, cursor: cursor)
-                        }
-                        guard let lookup = session.instanceLookup as? any PublicSupporterAccess else {
-                            throw TimelineLoadError.unreachable
-                        }
-                        return try await lookup.supporters(
-                            section, in: ReaderContext(origin: context.origin), cursor: cursor)
+                    if section == .about {
+                        ServerProfileSections { try await load(.about, cursor: nil) }
+                    } else {
+                        SupportSection(section: section) { try await load(section, cursor: $0) }
                     }
                 }.navigationTitle(LocalizedStringKey(section.rawValue))
-            }
+            }.menuRowSeparator()
         }
+        Link(destination: context.origin.appending(path: "about/costs")) {
+            HStack {
+                Text("Server finances").foregroundStyle(.primary)
+                Spacer()
+                Label("View on the web", systemImage: "arrow.up.right.square")
+            }
+        }.menuRowSeparator()
     }
 }
 
@@ -149,19 +149,12 @@ struct ServerInformationButton: View {
                 NavigationStack {
                     List {
                         ServerInformation(session: session, context: context)
-                        if let account = session.account(of: context), !account.needsSignIn,
-                            let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
-                        {
-                            NavigationLink("Detailed server finances") {
-                                AccountSectionScreen(section: .finance, tools: tools, origin: context.origin)
-                            }
-                        }
                         if let server = session.serverNavigation(in: context),
                             !server.supporterSections(signedIn: context.isSignedIn).isEmpty
                         {
                             NavigationLink("Supporters") {
                                 SupportersScreen(session: session, context: context, server: server)
-                            }
+                            }.menuRowSeparator()
                         }
                     }
                     .navigationTitle(context.host)
