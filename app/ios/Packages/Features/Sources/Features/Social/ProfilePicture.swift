@@ -25,6 +25,9 @@ struct ProfilePicture: View {
                 .frame(width: header ? 240 : 80, height: 80)
                 .clipped()
             }
+            TakePhotoButton { jpeg in
+                prepare { try await CameraPhoto.write(jpeg) }
+            }
             PhotosPicker(selection: $selection, matching: .images) {
                 if header {
                     Label("Change Banner", systemImage: "photo")
@@ -44,21 +47,27 @@ struct ProfilePicture: View {
         .buttonStyle(.borderless)
         .onChange(of: selection) { _, item in
             guard let item else { return }
-            busy = true
-            error = nil
-            Task {
-                defer {
-                    busy = false
-                    selection = nil
+            selection = nil
+            prepare {
+                guard let file = try await item.loadTransferable(type: PickedMedia.self) else {
+                    throw CocoaError(.fileReadCorruptFile)
                 }
-                do {
-                    guard let file = try await item.loadTransferable(type: PickedMedia.self) else {
-                        throw CocoaError(.fileReadCorruptFile)
-                    }
-                    data = try await Self.crop(file.url, ratio: header ? 3 : 1)
-                } catch {
-                    self.error = "Cannot use this image. Choose a smaller picture or a different format."
-                }
+                return file.url
+            }
+        }
+    }
+
+    private func prepare(_ load: @escaping @MainActor () async throws -> URL) {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                let url = try await load()
+                data = try await Self.crop(url, ratio: header ? 3 : 1)
+            } catch {
+                self.error = "Cannot use this image. Choose a smaller picture or a different format."
             }
         }
     }

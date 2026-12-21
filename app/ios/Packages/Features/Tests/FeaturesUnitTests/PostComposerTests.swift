@@ -10,6 +10,18 @@ struct PostComposerTests {
     let author = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "alice", username: "alice", displayName: "Alice")
 
+    @Test func cameraPhotosUseSeparateTemporaryJPEGs() async throws {
+        let bytes = Data([0xff, 0xd8, 0xff, 0xd9])
+        let first = try await CameraPhoto.write(bytes)
+        defer { try? FileManager.default.removeItem(at: first) }
+        let second = try await CameraPhoto.write(bytes)
+        defer { try? FileManager.default.removeItem(at: second) }
+        #expect(first != second)
+        #expect(first.pathExtension == "jpg")
+        #expect(try Data(contentsOf: first) == bytes)
+        await #expect(throws: CocoaError.self) { try await CameraPhoto.write(Data()) }
+    }
+
     @Test func newDraftUsesServerDefaultsWithoutWideningPrivateReplies() {
         var account = author
         account.postingDefaults = PostingDefaults(

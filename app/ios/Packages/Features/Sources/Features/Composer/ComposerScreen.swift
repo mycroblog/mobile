@@ -53,6 +53,9 @@ struct ComposerScreen: View {
                             {
                                 Label("Insert Image", systemImage: "photo")
                             }.disabled(uploadingImage)
+                            TakePhotoButton { jpeg in
+                                uploadInlineImage { try await CameraPhoto.write(jpeg) }
+                            }.disabled(uploadingImage)
                         }.buttonStyle(.borderless).labelStyle(.iconOnly)
                         if uploadingImage { ProgressView("Uploading image…") }
                     }
@@ -199,21 +202,13 @@ struct ComposerScreen: View {
                 await write.value
             }
             .onChange(of: inlineImage) { _, selected in
-                guard let selected, let client, !uploadingImage else { return }
+                guard let selected else { return }
                 inlineImage = nil
-                uploadingImage = true
-                Task {
-                    defer { uploadingImage = false }
-                    do {
-                        guard let image = try await selected.loadTransferable(type: PickedMedia.self) else {
-                            throw CocoaError(.fileReadUnknown)
-                        }
-                        let file = try ImportedMedia(url: image.url, temporary: true)
-                        defer { file.release() }
-                        let id = try await client.articleImage(file.url, mime: file.mimeType)
-                        guard model.draft.article != nil, !model.isFinished else { return }
-                        insert(prefix: "![", suffix: "](media:\(id))")
-                    } catch { model.errorMessage = socialError(error) }
+                uploadInlineImage {
+                    guard let image = try await selected.loadTransferable(type: PickedMedia.self) else {
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    return image.url
                 }
             }
             .onAppear {
@@ -228,6 +223,22 @@ struct ComposerScreen: View {
             }
         }
         .interactiveDismissDisabled(model.hasUnsavedChanges || model.isAddingMedia)
+    }
+
+    private func uploadInlineImage(_ load: @escaping @MainActor () async throws -> URL) {
+        guard let client, !uploadingImage else { return }
+        uploadingImage = true
+        Task {
+            defer { uploadingImage = false }
+            do {
+                let url = try await load()
+                let file = try ImportedMedia(url: url, temporary: true)
+                defer { file.release() }
+                let id = try await client.articleImage(file.url, mime: file.mimeType)
+                guard model.draft.article != nil, !model.isFinished else { return }
+                insert(prefix: "![", suffix: "](media:\(id))")
+            } catch { model.errorMessage = socialError(error) }
+        }
     }
 
     private func insert(prefix: String, suffix: String = "") {
@@ -281,6 +292,15 @@ struct ComposerScreen: View {
             if model.isAddingMedia {
                 ProgressView("Adding media…")
             } else if model.draft.attachmentCount < (model.draft.article == nil ? 4 : 1) {
+                TakePhotoButton { jpeg in
+                    Task {
+                        await model.addMedia {
+                            let url = try await CameraPhoto.write(jpeg)
+                            return try ImportedMedia(url: url, temporary: true)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("take-photo")
                 PhotosPicker(
                     selection: $picked, matching: model.draft.article == nil ? .any(of: [.images, .videos]) : .images,
                     preferredItemEncoding: .compatible
