@@ -1,0 +1,35 @@
+package dev.mycroblog.core.data.store
+
+import androidx.room3.ColumnInfo
+import androidx.room3.Embedded
+import androidx.room3.Entity
+import androidx.room3.Index
+
+/** References the same actor and post records as timelines and threads (ADR-0008 §2). */
+@Entity(tableName = "notifications", primaryKeys = ["context", "id"], indices = [Index("context", "post_id")])
+data class NotificationEntity(
+    val context: String,
+    val id: String,
+    val type: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    val seen: Boolean,
+    @ColumnInfo(name = "actor_id") val actorId: String?,
+    @ColumnInfo(name = "post_id") val postId: String?,
+)
+
+@Entity(tableName = "notification_states", primaryKeys = ["context"])
+data class NotificationStateEntity(
+    val context: String,
+    val loaded: Boolean = false,
+    @ColumnInfo(name = "next_cursor") val nextCursor: String? = null,
+    val unread: Int = 0,
+)
+
+data class NotificationRow(
+    val id: String,
+    val type: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    val seen: Boolean,
+    val actor: String?,
+    @Embedded val status: TimelineRow?,
+)

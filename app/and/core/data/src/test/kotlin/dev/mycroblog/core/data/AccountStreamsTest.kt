@@ -1,0 +1,50 @@
+package dev.mycroblog.core.data
+
+import dev.mycroblog.core.model.ReaderContext
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeStringUtf8
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AccountStreamsTest {
+    @Test
+    fun leavingHomeKeepsNotificationsOnTheSameStream() = runBlocking<Unit> {
+        val body = ByteChannel()
+        val engine = MockEngine {
+            respond(body, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
+        }
+        val context = ReaderContext("https://example.social", "account")
+        val stream = AccountStreams { apiClient(engine, it.origin) }
+        val seen = Channel<String>(Channel.UNLIMITED)
+        fun listen(name: String) = launch {
+            stream.collect(context, { seen.send("open $name") }, { seen.send("$name ${it.kind}") })
+        }
+        try {
+            withTimeout(5_000) {
+                val home = listen("home")
+                assertEquals("open home", seen.receive())
+                val notifications = listen("badge")
+                assertEquals("open badge", seen.receive())
+                home.cancelAndJoin()
+                body.writeStringUtf8("event: notification\ndata: {}\n\nevent: notifications_read\ndata: {}\n\n")
+                body.flush()
+                assertEquals("badge notification", seen.receive())
+                assertEquals("badge notifications_read", seen.receive())
+                notifications.cancelAndJoin()
+                assertEquals(1, engine.requestHistory.size)
+            }
+        } finally {
+            body.flushAndClose()
+            engine.close()
+        }
+    }
+}

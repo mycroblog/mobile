@@ -7,6 +7,8 @@
     <string name="destination_local">Local</string>
     <string name="destination_federated">Federated</string>
     <string name="destination_notifications">Notifications</string>
+    <string name="notification_count">%1$d unread</string>
+    <string name="notification_many">99+</string>
     <string name="destination_search">Search</string>
     <string name="destination_messages">Messages</string>
     <string name="destination_profile">Profile</string>

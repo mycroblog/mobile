@@ -6,3 +6,7 @@ import kotlinx.serialization.Serializable
 /** The notifications. */
 @Serializable
 data object NotificationsKey : NavKey
+
+/** Only the account ID travels in navigation state. The surrounding stack belongs to the reader. */
+@Serializable
+data class NotificationAccountKey(val accountId: String) : NavKey

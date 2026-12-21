@@ -31,6 +31,7 @@ import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.feature.notifications.impl.R as NotificationsR
 import dev.mycroblog.feature.settings.impl.R as SettingsR
 import dev.mycroblog.feature.timeline.impl.R as TimelineR
 import java.io.File
@@ -200,6 +201,30 @@ class SignInFlowTest {
             }
         }
 
+    /** The person stays in Notifications while another account mentions them. */
+    private fun receiveMention(my: HeadlessMy, token: String, marker: String) {
+        open(R.string.destination_notifications)
+        val text = "A live mention $marker"
+        val mention = my.changePost(token, text = "@layla $text")
+        try {
+            val row = showing(text, substring = true) and hasClickAction()
+            waitFor(row, "a mention without refreshing")
+            waitFor(showing(string(NotificationsR.string.notifications_mention, "@ren")), "the notification actor")
+            compose.onAllNodes(row).onFirst().performClick()
+            waitFor(threadTitle, "the mentioned post")
+            waitFor(showing(text, substring = true), "the mention in the thread")
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor(row, "the notification list again")
+            waitForNone(
+                row and showing(string(NotificationsR.string.notifications_unread), substring = true),
+                "unread marker",
+            )
+            open(R.string.destination_home)
+        } finally {
+            my.changePost(token, mention)
+        }
+    }
+
     /** Save an edit, publish it from the editor, then reply to the actual post in its thread. */
     private fun publishAndReply(marker: String) {
         val body = "My new post $marker"
@@ -303,6 +328,7 @@ class SignInFlowTest {
         my.changePost(token, first)
         publishAndReply(marker)
         publishMedia(layla, marker)
+        receiveMention(my, renTokens.accessToken, marker)
 
         val ren = signIn(myUrl, renTokens)
         waitFor(signedInAs(ren), "Home of ${ren.handle} once signed in")

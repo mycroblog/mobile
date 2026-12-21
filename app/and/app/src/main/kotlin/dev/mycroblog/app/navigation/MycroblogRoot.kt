@@ -24,6 +24,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -54,15 +56,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -83,6 +90,7 @@ import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.messages.impl.messagesEntries
+import dev.mycroblog.feature.notifications.impl.NotificationsViewModel
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
@@ -206,6 +214,29 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
     )
     val access = { accessState.value }
 
+    val account = (shown as? ShownContext.SignedIn)?.account?.takeIf { it.context.key == key }
+    val reader = account?.takeUnless { it.needsSignIn }?.context
+    val notifications = hiltViewModel<NotificationsViewModel>()
+    val lifecycle = LocalLifecycleOwner.current
+    val unread = if (reader != null) {
+        LaunchedEffect(reader, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { notifications.follow(reader) }
+        }
+        val state by remember(reader) { notifications.state(reader) }.collectAsStateWithLifecycle(null)
+        state?.unreadCount ?: 0
+    } else {
+        0
+    }
+    val notificationAccess = rememberUpdatedState(
+        if (account?.needsSignIn ==
+            true
+        ) {
+            AccountAccess.SignedOut { ServerAddress.parse(account.origin)?.let(onSignIn) }
+        } else {
+            access()
+        },
+    )
+
     val entryProvider = entryProvider<NavKey> {
         timelineEntries(
             state::navigateUp,
@@ -215,7 +246,7 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
             onSignIn,
             homeIsTimeline = (shown as? ShownContext.SignedIn)?.account?.needsSignIn == false,
         )
-        notificationsEntries(state::navigateUp, access)
+        notificationsEntries(state::navigateUp, { notificationAccess.value }, reader, notifications, state::openDetail)
         searchEntries(state::navigateUp)
         messagesEntries(state::navigateUp, access)
         profileEntries(state::navigateUp, access)
@@ -259,7 +290,7 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
     val top = state.shownStacks.last().lastOrNull()
     val immersive = top is MediaViewerKey || top is ComposeKey
     Box(Modifier.fillMaxSize()) {
-        RootLayout(state, immersive) { display(shownEntries) }
+        RootLayout(state, immersive, unread) { display(shownEntries) }
         SnackbarHost(
             snackbars,
             Modifier
@@ -287,19 +318,19 @@ private fun accountAccess(
 
 /** The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive]. */
 @Composable
-private fun RootLayout(state: RootNavigationState, immersive: Boolean, content: @Composable () -> Unit) {
+private fun RootLayout(state: RootNavigationState, immersive: Boolean, unread: Int, content: @Composable () -> Unit) {
     if (state.barLayout) {
         val barInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(barInsets))) {
                 content()
             }
-            if (!immersive) RootNavigationBar(state)
+            if (!immersive) RootNavigationBar(state, unread)
         }
     } else {
         val railInsets = NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
         Row(Modifier.fillMaxSize()) {
-            if (!immersive) RootNavigationRail(state)
+            if (!immersive) RootNavigationRail(state, unread)
             Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets))) {
                 content()
             }
@@ -333,7 +364,7 @@ private fun signInFailureMessage(failure: SignInFailure): String? = when (failur
  * level.
  */
 @Composable
-private fun RootNavigationBar(state: RootNavigationState) {
+private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
     val labels = state.items.map { stringResource(it.label) } + stringResource(R.string.destination_more)
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
@@ -352,7 +383,7 @@ private fun RootNavigationBar(state: RootNavigationState) {
                 NavigationBarItem(
                     selected = selected,
                     onClick = { state.select(destination) },
-                    icon = { DestinationIcon(destination, selected) },
+                    icon = { DestinationIcon(destination, selected, unread) },
                     label = { Text(labels[index], style = labelStyle, maxLines = 1, softWrap = false) },
                 )
             }
@@ -373,7 +404,7 @@ private val BarItemSpacing = 8.dp
  * window is too short for them all, as on a phone in landscape, and the selected one is scrolled into view.
  */
 @Composable
-private fun RootNavigationRail(state: RootNavigationState) {
+private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
     Surface(color = NavigationRailDefaults.ContainerColor, modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
@@ -397,7 +428,7 @@ private fun RootNavigationRail(state: RootNavigationState) {
                 NavigationRailItem(
                     selected = selected,
                     onClick = { state.select(destination) },
-                    icon = { DestinationIcon(destination, selected) },
+                    icon = { DestinationIcon(destination, selected, unread) },
                     label = { Text(stringResource(destination.label), textAlign = TextAlign.Center) },
                     modifier = Modifier.bringIntoViewRequester(requester),
                 )
@@ -409,6 +440,18 @@ private fun RootNavigationRail(state: RootNavigationState) {
 private val RailWidth = 80.dp
 
 @Composable
-private fun DestinationIcon(destination: TopLevelDestination, selected: Boolean) {
-    Icon(if (selected) destination.selectedIcon else destination.icon, contentDescription = null)
+private fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Int) {
+    val icon = if (selected) destination.selectedIcon else destination.icon
+    if (destination == TopLevelDestination.NOTIFICATIONS && unread > 0) {
+        val label = stringResource(R.string.notification_count, unread)
+        BadgedBox(
+            badge = {
+                Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
+                    Text(if (unread > 99) stringResource(R.string.notification_many) else unread.toString())
+                }
+            },
+        ) { Icon(icon, contentDescription = null) }
+    } else {
+        Icon(icon, contentDescription = null)
+    }
 }

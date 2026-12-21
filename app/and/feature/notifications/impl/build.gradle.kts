@@ -2,3 +2,11 @@
 plugins {
     alias(libs.plugins.mycroblog.feature.impl)
 }
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":feature:timeline:api"))
+    implementation(libs.androidx.compose.material3.adaptive)
+    implementation(libs.androidx.compose.material3.adaptive.navigation3)
+    implementation(libs.coil.compose)
+}

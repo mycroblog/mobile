@@ -48,6 +48,7 @@ class TimelineSync @Inject constructor(
 ) : TimelineLoader {
     private val dao = database.timelines()
     private val writing = Mutex()
+    internal val accountStreams = AccountStreams { contextClient(engine, accounts, it) }
 
     /**
      * Reads the newest page and follows its cursor until it meets the stored order, up to [MAX_PAGES] pages; the new
@@ -162,6 +163,14 @@ class TimelineSync @Inject constructor(
     /** The server starts at the instant of subscription. Read the gap while the stream buffers new events. */
     override suspend fun stream(context: ReaderContext, timeline: Timeline, onRefresh: (TimelineLoad) -> Unit) {
         if (context.accountId == null) return
+        if (timeline == HomeTimeline) {
+            accountStreams.collect(
+                context,
+                onOpen = { onRefresh(refresh(context, timeline)) },
+                onEvent = { applyEvent(context, timeline, it) },
+            )
+            return
+        }
         readTimelineStream(
             client = { contextClient(engine, accounts, context) },
             timeline = timeline,
@@ -246,7 +255,7 @@ class TimelineSync @Inject constructor(
     }
 }
 
-private fun NetworkError.toFailure(retryAfter: String?): TimelineFailure = when (this) {
+internal fun NetworkError.toFailure(retryAfter: String?): TimelineFailure = when (this) {
     is NetworkError.Http -> when (statusCode) {
         HTTP_NOT_FOUND -> TimelineFailure.NotOffered
 
