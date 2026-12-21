@@ -23,6 +23,9 @@ PORT="${MY_PORT:-8790}"
 STATE="$MAIN/.tmp"
 TREE="$STATE/my"
 PIDFILE="$STATE/my.pid"
+COMMIT="$(tr -d '[:space:]' <"$ROOT/shared/api/my-commit")"
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "my: invalid shared/api/my-commit" >&2; exit 1; }
+BINARY="$STATE/demo/$(uname -s)-$(uname -m)/$COMMIT/my"
 LOG="$STATE/my.log"
 READY_TIMEOUT=900 # seconds; the first start builds bin/my and the web client
 HTTPS_PORT="${MY_HTTPS_PORT:-8791}"
@@ -42,8 +45,7 @@ answers() { curl -fsS -o /dev/null --max-time 5 "$(url)/api/v1/instance" 2>/dev/
 
 # The worktree of my at the recorded commit, made or moved there.
 prepare_tree() {
-  local commit
-  commit="$(tr -d '[:space:]' <"$ROOT/shared/api/my-commit")"
+  local commit="$COMMIT"
   git -C "$MY" rev-parse --git-dir >/dev/null 2>&1 ||
     fail "$MY is not a checkout of mycroblog/my: git clone https://github.com/mycroblog/my next to this repository, or set MY to one."
   git -C "$MY" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$MY" fetch -q origin ||
@@ -64,19 +66,46 @@ prepare_tree() {
 
 need() { (cd "$TREE" && command -v "$1" >/dev/null 2>&1) || fail "$1 is not installed: $2."; }
 
+# Only the binary (which embeds the web client) is reusable. Each launch seeds a fresh database.
+prepare_demo() {
+  prepare_tree
+  mkdir -p "$TREE/bin" "$(dirname "$BINARY")"
+  if [[ ! -x "$BINARY" ]]; then
+    "$ROOT/scripts/check/slot.sh" take compile "$$" "building the my demo"
+    local status=0
+    (cd "$TREE" && scripts/task.sh go:bin GO_TAGS=e2e_fakes) >"$STATE/my-build.log" 2>&1 || status=$?
+    "$ROOT/scripts/check/slot.sh" release compile "$$"
+    if (( status )); then
+      tail -n 30 "$STATE/my-build.log" >&2
+      fail "could not build the my demo for $COMMIT"
+    fi
+    cp "$TREE/bin/my" "$BINARY.$$"
+    mv "$BINARY.$$" "$BINARY"
+  else
+    # Replace by rename, even if another process is executing the old binary.
+    cp "$BINARY" "$TREE/bin/my.$$"
+    mv "$TREE/bin/my.$$" "$TREE/bin/my"
+  fi
+}
+
+current_demo() {
+  running && answers && [[ "$(cat "$PIDFILE.commit" 2>/dev/null)" == "$COMMIT" ]]
+}
+
 up() {
-  if running && answers; then
+  if current_demo; then
     url
     return
   fi
   running && down
   answers && fail "something else answers on port $PORT: stop it, or set MY_PORT to a free port."
-  prepare_tree
+  prepare_demo
   : >"$LOG"
   # Job control gives the server its own process group, which down signals as a whole.
   set -m
-  (cd "$TREE" && DEMO_PORT="$PORT" exec nohup scripts/task.sh web:demo) >>"$LOG" 2>&1 &
+  (cd "$TREE" && DEMO_PORT="$PORT" exec nohup bun --conditions=@mycroblog/source web/e2e/src/server/main.ts) >>"$LOG" 2>&1 &
   echo $! >"$PIDFILE"
+  echo "$COMMIT" >"$PIDFILE.commit"
   set +m
   local waited=0
   until grep -q 'demo: ready at' "$LOG"; do
@@ -100,7 +129,7 @@ down() {
     for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
     if kill -0 "$pid" 2>/dev/null; then kill -KILL -- "-$pid" 2>/dev/null || true; fi
   fi
-  rm -f "$PIDFILE"
+  rm -f "$PIDFILE" "$PIDFILE.commit"
 }
 
 https_url() { printf 'https://my.localhost:%s\n' "$HTTPS_PORT"; }
@@ -125,21 +154,6 @@ https_cert() {
   mkcert -cert-file "$CERTS/my.localhost.pem" -key-file "$CERTS/my.localhost-key.pem" my.localhost >/dev/null 2>&1 ||
     fail "mkcert could not make a certificate for my.localhost: run mkcert my.localhost to see why."
   cp "$caroot/rootCA.pem" "$CERTS/ca.pem"
-}
-
-# bin/my as the test build (GO_TAGS=e2e_fakes) of the recorded commit, built under the compile seat when it is not.
-https_bin() {
-  local want have
-  want="$(git -C "$TREE" describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)"
-  have="$("$TREE/bin/my" version 2>/dev/null || true)"
-  if [[ "$have" == "my $want" ]] && "$TREE/bin/my" dev 2>&1 | grep -q oidc-provider; then return; fi
-  "$ROOT/scripts/check/slot.sh" take compile "$$" "scripts/my.sh up-https: building my"
-  if ! (cd "$TREE" && scripts/task.sh go:bin GO_TAGS=e2e_fakes) >>"$HTTPS_LOG" 2>&1; then
-    "$ROOT/scripts/check/slot.sh" release compile "$$"
-    tail -n 30 "$HTTPS_LOG" >&2
-    fail "bin/my did not build: read $HTTPS_LOG."
-  fi
-  "$ROOT/scripts/check/slot.sh" release compile "$$"
 }
 
 # A port that nothing listens on now.
@@ -194,8 +208,7 @@ up_https() {
   mkdir -p "$HTTPS"
   : >"$HTTPS_LOG"
   https_cert
-  prepare_tree
-  https_bin
+  prepare_demo
   rm -rf "$HTTPS_DATA"
   mkdir -p "$HTTPS_DATA/blobs"
   local fakes="$TREE/.tmp/mailpit" push_port oidc_port client
@@ -277,10 +290,11 @@ down_https() {
 }
 
 case "${1:-}" in
+  prepare) prepare_demo ;;
   up) up ;;
   down) down ;;
   url)
-    if ! { running && answers; }; then fail "no local my is running: start it with task my:up."; fi
+    if ! current_demo; then fail "no local my is running: start it with task my:up."; fi
     url ;;
   up-https) up_https ;;
   down-https) down_https ;;
@@ -289,5 +303,5 @@ case "${1:-}" in
       fail "no local my over HTTPS is running: start it with scripts/my.sh up-https."
     fi
     if [[ "$1" == url-https ]]; then https_url; else printf '%s\n' "$CERTS/ca.pem"; fi ;;
-  *) fail "usage: scripts/my.sh up | down | url | up-https | down-https | url-https | ca-https" ;;
+  *) fail "usage: scripts/my.sh prepare | up | down | url | up-https | down-https | url-https | ca-https" ;;
 esac

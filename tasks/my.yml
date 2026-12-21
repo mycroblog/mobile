@@ -4,6 +4,7 @@ version: "3"
 
 tasks:
   up:
+    run: once
     desc: Start a local my (or reuse the running one) at the commit of shared/api/my-commit and print its URL (MY=<my checkout>, MY_PORT=<port>)
     dir: "{{.ROOT_DIR}}"
     cmds:
