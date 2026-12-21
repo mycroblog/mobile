@@ -34,6 +34,10 @@ extension TimelineSync {
     ///
     /// - Throws: A `TimelineLoadError` (`.notFound` after recording it), or `CancellationError`.
     @concurrent public func refreshThread(of postID: String, in context: ReaderContext) async throws {
+        try await updates.run { try await self.readThread(of: postID, in: context) }
+    }
+
+    private func readThread(of postID: String, in context: ReaderContext) async throws {
         guard let postSource else { throw TimelineLoadError.invalidAnswer }
         do {
             async let post = postSource.post(id: postID, in: context)

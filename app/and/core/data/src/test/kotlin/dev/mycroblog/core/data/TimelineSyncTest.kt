@@ -1,5 +1,6 @@
 package dev.mycroblog.core.data
 
+import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
@@ -66,6 +67,56 @@ class TimelineSyncTest {
     private suspend fun refresh(): TimelineLoad = launch.sync.refresh(context, local)
 
     private suspend fun loadOlder(): TimelineLoad = launch.sync.loadOlder(context, local)
+
+    @Test
+    fun liveChangesShareOnePostAcrossTimelinesButStayWithTheirAccount() = test {
+        val reader = ReaderContext(address.origin, "reader")
+        val other = ReaderContext(address.origin, "other")
+        val first = StreamEvent("update", my.answered(1).toString())
+        val second = StreamEvent("update", my.answered(2).toString())
+        launch.sync.applyEvent(other, HomeTimeline, first)
+        launch.sync.applyEvent(reader, local, first)
+        launch.sync.applyEvent(reader, HomeTimeline, first)
+        launch.sync.applyEvent(reader, HomeTimeline, second)
+        launch.sync.applyEvent(reader, HomeTimeline, first)
+        val home = launch.timelines.posts(reader, HomeTimeline)
+        assertEquals(ids(listOf(2, 1)), home.first().map { it.id })
+
+        my.contents[1] = "<p>edited</p>"
+        launch.sync.applyEvent(reader, local, StreamEvent("status_update", my.answered(1).toString()))
+        val edited = launch.timelines.posts(reader, local).first().single()
+        assertEquals(edited, home.first().last())
+        val unchanged = launch.timelines.posts(other, HomeTimeline).first().single()
+        assertTrue(edited.content != unchanged.content)
+
+        val deletion = StreamEvent("delete", """{"id":"${FakeMy.id(1)}"}""")
+        launch.sync.applyEvent(reader, HomeTimeline, deletion)
+        launch.sync.applyEvent(reader, HomeTimeline, deletion)
+        assertTrue(launch.timelines.posts(reader, local).first().isEmpty())
+        assertEquals(FakeMy.id(2), home.first().single().id)
+        assertEquals(unchanged, launch.timelines.posts(other, HomeTimeline).first().single())
+    }
+
+    @Test
+    fun catchUpDropsPostsMissingFromTheOverlapAndKeepsOlderPages() = test {
+        my.post("local", 6)
+        refresh()
+        loadOlder()
+        my.timelines.getValue("local").remove(5)
+        my.post("local", 1)
+        refresh()
+        assertEquals(server(), stored())
+    }
+
+    @Test
+    fun catchUpDropsTheDeletedLastPostWhenTheServerHasNoMorePages() = test {
+        my.post("local", 3)
+        refresh()
+        my.timelines.getValue("local").remove(1)
+        refresh()
+        assertEquals(server(), stored())
+        assertFalse(launch.timelines.state(context, local).first().hasOlder)
+    }
 
     @Test
     fun aFirstRefreshStoresTheNewestPostsInTheServersOrder() = test {

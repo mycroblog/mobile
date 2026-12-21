@@ -689,6 +689,147 @@ package enum Operations {
             }
         }
     }
+    /// Get the home timeline
+    ///
+    /// The viewer's own posts and boosts and those of the accounts the viewer follows, and the
+    /// `public` and `local` posts of other accounts with a hashtag the viewer follows (which
+    /// carry `followed_tags`), newest first, each once, in the viewer's timeline languages.
+    ///
+    ///
+    /// - Remark: HTTP `GET /timelines/home`.
+    /// - Remark: Generated from `#/paths//timelines/home/get(getHomeTimeline)`.
+    package enum GetHomeTimeline {
+        package static let id: Swift.String = "getHomeTimeline"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/timelines/home/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/timelines/home/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/timelines/home/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.GetHomeTimeline.Input.Query
+            /// - Remark: Generated from `#/paths/timelines/home/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetHomeTimeline.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetHomeTimeline.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.GetHomeTimeline.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.GetHomeTimeline.Input.Query = .init(),
+                headers: Operations.GetHomeTimeline.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            /// A page of posts and boosts, newest first.
+            ///
+            /// - Remark: Generated from `#/paths//timelines/home/get(getHomeTimeline)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Components.Responses.StatusPage)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Components.Responses.StatusPage {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//timelines/home/get(getHomeTimeline)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
     /// Get the local timeline
     ///
     /// The public posts of the instance's accounts, newest first, and their local posts for a

@@ -105,8 +105,9 @@ public final class AccountManager: ReaderAccounts {
     /// The sync of `account`'s timelines, whose requests are the account's; nil when the store could not be opened or
     /// the account is not signed in here.
     public func sync(of account: SignedInAccount) -> TimelineSync? {
-        guard let sync, accounts().contains(where: { $0.id == account.id }) else { return nil }
+        guard let sync else { return nil }
         return state.withLock { state in
+            guard accounts().contains(where: { $0.id == account.id && !$0.needsSignIn }) else { return nil }
             if let accountSync = state.syncs[account.id] { return accountSync }
             let source = RemoteTimelineSource(session: session, tokens: tokens(ofKey: account.id, in: &state))
             let accountSync = TimelineSync(store: sync.store, source: source)
@@ -246,19 +247,20 @@ public final class AccountManager: ReaderAccounts {
         if let credential = try? credentials.credential(of: account.id) {
             try? revocations.save(credential, as: UUID().uuidString)
         }
-        forgetLocally(account)
+        await forgetLocally(account)
         try? await sync?.forget(account.context)
         await sendPendingRevocations()
     }
 
-    private func forgetLocally(_ account: SignedInAccount) {
+    private func forgetLocally(_ account: SignedInAccount) async {
         try? credentials.delete(account.id)
         // The record first, so that no sync of the account is made again once its sync is dropped.
         change { accounts in accounts.removeAll { $0.id == account.id } }
-        state.withLock { state in
+        let removed = state.withLock { state in
             state.refreshers[account.id] = nil
-            state.syncs[account.id] = nil
+            return state.syncs.removeValue(forKey: account.id)
         }
+        await removed?.updates.stop()
     }
 
     /// Sends the revocations queued by signing out; one whose server does not answer stays queued.
@@ -288,7 +290,7 @@ public final class AccountManager: ReaderAccounts {
     /// Deletes every account here without telling their servers: the test seam, before it signs in its own.
     public func forgetAllForTesting() async {
         for account in accounts() {
-            forgetLocally(account)
+            await forgetLocally(account)
             try? await sync?.forget(account.context)
         }
         for key in (try? credentials.keys()) ?? [] { try? credentials.delete(key) }

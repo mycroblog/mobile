@@ -1,7 +1,16 @@
 package dev.mycroblog.core.model
 
+/** Timelines share storage and paging. Only the public ones are offered by the server's instance. */
+sealed interface Timeline {
+    val apiName: String
+}
+
+data object HomeTimeline : Timeline {
+    override val apiName = "home"
+}
+
 /** A timeline that a server provides to everyone (ADR-0002 §6), by its name in the API. */
-enum class PublicTimeline(val apiName: String) {
+enum class PublicTimeline(override val apiName: String) : Timeline {
     LOCAL("local"),
     FEDERATED("federated"),
 }

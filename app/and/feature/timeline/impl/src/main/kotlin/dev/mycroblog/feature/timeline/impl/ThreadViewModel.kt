@@ -78,7 +78,15 @@ class ThreadViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             repository.thread(context, postId).collect { stored ->
-                state.update { it.copy(posts = stored.posts, loaded = stored.loaded) }
+                state.update {
+                    // A visible timeline can receive a deletion while this detail pane is open.
+                    val removed = it.posts.isNotEmpty() && stored.posts.isEmpty()
+                    it.copy(
+                        posts = stored.posts,
+                        loaded = stored.loaded,
+                        failure = if (removed) ThreadFailure.Gone else it.failure,
+                    )
+                }
             }
         }
         viewModelScope.launch {

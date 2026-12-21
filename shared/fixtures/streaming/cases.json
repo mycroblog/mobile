@@ -1,0 +1,17 @@
+{
+  "events": [
+    { "wire": ": heartbeat\n\n", "kind": "heartbeat" },
+    { "wire": "event: future_event\ndata: {}\n\n", "kind": "unknown" },
+    { "wire": "id: 17\nevent: update\ndata: {\ndata: \"id\":\"new\"}\n\n", "kind": "update", "id": "new" },
+    { "wire": "event: status_update\r\ndata:{\"id\":\"edited\"}\r\n\r\n", "kind": "status_update", "id": "edited" },
+    { "wire": "event: delete\ndata: {\"id\":\"gone\"}\n\n", "kind": "delete", "id": "gone" }
+  ],
+  "heartbeat": [
+    { "elapsedSeconds": 59, "expired": false },
+    { "elapsedSeconds": 60, "expired": true }
+  ],
+  "retry": [
+    { "status": 503, "retryAfter": "75", "minimumSeconds": 75 },
+    { "status": 429, "retryAfter": "11", "minimumSeconds": 11 }
+  ]
+}

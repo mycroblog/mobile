@@ -2,7 +2,7 @@ import Domain
 import Foundation
 import Observation
 
-/// The state of the screen of a public timeline: what the store holds of it (ADR-0008 §1), and whether it is being
+/// The state of the screen of a timeline: what the store holds of it (ADR-0008 §1), and whether it is being
 /// read from the server or failed to be.
 @Observable
 public final class TimelineModel {
@@ -74,6 +74,40 @@ public final class TimelineModel {
         }
     }
 
+    // The same model can be visible in multiple windows. Each visible window keeps one subscription alive;
+    // the last window leaving cancels the connection, even during a retry delay.
+    @ObservationIgnored private var followers: [UUID: AsyncStream<Void>.Continuation] = [:]
+    @ObservationIgnored private var stream: Task<Void, Never>?
+
+    func followWhileVisible() async {
+        guard context.isSignedIn, !Task.isCancelled else { return }
+        let id = UUID()
+        let (lifetime, continuation) = AsyncStream<Void>.makeStream()
+        followers[id] = continuation
+        if stream == nil {
+            stream = Task { [weak self, sync, timeline, context] in
+                do {
+                    try await sync.follow(timeline, in: context)
+                } catch TimelineLoadError.notFound {
+                    if !Task.isCancelled, timeline != .home { self?.onUnavailable() }
+                } catch {
+                    // A terminal stream failure still allows the reader to refresh by hand.
+                }
+                if !Task.isCancelled { self?.stopFollowing() }
+            }
+        }
+        for await _ in lifetime {}
+        followers[id] = nil
+        if followers.isEmpty { stopFollowing() }
+    }
+
+    func stopFollowing() {
+        stream?.cancel()
+        stream = nil
+        for continuation in followers.values { continuation.finish() }
+        followers.removeAll()
+    }
+
     /// Follows what the reader opened or showed, which another screen of the same post may change.
     private func observeDisplayStates() async {
         do {
@@ -143,7 +177,7 @@ public final class TimelineModel {
         } catch let error as TimelineLoadError {
             isOlderFailure = working == .loadingOlder
             status = .failed(error, retryAt: Self.retryDate(for: error))
-            if error == .notFound { onUnavailable() }
+            if error == .notFound, timeline != .home { onUnavailable() }
         } catch {
             isOlderFailure = working == .loadingOlder
             status = .failed(.invalidAnswer, retryAt: nil)

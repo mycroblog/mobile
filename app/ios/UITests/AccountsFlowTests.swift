@@ -100,6 +100,31 @@ final class AccountsFlowTests: XCTestCase {
         return thread
     }
 
+    func testHomeUpdatesWithoutPullingToRefresh() async throws {
+        let reader = try await account("yuki")
+        let token = reader.tokens.accessToken
+        let marker = String(UUID().uuidString.prefix(8))
+        let initial = "Already on Home \(marker)"
+        let new = "Arrived on Home \(marker)"
+        let edited = "Revised on Home \(marker)"
+        let first = try await LocalMySignIn.changePost(token: token, text: initial)
+        let app = launch(signedInAs: [reader])
+        openDestination("Home", in: app)
+        func post(_ text: String) -> XCUIElement {
+            app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(post(initial).waitForExistence(timeout: 30), "Home did not load the signed-in reader's posts")
+        let id = try await LocalMySignIn.changePost(token: token, text: new)
+        XCTAssertTrue(post(new).waitForExistence(timeout: 30), "Home did not insert the streamed post")
+        _ = try await LocalMySignIn.changePost(token: token, id: id, text: edited)
+        XCTAssertTrue(post(edited).waitForExistence(timeout: 30), "Home did not reflect the edit")
+        XCTAssertFalse(post(new).exists)
+        _ = try await LocalMySignIn.changePost(token: token, id: id)
+        XCTAssertTrue(post(edited).waitForNonExistence(timeout: 30), "the deleted post is still on Home")
+        XCTAssertTrue(post(initial).exists, "the original post disappeared too")
+        _ = try await LocalMySignIn.changePost(token: token, id: first)
+    }
+
     func testTwoAccountsAreSwitchedEachKeepsItsPostAndOneIsSignedOutLeavingNothing() async throws {
         let yuki = try await account("yuki")
         let sam = try await account("sam")

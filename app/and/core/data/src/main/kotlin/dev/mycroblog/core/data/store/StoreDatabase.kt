@@ -47,7 +47,7 @@ data class PostEntity(
 @Entity(tableName = "accounts", primaryKeys = ["context", "id"])
 data class AccountEntity(val context: String, val id: String, val data: String)
 
-/** The post at [position] (0 the newest) of a timeline of a context. */
+/** The post at [position] of a timeline. Lower positions come first, with live arrivals before the first page. */
 @Entity(
     tableName = "timeline_entries",
     primaryKeys = ["context", "timeline", "position"],
@@ -206,6 +206,64 @@ abstract class TimelineDao {
         )
     }
 
+    @Query("SELECT MIN(position) FROM timeline_entries WHERE context = :context AND timeline = :timeline")
+    abstract suspend fun newestPosition(context: String, timeline: String): Int?
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM timeline_entries " +
+            "WHERE context = :context AND timeline = :timeline AND post_id = :id)",
+    )
+    abstract suspend fun hasEntry(context: String, timeline: String, id: String): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM posts WHERE context = :context AND id = :id)")
+    abstract suspend fun hasPost(context: String, id: String): Boolean
+
+    /** A duplicate event after catch-up must neither duplicate a row nor reorder the page just fetched. */
+    @Transaction
+    open suspend fun applyStatus(
+        context: String,
+        timeline: String,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+        prepend: Boolean,
+    ) {
+        val id = posts.first().id
+        if (!prepend && !hasPost(context, id)) return
+        upsertAccounts(accounts)
+        upsertPosts(posts)
+        if (prepend && !hasEntry(context, timeline, id)) {
+            val position = (newestPosition(context, timeline) ?: 0) - 1
+            insertEntries(listOf(TimelineEntryEntity(context, timeline, position, id)))
+        }
+    }
+
+    @Query("SELECT id FROM posts WHERE context = :context AND boost_id = :id")
+    abstract suspend fun boostsOf(context: String, id: String): List<String>
+
+    @Query("DELETE FROM timeline_entries WHERE context = :context AND post_id = :id")
+    abstract suspend fun deleteTimelinePost(context: String, id: String)
+
+    @Query("DELETE FROM thread_entries WHERE context = :context AND post_id = :id")
+    abstract suspend fun deleteThreadPost(context: String, id: String)
+
+    @Query("DELETE FROM post_states WHERE context = :context AND post_id = :id")
+    abstract suspend fun deletePostState(context: String, id: String)
+
+    @Query("DELETE FROM posts WHERE context = :context AND id = :id")
+    abstract suspend fun deletePost(context: String, id: String)
+
+    /** A deletion (including a hidden edit) removes even the cached boosts and their disclosure choices. */
+    @Transaction
+    open suspend fun removePost(context: String, id: String) {
+        for (entry in boostsOf(context, id) + id) {
+            deleteTimelinePost(context, entry)
+            deleteThreadPost(context, entry)
+            deleteThread(context, entry)
+            deletePostState(context, entry)
+            deletePost(context, entry)
+        }
+    }
+
     /**
      * Cuts every timeline to its newest [max] entries and keeps the [maxThreads] threads read last, then drops the
      * records no timeline or thread holds (ADR-0008 §3).
@@ -229,7 +287,16 @@ abstract class TimelineDao {
     )
     abstract suspend fun deleteUnheldPostStates()
 
-    @Query("DELETE FROM timeline_entries WHERE position >= :max")
+    @Query(
+        """
+        DELETE FROM timeline_entries WHERE rowid IN (
+            SELECT entry FROM (
+                SELECT rowid AS entry, ROW_NUMBER() OVER (PARTITION BY context, timeline ORDER BY position) AS ordinal
+                FROM timeline_entries
+            ) WHERE ordinal > :max
+        )
+        """,
+    )
     abstract suspend fun deleteEntriesFrom(max: Int)
 
     @Query(

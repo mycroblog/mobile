@@ -46,6 +46,7 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable {
     /// The destination of the server-provided timeline `timeline`.
     init(publicTimeline timeline: PublicTimeline) {
         switch timeline {
+        case .home: self = .home
         case .local: self = .localTimeline
         case .federated: self = .federatedTimeline
         }

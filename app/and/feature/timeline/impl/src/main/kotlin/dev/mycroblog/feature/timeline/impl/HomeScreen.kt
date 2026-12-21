@@ -34,6 +34,8 @@ import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
+import dev.mycroblog.feature.timeline.api.MediaViewerKey
+import dev.mycroblog.feature.timeline.api.ThreadKey
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,8 +56,8 @@ sealed interface HomeUiState {
      */
     data class Reading(val server: ServerAddress, val firstTimeline: PublicTimeline?) : HomeUiState
 
-    /** The account [handle] is shown; [firstTimeline] is the first timeline its server offers it, or null for none. */
-    data class SignedIn(val handle: String, val firstTimeline: PublicTimeline?) : HomeUiState
+    /** The home timeline of the account with [handle]. */
+    data class SignedIn(val handle: String) : HomeUiState
 
     /** The account [handle] of the server at [server] must sign in again: its refresh token expired (ADR-0007 §4). */
     data class NeedsSignIn(val handle: String, val server: ServerAddress) : HomeUiState
@@ -76,7 +78,7 @@ class HomeViewModel @Inject constructor(accounts: Accounts) : ViewModel() {
                     if (account.needsSignIn && server != null) {
                         HomeUiState.NeedsSignIn(account.handle, server)
                     } else {
-                        HomeUiState.SignedIn(account.handle, shown.timelines.firstOrNull())
+                        HomeUiState.SignedIn(account.handle)
                     }
                 }
             }
@@ -90,19 +92,30 @@ class HomeViewModel @Inject constructor(accounts: Accounts) : ViewModel() {
 
 /**
  * Home: before a server is chosen, the way to choose one ([onChooseServer]); with a server read without an account,
- * the way to sign in to it ([onSignIn]) and to the first timeline it offers ([onOpenTimeline]); signed in, the way to
- * that timeline, or to sign in again when the account must.
+ * the way to sign in to it ([onSignIn]) and to the first timeline it offers ([onOpenTimeline]); signed in, the home
+ * timeline, or the way to sign in again when the account must.
  */
 @Composable
 internal fun HomeRoute(
     onChooseServer: () -> Unit,
     onOpenTimeline: (NavKey) -> Unit,
+    onOpenThread: (ThreadKey) -> Unit,
+    onOpenMedia: (MediaViewerKey) -> Unit,
     onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(uiState, onChooseServer, onOpenTimeline, onSignIn = onSignIn, onUp = onUp)
+    HomeScreen(uiState, onChooseServer, onOpenTimeline, onSignIn = onSignIn, onUp = onUp) { handle ->
+        PublicTimelineRoute(
+            title = stringResource(R.string.home_timeline_title),
+            viewModel = hiltViewModel<HomeTimelineViewModel>(),
+            onUp = onUp,
+            onOpenThread = onOpenThread,
+            onOpenMedia = onOpenMedia,
+            subtitle = stringResource(R.string.home_signed_in_message, handle.isolated()),
+        )
+    }
 }
 
 @Composable
@@ -113,6 +126,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onSignIn: (ServerAddress) -> Unit = {},
     onUp: (() -> Unit)? = null,
+    timeline: @Composable (String) -> Unit,
 ) {
     when (uiState) {
         HomeUiState.Loading -> HomeMessage(message = null, modifier = modifier, onUp = onUp)
@@ -141,13 +155,7 @@ fun HomeScreen(
             onUp = onUp,
         )
 
-        is HomeUiState.SignedIn -> HomeMessage(
-            message = stringResource(R.string.home_signed_in_message, uiState.handle.isolated()),
-            action = uiState.firstTimeline?.let { stringResource(it.openLabel) },
-            onAction = { uiState.firstTimeline?.let { onOpenTimeline(it.key) } },
-            modifier = modifier,
-            onUp = onUp,
-        )
+        is HomeUiState.SignedIn -> timeline(uiState.handle)
 
         is HomeUiState.NeedsSignIn -> HomeMessage(
             message = stringResource(R.string.home_needs_sign_in_message, uiState.handle.isolated()),

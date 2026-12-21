@@ -26,17 +26,20 @@ fun interface InstanceSource {
 
 /** The screen reads stored posts and saves only the reader's position and disclosure choices (ADR-0008 §1). */
 interface TimelineStore {
-    fun posts(context: ReaderContext, timeline: PublicTimeline): Flow<List<TimelinePost>>
-    fun state(context: ReaderContext, timeline: PublicTimeline): Flow<StoredTimeline>
-    suspend fun position(context: ReaderContext, timeline: PublicTimeline): TimelinePosition?
-    suspend fun savePosition(context: ReaderContext, timeline: PublicTimeline, position: TimelinePosition?)
+    fun posts(context: ReaderContext, timeline: Timeline): Flow<List<TimelinePost>>
+    fun state(context: ReaderContext, timeline: Timeline): Flow<StoredTimeline>
+    suspend fun position(context: ReaderContext, timeline: Timeline): TimelinePosition?
+    suspend fun savePosition(context: ReaderContext, timeline: Timeline, position: TimelinePosition?)
     fun postStates(context: ReaderContext): Flow<Map<String, PostState>>
     suspend fun setPostState(context: ReaderContext, postId: String, state: PostState)
 }
 
 interface TimelineLoader {
-    suspend fun refresh(context: ReaderContext, timeline: PublicTimeline): TimelineLoad
-    suspend fun loadOlder(context: ReaderContext, timeline: PublicTimeline): TimelineLoad
+    /** Keeps the store current while collected. [onRefresh] reports a catch-up after opening the stream. */
+    suspend fun stream(context: ReaderContext, timeline: Timeline, onRefresh: (TimelineLoad) -> Unit = {})
+
+    suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad
+    suspend fun loadOlder(context: ReaderContext, timeline: Timeline): TimelineLoad
 }
 
 interface ThreadStore {

@@ -340,6 +340,76 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
+    private static func replace(
+        _ db: Database, posts: [(Post, Data)], accounts: [(Account, Data)], in context: ReaderContext
+    ) throws {
+        for (post, record) in posts {
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO post (context, id, accountID, boostOf, record) VALUES (?, ?, ?, ?, ?)",
+                arguments: [context.key, post.id, post.accountID, post.boostOf, record])
+        }
+        for (account, record) in accounts {
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO account (context, id, record) VALUES (?, ?, ?)",
+                arguments: [context.key, account.id, record])
+        }
+    }
+
+    /// A live edit replaces the canonical records only. A new entry goes before the first position, leaving
+    /// older cursors and the order of already known entries intact, even when a catch-up page included it.
+    func receive(_ page: PostPage, addingTo timeline: PublicTimeline?, in context: ReaderContext) async throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let posts = try page.posts.map { ($0, try encoder.encode($0)) }
+        let accounts = try page.accounts.map { ($0, try encoder.encode($0)) }
+        try await writer.write { db in
+            if timeline == nil {
+                guard let id = page.entryIDs.first,
+                    try String.fetchOne(
+                        db, sql: "SELECT id FROM post WHERE context = ? AND id = ?",
+                        arguments: [context.key, id]) != nil
+                else { return }
+            }
+            try Self.replace(db, posts: posts, accounts: accounts, in: context)
+            guard let timeline else { return }
+            for id in page.entryIDs.reversed() {
+                try db.execute(
+                    sql: """
+                        INSERT INTO timelineEntry (context, timeline, position, postID)
+                        SELECT ?, ?, COALESCE(MIN(position), 1) - 1, ? FROM timelineEntry
+                        WHERE context = ? AND timeline = ?
+                        HAVING COUNT(CASE WHEN postID = ? THEN 1 END) = 0
+                        """,
+                    arguments: [context.key, timeline.rawValue, id, context.key, timeline.rawValue, id])
+            }
+        }
+    }
+
+    /// Drop the post and all its boosts from every list in this account. A thread opened on the deleted
+    /// post becomes unavailable. Other threads resolve their IDs against the remaining post records.
+    func deletePost(_ id: String, in context: ReaderContext) async throws {
+        try await writer.write { db in
+            let boosts = try String.fetchAll(
+                db, sql: "SELECT id FROM post WHERE context = ? AND boostOf = ?", arguments: [context.key, id])
+            for removed in [id] + boosts {
+                for (table, column) in [
+                    ("timelineEntry", "postID"), ("postDisplay", "postID"), ("readingPosition", "anchorID"),
+                    ("post", "id"),
+                ] {
+                    try db.execute(
+                        sql: "DELETE FROM \(table) WHERE context = ? AND \(column) = ?",
+                        arguments: [context.key, removed])
+                }
+                try db.execute(
+                    sql: """
+                        UPDATE thread SET ancestors = '[]', descendants = '[]', isGone = 1
+                        WHERE context = ? AND focusID = ?
+                        """,
+                    arguments: [context.key, removed])
+            }
+        }
+    }
+
     /// Writes the records of `pages`, then sets the entries of `timeline` to `entryIDs` and its paging to `paging`.
     func write(
         pages: [PostPage],
@@ -353,16 +423,7 @@ public final class TimelineStore: ReaderStore {
         let posts = try pages.flatMap(\.posts).map { ($0, try encoder.encode($0)) }
         let accounts = try pages.flatMap(\.accounts).map { ($0, try encoder.encode($0)) }
         try await writer.write { db in
-            for (post, record) in posts {
-                try db.execute(
-                    sql: "INSERT OR REPLACE INTO post (context, id, accountID, boostOf, record) VALUES (?, ?, ?, ?, ?)",
-                    arguments: [context.key, post.id, post.accountID, post.boostOf, record])
-            }
-            for (account, record) in accounts {
-                try db.execute(
-                    sql: "INSERT OR REPLACE INTO account (context, id, record) VALUES (?, ?, ?)",
-                    arguments: [context.key, account.id, record])
-            }
+            try Self.replace(db, posts: posts, accounts: accounts, in: context)
             try db.execute(
                 sql: "DELETE FROM timelineEntry WHERE context = ? AND timeline = ?",
                 arguments: [context.key, timeline.rawValue])
@@ -389,16 +450,7 @@ public final class TimelineStore: ReaderStore {
         let ancestors = String(decoding: try encoder.encode(thread.ancestorIDs), as: UTF8.self)
         let descendants = String(decoding: try encoder.encode(thread.descendantIDs), as: UTF8.self)
         try await writer.write { db in
-            for (post, record) in posts {
-                try db.execute(
-                    sql: "INSERT OR REPLACE INTO post (context, id, accountID, boostOf, record) VALUES (?, ?, ?, ?, ?)",
-                    arguments: [context.key, post.id, post.accountID, post.boostOf, record])
-            }
-            for (account, record) in accounts {
-                try db.execute(
-                    sql: "INSERT OR REPLACE INTO account (context, id, record) VALUES (?, ?, ?)",
-                    arguments: [context.key, account.id, record])
-            }
+            try Self.replace(db, posts: posts, accounts: accounts, in: context)
             try db.execute(
                 sql: """
                     INSERT OR REPLACE INTO thread (context, focusID, ancestors, descendants, isGone, readAt)
@@ -470,10 +522,20 @@ public final class TimelineStore: ReaderStore {
                     WHERE EXISTS (
                         SELECT 1 FROM timelineEntry e
                         WHERE e.context = timelineState.context AND e.timeline = timelineState.timeline
-                        AND e.position >= ?)
+                        LIMIT 1 OFFSET ?)
                     """,
                 arguments: [maxEntries])
-            try db.execute(sql: "DELETE FROM timelineEntry WHERE position >= ?", arguments: [maxEntries])
+            // Live inserts use negative positions and deletions leave holes. Count actual entries.
+            try db.execute(
+                sql: """
+                    DELETE FROM timelineEntry WHERE rowid IN (
+                        SELECT id FROM (
+                            SELECT rowid AS id,
+                                ROW_NUMBER() OVER (PARTITION BY context, timeline ORDER BY position) AS rank
+                            FROM timelineEntry
+                        ) WHERE rank > ?)
+                    """,
+                arguments: [maxEntries])
             try db.execute(
                 sql: """
                     DELETE FROM post WHERE NOT EXISTS (

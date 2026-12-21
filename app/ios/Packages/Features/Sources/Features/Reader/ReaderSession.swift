@@ -190,6 +190,7 @@ public final class ReaderSession {
     }
 
     private func forgetModels(of context: ReaderContext) {
+        for (key, model) in timelineModels where key.context == context { model.stopFollowing() }
         timelineModels = timelineModels.filter { $0.key.context != context }
         threadModels = threadModels.filter { $0.key.context != context }
     }
@@ -198,7 +199,7 @@ public final class ReaderSession {
 
     private func sync(of context: ReaderContext) -> (any ReaderSync)? {
         if context.isSignedIn {
-            guard let account = account(of: context) else { return nil }
+            guard let account = account(of: context), !account.needsSignIn else { return nil }
             return accountManager?.sync(of: account)
         }
         return server?.context == context ? sync : nil
@@ -212,7 +213,7 @@ public final class ReaderSession {
     /// The model of `timeline` of `context`, kept while the session lives so that rebuilding a destination keeps its
     /// state; nil when `context` is neither the server read nor an account, or no store could be opened.
     public func model(of timeline: PublicTimeline, in context: ReaderContext) -> TimelineModel? {
-        guard let sync = sync(of: context) else { return nil }
+        guard timeline != .home || context.isSignedIn, let sync = sync(of: context) else { return nil }
         let key = TimelineKey(context: context, timeline: timeline)
         if let model = timelineModels[key] { return model }
         let model = TimelineModel(timeline: timeline, context: context, sync: sync) { [weak self] in

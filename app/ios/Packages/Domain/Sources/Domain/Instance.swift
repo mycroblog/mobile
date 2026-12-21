@@ -54,8 +54,9 @@ public struct InstanceTimelines: Sendable, Hashable, Codable {
     }
 }
 
-/// A timeline a server provides: its local or its federated one.
+/// The timeline key in the reader's store. Home is personal and is never one of the public destinations.
 public enum PublicTimeline: String, Sendable, Hashable, Codable, CaseIterable {
+    case home
     case local
     case federated
 
@@ -65,6 +66,7 @@ public enum PublicTimeline: String, Sendable, Hashable, Codable, CaseIterable {
         guard !isSingleUser else { return [] }
         return allCases.filter { timeline in
             switch timeline {
+            case .home: false
             case .local: timelines.local == .everyone
             case .federated: timelines.federated == .everyone
             }
@@ -77,6 +79,7 @@ public enum PublicTimeline: String, Sendable, Hashable, Codable, CaseIterable {
         guard !isSingleUser else { return [] }
         return allCases.filter { timeline in
             switch timeline {
+            case .home: false
             case .local: timelines.local != .off
             case .federated: timelines.federated != .off
             }

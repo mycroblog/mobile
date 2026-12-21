@@ -76,6 +76,8 @@ public protocol ReaderSync: Sendable {
     associatedtype Store: ReaderStore
     var store: Store { get }
 
+    /// Keeps a signed-in timeline current while a window shows it.
+    @concurrent func follow(_ timeline: PublicTimeline, in context: ReaderContext) async throws
     @concurrent func refresh(_ timeline: PublicTimeline, in context: ReaderContext) async throws
     @concurrent func loadOlder(_ timeline: PublicTimeline, in context: ReaderContext) async throws
     @concurrent func refreshThread(of postID: String, in context: ReaderContext) async throws

@@ -29,6 +29,7 @@ import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.feature.settings.impl.R as SettingsR
 import dev.mycroblog.feature.timeline.impl.R as TimelineR
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -207,8 +208,25 @@ class SignInFlowTest {
         val renTokens = my.signIn("ren")
 
         // Two accounts on two servers are added; the added one is shown.
+        val marker = UUID.randomUUID().toString().take(8)
+        val initial = "Already on Home $marker"
+        val arrived = "Arrived on Home $marker"
+        val edited = "Revised on Home $marker"
+        val token = laylaTokens.accessToken
+        val first = my.changePost(token, text = initial)
         val layla = signIn(myLocalUrl, laylaTokens)
         waitFor(signedInAs(layla), "Home of ${layla.handle} once signed in")
+        waitFor(showing(initial, substring = true), "the initial Home page")
+        val id = my.changePost(token, text = arrived)
+        waitFor(showing(arrived, substring = true), "the new post on Home without refreshing")
+        my.changePost(token, id, edited)
+        waitFor(showing(edited, substring = true), "the edit on Home")
+        waitForNone(showing(arrived, substring = true), "the original text")
+        my.changePost(token, id)
+        waitForNone(showing(edited, substring = true), "the deleted post", 30_000)
+        waitFor(showing(initial, substring = true), "the previous post after deletion")
+        my.changePost(token, first)
+
         val ren = signIn(myUrl, renTokens)
         waitFor(signedInAs(ren), "Home of ${ren.handle} once signed in")
         assertEquals(setOf(layla, ren), runBlocking { accounts.accounts.first() }.toSet())

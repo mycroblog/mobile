@@ -24,3 +24,6 @@ fails both.
   client shows them in with each one's role and reply depth (`expected.json`): the ancestors oldest first at depth 0,
   the post at depth 0, then the descendants in the server's order, each one deeper by one than the post or descendant
   it replies to, and at depth 1 when that one is not in the thread.
+- `streaming/cases.json` describes the wire format of the signed-in timeline streams, the heartbeat deadline and
+  the minimum wait after a server requests a delay. Event payloads use only IDs to exercise framing independently
+  of the status model. The timeline page fixtures cover the full status payload.

@@ -11,6 +11,7 @@ struct TimelineSplitView: View {
     let session: ReaderSession
     @Binding var navigation: PostNavigation
 
+    @Environment(\.scenePhase) private var scenePhase
     /// The width of the split view, which is compact when it shows one column.
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// The width as it is now, which a task reads after a moment.
@@ -21,6 +22,9 @@ struct TimelineSplitView: View {
             timeline
         } detail: {
             detail
+        }
+        .task(id: scenePhase == .active ? ObjectIdentifier(model) : nil) {
+            if scenePhase == .active { await model.followWhileVisible() }
         }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             width.isCompact = sizeClass == .compact

@@ -1,7 +1,7 @@
 import Domain
 import SwiftUI
 
-/// The screen of a public timeline (#42): the posts the store holds, newest first, pulled to refresh, with older
+/// The screen of a timeline: the posts the store holds, newest first, pulled to refresh, with older
 /// pages read when the reader reaches the end, and the reading position kept across launches (ADR-0008 §3). A tap on a
 /// post opens its thread, the boosted post's for a boost (#43).
 struct TimelineScreen: View {
@@ -132,14 +132,31 @@ struct TimelineScreen: View {
         }
         .environment(\.visibleHeight, visibleHeight)
         .onScrollPhaseChange { _, phase in
-            if phase == .idle { settle() }
+            geometry.isInteracting = phase == .tracking || phase == .interacting || phase == .decelerating
+            if geometry.isInteracting {
+                geometry.generation += 1
+                geometry.isCorrecting = false
+            } else if phase == .idle {
+                settle()
+            }
         }
         .refreshable { await model.refresh() }
         .onAppear {
             // Coming back from another destination keeps the reader's post.
             if didRestore { keepReadingPositionSoon() } else { restorePosition() }
         }
-        .onChange(of: model.items.first?.id) { restorePosition() }
+        .onChange(of: model.items.first?.id) { previous, _ in
+            guard didRestore else {
+                restorePosition()
+                return
+            }
+            // Keep a settled reader on the same post when entries arrive above it. At the very top,
+            // leave the newest post visible. A gesture always takes precedence.
+            guard !geometry.isInteracting, let anchor = geometry.anchor,
+                anchor.anchorID != previous || anchor.offset > 0
+            else { return }
+            keepReadingPositionSoon()
+        }
 
         .onDisappear(perform: savePosition)
     }
@@ -189,8 +206,10 @@ struct TimelineScreen: View {
 
     /// Scrolls back to the post the reader was at once the list is shown again and laid out.
     private func keepReadingPositionSoon() {
+        let generation = geometry.generation
         Task {
             try? await Task.sleep(for: .milliseconds(150))
+            guard generation == geometry.generation, !geometry.isInteracting else { return }
             keepReadingPosition()
         }
     }
@@ -246,7 +265,8 @@ struct TimelineScreen: View {
 
     /// The post at the top of what the reader sees: of the rows laid out, the lowest whose top is at or above it.
     private var topRowID: String? {
-        let above = geometry.rowTops.filter { $0.value <= geometry.insetTop + 0.5 }
+        let valid = Set(model.items.map(\.id))
+        let above = geometry.rowTops.filter { valid.contains($0.key) && $0.value <= geometry.insetTop + 0.5 }
         return above.max { $0.value < $1.value }?.key ?? model.items.first?.id
     }
 }
@@ -262,6 +282,7 @@ private final class RowGeometry {
     var generation = 0
     /// Whether a scroll to a post is still being corrected.
     var isCorrecting = false
+    var isInteracting = false
 }
 
 /// How far a scroll view is scrolled from its top, and the inset of its top under the bars.

@@ -1,5 +1,5 @@
-// `GET /api/v1/timelines/local` and `/federated`: a page of a server's public timeline, read without signing in, as the
-// records the store keeps (ADR-0008 §2). The content of each post is parsed here, once, off the main thread.
+// The home, local and federated timelines as the records the store keeps (ADR-0008 §2). The content of each post
+// is parsed here, once, off the main thread.
 import Domain
 import Foundation
 import GeneratedAPI
@@ -7,12 +7,19 @@ import HTTPTypes
 import OpenAPIRuntime
 
 extension APIClient {
-    /// A page of the public timeline `timeline`: the newest, or the one older than `cursor`.
+    /// A page of the timeline `timeline`: the newest, or the one older than `cursor`.
     ///
     /// - Throws: A ``TimelineLoadError``, or `CancellationError` when the task was cancelled.
     public func page(of timeline: PublicTimeline, cursor: String? = nil, limit: Int? = nil) async throws -> PostPage {
         do {
             switch timeline {
+            case .home:
+                switch try await generated.getHomeTimeline(query: .init(cursor: cursor, limit: limit)) {
+                case .ok(let ok):
+                    return try PostPage(ok.body.json)
+                case .default(let status, let answer):
+                    throw Self.timelineError(status: status, answer)
+                }
             case .local:
                 switch try await generated.getLocalTimeline(query: .init(cursor: cursor, limit: limit)) {
                 case .ok(let ok):

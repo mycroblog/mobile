@@ -12,6 +12,31 @@ import Security
 actor LocalMySignIn {
     static let shared = LocalMySignIn()
 
+    /// An independent client changes a post while the app reads its Home stream.
+    static func changePost(token: String, id: String? = nil, text: String? = nil) async throws -> String {
+        var url = try origin().appending(path: "api/v1/statuses")
+        if let id { url.append(path: id) }
+        var request = URLRequest(url: url)
+        request.httpMethod = id == nil ? "POST" : text == nil ? "DELETE" : "PUT"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+        if let text {
+            var body = ["text": text]
+            if id == nil { body["visibility"] = "unlisted" }
+            request.httpBody = try JSONEncoder().encode(body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        let expected = id == nil ? 201 : text == nil ? 204 : 200
+        guard status == expected else {
+            throw Failure("Changing a test post returned \(status ?? 0), expected \(expected)")
+        }
+        if let id { return id }
+        struct Created: Decodable { let id: String }
+        return try JSONDecoder().decode(Created.self, from: data).id
+    }
+
     /// The client IP of every request of this process.
     static let clientIP = "10.\(UInt8.random(in: 0...255)).\(UInt8.random(in: 0...255)).\(UInt8.random(in: 1...254))"
     /// The redirect URI of the client this process registers; nothing listens there, the tests read the redirect.

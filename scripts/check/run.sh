@@ -260,7 +260,7 @@ ios_xcodebuild() {
   local out start=$SECONDS
   out="$(mktemp)"
   if ! compiling "xcodebuild $*" xcodebuild -destination "$IOS_SIM_DESTINATION" "$@" build >"$out" 2>&1; then
-    grep -E 'error:|BUILD FAILED' "$out" >&2 || tail -n 30 "$out" >&2
+    grep -Ei 'error:|fatal error' "$out" >&2 || tail -n 30 "$out" >&2
     rm -f "$out"
     return 1
   fi
@@ -423,7 +423,7 @@ ios_test_layer() {
     local arg build=()
     for arg in "$@"; do [[ "$arg" == -only-testing:* || "$arg" == -skip-testing:* ]] || build+=("$arg"); done # which tests run is for the run phase
     compiling "the iOS $layer tests" xcodebuild build-for-testing -destination "$IOS_SIM_DESTINATION" "${build[@]}" >"$log" 2>&1 || {
-      grep -E 'error:|BUILD FAILED' "$log" >&2 || tail -n 30 "$log" >&2
+      grep -Ei 'error:|fatal error' "$log" >&2 || tail -n 30 "$log" >&2
       printf 'ios: the %s tests do not build; the log is %s.\n' "$layer" "${log#"$ROOT"/}" >&2
       return 1
     }
