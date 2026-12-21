@@ -5,27 +5,21 @@ struct ServerProfileSections: View {
     let load: () async throws -> AccountToolPage
     @State private var server: ServerProfile?
     @State private var failure: String?
-    @State private var attempt = 0
 
     var body: some View {
-        Group {
-            if let server {
-                profile(server)
-            } else if let failure {
-                SocialFailure(message: failure) { attempt += 1 }
-            } else {
-                ProgressView()
-            }
-        }
-        .task(id: attempt) {
-            guard server == nil else { return }
-            failure = nil
-            do {
-                guard let profile = try await load().about else { throw TimelineLoadError.invalidAnswer }
-                try Task.checkCancellation()
-                server = profile
-            } catch {
-                if !Task.isCancelled { failure = socialError(error) }
+        if let server {
+            profile(server)
+        } else if let failure {
+            SocialFailure(message: failure) { self.failure = nil }
+        } else {
+            ProgressView().task {
+                do {
+                    guard let profile = try await load().about else { throw TimelineLoadError.invalidAnswer }
+                    try Task.checkCancellation()
+                    server = profile
+                } catch {
+                    if !Task.isCancelled { failure = socialError(error) }
+                }
             }
         }
     }
