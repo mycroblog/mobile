@@ -30,11 +30,10 @@ struct ServerAddressTests {
             port = components?.port
             // Only an empty path or "/" is no path; a user, a query or a fragment is something after the origin.
             let path = components?.path ?? ""
-            rest =
-                (path == "/" ? "" : path)
-                + (components?.user.map { " user \($0)" } ?? "")
-                + (components?.query.map { "?\($0)" } ?? "")
-                + (components?.fragment.map { "#\($0)" } ?? "")
+            let user = components?.user.map { " user \($0)" } ?? ""
+            let query = components?.query.map { "?\($0)" } ?? ""
+            let fragment = components?.fragment.map { "#\($0)" } ?? ""
+            rest = (path == "/" ? "" : path) + user + query + fragment
         }
 
         var description: String { "\(scheme ?? "")://\(host ?? "")\(port.map { ":\($0)" } ?? "")\(rest)" }
