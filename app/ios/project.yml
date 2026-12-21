@@ -37,6 +37,7 @@ targets:
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
       - package: Features
+      - package: Domain
       - package: AppData
     settings:
       base:
@@ -65,6 +66,9 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      - path: ../../shared/fixtures/posting
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: Mycroblog
     settings:
@@ -103,6 +107,9 @@ targets:
     platform: iOS
     sources:
       - path: KeychainTests
+      - path: ../../shared/fixtures/posting
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: Mycroblog
       - package: AppData

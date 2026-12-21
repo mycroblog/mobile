@@ -1,0 +1,222 @@
+import API
+import Domain
+import Foundation
+import GRDB
+import Synchronization
+
+/// The app owns one outbox. Jobs belong to accounts rather than windows and outlive account switches.
+public final class PostingQueue: PostOutbox {
+    private let accounts: AccountManager
+    private let store: PostingStore
+    private let uploads: URLSession
+    private let delegate: UploadDelegate
+    private let workers = Mutex([String: Task<Void, Never>]())
+
+    public init(
+        directory: URL, accounts: AccountManager, sessionIdentifier: String = "dev.mycroblog.app.posting"
+    ) throws {
+        self.accounts = accounts
+        store = try PostingStore(directory: directory) { context in
+            accounts.accounts().first { $0.context == context }
+        }
+        delegate = UploadDelegate(store: store)
+        let configuration = URLSessionConfiguration.background(withIdentifier: sessionIdentifier)
+        configuration.sessionSendsLaunchEvents = true
+        configuration.isDiscretionary = false
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForResource = 24 * 3600
+        uploads = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        accounts.attach(self)
+    }
+
+    /// Reconcile system transfers and local posts both on a normal launch and on a background wake.
+    public func start() {
+        guard let records = try? store.writer.read({ try StoredPost.read($0, where: "sendKey IS NOT NULL") })
+        else { return }
+        for post in records where !post.isUnsent {
+            if let key = post.key { run(key) }
+        }
+    }
+
+    @MainActor public func handleEvents(identifier: String, completion: @escaping () -> Void) {
+        guard uploads.configuration.identifier == identifier else {
+            completion()
+            return
+        }
+        delegate.whenFinished {
+            Task { @MainActor in
+                // Once UIKit takes its snapshot it can suspend us. Ask for time to poll getMedia
+                // and publish, without holding the session's completion handler across the network.
+                let end = await self.accounts.backgroundTime.begin("Finish posting media") {}
+                defer { end() }
+                completion()
+                self.start()
+                let limit = ContinuousClock.now.advanced(by: .seconds(20))
+                while ContinuousClock.now < limit && self.workers.withLock({ !$0.isEmpty }) {
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+            }
+        }
+        start()
+    }
+
+    public func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft? {
+        try store.writer.read { db in
+            try StoredPost.read(
+                db, where: "context = ? AND target = ? AND sendKey IS NULL",
+                [context.key, replyTo ?? ""]
+            ).first?.draft
+        }
+    }
+
+    public func hasWork(in context: ReaderContext) throws -> Bool {
+        try store.writer.read { db in
+            try StoredPost.read(db, where: "context = ?", [context.key]).contains { post in
+                post.key != nil || !post.draft.text.isEmpty || !post.draft.spoilerText.isEmpty
+                    || !post.draft.media.isEmpty
+            }
+        }
+    }
+
+    public func save(_ draft: PostDraft, in context: ReaderContext) throws {
+        _ = try store.save(draft, in: context, sending: false)
+    }
+
+    public func send(_ draft: PostDraft, in context: ReaderContext) throws {
+        if let key = try store.save(draft, in: context, sending: true) { run(key) }
+    }
+
+    public func retry(_ id: String, in context: ReaderContext) throws {
+        if let key = try store.retry(id, in: context) { run(key) }
+    }
+
+    public func discard(_ id: String, in context: ReaderContext) throws {
+        let keys = try store.remove(in: context, id: id)
+        Task { await cancel(keys) }
+    }
+
+    func forget(_ context: ReaderContext) async {
+        if let keys = try? store.remove(in: context) { await cancel(keys) }
+    }
+
+    private func cancel(_ keys: [String]) async {
+        guard !keys.isEmpty else { return }
+        let jobs = workers.withLock { tasks in keys.compactMap { tasks[$0] } }
+        for job in jobs { job.cancel() }
+        for job in jobs { await job.value }
+        for task in await uploads.allTasks {
+            if let name = task.taskDescription, keys.contains(where: { name.hasPrefix($0 + ".") }) { task.cancel() }
+        }
+    }
+
+    @concurrent public func stage(_ url: URL, mimeType: String, in context: ReaderContext) async throws -> DraftMedia {
+        guard let account = store.account(context), !account.needsSignIn else { throw AuthenticationError.signedOut }
+        let media = DraftMedia(id: UUID().uuidString, name: url.lastPathComponent, mimeType: mimeType)
+        let destination = store.file(media.id)
+        do {
+            try APIClient.stageUpload(media, from: url, to: destination)
+            try store.register(media, in: context)
+            return media
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+    }
+
+    public func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error> {
+        store.observe(in: context)
+    }
+
+    private func run(_ key: String) {
+        workers.withLock { tasks in
+            guard tasks[key] == nil else { return }
+            tasks[key] = Task {
+                defer { _ = workers.withLock { $0.removeValue(forKey: key) } }
+                await deliver(key)
+            }
+        }
+    }
+
+    private func deliver(_ key: String) async {
+        while !Task.isCancelled {
+            do {
+                guard
+                    let post = try await store.writer.read({ db in
+                        try StoredPost.read(db, where: "sendKey = ?", [key]).first
+                    }), !post.isUnsent, let deadline = post.deadline
+                else { return }
+                if post.expired(at: .now) {
+                    try store.update(key) { $0.isUnsent = true }
+                    for task in await uploads.allTasks where task.taskDescription?.hasPrefix(key + ".") == true {
+                        task.cancel()
+                    }
+                    return
+                }
+                if let next = post.nextAttempt, next > .now {
+                    try await Task.sleep(for: .seconds(max(0, min(next, deadline).timeIntervalSinceNow)))
+                    continue
+                }
+                guard let account = store.account(post.context), !account.needsSignIn else {
+                    try await Task.sleep(for: .seconds(5))
+                    continue
+                }
+                let client = accounts.postingClient(for: account)
+                if let uploadKey = post.uploadKey {
+                    try await upload(post, key: uploadKey, client: client, account: account)
+                    try await store.waitForUpload(post, until: deadline)
+                    continue
+                }
+                if try await publish(post, key: key, client: client, account: account) { return }
+                try await Task.sleep(for: .seconds(2))
+            } catch {
+                if Task.isCancelled { return }
+                do {
+                    try store.update(key) { $0.failed(error, now: .now) }
+                } catch {
+                    try? await Task.sleep(for: .seconds(5))
+                }
+            }
+        }
+    }
+
+    private func upload(_ post: StoredPost, key: String, client: APIClient, account: SignedInAccount) async throws {
+        // Cover the handoff if the user leaves as soon as they press Post. The transfer itself
+        // belongs to the background session, which does not need this grant.
+        let end = await accounts.backgroundTime.begin("Start media upload") {}
+        defer { end() }
+        if await uploads.allTasks.contains(where: { $0.taskDescription == key }) { return }
+        if post.refreshToken { _ = try await accounts.tokens(of: account).refresh() }
+        let media = post.draft.media[post.uploaded.count]
+        let request = try await client.uploadRequest(for: media, key: key)
+        try Task.checkCancellation()
+        let current = try await store.writer.read { db in
+            try StoredPost.read(db, where: "id = ?", [post.draft.id]).first
+        }
+        guard current == post, !post.expired(at: .now), store.account(post.context)?.needsSignIn == false
+        else { return }
+        let file = store.file(media.id)
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
+            throw TimelineLoadError.invalidAnswer
+        }
+        let task = uploads.uploadTask(with: request, fromFile: file)
+        task.taskDescription = key
+        task.resume()
+    }
+
+    private func publish(_ post: StoredPost, key: String, client: APIClient, account: SignedInAccount) async throws
+        -> Bool
+    {
+        for id in post.uploaded {
+            guard try await client.mediaIsReady(id) else { return false }
+        }
+        try Task.checkCancellation()
+        guard !post.expired(at: .now), store.account(post.context)?.needsSignIn == false else { return false }
+        let page = try await client.createStatus(post.draft, mediaIDs: post.uploaded, key: key)
+        if let sync = accounts.sync(of: account) {
+            try? await sync.apply(.update(page), to: .home, in: post.context)
+            if let parent = post.draft.replyTo { try? await sync.refreshThread(of: parent, in: post.context) }
+        }
+        _ = try store.remove(in: post.context, id: post.draft.id, matching: key)
+        return true
+    }
+}

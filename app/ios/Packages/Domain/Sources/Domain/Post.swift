@@ -107,6 +107,9 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     public var boostOf: String?
     /// The ID of the post this one replies to, when it is a reply.
     public var inReplyToID: String?
+    // Older cached posts have no visibility. Keep a reply private until the original is read again.
+    private var storedVisibility: PostVisibility?
+    public var visibility: PostVisibility { storedVisibility ?? .direct }
     /// The post on the web.
     public var url: URL?
     public var createdAt: Date
@@ -129,6 +132,7 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
         accountID: String,
         boostOf: String? = nil,
         inReplyToID: String? = nil,
+        visibility: PostVisibility = .public,
         url: URL? = nil,
         createdAt: Date,
         editedAt: Date? = nil,
@@ -144,6 +148,7 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
         self.accountID = accountID
         self.boostOf = boostOf
         self.inReplyToID = inReplyToID
+        storedVisibility = visibility
         self.url = url
         self.createdAt = createdAt
         self.editedAt = editedAt

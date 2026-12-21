@@ -3,6 +3,7 @@
 // sign-in would.
 #if DEBUG
     import AppData
+    import Domain
     import Features
     import Foundation
 
@@ -12,7 +13,25 @@
         /// its server, and these are signed in, in order. An empty value leaves no account.
         static let argument = "accountsForTesting"
 
-        static func apply(to session: ReaderSession, accounts: AccountManager) async {
+        // The simulator has an empty photo library. Stage real files, leaving publication to the Post button.
+        private static func prepareMedia(in context: ReaderContext, outbox: PostingQueue) async throws {
+            var draft = PostDraft()
+            draft.visibility = .unlisted
+            for (name, type, key) in [("sky.png", "image/png", "TEST_PNG"), ("pattern.mp4", "video/mp4", "TEST_MP4")] {
+                guard let encoded = ProcessInfo.processInfo.environment[key],
+                    let data = Data(base64Encoded: encoded)
+                else { throw CocoaError(.fileReadCorruptFile) }
+                let file = FileManager.default.temporaryDirectory.appending(component: name)
+                try data.write(to: file)
+                defer { try? FileManager.default.removeItem(at: file) }
+                var media = try await outbox.stage(file, mimeType: type, in: context)
+                media.description = name
+                draft.media.append(media)
+            }
+            try outbox.save(draft, in: context)
+        }
+
+        static func apply(to session: ReaderSession, accounts: AccountManager, outbox: PostingQueue?) async {
             guard let value = UserDefaults.standard.string(forKey: argument) else { return }
             await accounts.forgetAllForTesting()
             for entry in value.split(separator: ";") {
@@ -25,6 +44,9 @@
                     let account = try await accounts.signIn(
                         to: origin, accessToken: fields[1], refreshToken: fields[2],
                         clientID: fields.count > 3 ? fields[3] : nil)
+                    if let outbox, ProcessInfo.processInfo.environment["TEST_PNG"] != nil {
+                        try await prepareMedia(in: account.context, outbox: outbox)
+                    }
                     await session.signedIn(account)
                 } catch {
                     print("accountsForTesting: could not sign in to \(origin): \(error)")

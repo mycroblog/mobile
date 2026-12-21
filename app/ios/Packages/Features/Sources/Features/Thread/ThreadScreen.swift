@@ -31,6 +31,11 @@ struct ThreadScreen: View {
 
     var body: some View {
         content
+            .modifier(
+                PostingControls(
+                    context: model.context, threadID: model.postID,
+                    reply: model.isGone ? nil : model.focus?.timelineItem)
+            )
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.run() }

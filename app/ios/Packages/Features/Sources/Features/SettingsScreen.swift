@@ -139,7 +139,11 @@ extension View {
         ) {
             Button("Sign Out", role: .destructive) { actions.signOut(account) }
         } message: {
-            Text("The app forgets this account and everything it kept of it.")
+            if actions.hasUnsentWork(account) {
+                Text("Signing out deletes your drafts and unsent posts for this account and cancels its uploads.")
+            } else {
+                Text("The app forgets this account and everything it kept of it.")
+            }
         }
     }
 }

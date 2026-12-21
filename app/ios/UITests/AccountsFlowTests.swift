@@ -100,6 +100,90 @@ final class AccountsFlowTests: XCTestCase {
         return thread
     }
 
+    func testMediaPostSurvivesLeavingTheAppDuringUpload() async throws {
+        let reader = try await account("yuki")
+        let app = XCUIApplication()
+        app.launchArguments = ["-accountsForTesting", reader.seamEntry]
+        for (name, key) in [("sky.png", "TEST_PNG"), ("pattern.mp4", "TEST_MP4")] {
+            let file = try XCTUnwrap(
+                Bundle(for: AccountsFlowTests.self).url(
+                    forResource: name, withExtension: nil, subdirectory: "posting"))
+            app.launchEnvironment[key] = try Data(contentsOf: file).base64EncodedString()
+        }
+        app.launch()
+        openDestination("Home", in: app)
+        let button = app.buttons["New Post"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        button.tap()
+        let editor = app.textViews["post-text"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        let marker = "Media post \(UUID().uuidString.prefix(8))"
+        editor.tap()
+        editor.typeText(marker)
+        app.buttons["Post"].tap()
+        XCUIDevice.shared.press(.home)
+        _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
+        app.activate()
+        let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 120))
+        let request = try LocalMySignIn.origin().appending(path: "api/v1/timelines/home")
+        var home = URLRequest(url: request)
+        home.setValue("Bearer \(reader.tokens.accessToken)", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await LocalMySignIn.session.data(for: home)
+        struct Page: Decodable {
+            struct Status: Decodable {
+                struct Media: Decodable { let description: String? }
+                let content: String
+                let mediaAttachments: [Media]
+            }
+            let items: [Status]
+        }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let posts = try decoder.decode(Page.self, from: data).items.filter { $0.content.contains(marker) }
+        XCTAssertEqual(posts.count, 1)
+        XCTAssertEqual(posts.first?.mediaAttachments.compactMap(\.description), ["sky.png", "pattern.mp4"])
+    }
+
+    func testSavedDraftPostsToHomeAndAcceptsAReply() async throws {
+        let reader = try await account("yuki")
+        let app = launch(signedInAs: [reader])
+        openDestination("Home", in: app)
+        let marker = String(UUID().uuidString.prefix(8))
+        let text = "My new post \(marker)"
+        let reply = "My reply \(marker)"
+        let editor = app.textViews["post-text"]
+        func open(_ title: String) {
+            let button = app.buttons[title]
+            XCTAssertTrue(button.waitForExistence(timeout: 20))
+            button.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        }
+        func publish(_ body: String) -> XCUIElement {
+            let send = app.buttons["Post"]
+            XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+            send.tap()
+            XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
+            let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", body)).firstMatch
+            XCTAssertTrue(post.waitForExistence(timeout: 45))
+            return post
+        }
+        open("New Post")
+        editor.tap()
+        editor.typeText(text)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
+        open("New Post")
+        XCTAssertEqual(editor.value as? String, text)
+        let post = publish(text)
+        post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 10))
+        open("Reply")
+        editor.tap()
+        editor.typeText(reply)
+        _ = publish(reply)
+    }
+
     func testHomeUpdatesWithoutPullingToRefresh() async throws {
         let reader = try await account("yuki")
         let token = reader.tokens.accessToken
