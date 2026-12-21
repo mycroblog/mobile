@@ -109,12 +109,14 @@ extension APIClient {
 }
 
 /// Never follow another URL with a bearer token.
-private final class StreamRedirects: NSObject, URLSessionTaskDelegate {
+private final class StreamRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest
-    ) async -> URLRequest? {
-        nil
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        // Swift 6.4.2 crashes while emitting the Objective-C thunk for the async delegate method.
+        completionHandler(nil)
     }
 }
 
