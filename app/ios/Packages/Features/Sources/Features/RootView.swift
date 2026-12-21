@@ -11,7 +11,6 @@ import SwiftUI
 public struct RootView: View {
     @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
     @SceneStorage("RootView.navigation") private var savedNavigation: String?
-    @State private var showingAppSettings = false
     @State private var switchingAccounts = false
     @State private var accountChoice: AccountChoice?
     @Environment(\.scenePhase) private var scenePhase
@@ -101,7 +100,7 @@ public struct RootView: View {
 
     private var actions: RootActions {
         RootActions(
-            chooseServer: lookUpAServer, switchAccounts: openAccounts, openAppSettings: { showingAppSettings = true },
+            chooseServer: lookUpAServer, switchAccounts: openAccounts,
             open: show,
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
@@ -123,14 +122,14 @@ public struct RootView: View {
             ReaderSplitView(
                 source: .notifications(notifications), session: session,
                 navigation: stack(in: notifications.context, saved: $notificationNavigations), returnToMenu: back,
-                switchAccounts: openAccounts, openAppSettings: { showingAppSettings = true }
+                switchAccounts: openAccounts
             )
             .id(notifications.context)
         } else if let model = timelineModel(of: destination) {
             ReaderSplitView(
                 source: .timeline(destination, model), session: session,
                 navigation: postNavigation(of: model.timeline, in: model.context), returnToMenu: back,
-                switchAccounts: openAccounts, openAppSettings: { showingAppSettings = true }
+                switchAccounts: openAccounts
             )
             .id(model.context)
         } else {
@@ -268,9 +267,6 @@ public struct RootView: View {
             )
             .opensLinksInAppBrowser()
         }
-        .sheet(isPresented: $showingAppSettings) {
-            AppSettingsSheet(account: session.account(of: shownContext), session: session)
-        }
         .sheet(isPresented: $switchingAccounts, onDismiss: finishAccountChoice) {
             AccountSwitcher(session: session, context: shownContext, actions: actions) { choice in
                 accountChoice = choice
@@ -402,7 +398,6 @@ public struct RootView: View {
                 } else {
                     serverLookup = nil
                 }
-                showingAppSettings = false
                 switchingAccounts = false
                 accountChoice = nil
             }
@@ -483,7 +478,6 @@ public struct RootView: View {
             return
         }
         session.pendingNotification = nil
-        showingAppSettings = false
         switchingAccounts = false
         accountChoice = nil
         shownAccount = account.id
@@ -544,7 +538,6 @@ public struct RootView: View {
         } else if let serverLookup {
             serverLookup.address = text
         } else {
-            showingAppSettings = false
             switchingAccounts = false
             accountChoice = nil
             mediaViewer = nil

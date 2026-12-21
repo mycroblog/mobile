@@ -423,7 +423,6 @@ private fun ContextRoot(
             ReaderActions(
                 account = account,
                 switchAccount = { switching = true },
-                appSettings = { state.navigate(AppSettingsShortcutKey) },
                 compose = { id ->
                     reader?.accountId?.let { state.navigate(ComposeKey(reader.origin, it, replyId = id)) }
                 },
@@ -444,6 +443,7 @@ private fun ContextRoot(
         if (switching) {
             dev.mycroblog.feature.settings.impl.AccountSwitcher(
                 onDismiss = { switching = false },
+                onAppSettings = { state.navigate(AppSettingsShortcutKey) },
                 onAddAccount = { state.navigate(ChooseServerKey) },
                 onSignIn = onSignIn,
             )

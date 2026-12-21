@@ -7,7 +7,6 @@ struct RootActions {
     /// Opens the screen that looks up a server, to read it or to sign in to it.
     let chooseServer: () -> Void
     let switchAccounts: () -> Void
-    let openAppSettings: () -> Void
     /// Shows a top-level destination.
     let open: (TopLevelDestination) -> Void
     /// Shows an account, by its ID, or the server read without one (ReaderSession.readerSelection).
@@ -55,11 +54,9 @@ struct DestinationScreen: View {
                         ServerInformationButton(session: session, context: context)
                     }
                 }
-                ToolbarItemGroup(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     AccountSwitcherButton(
                         account: session.account(of: context), context: context, open: actions.switchAccounts)
-                    Button("App Settings", systemImage: "gearshape", action: actions.openAppSettings)
-                        .accessibilityIdentifier("app-settings")
                 }
             }
         }

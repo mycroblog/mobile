@@ -1,6 +1,5 @@
 package dev.mycroblog.core.designsystem
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -9,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +30,6 @@ import kotlinx.coroutines.flow.Flow
 class ReaderActions(
     val account: SignedInAccount?,
     val switchAccount: () -> Unit,
-    val appSettings: () -> Unit,
     val compose: (replyId: String?) -> Unit,
     val quote: (PostRecord) -> Unit,
     val profile: (String) -> Unit,
@@ -67,16 +64,6 @@ fun ComposeButton(reply: Boolean = false, onClick: () -> Unit) {
 @Composable
 fun ReaderControls() {
     val actions = LocalReaderActions.current ?: return
-    Row {
-        AccountSwitcherButton(actions)
-        IconButton(onClick = actions.appSettings, modifier = Modifier.testTag("app-settings")) {
-            Icon(Icons.Outlined.Settings, stringResource(R.string.reader_app_settings))
-        }
-    }
-}
-
-@Composable
-private fun AccountSwitcherButton(actions: ReaderActions) {
     val account = actions.account
     val label = stringResource(R.string.reader_switch_account) + account?.let { ", " + it.handle }.orEmpty()
     IconButton(onClick = actions.switchAccount, modifier = Modifier.testTag("switch-account")) {

@@ -41,7 +41,7 @@ extension AccountsFlowTests {
         let second = try await account("sam")
         let app = launch(signedInAs: [first, second])
         openDestination("Home", in: app)
-        app.buttons["app-settings"].tap()
+        MoreFlowTests.openAppSettings(in: app)
         MoreFlowTests.assertAppSettings(in: app)
         XCTAssertTrue(app.buttons["customize-navigation"].exists)
         app.buttons["Done"].tap()

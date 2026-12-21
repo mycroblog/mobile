@@ -26,10 +26,11 @@ class MoreFlowTest {
     private fun string(@StringRes id: Int): String = compose.activity.getString(id)
 
     @Test
-    fun settingsOpensBesideAccountSwitcher() {
+    fun settingsOpensInsideAccountSwitcher() {
+        val switcher = hasTestTag("switch-account")
         val settings = hasTestTag("app-settings")
         compose.waitUntil(15_000) {
-            compose.onAllNodes(hasSetTextAction() or settings).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasSetTextAction() or switcher).fetchSemanticsNodes().isNotEmpty()
         }
         if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()) {
             if (Build.VERSION.SDK_INT >= 37) {
@@ -45,8 +46,15 @@ class MoreFlowTest {
             compose.waitUntil(30_000) { compose.onAllNodes(guest).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(guest).performClick()
         }
+        compose.waitUntil(15_000) { compose.onAllNodes(switcher).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(settings).assertDoesNotExist()
+        compose.onNode(switcher).performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(settings).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(settings).performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(settings).fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodes(hasText(string(SettingsR.string.tools_theme))).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText(string(SettingsR.string.settings_title)).assertIsDisplayed()
         compose.onNodeWithText(string(SettingsR.string.tools_theme)).assertIsDisplayed()
     }

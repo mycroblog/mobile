@@ -21,7 +21,6 @@ struct ReaderSplitView: View {
     @Binding var navigation: PostNavigation
     var returnToMenu: (() -> Void)?
     let switchAccounts: () -> Void
-    let openAppSettings: () -> Void
 
     @Environment(\.posting) private var posting
     @Environment(\.scenePhase) private var scenePhase
@@ -48,11 +47,9 @@ struct ReaderSplitView: View {
                                 .accessibilityIdentifier("BackButton")
                         }
                     }
-                    ToolbarItemGroup(placement: .topBarLeading) {
+                    ToolbarItem(placement: .topBarLeading) {
                         AccountSwitcherButton(
                             account: session.account(of: source.context), context: source.context, open: switchAccounts)
-                        Button("App Settings", systemImage: "gearshape", action: openAppSettings)
-                            .accessibilityIdentifier("app-settings")
                     }
                 }
         } detail: {

@@ -98,6 +98,15 @@ struct AccountSwitcher: View {
                     Button("Add Account", systemImage: "plus.circle") { select(.chooseServer) }
                         .menuRowSeparator()
                 }
+                Section {
+                    NavigationLink {
+                        SettingsScreen(account: session.account(of: context), session: session) { dismiss() }
+                    } label: {
+                        Label("App Settings", systemImage: "gearshape")
+                    }
+                    .menuRowSeparator()
+                    .accessibilityIdentifier("app-settings")
+                }
                 if session.server != nil {
                     Section {
                         Button("Change Server", systemImage: "globe") { select(.chooseServer) }

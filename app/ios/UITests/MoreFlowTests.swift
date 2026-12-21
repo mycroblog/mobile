@@ -6,19 +6,26 @@ final class MoreFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testSettingsOpensBesideAccountSwitcher() throws {
+    func testSettingsOpensInsideAccountSwitcher() throws {
         let app = XCUIApplication()
         // The flow needs no account: forget those an earlier run left in the Keychain.
         app.launchInEnglish(accounts: "")
         let address = try XCTUnwrap(ProcessInfo.processInfo.environment["MY_URL"])
         PublicTimelineFlowTests.chooseServer(try XCTUnwrap(URL(string: address)), in: app)
 
-        let settings = app.buttons["app-settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-
+        Self.openAppSettings(in: app)
         Self.assertAppSettings(in: app)
         XCTAssertFalse(app.buttons["customize-navigation"].exists)
+    }
+
+    static func openAppSettings(in app: XCUIApplication) {
+        let switcher = app.buttons["switch-account"]
+        XCTAssertTrue(switcher.waitForExistence(timeout: 5))
+        let settings = app.buttons["app-settings"]
+        XCTAssertFalse(settings.exists)
+        switcher.tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
     }
 
     static func assertAppSettings(in app: XCUIApplication) {

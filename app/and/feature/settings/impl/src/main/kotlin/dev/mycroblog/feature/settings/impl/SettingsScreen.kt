@@ -4,7 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
+import android.provider.Settings.ACTION_APP_LOCALE_SETTINGS
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -168,7 +170,7 @@ private fun LanguageSetting() {
     ListItem(
         modifier = Modifier.clickable {
             val address = Uri.fromParts("package", context.packageName, null)
-            val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, address)
+            val intent = Intent(ACTION_APP_LOCALE_SETTINGS, address)
             try {
                 context.startActivity(intent)
                 failed = false
@@ -191,6 +193,7 @@ private fun LanguageSetting() {
 @Composable
 fun AccountSwitcher(
     onDismiss: () -> Unit,
+    onAppSettings: () -> Unit,
     onAddAccount: () -> Unit,
     onSignIn: (ServerAddress) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -257,6 +260,15 @@ fun AccountSwitcher(
                             onAddAccount()
                         },
                     ) { Text(stringResource(R.string.settings_add_account)) }
+                }
+                item {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                        modifier = Modifier.testTag("app-settings").clickable {
+                            onDismiss()
+                            onAppSettings()
+                        },
+                    ) { Text(stringResource(R.string.settings_title)) }
                 }
                 if (guest != null) {
                     item { SectionHeader(stringResource(R.string.settings_server_section)) }
