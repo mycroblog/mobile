@@ -1,0 +1,34 @@
+{
+  "grant": {
+    "kind": "sfu",
+    "url": "wss://node.example/room?channel=audio",
+    "token": "sample+ticket&x=2",
+    "relay_only": true,
+    "ice_servers": [
+      { "urls": ["turns:relay.example"], "username": "demo", "credential": "example" }
+    ],
+    "expires_at": "2030-01-01T00:00:00Z"
+  },
+  "sessions": { "a": "1", "b": "2", "c": "3", "d": "4" },
+  "blocked": ["3"],
+  "speakers": ["2", "3"],
+  "candidate": {
+    "from": "b",
+    "kind": "candidate",
+    "candidates": [
+      "{\"candidate\":\"candidate:one\",\"sdpMid\":\"0\",\"sdpMLineIndex\":0}",
+      "{\"candidate\":\"\"}",
+      "{\"candidate\":\"candidate:two\",\"sdpMLineIndex\":1}",
+      "{\"candidate\":\"candidate:bad\\nextra\"}"
+    ]
+  },
+  "offer": {
+    "v": 1,
+    "type": "offer",
+    "sdp": "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+    "tracks": [
+      { "mid": "1", "participant": "2" },
+      { "mid": "2", "participant": "3" }
+    ]
+  }
+}

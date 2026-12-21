@@ -90,6 +90,16 @@ struct DestinationScreen: View {
             } else {
                 DestinationAccess(destination: destination, access: access, signingIn: signingIn, actions: actions)
             }
+        case .events, .voice:
+            if let account = session.account(of: context), !account.needsSignIn {
+                if destination == .events {
+                    EventsScreen(session: session, account: account).id(account.id)
+                } else {
+                    VoiceRoomsScreen(session: session, account: account).id(account.id)
+                }
+            } else {
+                DestinationAccess(destination: destination, access: access, signingIn: signingIn, actions: actions)
+            }
         case .directMessages, .profile, .bookmarks, .search:
             if let model = session.social(in: context) {
                 SocialHome(destination: destination, model: model)

@@ -69,6 +69,31 @@ struct PostingTests {
         #expect(Set(drafts) == [publicDraft, message])
     }
 
+    @Test func savedDraftCheckpointSurvivesRetryAndOtherDocumentsRemainEditable() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try open()
+        let context = account.context
+        var draft = PostDraft()
+        draft.delivery = .schedule(.now.addingTimeInterval(3600))
+        let key = try #require(try store.save(draft, in: context, sending: true))
+        try store.update(key) {
+            $0.savedServerID = "saved"
+            $0.failed(TimelineLoadError.problem(title: "Invalid date", status: 422), now: .now)
+        }
+        var quote = PostDraft()
+        quote.quoteID = "saved"
+        var remote = PostDraft()
+        remote.serverID = "saved"
+        _ = try store.save(quote, in: context, sending: false)
+        _ = try store.save(remote, in: context, sending: false)
+        _ = try store.save(PostDraft(), in: context, sending: false)
+        let reopened = try open()
+        let next = try #require(try reopened.retry(draft.id, in: context))
+        let posts = try reopened.writer.read { try StoredPost.read($0) }
+        #expect(posts.count == 4)
+        #expect(posts.first { $0.key == next }?.savedServerID == "saved")
+    }
+
     @Test func rateLimitDoesNotExtendTheIdempotencyWindow() {
         let now = Date(timeIntervalSince1970: 100)
         var post = StoredPost(context: account.context, draft: PostDraft())

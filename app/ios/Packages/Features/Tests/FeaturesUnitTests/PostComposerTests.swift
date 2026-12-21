@@ -10,6 +10,56 @@ struct PostComposerTests {
     let author = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "alice", username: "alice", displayName: "Alice")
 
+    @Test func scheduledPollIsQueuedWithoutChangingTheAutosave() {
+        let outbox = RecordingOutbox()
+        let model = PostComposer(account: author, outbox: outbox, draft: PostDraft()) {}
+        model.draft.text = "When should we meet?"
+        model.draft.poll = DraftPollSettings()
+        #expect(!model.canSend)
+        model.draft.poll?.options = ["Today", "Tomorrow"]
+        #expect(model.canSend)
+        model.draft.savedMedia = [SavedMedia(id: "existing", description: "Map")]
+        #expect(!model.canSend)
+        model.draft.savedMedia = nil
+        model.schedule(at: .distantPast)
+        #expect(!model.isFinished)
+        let date = Date.now.addingTimeInterval(3600)
+        model.schedule(at: date)
+        #expect(model.draft.delivery == nil)
+        #expect(outbox.sent.withLock { $0.first?.delivery } == .schedule(date))
+    }
+
+    @Test func articlesCannotChangeAudienceOnEditOrUseAReplyOrDirectMessage() {
+        var article = PostDraft()
+        article.visibility = .private
+        article.article = ArticleDraft(title: "Trip")
+        article.editingArticleID = "post"
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: article) {}
+        model.draft.text = "# Heading"
+        #expect(model.visibilities == [.private])
+        #expect(model.canSend)
+        #expect(!model.canSaveOnServer)
+        #expect(!PostDraft(replyTo: "post").canBeArticle)
+        #expect(!PostComposer.newMessage().canBeArticle)
+        model.draft.article?.title = ""
+        #expect(!model.canSend)
+    }
+
+    @Test func mediaAllowsAnEmptyPostButAnArticleNeedsABodyAndAnImageCover() {
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostDraft()) {}
+        model.draft.media = [DraftMedia(id: "one", name: "scene.mov", mimeType: "video/quicktime")]
+        #expect(model.canSend)
+        #expect(!model.draft.canBeArticle)
+        model.draft.media = [DraftMedia(id: "two", name: "bird.png", mimeType: "image/png")]
+        #expect(model.draft.canBeArticle)
+        model.draft.article = ArticleDraft(title: "Article")
+        #expect(!model.canSend)
+        model.draft.text = "First paragraph"
+        #expect(model.canSend)
+        model.draft.article?.summary = String(repeating: "x", count: 501)
+        #expect(!model.canSend)
+    }
+
     @Test func editsPersistImmediatelyForOnlyTheWritingAccount() throws {
         let outbox = RecordingOutbox()
         let model = PostComposer(account: author, outbox: outbox, draft: PostDraft()) {}

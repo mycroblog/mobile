@@ -1,6 +1,7 @@
 // Server-sent events for the signed-in reader (ADR-0003 §3, ADR-0008 §4).
 import Domain
 import Foundation
+import GeneratedAPI
 import Synchronization
 
 public enum TimelineEvent: Sendable {
@@ -19,9 +20,34 @@ extension APIClient {
     public func stream(
         _ timeline: PublicTimeline, receive: @Sendable (TimelineEvent) async throws -> Void
     ) async throws {
-        guard let tokens else { throw AuthenticationError.signedOut }
         let base = Self.baseURL(of: origin).appending(path: "streaming")
         let url = timeline == .home ? base : base.appending(path: "timelines").appending(component: timeline.rawValue)
+        try await streamFrames(url, allowMissing: timeline != .home) { frame in
+            if let frame {
+                if let event = try frame.event() { try await receive(event) }
+            } else {
+                try await receive(.connected)
+            }
+        }
+    }
+
+    public func voiceStream(
+        _ id: String, session: String, receive: @escaping @Sendable (VoiceEvent) async throws -> Void
+    ) async throws {
+        guard UUID(uuidString: id) != nil else { throw TimelineLoadError.invalidAnswer }
+        let url = Self.baseURL(of: origin).appending(path: "voice/rooms").appending(component: id)
+            .appending(path: "stream").appending(queryItems: [URLQueryItem(name: "session", value: session)])
+        try await streamFrames(url, allowMissing: true) { frame in
+            guard let event = try frame?.voiceEvent() else { return }
+            try await receive(event)
+            if case .closed = event { throw CancellationError() }
+        }
+    }
+
+    private func streamFrames(
+        _ url: URL, allowMissing: Bool, receive: @Sendable (TimelineStreamFrame?) async throws -> Void
+    ) async throws {
+        guard let tokens else { throw AuthenticationError.signedOut }
         var attempt = 0
         while true {
             try Task.checkCancellation()
@@ -47,7 +73,7 @@ extension APIClient {
                         guard !refresh else { throw AuthenticationError.signInAgain }
                         token = try await tokens.accessToken(replacing: token)
                         continue
-                    case 404 where timeline != .home:
+                    case 404 where allowMissing:
                         throw TimelineLoadError.notFound
                     case 429, 500...599:
                         retryAfter = http.value(forHTTPHeaderField: "Retry-After")
@@ -76,7 +102,7 @@ extension APIClient {
     }
 
     private func readStream(
-        _ bytes: URLSession.AsyncBytes, receive: @Sendable (TimelineEvent) async throws -> Void
+        _ bytes: URLSession.AsyncBytes, receive: @Sendable (TimelineStreamFrame?) async throws -> Void
     ) async throws {
         let task = bytes.task
         let heartbeat = Mutex(ContinuousClock.now)
@@ -93,15 +119,15 @@ extension APIClient {
         }
         defer { monitor.cancel() }
         try await withTaskCancellationHandler {
-            try await receive(.connected)
+            try await receive(nil)
             var parser = TimelineStreamParser()
             for try await byte in bytes {
                 guard let frame = try parser.consume(byte) else { continue }
                 try Task.checkCancellation()
                 if frame.kind == "heartbeat" {
                     heartbeat.withLock { $0 = .now }
-                } else if let event = try frame.event() {
-                    try await receive(event)
+                } else {
+                    try await receive(frame)
                 }
             }
         } onCancel: {
@@ -136,8 +162,30 @@ package enum TimelineStreamPolicy {
 }
 
 package struct TimelineStreamFrame {
+    package init(kind: String, data: Data) {
+        self.kind = kind
+        self.data = data
+    }
+
     package let kind: String
     package let data: Data
+
+    package func voiceEvent() throws -> VoiceEvent? {
+        switch kind {
+        case "state":
+            return .state(RoomInfo(try makeDecoder().decode(Components.Schemas.VoiceRoom.self, from: data)))
+        case "signal": return .signal(String(decoding: data, as: UTF8.self))
+        case "muted": return .muted
+        case "ended", "removed", "replaced": return .closed
+        case "mic":
+            let value = try JSONDecoder().decode(Components.Schemas.VoiceStreamMic.self, from: data)
+            return .mic(value.participant, value.on)
+        case "reaction":
+            let value = try JSONDecoder().decode(Components.Schemas.VoiceStreamReaction.self, from: data)
+            return .reaction(value.participant, value.emoji)
+        default: return nil
+        }
+    }
 
     package func event() throws -> TimelineEvent? {
         struct Deletion: Decodable { let id: String }

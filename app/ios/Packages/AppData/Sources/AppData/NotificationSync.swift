@@ -5,6 +5,8 @@ public protocol NotificationSource: TimelineSource {
     func notifications(in context: ReaderContext, cursor: String?) async throws -> NotificationPage
     func notification(_ id: String, in context: ReaderContext) async throws -> ServerNotification
     func notificationMarker(in context: ReaderContext) async throws -> NotificationMarker
+    func updateNotificationMarker(through id: String, in context: ReaderContext) async throws -> NotificationMarker
+    func dismissNotification(_ id: String, in context: ReaderContext) async throws
     func readNotification(_ id: String, in context: ReaderContext) async throws
 }
 
@@ -19,6 +21,16 @@ extension RemoteTimelineSource: NotificationSource {
 
     public func notificationMarker(in context: ReaderContext) async throws -> NotificationMarker {
         try await client(of: context).notificationMarker()
+    }
+
+    public func updateNotificationMarker(through id: String, in context: ReaderContext) async throws
+        -> NotificationMarker
+    {
+        try await client(of: context).updateNotificationMarker(through: id)
+    }
+
+    public func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+        try await client(of: context).dismissNotification(id)
     }
 
     public func readNotification(_ id: String, in context: ReaderContext) async throws {
@@ -75,7 +87,25 @@ extension TimelineSync {
         guard item.id == id else { throw TimelineLoadError.invalidAnswer }
         return NotificationItem(
             id: item.id, kind: item.kind, createdAt: item.createdAt, isRead: item.isRead,
-            account: item.account, status: item.status?.items.first)
+            account: item.account, status: item.status?.items.first, eventID: item.eventID,
+            voiceRoomID: item.voiceRoomID)
+    }
+
+    @concurrent public func markNotifications(through id: String, in context: ReaderContext) async throws {
+        guard context.isSignedIn, let source = source as? any NotificationSource else { return }
+        try await updates.run { [store] in
+            let marker = try await source.updateNotificationMarker(through: id, in: context)
+            try await store.markNotifications(marker, in: context)
+        }
+    }
+
+    @concurrent public func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+        guard context.isSignedIn, let source = source as? any NotificationSource else { return }
+        try await updates.run { [store] in
+            try await source.dismissNotification(id, in: context)
+            let marker = try await source.notificationMarker(in: context)
+            try await store.removeNotification(id, marker: marker, in: context)
+        }
     }
 
     /// Reading one notification never moves the shared marker. The server knows about unread pages and other clients.

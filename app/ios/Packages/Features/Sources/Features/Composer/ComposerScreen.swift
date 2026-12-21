@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 struct ComposerScreen: View {
     @Bindable var model: PostComposer
+    var client: (any DraftService)?
+    @State private var publishAt = Date.now.addingTimeInterval(3600)
     @Environment(\.dismiss) private var dismiss
     @FocusState private var writing: Bool
     @State private var choosingFile = false
@@ -15,12 +17,30 @@ struct ComposerScreen: View {
         NavigationStack {
             Form {
                 Section {
+                    if let quote = model.draft.quoteID {
+                        Label("Quoting post \(quote)", systemImage: "quote.bubble")
+                    }
+                    if let article = Binding($model.draft.article) {
+                        TextField("Article Title", text: article.title)
+                        TextField("Summary", text: article.summary, axis: .vertical)
+                        TextField("Hashtags", text: article.tags)
+                        if !article.wrappedValue.isValid {
+                            Text(
+                                "Use a title of 1–200 characters, a summary up to 500 characters and up to 10 hashtags."
+                            ).font(.caption)
+                        }
+                        Text("Write the article body in Markdown.").font(.caption)
+                    }
                     TextEditor(text: $model.draft.text)
                         .frame(minHeight: textHeight)
                         .focused($writing)
                         .accessibilityLabel("Post text")
                         .accessibilityIdentifier("post-text")
-                    TextField("Content warning", text: $model.draft.spoilerText, axis: .vertical)
+                    if model.draft.article == nil {
+                        TextField("Content warning", text: $model.draft.spoilerText, axis: .vertical)
+                    } else if let client {
+                        NavigationLink("Preview Article") { ArticlePreviewScreen(client: client, draft: model.draft) }
+                    }
                 } header: {
                     HandleText(address: model.account.address)
                         .textCase(nil)
@@ -32,16 +52,24 @@ struct ComposerScreen: View {
                     }
                 }
                 Section {
-                    Picker("Visibility", selection: $model.draft.visibility) {
-                        ForEach(model.visibilities, id: \.self) { visibility in
-                            Text(visibility.title).tag(visibility)
+                    if model.draft.eventID != nil {
+                        Label("Event Board", systemImage: "calendar")
+                    } else {
+                        Picker("Visibility", selection: $model.draft.visibility) {
+                            ForEach(model.visibilities, id: \.self) { visibility in
+                                Text(visibility.title).tag(visibility)
+                            }
                         }
                     }
                     TextField("Language", text: $model.draft.language)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } footer: {
-                    Text(model.draft.visibility.audience)
+                    if model.draft.eventID != nil {
+                        Text("Only readers of this event’s board can see your post.")
+                    } else {
+                        Text(model.draft.visibility.audience)
+                    }
                     if model.draft.visibility == .direct {
                         Text("Include each recipient’s @handle in your message.")
                     }
@@ -50,11 +78,39 @@ struct ComposerScreen: View {
                         Text("Use at most 35 characters for the language tag.").foregroundStyle(.red)
                     }
                 }
-                media
+                if model.draft.editingArticleID == nil && (model.draft.canBeArticle || model.draft.article != nil) {
+                    Toggle(
+                        "Write an Article",
+                        isOn: Binding(
+                            get: { model.draft.article != nil },
+                            set: { model.draft.article = $0 ? ArticleDraft() : nil })
+                    )
+                    .disabled(model.isAddingMedia)
+                }
+                if model.draft.article == nil && model.draft.attachmentCount == 0 && !model.isAddingMedia {
+                    PollEditor(poll: $model.draft.poll)
+                }
+                if model.draft.poll == nil { media }
+                if client != nil && model.draft.eventID == nil && model.draft.editingArticleID == nil {
+                    Section("Server Draft") {
+                        if let date = model.draft.scheduledAt {
+                            Text(
+                                "Currently scheduled for \(date, format: .dateTime.year().month().day().hour().minute())"
+                            )
+                        }
+                        Button("Save Draft on Server", action: model.saveOnServer)
+                            .disabled(!model.canSaveOnServer)
+                        DatePicker("Publish At", selection: $publishAt, in: Date.now...)
+                        Button("Schedule Post") { model.schedule(at: publishAt) }
+                            .disabled(!model.canSaveOnServer || !model.canSend || publishAt <= .now)
+                    }
+                }
             }
             .navigationTitle(
-                model.draft.isNewMessage
-                    ? LocalizedStringKey("New Message") : model.draft.replyTo == nil ? "New Post" : "Reply"
+                model.draft.eventID != nil
+                    ? LocalizedStringKey("Event Board")
+                    : model.draft.isNewMessage
+                        ? LocalizedStringKey("New Message") : model.draft.replyTo == nil ? "New Post" : "Reply"
             )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -63,11 +119,17 @@ struct ComposerScreen: View {
                         .disabled(model.hasUnsavedChanges || model.isAddingMedia)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Post", action: model.send).disabled(!model.canSend)
+                    Button(
+                        model.draft.editingArticleID == nil ? LocalizedStringKey("Post") : "Save Changes",
+                        action: model.send
+                    ).disabled(!model.canSend)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .onAppear { writing = true }
+            .onAppear {
+                writing = true
+                if let date = model.draft.scheduledAt, date > .now { publishAt = date }
+            }
             .onChange(of: model.isFinished) { if model.isFinished { dismiss() } }
             .alert("Could Not Complete Action", isPresented: showingError) {
                 Button("OK", role: .cancel) {}
@@ -83,7 +145,16 @@ struct ComposerScreen: View {
     }
 
     private var media: some View {
-        Section("Media") {
+        Section(model.draft.article == nil ? LocalizedStringKey("Media") : "Cover Image") {
+            if let saved = Binding($model.draft.savedMedia) {
+                ForEach(saved) { $attachment in
+                    TextField("Media description", text: $attachment.description, axis: .vertical)
+                    Button("Remove", role: .destructive) {
+                        let id = attachment.id
+                        model.draft.savedMedia?.removeAll { $0.id == id }
+                    }
+                }
+            }
             ForEach($model.draft.media) { $attachment in
                 VStack(alignment: .leading) {
                     HStack {
@@ -100,15 +171,16 @@ struct ComposerScreen: View {
             }
             if model.isAddingMedia {
                 ProgressView("Adding media…")
-            } else if model.draft.media.count < 4 {
+            } else if model.draft.attachmentCount < (model.draft.article == nil ? 4 : 1) {
                 PhotosPicker(
-                    selection: $picked, matching: .any(of: [.images, .videos]), preferredItemEncoding: .compatible
+                    selection: $picked, matching: model.draft.article == nil ? .any(of: [.images, .videos]) : .images,
+                    preferredItemEncoding: .compatible
                 ) {
                     Label("Photos and Videos", systemImage: "photo.on.rectangle")
                 }
                 Button("Add media", systemImage: "paperclip") { choosingFile = true }
             }
-            if !model.draft.media.isEmpty {
+            if model.draft.attachmentCount > 0 || model.draft.article != nil {
                 Toggle("Sensitive media", isOn: $model.draft.sensitive)
             }
         }
@@ -124,7 +196,10 @@ struct ComposerScreen: View {
                 }
             }
         }
-        .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.image, .movie, .audio]) { result in
+        .fileImporter(
+            isPresented: $choosingFile,
+            allowedContentTypes: model.draft.article == nil ? [.image, .movie, .audio] : [.image]
+        ) { result in
             Task { @MainActor in
                 await model.addMedia { try ImportedMedia(url: result.get(), temporary: false) }
             }

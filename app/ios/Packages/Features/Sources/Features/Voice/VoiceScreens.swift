@@ -1,0 +1,382 @@
+import AVFAudio
+import Domain
+import SwiftUI
+
+struct OpenVoiceRoom {
+    let open: (String) -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var openVoiceRoom: OpenVoiceRoom?
+}
+
+struct VoiceRoomsScreen: View {
+    let session: ReaderSession
+    let account: SignedInAccount
+
+    var body: some View {
+        VoiceRoomScreen(session: session, account: account, id: nil)
+    }
+}
+
+/// Visiting a room or opening a notification never joins audio automatically.
+struct VoiceRoomScreen: View {
+    let session: ReaderSession
+    let account: SignedInAccount
+    let id: String?
+
+    @State private var model: VoiceModel?
+
+    var body: some View {
+        Group {
+            if let call = session.voiceCalls.current {
+                if call.account.id != account.id {
+                    ContentUnavailableView("Another Account Is in a Call", systemImage: "phone")
+                } else if call.join == nil {
+                    ProgressView("Joining…")
+                } else {
+                    VoiceContent(model: call, session: session, id: call.room?.id)
+                }
+            } else if let model {
+                VoiceContent(model: model, session: session, id: id)
+            } else {
+                ContentUnavailableView("Voice Chat Unavailable", systemImage: "headphones")
+            }
+        }
+        .task(id: account.id) {
+            guard let factory = session.makeVoiceMedia,
+                let api = (session.accountManager as? any VoiceAccounts)?.voiceService(for: account)
+            else { return }
+            if let call = session.voiceCalls.current, call.account.id == account.id {
+                model = call
+                return
+            }
+            let value = VoiceModel(service: api, account: account, calls: session.voiceCalls, factory: factory)
+            model = value
+            if let id {
+                value.show(id)
+            } else {
+                value.load(history: false, tag: "")
+            }
+        }
+    }
+}
+
+private struct VoiceContent: View {
+    let model: VoiceModel
+    let session: ReaderSession
+    let id: String?
+    @Environment(\.openVoiceRoom) private var open
+    @State private var history = false
+    @State private var tag = ""
+    @State private var editing = false
+    @State private var invitations = false
+    @State private var ending = false
+    @State private var denied = false
+
+    var body: some View {
+        List {
+            if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
+            if model.busy { ProgressView() }
+            if model.disconnected {
+                ContentUnavailableView("Disconnected", systemImage: "phone.down")
+                Button("Refresh") {
+                    model.disconnected = false
+                    if let id {
+                        model.show(id)
+                    } else {
+                        model.room = nil
+                        model.load(history: history, tag: tag)
+                    }
+                }
+            } else if let room = model.room {
+                controls(room)
+                Section("Participants") {
+                    ForEach(room.people) { person in
+                        participant(person, in: room)
+                    }
+                }
+            } else if id == nil {
+                lobby
+            } else if !model.busy {
+                if let summary = model.summary {
+                    if summary.available {
+                        Text("This room is open but unavailable to this account.")
+                    } else {
+                        Text("This room has ended.")
+                    }
+                    if !summary.title.isEmpty { Text(summary.title) }
+                    if !summary.subtitle.isEmpty { Text(summary.subtitle) }
+                }
+                Button("Retry") {
+                    if let id { model.show(id) }
+                }
+            }
+        }
+        .navigationTitle(model.room?.options.name ?? String(localized: "Voice Chat"))
+        .sheet(isPresented: $editing) {
+            RoomEditor(model: model, initial: model.room?.options)
+        }
+        .sheet(isPresented: $invitations) {
+            RoomInvitations(model: model, session: session)
+        }
+        .confirmationDialog("End the room for everyone?", isPresented: $ending, titleVisibility: .visible) {
+            Button("End Room", role: .destructive) { model.perform(.end) }
+        }
+    }
+
+    @ViewBuilder private var lobby: some View {
+        Section {
+            Button("Start a Room", systemImage: "plus") { editing = true }
+            Picker("Rooms", selection: $history) {
+                Text("Open Rooms").tag(false)
+                Text("History").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .disabled(model.busy)
+            .onChange(of: history) { _, value in model.load(history: value, tag: tag) }
+            if !history {
+                TextField("Hashtag", text: $tag)
+                    .textInputAutocapitalization(.never)
+                    .onSubmit { model.load(history: false, tag: tag) }
+            }
+            Button("Refresh") { model.load(history: history, tag: tag) }
+        }
+        Section {
+            if model.page.entries.isEmpty && !model.busy {
+                ContentUnavailableView("No Rooms", systemImage: "headphones")
+            }
+            ForEach(model.page.entries) { entry in
+                Button {
+                    open?.open(entry.id)
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: entry.title)
+                        Text(verbatim: entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }.disabled(!entry.available)
+            }
+            if model.page.cursor != nil {
+                Button("More") { model.load(history: history, tag: tag, more: true) }
+            }
+        }
+    }
+
+    @ViewBuilder private func controls(_ room: RoomInfo) -> some View {
+        let me = room.people.first { $0.id == model.account.accountID }
+        Section {
+            Text(
+                verbatim: [room.options.icon, room.host, room.options.visibility].filter { !$0.isEmpty }.joined(
+                    separator: " · "))
+            if !room.options.description.isEmpty { Text(verbatim: room.options.description) }
+            if !room.options.tags.isEmpty { Text(verbatim: room.options.tags) }
+            LabeledContent("Participants", value: "\(room.count)/\(room.options.capacity ?? room.count)")
+            if model.join == nil {
+                Button("Join with Microphone Off", systemImage: "headphones") {
+                    model.run { try await model.enter { try await model.service.joinRoom(room.id) } }
+                }
+            } else {
+                if !model.connected {
+                    ProgressView("Connecting…")
+                } else if me?.speaker == true {
+                    Button {
+                        if model.mic {
+                            model.microphone(false)
+                        } else {
+                            let joining = model.join?.session
+                            Task {
+                                let allowed = await AVAudioApplication.requestRecordPermission()
+                                guard model.join?.session == joining else { return }
+                                denied = !allowed
+                                if allowed { model.microphone(true) }
+                            }
+                        }
+                    } label: {
+                        if model.mic {
+                            Label("Mute", systemImage: "mic.slash")
+                        } else {
+                            Label("Turn On Microphone", systemImage: "mic")
+                        }
+                    }
+                    if denied { Text("Allow microphone access to speak. You can still listen.") }
+                    if me?.host != true {
+                        Button("Listen Only") { model.perform(.listen) }
+                    }
+                } else if room.canSpeak {
+                    Button("Become a Speaker") { model.perform(.speak) }
+                } else if me?.hand == true {
+                    Button("Lower Hand") { model.perform(.lowerHand) }
+                } else {
+                    Button("Raise Hand", systemImage: "hand.raised") { model.perform(.raiseHand) }
+                }
+                Menu("React", systemImage: "face.smiling") {
+                    ForEach(["👍", "👏", "❤️", "😂", "🎉", "🤔"], id: \.self) { emoji in
+                        Button(emoji) { model.perform(.react(emoji)) }
+                    }
+                }
+                if me?.host != true || room.count == 1 {
+                    Button("Leave", role: .destructive) { model.leave() }
+                }
+            }
+        }
+        .disabled(model.busy && !model.mic)
+        if me?.host == true || me?.cohost == true {
+            Section {
+                Button("Invitations") { invitations = true }
+                if me?.host == true {
+                    Button("Edit Room") { editing = true }
+                    Button("End Room", role: .destructive) { ending = true }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func participant(_ person: RoomMember, in room: RoomInfo) -> some View {
+        let me = room.people.first { $0.id == model.account.accountID }
+        HStack {
+            VStack(alignment: .leading) {
+                Text(verbatim: person.handle)
+                Group {
+                    if person.host {
+                        Text("Host")
+                    } else if person.cohost {
+                        Text("Co-host")
+                    } else if person.speaker {
+                        Text("Speaker")
+                    } else {
+                        Text("Listener")
+                    }
+                }.font(.caption)
+            }
+            Spacer()
+            if person.hand { Image(systemName: "hand.raised").accessibilityLabel("Hand raised") }
+            if model.speaking.contains(person.id) { Image(systemName: "mic").accessibilityLabel("Microphone on") }
+            if let emoji = model.reactions[person.id] { Text(verbatim: emoji) }
+            if person.id != model.account.accountID && !person.host && (me?.host == true || me?.cohost == true) {
+                Menu {
+                    if person.hand { Button("Dismiss Hand") { model.perform(.dismissHand(person.id)) } }
+                    if person.speaker { Button("Mute") { model.perform(.mute(person.id)) } }
+                    Button("Allow Speaking") { model.perform(.grant(person.id)) }
+                    Button("Revoke Speaking") { model.perform(.revoke(person.id)) }
+                    if me?.host == true {
+                        if person.cohost {
+                            Button("Remove Co-host") { model.perform(.demote(person.id)) }
+                        } else {
+                            Button("Make Co-host") { model.perform(.promote(person.id)) }
+                        }
+                        Button("Transfer Host") { model.perform(.handover(person.id)) }
+                        Button("Transfer and Leave") { model.leave(next: person.id) }
+                    }
+                    Button("Remove Participant", role: .destructive) { model.perform(.remove(person.id)) }
+                } label: {
+                    Label("Manage Participant", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                }
+            }
+        }
+    }
+}
+
+private struct RoomInvitations: View {
+    let model: VoiceModel
+    let session: ReaderSession
+    @State private var query = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
+                if model.busy { ProgressView() }
+                Section("Find an Account") {
+                    TextField("Account", text: $query).textInputAutocapitalization(.never)
+                    Button("Search") {
+                        guard let client = session.social(in: model.account.context)?.client else { return }
+                        model.run {
+                            let accounts = try await client.page(.accounts(query), cursor: nil)
+                            model.people = accounts.entries.compactMap {
+                                if case .account(let user) = $0 { user } else { nil }
+                            }
+                        }
+                    }.disabled(query.isEmpty)
+                    ForEach(model.people.filter { $0.id != model.account.accountID }) { user in
+                        Menu(user.handle ?? user.id) {
+                            Button("Invite Listener") { model.perform(.invite(user.id, speaker: false)) }
+                            Button("Invite Speaker") { model.perform(.invite(user.id, speaker: true)) }
+                        }
+                    }
+                }
+                Section("Invited") {
+                    ForEach(model.invites.entries) { user in
+                        LabeledContent(user.title, value: user.subtitle)
+                            .swipeActions { Button("Revoke", role: .destructive) { model.perform(.uninvite(user.id)) } }
+                    }
+                    if model.invites.cursor != nil { Button("More") { model.loadInvites(more: true) } }
+                }
+            }
+            .navigationTitle("Invitations")
+            .toolbar { Button("Done") { dismiss() } }
+            .task { model.loadInvites() }
+        }
+    }
+}
+
+private struct RoomEditor: View {
+    let model: VoiceModel
+    @State private var options: RoomOptions
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: VoiceModel, initial: RoomOptions?) {
+        self.model = model
+        _options = State(initialValue: initial ?? RoomOptions())
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
+                TextField("Name", text: $options.name)
+                TextField("Emoji", text: $options.icon)
+                TextField("Description", text: $options.description, axis: .vertical)
+                TextField("Hashtags", text: $options.tags)
+                TextField("Maximum participants", value: $options.capacity, format: .number).keyboardType(.numberPad)
+                Picker("Who Can Join", selection: $options.visibility) {
+                    Text("Local").tag("local")
+                    Text("Followers").tag("followers")
+                    Text("Following").tag("following")
+                    Text("Mutuals").tag("mutuals")
+                    Text("Invited").tag("invited")
+                }
+                Picker("Who Can Speak", selection: $options.speakers) {
+                    Text("Everyone").tag("everyone")
+                    Text("Followers").tag("followers")
+                    Text("Following").tag("following")
+                    Text("Mutuals").tag("mutuals")
+                    Text("Manual").tag("manual")
+                }
+                if model.room == nil && ["local", "followers"].contains(options.visibility) {
+                    TextField("Opening Post", text: $options.post, axis: .vertical)
+                }
+            }
+            .navigationTitle(model.room == nil ? "Start a Room" : "Edit Room")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        model.run {
+                            if let room = model.room {
+                                model.room = try await model.service.editRoom(room.id, options: options)
+                            } else {
+                                if !["local", "followers"].contains(options.visibility) { options.post = "" }
+                                try await model.enter { try await model.service.startRoom(options) }
+                            }
+                            dismiss()
+                        }
+                    }.disabled(
+                        model.busy || options.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || (options.capacity ?? 2) < 2)
+                }
+            }
+            .interactiveDismissDisabled(model.busy)
+        }
+    }
+}

@@ -42,7 +42,7 @@ public struct APIClient: Sendable {
             serverURL: Self.baseURL(of: origin),
             configuration: Configuration(dateTranscoder: RFC3339DateTranscoder()),
             transport: transport,
-            middlewares: middlewares
+            middlewares: middlewares + [DraftVersionMiddleware()]
         )
     }
 

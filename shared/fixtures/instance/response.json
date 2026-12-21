@@ -1,4 +1,8 @@
 {
+  "navigation": {
+    "bar": ["home", "local", "federated", "notifications"],
+    "menu": ["direct_messages", "search", "profile", "bookmarks", "favourites", "settings", "lists", "announcements", "voice_rooms", "events", "supporters", "funding"]
+  },
   "domain": "example.social",
   "name": "Example Social",
   "version": "v0.1.0",

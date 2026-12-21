@@ -124,9 +124,7 @@ extension Post {
             editedAt: status.editedAt,
             contentWarning: status.spoilerText.isEmpty
                 ? nil : PostContentParser.runs(text: status.spoilerText, emojis: emojis),
-            // An article's body comes only with the post read alone; the app does not show articles yet, so a post
-            // looks the same in a timeline and opened (the line of its unshown parts).
-            content: status.article == nil ? PostContentParser.blocks(html: status.content, emojis: emojis) : [],
+            content: PostContentParser.blocks(html: status.content, emojis: emojis),
             isSensitive: status.sensitive,
             media: status.mediaAttachments.map { MediaAttachment($0) },
             omittedMediaCount: status.omittedMediaCount ?? 0,
@@ -137,6 +135,13 @@ extension Post {
             ),
             unshownParts: Self.unshownParts(of: status)
         )
+        if let value = status.article {
+            article = PostArticle(title: value.title, summary: value.summary)
+            if let cover = value.cover?.value1 { media = [MediaAttachment(cover)] }
+        }
+        if !status.filtered.isEmpty { filterTitles = status.filtered.map { $0.filter.title } }
+        eventID = status.eventBoard?.value1.eventId
+        voiceRoomID = status.voiceRoom?.id
         if status.favourited != nil || status.boosted != nil || status.bookmarked != nil || status.visibility == .direct
         {
             actions = PostActions(
@@ -147,6 +152,20 @@ extension Post {
                 allowsReply: status.permissions?.value1.reply.value1 != .denied,
                 mentions: Dictionary(
                     status.mentions.map { ($0.id, "@" + $0.acct) }, uniquingKeysWith: { first, _ in first }))
+        }
+        actions?.pinned = status.pinned
+        actions?.muted = status.muted
+        actions?.reaction = status.reactions.first { $0.value2.me == true }?.value1.name
+        actions?.allowsQuote = status.permissions?.value1.quote.value1 != .denied
+        actions?.quotedPostID = status.quote?.value1.quotedStatus?.id
+        actions?.quoteState = status.quote?.value1.state.rawValue
+        if let policy = status.interactionPolicy?.value1 {
+            actions?.rules = ["reply": policy.reply, "announce": policy.announce.value1, "quote": policy.quote]
+                .compactMapValues {
+                    guard let value = PostRule.Audience(rawValue: $0.automatic.rawValue) else { return nil }
+                    return PostRule(
+                        automatic: value, manual: $0.manual.flatMap { PostRule.Audience(rawValue: $0.value1.rawValue) })
+                }
         }
         if let value = status.poll {
             poll = PostPoll(
@@ -160,8 +179,6 @@ extension Post {
     private static func unshownParts(of status: Components.Schemas.Status) -> [UnshownPart]? {
         var parts: [UnshownPart] = []
         if status.quote != nil { parts.append(.quote) }
-        if status.article != nil { parts.append(.article) }
-        if status.eventBoard != nil { parts.append(.eventBoard) }
         return parts.isEmpty ? nil : parts
     }
 }

@@ -11,9 +11,12 @@ public struct ServerNotification: Sendable {
     public let isRead: Bool
     public let account: Account?
     public let status: PostPage?
+    public let eventID: String?
+    public let voiceRoomID: String?
 
     public init(
-        id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: PostPage? = nil
+        id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: PostPage? = nil,
+        eventID: String? = nil, voiceRoomID: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -21,6 +24,8 @@ public struct ServerNotification: Sendable {
         self.isRead = isRead
         self.account = account
         self.status = status
+        self.eventID = eventID
+        self.voiceRoomID = voiceRoomID
     }
 }
 
@@ -57,7 +62,8 @@ extension ServerNotification {
     package init(_ item: Components.Schemas.Notification) {
         self.init(
             id: item.id, kind: item._type.rawValue, createdAt: item.createdAt, isRead: item.read,
-            account: item.account.map { Account($0) }, status: item.status.map { PostPage(status: $0) })
+            account: item.account.map { Account($0) }, status: item.status.map { PostPage(status: $0) },
+            eventID: item.eventId?.value1, voiceRoomID: item.voiceRoomId?.value1)
     }
 
     package init(decodingJSON data: Data) throws {
@@ -113,5 +119,71 @@ extension APIClient {
         } catch {
             throw try Self.timelineError(error)
         }
+    }
+}
+
+extension APIClient {
+    public func updateNotificationMarker(through id: String) async throws -> NotificationMarker {
+        switch try await generated.updateNotificationMarker(
+            headers: .init(idempotencyKey: UUID().uuidString), body: .json(.init(lastReadId: id)))
+        {
+        case .ok(let response):
+            let marker = try response.body.json
+            return NotificationMarker(lastReadID: marker.lastReadId, unreadCount: Int(clamping: marker.unreadCount))
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func dismissNotification(_ id: String) async throws {
+        switch try await generated.dismissNotification(
+            path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString))
+        {
+        case .noContent: return
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func notificationRequestSummary() async throws -> (accounts: Int64, notifications: Int64) {
+        switch try await generated.getNotificationRequestSummary() {
+        case .ok(let response):
+            let result = try response.body.json
+            return (result.accountsCount, result.notificationsCount)
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func notificationRequest(_ id: String) async throws -> AccountRequest {
+        switch try await generated.getNotificationRequest(path: .init(id: id)) {
+        case .ok(let response): return AccountRequest(try response.body.json)
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func requestedNotifications(_ id: String, cursor: String?) async throws -> ItemsPage<NotificationItem> {
+        switch try await generated.listNotificationRequestNotifications(
+            path: .init(id: id), query: .init(cursor: cursor))
+        {
+        case .ok(let response):
+            let page = try response.body.json
+            return ItemsPage(
+                page.value2.items.map {
+                    let value = ServerNotification($0)
+                    return NotificationItem(
+                        id: value.id, kind: value.kind, createdAt: value.createdAt, isRead: value.isRead,
+                        account: value.account,
+                        status: value.status?.items.first, eventID: value.eventID, voiceRoomID: value.voiceRoomID)
+                }, cursor: page.value1.nextCursor)
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+}
+
+extension AccountRequest {
+    package init(_ item: Components.Schemas.NotificationRequest) {
+        self.init(
+            id: item.id, account: Account(item.account),
+            kind: item.lastNotification?._type.rawValue ?? "",
+            count: item.notificationsCount,
+            post: item.lastNotification?.status.flatMap { PostPage(status: $0).items.first })
     }
 }

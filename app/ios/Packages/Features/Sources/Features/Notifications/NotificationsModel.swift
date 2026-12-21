@@ -85,6 +85,16 @@ final class NotificationsModel {
         return item
     }
 
+    func markThrough(_ id: String) async throws {
+        try await sync.markNotifications(through: id, in: context)
+    }
+
+    func dismiss(_ id: String) async throws {
+        try await sync.dismissNotification(id, in: context)
+        if resolved?.id == id { resolved = nil }
+        failedReads.remove(id)
+    }
+
     /// Only a tap marks an item. Restoring a selection or displaying the list never changes read state.
     func markRead(_ item: NotificationItem) async {
         guard !item.isRead, reading.insert(item.id).inserted else { return }
@@ -102,7 +112,7 @@ extension NotificationItem {
     /// The warning replaces the body, including for VoiceOver.
     var excerpt: String? {
         guard let post = status?.post else { return nil }
-        let text = post.contentWarning?.plainText ?? post.content.plainText
+        let text = post.displayedWarning?.plainText ?? post.article?.title ?? post.content.plainText
         return text.isEmpty ? nil : text
     }
 }

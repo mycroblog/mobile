@@ -55,6 +55,37 @@ struct SettingsScreen: View {
                 }
             }
             if let account = session.account(of: shown) {
+                if !account.needsSignIn,
+                    let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
+                {
+                    DisclosureGroup("Server Settings in Browser") {
+                        Link("Security and sign-in", destination: account.origin.appending(path: "settings/security"))
+                        Link("Passkeys", destination: account.origin.appending(path: "settings/security/passkey"))
+                        Link(
+                            "Two-factor authentication",
+                            destination: account.origin.appending(path: "settings/security/two-factor"))
+                        Link("Password", destination: account.origin.appending(path: "settings/security/password"))
+                        Link("Export data", destination: account.origin.appending(path: "settings/account/export"))
+                        Link("Import data", destination: account.origin.appending(path: "settings/account/import"))
+                        Link("Move account", destination: account.origin.appending(path: "settings/account/move"))
+                        Link(
+                            "Automatic post deletion",
+                            destination: account.origin.appending(path: "settings/account/auto-delete"))
+                        Link(
+                            "Account status and closure",
+                            destination: account.origin.appending(path: "settings/account"))
+                        Link(
+                            "App registration and access", destination: account.origin.appending(path: "settings/apps"))
+                    }
+                    Section("Account and Server") {
+                        ForEach(AccountSection.allCases, id: \.self) { section in
+                            NavigationLink(section.rawValue) {
+                                AccountSectionScreen(section: section, tools: tools, origin: account.origin).id(
+                                    account.id)
+                            }
+                        }
+                    }
+                }
                 Section {
                     Button("Sign Out", role: .destructive) { isConfirmingSignOut = true }
                         .confirmsSignOut(of: account, isPresented: $isConfirmingSignOut, actions: actions)

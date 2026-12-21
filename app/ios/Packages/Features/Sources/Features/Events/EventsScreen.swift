@@ -1,0 +1,164 @@
+import Domain
+import SwiftUI
+
+struct EventsScreen: View {
+    let session: ReaderSession
+    let account: SignedInAccount
+    @State private var client: (any EventService)?
+    @State private var own = false
+    @State private var creating = false
+    @State private var reminders = false
+    @Environment(\.openSocial) private var openSocial
+
+    var body: some View {
+        Group {
+            if let client {
+                EventList(client: client, organizer: own ? account.accountID : nil, own: $own)
+                    .id(own)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("New Event", systemImage: "calendar.badge.plus") { creating = true }
+                        }
+                        ToolbarItem(placement: .secondaryAction) {
+                            Button("Event Reminders", systemImage: "bell") { reminders = true }
+                        }
+                    }
+                    .sheet(isPresented: $creating) {
+                        EventEditor(client: client, event: nil) { event in
+                            creating = false
+                            openSocial?.open(.event(event.id))
+                        }
+                    }
+                    .sheet(isPresented: $reminders) { EventRemindersScreen(client: client) }
+            } else {
+                ContentUnavailableView("Events Unavailable", systemImage: "calendar.badge.exclamationmark")
+            }
+        }
+        .navigationTitle("Events")
+        .onAppear { client = (session.accountManager as? any EventAccounts)?.eventService(for: account) }
+    }
+}
+
+private struct EventList: View {
+    let client: any EventService
+    let organizer: String?
+    @Binding var own: Bool
+    @State private var rows = PagedRows<EventInfo>()
+
+    var body: some View {
+        List {
+            Picker("Show Events", selection: $own) {
+                Text("Upcoming").tag(false)
+                Text("Organizing").tag(true)
+            }
+            .pickerStyle(.segmented)
+            ForEach(rows.items) { event in
+                NavigationLink(value: SocialRoute.event(event.id)) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: event.settings.title).font(.headline)
+                        EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
+                        RunsText(runs: event.organizer.displayName, textStyle: .subheadline)
+                        if event.invited { Label("Invited", systemImage: "envelope") }
+                        if let answer = event.answer { Text(answer.label).foregroundStyle(.secondary) }
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+            PageFooter(rows: rows, empty: "No upcoming events.", load: load)
+        }
+        .task { await load(false) }
+        .refreshable { await load(false) }
+    }
+
+    private func load(_ more: Bool) async {
+        await rows.load(more: more) { try await client.events(organizer: organizer, cursor: $0) }
+    }
+}
+
+struct PageFooter<Item: Identifiable & Sendable>: View {
+    let rows: PagedRows<Item>
+    let empty: LocalizedStringKey
+    let load: (Bool) async -> Void
+
+    var body: some View {
+        if let error = rows.error {
+            SocialFailure(message: error) { Task { await load(rows.retryMore) } }
+        } else if rows.loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if rows.cursor != nil {
+            Button("Load More") { Task { await load(true) } }
+        } else if rows.items.isEmpty {
+            Text(empty).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct EventDates: View {
+    let dates: EventTime
+    let zone: String
+    var state: EventState = .scheduled
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if state == .canceled { Label("Canceled", systemImage: "xmark.circle").foregroundStyle(.red) }
+            if state == .unscheduled {
+                Label("Date Poll Open", systemImage: "calendar.badge.clock")
+            } else {
+                dateLine
+                if let location = TimeZone(identifier: zone), location.identifier != TimeZone.current.identifier {
+                    Text(verbatim: zone).font(.caption).foregroundStyle(.secondary)
+                    dateLine.environment(\.timeZone, location).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var dateLine: some View {
+        Text(
+            "\(dates.start, format: .dateTime.year().month().day().hour().minute()) – \(dates.end, format: .dateTime.month().day().hour().minute())"
+        )
+        .font(.subheadline)
+    }
+}
+
+extension EventAnswer {
+    var label: LocalizedStringKey {
+        switch self {
+        case .going: "Going"
+        case .maybe: "Maybe"
+        case .declined: "Declined"
+        }
+    }
+}
+
+extension EventVote {
+    var label: LocalizedStringKey {
+        switch self {
+        case .yes: "Yes"
+        case .maybe: "Maybe"
+        case .no: "No"
+        }
+    }
+}
+
+extension EventPlace.Kind {
+    var label: LocalizedStringKey {
+        switch self {
+        case .physical: "In Person"
+        case .url: "Online"
+        case .voice: "Voice Room"
+        }
+    }
+}
+
+extension EventAudience {
+    var label: LocalizedStringKey {
+        switch self {
+        case .public: "Everyone on This Server"
+        case .followers: "Followers"
+        case .following: "Following"
+        case .mutuals: "Mutuals"
+        case .invited: "Invited Only"
+        }
+    }
+}

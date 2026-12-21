@@ -111,15 +111,15 @@ public final class PostingQueue: PostOutbox {
         }
     }
 
-    public func messageDraft(in context: ReaderContext) throws -> PostDraft? {
-        try draft(replyTo: PostDraft.messageTarget, in: context)
+    public func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft? {
+        try draft(target: replyTo ?? "", in: context)
     }
 
-    public func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft? {
+    public func draft(target: String, in context: ReaderContext) throws -> PostDraft? {
         try store.writer.read { db in
             try StoredPost.read(
                 db, where: "context = ? AND target = ? AND sendKey IS NULL",
-                [context.key, replyTo ?? ""]
+                [context.key, target]
             ).first?.draft
         }
     }
@@ -130,7 +130,7 @@ public final class PostingQueue: PostOutbox {
         return try store.writer.read { db in
             try StoredPost.read(db, where: "context = ?", [context.key]).contains { post in
                 post.key != nil || !post.draft.text.isEmpty || !post.draft.spoilerText.isEmpty
-                    || !post.draft.media.isEmpty
+                    || !post.draft.media.isEmpty || post.draft.article != nil || post.draft.poll != nil
             }
         }
     }
@@ -273,9 +273,42 @@ public final class PostingQueue: PostOutbox {
         }
         try Task.checkCancellation()
         guard !post.expired(at: .now), store.account(post.context)?.needsSignIn == false else { return false }
-        let page = try await client.createStatus(post.draft, mediaIDs: post.uploaded, key: key)
+        let page: PostPage
+        if let delivery = post.draft.delivery {
+            guard post.draft.eventID == nil, post.draft.editingArticleID == nil else {
+                throw TimelineLoadError.invalidAnswer
+            }
+            let id: String
+            if let saved = post.savedServerID {
+                id = saved
+            } else {
+                id = try await client.saveDraft(post.draft, mediaIDs: post.uploaded, key: key + ".draft")
+                try store.update(key) { $0.savedServerID = id }
+            }
+            try Task.checkCancellation()
+            guard !post.expired(at: .now), store.account(post.context)?.needsSignIn == false else { return false }
+            switch delivery {
+            case .save, .schedule:
+                if case .schedule(let date) = delivery {
+                    try await client.scheduleDraft(id, at: date, key: key)
+                }
+                _ = try store.remove(in: post.context, id: post.draft.id, matching: key)
+                return true
+            case .publish:
+                page = try await client.publishDraft(id, key: key)
+            }
+        } else if let event = post.draft.eventID {
+            page = try await client.postToBoard(event, draft: post.draft, mediaIDs: post.uploaded, key: key)
+        } else if post.draft.article != nil {
+            page = try await client.publishArticle(post.draft, mediaIDs: post.uploaded, key: key)
+        } else {
+            page = try await client.createStatus(post.draft, mediaIDs: post.uploaded, key: key)
+        }
         if let sync = accounts.sync(of: account) {
-            try? await sync.apply(.update(page), to: .home, in: post.context)
+            if post.draft.eventID == nil {
+                try? await sync.apply(
+                    post.draft.editingArticleID == nil ? .update(page) : .edit(page), to: .home, in: post.context)
+            }
             if let parent = post.draft.replyTo { try? await sync.refreshThread(of: parent, in: post.context) }
         }
         _ = try store.remove(in: post.context, id: post.draft.id, matching: key)

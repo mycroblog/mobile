@@ -41,7 +41,8 @@ extension TimelineStore {
             return NotificationItem(
                 id: row["id"], kind: row["kind"], createdAt: Date(timeIntervalSince1970: row["createdAt"]),
                 isRead: row["isRead"], account: actor.flatMap { accounts[$0] },
-                status: post.flatMap { TimelineItem(id: $0, posts: posts, accounts: accounts) })
+                status: post.flatMap { TimelineItem(id: $0, posts: posts, accounts: accounts) },
+                eventID: row["eventID"], voiceRoomID: row["voiceRoomID"])
         }
         return NotificationSnapshot(
             items: items,
@@ -121,12 +122,12 @@ extension TimelineStore {
             for (offset, item) in page.items.enumerated() {
                 try db.execute(
                     sql: """
-                        INSERT OR IGNORE INTO notification (context, id, position, kind, createdAt, isRead, accountID, postID)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT OR IGNORE INTO notification (context, id, position, kind, createdAt, isRead, accountID, postID, eventID, voiceRoomID)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                     arguments: [
                         context.key, item.id, first + offset, item.kind, item.createdAt.timeIntervalSince1970,
-                        item.isRead, item.account?.id, item.status?.entryIDs.first,
+                        item.isRead, item.account?.id, item.status?.entryIDs.first, item.eventID, item.voiceRoomID,
                     ])
             }
             if changeCursor {
@@ -137,6 +138,13 @@ extension TimelineStore {
                         """, arguments: [context.key, page.nextCursor])
             }
             if let marker { try Self.mark(db, marker, in: context) }
+        }
+    }
+
+    func removeNotification(_ id: String, marker: NotificationMarker, in context: ReaderContext) async throws {
+        try await writer.write { db in
+            try db.execute(sql: "DELETE FROM notification WHERE context = ? AND id = ?", arguments: [context.key, id])
+            try Self.mark(db, marker, in: context)
         }
     }
 

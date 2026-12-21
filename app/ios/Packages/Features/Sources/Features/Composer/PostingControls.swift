@@ -8,21 +8,34 @@ struct PostingControls: ViewModifier {
     var reply: TimelineItem?
     @Environment(\.posting) private var posting
 
+    @Environment(\.openEvent) private var openEvent
+
     func body(content: Content) -> some View {
         if let posting, posting.account.context == context {
             content
                 .toolbar {
+                    ToolbarItem(placement: .secondaryAction) {
+                        if let event = reply?.post.eventID, let openEvent {
+                            Button("Event Board", systemImage: "calendar") { openEvent.open(event) }
+                        } else if threadID == nil {
+                            Button("Server Drafts", systemImage: "doc", action: posting.browse)
+                        }
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         if threadID == nil {
                             Button("New Post", systemImage: "square.and.pencil") { posting.open(nil, false) }
-                        } else if let reply, reply.post.actions?.allowsReply != false {
+                        } else if let reply, reply.post.actions?.allowsReply != false,
+                            reply.post.unshownParts?.contains(.eventBoard) != true
+                        {
                             Button("Reply", systemImage: "arrowshape.turn.up.left") { posting.open(reply, false) }
                         }
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    OutboxRows(context: context, threadID: threadID, outbox: posting.outbox)
-                        .id(context)
+                    OutboxRows(
+                        context: context, threadID: threadID, outbox: posting.outbox, eventID: reply?.post.eventID
+                    )
+                    .id(context)
                 }
         } else {
             content
@@ -35,6 +48,7 @@ struct OutboxRows: View {
     let context: ReaderContext
     let threadID: String?
     let outbox: any PostOutbox
+    var eventID: String?
     var messagesOnly = false
     var onRemoval: (() -> Void)?
 
@@ -58,7 +72,7 @@ struct OutboxRows: View {
             do {
                 for try await posts in outbox.observe(in: context) {
                     let current = posts.filter {
-                        (!messagesOnly || $0.draft.visibility == .direct)
+                        $0.draft.eventID == eventID && (!messagesOnly || $0.draft.visibility == .direct)
                             && (threadID == nil || $0.draft.replyTo == threadID)
                     }
                     if !Set(entries.map(\.id)).isSubset(of: current.map(\.id)) { onRemoval?() }
@@ -81,14 +95,19 @@ struct OutboxRows: View {
                     if post.isUnsent {
                         Label("Unsent", systemImage: "exclamationmark.circle")
                             .foregroundStyle(.red)
+                    } else if post.draft.delivery == .save {
+                        Label("Saving Draft…", systemImage: "doc")
+                    } else if case .schedule = post.draft.delivery {
+                        Label("Scheduling…", systemImage: "calendar")
                     } else {
                         Label("Sending…", systemImage: "paperplane")
                             .foregroundStyle(.secondary)
                     }
                     Text(verbatim: post.draft.spoilerText.isEmpty ? post.draft.text : post.draft.spoilerText)
                         .lineLimit(2)
+                        .textSelection(.enabled)
                     if let reason = post.reason {
-                        Text(verbatim: reason).font(.footnote)
+                        Text(verbatim: reason).font(.footnote).textSelection(.enabled)
                     } else if post.isUnsent {
                         Text("The server did not confirm delivery. Check your timeline before retrying.")
                             .font(.footnote)

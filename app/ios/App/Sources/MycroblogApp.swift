@@ -20,6 +20,7 @@ struct MycroblogApp: App {
         session = ReaderSession(
             instanceLookup: RemoteInstanceLookup(), sync: sync, serverStore: ChosenServerStore(),
             accountManager: accounts, outbox: outbox)
+        session.makeVoiceMedia = { VoiceMediaEngine() }
         delegate.outbox = outbox
         delegate.session = session
         delegate.subscriptions = PushSubscriptions(accounts: accounts)

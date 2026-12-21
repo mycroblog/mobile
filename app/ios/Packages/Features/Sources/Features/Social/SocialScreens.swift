@@ -61,7 +61,14 @@ struct SocialDetail: View {
         case .followers(let id):
             SocialList(model: model, feed: .followers(id)) { EmptyView() }.navigationTitle("Followers")
         case .hashtag(let name):
-            SocialList(model: model, feed: .hashtag(name)) { EmptyView() }.navigationTitle("#" + name)
+            SocialList(model: model, feed: .hashtag(name)) { FollowTagButton(model: model, name: name) }
+                .navigationTitle("#" + name)
+        case .community(let page):
+            CommunityScreen(model: model, page: page)
+        case .voice(let id):
+            VoiceRoomScreen(session: session, account: model.account, id: id)
+        case .event(let id):
+            EventDetailScreen(session: session, account: model.account, id: id)
         case .thread(let id):
             SocialThread(session: session, model: model, id: id)
         case .conversation(let id):
@@ -161,8 +168,15 @@ private struct SearchScreen: View {
             }
             if let feed {
                 SocialList(model: model, feed: feed) { EmptyView() }.id(feed)
+            } else if scope == .accounts && text.isEmpty {
+                AccountSuggestions(model: model)
             } else {
                 ContentUnavailableView("Enter a Search", systemImage: "magnifyingglass")
+            }
+        }
+        .toolbar {
+            NavigationLink(value: SocialRoute.community(.tags)) {
+                Label("Followed Hashtags", systemImage: "number")
             }
         }
         .searchable(text: $text)
@@ -261,7 +275,7 @@ struct SocialList<Header: View>: View {
     @ViewBuilder private func row(_ entry: SocialEntry) -> some View {
         switch entry {
         case .account(let account):
-            NavigationLink(value: SocialRoute.profile(account.id)) { AccountLabel(account: account) }
+            SocialAccountRow(model: model, feed: feed, account: account)
         case .tag(let name, let count):
             NavigationLink(value: SocialRoute.hashtag(name)) {
                 VStack(alignment: .leading) {
@@ -361,7 +375,7 @@ private struct ConversationSummary: View {
             if conversation.accounts.isEmpty {
                 RunsText(runs: conversation.latest.author.displayName, textStyle: .headline)
             }
-            if let warning = conversation.latest.post.contentWarning {
+            if let warning = conversation.latest.post.displayedWarning {
                 RunsText(runs: warning, textStyle: .subheadline)
             } else {
                 PostContentView(blocks: conversation.latest.post.content).lineLimit(2)

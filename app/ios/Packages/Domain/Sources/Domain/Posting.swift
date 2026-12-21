@@ -23,6 +23,17 @@ public struct DraftMedia: Sendable, Hashable, Codable, Identifiable {
 public struct PostDraft: Sendable, Hashable, Codable, Identifiable {
     public let id: String
     public let replyTo: String?
+    public var eventID: String?
+    public var poll: DraftPollSettings?
+    public var quoteID: String?
+    public var article: ArticleDraft?
+    public var editingArticleID: String?
+    public var savedMedia: [SavedMedia]?
+    public var serverID: String?
+    public var serverETag: String?
+    public var scheduledAt: Date?
+    public var policyJSON: Data?
+    public var delivery: DraftDelivery?
     public var replyVisibility: PostVisibility?
     public var isNewMessage: Bool { replyTo == nil && replyVisibility == .direct }
     public var text = ""
@@ -52,7 +63,7 @@ public struct QueuedPost: Sendable, Hashable, Identifiable {
 }
 
 public protocol PostOutbox: Sendable {
-    func messageDraft(in context: ReaderContext) throws -> PostDraft?
+    func draft(target: String, in context: ReaderContext) throws -> PostDraft?
     func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft?
     func save(_ draft: PostDraft, in context: ReaderContext) throws
     func send(_ draft: PostDraft, in context: ReaderContext) throws
@@ -64,5 +75,7 @@ public protocol PostOutbox: Sendable {
 }
 
 extension PostOutbox {
-    public func messageDraft(in context: ReaderContext) throws -> PostDraft? { nil }
+    public func draft(target: String, in context: ReaderContext) throws -> PostDraft? {
+        try draft(replyTo: target.isEmpty ? nil : target, in: context)
+    }
 }

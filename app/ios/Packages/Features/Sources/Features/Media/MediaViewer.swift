@@ -43,6 +43,7 @@ extension EnvironmentValues {
 struct MediaViewer: View {
     let media: [MediaAttachment]
     @Binding var index: Int
+    let calls: VoiceCalls
     let close: () -> Void
 
     /// Whether a tap on an image hid the close button and the description.
@@ -113,7 +114,10 @@ struct MediaViewer: View {
             index = page
             updateAudioSession()
         }
-        .onDisappear { Self.setAudioCategory(.ambient) }
+        .onChange(of: calls.current == nil) {
+            if calls.current == nil { updateAudioSession() }
+        }
+        .onDisappear { if calls.current == nil { Self.setAudioCategory(.ambient) } }
     }
 
     private var isShowingImage: Bool {
@@ -142,6 +146,7 @@ struct MediaViewer: View {
     /// Plays sound even when the Ring/Silent switch is set to silent while a video or an audio file is shown; a gifv
     /// and an image leave the other apps' audio alone.
     private func updateAudioSession() {
+        guard calls.current == nil else { return }
         guard media.indices.contains(page) else { return }
         switch media[page].kind {
         case .video, .audio: Self.setAudioCategory(.playback)

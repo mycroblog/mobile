@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": "01890a5d-ac96-774b-bcce-b30209970003",
+      "kind": "warn",
+      "kind_label": "Warning",
+      "reason_category": "violation",
+      "reason_category_label": "Community rules",
+      "public_reason": "Check the community rules",
+      "status_ids": [],
+      "state": "active",
+      "issued_at": "2026-12-20T10:00:00Z",
+      "appealable": true,
+      "appeal_deadline": "2027-02-01T10:00:00Z"
+    }
+  ],
+  "next_cursor": "more"
+}

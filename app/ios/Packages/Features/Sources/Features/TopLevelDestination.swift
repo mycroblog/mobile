@@ -13,6 +13,7 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
     case directMessages
     case profile
     case bookmarks
+    case events, voice
     case settings
 
     var title: LocalizedStringKey {
@@ -25,6 +26,8 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .directMessages: "Messages"
         case .profile: "Profile"
         case .bookmarks: "Bookmarks"
+        case .events: "Events"
+        case .voice: "Voice Chat"
         case .settings: "Settings"
         }
     }
@@ -40,6 +43,8 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .directMessages: "DMs"
         case .profile: "Me"
         case .bookmarks: "Saved"
+        case .events: "Events"
+        case .voice: "Voice"
         case .settings: "Prefs"
         }
     }
@@ -54,6 +59,8 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .directMessages: "envelope"
         case .profile: "person.crop.circle"
         case .bookmarks: "bookmark"
+        case .events: "calendar"
+        case .voice: "headphones"
         case .settings: "gearshape"
         }
     }

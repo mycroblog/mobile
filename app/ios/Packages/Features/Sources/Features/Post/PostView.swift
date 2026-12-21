@@ -29,6 +29,8 @@ struct PostView: View {
     private var isContentHidden: Bool { item.isContentHidden && !isContentOpen }
     private var isMediaHidden: Bool { item.isMediaHidden && !isMediaShown }
 
+    private var canReadBody: Bool { post.article == nil || (isFocused && (!post.isSensitive || isMediaShown)) }
+
     /// The avatar beside the post, or above it at the accessibility text sizes, where the text needs the width.
     private var avatarLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
@@ -46,11 +48,20 @@ struct PostView: View {
                     .frame(width: avatarSize, height: avatarSize)
                 VStack(alignment: .leading, spacing: 6) {
                     header
-                    if let warning = post.contentWarning {
+                    if let warning = post.displayedWarning {
                         contentWarning(warning)
                     }
                     if !isContentHidden {
-                        if !post.content.isEmpty {
+                        if let article = post.article {
+                            Text(verbatim: article.title).font(.headline)
+                            Text(verbatim: article.summary).foregroundStyle(.secondary)
+                            if isFocused && post.isSensitive && post.media.isEmpty {
+                                Button(
+                                    isMediaShown ? LocalizedStringKey("Hide Article") : "Show Article",
+                                    action: toggleMedia)
+                            }
+                        }
+                        if canReadBody, !post.content.isEmpty {
                             PostContentView(blocks: post.content)
                                 .font(isFocused ? .title3 : .body)
                                 // All of it, whatever height a list proposes for the row.
@@ -100,11 +111,14 @@ struct PostView: View {
                     }
                 }
             }
-            if post.contentWarning != nil {
+            if post.displayedWarning != nil {
                 Button(isContentOpen ? LocalizedStringKey("Hide Content") : "Show Content", action: toggleContent)
             }
             if !isContentHidden, item.isMediaHidden, !post.media.isEmpty {
                 Button(isMediaHidden ? LocalizedStringKey("Show Media") : "Hide Media", action: toggleMedia)
+            }
+            if !isContentHidden, post.article != nil, post.media.isEmpty, isFocused, post.isSensitive {
+                Button(isMediaShown ? LocalizedStringKey("Hide Article") : "Show Article", action: toggleMedia)
             }
             if !isContentHidden, post.hasUnshownParts, let url = post.url {
                 Button("Open on the Web") { openURL(url) }
@@ -220,7 +234,7 @@ struct PostView: View {
 
     /// The links of the content the reader can reach, in order, with what they read as.
     private var links: [(title: String, url: URL)] {
-        guard !isContentHidden else { return [] }
+        guard !isContentHidden, canReadBody else { return [] }
         var links: [(title: String, url: URL)] = []
         for block in post.content {
             var current: (title: String, link: ContentLink)?

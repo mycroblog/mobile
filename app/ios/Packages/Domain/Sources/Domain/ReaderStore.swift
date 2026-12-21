@@ -80,6 +80,8 @@ public protocol ReaderSync: Sendable {
     @concurrent func refreshNotifications(in context: ReaderContext) async throws
     @concurrent func loadOlderNotifications(in context: ReaderContext) async throws
     @concurrent func resolveNotification(_ id: String, in context: ReaderContext) async throws -> NotificationItem?
+    @concurrent func markNotifications(through id: String, in context: ReaderContext) async throws
+    @concurrent func dismissNotification(_ id: String, in context: ReaderContext) async throws
     @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws
 
     /// Keeps a signed-in timeline current while a window shows it.

@@ -1,0 +1,152 @@
+import Domain
+import SwiftUI
+
+struct ModerationScreen: View {
+    let model: SocialModel
+    @State private var refusal = false
+    @State private var selected: ModerationDecision?
+
+    var body: some View {
+        CommunityList(model: model, load: { try await model.client.moderation(cursor: $0) }) { action in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: action.kind).font(.headline)
+                Text(verbatim: action.reason)
+                Text("\(action.state.capitalized) · \(action.issued.formatted())").foregroundStyle(.secondary)
+                if let date = action.lifted {
+                    Text("Lifted \(date.formatted())")
+                } else if let date = action.expires {
+                    Text("Expires \(date.formatted())")
+                }
+                ForEach(action.posts, id: \.self) { id in
+                    NavigationLink(value: SocialRoute.thread(id)) { Text("Post \(id)") }
+                }
+                if let result = action.appeal {
+                    AppealSummary(result: result)
+                } else if action.canAppeal() {
+                    if let deadline = action.deadline { Text("Appeal by \(deadline.formatted())") }
+                    Button("Appeal") { selected = action }.buttonStyle(.bordered)
+                }
+            }
+        }
+        .navigationTitle("Moderation History")
+        .toolbar {
+            Button("Refused Post", systemImage: "text.bubble") { refusal = true }
+        }
+        .sheet(isPresented: $refusal) { AppealForm(model: model, action: nil) }
+        .sheet(item: $selected) { AppealForm(model: model, action: $0) }
+    }
+}
+
+private struct AppealSummary: View {
+    let result: AppealResult
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Appeal · \(result.state.capitalized)").font(.headline)
+            Text("Submitted \(result.submitted.formatted())")
+            if let text = result.text { Text(verbatim: text) }
+            if let date = result.decided { Text("Decided \(date.formatted())") }
+            if let reason = result.reason { Text(verbatim: reason) }
+        }
+    }
+}
+
+private struct AppealForm: View {
+    let model: SocialModel
+    let action: ModerationDecision?
+    @Environment(\.dismiss) private var dismiss
+    @State private var decision = ""
+    @State private var post = ""
+    @State private var comment = ""
+    @State private var key = UUID().uuidString
+    @State private var result: AppealResult?
+    @State private var error: String?
+    @State private var working = false
+    @State private var confirming = false
+
+    private var id: String { decision.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool {
+        guard !comment.contains("\0"), comment.unicodeScalars.count <= 2000 else { return false }
+        if let action {
+            return action.canAppeal() && !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        return UUID(uuidString: id) != nil && !post.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !post.contains("\0") && post.unicodeScalars.count <= 100_000
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let action {
+                    Text(verbatim: action.kind).font(.headline)
+                    Text(verbatim: action.reason)
+                } else {
+                    Section {
+                        TextField("Decision ID", text: $decision)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Check Appeal") { Task { await submit(check: true) } }
+                            .disabled(UUID(uuidString: id) == nil)
+                    } footer: {
+                        Text("Enter the decision ID from the refusal in your outbox.")
+                    }
+                }
+                if let result {
+                    AppealSummary(result: result)
+                    if action == nil, result.state == "overturned" {
+                        Text("You can post again. The original post was not published.")
+                    }
+                } else {
+                    Section {
+                        if action == nil {
+                            TextField("Original post", text: $post, axis: .vertical).lineLimit(3...10)
+                        }
+                        TextField(
+                            action == nil ? LocalizedStringKey("Comment (optional)") : "Reason for appeal",
+                            text: $comment, axis: .vertical
+                        ).lineLimit(3...8)
+                        Text("\(comment.unicodeScalars.count) / 2,000").font(.caption)
+                    } footer: {
+                        Text("You can appeal once. Moderators will receive the text you submit.")
+                    }
+                    Button("Submit Appeal") { confirming = true }.disabled(!valid)
+                }
+                if working { ProgressView() }
+                if let error { Text(verbatim: error).foregroundStyle(.red) }
+            }
+            .disabled(working)
+            .navigationTitle(action == nil ? LocalizedStringKey("Refused Post") : "Appeal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Close") { dismiss() }.disabled(working) }
+            .interactiveDismissDisabled(working)
+            .onChange(of: [decision, post, comment]) {
+                key = UUID().uuidString
+                result = nil
+                error = nil
+            }
+            .confirmationDialog("Submit this appeal?", isPresented: $confirming) {
+                Button("Submit Appeal") { Task { await submit(check: false) } }
+            }
+        }
+    }
+
+    private func submit(check: Bool) async {
+        guard !working, check || valid else { return }
+        working = true
+        error = nil
+        defer { working = false }
+        do {
+            if let action {
+                let updated = try await model.client.appealAction(action.id, text: comment, key: key)
+                result = updated.appeal
+                model.reload()
+                if result == nil { dismiss() }
+            } else if check {
+                result = try await model.client.hookAppeal(id)
+            } else {
+                result = try await model.client.appealRefusal(id, post: post, comment: comment, key: key)
+            }
+        } catch TimelineLoadError.notFound where check {
+            self.error = String(localized: "No appeal was found for this decision.")
+        } catch { self.error = socialError(error) }
+    }
+}

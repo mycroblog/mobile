@@ -3,25 +3,35 @@ import Foundation
 import GeneratedAPI
 
 extension APIClient {
+    package static func rejection(_ problem: Components.Schemas.StatusRejectedProblem) -> TimelineLoadError {
+        let detail = problem.value1.detail ?? problem.value1.title
+        let reference = problem.value2.hookDecisionId.map { " (\($0.value1))" } ?? ""
+        return .problem(title: detail + reference, status: 422)
+    }
+
     /// Posts the immutable payload of an outbox item. A repeated request uses the same key and media order.
     public func createStatus(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> PostPage {
-        guard let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue),
+        guard draft.eventID == nil, draft.article == nil, draft.serverID == nil, draft.delivery == nil,
+            draft.poll?.isValid != false, draft.poll == nil || draft.attachmentCount == 0,
+            let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue),
             draft.media.count == mediaIDs.count
         else { throw TimelineLoadError.invalidAnswer }
-        let media = zip(draft.media, mediaIDs).map { attachment, id in
-            Components.Schemas.StatusMediaItem(id: id, description: attachment.description)
+        let media = draft.attachments(mediaIDs)
+        let poll = draft.poll.map {
+            Components.Schemas.PollInput(
+                options: $0.options, expiresIn: $0.expiresIn, multiple: $0.multiple, hideTotals: $0.hideTotals)
         }
         let request = Components.Schemas.CreateStatusRequest(
             text: draft.text, spoilerText: draft.spoilerText, sensitive: draft.sensitive,
             language: draft.language.isEmpty ? nil : draft.language, visibility: visibility,
-            inReplyToId: draft.replyTo, media: media.isEmpty ? nil : media)
+            inReplyToId: draft.replyTo, media: media.isEmpty ? nil : media, poll: poll,
+            quotedStatusId: draft.quoteID.map { .init(value1: $0) })
         do {
             switch try await generated.createStatus(headers: .init(idempotencyKey: key), body: .json(request)) {
             case .created(let response):
                 return PostPage(status: try response.body.json)
             case .unprocessableContent(let response):
-                let problem = try response.body.applicationProblemJson.value1
-                throw TimelineLoadError.problem(title: problem.detail ?? problem.title, status: 422)
+                throw Self.rejection(try response.body.applicationProblemJson)
             case .default(let status, let response):
                 if status == 409, let delay = response.headers.retryAfter {
                     throw TimelineLoadError.rateLimited(retryAfter: delay)

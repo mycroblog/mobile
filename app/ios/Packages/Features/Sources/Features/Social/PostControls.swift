@@ -5,8 +5,14 @@ import SwiftUI
 struct SocialPostControls: View {
     let model: SocialModel
     let item: TimelineItem
+    let open: (String) -> Void
+    @Environment(\.posting) private var posting
+    @State private var detail: PostDetail?
+    @State private var reacting = false
+    @State private var emoji = ""
     let contentVisible: Bool
     @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.openVoiceRoom) private var openVoiceRoom
     @State private var editing = false
     @State private var reporting = false
     @State private var deleting = false
@@ -21,6 +27,9 @@ struct SocialPostControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if contentVisible, let room = post.voiceRoomID, let openVoiceRoom {
+                Button("Open Voice Room", systemImage: "headphones") { openVoiceRoom.open(room) }
+            }
             if contentVisible, let poll = post.poll, poll.accepts([0]) {
                 PollBallot(poll: poll) { choices in
                     act(.vote(poll: poll.id, choices: choices))
@@ -45,6 +54,20 @@ struct SocialPostControls: View {
                 perform { try await model.delete(post.id) }
             }
         }
+        .sheet(item: $detail) { kind in
+            PostDetailsScreen(kind: kind, model: model, post: post, open: open) { openAuthor?.open($0) }
+        }
+        .alert("React", isPresented: $reacting) {
+            TextField("Emoji or custom emoji name", text: $emoji)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("React") { act(.react(trimmedEmoji)) }
+                .disabled(trimmedEmoji.isEmpty || trimmedEmoji.count > 130 || pending != nil)
+            Button("Remove Reaction", role: .destructive) { act(.unreact) }.disabled(pending != nil)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A reaction replaces your favourite or previous reaction.")
+        }
         .sheet(isPresented: $editing) { EditPost(model: model, post: post) }
         .sheet(isPresented: $reporting) { ReportScreen(model: model, account: item.author.id, post: post.id) }
     }
@@ -57,24 +80,31 @@ struct SocialPostControls: View {
             perform { try await model.favourite(post, enabled: !favourite) }
         }
         .disabled(pending != nil)
-        if boosted || post.actions?.allowsBoost == true {
-            Button(
-                boosted ? LocalizedStringKey("Undo Boost") : "Boost",
-                systemImage: boosted ? "repeat.circle.fill" : "repeat"
-            ) {
-                act(boosted ? .unboost : .boost)
+        if post.eventID == nil {
+            if boosted || post.actions?.allowsBoost == true {
+                Button(
+                    boosted ? LocalizedStringKey("Undo Boost") : "Boost",
+                    systemImage: boosted ? "repeat.circle.fill" : "repeat"
+                ) {
+                    act(boosted ? .unboost : .boost)
+                }
             }
-        }
-        Button(
-            saved ? LocalizedStringKey("Remove Bookmark") : "Bookmark",
-            systemImage: saved ? "bookmark.fill" : "bookmark"
-        ) {
-            act(saved ? .unbookmark : .bookmark)
+            Button(
+                saved ? LocalizedStringKey("Remove Bookmark") : "Bookmark",
+                systemImage: saved ? "bookmark.fill" : "bookmark"
+            ) {
+                act(saved ? .unbookmark : .bookmark)
+            }
         }
         Button("View Profile", systemImage: "person.crop.circle") { openAuthor?.open(item.author.id) }
         Menu {
+            moreActions
             if item.author.id == model.account.accountID {
-                if post.poll == nil && post.omittedMediaCount == 0 && post.unshownParts?.contains(.article) != true {
+                if post.article != nil {
+                    EditArticleButton(model: model, post: post)
+                } else if post.poll == nil && post.omittedMediaCount == 0
+                    && post.unshownParts?.contains(.article) != true
+                {
                     Button("Edit Post", systemImage: "pencil") { editing = true }
                 }
                 Button("Delete Post", systemImage: "trash", role: .destructive) { deleting = true }
@@ -83,6 +113,51 @@ struct SocialPostControls: View {
             }
         } label: {
             Label("More Actions", systemImage: "ellipsis.circle")
+        }
+    }
+
+    private var trimmedEmoji: String { emoji.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    @ViewBuilder private var moreActions: some View {
+        let own = item.author.id == model.account.accountID
+        Button("React", systemImage: "face.smiling") {
+            emoji = post.actions?.reaction ?? ""
+            reacting = true
+        }.disabled(pending != nil)
+        Button("Reactions", systemImage: "person.2") { detail = .reactions }
+        if post.actions?.muted == true {
+            Button("Unmute Thread", systemImage: "bell") { act(.unmuteThread) }
+        } else {
+            Button("Mute Thread", systemImage: "bell.slash") { act(.muteThread) }
+        }
+        if contentVisible {
+            Button("Translate", systemImage: "translate") { detail = .translation }
+            Button("Edit History", systemImage: "clock.arrow.circlepath") { detail = .history }
+        }
+        if post.eventID == nil {
+            if own {
+                if post.actions?.rules != nil {
+                    Button("Interaction Settings", systemImage: "person.2.badge.gearshape") { detail = .policy }
+                }
+                if post.actions?.pinned == true {
+                    Button("Unpin from Profile", systemImage: "pin.slash") { act(.unpin) }
+                } else if post.visibility != .direct {
+                    Button("Pin to Profile", systemImage: "pin") { act(.pin) }
+                }
+                Button("Quotes", systemImage: "quote.bubble") { detail = .quotes }
+            }
+            if let posting, posting.account.context == model.account.context, post.actions?.allowsQuote == true,
+                post.visibility != .direct, own || post.visibility != .private
+            {
+                Button("Quote Post", systemImage: "quote.opening") { posting.openQuote(item) }
+            }
+            if contentVisible, let id = post.actions?.quotedPostID {
+                switch post.actions?.quoteState {
+                case "muted_account": Button("View Quoted Post from Muted Account") { open(id) }
+                case "blocked_domain": Button("View Quoted Post from Muted Domain") { open(id) }
+                default: Button("View Quoted Post", systemImage: "text.quote") { open(id) }
+                }
+            }
         }
     }
 

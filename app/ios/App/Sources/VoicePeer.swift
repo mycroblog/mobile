@@ -1,0 +1,228 @@
+import Foundation
+@preconcurrency import LiveKitWebRTC
+
+/// The greater session ID offers, or the SFU node does. Serialize SDK operations across suspensions.
+@MainActor final class VoicePeer: NSObject {
+    private let pc: LKRTCPeerConnection
+    private let constraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
+    private let remote: String
+    private var node: Bool { remote.isEmpty }
+    private var initiator: Bool { !node && roster.offers(to: remote) }
+    private var roster: VoiceRoster
+    private var track: LKRTCAudioTrack?
+    private var speakers: [String: String] = [:]
+    private let emit: (String) -> Void
+    private let failed: () -> Void
+    private var pending: [LKRTCIceCandidate] = []
+    private var outgoing: [String] = []
+    private var operations: [@MainActor () async throws -> Void] = []
+    private var worker: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
+    private var closed = false
+
+    init(
+        factory: LKRTCPeerConnectionFactory, config: LKRTCConfiguration, roster: VoiceRoster, remote: String,
+        emit: @escaping (String) -> Void, failed: @escaping () -> Void
+    ) throws {
+        guard let connection = factory.peerConnection(with: config, constraints: constraints, delegate: nil) else {
+            throw VoiceFailure.invalid
+        }
+        pc = connection
+        self.roster = roster
+        self.remote = remote
+        self.emit = emit
+        self.failed = failed
+        super.init()
+        pc.delegate = self
+        if initiator, pc.addTransceiver(of: .audio) == nil { throw VoiceFailure.invalid }
+        watch()
+    }
+
+    private func enqueue(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !closed else { return }
+        guard operations.count < 128 else { return failed() }
+        operations.append(operation)
+        guard worker == nil else { return }
+        worker = Task {
+            defer { worker = nil }
+            do {
+                while !closed, !operations.isEmpty { try await operations.removeFirst()() }
+            } catch {
+                if !closed { failed() }
+            }
+        }
+    }
+
+    func configure(_ config: LKRTCConfiguration) throws {
+        guard pc.setConfiguration(config) else { throw VoiceFailure.invalid }
+        if initiator { restart() }
+    }
+
+    func route(_ roster: VoiceRoster, microphone: LKRTCAudioTrack?) throws {
+        self.roster = roster
+        track = microphone
+        let channels = pc.transceivers.filter { !$0.isStopped }
+        let unlisted = node ? channels.filter { speakers[$0.mid] == nil } : []
+        let uplink = node ? (unlisted.count == 1 ? unlisted.first : nil) : channels.first
+        for channel in channels {
+            let sends = channel === uplink && (node || roster.speaker)
+            let receives = node ? roster.audible(speakers[channel.mid]) : roster.hears(remote)
+            channel.receiver.track?.isEnabled = receives
+            channel.sender.track = sends ? microphone : nil
+            let direction: LKRTCRtpTransceiverDirection = sends ? (node ? .sendOnly : .sendRecv) : .recvOnly
+            if channel.direction != direction { try channel.setDirection(direction) }
+        }
+    }
+
+    func restart() {
+        guard !closed else { return }
+        if initiator {
+            offer(restart: true)
+        } else {
+            send("restart")
+            watch()
+        }
+    }
+
+    private func watch() {
+        watchdog?.cancel()
+        watchdog = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(31))
+                self?.restart()
+            } catch {}
+        }
+    }
+
+    func offer(restart: Bool = false) {
+        enqueue { [self] in
+            if restart { pc.restartIce() }
+            try await publish(offer: true)
+            watch()
+        }
+    }
+
+    func receive(_ message: MediaSignal) {
+        enqueue { [self] in
+            switch node ? message.type : message.kind {
+            case "candidate":
+                for ice in message.ice {
+                    let candidate = LKRTCIceCandidate(
+                        sdp: ice.candidate, sdpMLineIndex: ice.sdpMLineIndex ?? 0, sdpMid: ice.sdpMid)
+                    if pc.remoteDescription != nil {
+                        try? await pc.add(candidate)
+                        try Task.checkCancellation()
+                    } else if pending.count < 128 {
+                        pending.append(candidate)
+                    }
+                }
+            case "restart" where initiator: offer(restart: true)
+            case "answer" where initiator && pc.signalingState == .haveLocalOffer:
+                try await applyRemote(.answer, message)
+            case "offer" where !initiator:
+                if node {
+                    guard let tracks = message.tracks else { throw VoiceFailure.invalid }
+                    speakers = Dictionary(tracks.map { ($0.mid, $0.participant) }, uniquingKeysWith: { _, new in new })
+                }
+                try await applyRemote(.offer, message)
+                try await publish(offer: false)
+            default: break
+            }
+        }
+    }
+
+    private func applyRemote(_ type: LKRTCSdpType, _ message: MediaSignal) async throws {
+        guard let sdp = message.sdp,
+            sdp.split(whereSeparator: \.isNewline).allSatisfy({ !$0.hasPrefix("m=") || $0.hasPrefix("m=audio ") })
+        else { throw VoiceFailure.invalid }
+        try await pc.setRemoteDescription(LKRTCSessionDescription(type: type, sdp: sdp))
+        try Task.checkCancellation()
+        try route(roster, microphone: track)
+        for candidate in pending {
+            try? await pc.add(candidate)
+            try Task.checkCancellation()
+        }
+        pending.removeAll()
+        if pc.iceConnectionState == .connected || pc.iceConnectionState == .completed { watchdog?.cancel() }
+    }
+
+    private func publish(offer: Bool) async throws {
+        let description: LKRTCSessionDescription
+        if offer {
+            description = try await pc.offer(for: constraints)
+        } else {
+            description = try await pc.answer(for: constraints)
+        }
+        try Task.checkCancellation()
+        try await pc.setLocalDescription(description)
+        try Task.checkCancellation()
+        send(offer ? "offer" : "answer", sdp: description.sdp)
+    }
+
+    private func send(_ kind: String, sdp: String? = nil, ice: [String]? = nil) {
+        let message =
+            node
+            ? MediaSignal(v: 1, type: kind, sdp: sdp, candidate: ice?.first)
+            : MediaSignal(kind: kind, sdp: sdp, candidates: ice, session: roster.session, to: remote)
+        guard let data = try? JSONEncoder().encode(message) else { return failed() }
+        emit(String(decoding: data, as: UTF8.self))
+    }
+
+    private func enqueueCandidate(_ value: MediaCandidate) {
+        guard !closed, let data = try? JSONEncoder().encode(value) else { return }
+        let raw = String(decoding: data, as: UTF8.self)
+        if node { return send("candidate", ice: [raw]) }
+        if outgoing.count == 32 || outgoing.reduce(data.count, { $0 + $1.utf8.count }) > 16_384 { flush() }
+        outgoing.append(raw)
+        if outgoing.count == 1 {
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(80))
+                self?.flush()
+            }
+        }
+    }
+
+    private func flush() {
+        guard !closed, !outgoing.isEmpty else { return }
+        send("candidate", ice: outgoing)
+        outgoing.removeAll()
+    }
+
+    func close() {
+        closed = true
+        watchdog?.cancel()
+        worker?.cancel()
+        operations.removeAll()
+        pc.delegate = nil
+        pc.close()
+    }
+}
+
+extension VoicePeer: LKRTCPeerConnectionDelegate {
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didGenerate candidate: LKRTCIceCandidate) {
+        let value = MediaCandidate(
+            candidate: candidate.sdp, sdpMid: candidate.sdpMid, sdpMLineIndex: candidate.sdpMLineIndex,
+            usernameFragment: candidate.usernameFragment)
+        Task { @MainActor [weak self] in self?.enqueueCandidate(value) }
+    }
+
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didChange state: LKRTCIceConnectionState) {
+        Task { @MainActor [weak self] in
+            guard let self, !self.closed else { return }
+            switch state {
+            case .failed: self.restart()
+            case .disconnected: self.watch()
+            case .connected, .completed: self.watchdog?.cancel()
+            default: break
+            }
+        }
+    }
+
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didChange state: LKRTCSignalingState) {}
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didChange state: LKRTCIceGatheringState) {}
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didAdd stream: LKRTCMediaStream) {}
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didRemove stream: LKRTCMediaStream) {}
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didRemove candidates: [LKRTCIceCandidate]) {}
+    nonisolated func peerConnection(_ pc: LKRTCPeerConnection, didOpen channel: LKRTCDataChannel) {}
+    nonisolated func peerConnectionShouldNegotiate(_ pc: LKRTCPeerConnection) {}
+}

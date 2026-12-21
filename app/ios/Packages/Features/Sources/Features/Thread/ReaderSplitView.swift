@@ -87,7 +87,11 @@ struct ReaderSplitView: View {
     @ViewBuilder private func notificationDetail(_ model: NotificationsModel) -> some View {
         if let selection = navigation.selection {
             if let item = model.item(selection) {
-                if let post = item.status?.post {
+                if let id = item.eventID, let account = session.account(of: model.context) {
+                    EventDetailScreen(session: session, account: account, id: id)
+                } else if let id = item.voiceRoomID, let account = session.account(of: model.context) {
+                    VoiceRoomScreen(session: session, account: account, id: id)
+                } else if let post = item.status?.post {
                     thread(of: post.id)
                 } else if let account = item.account {
                     NotificationAccount(account: account)

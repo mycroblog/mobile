@@ -124,6 +124,16 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     /// How many media the server left out of `media`.
     public var omittedMediaCount: Int
     public var counts: PostCounts
+    public var filterTitles: [String]?
+    public var displayedWarning: [ContentRun]? {
+        guard let titles = filterTitles, !titles.isEmpty else { return contentWarning }
+        let labels = titles.joined(separator: ", ")
+        let prefix = ContentRun(content: .text(labels + (contentWarning == nil ? "" : " · ")))
+        return [prefix] + (contentWarning ?? [])
+    }
+    public var article: PostArticle?
+    public var eventID: String?
+    public var voiceRoomID: String?
     public var actions: PostActions?
     public var poll: PostPoll?
     /// The parts of the post this app does not show yet, such as an article.
@@ -200,9 +210,10 @@ public struct TimelineItem: Sendable, Hashable, Identifiable {
     public init?(id: String, posts: [String: Post], accounts: [String: Account]) {
         guard let entry = posts[id] else { return nil }
         if let boostOf = entry.boostOf {
-            guard let boosted = posts[boostOf], let author = accounts[boosted.accountID],
+            guard var boosted = posts[boostOf], let author = accounts[boosted.accountID],
                 let booster = accounts[entry.accountID]
             else { return nil }
+            if let titles = entry.filterTitles { boosted.filterTitles = titles }
             self.init(id: id, post: boosted, author: author, boostedBy: booster)
         } else {
             guard let author = accounts[entry.accountID] else { return nil }
@@ -211,10 +222,10 @@ public struct TimelineItem: Sendable, Hashable, Identifiable {
     }
 
     /// Whether the content is hidden until the reader opens it: the post has a content warning.
-    public var isContentHidden: Bool { post.contentWarning != nil }
+    public var isContentHidden: Bool { post.displayedWarning != nil }
 
     /// Whether the media are hidden until the reader shows them: the post has a content warning, or sensitive media.
-    public var isMediaHidden: Bool { post.contentWarning != nil || post.isSensitive }
+    public var isMediaHidden: Bool { post.displayedWarning != nil || post.isSensitive }
 }
 
 /// A page of a timeline as the server answers it: the records of its posts (boosted posts included) and their

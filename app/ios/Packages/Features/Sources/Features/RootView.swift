@@ -155,6 +155,30 @@ public struct RootView: View {
         )
         .environment(\.socialModel, session.social(in: shownContext))
         .environment(
+            \.openNotificationRequests,
+            OpenNotificationRequests {
+                guard let context = shownContext, context.isSignedIn else { return }
+                socialPaths[context, .profile] = [.community(.notifications)]
+                show(.profile)
+            }
+        )
+        .environment(
+            \.openEvent,
+            OpenEvent { id in
+                guard let context = shownContext, context.isSignedIn else { return }
+                socialPaths[context, .events] = [.event(id)]
+                show(.events)
+            }
+        )
+        .environment(
+            \.openVoiceRoom,
+            OpenVoiceRoom { id in
+                guard let context = shownContext, context.isSignedIn else { return }
+                socialPaths[context, .voice] = [.voice(id)]
+                show(.voice)
+            }
+        )
+        .environment(
             \.openSocial,
             OpenSocial { route in
                 guard case .destination(let tab) = navigation.selection else { return }
@@ -177,8 +201,10 @@ public struct RootView: View {
         )
         .opensLinksInAppBrowser()
         .fullScreenCover(item: $mediaViewer) { request in
-            MediaViewer(media: request.media, index: mediaIndex, close: { mediaViewer = nil })
-                .opensLinksInAppBrowser()
+            MediaViewer(
+                media: request.media, index: mediaIndex, calls: session.voiceCalls, close: { mediaViewer = nil }
+            )
+            .opensLinksInAppBrowser()
         }
         .sheet(item: $serverLookup) { model in
             NavigationStack {
@@ -198,6 +224,32 @@ public struct RootView: View {
 
     public var body: some View {
         accountPrompts(tabs)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let call = session.voiceCalls.current, let entry = call.join,
+                    navigation.selection != .destination(.voice) || shownContext != call.account.context
+                {
+                    HStack {
+                        Button {
+                            shownAccount = call.account.id
+                            socialPaths[call.account.context, .voice] = []
+                            show(.voice)
+                        } label: {
+                            Label("Return to Voice Chat", systemImage: "phone.fill").lineLimit(1)
+                        }
+                        Spacer()
+                        if call.mic {
+                            Button("Mute", systemImage: "mic.slash") { call.microphone(false) }
+                                .labelStyle(.iconOnly)
+                        }
+                        Button("Leave", systemImage: "phone.down.fill", role: .destructive) { call.stop(notify: true) }
+                            .labelStyle(.iconOnly)
+                    }
+                    .id(entry.session)
+                    .padding(.horizontal)
+                    .frame(minHeight: 44)
+                    .background(.bar)
+                }
+            }
             .task(id: session.social(in: shownContext).map(ObjectIdentifier.init)) {
                 await session.social(in: shownContext)?.observe()
             }

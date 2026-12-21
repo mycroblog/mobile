@@ -9,6 +9,8 @@ struct StoredPost: Sendable, Codable, Equatable {
     let draft: PostDraft
     var key: String?
     var fromShare: Bool?
+    /// A save and scheduling or publishing it are separate server operations.
+    var savedServerID: String?
     var deadline: Date?
     var nextAttempt: Date?
     var failures = 0
@@ -23,7 +25,7 @@ struct StoredPost: Sendable, Codable, Equatable {
         nextAttempt = nil
         failures = 0
         refreshToken = false
-        uploaded = []
+        if savedServerID == nil { uploaded = [] }
         reason = nil
         isUnsent = false
     }
@@ -210,10 +212,4 @@ final class PostingStore: Sendable {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
-}
-
-extension PostDraft {
-    // Keep a new message separate from a public draft and from every reply.
-    static let messageTarget = "new-message"
-    var storageTarget: String { isNewMessage ? Self.messageTarget : replyTo ?? "" }
 }

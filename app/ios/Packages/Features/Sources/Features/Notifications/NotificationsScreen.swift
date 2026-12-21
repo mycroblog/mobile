@@ -1,7 +1,19 @@
 import Domain
 import SwiftUI
 
+struct OpenNotificationRequests {
+    let open: () -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var openNotificationRequests: OpenNotificationRequests?
+}
+
 struct NotificationsScreen: View {
+    @Environment(\.openNotificationRequests) private var requests
+    @State private var markingThrough: String?
+    @State private var failure: String?
+    @State private var updating = false
     let model: NotificationsModel
     let selection: String?
     let requestPush: (() -> Void)?
@@ -20,6 +32,12 @@ struct NotificationsScreen: View {
             }
             ForEach(model.snapshot.items) { item in
                 row(item)
+                    .swipeActions(allowsFullSwipe: false) {
+                        Button("Dismiss", systemImage: "xmark", role: .destructive) {
+                            perform { try await model.dismiss(item.id) }
+                        }
+                        .disabled(updating)
+                    }
             }
             if model.status == .loadingOlder {
                 ProgressView("Loading older notifications…")
@@ -43,12 +61,49 @@ struct NotificationsScreen: View {
         .navigationTitle(TopLevelDestination.notifications.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let requestPush {
-                Button("Turn On Notifications", systemImage: "bell.badge", action: requestPush)
+            ToolbarItemGroup(placement: .primaryAction) {
+                if let requestPush {
+                    Button("Turn On Notifications", systemImage: "bell.badge", action: requestPush)
+                }
+                if let requests {
+                    Button("Notification Requests", systemImage: "tray", action: requests.open)
+                }
             }
+            ToolbarItem(placement: .secondaryAction) {
+                if let newest = model.snapshot.items.first, model.snapshot.unreadCount > 0 {
+                    Button("Mark All as Read", systemImage: "checkmark.circle") { markingThrough = newest.id }
+                        .disabled(updating)
+                }
+            }
+        }
+        .confirmationDialog(
+            "Mark all as read across devices?",
+            isPresented: Binding(get: { markingThrough != nil }, set: { if !$0 { markingThrough = nil } }),
+            titleVisibility: .visible, presenting: markingThrough
+        ) { id in
+            Button("Mark All as Read") { perform { try await model.markThrough(id) } }
+        } message: { _ in
+            Text("This includes older notifications and notifications not shown in this app.")
+        }
+        .alert(
+            "Could Not Update Notifications",
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
         }
         .refreshable { await model.refresh() }
         .task { await model.refresh() }
+    }
+
+    private func perform(_ action: @escaping () async throws -> Void) {
+        guard !updating else { return }
+        updating = true
+        Task {
+            defer { updating = false }
+            do { try await action() } catch { failure = socialError(error) }
+        }
     }
 
     private func row(_ item: NotificationItem) -> some View {

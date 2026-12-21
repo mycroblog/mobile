@@ -34,6 +34,19 @@ private actor NotificationServer: NotificationSource {
         return NotificationMarker(unreadCount: count)
     }
 
+    func updateNotificationMarker(through id: String, in context: ReaderContext) async throws -> NotificationMarker {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { throw TimelineLoadError.notFound }
+        count = index
+        return NotificationMarker(lastReadID: id, unreadCount: count)
+    }
+
+    func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            if index < count { count -= 1 }
+            items.remove(at: index)
+        }
+    }
+
     func readNotification(_ id: String, in context: ReaderContext) async throws {
         opened.append(id)
         count -= 1
@@ -58,6 +71,20 @@ struct NotificationTests {
     private func item(_ id: String, kind: String = "follow", status: PostPage? = nil) -> ServerNotification {
         ServerNotification(
             id: id, kind: kind, createdAt: .now, isRead: false, account: StubServer.author, status: status)
+    }
+
+    @Test func markingThroughOneIDLeavesNewerNotificationsUnreadAndDismissRemovesOnlyOne() async throws {
+        await server.offer([item("z"), item("a"), item("m")], unread: 3)
+        try await sync.refreshNotifications(in: context)
+        try await sync.markNotifications(through: "a", in: context)
+        let first = try await store.notifications(in: context)
+        #expect(first.items.map(\.isRead) == [false, true, true])
+        #expect(first.unreadCount == 1)
+        try await sync.dismissNotification("z", in: context)
+        let second = try await store.notifications(in: context)
+        #expect(second.items.map(\.id) == ["a", "m"])
+        #expect(second.unreadCount == 0)
+        #expect(await server.opened.isEmpty)
     }
 
     @Test func anOlderAlertResolvesWithoutChangingTheListOrMarkingItRead() async throws {

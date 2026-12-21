@@ -41,6 +41,14 @@
         @concurrent func resolveNotification(_ id: String, in context: ReaderContext) async throws -> NotificationItem?
         { nil }
 
+        @concurrent func markNotifications(through id: String, in context: ReaderContext) async throws {
+            if self == .offline { throw TimelineLoadError.unreachable }
+        }
+
+        @concurrent func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+            if self == .offline { throw TimelineLoadError.unreachable }
+        }
+
         @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws {
             if self == .offline { throw TimelineLoadError.unreachable }
         }

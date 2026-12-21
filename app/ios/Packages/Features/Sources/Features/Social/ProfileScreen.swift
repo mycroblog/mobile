@@ -9,6 +9,9 @@ struct ProfileScreen: View {
     @State private var editing = false
     @State private var reporting = false
     @State private var blocking = false
+    @State private var removingFollower = false
+    @State private var showingNote = false
+    @State private var featuredTags: [String] = []
     @State private var updating = false
     @State private var error: String?
 
@@ -17,6 +20,9 @@ struct ProfileScreen: View {
     var body: some View {
         SocialList(model: model, feed: .accountPosts(id)) {
             if own {
+                NavigationLink(value: SocialRoute.community(.overview)) {
+                    Label("Lists, Requests and Filters", systemImage: "person.2")
+                }
                 ForEach(model.pending.filter(\.failed)) { item in
                     PendingActionRow(model: model, item: item)
                 }
@@ -34,6 +40,13 @@ struct ProfileScreen: View {
                 }
                 .buttonStyle(.bordered)
                 .padding(.vertical)
+                if !featuredTags.isEmpty {
+                    DisclosureGroup("Featured Hashtags") {
+                        ForEach(featuredTags, id: \.self) { name in
+                            NavigationLink(value: SocialRoute.hashtag(name)) { Text(verbatim: "#" + name) }
+                        }
+                    }
+                }
                 NavigationLink(value: SocialRoute.followers(id)) {
                     LabeledContent("Followers") {
                         if let count = profile.followers { Text(count, format: .number) }
@@ -55,6 +68,12 @@ struct ProfileScreen: View {
         .confirmationDialog("Block this account?", isPresented: $blocking) {
             Button("Block", role: .destructive) { change(.block) }
         }
+        .confirmationDialog("Remove this follower?", isPresented: $removingFollower) {
+            Button("Remove Follower", role: .destructive) { change(.removeFollower) }
+        }
+        .sheet(isPresented: $showingNote) {
+            if let relationship { PrivateNoteEditor(note: relationship.note, save: change) }
+        }
         .sheet(isPresented: $editing) {
             if let profile { EditProfile(model: model, profile: profile) { self.profile = $0 } }
         }
@@ -71,6 +90,8 @@ struct ProfileScreen: View {
                 let value = try await model.client.relationship(id)
                 if !Task.isCancelled { relationship = value }
             }
+            let tags = try await model.client.featuredTags(id)
+            if !Task.isCancelled { featuredTags = tags }
         } catch {
             if !Task.isCancelled { self.error = socialError(error) }
         }
@@ -98,6 +119,17 @@ struct ProfileScreen: View {
                 .disabled(pending != nil)
             }
             Menu {
+                Button("Private Note", systemImage: "note.text") { showingNote = true }
+                if relationship.subscribed {
+                    Button("Stop Post Notifications", systemImage: "bell.slash") { change(.unsubscribe) }
+                } else if !relationship.blocking {
+                    Button("Notify Me of New Posts", systemImage: "bell") { change(.subscribe) }
+                }
+                if relationship.followsYou {
+                    Button("Remove Follower", systemImage: "person.badge.minus", role: .destructive) {
+                        removingFollower = true
+                    }
+                }
                 if relationship.muting {
                     Button("Unmute", systemImage: "speaker.wave.2") { change(.unmute) }
                 } else {

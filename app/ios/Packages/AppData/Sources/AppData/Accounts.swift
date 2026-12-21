@@ -379,6 +379,8 @@ extension AccountManager: SocialAccounts {
                 try? await sync.apply(.edit(page), to: .home, in: account.context)
             case .deleted(let id):
                 try? await sync.apply(.delete(id), to: .home, in: account.context)
+            case .notificationRequests:
+                try? await sync.refreshNotifications(in: account.context)
             case .profile, .relationship:
                 try? await sync.refresh(.home, in: account.context)
             }

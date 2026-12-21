@@ -10,7 +10,11 @@ public final class ReaderSession {
     /// The server read without an account, or nil when none is.
     public private(set) var server: ChosenServer?
     /// The signed-in accounts, in the order they were added.
-    public private(set) var accounts: [SignedInAccount] = []
+    public private(set) var accounts: [SignedInAccount] = [] {
+        didSet { voiceCalls.keepSignedIn(accounts) }
+    }
+
+    let voiceCalls = VoiceCalls()
     /// The timelines that answered 404 for the server read without an account; their destinations are hidden.
     public var unavailableTimelines: Set<PublicTimeline> {
         server.map { unavailable[$0.context] ?? [] } ?? []
@@ -68,6 +72,7 @@ public final class ReaderSession {
     }
 
     public var requestPush: (() -> Void)?
+    @ObservationIgnored public var makeVoiceMedia: (@MainActor () -> any VoiceMedia)?
 
     struct NotificationDestination: Equatable {
         let context: ReaderContext
@@ -187,6 +192,7 @@ public final class ReaderSession {
 
     /// Signs `account` out and leaves nothing of it (ADR-0007 §6).
     public func signOut(_ account: SignedInAccount) async {
+        if let call = voiceCalls.current, call.account.id == account.id { call.stop(notify: true) }
         composers = composers.filter { $0.value.account.id != account.id }
         forgetModels(of: account.context)
         await accountManager?.signOut(account)

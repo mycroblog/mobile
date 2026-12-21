@@ -9,6 +9,9 @@ enum SocialRoute: Codable, Hashable, Sendable {
     case followers(String)
     case following(String)
     case hashtag(String)
+    case community(CommunityRoute)
+    case voice(String)
+    case event(String)
     case thread(String)
     case conversation(String)
 }
@@ -108,6 +111,18 @@ final class SocialModel {
 
     func reload() { revision += 1 }
 
+    func perform(_ action: CommunityAction) async throws {
+        try await client.updateCommunity(action, key: UUID().uuidString)
+        switch action {
+        case .request(.notifications, _, _):
+            await changed(.notificationRequests)
+        case .tag, .followRequest, .saveFilter, .deleteFilter:
+            await changed(.relationship)
+        default:
+            reload()
+        }
+    }
+
     func apply(_ action: PostAction, to post: Post) async throws {
         let page = try await client.changePost(post, action: action)
         await changed(.post(page))
@@ -190,4 +205,13 @@ extension PendingSocialItem {
         case .favourite(_, let enabled), .follow(_, let enabled): return enabled
         }
     }
+}
+
+enum CommunityRoute: Sendable, Hashable, Codable {
+    case overview, blocks, mutes, tags, follows, notifications, interactions, announcements, reports, filters
+    case notificationRequest(String)
+    case lists, moderation
+    case list(String)
+    case members(String)
+    case addMember(String)
 }

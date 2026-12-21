@@ -7,6 +7,23 @@ import Testing
 struct SocialTests {
     let origin = URL(string: "https://example.org")!
 
+    @Test func relationshipUpdatesAreScopedToTheSelectedProfile() async throws {
+        let body = Data(#"{"id":"friend","note":"At school","notify":true}"#.utf8)
+        let transport = StubTransport(status: .ok, contentType: "application/json", body: body)
+        let client = APIClient(origin: origin, transport: transport)
+        let value = try await client.changeRelationship("friend", action: .setNote("At school"))
+        #expect(value.note == "At school")
+        #expect(value.subscribed)
+        for action: RelationshipAction in [.deleteNote, .removeFollower, .subscribe, .unsubscribe] {
+            _ = try await client.changeRelationship("friend", action: action)
+        }
+        #expect(transport.sent.allSatisfy { $0.request.path?.contains("/accounts/friend/") == true })
+        #expect(
+            transport.sent.map(\.operationID) == [
+                "setAccountNote", "deleteAccountNote", "removeFollower", "subscribeAccount", "unsubscribeAccount",
+            ])
+    }
+
     @Test func savedPostsCarryTheReadersStateAndTheNextCursor() async throws {
         let json = String(decoding: try SharedFixture.data("thread/status.json"), as: UTF8.self)
         let status = json.replacingOccurrences(

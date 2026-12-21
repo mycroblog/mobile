@@ -107,6 +107,10 @@ public final class TimelineStore: ReaderStore {
                     CREATE INDEX socialPost ON socialEntry(context, postID);
                     """)
         }
+        migrator.registerMigration("v6: notification destinations") { db in
+            try db.execute(sql: "ALTER TABLE notification ADD COLUMN eventID TEXT")
+            try db.execute(sql: "ALTER TABLE notification ADD COLUMN voiceRoomID TEXT")
+        }
         return migrator
     }
 

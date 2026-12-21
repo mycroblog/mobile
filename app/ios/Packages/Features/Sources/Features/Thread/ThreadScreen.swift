@@ -94,7 +94,7 @@ struct ThreadScreen: View {
                         .frame(maxWidth: .infinity)
                     if item.entry.role == .focus, let socialModel, socialModel.account.context == model.context {
                         SocialPostControls(
-                            model: socialModel, item: item.timelineItem,
+                            model: socialModel, item: item.timelineItem, open: open,
                             contentVisible: !item.timelineItem.isContentHidden
                                 || model.openedContentWarnings.contains(item.id)
                         )

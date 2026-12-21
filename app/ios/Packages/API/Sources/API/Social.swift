@@ -12,6 +12,35 @@ extension APIClient: SocialService {
 
     public func page(_ feed: SocialFeed, cursor: String? = nil) async throws -> SocialPage {
         switch feed {
+        case .blocks:
+            switch try await generated.listBlocks(query: .init(cursor: cursor)) {
+            case .ok(let response): return SocialPage(try response.body.json)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        case .followRequests:
+            switch try await generated.listFollowRequests(query: .init(cursor: cursor)) {
+            case .ok(let response): return SocialPage(try response.body.json)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        case .mutes:
+            switch try await generated.listMutes(query: .init(cursor: cursor)) {
+            case .ok(let response):
+                let page = try response.body.json
+                return SocialPage(
+                    entries: page.value2.items.map { .account(Account($0.account)) }, nextCursor: page.value1.nextCursor
+                )
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        case .list(let id):
+            switch try await generated.getListTimeline(path: .init(id: id), query: .init(cursor: cursor)) {
+            case .ok(let response): return SocialPage(PostPage(try response.body.json))
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        case .members(let id):
+            switch try await generated.listListAccounts(path: .init(id: id), query: .init(cursor: cursor)) {
+            case .ok(let response): return SocialPage(try response.body.json)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         case .accounts(let query):
             switch try await generated.searchAccounts(query: .init(q: query)) {
             case .ok(let response):
@@ -95,6 +124,21 @@ extension APIClient: SocialService {
         }
     }
 
+    public func suggestedAccounts() async throws -> [Account] {
+        switch try await generated.listAccountSuggestions() {
+        case .ok(let response): return try response.body.json.items.map { Account($0.account) }
+        case .default(404, _): return []
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func featuredTags(_ id: String) async throws -> [String] {
+        switch try await generated.listAccountFeaturedTags(path: .init(id: id)) {
+        case .ok(let response): return try response.body.json.items.map(\.name)
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
     public func relationship(_ id: String) async throws -> Relationship {
         switch try await generated.getRelationships(query: .init(id: [id])) {
         case .ok(let response):
@@ -120,6 +164,34 @@ extension APIClient: SocialService {
                 }
             case .unfollow:
                 switch try await generated.unfollowAccount(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return Relationship(try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .subscribe:
+                switch try await generated.subscribeAccount(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return Relationship(try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .unsubscribe:
+                switch try await generated.unsubscribeAccount(path: .init(id: id), headers: .init(idempotencyKey: key))
+                {
+                case .ok(let response): return Relationship(try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .removeFollower:
+                switch try await generated.removeFollower(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return Relationship(try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .setNote(let value):
+                switch try await generated.setAccountNote(
+                    path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(.init(note: value)))
+                {
+                case .ok(let response): return Relationship(try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .deleteNote:
+                switch try await generated.deleteAccountNote(path: .init(id: id), headers: .init(idempotencyKey: key)) {
                 case .ok(let response): return Relationship(try response.body.json)
                 case .default(let status, let problem): throw Self.timelineError(status: status, problem)
                 }
@@ -221,6 +293,47 @@ extension APIClient: SocialService {
                 case .ok(let response): return PostPage(status: try response.body.json)
                 case .default(let status, let problem): throw Self.timelineError(status: status, problem)
                 }
+            case .pin:
+                switch try await generated.pinStatus(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .unpin:
+                switch try await generated.unpinStatus(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .muteThread:
+                switch try await generated.muteStatusThread(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .unmuteThread:
+                switch try await generated.unmuteStatusThread(path: .init(id: id), headers: .init(idempotencyKey: key))
+                {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .react(let emoji):
+                switch try await generated.reactToStatus(
+                    path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(.init(emoji: emoji)))
+                {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .unreact:
+                switch try await generated.unreactToStatus(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
+            case .policy(let kind, let rule):
+                let request = try Self.policyChange(kind, rule)
+                switch try await generated.setStatusInteractionPolicy(
+                    path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(request))
+                {
+                case .ok(let response): return PostPage(status: try response.body.json)
+                case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                }
             case .vote(let poll, let choices):
                 let request = Components.Schemas.VoteInPollRequest(pollId: poll, choices: choices)
                 switch try await generated.voteInPoll(
@@ -299,7 +412,8 @@ extension Relationship {
     fileprivate init(_ value: Components.Schemas.Relationship) {
         self.init(
             following: value.following == true, requested: value.requested == true,
-            followsYou: value.followedBy == true, muting: value.muting == true, blocking: value.blocking == true)
+            followsYou: value.followedBy == true, muting: value.muting == true, blocking: value.blocking == true,
+            note: value.note ?? "", subscribed: value.notify == true)
     }
 }
 

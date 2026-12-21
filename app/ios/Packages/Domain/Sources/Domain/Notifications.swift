@@ -8,9 +8,12 @@ public struct NotificationItem: Sendable, Hashable, Identifiable {
     public var isRead: Bool
     public var account: Account?
     public var status: TimelineItem?
+    public var eventID: String?
+    public var voiceRoomID: String?
 
     public init(
-        id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: TimelineItem? = nil
+        id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: TimelineItem? = nil,
+        eventID: String? = nil, voiceRoomID: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -18,6 +21,8 @@ public struct NotificationItem: Sendable, Hashable, Identifiable {
         self.isRead = isRead
         self.account = account
         self.status = status
+        self.eventID = eventID
+        self.voiceRoomID = voiceRoomID
     }
 }
 

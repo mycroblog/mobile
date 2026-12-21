@@ -5,6 +5,13 @@ public struct PostActions: Codable, Hashable, Sendable {
     public var favourited: Bool
     public var boosted: Bool
     public var bookmarked: Bool
+    public var pinned: Bool?
+    public var muted: Bool?
+    public var reaction: String?
+    public var allowsQuote: Bool?
+    public var quotedPostID: String?
+    public var quoteState: String?
+    public var rules: [String: PostRule]?
     public let allowsBoost: Bool
     public let allowsReply: Bool
     public let mentions: [String: String]
@@ -71,6 +78,9 @@ public enum SocialFeed: Hashable, Sendable, Codable {
     case followers(String)
     case following(String)
     case bookmarks, favourites, conversations
+    case list(String)
+    case members(String)
+    case blocks, mutes, followRequests
 }
 
 public struct Conversation: Hashable, Sendable, Identifiable {
@@ -146,7 +156,15 @@ public struct Relationship: Sendable, Hashable {
     public let muting: Bool
     public let blocking: Bool
 
-    public init(following: Bool, requested: Bool, followsYou: Bool, muting: Bool, blocking: Bool) {
+    public let note: String
+    public let subscribed: Bool
+
+    public init(
+        following: Bool, requested: Bool, followsYou: Bool, muting: Bool, blocking: Bool, note: String = "",
+        subscribed: Bool = false
+    ) {
+        self.note = note
+        self.subscribed = subscribed
         self.following = following
         self.requested = requested
         self.followsYou = followsYou
@@ -157,6 +175,9 @@ public struct Relationship: Sendable, Hashable {
 
 public enum RelationshipAction: Sendable {
     case follow, unfollow, block, unblock, mute, unmute
+    case subscribe, unsubscribe, removeFollower
+    case setNote(String)
+    case deleteNote
 }
 
 public struct PostSource: Sendable {
@@ -173,11 +194,17 @@ public struct PostSource: Sendable {
 
 public enum PostAction: Sendable {
     case favourite, unfavourite, boost, unboost, bookmark, unbookmark
+    case pin, unpin, muteThread, unmuteThread
+    case react(String)
+    case unreact
+    case policy(String, PostRule)
     case vote(poll: String, choices: [Int])
     case edit(PostSource)
 }
 
-public protocol SocialService: Sendable {
+public protocol SocialService: CommunityService, DraftService, PostDetailService, ModerationService {
+    func featuredTags(_ id: String) async throws -> [String]
+    func suggestedAccounts() async throws -> [Account]
     func canSearchPosts() async throws -> Bool
     func page(_ feed: SocialFeed, cursor: String?) async throws -> SocialPage
     func profile(_ id: String?) async throws -> AccountProfile
@@ -195,7 +222,7 @@ public protocol SocialService: Sendable {
 public enum SocialChange: Sendable {
     case post(PostPage)
     case deleted(String)
-    case profile, relationship
+    case profile, relationship, notificationRequests
 }
 
 public protocol SocialFeeds: Sendable {
