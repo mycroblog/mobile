@@ -85,7 +85,7 @@ private fun VoiceScreen(
     var history by rememberSaveable { mutableStateOf(false) }
     var tag by rememberSaveable { mutableStateOf("") }
     val active = model.active.current
-    LaunchedEffect(context, id, active) {
+    LaunchedEffect(context, id, active, active?.target) {
         model.attach(context, id)
         if (model.room == null && !model.closed && !model.busy) {
             if (id == null) model.load(context, history, tag) else model.show(context, id)
@@ -121,6 +121,9 @@ private fun VoiceScreen(
                 } else {
                     Text(stringResource(R.string.voice_other_account))
                 }
+            }
+            if (id == null && model.joined && !model.busy) {
+                TextButton({ model.load(context, history, tag) }) { Text(stringResource(R.string.voice_browse)) }
             }
             if (room != null && !model.closed) {
                 RoomControls(context, model) { editor = true }
@@ -174,11 +177,19 @@ private fun VoiceScreen(
                             headlineContent = { Text(entry.name) },
                             supportingContent = {
                                 Column {
-                                    Text(entry.detail)
+                                    if (entry.detail.isNotEmpty()) Text(entry.detail)
+                                    entry.openedAt?.let { time ->
+                                        val zone = dev.mycroblog.core.designsystem.LocalTimeZone.current
+                                        val start = java.text.DateFormat.getDateTimeInstance().apply {
+                                            timeZone = zone
+                                        }.format(java.util.Date(time))
+                                        Text(stringResource(R.string.voice_open_time, start))
+                                    }
                                     entry.endedAt?.let { time ->
-                                        val end = java.text.DateFormat.getDateTimeInstance().format(
-                                            java.util.Date(time),
-                                        )
+                                        val zone = dev.mycroblog.core.designsystem.LocalTimeZone.current
+                                        val end = java.text.DateFormat.getDateTimeInstance().apply {
+                                            timeZone = zone
+                                        }.format(java.util.Date(time))
                                         Text(stringResource(R.string.voice_end_time, end))
                                         Text(stringResource(reasonLabel(entry.endReason)))
                                     }
@@ -218,6 +229,7 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
     val host = me?.hosting == true
     val moderator = host || me?.cohost == true
     var ending by remember { mutableStateOf(false) }
+    var moving by remember(room.id) { mutableStateOf<String?>(null) }
     var inviting by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
@@ -245,10 +257,18 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
             Text(room.settings.tags.joinToString(" ") { "#$it" })
             FlowRow {
                 if (!model.joined) {
-                    Button({
-                        model.join(context)
-                    }, enabled = !model.busy && model.active.current == null) {
-                        Text(stringResource(R.string.voice_join_with_microphone_off))
+                    val current = model.active.current
+                    val previous = current?.movableSession
+                    if (current == null) {
+                        Button({ model.join(context) }, enabled = !model.busy) {
+                            Text(stringResource(R.string.voice_join_with_microphone_off))
+                        }
+                    } else if (current.context == context && previous != null) {
+                        Button({ moving = previous }, enabled = !model.busy) {
+                            Text(stringResource(R.string.voice_move))
+                        }
+                    } else if (current.context == context) {
+                        Text(stringResource(R.string.voice_leave_first))
                     }
                 } else {
                     if (model.connected && me?.speaker == true) {
@@ -327,6 +347,19 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
             Participant(context, model, person, host, moderator)
         }
     }
+    moving?.let { previous ->
+        AlertDialog(
+            onDismissRequest = { moving = null },
+            title = { Text(stringResource(R.string.voice_confirm_move)) },
+            confirmButton = {
+                TextButton({
+                    moving = null
+                    model.move(context, previous)
+                }) { Text(stringResource(R.string.voice_move)) }
+            },
+            dismissButton = { TextButton({ moving = null }) { Text(stringResource(R.string.voice_cancel)) } },
+        )
+    }
     if (ending) {
         AlertDialog(
             onDismissRequest = { ending = false },
@@ -369,6 +402,7 @@ private fun Participant(
         modifier = Modifier.clickable(enabled = controls) { expanded = !expanded },
     )
     if (controls && expanded) {
+        var confirming by remember(person.id, model.session) { mutableStateOf<String?>(null) }
         FlowRow {
             val actions = buildList {
                 if (person.hand) add(RoomAction.DISMISS to stringResource(R.string.voice_dismiss_hand))
@@ -389,9 +423,43 @@ private fun Participant(
                 add(RoomAction.KICK to stringResource(R.string.voice_remove_participant))
             }
             actions.forEach { (action, label) ->
-                TextButton({ model.act(context, action, person.id) }) { Text(label) }
+                TextButton({
+                    when (action) {
+                        RoomAction.HANDOVER, RoomAction.KICK -> confirming = action.name
+                        else -> model.act(context, action, person.id)
+                    }
+                }) { Text(label) }
             }
-            if (host) TextButton({ model.leave(person.id) }) { Text(stringResource(R.string.voice_transfer_and_leave)) }
+            if (host) {
+                TextButton({ confirming = "leave" }) { Text(stringResource(R.string.voice_transfer_and_leave)) }
+            }
+        }
+        confirming?.let { target ->
+            val remove = target == RoomAction.KICK.name
+            val title = when {
+                remove -> R.string.voice_remove_participant
+                target == "leave" -> R.string.voice_transfer_and_leave
+                else -> R.string.voice_transfer_host
+            }
+            val warning = if (remove) R.string.voice_remove_warning else R.string.voice_transfer_warning
+            AlertDialog(
+                onDismissRequest = { confirming = null },
+                title = { Text(stringResource(title)) },
+                text = { Text(stringResource(warning, person.handle)) },
+                confirmButton = {
+                    TextButton({
+                        confirming = null
+                        if (target == "leave") {
+                            model.leave(person.id)
+                        } else {
+                            model.act(context, RoomAction.valueOf(target), person.id)
+                        }
+                    }, enabled = !model.busy && (host || remove)) { Text(stringResource(title)) }
+                },
+                dismissButton = {
+                    TextButton({ confirming = null }) { Text(stringResource(R.string.voice_cancel)) }
+                },
+            )
         }
     }
 }
@@ -403,7 +471,7 @@ private fun Invitations(context: ReaderContext, model: VoiceViewModel) {
     TextButton({
         model.search(context, query)
     }, enabled = query.isNotBlank()) { Text(stringResource(R.string.voice_find_account)) }
-    model.found.filter { it.id != context.accountId }.forEach { user ->
+    model.found.filter { it.id != context.accountId && it.handle?.drop(1)?.contains('@') == false }.forEach { user ->
         Text(user.handle.orEmpty())
         FlowRow {
             TextButton({
@@ -437,6 +505,9 @@ private fun RoomEditor(
     var value by remember { mutableStateOf(original ?: VoiceSettings()) }
     var tags by remember { mutableStateOf(value.tags.joinToString(" ")) }
     var limit by remember { mutableStateOf(value.capacity?.toString().orEmpty()) }
+    val hashtags = tags.split(Regex("[,\\s]+")).filter(String::isNotBlank)
+    val withinLimits = value.name.codePointCount(0, value.name.length) <= 100 &&
+        value.description.codePointCount(0, value.description.length) <= 500 && hashtags.size <= 5
     val validLimit = limit.isBlank() || (limit.toIntOrNull() ?: 0) >= 2
     AlertDialog(
         onDismissRequest = close,
@@ -455,7 +526,7 @@ private fun RoomEditor(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SocialError(model.failure)
                 OutlinedTextField(value.name, {
-                    value = value.copy(name = it)
+                    value = value.copy(name = it, post = if (value.post == value.name) it else value.post)
                 }, label = { Text(stringResource(R.string.voice_name)) }, singleLine = true)
                 OutlinedTextField(value.icon, {
                     value = value.copy(icon = it)
@@ -464,6 +535,7 @@ private fun RoomEditor(
                     value = value.copy(description = it)
                 }, label = { Text(stringResource(R.string.voice_description)) })
                 OutlinedTextField(tags, { tags = it }, label = { Text(stringResource(R.string.voice_hashtags)) })
+                if (!withinLimits) Text(stringResource(R.string.voice_limits), color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(limit, {
                     limit = it
                 }, label = { Text(stringResource(R.string.voice_maximum_participants)) })
@@ -478,9 +550,25 @@ private fun RoomEditor(
                         value.copy(speakers = it)
                 }
                 if (original == null && value.visibility in listOf("local", "followers")) {
-                    OutlinedTextField(value.post, {
-                        value = value.copy(post = it)
-                    }, label = { Text(stringResource(R.string.voice_opening_post)) })
+                    FilterChip(
+                        selected = value.post != null,
+                        onClick = { value = value.copy(post = if (value.post == null) value.name else null) },
+                        label = { Text(stringResource(R.string.voice_publish)) },
+                    )
+                    value.post?.let { text ->
+                        OutlinedTextField(text, {
+                            value = value.copy(post = it)
+                        }, label = { Text(stringResource(R.string.voice_opening_post)) })
+                        OutlinedTextField(value.postLanguage, {
+                            value = value.copy(postLanguage = it)
+                        }, label = { Text(stringResource(R.string.voice_language)) }, singleLine = true)
+                        val audience = if (value.visibility == "followers") {
+                            R.string.voice_followers_post
+                        } else {
+                            R.string.voice_local_post
+                        }
+                        Text(stringResource(audience))
+                    }
                 }
             }
         },
@@ -489,13 +577,12 @@ private fun RoomEditor(
                 {
                     save(
                         value.copy(
-                            tags = tags.split(" ", ",").filter(String::isNotBlank),
+                            tags = hashtags,
                             capacity = limit.toIntOrNull(),
-                            post = if (value.visibility in listOf("local", "followers")) value.post else "",
                         ),
                     )
                 },
-                enabled = !model.busy && value.name.isNotBlank() && validLimit,
+                enabled = !model.busy && value.name.isNotBlank() && validLimit && withinLimits,
             ) {
                 Text(stringResource(R.string.voice_save))
             }

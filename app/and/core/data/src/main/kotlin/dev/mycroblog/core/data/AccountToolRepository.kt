@@ -5,17 +5,20 @@ import dev.mycroblog.core.api.client.AuthorizedAppsClient
 import dev.mycroblog.core.api.client.CustomEmojisClient
 import dev.mycroblog.core.api.client.InstanceClient
 import dev.mycroblog.core.api.client.InvitesClient
-import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.PreferencesClient
 import dev.mycroblog.core.api.client.SessionsClient
 import dev.mycroblog.core.api.client.SupportersClient
 import dev.mycroblog.core.api.models.AddAccountAliasRequest
 import dev.mycroblog.core.api.models.ChangesChannel
-import dev.mycroblog.core.api.models.CostGranularity
 import dev.mycroblog.core.api.models.CreateOwnInviteRequest
+import dev.mycroblog.core.api.models.CustomEmojiRequestKind
+import dev.mycroblog.core.api.models.InteractionAudience
+import dev.mycroblog.core.api.models.InteractionPolicyChange
+import dev.mycroblog.core.api.models.InteractionRule
 import dev.mycroblog.core.api.models.LinkCardSize
 import dev.mycroblog.core.api.models.Money
 import dev.mycroblog.core.api.models.MuteDomainRequest
+import dev.mycroblog.core.api.models.NewCustomEmojiRequest
 import dev.mycroblog.core.api.models.NotificationGroup
 import dev.mycroblog.core.api.models.NotificationPolicyAction
 import dev.mycroblog.core.api.models.NotificationPolicyUpdate
@@ -35,6 +38,8 @@ import dev.mycroblog.core.model.AccountItem
 import dev.mycroblog.core.model.AccountPage
 import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.AccountTools
+import dev.mycroblog.core.model.DisplayOptions
+import dev.mycroblog.core.model.EmojiSubmission
 import dev.mycroblog.core.model.ReaderContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -50,16 +55,6 @@ class AccountToolRepository @Inject constructor(
     private suspend fun client(context: ReaderContext): HttpClient =
         authorizedClient(engine, checkNotNull(accounts.session(context)), dev.mycroblog.core.api.RetryAfterRecorder())
 
-    private fun <T> NetworkResult<T>.result(): T = when (this) {
-        is NetworkResult.Success -> data
-
-        is NetworkResult.Failure -> {
-            val status = (error as? dev.mycroblog.core.api.client.NetworkError.Http)?.statusCode
-            if (status == 403 || status == 404) throw dev.mycroblog.core.model.AccountToolUnavailable(status)
-            error("Account request failed")
-        }
-    }
-
     private fun Money.price() = "$amount $currency"
     private fun toggle(on: Boolean) = if (on) AccountButton.DISABLE else AccountButton.ENABLE
     private fun display(on: Boolean) = if (on) AccountButton.HIDE else AccountButton.DISPLAY
@@ -72,7 +67,7 @@ class AccountToolRepository @Inject constructor(
         if (context.accountId == null) {
             require(
                 section == AccountSection.PLANS || section == AccountSection.SUPPORTERS ||
-                    section == AccountSection.TIPS,
+                    section == AccountSection.TIPS || section in publicInformation,
             )
             contextClient(engine, accounts, context)
         } else {
@@ -84,17 +79,56 @@ class AccountToolRepository @Inject constructor(
         val instance = InstanceClient(http)
         val next = cursor?.let(::queryValue)
         val today = LocalDate.now(ZoneOffset.UTC)
-        val from = today.minusMonths(11).withDayOfMonth(1).toString()
+        val year = cursor?.toIntOrNull()?.takeIf { it in 1970..today.year } ?: today.year
         when (section) {
+            AccountSection.RETENTION -> with(prefs.getAutoDeletePolicy().result()) {
+                val rule = serverLimit?.effective
+                val age = rule?.minAgeDays ?: minAgeDays
+                val state = if (rule?.enabled ?: enabled) "After $age days" else "Disabled"
+                val rows = mutableListOf(AccountItem("Automatic deletion", state))
+                serverLimit?.let {
+                    rows += AccountItem("Server maximum", "${it.maxAgeDays} days")
+                    it.enforceFrom?.let { date -> rows += AccountItem("Effective", date.toString()) }
+                }
+                val exceptions = buildList {
+                    if (rule?.keepPinned ?: keepPinned) add("Pinned")
+                    if (rule?.keepBookmarked ?: keepBookmarked) add("Bookmarked")
+                    if (rule?.keepFavourited ?: keepFavourited) add("Favourites")
+                    if (rule?.keepMedia ?: keepMedia) add("Media")
+                    if (rule?.keepPolls ?: keepPolls) add("Polls")
+                    if ((rule?.keepArticles ?: keepArticles) == true) add("Articles")
+                    addAll((rule?.keepVisibilities ?: keepVisibilities).map { it.value })
+                }
+                if (exceptions.isNotEmpty()) rows += AccountItem("Keep", exceptions.joinToString())
+                val boosts = rule?.keepMinBoosts ?: keepMinBoosts
+                val stars = rule?.keepMinFavourites ?: keepMinFavourites
+                if (boosts > 0) rows += AccountItem("Keep from this many boosts", boosts.toString())
+                if (stars > 0) rows += AccountItem("Keep from this many favourites", stars.toString())
+                AccountPage(rows)
+            }
+
             AccountSection.PUBLISHING -> with(prefs.getPreferences().result()) {
+                val languages = listOf("nobody", "mentioned", "followers", "everyone")
+                val choices = languages.flatMapIndexed { index, name ->
+                    listOf(name) + languages.drop(index + 1).map { "$name · approve $it" }
+                }
+                fun audience(title: String, target: String, rule: InteractionRule): AccountItem {
+                    val value = rule.automatic.value + (rule.manual?.let { " · approve ${it.value}" } ?: "")
+                    return AccountItem(title, value, target, listOf(AccountButton.CHOOSE), choices)
+                }
+                val language = locale.takeUnless { localeFollowsBrowser }
+                val zone = timeZone.takeUnless { timeZoneFollowsBrowser }
                 AccountPage(
                     listOf(
+                        audience("Replies", "reply", defaultInteractionPolicy.reply),
+                        audience("Boosts", "announce", defaultInteractionPolicy.announce),
+                        audience("Quotes", "quote", defaultInteractionPolicy.quote),
                         AccountItem(
                             "Default visibility",
                             defaultVisibility.value,
                             "visibility",
                             listOf(AccountButton.CHOOSE),
-                            listOf("public", "local", "unlisted", "private", "direct"),
+                            listOf("public", "local", "unlisted", "private"),
                         ),
                         AccountItem("Post language", defaultPostLanguage, "language", listOf(AccountButton.EDIT)),
                         AccountItem(
@@ -112,8 +146,20 @@ class AccountToolRepository @Inject constructor(
                             listOf(AccountButton.CHOOSE),
                             listOf("large", "small"),
                         ),
-                        AccountItem("Time zone", timeZone, "zone", listOf(AccountButton.EDIT)),
-                        AccountItem("Server language", locale, "locale", listOf(AccountButton.EDIT)),
+                        AccountItem("Time zone (empty for device)", zone.orEmpty(), "zone", listOf(AccountButton.EDIT)),
+                        AccountItem(
+                            "Display language (empty for device)",
+                            language.orEmpty(),
+                            "locale",
+                            listOf(AccountButton.EDIT),
+                        ),
+                    ),
+                    options = DisplayOptions(
+                        language,
+                        zone,
+                        timelineAutoInsert,
+                        linkCardSize.value == "small",
+                        timelineLanguages,
                     ),
                 )
             }
@@ -189,7 +235,6 @@ class AccountToolRepository @Inject constructor(
                         it.acct.orEmpty(),
                         it.uri.toString(),
                         it.uri.toString(),
-                        listOf(AccountButton.REMOVE),
                     )
                 },
             )
@@ -233,17 +278,37 @@ class AccountToolRepository @Inject constructor(
             }
 
             AccountSection.EMOJIS -> with(CustomEmojisClient(http).listOwnCustomEmojis(cursor = next).result()) {
-                AccountPage(
-                    items.map {
-                        AccountItem(
-                            ":${it.shortcode}:",
-                            it.state.value,
-                            it.id.toString(),
-                            listOf(display(it.visibleInPicker), AccountButton.DELETE),
-                        )
-                    },
-                    nextCursor,
-                )
+                val rows = mutableListOf<AccountItem>()
+                if (cursor == null) {
+                    val quota = limit
+                    val usage = "$used / ${quota ?: "Unlimited"} · $pending pending · Resets $resetsAt"
+                    rows += AccountItem("Monthly usage", usage)
+                    if (quota == null || used < quota) {
+                        rows += AccountItem("New custom emoji", buttons = listOf(AccountButton.REQUEST_EMOJI))
+                    }
+                }
+                for (item in items) {
+                    val code = ":${item.shortcode}:"
+                    rows += AccountItem(
+                        code,
+                        item.state.value,
+                        item.id.toString(),
+                        listOf(display(item.visibleInPicker), AccountButton.REPLACE_IMAGE, AccountButton.DELETE),
+                    )
+                    rows += AccountItem(
+                        "$code category",
+                        item.category.orEmpty(),
+                        "category/${item.id}",
+                        listOf(AccountButton.EDIT),
+                    )
+                    rows += AccountItem(
+                        "$code aliases",
+                        item.aliases.joinToString(),
+                        "aliases/${item.id}",
+                        listOf(AccountButton.EDIT),
+                    )
+                }
+                AccountPage(rows, nextCursor)
             }
 
             AccountSection.EMOJI_REQUESTS -> with(
@@ -253,7 +318,7 @@ class AccountToolRepository @Inject constructor(
                     items.map {
                         AccountItem(
                             ":${it.shortcode}:",
-                            listOfNotNull(it.state.value, it.reason).joinToString(" · "),
+                            listOfNotNull(it.createdAt.toString(), it.state.value, it.reason).joinToString(" · "),
                             it.id.toString(),
                             if (it.state.value == "pending") listOf(AccountButton.WITHDRAW) else emptyList(),
                         )
@@ -289,16 +354,24 @@ class AccountToolRepository @Inject constructor(
             }
 
             AccountSection.MEMBERSHIP -> with(SupportersClient(http).getOwnSupporterSubscription().result()) {
-                AccountPage(
-                    listOfNotNull(
-                        subscription?.let {
-                            AccountItem(
-                                it.planName,
-                                "${it.state.value} · ${it.price.price()} / ${it.interval.value}",
-                            )
-                        },
-                    ),
-                )
+                val item = subscription
+                if (item == null) {
+                    AccountPage(
+                        listOf(AccountItem("No subscription", ineligibleReason?.value.orEmpty().replace('_', ' '))),
+                    )
+                } else {
+                    val lines = buildList {
+                        add("${item.state.value} · ${item.price.price()} / ${item.interval.value}")
+                        add("Started ${item.startedAt}")
+                        item.periodEndsAt?.let { add("Period ends $it") }
+                        item.graceEndsAt?.let { add("Grace period ends $it") }
+                        item.endReason?.let { add(it.value.replace('_', ' ')) }
+                        item.scheduledChange?.let {
+                            add("${it.effectiveAt} · ${it.planName} · ${it.price.price()} / ${it.interval.value}")
+                        }
+                    }
+                    AccountPage(listOf(AccountItem(item.planName, lines.joinToString("\n"))))
+                }
             }
 
             AccountSection.LISTING -> AccountPage(
@@ -307,27 +380,9 @@ class AccountToolRepository @Inject constructor(
                 ),
             )
 
-            AccountSection.COSTS -> AccountPage(
-                instance.getInstanceCostTotals(CostGranularity.MONTH, from, today.toString()).result().periods.map {
-                    AccountItem(it.label, it.totals.joinToString { amount -> amount.price() })
-                },
-            )
-
-            AccountSection.INCOME -> AccountPage(
-                instance.getInstanceIncomeTotals(
-                    CostGranularity.MONTH,
-                    from,
-                    today.toString(),
-                ).result().periods.map {
-                    AccountItem(it.label, it.net.joinToString { amount -> amount.price() })
-                },
-            )
-
-            AccountSection.RATES -> AccountPage(
-                instance.getInstanceExchangeRates().result().rates.map {
-                    AccountItem("${it.from} → ${it.to}", "${it.rate} · ${it.effectiveOn}")
-                },
-            )
+            AccountSection.ABOUT, AccountSection.COSTS, AccountSection.INCOME,
+            AccountSection.FINANCE, AccountSection.RATES,
+            -> serverBooks(http, section, year, today)
 
             AccountSection.RESTRICTIONS -> with(instance.listInstanceDomainActions(cursor = next).result()) {
                 AccountPage(
@@ -337,6 +392,21 @@ class AccountToolRepository @Inject constructor(
                     nextCursor,
                 )
             }
+        }
+    }
+
+    override suspend fun submitEmoji(context: ReaderContext, request: EmojiSubmission, data: ByteArray, mime: String) {
+        require(request.valid)
+        client(context).use { http ->
+            val media = http.uploadAccountImage(data, mime, "emoji")
+            val kind = if (request.replacing == null) CustomEmojiRequestKind.CREATE else CustomEmojiRequestKind.IMAGE
+            val body = NewCustomEmojiRequest(
+                kind,
+                shortcode = request.shortcode.takeIf { request.replacing == null },
+                emojiId = request.replacing,
+                mediaId = media,
+            )
+            CustomEmojisClient(http).createCustomEmojiRequest(body, UUID.randomUUID().toString()).result()
         }
     }
 
@@ -357,6 +427,20 @@ class AccountToolRepository @Inject constructor(
             when (section) {
                 AccountSection.PUBLISHING -> {
                     val patch = when (target) {
+                        "reply", "announce", "quote" -> {
+                            val parts = input.split(" · approve ")
+                            val rule = InteractionRule(
+                                InteractionAudience.fromValue(parts.first()),
+                                parts.getOrNull(1)?.let { InteractionAudience.fromValue(it) },
+                            )
+                            val policy = InteractionPolicyChange(
+                                reply = rule.takeIf { target == "reply" },
+                                announce = rule.takeIf { target == "announce" },
+                                quote = rule.takeIf { target == "quote" },
+                            )
+                            UpdatePreferencesRequest(defaultInteractionPolicy = policy)
+                        }
+
                         "language" -> UpdatePreferencesRequest(defaultPostLanguage = input)
 
                         "languages" -> UpdatePreferencesRequest(timelineLanguages = fields)
@@ -365,9 +449,15 @@ class AccountToolRepository @Inject constructor(
 
                         "insert" -> UpdatePreferencesRequest(timelineAutoInsert = enabled)
 
-                        "zone" -> UpdatePreferencesRequest(timeZone = input, timeZoneFollowsBrowser = false)
+                        "zone" -> UpdatePreferencesRequest(
+                            timeZone = input.ifEmpty { java.util.TimeZone.getDefault().id },
+                            timeZoneFollowsBrowser = input.isEmpty(),
+                        )
 
-                        "locale" -> UpdatePreferencesRequest(locale = input, localeFollowsBrowser = false)
+                        "locale" -> UpdatePreferencesRequest(
+                            locale = input.ifEmpty { java.util.Locale.getDefault().toLanguageTag() },
+                            localeFollowsBrowser = input.isEmpty(),
+                        )
 
                         "cards" -> UpdatePreferencesRequest(
                             linkCardSize = LinkCardSize.entries.first {
@@ -439,6 +529,13 @@ class AccountToolRepository @Inject constructor(
 
                 AccountSection.EMOJIS -> if (action == AccountButton.DELETE) {
                     CustomEmojisClient(http).deleteOwnCustomEmoji(id(), key).result()
+                } else if (action == AccountButton.EDIT) {
+                    val patch = UpdateOwnCustomEmojiRequest(
+                        category = input.takeIf { target.startsWith("category/") },
+                        aliases = fields.takeIf { target.startsWith("aliases/") },
+                    )
+                    val emoji = UUID.fromString(target.substringAfter('/'))
+                    CustomEmojisClient(http).updateOwnCustomEmoji(patch, emoji, key).result()
                 } else {
                     CustomEmojisClient(
                         http,

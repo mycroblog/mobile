@@ -1,0 +1,28 @@
+<resources>
+    <string name="compose_emoji">Emoji</string>
+    <string name="compose_emoji_search">Search emoji by name or category</string>
+    <string name="compose_emoji_failed">Custom emoji unavailable</string>
+    <string name="compose_remove_recipient">Remove %1$s</string>
+    <string name="compose_to">Add recipients by name or handle</string>
+    <string name="compose_find">Find people</string>
+    <string name="compose_not_found">No matching accounts</string>
+    <string name="compose_schedule_zone">Schedule in %1$s</string>
+    <string name="compose_invalid_time">Choose another time within the server scheduling window.</string>
+    <string name="compose_approval">The author needs to approve your reply.</string>
+    <string name="compose_missing_target">The original post is unavailable. This will be a separate post.</string>
+    <string name="compose_remaining">Characters left %1$d</string>
+    <string name="compose_alt_required">Add a description to each attachment before posting.</string>
+    <string name="compose_pending">Awaiting approval</string>
+    <string name="compose_redraft">Delete and redraft</string>
+    <string name="compose_redraft_confirm">Delete the original post and reopen its content in the editor? Replies and reactions will remain separate from any new post.</string>
+    <string name="compose_appeal">Request review</string>
+    <string name="compose_appeal_confirm">Send the refused post text and your explanation to the moderators?</string>
+    <string name="compose_appealed">Review requested</string>
+    <string name="compose_reason">Reason for review</string>
+    <string name="compose_autosaved">Draft saved on the server</string>
+    <string name="compose_autosave_failed">Server save failed. Your article is kept on this device.</string>
+    <string name="compose_recovered">Local draft. Open the editor to review and post.</string>
+    <string name="compose_horizontal">Preview focus · left to right</string>
+    <string name="compose_vertical">Preview focus · bottom to top</string>
+    <string name="compose_center">Center preview</string>
+</resources>

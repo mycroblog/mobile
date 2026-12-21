@@ -47,9 +47,21 @@ class RootViewModel @Inject constructor(
     private val pending: PendingPush,
     val voice: ActiveVoice,
     private val notifications: NotificationRepository,
+    private val tools: dev.mycroblog.core.model.AccountTools,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /** Reflect fast drag steps immediately while DataStore serializes writes in order. */
+    suspend fun displayOptions(context: ReaderContext?): dev.mycroblog.core.model.DisplayOptions? {
+        if (context?.accountId == null) return null
+        return try {
+            tools.page(context, dev.mycroblog.core.model.AccountSection.PUBLISHING).options
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     class NavigationEdit(val order: NavigationOrder?, val failed: Boolean = false)
 
     private val edits = mutableStateMapOf<String, NavigationEdit>()

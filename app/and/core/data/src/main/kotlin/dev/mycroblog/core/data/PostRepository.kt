@@ -38,19 +38,39 @@ class PostRepository(
     private val json = storeJson()
     private val background = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    override suspend fun load(context: ReaderContext, draftId: String?): PostDraft? =
-        dao.draft(context.key, draftId.orEmpty())?.let { json.decodeFromString<PostDraft>(it.draft) }
+    private fun failedId(key: String?) = key?.takeIf { it.startsWith("unsent:") }?.substringAfter(':')
+
+    override suspend fun load(context: ReaderContext, draftId: String?): PostDraft? {
+        val failed = failedId(draftId)
+        val data = if (failed == null) {
+            dao.draft(context.key, draftId.orEmpty())?.draft
+        } else {
+            dao.post(failed)?.takeIf { it.context == context.key && it.failure != null }?.draft
+        }
+        return data?.let { json.decodeFromString<PostDraft>(it) }
+    }
 
     override suspend fun save(context: ReaderContext, draftId: String?, draft: PostDraft) = edit(context) {
         val old = load(context, draftId)
-        dao.save(DraftEntity(context.key, draftId.orEmpty(), json.encodeToString(draft)))
+        if (old == draft) return@edit
+        val failed = failedId(draftId)
+        if (failed == null) {
+            dao.save(DraftEntity(context.key, draftId.orEmpty(), json.encodeToString(draft)))
+        } else {
+            check(dao.editFailed(context.key, failed, json.encodeToString(draft.copy(refusalId = null))) == 1)
+        }
         old?.let { storage.removeFiles(context.key, it, draft) }
         Unit
     }
 
     override suspend fun discardDraft(context: ReaderContext, draftId: String?) = edit(context) {
         val draft = load(context, draftId)
-        dao.discardDraft(context.key, draftId.orEmpty())
+        val failed = failedId(draftId)
+        if (failed == null) {
+            dao.discardDraft(context.key, draftId.orEmpty())
+        } else if (draft != null) {
+            dao.remove(context.key, failed)
+        }
         draft?.let { storage.removeFiles(context.key, it) }
         Unit
     }
@@ -78,7 +98,13 @@ class PostRepository(
     ): String = edit(context) {
         val id = UUID.randomUUID().toString()
         val post = OutboxEntity(id, context.key, replyId, json.encodeToString(draft), now())
-        dao.enqueue(post, draftId.orEmpty())
+        val failed = failedId(draftId)
+        if (failed == null) {
+            dao.enqueue(post, draftId.orEmpty())
+        } else {
+            check(dao.post(failed)?.let { it.failure != null && it.context == context.key } == true)
+            check(dao.retry(failed, post))
+        }
         schedule(post)
         id
     }
@@ -129,9 +155,18 @@ class PostRepository(
             expired(next)
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun redraft(context: ReaderContext, replyId: String?, draft: PostDraft): String = edit(context) {
+        val id = UUID.randomUUID().toString()
+        dao.insert(
+            OutboxEntity(id, context.key, replyId, json.encodeToString(draft), now(), failure = PostFailure.DRAFT.name),
+        )
+        "unsent:$id"
+    }
+
     /** Only an explicit retry of a failed post starts a new 24-hour window. */
     override suspend fun retry(context: ReaderContext, id: String) = edit(context) {
         val old = dao.post(id)?.takeIf { it.context == context.key && it.failure != null } ?: return@edit
+        if (old.failure == PostFailure.DRAFT.name) return@edit
         val post = OutboxEntity(UUID.randomUUID().toString(), old.context, old.replyId, old.draft, now())
         if (dao.retry(id, post)) schedule(post)
     }
@@ -174,7 +209,7 @@ class PostRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: PostRefused) {
-            dao.fail(id, e.failure.name, e.reason)
+            dao.refuse(id, e.failure.name, e.reason, json.encodeToString(draft.copy(refusalId = e.decision)))
             true
         } catch (_: Exception) {
             retryAfter.value?.let { retryAtMillis(it, now()) }?.let { dao.delayRetry(id, it) }

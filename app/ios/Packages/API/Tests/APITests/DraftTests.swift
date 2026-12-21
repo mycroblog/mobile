@@ -8,6 +8,49 @@ import Testing
 struct DraftTests {
     let origin = URL(string: "https://example.org")!
 
+    @Test func onlyUnattachedMediaCanHaveTheirFocusChanged() async throws {
+        let transport = StubTransport(failingWith: URLError(.notConnectedToInternet))
+        let client = APIClient(origin: origin, transport: transport)
+        var draft = PostDraft()
+        draft.text = "Image"
+        var saved = SavedMedia(id: "image", description: "Edited")
+        saved.focus = AttachmentFocus()
+        saved.focus?.x = 0.5
+        draft.savedMedia = [saved]
+        _ = try? await client.createStatus(draft, mediaIDs: [], key: "first")
+        saved.fromPost = true
+        draft.savedMedia = [saved]
+        _ = try? await client.createStatus(draft, mediaIDs: [], key: "second")
+        #expect(transport.sent.map(\.operationID) == ["updateMedia", "createStatus"])
+        #expect(transport.sent.first?.request.path?.hasSuffix("/media/image") == true)
+    }
+
+    @Test func aShareLinkIsScopedAndUsesTheLastValueAndReplyPrecedence() throws {
+        let url = URL(
+            string:
+                "https://example.org/share?text=ignore&title=Hello&text=Hello+there&url=https%3A%2F%2Fa.test&renoteId=q&replyId=r&visibility=hidden"
+        )!
+        let link = try #require(SharedLink(url, for: origin))
+        #expect(link.text == "Hello there\nhttps://a.test")
+        #expect(link.target == "r")
+        #expect(link.isReply)
+        #expect(!link.isURI)
+        #expect(link.visibility == nil)
+        #expect(SharedLink(url, for: URL(string: "https://other.org")!) == nil)
+    }
+
+    @Test func customEmojiRetainAliasesCategoryAndStaticImage() async throws {
+        let transport = ThreadRequestTests.answer(
+            .ok,
+            body: """
+                {"items":[{"shortcode":"cat","aliases":["kitten"],"category":"Pets","url":"https://example.org/a.gif","static_url":"https://example.org/a.png"}]}
+                """)
+        let result = try await APIClient(origin: origin, transport: transport).composerEmojis()
+        #expect(result.first?.aliases == ["kitten"])
+        #expect(result.first?.category == "Pets")
+        #expect(result.first?.image?.lastPathComponent == "a.png")
+    }
+
     @Test func draftsRetainTheETagAndExistingCoverForReplacement() async throws {
         let body = Data(
             """

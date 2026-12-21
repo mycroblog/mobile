@@ -7,6 +7,34 @@ import Testing
 struct CommunityTests {
     let origin = URL(string: "https://example.org")!
 
+    @Test func announcementArchiveIncludesEndedItems() async throws {
+        let body = """
+            {"items":[{"id":"a","title":"News","content":"<p>hello</p>","published_at":"2026-01-01T00:00:00Z",
+            "revised_at":"2026-01-02T00:00:00Z","read":false,"ended":true}],"next_cursor":"older"}
+            """
+        let client = APIClient(
+            origin: origin,
+            transport: StubTransport(status: .ok, contentType: "application/json", body: Data(body.utf8)))
+        let page = try await client.announcementHistory(cursor: "first")
+        #expect(page.items.first?.ended == true)
+        #expect(page.cursor == "older")
+    }
+
+    @Test func currentTagAndMemberships() async throws {
+        let tag = #"{"name":"cats","url":"https://example.org/tags/cats","following":true}"#
+        let client = APIClient(
+            origin: origin, transport: StubTransport(status: .ok, contentType: "application/json", body: Data(tag.utf8))
+        )
+        let value = try await client.tagInfo("cats")
+        #expect(value.following && value.url?.lastPathComponent == "cats")
+        let lists = #"{"items":[{"id":"l","name":"News","members_count":2,"created_at":"2026-01-01T00:00:00Z"}]}"#
+        let other = APIClient(
+            origin: origin,
+            transport: StubTransport(status: .ok, contentType: "application/json", body: Data(lists.utf8)))
+        let result = try await other.memberships(account: "alice")
+        #expect(result.first?.count == 2)
+    }
+
     @Test func mutedAccountsKeepTheCursor() async throws {
         let body = try JSONSerialization.jsonObject(with: SharedFixture.data("thread/status.json"))
         let author = try #require((body as? [String: Any])?["account"])
@@ -21,6 +49,7 @@ struct CommunityTests {
             return
         }
         #expect(account.handle == "@carol")
+        #expect(result.mutes[account.id] == MuteDetails(hideNotifications: true, expiresAt: nil))
     }
 
     @Test func filterMatchesFoldAPostWithoutChangingItsContentWarning() throws {

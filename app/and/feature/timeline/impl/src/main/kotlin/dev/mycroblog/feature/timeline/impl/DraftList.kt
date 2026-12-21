@@ -129,11 +129,22 @@ private fun DraftRow(item: ServerDraft, enabled: Boolean, edit: () -> Unit, acti
     var publish by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     val date = item.scheduled ?: item.updated
-    val zone = ZoneId.systemDefault()
+    val zone = dev.mycroblog.core.designsystem.LocalTimeZone.current.toZoneId()
     val formatted = Instant.ofEpochMilli(
         date,
     ).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-    Text(stringResource(if (item.scheduled == null) R.string.drafts_updated else R.string.drafts_scheduled, formatted))
+    Text(
+        stringResource(
+            if (item.scheduled ==
+                null
+            ) {
+                R.string.drafts_updated
+            } else {
+                R.string.drafts_scheduled
+            },
+            "$formatted · ${zone.id}",
+        ),
+    )
     item.outcome?.let { Text(stringResource(R.string.drafts_result, it)) }
     val draft = item.draft
     draft.article?.let { Text(it.title, style = MaterialTheme.typography.titleMedium) }
@@ -149,7 +160,7 @@ private fun DraftRow(item: ServerDraft, enabled: Boolean, edit: () -> Unit, acti
         TextButton(enabled = enabled, onClick = {
             val initial =
                 item.scheduled?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() }
-                    ?: LocalDateTime.now().plusHours(1)
+                    ?: LocalDateTime.now(zone).plusHours(1)
             DatePickerDialog(context, { _, year, month, day ->
                 TimePickerDialog(context, { _, hour, minute ->
                     val time = LocalDateTime.of(

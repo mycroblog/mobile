@@ -9,6 +9,22 @@ extension APIClient {
         return .problem(title: detail + reference, status: 422)
     }
 
+    func applyFocus(_ draft: PostDraft, ids: [String], key: String) async throws {
+        let saved = (draft.savedMedia ?? []).filter { $0.fromPost != true && draft.editingArticleID == nil }
+        let points = saved.map { ($0.id, $0.focus) } + zip(ids, draft.media).map { ($0.0, $0.1.focus) }
+        for (index, point) in points.enumerated() {
+            guard let focus = point.1 else { continue }
+            switch try await generated.updateMedia(
+                path: .init(id: point.0),
+                headers: .init(idempotencyKey: key + ".focus." + String(index)),
+                body: .json(.init(focus: .init(x: focus.x, y: focus.y))))
+            {
+            case .ok: break
+            case .default(let status, let response): throw Self.timelineError(status: status, response)
+            }
+        }
+    }
+
     /// Posts the immutable payload of an outbox item. A repeated request uses the same key and media order.
     public func createStatus(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> PostPage {
         guard draft.eventID == nil, draft.article == nil, draft.serverID == nil, draft.delivery == nil,
@@ -16,6 +32,7 @@ extension APIClient {
             let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue),
             draft.media.count == mediaIDs.count
         else { throw TimelineLoadError.invalidAnswer }
+        try await applyFocus(draft, ids: mediaIDs, key: key)
         let media = draft.attachments(mediaIDs)
         let poll = draft.poll.map {
             Components.Schemas.PollInput(
@@ -25,7 +42,10 @@ extension APIClient {
             text: draft.text, spoilerText: draft.spoilerText, sensitive: draft.sensitive,
             language: draft.language.isEmpty ? nil : draft.language, visibility: visibility,
             inReplyToId: draft.replyTo, media: media.isEmpty ? nil : media, poll: poll,
-            quotedStatusId: draft.quoteID.map { .init(value1: $0) })
+            quotedStatusId: draft.quoteID.map { .init(value1: $0) },
+            interactionPolicy: try draft.policyJSON.map {
+                .init(value1: try JSONDecoder().decode(Components.Schemas.InteractionPolicyChange.self, from: $0))
+            })
         do {
             switch try await generated.createStatus(headers: .init(idempotencyKey: key), body: .json(request)) {
             case .created(let response):

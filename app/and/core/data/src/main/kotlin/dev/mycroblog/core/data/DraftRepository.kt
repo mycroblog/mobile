@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.core.api.client.DraftsClient
+import dev.mycroblog.core.api.client.MediaClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.StatusesClient
@@ -28,6 +29,7 @@ import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.ArticlePreview
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
+import dev.mycroblog.core.model.DraftFocus
 import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.DraftPage
 import dev.mycroblog.core.model.DraftPolicy
@@ -65,7 +67,7 @@ abstract class DraftModule {
 
 internal fun ArticleDraft.hashtags() = tags.split(' ', ',', '\n').filter { it.isNotBlank() }
 
-private fun InteractionRule.model() = DraftRule(automatic.value, manual?.value)
+internal fun InteractionRule.model() = DraftRule(automatic.value, manual?.value)
 private fun DraftRule.request() =
     InteractionRule(InteractionAudience.fromValue(automatic), manual?.let(InteractionAudience::fromValue))
 internal fun DraftPolicy.request() = InteractionPolicyChange(reply?.request(), boost?.request(), quote?.request())
@@ -144,7 +146,17 @@ class DraftRepository @Inject constructor(
         // The generated client exposes the response body. A save also needs the ETag of this exact read.
         var etag: String? = null
         client.plugin(HttpSend).intercept { req -> execute(req).also { etag = it.response.headers[HttpHeaders.ETag] } }
-        DraftsClient(client).getDraft(UUID.fromString(id)).socialResult().model(checkNotNull(etag))
+        val result = DraftsClient(client).getDraft(UUID.fromString(id)).socialResult().model(checkNotNull(etag))
+        val files = result.draft.media.map { item ->
+            val response = MediaClient(client).getMedia(UUID.fromString(item.id))
+            if (response is NetworkResult.Success) {
+                val focus = response.data.meta.focus.let { DraftFocus(it.x, it.y) }
+                item.copy(mimeType = response.data.type.value, focus = focus, storedFocus = focus)
+            } else {
+                item
+            }
+        }
+        result.copy(draft = result.draft.copy(media = files))
     }
 
     private suspend fun prepare(
@@ -157,7 +169,8 @@ class DraftRepository @Inject constructor(
         return media.map {
             val id = it.remoteId?.let(UUID::fromString) ?: uploader.upload(it).id
             uploader.awaitReady(id) { true }
-            StatusMediaItem(id, it.description.ifBlank { null })
+            uploader.updateFocus(id, it)
+            StatusMediaItem(id, it.description)
         }
     }
 
@@ -198,6 +211,8 @@ class DraftRepository @Inject constructor(
                     DraftArticleInput(it.title, it.summary, items.singleOrNull(), it.hashtags())
                 },
             )
+        var etag: String? = null
+        client.plugin(HttpSend).intercept { req -> execute(req).also { etag = it.response.headers[HttpHeaders.ETag] } }
         val result = if (existing == null) {
             api.createDraft(body, key)
         } else {
@@ -209,7 +224,7 @@ class DraftRepository @Inject constructor(
         ) {
             throw DraftConflict()
         }
-        result.socialResult().model()
+        result.socialResult().model(checkNotNull(etag))
     }
 
     override suspend fun act(reader: ReaderContext, id: String, action: DraftAction, key: String) {

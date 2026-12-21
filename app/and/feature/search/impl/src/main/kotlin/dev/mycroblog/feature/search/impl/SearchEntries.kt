@@ -50,19 +50,38 @@ fun EntryProviderScope<NavKey>.searchEntries(
         WithAccount(title, context, access, up) { reader, model ->
             var query by rememberSaveable { mutableStateOf("") }
             var submitted by rememberSaveable { mutableStateOf("") }
+            var resolve by rememberSaveable { mutableStateOf(false) }
             var tab by rememberSaveable { mutableStateOf(SocialKind.ACCOUNTS) }
             LaunchedEffect(reader) { model.checkSearch(reader) }
-            val current = if (tab == SocialKind.POSTS && !model.searchable) SocialKind.ACCOUNTS else tab
-            val feed = submitted.takeIf { it.isNotBlank() }?.let { SocialFeed(current, it) }
+            val current = if (tab == SocialKind.POSTS && !model.options.posts) SocialKind.ACCOUNTS else tab
+            LaunchedEffect(query, current, resolve) {
+                if (!resolve && query.trim() != submitted) {
+                    if (query.isNotBlank()) kotlinx.coroutines.delay(350)
+                    submitted = query.trim()
+                }
+            }
+            val feed = when {
+                current == SocialKind.ACCOUNTS && (submitted.isNotBlank() || model.options.suggestions) ->
+                    SocialFeed(SocialKind.SEARCH_ACCOUNTS, submitted, resolve = resolve && model.options.remoteFollows)
+
+                submitted.isNotBlank() -> SocialFeed(current, submitted)
+
+                else -> null
+            }
             fun search() {
-                if (submitted == query.trim()) model.load(reader, feed) else submitted = query.trim()
+                if (submitted == query.trim() && resolve) model.load(reader, feed)
+                submitted = query.trim()
+                resolve = true
             }
             SocialList(
                 title, reader, feed, model, up,
                 header = {
                     OutlinedTextField(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = {
+                            query = it
+                            resolve = false
+                        },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         label = { Text(title) },
                         singleLine = true,
@@ -73,19 +92,39 @@ fun EntryProviderScope<NavKey>.searchEntries(
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val tabs = buildList {
                             add(SocialKind.ACCOUNTS to R.string.search_accounts)
-                            if (model.searchable) add(SocialKind.POSTS to R.string.search_posts)
+                            if (model.options.posts) add(SocialKind.POSTS to R.string.search_posts)
                             add(SocialKind.TAGS to R.string.search_tags)
                         }
                         for ((kind, label) in tabs) {
                             FilterChip(
                                 selected = kind == current,
                                 onClick = {
+                                    resolve = false
                                     tab = kind
                                     submitted = query.trim()
                                 },
                                 label = { Text(stringResource(label)) },
                             )
                         }
+                    }
+                    if (feed?.kind == SocialKind.SEARCH_ACCOUNTS && submitted.isEmpty()) {
+                        Text(stringResource(R.string.search_suggestions), Modifier.padding(horizontal = 16.dp))
+                    }
+                },
+                personAction = { account, relation ->
+                    val remote = account.handle.orEmpty().count { it == '@' } > 1
+                    if (relation != null && !relation.following && !relation.requested && !relation.blocking &&
+                        (!remote || model.options.remoteFollows)
+                    ) {
+                        TextButton(enabled = !model.writing, onClick = {
+                            model.act(
+                                reader,
+                                dev.mycroblog.core.model.SocialAction(
+                                    dev.mycroblog.core.model.ActionKind.FOLLOW,
+                                    account.id,
+                                ),
+                            )
+                        }) { Text(stringResource(R.string.search_follow_account)) }
                     }
                 },
                 person = { navigate(AccountProfileKey(it)) },
@@ -99,12 +138,16 @@ fun EntryProviderScope<NavKey>.searchEntries(
         val title = "#${key.name}"
         val up = navigateUp(key)
         WithAccount(title, context, access, up) { reader, model ->
-            val followed = SocialFeed(SocialKind.FOLLOWED_TAGS)
-            val tags by remember(reader) { model.observe(reader, followed) }.collectAsStateWithLifecycle(SocialPage())
-            LaunchedEffect(reader) { model.refreshTags(reader) }
-            val following = tags.tools.any {
-                (it.details as? CommunityDetails.Hashtag)?.name?.equals(key.name, true) == true
+            val followed = SocialFeed(SocialKind.FOLLOWED_TAGS, key.name)
+            val tags by remember(reader, followed) {
+                model.observe(reader, followed)
+            }.collectAsStateWithLifecycle(SocialPage())
+            var failed by remember { mutableStateOf<dev.mycroblog.core.model.TimelineFailure?>(null) }
+            var refresh by remember { mutableStateOf(false) }
+            LaunchedEffect(reader, followed, refresh) {
+                failed = (model.search(reader, followed) as? dev.mycroblog.core.model.TimelineLoad.Failed)?.failure
             }
+            val tag = tags.tools.firstOrNull()?.details as? CommunityDetails.Hashtag
             SocialList(
                 title,
                 reader,
@@ -112,10 +155,20 @@ fun EntryProviderScope<NavKey>.searchEntries(
                 model,
                 up,
                 header = {
-                    if (tags.loaded) {
-                        TextButton(enabled = !model.writing, onClick = {
-                            model.manage(reader, followed, CommunityAction.Hashtag(key.name, !following))
-                        }) { Text(stringResource(if (following) R.string.search_unfollow else R.string.search_follow)) }
+                    if (failed != null) {
+                        dev.mycroblog.core.social.SocialError(failed)
+                        TextButton(onClick = { refresh = !refresh }) { Text(stringResource(R.string.search_reload)) }
+                    }
+                    if (tag != null) {
+                        androidx.compose.foundation.layout.FlowRow {
+                            TextButton(enabled = !model.writing, onClick = {
+                                model.manage(reader, followed, CommunityAction.Hashtag(tag.name, !tag.following))
+                            }) {
+                                val action = if (tag.following) R.string.search_unfollow else R.string.search_follow
+                                Text(stringResource(action))
+                            }
+                            tag.url?.let { dev.mycroblog.core.social.ShareLink(it) }
+                        }
                     }
                 },
                 open = { navigate(ThreadKey(reader, it)) },

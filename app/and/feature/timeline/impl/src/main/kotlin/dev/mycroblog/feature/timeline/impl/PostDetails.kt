@@ -133,6 +133,7 @@ internal fun PostMoreActions(
             text = {
                 Column {
                     Text(stringResource(R.string.post_react_info))
+                    EmojiPicker(context, true) { emoji = it }
                     OutlinedTextField(
                         value = emoji,
                         onValueChange = { emoji = it },

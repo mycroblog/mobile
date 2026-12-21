@@ -51,7 +51,7 @@ struct AccountSuggestions: View {
         List {
             Section("Suggested Accounts") {
                 ForEach(rows.items) { account in
-                    NavigationLink(value: SocialRoute.profile(account.id)) { AccountLabel(account: account) }
+                    SocialAccountRow(model: model, feed: .accounts(""), account: account)
                 }
                 PageFooter(rows: rows, empty: "Enter a Search", load: load)
             }

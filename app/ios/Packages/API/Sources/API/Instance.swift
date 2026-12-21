@@ -58,6 +58,10 @@ extension Instance {
             ),
             isSingleUser: instance.singleUser
         )
+        remoteFollowing = instance.federation.mode == .inbound || instance.federation.mode == .both
+        restrictedArticles = instance.articleAuthoring == .permission
+        maxPostCharacters = instance.limits.maxPostCharacters
+        requireMediaDescription = instance.limits.requireMediaDescription
         navigation = ServerNavigation(
             bar: instance.navigation.bar.map(\.rawValue),
             menu: instance.navigation.menu.map(\.rawValue),

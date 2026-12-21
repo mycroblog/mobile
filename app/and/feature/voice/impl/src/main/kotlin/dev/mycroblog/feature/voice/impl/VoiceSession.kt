@@ -65,7 +65,7 @@ class ActiveVoice @Inject constructor(
 
 class VoiceSession internal constructor(
     val context: ReaderContext,
-    val target: String?,
+    target: String?,
     private val api: VoiceRooms,
     private val factory: VoiceMediaFactory,
     private val foreground: VoiceForeground,
@@ -73,6 +73,8 @@ class VoiceSession internal constructor(
 ) {
     // Never expose the server session, account key, or grant through a system intent.
     val token = UUID.randomUUID().toString()
+    var target by mutableStateOf(target)
+        private set
     private val lifetime = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var room by mutableStateOf<Room?>(null)
     var failure by mutableStateOf<TimelineFailure?>(null)
@@ -102,11 +104,53 @@ class VoiceSession internal constructor(
         val session = entry.session
     }
 
+    val movableSession: String?
+        get() {
+            val current = call ?: return null
+            val state = room ?: return null
+            if (state.hostId == context.accountId || starting || closed) return null
+            return current.session.takeIf { session ->
+                state.people.firstOrNull { it.session == session && it.id == context.accountId }?.hosting == false
+            }
+        }
+
+    private var departing: Call? = null
+
+    /** Replace just the call under the existing foreground service. Only a confirmation for this exact
+     * session authorizes the move. The server leaves the former room when the new join succeeds. */
+    internal fun move(previous: String, destination: String): Boolean {
+        val old = call ?: return false
+        if (movableSession != previous || old.id == destination) return false
+        silence()
+        departing = old
+        call = null
+        old.scope.cancel()
+        old.media.close()
+        connected = false
+        live = emptySet()
+        reactions = emptyMap()
+        failure = null
+        target = destination
+        room = null
+        starting = true
+        connect(null, false)
+        return true
+    }
+
     internal fun start(accounts: Accounts, create: VoiceSettings?) {
+        connect(create, true)
+        lifetime.launch {
+            accounts.accounts.first { list -> list.none { it.context == context && !it.needsSignIn } }
+            finish(false)
+        }
+    }
+
+    private fun connect(create: VoiceSettings?, startService: Boolean) {
         lifetime.launch {
             try {
-                foreground.start(token)
+                if (startService) foreground.start(token)
                 val entry = if (create != null) api.open(context, create) else api.join(context, checkNotNull(target))
+                departing = null
                 if (!closed) begin(context, entry)
             } catch (e: CancellationException) {
                 finish(true)
@@ -117,10 +161,6 @@ class VoiceSession internal constructor(
             } finally {
                 starting = false
             }
-        }
-        lifetime.launch {
-            accounts.accounts.first { list -> list.none { it.context == context && !it.needsSignIn } }
-            finish(false)
         }
     }
 
@@ -304,11 +344,13 @@ class VoiceSession internal constructor(
             release(this)
             foreground.stop(token)
         }
-        if (notify && old != null) {
+        val retiring = old ?: departing
+        departing = null
+        if (notify && retiring != null) {
             CoroutineScope(Dispatchers.IO).launch {
                 withTimeoutOrNull(5000) {
                     try {
-                        api.leave(old.context, old.id, old.session)
+                        api.leave(retiring.context, retiring.id, retiring.session)
                     } catch (_: VoiceFailure) {
                         // A disconnected host gets the server grace period to return.
                     }

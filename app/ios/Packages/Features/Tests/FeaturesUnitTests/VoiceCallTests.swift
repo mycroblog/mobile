@@ -69,6 +69,27 @@ struct VoiceCallTests {
         #expect(calls.current == nil)
     }
 
+    @Test func switchRequiresCurrentConsentAndReleasesOldMediaOnFailure() async throws {
+        let calls = VoiceCalls()
+        let engine = TestVoiceMedia()
+        let api = TestVoiceService()
+        let first = VoiceModel(service: api, account: account, calls: calls, factory: { engine })
+        let second = VoiceModel(service: api, account: account, calls: calls, factory: { TestVoiceMedia() })
+        try await first.enter { entry() }
+        do {
+            try await second.move(from: "stale", to: "next")
+            Issue.record("Stale consent allowed a switch")
+        } catch TimelineLoadError.invalidAnswer {}
+        #expect(calls.current === first && !engine.closed)
+        do {
+            try await second.move(from: "session", to: "next")
+            Issue.record("An unavailable room allowed joining")
+        } catch TimelineLoadError.notFound {}
+        await api.waitForLeave()
+        #expect(engine.closed && calls.current == nil)
+        #expect(await api.departures == ["session"])
+    }
+
     @Test func revocationDuringAnUnmutePreventsCapture() async throws {
         let calls = VoiceCalls()
         let engine = TestVoiceMedia()

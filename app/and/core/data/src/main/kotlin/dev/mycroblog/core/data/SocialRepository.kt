@@ -13,7 +13,6 @@ import dev.mycroblog.core.api.models.Conversation
 import dev.mycroblog.core.api.models.Relationship
 import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.api.models.StatusPage
-import dev.mycroblog.core.api.models.UpdateCredentialsRequest
 import dev.mycroblog.core.api.pathValue
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.SocialEntity
@@ -27,8 +26,10 @@ import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.SearchOptions
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialMessage
@@ -75,6 +76,8 @@ class SocialRepository @Inject constructor(
         val followers: Int?,
         val following: Int?,
         val source: String?,
+        val details: dev.mycroblog.core.model.ProfileDetails = dev.mycroblog.core.model.ProfileDetails(),
+        val editor: ProfileDraft? = null,
     )
 
     override fun observe(context: ReaderContext, feed: SocialFeed) = dao.socialRows(context.key, feed.key)
@@ -101,6 +104,8 @@ class SocialRepository @Inject constructor(
                 },
                 info.name,
                 info.source,
+                info.details,
+                info.editor,
             )
         }
         val people = mutableListOf<Account>()
@@ -108,12 +113,18 @@ class SocialRepository @Inject constructor(
         val tags = mutableListOf<SocialTag>()
         val messages = mutableListOf<SocialMessage>()
         val tools = mutableListOf<CommunityItem>()
+        val relationships = mutableMapOf<String, SocialRelation>()
         for (row in rows.drop(1)) {
             val entry = row.entry
             val post = row.status?.decode()
             when (feed.kind) {
                 SocialKind.ACCOUNTS, SocialKind.FOLLOWERS, SocialKind.FOLLOWING ->
                     row.person?.let(authors::decode)?.let(people::add)
+
+                SocialKind.SEARCH_ACCOUNTS -> {
+                    row.person?.let(authors::decode)?.let(people::add)
+                    entry.relation?.let { relationships[entry.id] = json.decodeFromString<SocialRelation>(it) }
+                }
 
                 SocialKind.TAGS -> tags += SocialTag(entry.id, entry.metadata?.toLongOrNull() ?: 0L)
 
@@ -155,6 +166,7 @@ class SocialRepository @Inject constructor(
             profile,
             tools,
             pinnedIds,
+            relationships,
         )
     }
 
@@ -172,12 +184,20 @@ class SocialRepository @Inject constructor(
             note.orEmpty(),
             notify == true,
             followedBy == true,
+            showBoosts != false,
         ),
     )
 
-    override suspend fun searchable(context: ReaderContext): Boolean {
-        var offered = false
-        request(context) { offered = InstanceClient(it).getInstance().socialResult().fullTextSearch.available }
+    override suspend fun searchOptions(context: ReaderContext): SearchOptions {
+        var offered = SearchOptions()
+        request(context) { client ->
+            val instance = InstanceClient(client).getInstance().socialResult()
+            offered = SearchOptions(
+                instance.fullTextSearch.available,
+                !instance.singleUser,
+                instance.federation.mode.value in setOf("both", "inbound"),
+            )
+        }
         return offered
     }
 
@@ -248,7 +268,7 @@ class SocialRepository @Inject constructor(
                         id
                 }
             }
-            val source = if (self) users.verifyAccountCredentials().socialResult().source.note else null
+            val owner = if (self) users.verifyAccountCredentials().socialResult() else null
             val account = profile.toAccount()
             people += account
             val info = ProfileInfo(
@@ -256,7 +276,14 @@ class SocialRepository @Inject constructor(
                 PostContentParser.parseHtml(profile.note, account.emojis),
                 profile.followersCount,
                 profile.followingCount,
-                source,
+                owner?.source?.note,
+                profile.details(client, owner),
+                owner?.profileDraft()?.copy(
+                    aiPolicy = when (val instance = InstanceClient(client).getInstance()) {
+                        is NetworkResult.Success -> instance.data.aiUsage.value
+                        is NetworkResult.Failure -> null
+                    },
+                ),
             )
             header =
                 header.copy(
@@ -269,6 +296,7 @@ class SocialRepository @Inject constructor(
         private suspend fun accountMatches(name: String): List<ApiAccount> {
             val url = name.startsWith("https://", true) || name.startsWith("http://", true)
             val matches = if (url) emptyList() else users.searchAccounts(queryValue(name)).socialResult().items
+            if (feed.kind == SocialKind.SEARCH_ACCOUNTS && !feed.resolve) return matches
             val parts = name.split('@')
             val remote = parts.size == 2 && parts.all { it.isNotEmpty() && it.none(Char::isWhitespace) }
             if (!url && (!remote || matches.any { it.acct.equals(name, true) })) return matches
@@ -312,6 +340,23 @@ class SocialRepository @Inject constructor(
         suspend fun fetch(cursor: String?): String? {
             val value = feed.value
             return when (feed.kind) {
+                SocialKind.SEARCH_ACCOUNTS -> {
+                    val results = if (value.isEmpty()) {
+                        users.listAccountSuggestions().socialResult().items.map { it.account }
+                    } else {
+                        accountMatches(value.removePrefix("@"))
+                    }
+                    val ids = results.map { it.id }.distinct().filter { it.toString() != context.accountId }
+                    val relations = ids.chunked(40).flatMap { users.getRelationships(it).socialResult().items }
+                        .associateBy { it.id.toString() }
+                    for (result in results) {
+                        person(result)
+                        val row = rows.last()
+                        rows[rows.lastIndex] = row.copy(relation = relations[row.id]?.encoded())
+                    }
+                    null
+                }
+
                 SocialKind.ACCOUNTS -> {
                     accountMatches(value.removePrefix("@")).forEach(::person)
                     null
@@ -431,19 +476,27 @@ class SocialRepository @Inject constructor(
         }
     }
 
-    override suspend fun updateProfile(context: ReaderContext, name: String, bio: String): TimelineLoad {
+    override suspend fun updateProfile(
+        context: ReaderContext,
+        feed: SocialFeed,
+        original: ProfileDraft,
+        changes: ProfileDraft,
+        avatar: ByteArray?,
+        header: ByteArray?,
+    ): TimelineLoad {
         val result = request(context) { client ->
-            val request = UpdateCredentialsRequest(displayName = name, note = bio)
+            val request = changes.request(
+                original,
+                client.profileImageId(avatar, "avatar"),
+                client.profileImageId(header, "header"),
+            )
             val own = AccountsClient(
                 client,
             ).updateAccountCredentials(request, UUID.randomUUID().toString()).socialResult()
             accounts.update(context) { it.copy(displayName = own.displayName.ifEmpty { own.username }) }
         }
         if (result is TimelineLoad.Loaded) {
-            return load(
-                context,
-                SocialFeed(SocialKind.PROFILE, checkNotNull(context.accountId)),
-            )
+            return load(context, feed)
         }
         return result
     }

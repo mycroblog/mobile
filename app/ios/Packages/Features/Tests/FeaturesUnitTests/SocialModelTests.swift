@@ -6,6 +6,16 @@ import Testing
 
 @MainActor
 struct SocialModelTests {
+    @Test func routesOnlyStructuredServerLinks() {
+        let url = "https://example.org/@alice"
+        let mention = ContentLink(kind: .mention, href: url)
+        #expect(mention.route(mentions: [url: "123"]) == .profile("123"))
+        #expect(mention.route(mentions: [:]) == nil)
+        #expect(
+            ContentLink(kind: .hashtag, href: "https://example.org/tags/cats").route(mentions: nil) == .hashtag("cats"))
+        #expect(ContentLink(kind: .url, href: url).route(mentions: [url: "123"]) == nil)
+    }
+
     @Test func restoredNavigationIsScopedToAccountServerAndTab() throws {
         let first = ReaderContext(origin: URL(string: "https://one.example")!, accountID: "alice")
         let second = ReaderContext(origin: URL(string: "https://two.example")!, accountID: "alice")

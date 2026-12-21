@@ -8,6 +8,8 @@ plugins {
 
 android {
     namespace = "dev.mycroblog.app"
+    // Account preferences can switch languages independently of the device locale.
+    bundle.language.enableSplit = false
     defaultConfig {
         applicationId = "dev.mycroblog.app"
         versionCode = 1

@@ -53,6 +53,30 @@ struct PostingTests {
         #expect(retried?.draft == draft)
     }
 
+    @Test func aRejectedSendBecomesAnIndependentDraftWithItsMedia() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try open()
+        var original = PostDraft()
+        original.text = "Revise"
+        let file = DraftMedia(id: "file", name: "image", mimeType: "image/png")
+        try store.register(file, in: account.context)
+        original.media = [file]
+        let key = try #require(try store.save(original, in: account.context, sending: true))
+        #expect(throws: (any Error).self) { try store.recover(original.id, in: account.context) }
+        try store.update(key) { $0.failed(TimelineLoadError.problem(title: "Rejected", status: 422), now: .now) }
+        let different = PostDraft()
+        _ = try store.save(different, in: account.context, sending: false)
+        let wrong = ReaderContext(origin: account.origin, accountID: "someone-else")
+        #expect(throws: (any Error).self) { try store.recover(original.id, in: wrong) }
+        var repaired = try store.recover(original.id, in: account.context)
+        #expect(repaired.storageTarget != different.storageTarget)
+        #expect(repaired.media == [file])
+        repaired.text = "Revised"
+        let next = try #require(try store.save(repaired, in: account.context, sending: true))
+        #expect(next != key)
+        #expect(try store.writer.read { try StoredPost.read($0).count } == 2)
+    }
+
     @Test func aMessageAndAPublicDraftSurviveTogether() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let publicDraft = PostDraft()

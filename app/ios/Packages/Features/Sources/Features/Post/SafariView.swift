@@ -1,3 +1,4 @@
+import Domain
 import SafariServices
 import SwiftUI
 import UIKit
@@ -8,9 +9,21 @@ extension View {
     /// The browser is presented modally from the view controller on top of the window, as Apple asks for
     /// SFSafariViewController, so that the SwiftUI screens under it are left as they are: a list keeps its place.
     func opensLinksInAppBrowser() -> some View {
-        environment(
+        modifier(BrowserLinks())
+    }
+}
+
+private struct BrowserLinks: ViewModifier {
+    @Environment(\.posting) private var posting
+
+    func body(content: Content) -> some View {
+        content.environment(
             \.openURL,
             OpenURLAction { url in
+                if let posting, let link = SharedLink(url, for: posting.account.origin) {
+                    posting.share(link)
+                    return .handled
+                }
                 guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
                     let presenter = UIApplication.shared.topViewController
                 else {

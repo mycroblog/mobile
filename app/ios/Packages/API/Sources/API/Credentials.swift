@@ -13,14 +13,21 @@ extension APIClient {
         do {
             switch try await generated.verifyAccountCredentials() {
             case .ok(let ok):
-                let account = try ok.body.json.value1
-                return SignedInAccount(
+                let credentials = try ok.body.json
+                let account = credentials.value1
+                var result = SignedInAccount(
                     origin: origin,
                     accountID: account.id,
                     username: account.username,
                     displayName: account.displayName.isEmpty ? account.username : account.displayName,
                     avatar: account.avatar.flatMap { URL(string: $0.small.url) }
                 )
+                result.followsNobody = account.followingCount.map { $0 == 0 }
+                result.articlePermission = credentials.value2.permissions.contains(.createArticles)
+                result.permittedVisibilities = credentials.value2.posting.visibilities.compactMap {
+                    PostVisibility(rawValue: $0.rawValue)
+                }
+                return result
             case .default(let status, let answer):
                 if status == 401 { throw AuthenticationError.signInAgain }
                 throw Self.timelineError(status: status, answer)

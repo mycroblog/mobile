@@ -72,6 +72,14 @@ public struct RootView: View {
         nonmutating set { savedNavigation = newValue.rawValue }
     }
 
+    private func badge(_ destination: TopLevelDestination) -> Int {
+        switch destination {
+        case .notifications: notifications?.snapshot.unreadCount ?? 0
+        case .directMessages: session.social(in: shownContext)?.unreadConversations ?? 0
+        default: 0
+        }
+    }
+
     private var notifications: NotificationsModel? {
         shownContext.flatMap { session.notifications(in: $0) }
     }
@@ -143,11 +151,12 @@ public struct RootView: View {
                             Label(destination.title, systemImage: destination.systemImage)
                         }
                         .foregroundStyle(.primary)
-                        .badge(destination == .notifications ? (notifications?.snapshot.unreadCount ?? 0) : 0)
+                        .badge(badge(destination))
                     } else {
                         NavigationLink(value: SocialRoute.tab(destination)) {
                             Label(destination.title, systemImage: destination.systemImage)
                         }
+                        .badge(badge(destination))
                     }
                 }
                 .navigationTitle("More")
@@ -168,7 +177,7 @@ public struct RootView: View {
                         shortTitle: !isCompact && dynamicTypeSize.isAccessibilitySize ? destination.sidebarTitle : nil
                     )
                 }
-                .badge(destination == .notifications ? (notifications?.snapshot.unreadCount ?? 0) : 0)
+                .badge(badge(destination))
             }
             if !layout.menu.isEmpty {
                 Tab(value: RootSelection.overflowList) {
@@ -176,7 +185,7 @@ public struct RootView: View {
                 } label: {
                     TabLabel(title: "More", systemImage: "ellipsis")
                 }
-                .badge(layout.menu.contains(.notifications) ? (notifications?.snapshot.unreadCount ?? 0) : 0)
+                .badge(layout.menu.reduce(0) { $0 + badge($1) })
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -216,7 +225,13 @@ public struct RootView: View {
             \.openSocial,
             OpenSocial { route in
                 guard case .destination(let tab) = navigation.selection else { return }
-                socialPaths[shownContext, tab].append(route)
+                guard let context = shownContext, context.isSignedIn else { return }
+                if isReader(tab) {
+                    socialPaths[context, .search] = [route]
+                    show(.search)
+                } else {
+                    socialPaths[context, tab].append(route)
+                }
             }
         )
         .environment(
@@ -289,7 +304,31 @@ public struct RootView: View {
             .task(id: session.social(in: shownContext).map(ObjectIdentifier.init)) {
                 await session.social(in: shownContext)?.observe()
             }
-            .modifier(PostingPresentation(session: session, account: session.account(of: shownContext)))
+            .modifier(
+                PostingPresentation(
+                    session: session,
+                    openMessage: { id in
+                        guard let shownContext, navigation.selection == .destination(.directMessages),
+                            socialPaths[shownContext, .directMessages].isEmpty
+                        else { return }
+                        socialPaths[shownContext, .directMessages] = [.thread(id)]
+                    }, account: session.account(of: shownContext))
+            )
+            .task(id: scenePhase == .active ? shownContext : nil) {
+                guard scenePhase == .active, let social = session.social(in: shownContext) else { return }
+                async let observing: Void = social.watchMessages()
+                if navigation.selection != .destination(.directMessages) {
+                    try? await social.feeds?.load(.conversations, cursor: nil)
+                }
+                await observing
+            }
+            .onChange(of: notifications?.snapshot.items.first?.id) {
+                if notifications?.snapshot.items.first?.status?.post.visibility == .direct,
+                    let social = session.social(in: shownContext)
+                {
+                    Task { try? await social.feeds?.load(.conversations, cursor: nil) }
+                }
+            }
             // The user stream carries both home and notifications, even when neither tab is visible.
             .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
                 guard scenePhase == .active, let notifications else { return }
@@ -316,6 +355,7 @@ public struct RootView: View {
                 guard let destination = resolvingNotification else { return }
                 await resolve(destination)
             }
+            .modifier(ReaderDisplay(account: session.account(of: shownContext), session: session))
             .task { await session.refreshInstance() }
             .onChange(of: serverLookup?.address) { _, address in
                 serverAddress = address ?? ""

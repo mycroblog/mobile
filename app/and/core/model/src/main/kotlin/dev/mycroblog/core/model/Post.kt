@@ -98,6 +98,9 @@ data class PostRecord(
     val article: Article? = null,
     val allowsBoost: Boolean = true,
     val allowsReply: Boolean = true,
+    val approvalRequired: Boolean = false,
+    val pendingBoost: Boolean = false,
+    val pendingApproval: Boolean = false,
     val favourited: Boolean = false,
     val boosted: Boolean = false,
     val bookmarked: Boolean = false,
@@ -111,6 +114,9 @@ data class PostRecord(
     val poll: PostPoll? = null,
     val mentionedHandles: Map<String, String> = emptyMap(),
     val filterTitles: List<String> = emptyList(),
+    val language: String? = null,
+    val card: PostLinkCard? = null,
+    val followedTags: List<String> = emptyList(),
 ) {
     val filterLabel: String? get() = filterTitles.takeIf { it.isNotEmpty() }?.joinToString(", ")
 
@@ -147,3 +153,13 @@ data class TimelinePost(val id: String, val boostedBy: Account?, val author: Acc
 
 @Serializable
 data class PostVoiceRoom(val id: String, val name: String, val count: Int?, val open: Boolean)
+
+@Serializable
+data class PostLinkCard(
+    val url: String,
+    val title: String,
+    val description: String,
+    val site: String,
+    val image: String?,
+    val alt: String?,
+)

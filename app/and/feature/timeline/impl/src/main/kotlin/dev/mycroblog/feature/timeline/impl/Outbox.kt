@@ -1,7 +1,7 @@
 package dev.mycroblog.feature.timeline.impl
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,12 +28,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.PostFailure
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.feature.timeline.api.ComposeKey
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class OutboxViewModel @Inject constructor(private val outbox: PostOutbox) : ViewModel() {
+class OutboxViewModel @Inject constructor(
+    private val outbox: PostOutbox,
+    val moderation: dev.mycroblog.core.model.Moderation,
+) : ViewModel() {
     var failed by mutableStateOf(false)
         private set
 
@@ -55,7 +59,12 @@ class OutboxViewModel @Inject constructor(private val outbox: PostOutbox) : View
 
 /** Pending entries disappear as the server's posts replace them. Never disclose a warned body in the queue. */
 @Composable
-internal fun Outbox(context: ReaderContext, replyId: String? = null, viewModel: OutboxViewModel = hiltViewModel()) {
+internal fun Outbox(
+    context: ReaderContext,
+    replyId: String? = null,
+    edit: (ComposeKey) -> Unit,
+    viewModel: OutboxViewModel = hiltViewModel(),
+) {
     val flow = remember(context, viewModel) { viewModel.observe(context) }
     val queue by flow.collectAsStateWithLifecycle(emptyList())
     val shown = queue.filter { it.draft.eventId == null && (replyId == null || it.replyId == replyId) }
@@ -77,14 +86,32 @@ internal fun Outbox(context: ReaderContext, replyId: String? = null, viewModel: 
                             PostFailure.EXPIRED -> R.string.compose_expired
                             PostFailure.SIGN_IN -> R.string.compose_sign_in
                             PostFailure.REJECTED -> R.string.compose_rejected
+                            PostFailure.DRAFT -> R.string.compose_recovered
                             PostFailure.MEDIA -> R.string.compose_failed_media
                         }
                         SelectionContainer {
                             Text(item.reason ?: stringResource(reason), color = MaterialTheme.colorScheme.error)
                         }
-                        Row {
-                            TextButton(onClick = { viewModel.resolve(context, item.id, true) }) {
-                                Text(stringResource(R.string.compose_retry))
+                        FlowRow {
+                            TextButton(onClick = {
+                                edit(
+                                    ComposeKey(
+                                        context.origin,
+                                        checkNotNull(context.accountId),
+                                        replyId = item.replyId,
+                                        recoveryId = "unsent:${item.id}",
+                                    ),
+                                )
+                            }) { Text(stringResource(R.string.drafts_edit)) }
+                            item.draft.refusalId?.let { decision ->
+                                Appeal(viewModel.moderation, context, decision, item.draft.text)
+                            }
+                            if (failure !=
+                                PostFailure.DRAFT
+                            ) {
+                                TextButton(onClick = { viewModel.resolve(context, item.id, true) }) {
+                                    Text(stringResource(R.string.compose_retry))
+                                }
                             }
                             TextButton(onClick = { viewModel.resolve(context, item.id, false) }) {
                                 Text(stringResource(R.string.compose_discard))

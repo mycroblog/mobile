@@ -50,6 +50,7 @@ struct OutboxRows: View {
     let outbox: any PostOutbox
     var eventID: String?
     var messagesOnly = false
+    @Environment(\.posting) private var posting
     var onRemoval: (() -> Void)?
 
     @ScaledMetric(relativeTo: .body) private var maximumHeight: CGFloat = 150
@@ -92,7 +93,9 @@ struct OutboxRows: View {
         VStack(spacing: 0) {
             ForEach(entries) { post in
                 VStack(alignment: .leading, spacing: 4) {
-                    if post.isUnsent {
+                    if post.editable {
+                        Label("Draft", systemImage: "doc")
+                    } else if post.isUnsent {
                         Label("Unsent", systemImage: "exclamationmark.circle")
                             .foregroundStyle(.red)
                     } else if post.draft.delivery == .save {
@@ -112,10 +115,21 @@ struct OutboxRows: View {
                         Text("The server did not confirm delivery. Check your timeline before retrying.")
                             .font(.footnote)
                     }
-                    if post.isUnsent {
+                    if post.isUnsent || post.editable {
                         HStack {
-                            Button("Retry") {
-                                do { try outbox.retry(post.id, in: context) } catch { failed = true }
+                            if !post.editable {
+                                Button("Retry") {
+                                    do { try outbox.retry(post.id, in: context) } catch { failed = true }
+                                }
+                            }
+                            if let posting, posting.account.context == context {
+                                Button(post.editable ? "Resume" : "Edit as New") {
+                                    do {
+                                        let draft =
+                                            post.editable ? post.draft : try outbox.recover(post.id, in: context)
+                                        posting.present(draft)
+                                    } catch { failed = true }
+                                }
                             }
                             Button("Discard", role: .destructive) {
                                 do { try outbox.discard(post.id, in: context) } catch { failed = true }

@@ -24,6 +24,9 @@ public struct ServerAnnouncement: Sendable, Identifiable {
     public let title: String
     public let content: [ContentBlock]
     public let published: Date
+    public var ended = false
+    public var endsAt: Date?
+    public var revised: Date?
     public let read: Bool
 
     public init(id: String, title: String, content: [ContentBlock], published: Date, read: Bool) {
@@ -136,6 +139,12 @@ public protocol CommunityService: Sendable {
     func notificationRequestSummary() async throws -> (accounts: Int64, notifications: Int64)
     func notificationRequest(_ id: String) async throws -> AccountRequest
     func requestedNotifications(_ id: String, cursor: String?) async throws -> ItemsPage<NotificationItem>
+    func memberships(account: String) async throws -> [AccountList]
+    func listInfo(_ id: String) async throws -> AccountList
+    func tagInfo(_ name: String) async throws -> TagInfo
+    func showBoosts(_ show: Bool, by account: String) async throws -> Relationship
+    func announcement(_ id: String) async throws -> ServerAnnouncement
+    func announcementHistory(cursor: String?) async throws -> ItemsPage<ServerAnnouncement>
     func lists() async throws -> [AccountList]
     func followedTags() async throws -> [FollowedTag]
     func filters() async throws -> [KeywordRule]
@@ -143,4 +152,16 @@ public protocol CommunityService: Sendable {
     func requests(_ kind: AccountRequestKind, cursor: String?) async throws -> ItemsPage<AccountRequest>
     func reports(cursor: String?) async throws -> ItemsPage<FiledReport>
     func updateCommunity(_ action: CommunityAction, key: String) async throws
+}
+
+public struct TagInfo: Sendable {
+    public let name: String
+    public let url: URL?
+    public let following: Bool
+
+    public init(name: String, url: URL?, following: Bool) {
+        self.name = name
+        self.url = url
+        self.following = following
+    }
 }

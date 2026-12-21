@@ -8,6 +8,12 @@ public struct PostActions: Codable, Hashable, Sendable {
     public var pinned: Bool?
     public var muted: Bool?
     public var reaction: String?
+    public var mentionLinks: [String: String]?
+    public var requiresReplyApproval: Bool?
+    public var requiresQuoteApproval: Bool?
+    public var requiresBoostApproval: Bool?
+    public var pendingBoost: Bool?
+    public var approval: String?
     public var allowsQuote: Bool?
     public var quotedPostID: String?
     public var quoteState: String?
@@ -118,7 +124,18 @@ public enum SocialEntry: Hashable, Sendable, Identifiable {
     }
 }
 
+public struct MuteDetails: Codable, Equatable, Sendable {
+    public let hideNotifications: Bool
+    public let expiresAt: Date?
+
+    public init(hideNotifications: Bool, expiresAt: Date?) {
+        self.hideNotifications = hideNotifications
+        self.expiresAt = expiresAt
+    }
+}
+
 public struct SocialPage: Sendable, Equatable {
+    public var mutes: [String: MuteDetails] = [:]
     /// Profile pins belong to the feed, including when the viewer cannot see the author's pin flag.
     public var pinnedIDs: Set<String> = []
     /// Includes the original status of each boost, before the UI resolves it.
@@ -134,6 +151,8 @@ public struct SocialPage: Sendable, Equatable {
 }
 
 public struct AccountProfile: Sendable {
+    public var details = ProfileDetails()
+    public var editor: ProfileDraft?
     public let account: Account
     public let bio: [ContentBlock]
     public let followers: Int?
@@ -159,6 +178,7 @@ public struct AccountProfile: Sendable {
 public struct Relationship: Sendable, Hashable {
     public let following: Bool
     public let requested: Bool
+    public var showBoosts = true
     public let followsYou: Bool
     public let muting: Bool
     public let blocking: Bool
@@ -210,12 +230,13 @@ public enum PostAction: Sendable {
 }
 
 public protocol SocialService: CommunityService, DraftService, PostDetailService, ModerationService {
-    func featuredTags(_ id: String) async throws -> [String]
+    func featuredTags(_ id: String) async throws -> [ProfileTag]
     func suggestedAccounts() async throws -> [Account]
     func canSearchPosts() async throws -> Bool
     func page(_ feed: SocialFeed, cursor: String?) async throws -> SocialPage
     func profile(_ id: String?) async throws -> AccountProfile
-    func editProfile(name: String, bio: String, locked: Bool) async throws -> AccountProfile
+    func editProfile(_ original: ProfileDraft, changes: ProfileDraft) async throws -> AccountProfile
+    func organizedEvents(_ id: String) async throws -> [EventInfo]
     func relationship(_ id: String) async throws -> Relationship
     func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship
     func conversation(_ id: String, markRead: Bool) async throws -> Conversation

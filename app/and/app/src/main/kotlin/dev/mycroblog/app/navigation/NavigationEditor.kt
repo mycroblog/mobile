@@ -138,7 +138,19 @@ private fun OrderRow(row: TopLevelDestination?, index: Int, layout: NavigationLa
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FundingScreen(meter: FundingProgress, up: (() -> Unit)?) {
+internal fun FundingScreen(
+    meter: FundingProgress,
+    context: dev.mycroblog.core.model.ReaderContext,
+    up: (() -> Unit)?,
+) {
+    var section by androidx.compose.runtime.saveable.rememberSaveable(context.key) {
+        androidx.compose.runtime.mutableStateOf<dev.mycroblog.core.model.AccountSection?>(null)
+    }
+    val active = section
+    if (active != null) {
+        dev.mycroblog.feature.settings.impl.InformationPage(context, active) { section = null }
+        return
+    }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.destination_funding)) },
@@ -149,6 +161,7 @@ internal fun FundingScreen(meter: FundingProgress, up: (() -> Unit)?) {
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            dev.mycroblog.feature.settings.impl.PublicInformation { section = it }
             Text(meter.month, style = MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(progress = {
                 (meter.percent / 100f).coerceIn(0f, 1f)

@@ -14,10 +14,15 @@ struct SettingsScreen: View {
     @State private var isConfirmingSignOut = false
 
     private func sections(for account: SignedInAccount) -> [AccountSection] {
-        guard let server = account.navigation else { return AccountSection.allCases }
+        let native = AccountSection.allCases.filter { ![.sessions, .apps, .invites].contains($0) }
+        guard let server = account.navigation else { return native }
         let available = server.supporterSections(signedIn: true)
-        return AccountSection.allCases.filter { section in
-            ![.supporters, .tips, .plans].contains(section) || available.contains(section)
+        return native.filter { section in
+            switch section {
+            case .membership, .listing: server.plansEnabled
+            case .supporters, .tips, .plans: available.contains(section)
+            default: true
+            }
         }
     }
 
@@ -62,6 +67,10 @@ struct SettingsScreen: View {
                     Text("This window shows the account with a checkmark. Swipe an account to sign out.")
                 }
             }
+            DisplaySettings()
+            if let shown, !shown.isSignedIn {
+                Section("Server Information") { ServerInformation(session: session, context: shown) }
+            }
             if let account = session.account(of: shown) {
                 Section("Navigation") {
                     Button("Customize Navigation", systemImage: "list.bullet.indent") {
@@ -86,8 +95,14 @@ struct SettingsScreen: View {
                             "Automatic post deletion",
                             destination: account.origin.appending(path: "settings/account/auto-delete"))
                         Link(
-                            "Account status and closure",
-                            destination: account.origin.appending(path: "settings/account"))
+                            "Account status and appeals",
+                            destination: account.origin.appending(path: "settings/account/status"))
+                        Link(
+                            "Deactivate account",
+                            destination: account.origin.appending(path: "settings/account/deactivate"))
+                        Link("Delete account", destination: account.origin.appending(path: "settings/account/delete"))
+                        Link("Linked accounts", destination: account.origin.appending(path: "settings/linked-accounts"))
+                        Link("Invitations", destination: account.origin.appending(path: "settings/invites"))
                         Link(
                             "App registration and access", destination: account.origin.appending(path: "settings/apps"))
                     }

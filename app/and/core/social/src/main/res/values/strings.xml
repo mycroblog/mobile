@@ -12,4 +12,6 @@
     </plurals>
     <string name="social_pinned">Pinned</string>
     <string name="social_share">Share link</string>
+    <string name="social_mute_server">Mute server</string>
+    <string name="social_mute_domain">Mute %1$s and its subdomains?</string>
 </resources>

@@ -24,6 +24,26 @@ struct ShareInputTests {
         #expect(!input.canPost)
     }
 
+    @Test func switchingAccountsAppliesOnlyThatServersDefaults() throws {
+        var first = account("a.example")
+        first.postingDefaults = PostingDefaults(visibility: .public, language: "fr")
+        var second = account("b.example")
+        second.postingDefaults = PostingDefaults(visibility: .private, language: "de", requireDescription: true)
+        var input = ShareInput(accounts: [first, second])
+        input.accountID = first.id
+        try input.add(text: "https://a.example/share?text=example")
+        #expect(input.sharedLink?.text == "example")
+        #expect(input.draft.language == "fr")
+        input.accountID = second.id
+        #expect(input.sharedLink == nil)
+        #expect(input.draft.language == "de")
+        #expect(input.draft.visibility == .private)
+        input.draft.media = [DraftMedia(id: "file", name: "photo.jpg", mimeType: "image/jpeg")]
+        #expect(!input.canPost)
+        input.draft.media[0].description = "A photo"
+        #expect(input.canPost)
+    }
+
     @Test func aPhotoNeedsACaptionAndAnActiveAccount() throws {
         var expired = account("a.example")
         expired.needsSignIn = true

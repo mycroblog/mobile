@@ -49,4 +49,5 @@
     </plurals>
     <string name="notifications_follow_queued">Follow queued</string>
     <string name="notifications_notice_unavailable">This notification is no longer available.</string>
+    <string name="notifications_retention">Post retention settings</string>
 </resources>

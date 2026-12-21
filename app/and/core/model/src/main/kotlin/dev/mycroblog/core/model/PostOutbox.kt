@@ -8,7 +8,21 @@ enum class PostVisibility { PUBLIC, LOCAL, UNLISTED, PRIVATE, DIRECT }
 
 /** The opaque id points to the app's private copy of an attachment. */
 @Serializable
-data class DraftMedia(val id: String, val mimeType: String, val description: String = "", val remoteId: String? = null)
+data class DraftMedia(
+    val id: String,
+    val mimeType: String,
+    val description: String = "",
+    val remoteId: String? = null,
+    val focus: DraftFocus? = null,
+    val storedFocus: DraftFocus? = null,
+)
+
+@Serializable
+data class DraftFocus(val x: Double = 0.0, val y: Double = 0.0) {
+    init {
+        require(x in -1.0..1.0 && y in -1.0..1.0)
+    }
+}
 
 @Serializable
 data class PostDraft(
@@ -24,10 +38,15 @@ data class PostDraft(
     val article: ArticleDraft? = null,
     val policy: DraftPolicy? = null,
     val serverVersion: String? = null,
-
+    val savedArticleId: String? = null,
+    val refusalId: String? = null,
+    val incoming: Boolean = false,
+    val sharedReply: String? = null,
+    val sharedAudience: PostVisibility? = null,
+    val missingTarget: Boolean = false,
 )
 
-enum class PostFailure { EXPIRED, REJECTED, MEDIA, SIGN_IN }
+enum class PostFailure { EXPIRED, REJECTED, MEDIA, SIGN_IN, DRAFT }
 
 /** A pending post until delivered, or an unsent one when [failure] is set. */
 data class OutgoingPost(
@@ -53,6 +72,9 @@ interface PostOutbox {
     suspend fun enqueue(context: ReaderContext, replyId: String?, draft: PostDraft, draftId: String? = replyId): String
 
     fun observe(context: ReaderContext): Flow<List<OutgoingPost>>
+
+    /** A separate, recoverable copy that is never sent by a background worker. */
+    suspend fun redraft(context: ReaderContext, replyId: String?, draft: PostDraft): String
 
     suspend fun retry(context: ReaderContext, id: String)
 

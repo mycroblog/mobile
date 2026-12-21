@@ -39,8 +39,6 @@ import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
-import java.text.DateFormat
-import java.util.Date
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -79,16 +77,16 @@ class VoiceRepository @Inject constructor(
         val next = cursor?.let(::queryValue)
         if (history) {
             val page = call(context) { listVoiceHistory(cursor = next) }
-            val format = DateFormat.getDateTimeInstance()
             return RoomPage(
                 page.items.map {
                     RoomEntry(
                         it.id.toString(),
                         it.name,
-                        format.format(Date(it.openedAt.toEpochMilliseconds())),
+                        "",
                         it.endedAt == null,
                         it.endedAt?.toEpochMilliseconds(),
                         it.endReason?.value,
+                        it.openedAt.toEpochMilliseconds(),
                     )
                 },
                 page.nextCursor,
@@ -144,8 +142,8 @@ class VoiceRepository @Inject constructor(
             VoiceRoomVisibility.valueOf(visibility.uppercase()),
             VoiceRoomSpeakers.valueOf(speakers.uppercase()),
             capacity,
-            post.takeIf(String::isNotBlank)?.let {
-                VoiceStartPost(it)
+            post?.takeIf { visibility in listOf("local", "followers") }?.let {
+                VoiceStartPost(it, postLanguage.trim().takeIf(String::isNotEmpty))
             },
         )
         call(context) { openVoiceRoom(config) }.model()

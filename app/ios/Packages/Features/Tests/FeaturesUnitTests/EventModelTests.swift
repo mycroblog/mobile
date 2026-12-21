@@ -6,6 +6,14 @@ import Testing
 
 @MainActor
 struct EventModelTests {
+    @Test func descriptionOpensOnlyDirectWebLinks() {
+        var draft = EventDraft(schedule: .unchanged)
+        draft.details = "Visit https://example.org/entry. Skip file:///tmp/x and https://trusted.org@other.org"
+        let linked = draft.linkedDescription
+        #expect(String(linked.characters) == draft.details)
+        #expect(linked.runs.compactMap { $0.link?.absoluteString } == ["https://example.org/entry"])
+    }
+
     @Test func fixedDatePollAndEditsHaveDifferentValidation() {
         let now = Date.now
         let period = EventTime(start: now.addingTimeInterval(10000))

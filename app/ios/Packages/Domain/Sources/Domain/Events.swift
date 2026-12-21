@@ -38,7 +38,7 @@ public struct EventPlace: Sendable, Hashable, Codable, Identifiable {
     public init(_ kind: Kind) { self.kind = kind }
 
     public var link: URL? {
-        guard url.count <= 2000, let link = URL(string: url), link.host() != nil,
+        guard url.count <= 2000, let link = URL(string: url), link.host()?.isEmpty == false, link.user == nil,
             let scheme = link.scheme?.lowercased(), ["http", "https"].contains(scheme)
         else { return nil }
         return link
@@ -79,6 +79,26 @@ public struct EventDraft: Sendable, Hashable, Codable {
 
     public var title = ""
     public var details = ""
+
+    /// Event descriptions are plain text, not Markdown. Preserve the text and only decorate web URLs.
+    public var linkedDescription: AttributedString {
+        var result = AttributedString()
+        var offset = details.startIndex
+        for match in details.matches(of: #/(?i:https?)://[^\s<>"“”]+/#) {
+            var piece = match.output[...]
+            while let last = piece.last, ".,;:!?)]}。、！？」".contains(last) { piece.removeLast() }
+            var place = EventPlace(.url)
+            place.url = String(piece)
+            guard let link = place.link else { continue }
+            result.append(AttributedString(details[offset..<match.range.lowerBound]))
+            var segment = AttributedString(piece)
+            segment.link = link
+            result.append(segment)
+            offset = piece.endIndex
+        }
+        result.append(AttributedString(details[offset...]))
+        return result
+    }
     public var audience = EventAudience.public
     public var zone = TimeZone.current.identifier
     public var discloseToViewers = false

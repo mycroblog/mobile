@@ -56,6 +56,22 @@ final class SocialModel {
     private let session: SocialSession
     private(set) var revision = 0
     private(set) var pending: [PendingSocialItem] = []
+    private(set) var unreadConversations = 0
+
+    func watchMessages() async {
+        guard let feeds else { return }
+        do {
+            for try await page in feeds.observe(.conversations) {
+                guard !Task.isCancelled else { return }
+                unreadConversations =
+                    page.entries.filter {
+                        if case .conversation(let conversation) = $0 { return conversation.unread }
+                        return false
+                    }.count
+            }
+        } catch {}
+    }
+
     var feeds: (any SocialFeeds)? { session.feeds }
     var outbox: (any SocialOutbox)? { session.outbox }
 
@@ -139,6 +155,7 @@ final class SocialModel {
 final class SocialResults {
     private(set) var entries: [SocialEntry] = []
     private(set) var pinnedIDs = Set<String>()
+    private(set) var mutes: [String: MuteDetails] = [:]
     private(set) var cursor: String?
     private(set) var loading = false
     private(set) var error: String?
@@ -153,6 +170,7 @@ final class SocialResults {
                     guard !Task.isCancelled else { break }
                     entries = page.entries
                     pinnedIDs = page.pinnedIDs
+                    mutes = page.mutes
                     cursor = page.nextCursor
                 }
             } catch {
@@ -181,6 +199,8 @@ final class SocialResults {
                 entries.removeAll()
                 pinnedIDs = page.pinnedIDs
             }
+            if !more { mutes = [:] }
+            mutes.merge(page.mutes) { _, new in new }
             var ids = Set(entries.map(\.id))
             entries += page.entries.filter { ids.insert($0.id).inserted }
             cursor = more && cursor == page.nextCursor ? nil : page.nextCursor
@@ -213,10 +233,31 @@ extension PendingSocialItem {
 }
 
 enum CommunityRoute: Sendable, Hashable, Codable {
+    case announcementHistory
+    case announcement(String)
     case overview, blocks, mutes, tags, follows, notifications, interactions, announcements, reports, filters
     case notificationRequest(String)
     case lists, moderation
     case list(String)
     case members(String)
     case addMember(String)
+}
+
+extension ContentLink {
+    func route(mentions: [String: String]?) -> SocialRoute? {
+        guard let url else { return nil }
+        switch kind {
+        case .mention:
+            return mentions?[href].map(SocialRoute.profile)
+        case .hashtag:
+            let name = url.lastPathComponent
+            guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else { return nil }
+            return .hashtag(name)
+        case .url: return nil
+        }
+    }
+}
+
+extension Account {
+    var remoteProfile: Bool { handle?.dropFirst().contains("@") == true }
 }

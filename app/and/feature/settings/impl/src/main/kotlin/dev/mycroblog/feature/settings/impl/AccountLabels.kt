@@ -4,6 +4,7 @@ import dev.mycroblog.core.model.AccountButton
 import dev.mycroblog.core.model.AccountSection
 
 internal fun AccountSection.label() = when (this) {
+    AccountSection.RETENTION -> R.string.tools_web_account_auto_delete
     AccountSection.PUBLISHING -> R.string.tools_publishing
     AccountSection.DELIVERY -> R.string.tools_delivery
     AccountSection.REQUESTS -> R.string.tools_requests
@@ -23,6 +24,8 @@ internal fun AccountSection.label() = when (this) {
     AccountSection.SUPPORTERS -> R.string.tools_supporters
     AccountSection.MEMBERSHIP -> R.string.tools_membership
     AccountSection.LISTING -> R.string.tools_listing
+    AccountSection.ABOUT -> R.string.tools_about
+    AccountSection.FINANCE -> R.string.tools_finance
     AccountSection.COSTS -> R.string.tools_costs
     AccountSection.INCOME -> R.string.tools_income
     AccountSection.RATES -> R.string.tools_rates
@@ -41,6 +44,8 @@ internal fun AccountButton.label() = when (this) {
     AccountButton.MUTE -> R.string.tools_mute
     AccountButton.ALIAS -> R.string.tools_alias
     AccountButton.CREATE -> R.string.tools_create
+    AccountButton.REQUEST_EMOJI -> R.string.tools_request_emoji
+    AccountButton.REPLACE_IMAGE -> R.string.tools_replace_image
     AccountButton.EDIT -> R.string.tools_edit
     AccountButton.ENABLE -> R.string.tools_enable
     AccountButton.DISABLE -> R.string.tools_disable

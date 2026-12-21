@@ -17,4 +17,7 @@
     <string name="action_vote">Vote</string>
     <string name="action_closed">Poll closed</string>
     <string name="action_board">Event board</string>
+    <string name="action_block_author">Block author</string>
+    <string name="action_block_question">Block the author and end any mutual follows?</string>
+    <string name="action_mute_author">Mute author</string>
 </resources>

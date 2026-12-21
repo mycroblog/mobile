@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -58,7 +59,6 @@ import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -84,7 +84,7 @@ internal fun EntryProviderScope<NavKey>.communityEntries(
 ) {
     entry<ProfileToolsKey> { key ->
         val title = stringResource(R.string.community_tools)
-        WithAccount(title, context, access, up(key)) { _, _ -> Menu(title, up(key), navigate) }
+        WithAccount(title, context, access, up(key)) { reader, _ -> Menu(title, up(key), navigate, reader) }
     }
     entry<ProfileFeedKey> { key ->
         val label = when (key.kind) {
@@ -95,7 +95,11 @@ internal fun EntryProviderScope<NavKey>.communityEntries(
             SocialKind.FEATURED_TAGS -> R.string.community_featured
             else -> tools.getValue(key.kind)
         }
-        val title = stringResource(label)
+        val title = if (key.kind == SocialKind.ANNOUNCEMENTS && key.value == "history") {
+            stringResource(R.string.community_history)
+        } else {
+            stringResource(label)
+        }
         WithAccount(title, context, access, up(key)) { reader, model ->
             val feed = SocialFeed(key.kind, key.value)
             var decision by rememberSaveable { mutableStateOf(false) }
@@ -119,7 +123,9 @@ internal fun EntryProviderScope<NavKey>.communityEntries(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Menu(title: String, up: (() -> Unit)?, navigate: (NavKey) -> Unit) {
+private fun Menu(title: String, up: (() -> Unit)?, navigate: (NavKey) -> Unit, reader: ReaderContext) {
+    val model = hiltViewModel<SocialViewModel>()
+    LaunchedEffect(reader) { model.checkSearch(reader) }
     Scaffold(topBar = {
         TopAppBar(title = { Text(title) }, navigationIcon = {
             if (up !=
@@ -131,6 +137,7 @@ private fun Menu(title: String, up: (() -> Unit)?, navigate: (NavKey) -> Unit) {
     }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
             for ((kind, label) in tools) {
+                if (kind == SocialKind.SUGGESTIONS && !model.options.suggestions) continue
                 ListItem(
                     modifier = Modifier.clickable { navigate(ProfileFeedKey(kind)) },
                     content = { Text(stringResource(label)) },
@@ -166,6 +173,10 @@ private class Management(
     fun Header() {
         var editing by rememberSaveable { mutableStateOf(false) }
         when (feed.kind) {
+            SocialKind.ANNOUNCEMENTS -> if (feed.value.isBlank()) {
+                Option(R.string.community_history) { navigate(ProfileFeedKey(feed.kind, "history")) }
+            }
+
             SocialKind.LISTS -> {
                 Option(R.string.community_new_list) { editing = true }
                 if (editing) {
@@ -251,6 +262,8 @@ private class Management(
                 is CommunityDetails.NamedList -> ListEntry(id, info)
 
                 is CommunityDetails.Hashtag -> {
+                    info.count?.let { Text(stringResource(R.string.profile_tag_count, it)) }
+                    info.lastAt?.let { Text(stringResource(R.string.profile_last_used, date(it))) }
                     FlowRow {
                         TextButton(onClick = {
                             if (feed.kind == SocialKind.FEATURED_TAGS) {
@@ -259,6 +272,11 @@ private class Management(
                                 navigate(HashtagKey(info.name))
                             }
                         }) { Text("#${info.name}") }
+                        if (feed.kind == SocialKind.FEATURED_TAGS) {
+                            TextButton(onClick = { navigate(HashtagKey(info.name)) }) {
+                                Text(stringResource(R.string.profile_tag_all, info.name))
+                            }
+                        }
                         if (feed.kind ==
                             SocialKind.FOLLOWED_TAGS
                         ) {
@@ -275,10 +293,18 @@ private class Management(
                     Text(info.title, style = MaterialTheme.typography.titleMedium)
                     Text(date(info.published))
                     Text(info.body.joinToString("\n") { it.runs.plain() })
-                    if (info.read) {
-                        Text(stringResource(R.string.community_seen))
+                    if (feed.value.isEmpty() || feed.value == "history") {
+                        Option(R.string.community_announcement_detail) { navigate(ProfileFeedKey(feed.kind, id)) }
                     } else {
-                        Option(R.string.community_read) { submit(CommunityAction.Read(id)) }
+                        info.revisedAt?.takeIf { it > info.published }?.let {
+                            Text(stringResource(R.string.community_revised, date(it)))
+                        }
+                        info.endsAt?.let { Text(stringResource(R.string.community_end, date(it))) }
+                    }
+                    when {
+                        info.ended -> Text(stringResource(R.string.community_ended))
+                        info.read -> Text(stringResource(R.string.community_seen))
+                        else -> Option(R.string.community_read) { submit(CommunityAction.Read(id)) }
                     }
                 }
 
@@ -432,11 +458,13 @@ private class Management(
     }
 }
 
-private fun date(timestamp: Long): String = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+@Composable
+private fun date(timestamp: Long): String = Instant.ofEpochMilli(timestamp)
+    .atZone(dev.mycroblog.core.designsystem.LocalTimeZone.current.toZoneId())
     .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 
 @Composable
-private fun NameDialog(initial: String, close: (String?) -> Unit) {
+internal fun NameDialog(initial: String, close: (String?) -> Unit) {
     var value by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = { close(null) },

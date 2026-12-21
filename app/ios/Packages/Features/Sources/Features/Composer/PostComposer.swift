@@ -13,6 +13,11 @@ final class PostComposer: Identifiable {
     var draft: PostDraft {
         didSet { save() }
     }
+    private(set) var isAutosaving = false
+    private(set) var serverConflict = false
+    private(set) var lastSaved: PostDraft?
+    private(set) var autosaveFailed = false
+    @ObservationIgnored private var attempt: (draft: PostDraft, key: String)?
     private(set) var hasUnsavedChanges = false
     private(set) var isAddingMedia = false
     private(set) var isFinished = false
@@ -22,8 +27,48 @@ final class PostComposer: Identifiable {
         id = draft.id
         self.account = account
         self.outbox = outbox
-        self.draft = draft
+        var restored = draft
+        if restored.editingArticleID == nil, restored.eventID == nil, let allowed = account.permittedVisibilities,
+            !allowed.contains(restored.visibility)
+        {
+            restored.visibility =
+                allowed.first {
+                    restored.allowedVisibilities(singleUser: account.postingDefaults?.singleUser == true).contains($0)
+                } ?? .direct
+        }
+        self.draft = restored
+        if draft.serverID != nil { lastSaved = draft }
         self.finish = finish
+    }
+
+    static func redraft(_ post: Post, source: PostSource) -> PostDraft {
+        var copy = PostDraft(replyTo: post.inReplyToID)
+        copy.separateDraft = true
+        copy.text = source.text
+        copy.spoilerText = source.warning
+        copy.language = source.language
+        copy.sensitive = post.isSensitive
+        copy.visibility = post.visibility
+        if post.inReplyToID != nil || post.visibility == .direct { copy.replyVisibility = post.visibility }
+        copy.quoteID = post.actions?.quotedPostID
+        copy.rules = post.actions?.rules ?? [:]
+        copy.eventID = post.eventID
+        copy.savedMedia = post.media.map {
+            var attachment = SavedMedia(id: $0.id, description: $0.description ?? "")
+            attachment.fromPost = true
+            return attachment
+        }
+        if let poll = post.poll {
+            var settings = DraftPollSettings()
+            settings.options = poll.options.map(\.title)
+            settings.multiple = poll.multiple
+            settings.hideTotals = poll.options.allSatisfy { $0.votes == nil }
+            if let end = poll.expiresAt {
+                settings.expiresIn = min(2_592_000, max(300, Int(end.timeIntervalSince(post.createdAt))))
+            }
+            copy.poll = settings
+        }
+        return copy
     }
 
     static func newMessage() -> PostDraft {
@@ -40,6 +85,7 @@ final class PostComposer: Identifiable {
             return draft
         }
         if let item {
+            draft.needsApproval = item.post.actions?.requiresReplyApproval
             draft.replyVisibility = item.post.visibility
             draft.visibility = item.post.visibility
             if draft.visibility == .direct {
@@ -49,29 +95,46 @@ final class PostComposer: Identifiable {
                 draft.text = Set(recipients.values).sorted().map { $0 + " " }.joined()
             }
         }
+        if let defaults = account.postingDefaults {
+            draft.apply(defaults)
+        } else if item == nil {
+            draft.visibility = .private
+        }
         return draft
     }
 
     /// A reply cannot make the conversation more public.
     var visibilities: [PostVisibility] {
         if draft.editingArticleID != nil { return [draft.visibility] }
-        if draft.article != nil { return PostVisibility.allCases.filter { $0 != .direct } }
-        return switch draft.replyVisibility {
-        case .direct: [.direct]
-        case .private: [.private, .direct]
-        case .local: [.local, .private, .direct]
-        case .unlisted: [.unlisted, .private, .direct]
-        case .public, nil: PostVisibility.allCases
-        }
+        if draft.eventID != nil { return [draft.visibility] }
+        return draft.allowedVisibilities(singleUser: account.postingDefaults?.singleUser == true)
+            .filter { account.permittedVisibilities?.contains($0) != false }
+    }
+
+    var needsDescriptions: Bool { account.postingDefaults?.requireDescription == true && draft.needsDescriptions }
+    var remaining: Int? {
+        guard draft.article == nil, let limit = account.postingDefaults?.limit else { return nil }
+        return limit - draft.text.count
+    }
+
+    func addRecipient(_ recipient: Account) {
+        guard draft.visibility == .direct, let handle = recipient.handle, recipient.id != account.accountID,
+            !draft.text.split(whereSeparator: \.isWhitespace).contains(where: { $0.lowercased() == handle.lowercased() }
+            )
+        else { return }
+        draft.text = handle + " " + draft.text
     }
 
     var canSaveOnServer: Bool {
-        !isFinished && !isAddingMedia && !hasUnsavedChanges && draft.eventID == nil && draft.editingArticleID == nil
+        !isFinished && !isAddingMedia && !isAutosaving && !serverConflict && !hasUnsavedChanges && draft.eventID == nil
+            && draft.editingArticleID == nil
             && (draft.article == nil || draft.canBeArticle) && visibilities.contains(draft.visibility)
     }
 
     var canSend: Bool {
-        !isFinished && !isAddingMedia && !hasUnsavedChanges && visibilities.contains(draft.visibility)
+        !isFinished && !isAddingMedia && !isAutosaving && !serverConflict && !hasUnsavedChanges
+            && visibilities.contains(draft.visibility)
+            && !needsDescriptions && (remaining ?? 0) >= 0
             && (!draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || (draft.article == nil && draft.attachmentCount > 0))
             && (draft.visibility != .direct
@@ -81,6 +144,65 @@ final class PostComposer: Identifiable {
             && (draft.poll == nil || (draft.attachmentCount == 0 && draft.poll?.isValid == true))
             && (draft.article == nil || (draft.canBeArticle && draft.article?.isValid == true))
             && draft.language.count <= 35
+    }
+
+    var mayWriteArticle: Bool {
+        account.postingDefaults?.restrictedArticles != true || account.articlePermission == true
+    }
+
+    func autosave(using client: any ArticleSaving) async {
+        guard draft.article != nil, draft.scheduledAt == nil, canSaveOnServer, draft != lastSaved,
+            !draft.text.isEmpty || draft.article?.title.isEmpty == false
+        else { return }
+        isAutosaving = true
+        autosaveFailed = false
+        defer { isAutosaving = false }
+        do {
+            if let cover = draft.media.first {
+                let uploaded = try await outbox.uploadCover(cover, draftID: id, in: account.context)
+                guard let current = draft.media.first, cover.id == current.id, draft.article != nil else { return }
+                var updated = draft
+                updated.media.removeAll()
+                var saved = SavedMedia(id: uploaded, description: current.description)
+                saved.focus = current.focus
+                updated.savedMedia = [saved]
+                draft = updated
+                guard !hasUnsavedChanges else { return }
+            }
+            let snapshot = draft
+            let key = attempt?.draft == snapshot ? attempt?.key ?? UUID().uuidString : UUID().uuidString
+            attempt = (snapshot, key)
+            let version = try await client.saveDraftVersion(snapshot, mediaIDs: [], key: key)
+            guard let tag = version.tag, !tag.isEmpty else { throw TimelineLoadError.invalidAnswer }
+            var saved = snapshot
+            saved.originalTarget = snapshot.storageTarget
+            saved.serverID = version.id
+            saved.serverETag = tag
+            var edited = draft
+            edited.originalTarget = snapshot.storageTarget
+            edited.serverID = version.id
+            edited.serverETag = tag
+            lastSaved = saved
+            attempt = nil
+            draft = edited
+        } catch TimelineLoadError.problem(_, 412) {
+            serverConflict = true
+        } catch {
+            autosaveFailed = true
+        }
+    }
+
+    func saveAsCopy() {
+        guard serverConflict else { return }
+        var copy = draft
+        copy.originalTarget = draft.storageTarget
+        copy.serverID = nil
+        copy.serverETag = nil
+        copy.scheduledAt = nil
+        attempt = nil
+        lastSaved = nil
+        serverConflict = false
+        draft = copy
     }
 
     func save() {

@@ -22,7 +22,7 @@ struct ShareScreen: View {
                         if case .editing = model.phase {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Post") { Task { await model.post() } }
-                                    .disabled(!model.input.canPost)
+                                    .disabled(!model.input.canPost || model.preparingLink)
                             }
                         }
                     }
@@ -33,6 +33,14 @@ struct ShareScreen: View {
                     Text("Check that you are signed in and have space on this device, then try again.")
                 }
         }
+        .environment(
+            \.locale,
+            model.input.account?.postingDefaults?.locale.map { Locale(identifier: $0) } ?? .autoupdatingCurrent
+        )
+        .environment(
+            \.timeZone,
+            model.input.account?.postingDefaults?.timeZone.flatMap { TimeZone(identifier: $0) } ?? .autoupdatingCurrent
+        )
         .task { await model.prepare() }
     }
 
@@ -81,11 +89,19 @@ struct ShareScreen: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .disabled(model.input.draft.separateDraft == true)
                 } else if let account = model.input.account {
                     address(of: account)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                if model.input.sharedLink != nil {
+                    Button("Use Share Link Details") { Task { await model.useLink() } }
+                }
+                if let id = model.input.draft.replyTo { Text("Replying to post \(id)") }
+                if let id = model.input.draft.quoteID { Text("Quoting post \(id)") }
+                if model.input.draft.missingTarget == true { Text("Original post unavailable. This is a new post.") }
+                if model.input.draft.needsApproval == true { Text("The author must approve this interaction.") }
                 TextEditor(text: $model.input.draft.text)
                     .frame(minHeight: textHeight)
                     .accessibilityLabel("Post text")
@@ -109,16 +125,16 @@ struct ShareScreen: View {
                             TextField("Media description", text: $media.description, axis: .vertical)
                         }
                     }
+                    if model.input.requiresDescriptions { Text("Describe each attachment before posting.") }
                     Toggle("Sensitive media", isOn: $model.input.draft.sensitive)
                 }
             }
             Section {
                 Picker("Visibility", selection: $model.input.draft.visibility) {
-                    Text("Public").tag(PostVisibility.public)
-                    Text("Local").tag(PostVisibility.local)
-                    Text("Unlisted").tag(PostVisibility.unlisted)
-                    Text("Followers").tag(PostVisibility.private)
-                    Text("Direct").tag(PostVisibility.direct)
+                    ForEach(model.input.visibilities, id: \.self) { value in
+                        Text(verbatim: value == .private ? String(localized: "Followers") : value.rawValue.capitalized)
+                            .tag(value)
+                    }
                 }
                 .pickerStyle(.menu)
                 TextField("Language", text: $model.input.draft.language)
@@ -130,6 +146,7 @@ struct ShareScreen: View {
                 }
             }
         }
+        .disabled(model.preparingLink)
         .scrollDismissesKeyboard(.interactively)
     }
 

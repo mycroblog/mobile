@@ -61,7 +61,7 @@ class ShareRepository @Inject constructor(private val storage: OutboxStorage, pr
                     item
                 }
             }
-            val draft = PostDraft(text = input.text, media = media)
+            val draft = PostDraft(text = input.text, media = media, incoming = true)
             dao.save(DraftEntity(key, "", json.encodeToString(draft)))
             key
         } catch (e: Exception) {

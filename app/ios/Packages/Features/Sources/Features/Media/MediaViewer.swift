@@ -330,7 +330,7 @@ private struct LoopPage: View {
     let url: URL
     let isCurrent: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceAppMotion) private var reduceMotion
     @State private var loop: Loop?
     /// What the reader chose with the button, or nil until they used it.
     @State private var isPlayingByChoice: Bool?

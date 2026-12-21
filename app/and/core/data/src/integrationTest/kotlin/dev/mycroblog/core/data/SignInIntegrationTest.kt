@@ -401,6 +401,7 @@ class SignInIntegrationTest {
         val context = add(HeadlessMy.layla).first.context
         val tools = AccountToolRepository(engine, accounts)
         val sections = listOf(
+            AccountSection.ABOUT, AccountSection.RETENTION,
             AccountSection.PUBLISHING, AccountSection.DELIVERY, AccountSection.SESSIONS,
             AccountSection.APPS, AccountSection.SUBSCRIPTIONS, AccountSection.DOMAINS, AccountSection.TAGS,
             AccountSection.INVITES, AccountSection.BADGES, AccountSection.ALIASES, AccountSection.DIRECTORY,
@@ -423,6 +424,20 @@ class SignInIntegrationTest {
             } catch (error: Exception) {
                 throw AssertionError("Could not load $section", error)
             }
+        }
+        suspend fun preferences() = tools.page(context, AccountSection.PUBLISHING)
+        val preferences = preferences()
+        val replies = preferences.items.single { it.target == "reply" }
+        assertTrue(replies.detail in replies.choices)
+        assertFalse("everyone · approve followers" in replies.choices)
+        val change = replies.choices.first { it != replies.detail && "approve" in it }
+        try {
+            tools.apply(context, AccountSection.PUBLISHING, "reply", AccountButton.CHOOSE, change)
+            val changed = preferences()
+            assertEquals(change, changed.items.single { it.target == "reply" }.detail)
+            assertEquals(preferences.options, changed.options)
+        } finally {
+            tools.apply(context, AccountSection.PUBLISHING, "reply", AccountButton.CHOOSE, replies.detail)
         }
         suspend fun rules() = tools.page(context, AccountSection.REQUESTS).items.associate { it.target to it.detail }
         val original = rules()

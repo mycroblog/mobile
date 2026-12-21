@@ -11,12 +11,37 @@ nonisolated struct ShareInput: Sendable {
     }
 
     let accounts: [SignedInAccount]
-    var accountID: String?
+    var accountID: String? {
+        didSet { if oldValue != accountID { applyDefaults() } }
+    }
     var draft = PostDraft()
 
     init(accounts: [SignedInAccount]) {
         self.accounts = accounts.filter { !$0.needsSignIn }
         accountID = self.accounts.count == 1 ? self.accounts[0].id : nil
+        applyDefaults()
+    }
+
+    private mutating func applyDefaults() {
+        let settings = account?.postingDefaults ?? PostingDefaults(visibility: .private)
+        draft.apply(settings)
+        if !visibilities.contains(draft.visibility) { draft.visibility = visibilities.first ?? .direct }
+    }
+
+    var visibilities: [PostVisibility] {
+        draft.allowedVisibilities(singleUser: account?.postingDefaults?.singleUser == true)
+            .filter { account?.permittedVisibilities?.contains($0) != false }
+    }
+
+    var requiresDescriptions: Bool {
+        account?.postingDefaults?.requireDescription == true && draft.needsDescriptions
+    }
+
+    var sharedLink: SharedLink? {
+        guard draft.separateDraft != true, let account,
+            let url = URL(string: draft.text, encodingInvalidCharacters: false)
+        else { return nil }
+        return SharedLink(url, for: account.origin)
     }
 
     var account: SignedInAccount? {
@@ -29,7 +54,10 @@ nonisolated struct ShareInput: Sendable {
 
     var canPost: Bool {
         account != nil && hasText && !draft.text.utf8.contains(0) && draft.language.count <= 35
-            && draft.media.count <= 4
+            && draft.media.count <= 4 && !requiresDescriptions && visibilities.contains(draft.visibility)
+            && draft.text.count <= (account?.postingDefaults?.limit ?? Int.max)
+            && (draft.visibility != .direct
+                || draft.text.split(whereSeparator: \.isWhitespace).contains { $0.hasPrefix("@") && $0.count > 1 })
     }
 
     mutating func add(text: String) throws {

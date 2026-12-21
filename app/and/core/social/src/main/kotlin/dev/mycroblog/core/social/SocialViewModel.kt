@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.PostDetailRequest
+import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialActions
@@ -34,7 +35,7 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
         private set
     var writeFailure by mutableStateOf<TimelineFailure?>(null)
         private set
-    var searchable by mutableStateOf(false)
+    var options by mutableStateOf(dev.mycroblog.core.model.SearchOptions())
         private set
 
     private var retry: Pair<CommunityAction, String>? = null
@@ -49,14 +50,8 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
     fun pending(context: ReaderContext) = actions.pending(context)
     suspend fun search(context: ReaderContext, feed: SocialFeed) = repository.load(context, feed)
 
-    fun refreshTags(context: ReaderContext) {
-        viewModelScope.launch {
-            repository.load(context, SocialFeed(dev.mycroblog.core.model.SocialKind.FOLLOWED_TAGS))
-        }
-    }
-
     fun checkSearch(context: ReaderContext) {
-        viewModelScope.launch { searchable = repository.searchable(context) }
+        viewModelScope.launch { options = repository.searchOptions(context) }
     }
 
     fun load(context: ReaderContext, feed: SocialFeed?, older: Boolean = false) {
@@ -73,8 +68,14 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
     fun conversation(context: ReaderContext, id: String, hide: Boolean) =
         change { repository.conversation(context, id, hide) }
 
-    fun update(context: ReaderContext, name: String, bio: String) =
-        change { repository.updateProfile(context, name, bio) }
+    fun update(
+        context: ReaderContext,
+        feed: SocialFeed,
+        original: ProfileDraft,
+        changes: ProfileDraft,
+        avatar: ByteArray?,
+        header: ByteArray?,
+    ) = change { repository.updateProfile(context, feed, original, changes, avatar, header) }
 
     fun act(context: ReaderContext, action: SocialAction) = change { actions.act(context, action) }
 

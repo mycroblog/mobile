@@ -1,6 +1,5 @@
 package dev.mycroblog.core.designsystem.post
 
-import android.animation.ValueAnimator
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.LocalTextStyle
@@ -35,6 +34,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import dev.mycroblog.core.designsystem.LocalReduceMotion
 import dev.mycroblog.core.model.BlockType
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.ContentRun
@@ -134,7 +134,7 @@ private fun emojiId(shortcode: String) = "emoji:$shortcode"
  */
 @Composable
 internal fun rememberEmojiContent(emojis: List<CustomEmoji>): Map<String, InlineTextContent> {
-    val animate = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animate = !LocalReduceMotion.current
     val context = LocalPlatformContext.current
     val loaded = remember(emojis, animate) { mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(emojis, animate) {

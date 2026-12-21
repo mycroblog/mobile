@@ -98,7 +98,7 @@ private struct EventContents: View {
                 Text(verbatim: reason.replacingOccurrences(of: "_", with: " ").capitalized)
             }
             if let note = event.cancellation { Text(verbatim: note) }
-            if !event.settings.details.isEmpty { Text(verbatim: event.settings.details).textSelection(.enabled) }
+            if !event.settings.details.isEmpty { Text(event.settings.linkedDescription).textSelection(.enabled) }
             LabeledContent("Audience") { Text(event.settings.audience.label) }
             if event.invited { Label("Invited", systemImage: "envelope") }
             ShareLink(item: account.origin.appending(path: "events").appending(component: event.id))

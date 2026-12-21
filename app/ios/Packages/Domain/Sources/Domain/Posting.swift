@@ -10,6 +10,7 @@ public struct DraftMedia: Sendable, Hashable, Codable, Identifiable {
     public let name: String
     public let mimeType: String
     public var description: String
+    public var focus: AttachmentFocus?
 
     public init(id: String, name: String, mimeType: String, description: String = "") {
         self.id = id
@@ -23,6 +24,10 @@ public struct DraftMedia: Sendable, Hashable, Codable, Identifiable {
 public struct PostDraft: Sendable, Hashable, Codable, Identifiable {
     public let id: String
     public let replyTo: String?
+    public var originalTarget: String?
+    public var separateDraft: Bool?
+    public var needsApproval: Bool?
+    public var missingTarget: Bool?
     public var eventID: String?
     public var poll: DraftPollSettings?
     public var quoteID: String?
@@ -54,6 +59,7 @@ public struct QueuedPost: Sendable, Hashable, Identifiable {
     public let draft: PostDraft
     public let isUnsent: Bool
     public let reason: String?
+    public var editable = false
 
     public init(draft: PostDraft, isUnsent: Bool, reason: String? = nil) {
         self.draft = draft
@@ -67,6 +73,8 @@ public protocol PostOutbox: Sendable {
     func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft?
     func save(_ draft: PostDraft, in context: ReaderContext) throws
     func send(_ draft: PostDraft, in context: ReaderContext) throws
+    func uploadCover(_ media: DraftMedia, draftID: String, in context: ReaderContext) async throws -> String
+    func recover(_ id: String, in context: ReaderContext) throws -> PostDraft
     func retry(_ id: String, in context: ReaderContext) throws
     func discard(_ id: String, in context: ReaderContext) throws
     func hasWork(in context: ReaderContext) throws -> Bool

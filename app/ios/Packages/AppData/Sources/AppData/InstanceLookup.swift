@@ -29,7 +29,9 @@ extension RemoteInstanceLookup: PublicSupporterAccess {
     public func supporters(_ section: AccountSection, in context: ReaderContext, cursor: String?) async throws
         -> AccountToolPage
     {
-        guard !context.isSignedIn, [.plans, .tips, .supporters].contains(section) else {
+        guard !context.isSignedIn,
+            [.plans, .tips, .supporters, .about, .costs, .income, .rates, .restrictions].contains(section)
+        else {
             throw TimelineLoadError.invalidAnswer
         }
         return try await APIClient(origin: context.origin, session: session).page(section, cursor: cursor)

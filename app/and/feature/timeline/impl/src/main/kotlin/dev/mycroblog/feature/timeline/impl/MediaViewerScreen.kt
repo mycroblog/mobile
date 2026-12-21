@@ -1,6 +1,5 @@
 package dev.mycroblog.feature.timeline.impl
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -89,6 +88,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.material3.Player
 import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.LocalReduceMotion
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
 import kotlin.math.abs
@@ -290,7 +290,8 @@ private fun NotShown() {
  */
 @Composable
 private fun Animation(medium: Media, active: Boolean) {
-    var playing by rememberSaveable { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+    val reduce = LocalReduceMotion.current
+    var playing by rememberSaveable(reduce) { mutableStateOf(!reduce) }
     val url = medium.url
     if (active && playing && url != null) {
         PlayerPage(url, loop = true)

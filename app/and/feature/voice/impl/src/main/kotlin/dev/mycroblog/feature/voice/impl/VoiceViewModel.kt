@@ -49,6 +49,8 @@ class VoiceViewModel @Inject constructor(private val api: VoiceRooms, val active
         if (session.context == context && (id == null || id == session.room?.id || id == session.target)) {
             attached = session
             error = null
+        } else if (attached === session) {
+            attached = null
         }
     }
     fun microphone(enabled: Boolean) {
@@ -105,8 +107,17 @@ class VoiceViewModel @Inject constructor(private val api: VoiceRooms, val active
     }
 
     fun edit(context: ReaderContext, settings: VoiceSettings, done: () -> Unit) = request {
-        room = api.edit(context, checkNotNull(room).id, settings)
+        val id = checkNotNull(room).id
+        val updated = api.edit(context, id, settings)
+        if (room?.id != id) return@request
+        room = updated
         done()
+    }
+
+    fun move(context: ReaderContext, previous: String) {
+        val destination = room?.id ?: return
+        val call = active.current ?: return
+        if (call.context == context && call.move(previous, destination)) attached = call
     }
 
     fun join(context: ReaderContext) = request {
@@ -117,6 +128,7 @@ class VoiceViewModel @Inject constructor(private val api: VoiceRooms, val active
         val id = room?.id ?: return@request
         if (action == RoomAction.LISTEN) attached?.silence()
         val updated = api.act(context, id, action, value)
+        if (room?.id != id) return@request
         when (action) {
             RoomAction.END -> attached?.finish(false)
 

@@ -170,6 +170,7 @@ class AccountRepository @Inject constructor(
         }
         preferences.edit { prefs ->
             prefs.setAccounts(prefs.accounts().filterNot { it.context.key == key })
+            prefs.remove(stringPreferencesKey("posting:$key"))
             if (prefs[SHOWN] == key) prefs.remove(SHOWN)
         }
         vault.delete(key)
@@ -225,6 +226,19 @@ class AccountRepository @Inject constructor(
     private suspend fun verify(origin: String, accessToken: String): NetworkResult<CredentialAccount> {
         val bearer = ApiConfiguration(customHeaders = mapOf(HttpHeaders.Authorization to "Bearer $accessToken"))
         return apiClient(engine, origin).use { AccountsClient(it).verifyAccountCredentials(bearer) }
+    }
+
+    internal suspend fun posting(context: ReaderContext): dev.mycroblog.core.model.PostingDefaults? {
+        val data = preferences.data.first()[stringPreferencesKey("posting:${context.key}")] ?: return null
+        return StoreJson.decodeFromString(data)
+    }
+
+    internal suspend fun cachePosting(context: ReaderContext, defaults: dev.mycroblog.core.model.PostingDefaults) {
+        preferences.edit { prefs ->
+            if (prefs.accounts().any { it.context == context }) {
+                prefs[stringPreferencesKey("posting:${context.key}")] = StoreJson.encodeToString(defaults)
+            }
+        }
     }
 
     suspend fun saveNavigation(context: ReaderContext, order: NavigationOrder?) {

@@ -1,4 +1,7 @@
+import Foundation
+
 public enum AccountSection: String, Hashable, CaseIterable, Sendable {
+    case retention = "Automatic deletion"
     case publishing = "Publishing and timelines"
     case delivery = "Notification delivery"
     case requests = "Notification rules"
@@ -18,6 +21,8 @@ public enum AccountSection: String, Hashable, CaseIterable, Sendable {
     case supporters = "Supporters"
     case membership = "My subscription"
     case listing = "Supporter visibility"
+    case about = "About This Server"
+    case finance = "Detailed server finances"
     case costs = "Server expenses"
     case income = "Server income"
     case rates = "Exchange rates"
@@ -36,6 +41,8 @@ public enum AccountButton: String, Hashable, CaseIterable, Sendable {
     case mute = "Mute domain"
     case alias = "Add alias"
     case create = "Create invitation"
+    case requestEmoji = "Request Emoji"
+    case replaceImage = "Request Image Change"
     case edit = "Edit"
     case enable = "Enable"
     case disable = "Disable"
@@ -61,17 +68,59 @@ public struct AccountItem: Hashable, Sendable {
     }
 }
 
+public struct DisplayOptions: Equatable, Sendable, Codable {
+    public var language: String?
+    public var zone: String?
+    public var autoInsert: Bool
+    public var smallCards: Bool
+    public var languages: [String]
+
+    public init(
+        language: String? = nil, zone: String? = nil, autoInsert: Bool = true,
+        smallCards: Bool = false, languages: [String] = []
+    ) {
+        self.language = language
+        self.zone = zone
+        self.autoInsert = autoInsert
+        self.smallCards = smallCards
+        self.languages = languages
+    }
+
+    public func accepts(_ language: String?) -> Bool {
+        guard let language, !language.isEmpty, language != "und", !languages.isEmpty else { return true }
+        return languages.contains { $0.lowercased() == language.lowercased() }
+    }
+}
+
 public struct AccountToolPage: Sendable {
+    public let options: DisplayOptions?
     public let items: [AccountItem]
     public let cursor: String?
 
-    public init(_ items: [AccountItem], cursor: String? = nil) {
+    public init(_ items: [AccountItem], cursor: String? = nil, options: DisplayOptions? = nil) {
+        self.options = options
         self.items = items
         self.cursor = cursor
     }
 }
 
+public struct EmojiSubmission: Sendable {
+    public let shortcode: String
+    public let replacing: String?
+
+    public init?(shortcode: String, replacing: String? = nil) {
+        if replacing == nil {
+            guard (2...30).contains(shortcode.count),
+                shortcode.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") })
+            else { return nil }
+        }
+        self.shortcode = shortcode
+        self.replacing = replacing
+    }
+}
+
 public protocol AccountTools: Sendable {
+    func submitEmoji(_ request: EmojiSubmission, data: Data, mime: String) async throws
     func page(_ section: AccountSection, cursor: String?) async throws -> AccountToolPage
     func apply(_ section: AccountSection, target: String, action: AccountButton, input: String) async throws
 }

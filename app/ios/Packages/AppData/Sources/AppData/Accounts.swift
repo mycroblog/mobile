@@ -218,7 +218,9 @@ public final class AccountManager: ReaderAccounts {
         }
         if let instance = try? await client.instance() {
             account.publicTimelines = instance.publicTimelinesForAccounts
+            account.remoteFollowing = instance.remoteFollowing
             account.navigation = instance.navigation
+            account.postingDefaults = try? await client.postingDefaults(using: instance)
         }
         do {
             try credentials.save(credential, as: account.id)
@@ -245,7 +247,12 @@ public final class AccountManager: ReaderAccounts {
                 var updated = try await client.signedInAccount()
                 let instance = try? await client.instance()
                 updated.publicTimelines = instance?.publicTimelinesForAccounts ?? account.publicTimelines
+                updated.remoteFollowing = instance?.remoteFollowing ?? account.remoteFollowing
                 updated.navigation = instance?.navigation ?? account.navigation
+                updated.postingDefaults = account.postingDefaults
+                if let instance, let defaults = try? await client.postingDefaults(using: instance) {
+                    updated.postingDefaults = defaults
+                }
                 guard updated.accountID == account.accountID, updated != account else { continue }
                 change { accounts in
                     for index in accounts.indices where accounts[index].id == account.id { accounts[index] = updated }

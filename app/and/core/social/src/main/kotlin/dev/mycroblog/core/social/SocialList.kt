@@ -77,11 +77,12 @@ fun List<ContentRun>.plain(): String = joinToString("") {
 }
 
 @Composable
-fun AccountRow(account: Account, select: (() -> Unit)? = null) {
+fun AccountRow(account: Account, trailing: (@Composable () -> Unit)? = null, select: (() -> Unit)? = null) {
     ListItem(
         modifier = if (select == null) Modifier else Modifier.clickable(onClick = select),
         content = { Text(account.displayName.plain()) },
         supportingContent = { account.handle?.let { Text(it) } },
+        trailingContent = trailing,
         leadingContent = {
             account.avatar?.let { AsyncImage(it, null, Modifier.size(48.dp).clip(CircleShape)) }
         },
@@ -131,6 +132,7 @@ fun SocialList(
     open: (String) -> Unit = {},
     media: (String, Int) -> Unit = { _, _ -> },
     person: (String) -> Unit = {},
+    personAction: (@Composable (Account, dev.mycroblog.core.model.SocialRelation?) -> Unit)? = null,
     hashtag: (String) -> Unit = {},
     tool: @Composable (CommunityItem) -> Unit = {},
 ) {
@@ -170,7 +172,9 @@ fun SocialList(
                             item { Text(stringResource(R.string.social_empty), Modifier.padding(24.dp)) }
                         }
                         items(page.accounts, key = { it.id }) { item ->
-                            AccountRow(item) { person(item.id) }
+                            AccountRow(item, trailing = {
+                                personAction?.invoke(item, page.relationships[item.id])
+                            }) { person(item.id) }
                         }
                         items(page.tags, key = { it.name }) { tag ->
                             ListItem(

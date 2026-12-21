@@ -1,0 +1,5 @@
+<resources>
+    <string name="social_copy_link">Copy link</string>
+    <string name="social_open_link">Open original</string>
+    <string name="social_browser_missing">No browser is available to open the link.</string>
+</resources>

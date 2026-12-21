@@ -65,4 +65,16 @@
     <string name="voice_end_disabled">Voice chat disabled</string>
     <string name="voice_end_host_absent">Host did not arrive</string>
     <string name="voice_end_unattended">No participants joined</string>
+    <string name="voice_browse">Browse rooms</string>
+    <string name="voice_move">Move here</string>
+    <string name="voice_confirm_move">Leave the current room and join this one muted?</string>
+    <string name="voice_leave_first">Leave your current room before joining another.</string>
+    <string name="voice_remove_warning">%1$s will no longer be able to see or join this room.</string>
+    <string name="voice_transfer_warning">%1$s will control the room settings and can end the call.</string>
+    <string name="voice_publish">Publish a post with the room link</string>
+    <string name="voice_language">Language (optional)</string>
+    <string name="voice_open_time">Opened %1$s</string>
+    <string name="voice_local_post">The post stays on this server.</string>
+    <string name="voice_followers_post">Only followers will see this post.</string>
+    <string name="voice_limits">Use up to 100 characters for the name, 500 for the description and five hashtags.</string>
 </resources>

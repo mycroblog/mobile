@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
@@ -45,7 +46,29 @@ class SocialRepositoryTest {
         assertEquals("Bearer access", request.headers[HttpHeaders.Authorization])
         if (serverFailed) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
         val path = request.url.encodedPath.removePrefix("/api/v1/")
+        val historical = """{"id":"$conversation","title":"Past","content":"<p>Test</p>",
+            "published_at":"2025-01-01T00:00:00Z","revised_at":"2025-01-02T00:00:00Z",
+            "read":false,"ended":true,"ends_at":"2025-01-03T00:00:00Z"}"""
         val body = when (path) {
+            "announcements/history" -> """{"items":[$historical]}"""
+
+            "announcements/$conversation" -> historical
+
+            "tags/local" -> """{"name":"Local","following":true,"url":"https://example.social/tags/Local"}"""
+
+            "lists", "accounts/$conversation/lists" -> {
+                val first = """{"id":"${FakeMy.id(
+                    12,
+                )}","name":"A","members_count":1,"created_at":"2025-01-03T00:00:00Z"}"""
+                val second = first.replace(FakeMy.id(12), FakeMy.id(13))
+                if (path == "lists") """{"items":[$first,$second]}""" else """{"items":[$first]}"""
+            }
+
+            "accounts/relationships" -> {
+                val id = checkNotNull(FakeMy.queryValue(request, "id"))
+                """{"items":[{"id":"$id","following":true,"show_boosts":false}]}"""
+            }
+
             "statuses/search" -> {
                 assertEquals(query, FakeMy.queryValue(request, "q"))
                 val older = FakeMy.queryValue(request, "cursor")
@@ -127,6 +150,45 @@ class SocialRepositoryTest {
         assertFalse(repository.observe(context.copy(accountId = "other"), people).first().loaded)
         database.timelines().deleteContext(context.key)
         assertFalse(repository.observe(context, tags).first().loaded)
+    }
+
+    @Test
+    fun listMembershipAndTagInformationAreScopedToTheTarget() = runBlocking {
+        val memberships = SocialFeed(SocialKind.LISTS, conversation)
+        assertEquals(TimelineLoad.Loaded, repository.load(context, memberships))
+        val tools = repository.observe(context, memberships).first().tools
+        assertEquals(listOf(true, false), tools.map { (it.details as CommunityDetails.NamedList).member })
+        assertFalse(repository.observe(context, SocialFeed(SocialKind.LISTS)).first().loaded)
+        val tag = SocialFeed(SocialKind.FOLLOWED_TAGS, "local")
+        assertEquals(TimelineLoad.Loaded, repository.load(context, tag))
+        val info = repository.observe(context, tag).first().tools.single().details as CommunityDetails.Hashtag
+        assertTrue(info.following)
+        assertEquals("https://example.social/tags/Local", info.url)
+    }
+
+    @Test
+    fun historyAndDetailPreserveTheEndedAnnouncement() = runBlocking {
+        val history = SocialFeed(SocialKind.ANNOUNCEMENTS, "history")
+        val detail = SocialFeed(SocialKind.ANNOUNCEMENTS, conversation)
+        for (feed in listOf(history, detail)) {
+            assertEquals(TimelineLoad.Loaded, repository.load(context, feed))
+            val item = repository.observe(context, feed).first().tools.single()
+            val announcement = item.details as CommunityDetails.Announcement
+            assertEquals(conversation, item.id)
+            assertTrue(announcement.ended)
+            assertFalse(announcement.read)
+            assertTrue(checkNotNull(announcement.endsAt) > announcement.published)
+        }
+    }
+
+    @Test
+    fun accountSearchLoadsFollowPreferences() = runBlocking {
+        val people = SocialFeed(SocialKind.SEARCH_ACCOUNTS, query)
+        assertEquals(TimelineLoad.Loaded, repository.load(context, people))
+        val page = repository.observe(context, people).first()
+        val relation = page.relationships.getValue(page.accounts.single().id)
+        assertTrue(relation.following)
+        assertFalse(relation.showBoosts)
     }
 
     @Test

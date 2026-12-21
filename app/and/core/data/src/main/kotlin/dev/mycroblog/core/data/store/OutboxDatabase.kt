@@ -111,6 +111,14 @@ abstract class OutboxDao {
         discardDraft(shareId, "")
     }
 
+    @Query(
+        "UPDATE outbox SET draft = :value, failure = 'DRAFT', reason = NULL, uploads = '{}' WHERE context = :context AND id = :id AND failure IS NOT NULL",
+    )
+    abstract suspend fun editFailed(context: String, id: String, value: String): Int
+
+    @Query("UPDATE outbox SET failure = :failure, reason = :reason, draft = :value WHERE id = :id AND failure IS NULL")
+    abstract suspend fun refuse(id: String, failure: String, reason: String?, value: String)
+
     @Query("UPDATE outbox SET uploads = :uploads WHERE id = :id")
     abstract suspend fun uploaded(id: String, uploads: String)
 

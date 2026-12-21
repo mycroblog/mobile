@@ -3,6 +3,8 @@ import SwiftUI
 
 struct FundingScreen: View {
     let meter: FundingProgress
+    let session: ReaderSession
+    let context: ReaderContext
 
     var body: some View {
         List {
@@ -19,6 +21,7 @@ struct FundingScreen: View {
             } footer: {
                 if meter.estimated { Text("The estimate may change before the billing period closes.") }
             }
+            ServerInformation(session: session, context: context)
         }
         .navigationTitle("Funding")
     }
@@ -32,6 +35,12 @@ struct SupportersScreen: View {
     var body: some View {
         let account = session.account(of: context)
         List {
+            if server.plansEnabled {
+                Link("Manage Supporter Plan", destination: context.origin.appending(path: "settings/supporter"))
+            }
+            if server.tipsEnabled {
+                Link("Send a Tip", destination: context.origin.appending(path: "settings/supporter/tip"))
+            }
             ForEach(server.supporterSections(signedIn: account?.needsSignIn == false), id: \.self) { section in
                 SupportSection(section: section) { cursor in
                     if let account, !account.needsSignIn,
@@ -66,6 +75,11 @@ private struct SupportSection: View {
                 VStack(alignment: .leading) {
                     Text(verbatim: item.title)
                     if !item.detail.isEmpty { Text(verbatim: item.detail).foregroundStyle(.secondary) }
+                    if section == .about, let url = URL(string: item.target),
+                        ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+                    {
+                        Link("Open Link", destination: url)
+                    }
                 }
             }
             if loading {
@@ -94,6 +108,32 @@ private struct SupportSection: View {
             cursor = cursor == page.cursor ? nil : page.cursor
         } catch {
             if !Task.isCancelled { failure = socialError(error) }
+        }
+    }
+}
+
+struct ServerInformation: View {
+    let session: ReaderSession
+    let context: ReaderContext
+
+    var body: some View {
+        ForEach([AccountSection.about, .costs, .income, .rates, .restrictions], id: \.self) { section in
+            NavigationLink(section.rawValue) {
+                List {
+                    SupportSection(section: section) { cursor in
+                        if let account = session.account(of: context), !account.needsSignIn,
+                            let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
+                        {
+                            return try await tools.page(section, cursor: cursor)
+                        }
+                        guard let lookup = session.instanceLookup as? any PublicSupporterAccess else {
+                            throw TimelineLoadError.unreachable
+                        }
+                        return try await lookup.supporters(
+                            section, in: ReaderContext(origin: context.origin), cursor: cursor)
+                    }
+                }.navigationTitle(section.rawValue)
+            }
         }
     }
 }

@@ -241,7 +241,7 @@ private fun NotificationRow(
     val enabled = !model.busy
     val filter = item.post?.post?.filterLabel
     val actor = item.account.takeIf { filter == null }
-    val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.createdAt))
+    val date = dev.mycroblog.core.designsystem.readerDate(item.createdAt)
     val excerpt = item.post?.takeIf { filter == null }?.let { post ->
         post.contentWarning?.plain() ?: post.content.joinToString(" ") { it.runs.plain() }
     }
@@ -423,7 +423,13 @@ internal fun NotificationNotice(context: ReaderContext, id: String, model: Notif
                 } else {
                     Text(stringResource(R.string.notifications_filtered, filter))
                 }
-                Text(DateFormat.getDateTimeInstance().format(Date(item.createdAt)))
+                Text(dev.mycroblog.core.designsystem.readerDate(item.createdAt))
+                val links = androidx.compose.ui.platform.LocalUriHandler.current
+                if (item.type == "auto_delete_limit") {
+                    TextButton(onClick = { links.openUri("${context.origin}/settings/account/auto-delete") }) {
+                        Text(stringResource(R.string.notifications_retention))
+                    }
+                }
             }
         }
     }

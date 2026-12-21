@@ -9,6 +9,8 @@ import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.OutboxDatabase
 import dev.mycroblog.core.model.ActionKind
+import dev.mycroblog.core.model.DraftFocus
+import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostFailure
@@ -51,8 +53,16 @@ class PostRepositoryTest {
     private var status = HttpStatusCode.ServiceUnavailable
     private val engine = MockEngine { request ->
         requests += request.headers["Idempotency-Key"] to request.body.toByteArray().decodeToString()
+        if (request.url.encodedPath.endsWith("/media/${FakeMy.id(99)}")) {
+            return@MockEngine respond(
+                """{"id":"${FakeMy.id(99)}","type":"image","state":"ready","meta":{"focus":{"x":0.0,"y":0.0}}}""",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
         val response = if (status == HttpStatusCode.Created) {
             FakeMy().answered(1).toString()
+        } else if (status.value == 422) {
+            """{"type":"/api/v1/problems/status-rejected","status":422,"title":"Held","hook_decision_id":"ref"}"""
         } else {
             """{"type":"about:blank","title":"No permission","status":${status.value}}"""
         }
@@ -236,6 +246,22 @@ class PostRepositoryTest {
     }
 
     @Test
+    fun remoteMediaKeepsItsDescriptionAndOnlyMovesFocusWhenChanged() = runBlocking<Unit> {
+        val id = FakeMy.id(99)
+        val image = DraftMedia(id, "image", "Sunset", id, DraftFocus(-0.5, 0.5), DraftFocus())
+        status = HttpStatusCode.Created
+        val request = posts.enqueue(context, null, PostDraft("Dusk", media = listOf(image)))
+        assertTrue(posts.send(request))
+        val update = requests.single { it.first == "$request:focus:$id" }.second
+        assertTrue(update.contains("0.5") && update.contains("-0.5"))
+        assertTrue(requests.last().second.contains("Sunset"))
+        requests.clear()
+        val same = image.copy(storedFocus = image.focus)
+        assertTrue(posts.send(posts.enqueue(context, null, PostDraft("Dusk", media = listOf(same)))))
+        assertTrue(requests.none { it.first?.contains(":focus:") == true })
+    }
+
+    @Test
     fun lostAnswerAndRecoveryKeepTheSameStatusRequest() = runBlocking<Unit> {
         val draft = PostDraft("hi", "warning", "en", PostVisibility.PRIVATE)
         posts.save(context, null, draft)
@@ -254,6 +280,50 @@ class PostRepositoryTest {
         assertTrue(requests.first().second.contains("\"visibility\":\"private\""))
         assertTrue(posts.observe(context).first().isEmpty())
         assertEquals(FakeMy.id(1), TimelineRepository(cache).posts(context, HomeTimeline).first().single().id)
+    }
+
+    @Test
+    fun refusedPostCanBeEditedWithoutOverwritingTheNormalDraftOrPreservingAStaleDecision() = runBlocking<Unit> {
+        val first = PostDraft("rejected")
+        val id = posts.enqueue(context, null, first)
+        val key = "unsent:$id"
+        assertNull(posts.load(context, key))
+        status = HttpStatusCode(422, "Unprocessable Entity")
+        assertTrue(posts.send(id))
+        assertNull(posts.load(other.context, key))
+        val held = checkNotNull(posts.load(context, key))
+        assertEquals("ref", held.refusalId)
+        val unrelated = PostDraft("different")
+        posts.save(context, null, unrelated)
+        posts.save(context, key, held.copy(text = "edited"))
+        val edited = checkNotNull(posts.load(context, key))
+        assertNull(edited.refusalId)
+        assertEquals("edited", edited.text)
+        val replacement = posts.enqueue(context, null, edited, key)
+        assertNotEquals(id, replacement)
+        assertEquals(replacement, posts.observe(context).first().single().id)
+        assertNull(posts.load(context, key))
+        assertEquals(unrelated, posts.load(context, null))
+        status = HttpStatusCode.Created
+        assertTrue(posts.send(replacement))
+        assertTrue(posts.observe(context).first().isEmpty())
+    }
+
+    @Test
+    fun redraftDoesNotReplaceOtherDraftsOrScheduleDeliveryBeforeConfirmation() = runBlocking<Unit> {
+        posts.save(context, null, PostDraft("unrelated"))
+        val copy = PostDraft("copy")
+        val key = posts.redraft(context, "parent", copy)
+        posts.resume()
+        val saved = posts.observe(context).first().single()
+        assertEquals(PostFailure.DRAFT, saved.failure)
+        assertEquals("parent", saved.replyId)
+        posts.retry(context, saved.id)
+        assertEquals(copy, posts.load(context, key))
+        assertEquals("unrelated", posts.load(context, null)?.text)
+        assertTrue(scheduled.isEmpty())
+        posts.discardDraft(context, key)
+        assertTrue(posts.observe(context).first().isEmpty())
     }
 
     @Test

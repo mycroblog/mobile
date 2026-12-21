@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -57,6 +58,21 @@ private fun Exception.failure(): TimelineFailure = when (this) {
     is CancellationException -> throw this
     is ModerationFailure -> failure
     else -> TimelineFailure.Unexpected
+}
+
+@Composable
+private fun AccountStatusLink(context: ReaderContext, error: TimelineFailure?, action: String? = null) {
+    if (error !is TimelineFailure.Problem && error != TimelineFailure.NotOffered && error != TimelineFailure.NoAnswer) {
+        return
+    }
+    val handler = LocalUriHandler.current
+    val root = context.origin.trimEnd('/') + "/settings/account/status"
+    val url = if (action == null) root else root + "/" + android.net.Uri.encode(action)
+    var unavailable by remember(url) { mutableStateOf(false) }
+    TextButton(onClick = { unavailable = runCatching { handler.openUri(url) }.isFailure }) {
+        Text(url)
+    }
+    if (unavailable) SocialError(TimelineFailure.Unexpected)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,6 +145,7 @@ internal fun ModerationScreen(
             }
             item {
                 SocialError(error)
+                AccountStatusLink(context, error)
                 if (loading) {
                     CircularProgressIndicator()
                 } else if (page.cursor != null) {
@@ -257,10 +274,11 @@ private fun AppealDialog(
                     if (it.state == "overturned") Text(stringResource(R.string.moderation_overturned))
                 }
                 if (working) CircularProgressIndicator()
-                if (error == TimelineFailure.NotOffered) {
+                if (action == null && error == TimelineFailure.NotOffered) {
                     Text(stringResource(R.string.moderation_not_found))
                 } else {
                     SocialError(error)
+                    if (action != null) AccountStatusLink(context, error, action.id)
                 }
             }
         },

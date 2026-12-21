@@ -11,6 +11,17 @@ import org.junit.Test
 
 class EventValidationTest {
     @Test
+    fun linksAndEventZone() {
+        val text = "Visit https://example.org/entry. Skip file:///tmp/x and https://trusted.org@other.org"
+        assertEquals(listOf(6 to "https://example.org/entry"), eventLinks(text).toList())
+        val event = EventDate(0, 1000)
+        val zone = java.time.ZoneId.of("Asia/Tokyo")
+        assertEquals(2, event.label("Europe/Paris", zone).lines().size)
+        assertTrue(event.label("Europe/Paris", zone).startsWith(event.label("Asia/Tokyo", zone)))
+        assertTrue(event.label("Europe/Paris", zone).endsWith("Europe/Paris"))
+    }
+
+    @Test
     fun remindersAreDistinctAndBoundedWithAnExplicitOffSwitch() {
         assertEquals(listOf(5, 60, 10080), parseMinutes("5, 60, 10080"))
         assertEquals(emptyList<Int>(), parseMinutes(""))

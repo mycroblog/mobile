@@ -78,6 +78,18 @@ private fun Status.toPostRecord(): PostRecord {
         boostId = boost?.id?.toString(),
         createdAt = createdAt.toEpochMilliseconds(),
         url = url?.toString(),
+        language = language,
+        followedTags = followedTags.orEmpty(),
+        card = card?.takeIf { it.url.scheme?.lowercase() in listOf("https", "http") }?.let {
+            dev.mycroblog.core.model.PostLinkCard(
+                it.url.toString(),
+                it.title,
+                it.description,
+                listOfNotNull(it.siteName, it.authorName).filter(String::isNotEmpty).joinToString(" · "),
+                it.image?.url?.toString(),
+                it.image?.description,
+            )
+        },
         filterTitles = filtered.map { it.filter.title },
         contentWarning = (filtered.map { it.filter.title } + spoilerText).filter(String::isNotBlank)
             .joinToString(" · ").takeIf(String::isNotEmpty)?.let { PostContentParser.parsePlainRuns(it, emojis) },
@@ -100,6 +112,9 @@ private fun Status.toPostRecord(): PostRecord {
         emojis = emojis,
         allowsBoost = eventBoard == null && permissions?.announce != InteractionPermission.DENIED,
         allowsReply = eventBoard == null && permissions?.reply != InteractionPermission.DENIED,
+        approvalRequired = permissions?.reply == InteractionPermission.PENDING,
+        pendingBoost = boostApproval?.value == "pending",
+        pendingApproval = approval?.value == "pending",
         favourited = favourited == true,
         boosted = this.boosted == true,
         bookmarked = bookmarked == true,

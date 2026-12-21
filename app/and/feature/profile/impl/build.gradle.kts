@@ -4,6 +4,8 @@ plugins {
 }
 
 dependencies {
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.coil.compose)
     implementation(project(":core:social"))
     implementation(project(":feature:timeline:api"))
     implementation(project(":feature:events:api"))

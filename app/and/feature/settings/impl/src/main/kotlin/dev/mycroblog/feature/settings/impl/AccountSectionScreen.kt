@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -89,7 +91,9 @@ private fun AccountPageView(
     var busy by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val updateDisplay = dev.mycroblog.core.designsystem.LocalUpdateDisplay.current
 
     fun load(cursor: String? = null, before: suspend () -> Unit = {}) {
         if (busy) return
@@ -100,6 +104,7 @@ private fun AccountPageView(
             try {
                 before()
                 val result = tools.page(context, section, cursor)
+                result.options?.let(updateDisplay)
                 page = if (cursor == null) result else AccountPage(page.items + result.items, result.cursor)
             } catch (error: CancellationException) {
                 throw error
@@ -128,10 +133,10 @@ private fun AccountPageView(
             if (busy) item { LinearProgressIndicator() }
             if (unavailable) item { Text(stringResource(R.string.tools_unavailable)) }
             val web = when (section) {
-                AccountSection.SESSIONS -> "security"
-                AccountSection.INVITES -> "invites"
-                AccountSection.APPS -> "apps"
-                AccountSection.MEMBERSHIP, AccountSection.PLANS, AccountSection.TIPS -> "supporter"
+                AccountSection.RETENTION -> "account/auto-delete"
+                AccountSection.ALIASES -> "account/aliases"
+                AccountSection.MEMBERSHIP, AccountSection.PLANS -> "supporter"
+                AccountSection.TIPS -> "supporter/tip"
                 AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS -> "custom-emojis"
                 else -> null
             }
@@ -139,7 +144,6 @@ private fun AccountPageView(
             if (failed) item { Text(stringResource(R.string.tools_failed)) }
             val add = when (section) {
                 AccountSection.DOMAINS -> AccountButton.MUTE
-                AccountSection.ALIASES -> AccountButton.ALIAS
                 else -> null
             }
             if (add != null) {
@@ -160,6 +164,11 @@ private fun AccountPageView(
                         Column {
                             if (row.detail.isNotBlank()) SelectionContainer { Text(row.detail) }
                             FlowRow {
+                                if (section == AccountSection.ABOUT && row.target.isNotEmpty()) {
+                                    TextButton(onClick = { links.openUri(row.target) }) {
+                                        Text(stringResource(R.string.tools_open))
+                                    }
+                                }
                                 row.buttons.forEach { action ->
                                     TextButton(onClick = { pending = row to action }, enabled = !busy) {
                                         Text(stringResource(action.label()))
@@ -180,9 +189,17 @@ private fun AccountPageView(
         }
     }
     pending?.let { (row, button) ->
-        AccountConfirmation(row, button, { pending = null }) { value ->
-            pending = null
-            load { tools.apply(context, section, row.target, button, value.trim()) }
+        if (button == AccountButton.REQUEST_EMOJI || button == AccountButton.REPLACE_IMAGE) {
+            val target = row.target.takeIf { button == AccountButton.REPLACE_IMAGE }
+            EmojiRequestForm(context, tools, target, { pending = null }) {
+                pending = null
+                load()
+            }
+        } else {
+            AccountConfirmation(row, button, { pending = null }) { value ->
+                pending = null
+                load { tools.apply(context, section, row.target, button, value.trim()) }
+            }
         }
     }
 }
@@ -198,7 +215,7 @@ private fun AccountConfirmation(row: AccountItem, action: AccountButton, cancel:
             when {
                 edit -> OutlinedTextField(input, { input = it }, singleLine = true)
 
-                row.choices.isNotEmpty() -> Column {
+                row.choices.isNotEmpty() -> Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
                     row.choices.forEach { value -> TextButton(onClick = { submit(value) }) { Text(value) } }
                 }
 
@@ -218,4 +235,24 @@ private fun AccountConfirmation(row: AccountItem, action: AccountButton, cancel:
         },
         dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.tools_cancel)) } },
     )
+}
+
+@Composable
+fun PublicInformation(select: (AccountSection) -> Unit) {
+    FlowRow {
+        for (section in listOf(
+            AccountSection.ABOUT,
+            AccountSection.COSTS,
+            AccountSection.INCOME,
+            AccountSection.RATES,
+            AccountSection.RESTRICTIONS,
+        )) {
+            TextButton(onClick = { select(section) }) { Text(stringResource(section.label())) }
+        }
+    }
+}
+
+@Composable
+fun InformationPage(context: ReaderContext, section: AccountSection, back: () -> Unit) {
+    AccountSectionScreen(context, section, back)
 }

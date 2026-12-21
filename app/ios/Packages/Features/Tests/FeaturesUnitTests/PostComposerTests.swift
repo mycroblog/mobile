@@ -10,6 +10,76 @@ struct PostComposerTests {
     let author = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "alice", username: "alice", displayName: "Alice")
 
+    @Test func newDraftUsesServerDefaultsWithoutWideningPrivateReplies() {
+        var account = author
+        account.postingDefaults = PostingDefaults(
+            visibility: .local, language: "ja", requireDescription: true,
+            singleUser: true, limit: 8, rules: ["reply": PostRule(automatic: .mentioned, manual: .followers)])
+        let draft = PostComposer.newDraft(replyingTo: nil, as: account)
+        #expect(draft.language == "ja")
+        #expect(draft.visibility == .private)
+        #expect(draft.rules["reply"]?.manual == .followers)
+        let model = PostComposer(account: account, outbox: RecordingOutbox(), draft: draft) {}
+        #expect(!model.visibilities.contains(.local))
+        model.draft.text = "123456789"
+        #expect(!model.canSend)
+        model.draft.text = "123"
+        model.draft.media = [DraftMedia(id: "x", name: "Image", mimeType: "image/png")]
+        #expect(!model.canSend)
+        model.draft.media[0].description = "An image"
+        #expect(model.canSend)
+        let settings = PostingDefaults(visibility: .public)
+        #expect(settings.visibility(for: .public, constrainedBy: .direct) == .direct)
+        #expect(settings.visibility(for: .public, constrainedBy: .private) == .private)
+        #expect(settings.visibility(for: .local, constrainedBy: .unlisted) == .private)
+    }
+
+    @Test func aRecipientOnlyEntersTheDirectDraftOnce() {
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostComposer.newMessage()) {}
+        let recipient = Account(id: "bob", displayName: [], handle: "@bob@two.example", avatar: nil)
+        model.draft.text = "hello"
+        model.addRecipient(recipient)
+        model.addRecipient(recipient)
+        #expect(model.draft.text == "@bob@two.example hello")
+        #expect(model.visibilities == [.direct])
+    }
+
+    @Test func articleAutosaveKeepsTheLocalKeyAndConflictCreatesASeparateCopy() async {
+        var draft = PostDraft()
+        draft.text = "Some text"
+        draft.article = ArticleDraft(title: "Article")
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: draft) {}
+        await model.autosave(using: ArticleWriter())
+        #expect(model.draft.serverID == "saved")
+        #expect(model.draft.serverETag == "tag")
+        #expect(model.draft.storageTarget == draft.storageTarget)
+        model.draft.text = "Local revision"
+        await model.autosave(using: ArticleWriter(conflict: true))
+        #expect(model.serverConflict)
+        #expect(!model.canSend)
+        model.saveAsCopy()
+        #expect(model.draft.serverID == nil)
+        #expect(model.draft.serverETag == nil)
+        #expect(model.draft.text == "Local revision")
+        #expect(model.canSend)
+    }
+
+    @Test func redraftingPreservesPollAndAudienceWithoutStartingAReplyToTheDeletedPost() {
+        var post = Post(id: "deleted", accountID: "alice", visibility: .private, createdAt: .now, content: [])
+        post.inReplyToID = "parent"
+        post.poll = PostPoll(
+            id: "poll", options: [.init(title: "Yes", votes: 3), .init(title: "No", votes: 4)],
+            multiple: true, voted: true, ownVotes: [0], expired: false,
+            expiresAt: post.createdAt.addingTimeInterval(3600), votes: 7)
+        let copy = PostComposer.redraft(post, source: PostSource(text: "Question", warning: "CW", language: "en"))
+        #expect(copy.visibility == .private)
+        #expect(copy.replyTo == "parent")
+        #expect(copy.poll?.options == ["Yes", "No"])
+        #expect(copy.poll?.expiresIn == 3600)
+        #expect(copy.poll?.multiple == true)
+        #expect(copy.storageTarget != "parent")
+    }
+
     @Test func scheduledPollIsQueuedWithoutChangingTheAutosave() {
         let outbox = RecordingOutbox()
         let model = PostComposer(account: author, outbox: outbox, draft: PostDraft()) {}
@@ -167,6 +237,8 @@ private final class RecordingOutbox: PostOutbox {
         sent.withLock { $0.append(draft) }
     }
 
+    func uploadCover(_ media: DraftMedia, draftID: String, in context: ReaderContext) async throws -> String { "cover" }
+    func recover(_ id: String, in context: ReaderContext) throws -> PostDraft { throw CancellationError() }
     func retry(_ id: String, in context: ReaderContext) {}
     func discard(_ id: String, in context: ReaderContext) {}
     func hasWork(in context: ReaderContext) -> Bool { false }
@@ -177,5 +249,13 @@ private final class RecordingOutbox: PostOutbox {
 
     func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error> {
         AsyncThrowingStream { $0.finish() }
+    }
+}
+
+private struct ArticleWriter: ArticleSaving {
+    var conflict = false
+    func saveDraftVersion(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> DraftVersion {
+        if conflict { throw TimelineLoadError.problem(title: "Changed", status: 412) }
+        return DraftVersion(id: "saved", tag: "tag")
     }
 }

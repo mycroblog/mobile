@@ -103,7 +103,7 @@ private fun Profile(
             model,
             up,
             profile = { profile ->
-                ProfileHeader(reader, profile, model, navigate)
+                ProfileHeader(reader, profile, model, feed, navigate)
                 FlowRow(Modifier.padding(horizontal = 16.dp)) {
                     for (option in ProfileScope.entries) {
                         val title = when (option) {
@@ -129,18 +129,23 @@ private fun ProfileHeader(
     context: ReaderContext,
     profile: SocialProfile,
     model: SocialViewModel,
+    feed: SocialFeed,
     navigate: (NavKey) -> Unit,
 ) {
     val id = profile.account.id
     var editing by rememberSaveable { mutableStateOf(false) }
     var blocking by rememberSaveable { mutableStateOf(false) }
+    var unfollow by rememberSaveable(id) { mutableStateOf(false) }
+    val remote = profile.account.handle.orEmpty().count { it == '@' } > 1
+    if (remote) LaunchedEffect(context) { model.checkSearch(context) }
     val pending by remember(context) { model.pending(context) }.collectAsStateWithLifecycle(emptyList())
     val change = pending.firstOrNull { it.action.id == id && !it.failed }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, id))
+    ProfileBanner(profile.details.header)
     AccountRow(profile.account)
     profile.account.url?.let { ShareLink(it) }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        if (profile.bio.isNotEmpty()) Text(profile.bio.joinToString("\n") { it.runs.plain() })
+        ProfileMetadata(profile, navigate)
         FlowRow {
             TextButton(onClick = {
                 navigate(ProfileFeedKey(SocialKind.FEATURED_TAGS, id))
@@ -153,25 +158,42 @@ private fun ProfileHeader(
             }
         }
         if (id == context.accountId) {
-            Button(onClick = { editing = true }) { Text(stringResource(R.string.profile_edit)) }
+            Button(onClick = {
+                editing = true
+            }, enabled = profile.editor != null) { Text(stringResource(R.string.profile_edit)) }
             TextButton(onClick = { navigate(ModerationKey) }) { Text(stringResource(R.string.moderation_history)) }
             TextButton(onClick = { navigate(ProfileToolsKey) }) { Text(stringResource(R.string.community_tools)) }
         } else {
+            dev.mycroblog.core.social.MuteServerButton(context, profile.account)
             ReportButton(context, ReportTarget.Person(profile.account))
             profile.relation?.let { relation ->
                 AccountActions(context, id, relation, model)
+                if (relation.following) ProfileLists(context, id)
+                if (remote && !model.options.remoteFollows && !relation.following) {
+                    Text(stringResource(R.string.community_federation))
+                }
+                if (relation.followedBy) Text(stringResource(R.string.profile_follows_you))
+                if (relation.requested) Text(stringResource(R.string.profile_request_sent))
                 val following = when (change?.action?.kind) {
                     ActionKind.FOLLOW -> true
                     ActionKind.UNFOLLOW -> false
                     else -> relation.following || relation.requested
                 }
                 FlowRow {
-                    if (!relation.blocking) {
+                    if (!relation.blocking && !profile.details.unavailable && profile.details.movedId == null) {
                         Button(
-                            onClick = { act(if (following) ActionKind.UNFOLLOW else ActionKind.FOLLOW) },
-                            enabled = !model.writing,
+                            onClick = {
+                                when {
+                                    !following -> act(ActionKind.FOLLOW)
+                                    relation.requested -> act(ActionKind.UNFOLLOW)
+                                    else -> unfollow = true
+                                }
+                            },
+                            enabled = !model.writing && (following || !remote || model.options.remoteFollows),
                         ) {
                             val label = when {
+                                !following && profile.details.locked -> R.string.profile_request
+                                !following && relation.followedBy -> R.string.profile_follow_back
                                 !following -> R.string.profile_follow
                                 relation.requested -> R.string.profile_cancel_request
                                 else -> R.string.profile_unfollow
@@ -200,6 +222,21 @@ private fun ProfileHeader(
             }
         }
     }
+    if (unfollow) {
+        AlertDialog(
+            onDismissRequest = { unfollow = false },
+            title = { Text(stringResource(R.string.community_stop, profile.account.handle.orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    unfollow = false
+                    act(ActionKind.UNFOLLOW)
+                }) { Text(stringResource(R.string.profile_unfollow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { unfollow = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
     if (blocking) {
         AlertDialog(
             onDismissRequest = { blocking = false },
@@ -215,50 +252,7 @@ private fun ProfileHeader(
             },
         )
     }
-    if (editing) EditProfile(profile, context, model) { editing = false }
-}
-
-@Composable
-private fun EditProfile(profile: SocialProfile, context: ReaderContext, model: SocialViewModel, close: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(profile.name) }
-    var bio by rememberSaveable { mutableStateOf(profile.source.orEmpty()) }
-    var submitted by remember { mutableStateOf(false) }
-    LaunchedEffect(submitted, model.writing) {
-        if (submitted && !model.writing && model.writeFailure == null) close()
-    }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(R.string.profile_edit)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    name,
-                    { name = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.profile_name)) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    bio,
-                    { bio = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.profile_bio)) },
-                    minLines = 3,
-                )
-                SocialError(model.writeFailure)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !model.writing,
-                onClick = {
-                    submitted = true
-                    model.update(context, name, bio)
-                },
-            ) { Text(stringResource(R.string.profile_save)) }
-        },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
-    )
+    if (editing && profile.editor != null) EditProfile(profile, context, model, feed) { editing = false }
 }
 
 @Composable
@@ -271,6 +265,17 @@ private fun AccountActions(reader: ReaderContext, id: String, relation: SocialRe
         TextButton(onClick = {
             edit = true
         }, enabled = !model.writing) { Text(stringResource(R.string.community_note)) }
+        if (relation.following) {
+            TextButton(onClick = {
+                submit(CommunityAction.ShowBoosts(id, !relation.showBoosts))
+            }, enabled = !model.writing) {
+                Text(
+                    stringResource(
+                        if (relation.showBoosts) R.string.community_hide_boosts else R.string.community_show_boosts,
+                    ),
+                )
+            }
+        }
         if (!relation.blocking) {
             TextButton(onClick = {
                 submit(CommunityAction.Subscribe(id, !relation.subscribed))

@@ -40,7 +40,8 @@ internal fun EventDate.valid(now: Long): Boolean = start > now && start <= Insta
 
 internal fun validUrl(value: String) = runCatching {
     val url = URI(value)
-    value.length <= 2000 && url.scheme?.lowercase() in listOf("https", "http") && !url.host.isNullOrBlank()
+    value.length <= 2000 && url.scheme?.lowercase() in listOf("https", "http") && !url.host.isNullOrBlank() &&
+        url.userInfo == null
 }.getOrDefault(false)
 
 internal fun EventPlaces.valid(): Boolean {
@@ -51,12 +52,17 @@ internal fun EventPlaces.valid(): Boolean {
     return link.isBlank() || validUrl(link)
 }
 
-internal fun EventDate.label(zone: String): String {
+@Composable
+internal fun EventDate.label(zone: String): String =
+    label(zone, dev.mycroblog.core.designsystem.LocalTimeZone.current.toZoneId())
+
+internal fun EventDate.label(zone: String, viewerZone: ZoneId): String {
     val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-        .withZone(runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault()))
-    return formatter.format(
-        Instant.ofEpochMilli(start),
-    ) + " – " + formatter.format(Instant.ofEpochMilli(end)) + " · " + zone
+    fun line(location: ZoneId): String = with(formatter.withZone(location)) {
+        format(Instant.ofEpochMilli(start)) + " – " + format(Instant.ofEpochMilli(end)) + " · " + location.id
+    }
+    val eventZone = runCatching { ZoneId.of(zone) }.getOrDefault(viewerZone)
+    return if (eventZone == viewerZone) line(viewerZone) else line(viewerZone) + "\n" + line(eventZone)
 }
 
 private fun tomorrow(): EventDate {
@@ -92,7 +98,8 @@ internal fun EventScreen.Editor(info: EventInfo?) {
     var title by rememberSaveable { mutableStateOf(previous?.title.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(previous?.description.orEmpty()) }
     var capacity by rememberSaveable { mutableStateOf((previous?.capacity ?: 0).toString()) }
-    var zone by rememberSaveable { mutableStateOf(previous?.timeZone ?: ZoneId.systemDefault().id) }
+    val accountZone = dev.mycroblog.core.designsystem.LocalTimeZone.current.id
+    var zone by rememberSaveable { mutableStateOf(previous?.timeZone ?: accountZone) }
     var audience by rememberSaveable { mutableStateOf(previous?.visibility ?: "public") }
     var disclosure by rememberSaveable { mutableStateOf(previous?.disclosure ?: "approved") }
     var board by rememberSaveable { mutableStateOf(previous?.writers ?: "coorganizers") }

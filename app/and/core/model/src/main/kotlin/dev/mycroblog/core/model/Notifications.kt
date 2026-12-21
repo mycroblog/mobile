@@ -21,6 +21,7 @@ data class NotificationDetails(
     val draftId: String? = null,
     val movedTo: String? = null,
     val description: String? = null,
+    val announcementId: String? = null,
 )
 
 data class NotificationRequests(

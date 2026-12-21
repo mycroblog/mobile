@@ -226,7 +226,7 @@ private struct PostPolicyForm: View {
 }
 
 extension PostRule.Audience {
-    fileprivate var title: LocalizedStringKey {
+    var title: LocalizedStringKey {
         switch self {
         case .nobody: "Only me"
         case .mentioned: "Mentioned accounts"

@@ -143,6 +143,24 @@ public final class PostingQueue: PostOutbox {
         if let key = try store.save(draft, in: context, sending: true) { run(key) }
     }
 
+    @concurrent public func uploadCover(_ media: DraftMedia, draftID: String, in context: ReaderContext) async throws
+        -> String
+    {
+        guard let account = store.account(context), !account.needsSignIn, UUID(uuidString: media.id) != nil,
+            let saved = try await store.writer.read({ db in
+                try StoredPost.read(db, where: "context = ? AND id = ? AND sendKey IS NULL", [context.key, draftID])
+                    .first
+            }), saved.draft.media.contains(where: { $0.id == media.id }), saved.draft.article != nil
+        else { throw CancellationError() }
+        return try await accounts.postingClient(for: account).uploadArticleImage(media, body: store.file(media.id))
+    }
+
+    public func recover(_ id: String, in context: ReaderContext) throws -> PostDraft {
+        let draft = try store.recover(id, in: context)
+        if shareInbox != nil { ShareNotice.clear([id]) }
+        return draft
+    }
+
     public func retry(_ id: String, in context: ReaderContext) throws {
         if let key = try store.retry(id, in: context) {
             if shareInbox != nil { ShareNotice.clear([id]) }
@@ -312,6 +330,12 @@ public final class PostingQueue: PostOutbox {
             if let parent = post.draft.replyTo { try? await sync.refreshThread(of: parent, in: post.context) }
         }
         _ = try store.remove(in: post.context, id: post.draft.id, matching: key)
+        if post.draft.isNewMessage, let id = page.entryIDs.first {
+            let message = DeliveredMessage(context: post.context, draftID: post.draft.id, postID: id)
+            await MainActor.run {
+                NotificationCenter.default.post(name: DeliveredMessage.notification, object: message)
+            }
+        }
         return true
     }
 }

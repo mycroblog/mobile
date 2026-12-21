@@ -11,7 +11,8 @@ extension APIClient: VoiceService {
                 return RoomPage(
                     page.value2.items.map {
                         .init(
-                            id: $0.id, title: $0.name, subtitle: $0.openedAt.formatted(), available: $0.endedAt == nil,
+                            id: $0.id, title: $0.name, subtitle: "", available: $0.endedAt == nil,
+                            openedAt: $0.openedAt,
                             endedAt: $0.endedAt, endReason: $0.endReason?.value1.rawValue)
                     }, cursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
@@ -67,10 +68,13 @@ extension APIClient: VoiceService {
         guard let visibility = Components.Schemas.VoiceRoomVisibility(rawValue: options.visibility),
             let speakers = Components.Schemas.VoiceRoomSpeakers(rawValue: options.speakers)
         else { throw TimelineLoadError.invalidAnswer }
+        let language = options.postLanguage.trimmingCharacters(in: .whitespacesAndNewlines)
         let settings = Components.Schemas.VoiceRoomSettings(
             name: options.name, icon: options.icon, description: options.description,
             hashtags: options.hashtags, visibility: .init(value1: visibility), speakers: .init(value1: speakers),
-            maxParticipants: options.capacity, post: options.post.isEmpty ? nil : .init(text: options.post))
+            maxParticipants: options.capacity,
+            post: options.allowsPost
+                ? options.post.map { .init(text: $0, language: language.isEmpty ? nil : language) } : nil)
         switch try await generated.openVoiceRoom(body: .json(settings)) {
         case .created(let response): return try RoomJoin(response.body.json)
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)

@@ -27,6 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.model.EventChange
@@ -106,7 +111,7 @@ internal fun EventScreen.Details(info: EventInfo) {
     val settings = info.settings
     Form {
         Summary(info)
-        if (settings.description.isNotBlank()) Text(settings.description)
+        if (settings.description.isNotBlank()) EventDescription(settings.description)
         info.reason?.let {
             Label(
                 when (it) {
@@ -200,6 +205,34 @@ internal fun EventScreen.Details(info: EventInfo) {
             dismissButton = { Option(android.R.string.cancel) { cancel = false } },
         )
     }
+}
+
+internal fun eventLinks(text: String) = Regex("""(?i)https?://[^\s<>"“”]+""").findAll(text).mapNotNull {
+    val url = it.value.trimEnd { char -> char in ".,;:!?)]}。、！？」" }
+    if (validUrl(url)) it.range.first to url else null
+}
+
+@Composable
+private fun EventDescription(text: String) {
+    val handler = LocalUriHandler.current
+    var failed by remember(text) { mutableStateOf(false) }
+    val styles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary))
+    Text(
+        buildAnnotatedString {
+            var offset = 0
+            for ((start, url) in eventLinks(text)) {
+                append(text.substring(offset, start))
+                val link = LinkAnnotation.Clickable(url, styles) {
+                    failed =
+                        runCatching { handler.openUri(url) }.isFailure
+                }
+                withLink(link) { append(url) }
+                offset = start + url.length
+            }
+            append(text.substring(offset))
+        },
+    )
+    if (failed) Text(stringResource(R.string.event_link_error))
 }
 
 @Composable

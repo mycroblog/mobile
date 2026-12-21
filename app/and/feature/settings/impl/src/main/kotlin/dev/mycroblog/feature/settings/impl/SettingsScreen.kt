@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
@@ -65,6 +66,7 @@ data class SettingsUiState(
     val shownKey: String? = null,
     /** The host of the server read without an account, or null when none is chosen. */
     val server: String? = null,
+    val reader: dev.mycroblog.core.model.ReaderContext? = null,
 )
 
 /** The state of the settings: the accounts, and switching to one or signing one out. */
@@ -79,6 +81,7 @@ class SettingsViewModel @Inject constructor(private val accounts: Accounts, read
             accounts = list,
             shownKey = (shown as? ShownContext.SignedIn)?.account?.context?.key,
             server = reader?.server?.host,
+            reader = reader?.context,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
@@ -109,12 +112,11 @@ internal fun SettingsRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selected = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey && !it.needsSignIn }
-    var section by rememberSaveable(selected?.context?.key) {
-        mutableStateOf<dev.mycroblog.core.model.AccountSection?>(null)
-    }
+    val context = selected?.context ?: uiState.reader
+    var section by rememberSaveable(context?.key) { mutableStateOf<AccountSection?>(null) }
     val current = section
-    if (current != null && selected != null) {
-        AccountSectionScreen(selected.context, current) { section = null }
+    if (current != null && context != null) {
+        AccountSectionScreen(context, current) { section = null }
         return
     }
     SettingsScreen(
@@ -125,7 +127,7 @@ internal fun SettingsRoute(
         onSignIn = onSignIn,
         onSignOut = viewModel::signOut,
         onNavigation = if (selected != null) onNavigation else null,
-        onSection = if (selected != null) { value -> section = value } else null,
+        onSection = if (context != null) { value -> section = value } else null,
         onUp = onUp,
     )
 }
@@ -147,7 +149,7 @@ fun SettingsScreen(
     onSignIn: (ServerAddress) -> Unit = {},
     onSignOut: (SignedInAccount) -> Unit = {},
     onNavigation: (() -> Unit)? = null,
-    onSection: ((dev.mycroblog.core.model.AccountSection) -> Unit)? = null,
+    onSection: ((AccountSection) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
 ) {
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -181,6 +183,7 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_add_account))
                 }
             }
+            item { DisplaySettings() }
             if (onNavigation != null) {
                 item {
                     ListItem(modifier = Modifier.clickable(onClick = onNavigation)) {
@@ -189,11 +192,30 @@ fun SettingsScreen(
                 }
             }
             if (onSection != null) {
-                val current = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey }
+                val current = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey && !it.needsSignIn }
                 if (current != null) item { BrowserSettings(current.origin) }
-                items(dev.mycroblog.core.model.AccountSection.entries) { section ->
-                    ListItem(modifier = Modifier.clickable { onSection(section) }) {
-                        Text(stringResource(section.label()))
+                if (current == null) item { PublicInformation(onSection) }
+                if (current != null) {
+                    val server = current.navigation
+                    val sections = AccountSection.entries.filter {
+                        when (it) {
+                            AccountSection.SESSIONS, AccountSection.APPS, AccountSection.INVITES -> false
+
+                            AccountSection.MEMBERSHIP, AccountSection.PLANS, AccountSection.LISTING ->
+                                server?.plans !=
+                                    false
+
+                            AccountSection.TIPS -> server?.tips != false
+
+                            AccountSection.SUPPORTERS -> server?.supporters != false
+
+                            else -> true
+                        }
+                    }
+                    items(sections) { section ->
+                        ListItem(modifier = Modifier.clickable { onSection(section) }) {
+                            Text(stringResource(section.label()))
+                        }
                     }
                 }
             }
@@ -345,7 +367,11 @@ private fun BrowserSettings(origin: String) {
             BrowserSetting(origin, "account/import", R.string.tools_web_account_import)
             BrowserSetting(origin, "account/move", R.string.tools_web_account_move)
             BrowserSetting(origin, "account/auto-delete", R.string.tools_web_account_auto_delete)
-            BrowserSetting(origin, "account", R.string.tools_web_account)
+            BrowserSetting(origin, "account/status", R.string.tools_web_status)
+            BrowserSetting(origin, "account/deactivate", R.string.tools_web_deactivate)
+            BrowserSetting(origin, "account/delete", R.string.tools_web_delete)
+            BrowserSetting(origin, "linked-accounts", R.string.tools_web_linked)
+            BrowserSetting(origin, "invites", R.string.tools_invites)
             BrowserSetting(origin, "apps", R.string.tools_web_apps)
         }
     }

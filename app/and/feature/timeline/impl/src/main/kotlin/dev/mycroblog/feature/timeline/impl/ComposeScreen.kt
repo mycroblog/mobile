@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.model.DraftFocus
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 
@@ -81,7 +83,9 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
                 actions = {
                     Button(
                         onClick = { if (viewModel.remote) viewModel.saveRemote() else viewModel.send() },
-                        enabled = enabled && (viewModel.remote || draft?.canSend() == true),
+                        enabled =
+                            enabled && !viewModel.conflict && draft != null &&
+                                (viewModel.remote || viewModel.valid(draft)),
                     ) {
                         Text(
                             stringResource(
@@ -116,8 +120,13 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
                     if (draft.visibility == PostVisibility.DIRECT) Text(stringResource(R.string.compose_direct_hint))
                     viewModel.recipient?.let { Text(stringResource(R.string.compose_reply_to, it)) }
                     val article = draft.article != null
+                    if (viewModel.autoSaved) Text(stringResource(R.string.compose_autosaved))
                     ExtraFields(viewModel, draft, enabled)
+                    if (viewModel.needsApproval) Text(stringResource(R.string.compose_approval))
+                    if (draft.missingTarget) Text(stringResource(R.string.compose_missing_target))
+                    if (viewModel.direct && !viewModel.replying) Recipients(viewModel, draft, enabled)
                     Editor(
+                        viewModel.context,
                         draft,
                         viewModel.audiences.filter { !article || it != PostVisibility.DIRECT },
                         enabled,
@@ -125,6 +134,12 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
                         viewModel::edit,
                     ) {
                         picker.launch(if (article) arrayOf("image/*") else arrayOf("image/*", "video/*", "audio/*"))
+                    }
+                    viewModel.defaults.remaining(draft)?.let {
+                        Text(stringResource(R.string.compose_remaining, it))
+                    }
+                    if (viewModel.defaults.requiresAlt(draft)) {
+                        Text(stringResource(R.string.compose_alt_required), color = MaterialTheme.colorScheme.error)
                     }
                     DraftControls(viewModel, draft, enabled, onDrafts)
                 }
@@ -135,6 +150,7 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
 
 @Composable
 private fun Editor(
+    reader: dev.mycroblog.core.model.ReaderContext,
     draft: PostDraft,
     audiences: List<PostVisibility>,
     enabled: Boolean,
@@ -142,15 +158,46 @@ private fun Editor(
     update: (PostDraft) -> Unit,
     addMedia: () -> Unit,
 ) {
+    var field by remember {
+        mutableStateOf(
+            androidx.compose.ui.text.input.TextFieldValue(
+                draft.text,
+                androidx.compose.ui.text.TextRange(draft.text.length),
+            ),
+        )
+    }
+    val body = if (draft.text == field.text) {
+        field
+    } else {
+        field.copy(
+            text = draft.text,
+            selection = androidx.compose.ui.text.TextRange(draft.text.length),
+        )
+    }
     OutlinedTextField(
-        value = draft.text,
-        onValueChange = { update(draft.copy(text = it)) },
+        value = body,
+        onValueChange = {
+            field = it
+            if (it.text != draft.text) update(draft.copy(text = it.text))
+        },
         label = { Text(stringResource(R.string.compose_body)) },
         minLines = 5,
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
     )
-    Audience(draft.visibility, audiences, enabled && !editingArticle) { update(draft.copy(visibility = it)) }
+    EmojiPicker(reader, enabled) { emoji ->
+        val position = body.selection.min
+        val value = body.text.replaceRange(position, body.selection.max, emoji)
+        field =
+            androidx.compose.ui.text.input.TextFieldValue(
+                value,
+                androidx.compose.ui.text.TextRange(position + emoji.length),
+            )
+        update(draft.copy(text = value))
+    }
+    Audience(draft.visibility, audiences, enabled && !editingArticle && audiences.size > 1) {
+        update(draft.copy(visibility = it))
+    }
     if (draft.article == null) {
         OutlinedTextField(
             value = draft.spoilerText,
@@ -196,6 +243,31 @@ private fun Editor(
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
         )
+        if (media.mimeType.startsWith("image") || media.mimeType.startsWith("video")) {
+            val point = media.focus ?: DraftFocus()
+            fun move(value: DraftFocus) {
+                val items = draft.media.toMutableList()
+                items[index] = media.copy(focus = value)
+                update(draft.copy(media = items))
+            }
+            Text(stringResource(R.string.compose_horizontal))
+            Slider(
+                value = point.x.toFloat(),
+                onValueChange = { move(point.copy(x = it.toDouble())) },
+                enabled = enabled,
+                valueRange = -1f..1f,
+            )
+            Text(stringResource(R.string.compose_vertical))
+            Slider(
+                value = point.y.toFloat(),
+                onValueChange = { move(point.copy(y = it.toDouble())) },
+                enabled = enabled,
+                valueRange = -1f..1f,
+            )
+            TextButton(enabled = enabled, onClick = { move(DraftFocus()) }) {
+                Text(stringResource(R.string.compose_center))
+            }
+        }
     }
     if (draft.media.isNotEmpty() || draft.article != null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

@@ -44,4 +44,5 @@
     <string name="compose_direct_hint">Include the @handle of everyone who should receive this message.</string>
     <string name="thread_voice_open">Open voice room · Participants %1$d</string>
     <string name="thread_voice_ended">View ended voice room</string>
+    <string name="timeline_new_arrivals">Show new posts (%1$d)</string>
 </resources>

@@ -57,6 +57,7 @@ data class ComposeKey(
     val quotedVisibility: PostVisibility? = null,
     val serverDraftId: String? = null,
     val editArticleId: String? = null,
+    val recoveryId: String? = null,
 ) : NavKey {
     val context: ReaderContext get() = ReaderContext(origin, accountId)
 }

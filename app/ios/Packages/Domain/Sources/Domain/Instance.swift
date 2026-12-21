@@ -10,6 +10,10 @@ public struct Instance: Sendable, Hashable, Codable {
     /// Whether the server is the home of one person alone.
     public var isSingleUser: Bool
     public var navigation: ServerNavigation?
+    public var maxPostCharacters: Int?
+    public var remoteFollowing: Bool?
+    public var restrictedArticles: Bool?
+    public var requireMediaDescription: Bool?
 
     public init(
         name: String,

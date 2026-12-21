@@ -1,5 +1,8 @@
 package dev.mycroblog.app.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -139,18 +142,20 @@ fun MycroblogRoot(
     LaunchedEffect(key) { if (key !in composed) composed = composed + key }
     val parent = checkNotNull(LocalViewModelStoreOwner.current) { "the root needs a ViewModelStoreOwner" }
     val owner = remember(key, parent) { ContextViewModelStoreOwner(viewModel.viewModelStore(key), parent) }
-    holder.SaveableStateProvider(key) {
-        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-            ContextRoot(
-                requestPush = requestPush,
-                key = key,
-                shown = shown,
-                onSignIn = { address ->
-                    viewModel.signInStarted(key)
-                    onSignIn(address)
-                },
-                viewModel = viewModel,
-            )
+    ReaderDisplay(key, { viewModel.displayOptions(shown.context) }) {
+        holder.SaveableStateProvider(key) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                ContextRoot(
+                    requestPush = requestPush,
+                    key = key,
+                    shown = shown,
+                    onSignIn = { address ->
+                        viewModel.signInStarted(key)
+                        onSignIn(address)
+                    },
+                    viewModel = viewModel,
+                )
+            }
         }
     }
 }
@@ -320,7 +325,12 @@ private fun ContextRoot(
             }
         }
         entry<FundingKey> {
-            shown.navigation?.funding?.let { FundingScreen(it, state.navigateUp(FundingKey)) }
+            val context = shown.context
+            if (context != null) {
+                shown.navigation?.funding?.let {
+                    FundingScreen(it, context, state.navigateUp(FundingKey))
+                }
+            }
         }
         entry<SupportersKey> {
             val server = shown.navigation
@@ -350,7 +360,18 @@ private fun ContextRoot(
             val listDetail = rememberListDetailSceneStrategy<NavKey>(
                 backNavigationBehavior = BackNavigationBehavior.PopLatest,
             )
-            NavDisplay(shown, sceneStrategies = listOf(listDetail), onBack = state::back)
+            if (dev.mycroblog.core.designsystem.LocalReduceMotion.current) {
+                NavDisplay(
+                    shown,
+                    sceneStrategies = listOf(listDetail),
+                    onBack = state::back,
+                    transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                    popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                    predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                )
+            } else {
+                NavDisplay(shown, sceneStrategies = listOf(listDetail), onBack = state::back)
+            }
         }
     }
     // The editor and media viewer take the whole window, without the navigation.

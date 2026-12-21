@@ -62,6 +62,7 @@ internal fun ThreadRoute(
     viewModel: ThreadViewModel,
     context: ReaderContext,
     onReply: (String) -> Unit,
+    onCompose: (dev.mycroblog.feature.timeline.api.ComposeKey) -> Unit,
     onQuote: (String, PostVisibility?) -> Unit,
     onEditArticle: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
@@ -76,7 +77,7 @@ internal fun ThreadRoute(
     val focus = stored.posts.getOrNull(stored.focusIndex)
     val filter = focus?.post?.post?.filterLabel
     var revealed by remember(context, stored.postId, filter) { mutableStateOf(false) }
-    val uiState = if (filter != null && focus != null) {
+    val uiState = if (filter != null) {
         stored.copy(openContent = if (revealed) stored.openContent + focus.id else stored.openContent - focus.id)
     } else {
         stored
@@ -113,6 +114,11 @@ internal fun ThreadRoute(
                 }
             }
             if (context.accountId != null && (post.filterLabel == null || item.id in uiState.openContent)) {
+                if (context.accountId == post.accountId && post.eventId == null && post.article == null &&
+                    post.omittedMediaCount == 0
+                ) {
+                    Redraft(context, post.id, onCompose)
+                }
                 PostActions(
                     context,
                     item.post,
@@ -124,10 +130,10 @@ internal fun ThreadRoute(
                 )
             }
         },
-        pending = { if (context.accountId != null) Outbox(context, uiState.postId) },
+        pending = { if (context.accountId != null) Outbox(context, uiState.postId, edit = onCompose) },
         onRefresh = viewModel::refresh,
         onToggleContent = { id ->
-            if (filter != null && id == focus?.id) revealed = !revealed else viewModel.toggleContent(id)
+            if (filter != null && id == focus.id) revealed = !revealed else viewModel.toggleContent(id)
         },
         onToggleMedia = viewModel::toggleMedia,
         onOpenPost = onOpenPost,

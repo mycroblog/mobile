@@ -115,6 +115,25 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun moveKeepsTheForegroundServiceButRequiresFreshConsentAndStartsMuted() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.ready.complete(Unit)
+        session.microphone(true)
+        runCurrent()
+        assertTrue(media.mic)
+        assertFalse(session.move("stale", "other"))
+        assertTrue(media.mic)
+        assertTrue(session.move("session", "other"))
+        runCurrent()
+        assertEquals(2, api.joins)
+        assertEquals(session.token, foreground.active)
+        assertEquals("other", session.room?.id)
+        assertFalse(media.mic)
+        assertFalse(foreground.capturing)
+    }
+
+    @Test
     fun serviceFailureDoesNotJoinAndDoesNotLeaveAnActiveCall() = runTest {
         foreground.refuse = true
         val session = active.start(user.context, "room", null)
@@ -175,7 +194,7 @@ class VoiceSessionTest {
         private val room = Room("room", VoiceSettings(), "host", 1, listOf(me), true)
         override suspend fun join(context: ReaderContext, id: String): RoomJoin {
             joins++
-            return RoomJoin(room, "session", RoomGrant("grant", System.currentTimeMillis() + 3_600_000))
+            return RoomJoin(room.copy(id = id), "session", RoomGrant("grant", System.currentTimeMillis() + 3_600_000))
         }
         override suspend fun stream(
             context: ReaderContext,
@@ -183,7 +202,7 @@ class VoiceSessionTest {
             session: String,
             emit: suspend (RoomEvent) -> Unit,
         ) {
-            emit(RoomEvent.State(room))
+            emit(RoomEvent.State(room.copy(id = id)))
             awaitCancellation()
         }
         override suspend fun mic(context: ReaderContext, id: String, session: String, on: Boolean) {

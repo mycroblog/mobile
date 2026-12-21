@@ -8,7 +8,9 @@ data class VoiceSettings(
     val visibility: String = "local",
     val speakers: String = "manual",
     val capacity: Int? = null,
-    val post: String = "",
+    /** null skips the post. Empty publishes only the link. */
+    val post: String? = null,
+    val postLanguage: String = "",
 )
 
 data class RoomMember(
@@ -39,6 +41,7 @@ data class RoomEntry(
     val available: Boolean,
     val endedAt: Long? = null,
     val endReason: String? = null,
+    val openedAt: Long? = null,
 )
 data class RoomPage(val entries: List<RoomEntry>, val next: String?)
 data class RoomGrant(val json: String, val expiresAt: Long)

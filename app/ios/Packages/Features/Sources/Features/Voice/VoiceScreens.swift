@@ -34,6 +34,8 @@ struct VoiceRoomScreen: View {
                     ContentUnavailableView("Another Account Is in a Call", systemImage: "phone")
                 } else if call.join == nil {
                     ProgressView("Joining…")
+                } else if let model, id != call.room?.id, model !== call {
+                    VoiceContent(model: model, session: session, id: id)
                 } else {
                     VoiceContent(model: call, session: session, id: call.room?.id)
                 }
@@ -47,7 +49,7 @@ struct VoiceRoomScreen: View {
             guard let factory = session.makeVoiceMedia,
                 let api = (session.accountManager as? any VoiceAccounts)?.voiceService(for: account)
             else { return }
-            if let call = session.voiceCalls.current, call.account.id == account.id {
+            if let call = session.voiceCalls.current, call.account.id == account.id, let id, call.room?.id == id {
                 model = call
                 return
             }
@@ -88,9 +90,16 @@ private struct VoiceContent: View {
     @State private var invitations = false
     @State private var ending = false
     @State private var denied = false
+    @State private var moving: String?
+    @State private var removing: RoomMember?
+    @State private var transferring: RoomMember?
+    @State private var transferAndLeave = false
 
     var body: some View {
         List {
+            if let active = session.voiceCalls.current, active !== model, let current = active.room {
+                Button("Return to Active Room", systemImage: "phone.fill") { open?.open(current.id) }
+            }
             if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
             if model.busy { ProgressView() }
             if model.disconnected {
@@ -135,6 +144,37 @@ private struct VoiceContent: View {
         .sheet(isPresented: $invitations) {
             RoomInvitations(model: model, session: session)
         }
+        .confirmationDialog(
+            "Leave the current room and join this one muted?",
+            isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }),
+            titleVisibility: .visible, presenting: moving
+        ) { previous in
+            Button("Move Here") {
+                if let id { model.run { try await model.move(from: previous, to: id) } }
+            }
+        }
+        .confirmationDialog(
+            "Remove participant permanently?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible, presenting: removing
+        ) { person in
+            Button("Remove Participant", role: .destructive) { model.perform(.remove(person.id)) }
+        } message: { person in
+            Text("\(person.handle) will no longer be able to see or join this room.")
+        }
+        .confirmationDialog(
+            "Transfer host privileges?",
+            isPresented: Binding(get: { transferring != nil }, set: { if !$0 { transferring = nil } }),
+            titleVisibility: .visible, presenting: transferring
+        ) { person in
+            if transferAndLeave {
+                Button("Transfer and Leave", role: .destructive) { model.leave(next: person.id) }
+            } else {
+                Button("Transfer Host") { model.perform(.handover(person.id)) }
+            }
+        } message: { person in
+            Text("\(person.handle) will control the room settings and can end the call.")
+        }
         .confirmationDialog("End the room for everyone?", isPresented: $ending, titleVisibility: .visible) {
             Button("End Room", role: .destructive) { model.perform(.end) }
         }
@@ -143,6 +183,7 @@ private struct VoiceContent: View {
     @ViewBuilder private var lobby: some View {
         Section {
             Button("Start a Room", systemImage: "plus") { editing = true }
+                .disabled(session.voiceCalls.current != nil)
             Picker("Rooms", selection: $history) {
                 Text("Open Rooms").tag(false)
                 Text("History").tag(true)
@@ -167,9 +208,15 @@ private struct VoiceContent: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(verbatim: entry.title)
-                        Text(verbatim: entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        if let start = entry.openedAt {
+                            Text("Opened \(start, format: .dateTime.year().month().day().hour().minute())").font(
+                                .subheadline)
+                        } else {
+                            Text(verbatim: entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        }
                         if let end = entry.endedAt {
-                            Text("Ended \(end.formatted())").font(.subheadline)
+                            Text("Ended \(end, format: .dateTime.year().month().day().hour().minute())").font(
+                                .subheadline)
                             Text(reasonLabel(entry.endReason)).font(.caption)
                         }
                     }
@@ -194,8 +241,16 @@ private struct VoiceContent: View {
             if !room.options.tags.isEmpty { Text(verbatim: room.options.tags) }
             LabeledContent("Participants", value: "\(room.count)/\(room.options.capacity ?? room.count)")
             if model.join == nil {
-                Button("Join with Microphone Off", systemImage: "headphones") {
-                    model.run { try await model.enter { try await model.service.joinRoom(room.id) } }
+                if let active = session.voiceCalls.current {
+                    if let previous = active.movableSession {
+                        Button("Move Here", systemImage: "headphones") { moving = previous }
+                    } else {
+                        Text("Leave your current room before joining another.")
+                    }
+                } else {
+                    Button("Join with Microphone Off", systemImage: "headphones") {
+                        model.run { try await model.enter { try await model.service.joinRoom(room.id) } }
+                    }
                 }
             } else {
                 if !model.connected {
@@ -286,10 +341,16 @@ private struct VoiceContent: View {
                         } else {
                             Button("Make Co-host") { model.perform(.promote(person.id)) }
                         }
-                        Button("Transfer Host") { model.perform(.handover(person.id)) }
-                        Button("Transfer and Leave") { model.leave(next: person.id) }
+                        Button("Transfer Host") {
+                            transferAndLeave = false
+                            transferring = person
+                        }
+                        Button("Transfer and Leave") {
+                            transferAndLeave = true
+                            transferring = person
+                        }
                     }
-                    Button("Remove Participant", role: .destructive) { model.perform(.remove(person.id)) }
+                    Button("Remove Participant", role: .destructive) { removing = person }
                 } label: {
                     Label("Manage Participant", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                 }
@@ -320,7 +381,11 @@ private struct RoomInvitations: View {
                             }
                         }
                     }.disabled(query.isEmpty)
-                    ForEach(model.people.filter { $0.id != model.account.accountID }) { user in
+                    ForEach(
+                        model.people.filter {
+                            $0.id != model.account.accountID && $0.handle?.dropFirst().contains("@") == false
+                        }
+                    ) { user in
                         Menu(user.handle ?? user.id) {
                             Button("Invite Listener") { model.perform(.invite(user.id, speaker: false)) }
                             Button("Invite Speaker") { model.perform(.invite(user.id, speaker: true)) }
@@ -347,6 +412,11 @@ private struct RoomEditor: View {
     @State private var options: RoomOptions
     @Environment(\.dismiss) private var dismiss
 
+    private var withinLimits: Bool {
+        options.name.unicodeScalars.count <= 100 && options.description.unicodeScalars.count <= 500
+            && options.tags.split { $0 == "," || $0.isWhitespace }.count <= 5
+    }
+
     init(model: VoiceModel, initial: RoomOptions?) {
         self.model = model
         _options = State(initialValue: initial ?? RoomOptions())
@@ -357,9 +427,14 @@ private struct RoomEditor: View {
             Form {
                 if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
                 TextField("Name", text: $options.name)
+                    .onChange(of: options.name) { old, new in if options.post == old { options.post = new } }
                 TextField("Emoji", text: $options.icon)
                 TextField("Description", text: $options.description, axis: .vertical)
                 TextField("Hashtags", text: $options.tags)
+                if !withinLimits {
+                    Text("Use up to 100 characters for the name, 500 for the description and five hashtags.")
+                        .foregroundStyle(.red)
+                }
                 TextField("Maximum participants", value: $options.capacity, format: .number).keyboardType(.numberPad)
                 Picker("Who Can Join", selection: $options.visibility) {
                     Text("Local").tag("local")
@@ -375,8 +450,26 @@ private struct RoomEditor: View {
                     Text("Mutuals").tag("mutuals")
                     Text("Manual").tag("manual")
                 }
-                if model.room == nil && ["local", "followers"].contains(options.visibility) {
-                    TextField("Opening Post", text: $options.post, axis: .vertical)
+                if model.room == nil && options.allowsPost {
+                    Toggle(
+                        "Publish a post with the room link",
+                        isOn: Binding(
+                            get: { options.post != nil }, set: { options.post = $0 ? options.name : nil }
+                        ))
+                    if options.post != nil {
+                        TextField(
+                            "Opening Post",
+                            text: Binding(
+                                get: { options.post ?? "" }, set: { options.post = $0 }
+                            ), axis: .vertical)
+                        TextField("Language (optional)", text: $options.postLanguage)
+                            .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        if options.visibility == "followers" {
+                            Text("Only followers will see this post.").font(.footnote)
+                        } else {
+                            Text("The post stays on this server.").font(.footnote)
+                        }
+                    }
                 }
             }
             .navigationTitle(model.room == nil ? "Start a Room" : "Edit Room")
@@ -388,13 +481,13 @@ private struct RoomEditor: View {
                             if let room = model.room {
                                 model.room = try await model.service.editRoom(room.id, options: options)
                             } else {
-                                if !["local", "followers"].contains(options.visibility) { options.post = "" }
                                 try await model.enter { try await model.service.startRoom(options) }
                             }
                             dismiss()
                         }
                     }.disabled(
-                        model.busy || options.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        model.busy || !withinLimits
+                            || options.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || (options.capacity ?? 2) < 2)
                 }
             }

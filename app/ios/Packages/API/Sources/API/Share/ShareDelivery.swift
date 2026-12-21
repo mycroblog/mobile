@@ -57,6 +57,18 @@ public final class ShareDelivery: Sendable {
 
     public func stop() { visible.withLock { $0 = false } }
 
+    @concurrent public func prepare(_ link: SharedLink, as account: SignedInAccount) async throws -> PostDraft {
+        guard visible.withLock({ $0 }), accounts().contains(where: { $0.id == account.id }) else {
+            throw AuthenticationError.signedOut
+        }
+        let tokens = TokenRefresher(
+            key: account.id, store: credentials, lease: lease, session: session,
+            backgroundTime: Self.activity, canRefresh: { [weak self] in self?.visible.withLock { $0 } == true })
+        let client = APIClient(origin: account.origin, session: session, tokens: tokens)
+        let defaults = account.postingDefaults ?? PostingDefaults(visibility: .private)
+        return try await client.sharedDraft(link, as: account, defaults: defaults)
+    }
+
     @concurrent public func send(_ draft: PostDraft, as account: SignedInAccount) async throws -> ShareResult {
         try Task.checkCancellation()
         guard visible.withLock({ $0 }), accounts().contains(where: { $0.context == account.context })

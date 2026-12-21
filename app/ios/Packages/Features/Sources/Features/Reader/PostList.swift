@@ -46,6 +46,7 @@ struct PostList<Rows: View>: View {
     let ids: [String]
     let saved: ReadingPosition?
     var focus: String?
+    var jump = 0
     let save: (ReadingPosition?) -> Void
     @ViewBuilder let rows: (PostListGeometry, @escaping (String) -> Void) -> Rows
 
@@ -92,6 +93,10 @@ struct PostList<Rows: View>: View {
             }
         }
         .onAppear { restore() }
+        .onChange(of: jump) {
+            restoration?.cancel()
+            position.scrollTo(edge: .top)
+        }
         .onDisappear {
             restoration?.cancel()
             geometry.interacting = false

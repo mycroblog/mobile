@@ -1,0 +1,11 @@
+<resources>
+    <string name="community_history">All announcements</string>
+    <string name="community_announcement_detail">View announcement</string>
+    <string name="community_end">End date · %1$s</string>
+    <string name="community_ended">Ended</string>
+    <string name="community_revised">Updated %1$s</string>
+    <string name="community_federation">Your server does not allow new follows on other servers.</string>
+    <string name="community_stop">Unfollow %1$s?</string>
+    <string name="community_hide_boosts">Hide boosts on Home</string>
+    <string name="community_show_boosts">Show boosts on Home</string>
+</resources>

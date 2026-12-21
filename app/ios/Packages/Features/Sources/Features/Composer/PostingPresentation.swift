@@ -4,6 +4,7 @@ import SwiftUI
 /// The scene stores only the route. Draft contents stay with the account in its outbox.
 struct PostingPresentation: ViewModifier {
     let session: ReaderSession
+    let openMessage: (String) -> Void
     let account: SignedInAccount?
 
     @SceneStorage("RootView.draftID") private var draftID = ""
@@ -14,6 +15,9 @@ struct PostingPresentation: ViewModifier {
     @State private var selected: PostDraft?
     @State private var activeAccountID: String?
     @State private var failedToOpen = false
+    @State private var pendingMessage: String?
+    @State private var preparingLink = false
+    @State private var failedLink = false
 
     func body(content: Content) -> some View {
         content
@@ -39,6 +43,24 @@ struct PostingPresentation: ViewModifier {
                     .id(posting.account.id)
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .displaySettingsChanged)) { _ in
+                Task { await session.refreshAccounts() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: DeliveredMessage.notification)) { notification in
+                guard let delivery = notification.object as? DeliveredMessage, delivery.context == account?.context,
+                    delivery.draftID == pendingMessage
+                else { return }
+                pendingMessage = nil
+                openMessage(delivery.postID)
+            }
+            .onOpenURL { url in
+                if let account, let link = SharedLink(url, for: account.origin) { useLink(link) }
+            }
+            .alert("Cannot Open Shared Post", isPresented: $failedLink) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Check that the post is available and allows this interaction.")
+            }
             .onAppear {
                 activeAccountID = account?.id
                 restore()
@@ -58,10 +80,26 @@ struct PostingPresentation: ViewModifier {
             }
     }
 
+    private func useLink(_ link: SharedLink) {
+        guard composer == nil, !browsing, !preparingLink, let account,
+            let client = session.social(in: account.context)?.client
+        else { return }
+        preparingLink = true
+        Task {
+            defer { preparingLink = false }
+            do {
+                let draft = try await client.sharedDraft(
+                    link, as: account, defaults: account.postingDefaults ?? PostingDefaults(visibility: .private))
+                guard activeAccountID == account.id, composer == nil, !browsing else { return }
+                posting?.present(draft)
+            } catch { if activeAccountID == account.id { failedLink = true } }
+        }
+    }
+
     private var posting: Posting? {
         guard let account, !account.needsSignIn, let outbox = session.outbox else { return nil }
         return Posting(
-            account: account, outbox: outbox,
+            account: account, outbox: outbox, share: useLink,
             browse: {
                 draftAccount = account.id
                 browsing = true
@@ -79,6 +117,7 @@ struct PostingPresentation: ViewModifier {
                     draftAccount = account.id
                     draftTarget = draft.storageTarget
                     draftID = draft.id
+                    pendingMessage = draft.isNewMessage ? draft.id : nil
                     composer = session.composer(for: account, draft: draft)
                 } catch {
                     failedToOpen = true
@@ -111,11 +150,14 @@ struct PostingPresentation: ViewModifier {
 struct Posting {
     let account: SignedInAccount
     let outbox: any PostOutbox
+    let share: (SharedLink) -> Void
     let browse: () -> Void
     let present: (PostDraft) -> Void
 
     func open(_ item: TimelineItem?, _ direct: Bool) {
-        present(direct ? PostComposer.newMessage() : PostComposer.newDraft(replyingTo: item, as: account))
+        var draft = direct ? PostComposer.newMessage() : PostComposer.newDraft(replyingTo: item, as: account)
+        if direct, let defaults = account.postingDefaults { draft.apply(defaults) }
+        present(draft)
     }
 
     func openBoard(_ event: String, replyingTo item: TimelineItem? = nil) {
@@ -132,8 +174,10 @@ struct Posting {
         else { return }
         var draft = PostDraft()
         draft.quoteID = item.post.id
+        draft.needsApproval = item.post.actions?.requiresQuoteApproval
         draft.visibility = item.post.visibility
         draft.replyVisibility = item.post.visibility
+        draft.apply(account.postingDefaults ?? PostingDefaults(visibility: .private))
         present(draft)
     }
 }

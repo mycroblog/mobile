@@ -98,6 +98,24 @@ public struct PostCounts: Sendable, Hashable, Codable {
     }
 }
 
+public struct PostLinkCard: Sendable, Hashable, Codable {
+    public let url: URL
+    public let title: String
+    public let description: String
+    public let site: String
+    public let image: URL?
+    public let alt: String?
+
+    public init(url: URL, title: String, description: String, site: String, image: URL?, alt: String?) {
+        self.url = url
+        self.title = title
+        self.description = description
+        self.site = site
+        self.image = image
+        self.alt = alt
+    }
+}
+
 /// A post, with its content parsed. A boost is a post of its own whose `boostOf` names the boosted post.
 public struct Post: Sendable, Hashable, Codable, Identifiable {
     public var id: String
@@ -124,6 +142,9 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     /// How many media the server left out of `media`.
     public var omittedMediaCount: Int
     public var counts: PostCounts
+    public var language: String?
+    public var card: PostLinkCard?
+    public var followedTags: [String]?
     public var filterTitles: [String]?
     public var filterLabel: String? {
         guard let titles = filterTitles, !titles.isEmpty else { return nil }

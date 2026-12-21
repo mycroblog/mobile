@@ -12,6 +12,8 @@ import dev.mycroblog.core.api.models.CreateStatusRequest
 import dev.mycroblog.core.api.models.EventBoardPostCreate
 import dev.mycroblog.core.api.models.MediaAttachment
 import dev.mycroblog.core.api.models.MediaAttachmentState
+import dev.mycroblog.core.api.models.MediaFocus
+import dev.mycroblog.core.api.models.MediaUpdate
 import dev.mycroblog.core.api.models.PollInput
 import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.api.models.StatusMediaItem
@@ -40,7 +42,8 @@ import kotlinx.coroutines.delay
 import kotlinx.io.asSource
 import kotlinx.io.buffered
 
-internal class PostRefused(val failure: PostFailure, val reason: String? = null) : Exception()
+internal class PostRefused(val failure: PostFailure, val reason: String? = null, val decision: String? = null) :
+    Exception()
 
 /** The upload ids and multipart boundaries are stable even when WorkManager starts in a new process. */
 internal class PostSender(
@@ -62,6 +65,7 @@ internal class PostSender(
                         storage.dao.uploaded(post.id, json.encodeToString(uploads))
                     }
             uploader.awaitReady(id, active)
+            uploader.updateFocus(id, item)
             StatusMediaItem(id, item.description.ifBlank { null })
         }
         draft.eventId?.let { board ->
@@ -112,6 +116,13 @@ internal class MediaUploader(
     private val context: String,
     private val key: String,
 ) {
+    suspend fun updateFocus(id: UUID, media: DraftMedia) {
+        val target = media.focus ?: return
+        if (target == media.storedFocus) return
+        val update = MediaUpdate(focus = MediaFocus(target.x, target.y))
+        MediaClient(client).updateMedia(update, id, "$key:focus:$id").accepted()
+    }
+
     suspend fun awaitReady(id: UUID, active: suspend () -> Boolean) {
         val api = MediaClient(client)
         repeat(30) {
@@ -171,5 +182,5 @@ private fun NetworkError.refused(): Nothing {
     } else {
         null
     }
-    throw PostRefused(failure, listOfNotNull(title, decision).joinToString("\n"))
+    throw PostRefused(failure, title, decision)
 }

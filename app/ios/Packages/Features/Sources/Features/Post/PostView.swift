@@ -21,6 +21,8 @@ struct PostView: View {
     var isFocused = false
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.openSocial) private var openSocial
+    @Environment(\.socialModel) private var socialModel
     @Environment(\.openMedia) private var openMedia
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
@@ -64,7 +66,13 @@ struct PostView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 12)
         } else {
-            visiblePost.onDisappear { revealedFilter = nil }
+            visiblePost.environment(
+                \.openURL,
+                OpenURLAction { url in
+                    openLink(url)
+                    return .handled
+                }
+            ).onDisappear { revealedFilter = nil }
         }
     }
 
@@ -98,6 +106,14 @@ struct PostView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let poll = post.poll { PollSummary(poll: poll) }
+                        if let card = post.card {
+                            PostLinkPreview(card: card, hidden: post.isSensitive && !isMediaShown)
+                            if post.isSensitive && card.image != nil {
+                                Button(
+                                    isMediaShown ? LocalizedStringKey("Hide Preview") : "Show Preview",
+                                    action: toggleMedia)
+                            }
+                        }
                         if !post.media.isEmpty || post.omittedMediaCount > 0 {
                             MediaGrid(
                                 media: post.media,
@@ -155,7 +171,7 @@ struct PostView: View {
             }
             ForEach(Array(links.enumerated()), id: \.offset) { _, link in
                 Button {
-                    openURL(link.url)
+                    openLink(link.url)
                 } label: {
                     Text(verbatim: link.title)
                 }
@@ -259,6 +275,21 @@ struct PostView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityHidden(true)
+        }
+    }
+
+    private func openLink(_ url: URL) {
+        if !isContentHidden, !isMediaHidden, let openMedia,
+            let index = post.media.firstIndex(where: { $0.url == url })
+        {
+            openMedia(item, index)
+        } else if socialModel != nil, let openSocial, !isContentHidden,
+            let link = post.content.flatMap(\.runs).compactMap(\.link).first(where: { $0.url == url }),
+            let route = link.route(mentions: post.actions?.mentionLinks)
+        {
+            openSocial.open(route)
+        } else {
+            openURL(url)
         }
     }
 
@@ -396,6 +427,35 @@ private struct UnshownPartsLine: View {
                 // Only the button opens the web, not the whole row of a list.
                 .buttonStyle(.borderless)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct PostLinkPreview: View {
+    let card: PostLinkCard
+    let hidden: Bool
+    @Environment(\.displayOptions) private var options
+
+    var body: some View {
+        Link(destination: card.url) {
+            VStack(alignment: .leading, spacing: 4) {
+                if !hidden, let image = card.image, ["https", "http"].contains(image.scheme?.lowercased() ?? "") {
+                    AsyncImage(url: image) { photo in
+                        photo.resizable().scaledToFit().frame(maxHeight: options.smallCards ? 72 : 260)
+                            .accessibilityLabel(Text(verbatim: card.alt ?? ""))
+                    } placeholder: {
+                        EmptyView()
+                    }
+                }
+                Text(verbatim: card.title.isEmpty ? card.url.absoluteString : card.title).font(.headline)
+                if !options.smallCards && !card.description.isEmpty {
+                    Text(verbatim: card.description).lineLimit(4)
+                }
+                Text(verbatim: card.site).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
         }
     }
 }

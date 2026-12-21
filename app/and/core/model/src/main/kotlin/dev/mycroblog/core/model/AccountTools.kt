@@ -1,6 +1,7 @@
 package dev.mycroblog.core.model
 
 enum class AccountSection {
+    RETENTION,
     PUBLISHING,
     DELIVERY,
     REQUESTS,
@@ -20,6 +21,8 @@ enum class AccountSection {
     SUPPORTERS,
     MEMBERSHIP,
     LISTING,
+    ABOUT,
+    FINANCE,
     COSTS,
     INCOME,
     RATES,
@@ -38,6 +41,8 @@ enum class AccountButton {
     MUTE,
     ALIAS,
     CREATE,
+    REQUEST_EMOJI,
+    REPLACE_IMAGE,
     EDIT,
     ENABLE,
     DISABLE,
@@ -52,9 +57,25 @@ data class AccountItem(
     val choices: List<String> = emptyList(),
 )
 
-data class AccountPage(val items: List<AccountItem>, val cursor: String? = null)
+data class DisplayOptions(
+    val language: String? = null,
+    val zone: String? = null,
+    val autoInsert: Boolean = true,
+    val smallCards: Boolean = false,
+    val languages: List<String> = emptyList(),
+) {
+    fun accepts(language: String?) = language.isNullOrEmpty() || language == "und" || languages.isEmpty() ||
+        languages.any { it.equals(language, true) }
+}
+
+data class AccountPage(val items: List<AccountItem>, val cursor: String? = null, val options: DisplayOptions? = null)
+
+data class EmojiSubmission(val shortcode: String, val replacing: String? = null) {
+    val valid: Boolean get() = replacing != null || shortcode.matches(Regex("[A-Za-z0-9_]{2,30}"))
+}
 
 interface AccountTools {
+    suspend fun submitEmoji(context: ReaderContext, request: EmojiSubmission, data: ByteArray, mime: String)
     suspend fun page(context: ReaderContext, section: AccountSection, cursor: String? = null): AccountPage
     suspend fun apply(
         context: ReaderContext,

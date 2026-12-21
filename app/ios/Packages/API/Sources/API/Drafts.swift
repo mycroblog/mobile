@@ -72,10 +72,15 @@ extension APIClient {
     }
 
     public func saveDraft(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> String {
+        try await saveDraftVersion(draft, mediaIDs: mediaIDs, key: key).id
+    }
+
+    public func saveDraftVersion(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> DraftVersion {
         guard draft.eventID == nil, draft.editingArticleID == nil,
             draft.article == nil || draft.canBeArticle, draft.media.count == mediaIDs.count,
             let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue)
         else { throw TimelineLoadError.invalidAnswer }
+        try await applyFocus(draft, ids: mediaIDs, key: key)
         let media = draft.attachments(mediaIDs)
         let policy = try draft.policyJSON.map {
             try JSONDecoder().decode(Components.Schemas.InteractionPolicyChange.self, from: $0)
@@ -100,12 +105,12 @@ extension APIClient {
             switch try await generated.updateDraft(
                 path: .init(id: id), headers: .init(ifMatch: tag, idempotencyKey: key), body: .json(request))
             {
-            case .ok(let response): return try response.body.json.id
+            case .ok(let response): return DraftVersion(id: try response.body.json.id, tag: response.headers.eTag)
             case .default(let status, let response): throw Self.timelineError(status: status, response)
             }
         }
         switch try await generated.createDraft(headers: .init(idempotencyKey: key), body: .json(request)) {
-        case .created(let response): return try response.body.json.id
+        case .created(let response): return DraftVersion(id: try response.body.json.id, tag: response.headers.eTag)
         case .default(let status, let response): throw Self.timelineError(status: status, response)
         }
     }
@@ -181,6 +186,7 @@ extension APIClient {
             draft.media.count == mediaIDs.count,
             let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue)
         else { throw TimelineLoadError.invalidAnswer }
+        try await applyFocus(draft, ids: mediaIDs, key: key)
         let cover = draft.attachments(mediaIDs).first.map { Components.Schemas.ArticleCoverInput(value1: $0) }
         let language = draft.language.isEmpty ? nil : draft.language
         if let id = draft.editingArticleID {
@@ -197,7 +203,10 @@ extension APIClient {
         let request = Components.Schemas.CreateArticleRequest(
             title: article.title, summary: article.summary, cover: cover,
             text: draft.text, tags: article.hashtags, language: language, visibility: .init(value1: visibility),
-            sensitive: draft.sensitive)
+            sensitive: draft.sensitive,
+            interactionPolicy: try draft.policyJSON.map {
+                .init(value1: try JSONDecoder().decode(Components.Schemas.InteractionPolicyChange.self, from: $0))
+            })
         switch try await generated.createArticle(headers: .init(idempotencyKey: key), body: .json(request)) {
         case .created(let response): return PostPage(status: try response.body.json)
         case .unprocessableContent(let response):

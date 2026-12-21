@@ -279,6 +279,7 @@ private fun Notification.storedDetails(): String? {
         interactionId = interactionRequestId,
         draftId = scheduledStatusFailure?.draftId,
         movedTo = accountMove?.target?.id?.toString(),
+        announcementId = announcement?.id?.toString(),
         description = listOfNotNull(
             reaction?.name, event?.title, voiceRoom?.name, announcement?.title,
             scheduledStatusFailure?.let { "${it.publishAt} · ${it.reason.value.replace('_', ' ')}" },

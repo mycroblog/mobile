@@ -135,6 +135,17 @@ extension Post {
             ),
             unshownParts: Self.unshownParts(of: status)
         )
+        language = status.language
+        followedTags = status.followedTags
+        if let value = status.card, let destination = URL(string: value.url),
+            let scheme = destination.scheme?.lowercased(), ["https", "http"].contains(scheme)
+        {
+            card = PostLinkCard(
+                url: destination, title: value.title, description: value.description,
+                site: [value.siteName, value.authorName].compactMap { $0 }.filter { !$0.isEmpty }.joined(
+                    separator: " · "),
+                image: value.image.flatMap { URL(string: $0.url) }, alt: value.image?.description)
+        }
         if let value = status.article {
             article = PostArticle(title: value.title, summary: value.summary)
             if let cover = value.cover?.value1 { media = [MediaAttachment(cover)] }
@@ -152,6 +163,13 @@ extension Post {
                 mentions: Dictionary(
                     status.mentions.map { ($0.id, "@" + $0.acct) }, uniquingKeysWith: { first, _ in first }))
         }
+        actions?.mentionLinks = Dictionary(
+            status.mentions.map { ($0.url, $0.id) }, uniquingKeysWith: { first, _ in first })
+        actions?.requiresReplyApproval = status.permissions?.value1.reply.value1 == .pending
+        actions?.requiresQuoteApproval = status.permissions?.value1.quote.value1 == .pending
+        actions?.requiresBoostApproval = status.permissions?.value1.announce.value1 == .pending
+        actions?.pendingBoost = status.boostApproval?.value1 == .pending
+        actions?.approval = status.approval?.value1.rawValue
         actions?.pinned = status.pinned
         actions?.muted = status.muted
         actions?.reaction = status.reactions.first { $0.value2.me == true }?.value1.name

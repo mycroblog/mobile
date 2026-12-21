@@ -244,9 +244,8 @@ extension APIClient: EventService {
         guard draft.eventID == id, draft.media.count == mediaIDs.count, draft.poll?.isValid != false else {
             throw TimelineLoadError.invalidAnswer
         }
-        let media = zip(draft.media, mediaIDs).map {
-            Components.Schemas.StatusMediaItem(id: $1, description: $0.description)
-        }
+        try await applyFocus(draft, ids: mediaIDs, key: key)
+        let media = draft.attachments(mediaIDs)
         let poll = draft.poll.map {
             Components.Schemas.PollInput(
                 options: $0.options, expiresIn: $0.expiresIn, multiple: $0.multiple, hideTotals: $0.hideTotals)

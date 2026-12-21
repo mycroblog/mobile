@@ -4,10 +4,22 @@ import SwiftUI
 struct ModerationScreen: View {
     let model: SocialModel
     @State private var refusal = false
+    @State private var browserFallback = false
+
+    private func load(_ cursor: String?) async throws -> ItemsPage<ModerationDecision> {
+        do {
+            let page = try await model.client.moderation(cursor: cursor)
+            browserFallback = false
+            return page
+        } catch {
+            if !Task.isCancelled { browserFallback = offersWebStatus(error) }
+            throw error
+        }
+    }
     @State private var selected: ModerationDecision?
 
     var body: some View {
-        CommunityList(model: model, load: { try await model.client.moderation(cursor: $0) }) { action in
+        CommunityList(model: model, load: load) { action in
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: action.kind).font(.headline)
                 Text(verbatim: action.reason)
@@ -29,11 +41,29 @@ struct ModerationScreen: View {
             }
         }
         .navigationTitle("Moderation History")
+        .safeAreaInset(edge: .bottom) {
+            if browserFallback {
+                Link(
+                    "Account Status in Browser",
+                    destination: model.account.origin.appending(path: "settings/account/status")
+                )
+                .padding()
+            }
+        }
         .toolbar {
             Button("Refused Post", systemImage: "text.bubble") { refusal = true }
         }
         .sheet(isPresented: $refusal) { AppealForm(model: model, action: nil) }
         .sheet(item: $selected) { AppealForm(model: model, action: $0) }
+    }
+}
+
+private func offersWebStatus(_ error: any Error) -> Bool {
+    guard let problem = error as? TimelineLoadError else { return false }
+    switch problem {
+    case .notFound, .unreachable: return true
+    case .problem(_, let status): return [401, 403, 404, 410].contains(status) || status >= 500
+    case .rateLimited, .invalidAnswer: return false
     }
 }
 
@@ -62,6 +92,7 @@ private struct AppealForm: View {
     @State private var error: String?
     @State private var working = false
     @State private var confirming = false
+    @State private var browserFallback = false
 
     private var id: String { decision.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool {
@@ -112,6 +143,12 @@ private struct AppealForm: View {
                 }
                 if working { ProgressView() }
                 if let error { Text(verbatim: error).foregroundStyle(.red) }
+                if browserFallback, let action {
+                    Link(
+                        "Account Status in Browser",
+                        destination: model.account.origin
+                            .appending(path: "settings/account/status").appending(component: action.id))
+                }
             }
             .disabled(working)
             .navigationTitle(action == nil ? LocalizedStringKey("Refused Post") : "Appeal")
@@ -122,6 +159,7 @@ private struct AppealForm: View {
                 key = UUID().uuidString
                 result = nil
                 error = nil
+                browserFallback = false
             }
             .confirmationDialog("Submit this appeal?", isPresented: $confirming) {
                 Button("Submit Appeal") { Task { await submit(check: false) } }
@@ -133,6 +171,7 @@ private struct AppealForm: View {
         guard !working, check || valid else { return }
         working = true
         error = nil
+        browserFallback = false
         defer { working = false }
         do {
             if let action {
@@ -147,6 +186,9 @@ private struct AppealForm: View {
             }
         } catch TimelineLoadError.notFound where check {
             self.error = String(localized: "No appeal was found for this decision.")
-        } catch { self.error = socialError(error) }
+        } catch {
+            self.error = socialError(error)
+            browserFallback = action != nil && offersWebStatus(error)
+        }
     }
 }

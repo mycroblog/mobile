@@ -16,6 +16,14 @@ struct TimelineScreen: View {
     /// The widest the posts run, so that lines stay readable in a wide window.
     @ScaledMetric(relativeTo: .body) private var readableWidth: CGFloat = 640
 
+    @Environment(\.displayOptions) private var display
+    @Environment(\.socialModel) private var social
+    @Environment(\.openSocial) private var openSocial
+    @State private var presented: String?
+    @State private var jump = 0
+
+    private var matches: [TimelineItem] { model.items.filter { display.accepts($0.post.language) } }
+
     var body: some View {
         content
             .modifier(PostingControls(context: model.context))
@@ -24,6 +32,17 @@ struct TimelineScreen: View {
             // to the top that a tap on the tab asks for both land below the bar.
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.run() }
+            .onChange(of: matches.first?.id, initial: true) { _, current in
+                if presented == nil || !matches.contains(where: { $0.id == presented })
+                    || (display.autoInsert && model.savedPosition == nil)
+                {
+                    presented = current
+                }
+            }
+            .onChange(of: display.autoInsert) { _, auto in if auto { presented = matches.first?.id } }
+            .onChange(of: model.savedPosition) { _, position in
+                if position == nil && display.autoInsert { presented = matches.first?.id }
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -44,6 +63,7 @@ struct TimelineScreen: View {
             .refreshable { await model.refresh() }
         case .idle where model.wasLoaded:
             ScrollView {
+                suggestions
                 ContentUnavailableView {
                     Label("No Posts Yet", systemImage: "text.bubble")
                 } description: {
@@ -57,14 +77,35 @@ struct TimelineScreen: View {
         }
     }
 
+    @ViewBuilder private var suggestions: some View {
+        if model.timeline == .home, let social, social.account.followsNobody == true,
+            social.account.postingDefaults?.singleUser != true
+        {
+            HomeSuggestions(model: social)
+        }
+    }
+
     private var list: some View {
-        PostList(ids: model.items.map(\.id), saved: model.savedPosition, save: model.save(position:)) {
+        let items = matches
+        let waiting = items.firstIndex { $0.id == presented } ?? 0
+        let visible = display.autoInsert ? items[...] : items.dropFirst(waiting)
+        return PostList(ids: visible.map(\.id), saved: model.savedPosition, jump: jump, save: model.save(position:)) {
             geometry, remember in
             if case .failed(let error, let retryAt) = model.status {
                 FailureBanner(error: error, host: model.context.host, retryAt: retryAt, retry: retry)
             }
-            ForEach(model.items) { item in
+            suggestions
+            ForEach(visible) { item in
                 VStack(spacing: 0) {
+                    if model.timeline == .home, item.post.filterLabel == nil, let openSocial {
+                        ForEach(item.post.followedTags ?? [], id: \.self) { tag in
+                            Button {
+                                openSocial.open(.hashtag(tag))
+                            } label: {
+                                Label("#" + tag, systemImage: "number")
+                            }.font(.subheadline)
+                        }
+                    }
                     PostView(
                         item: item,
                         // Kept by post, the boosted one for a boost, so that the thread shows the same choice.
@@ -98,6 +139,16 @@ struct TimelineScreen: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding()
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            if waiting > 0 {
+                Button("Show new posts (\(waiting))") {
+                    presented = items.first?.id
+                    model.save(position: nil)
+                    jump += 1
+                }
+                .buttonStyle(.borderedProminent)
             }
         }
         .refreshable { await model.refresh() }

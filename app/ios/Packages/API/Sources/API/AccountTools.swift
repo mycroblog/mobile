@@ -4,32 +4,85 @@ import GeneratedAPI
 
 extension APIClient: AccountTools {
     public func page(_ section: AccountSection, cursor: String?) async throws -> AccountToolPage {
-        let calendar = Calendar(identifier: .gregorian)
-        let today = Date.now
-        let start = calendar.date(byAdding: .month, value: -11, to: today) ?? today
-        let from = String(start.ISO8601Format().prefix(7)) + "-01"
-        let to = String(today.ISO8601Format().prefix(10))
+        let now = Date.now.ISO8601Format()
+        let year = cursor.flatMap(Int.init) ?? Int(now.prefix(4)) ?? 1970
+        let from = "\(year)-01-01"
+        let to = min(String(now.prefix(10)), "\(year)-12-31")
+        let older = year > 1970 ? String(year - 1) : nil
         switch section {
+        case .retention:
+            switch try await generated.getAutoDeletePolicy() {
+            case .ok(let response):
+                let settings = try response.body.json
+                let limit = settings.value2.serverLimit
+                let rule = limit?.value2.effective ?? settings.value1
+                var rows = [
+                    AccountItem("Automatic deletion", rule.enabled ? "After \(rule.minAgeDays) days" : "Disabled")
+                ]
+                if let limit {
+                    rows.append(.init("Server maximum", "\(limit.value1.maxAgeDays) days"))
+                    if let date = limit.value2.enforceFrom { rows.append(.init("Effective", date.formatted())) }
+                }
+                let exceptions: [(Bool, String)] = [
+                    (rule.keepPinned, "Pinned"), (rule.keepBookmarked, "Bookmarked"),
+                    (rule.keepFavourited, "Favourites"), (rule.keepMedia, "Media"), (rule.keepPolls, "Polls"),
+                    (rule.keepArticles == true, "Articles"),
+                ]
+                let keep = exceptions.filter { $0.0 }.map { $0.1 } + rule.keepVisibilities.map { $0.rawValue }
+                if !keep.isEmpty { rows.append(.init("Keep", keep.joined(separator: ", "))) }
+                if rule.keepMinBoosts > 0 {
+                    rows.append(.init("Keep from this many boosts", String(rule.keepMinBoosts)))
+                }
+                if rule.keepMinFavourites > 0 {
+                    rows.append(.init("Keep from this many favourites", String(rule.keepMinFavourites)))
+                }
+                return AccountToolPage(rows)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         case .publishing:
             switch try await generated.getPreferences() {
             case .ok(let response):
                 let value = try response.body.json
-                return AccountToolPage([
-                    .init(
-                        "Default visibility", value.defaultVisibility.rawValue, "visibility", [.choose],
-                        choices: ["public", "local", "unlisted", "private", "direct"]),
-                    .init("Post language", value.defaultPostLanguage, "language", [.edit]),
-                    .init(
-                        "Timeline languages (comma-separated)", value.timelineLanguages.joined(separator: ", "),
-                        "languages", [.edit]),
-                    option("Require media descriptions", "alt", value.requireMediaDescription),
-                    option("Show new posts automatically", "insert", value.timelineAutoInsert),
-                    .init(
-                        "Link previews", value.linkCardSize.value1.rawValue, "cards", [.choose],
-                        choices: ["large", "small"]),
-                    .init("Time zone", value.timeZone, "zone", [.edit]),
-                    .init("Server language", value.locale, "locale", [.edit]),
-                ])
+                let policy = value.defaultInteractionPolicy.value1
+                func rule(_ title: String, _ target: String, _ value: Components.Schemas.InteractionRule) -> AccountItem
+                {
+                    let audiences = ["nobody", "mentioned", "followers", "everyone"]
+                    let choices = audiences.enumerated().flatMap { index, name in
+                        [name] + audiences.dropFirst(index + 1).map { name + " · approve " + $0 }
+                    }
+                    let label =
+                        value.automatic.rawValue + (value.manual.map { " · approve " + $0.value1.rawValue } ?? "")
+                    return AccountItem(title, label, target, [.choose], choices: choices)
+                }
+                return AccountToolPage(
+                    [
+                        rule("Replies", "reply", policy.reply),
+                        rule("Boosts", "announce", policy.announce.value1),
+                        rule("Quotes", "quote", policy.quote),
+                        .init(
+                            "Default visibility", value.defaultVisibility.rawValue, "visibility", [.choose],
+                            choices: ["public", "local", "unlisted", "private"]),
+                        .init("Post language", value.defaultPostLanguage, "language", [.edit]),
+                        .init(
+                            "Timeline languages (comma-separated)", value.timelineLanguages.joined(separator: ", "),
+                            "languages", [.edit]),
+                        option("Require media descriptions", "alt", value.requireMediaDescription),
+                        option("Show new posts automatically", "insert", value.timelineAutoInsert),
+                        .init(
+                            "Link previews", value.linkCardSize.value1.rawValue, "cards", [.choose],
+                            choices: ["large", "small"]),
+                        .init(
+                            "Time zone (empty for device)", value.timeZoneFollowsBrowser ? "" : value.timeZone, "zone",
+                            [.edit]),
+                        .init(
+                            "Display language (empty for device)", value.localeFollowsBrowser ? "" : value.locale,
+                            "locale", [.edit]),
+                    ],
+                    options: DisplayOptions(
+                        language: value.localeFollowsBrowser ? nil : value.locale,
+                        zone: value.timeZoneFollowsBrowser ? nil : value.timeZone,
+                        autoInsert: value.timelineAutoInsert, smallCards: value.linkCardSize.value1.rawValue == "small",
+                        languages: value.timelineLanguages))
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .delivery:
@@ -112,7 +165,7 @@ extension APIClient: AccountTools {
                 let value = try response.body.json
                 return AccountToolPage(
                     value.items.map {
-                        .init($0.acct ?? "", $0.uri, $0.uri, [.remove])
+                        .init($0.acct ?? "", $0.uri, $0.uri)
                     })
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
@@ -156,12 +209,29 @@ extension APIClient: AccountTools {
             switch try await generated.listOwnCustomEmojis(query: .init(cursor: cursor)) {
             case .ok(let response):
                 let value = try response.body.json
-                return AccountToolPage(
-                    value.value2.items.map {
+                let page = value.value2
+                var rows = [AccountItem]()
+                if cursor == nil {
+                    let limit = page.limit.map { String($0) } ?? "Unlimited"
+                    rows.append(
                         .init(
-                            ":" + $0.shortcode + ":", $0.state.rawValue, $0.id,
-                            [$0.visibleInPicker ? .hide : .display, .delete])
-                    }, cursor: value.value1.nextCursor)
+                            "Monthly usage",
+                            "\(page.used) / \(limit) · \(page.pending) pending · Resets \(page.resetsAt.formatted())"))
+                    if page.limit.map({ page.used < $0 }) ?? true {
+                        rows.append(.init("New custom emoji", "", "", [.requestEmoji]))
+                    }
+                }
+                for item in page.items {
+                    let code = ":" + item.shortcode + ":"
+                    rows.append(
+                        .init(
+                            code, item.state.rawValue, item.id,
+                            [item.visibleInPicker ? .hide : .display, .replaceImage, .delete]))
+                    rows.append(.init(code + " category", item.category ?? "", "category/" + item.id, [.edit]))
+                    rows.append(
+                        .init(code + " aliases", item.aliases.joined(separator: ", "), "aliases/" + item.id, [.edit]))
+                }
+                return AccountToolPage(rows, cursor: value.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .emojiRequests:
@@ -172,7 +242,8 @@ extension APIClient: AccountTools {
                     value.value2.items.map {
                         .init(
                             ":" + $0.shortcode + ":",
-                            [$0.state.rawValue, $0.reason].compactMap { $0 }.joined(separator: " · "), $0.id,
+                            [$0.createdAt.formatted(), $0.state.rawValue, $0.reason].compactMap { $0 }.joined(
+                                separator: " · "), $0.id,
                             $0.state == .pending ? [.withdraw] : [])
                     }, cursor: value.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
@@ -221,10 +292,28 @@ extension APIClient: AccountTools {
             switch try await generated.getOwnSupporterSubscription() {
             case .ok(let response):
                 let value = try response.body.json
-                guard let item = value.subscription else { return AccountToolPage([]) }
-                return AccountToolPage([
-                    .init(item.planName, "\(item.state.rawValue) · \(price(item.price)) / \(item.interval.rawValue)")
-                ])
+                guard let item = value.subscription else {
+                    return AccountToolPage([
+                        .init(
+                            "No subscription",
+                            value.ineligibleReason?.rawValue.replacingOccurrences(of: "_", with: " ") ?? "")
+                    ])
+                }
+                var lines = [
+                    "\(item.state.rawValue) · \(price(item.price)) / \(item.interval.rawValue)",
+                    "Started \(item.startedAt.formatted())",
+                ]
+                if let date = item.periodEndsAt { lines.append("Period ends \(date.formatted())") }
+                if let date = item.graceEndsAt { lines.append("Grace period ends \(date.formatted())") }
+                if let reason = item.endReason {
+                    lines.append(reason.rawValue.replacingOccurrences(of: "_", with: " "))
+                }
+                if let next = item.scheduledChange {
+                    lines.append(
+                        "\(next.effectiveAt.formatted()) · \(next.planName) · \(price(next.price)) / \(next.interval.rawValue)"
+                    )
+                }
+                return AccountToolPage([.init(item.planName, lines.joined(separator: "\n"))])
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .listing:
@@ -234,27 +323,77 @@ extension APIClient: AccountTools {
                 return AccountToolPage([option("Show me in the supporter list", "listed", value.listed)])
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
+        case .about:
+            switch try await generated.getInstance() {
+            case .ok(let response):
+                let value = try response.body.json
+                var rows = [AccountItem(value.name, value.shortDescription ?? value.domain)]
+                if let closure = value.closure {
+                    rows.append(
+                        .init(
+                            "Server closure",
+                            [
+                                closure.message, closure.closesAt.formatted(),
+                                "Export until " + closure.exportUntil.formatted(),
+                            ].compactMap { $0 }.joined(separator: "\n")))
+                }
+                rows += value.rules.map { .init($0.text, $0.hint ?? "") }
+                if case .ok(let summary) = try? await generated.getInstanceOverview(),
+                    let counts = try summary.body.json.counts
+                {
+                    rows.append(.init("Members", "\(counts.members) · Since \(counts.startedAt.formatted())"))
+                }
+                for (name, url) in [
+                    ("Terms", value.termsUrl), ("Privacy", value.privacyPolicyUrl),
+                    ("Commerce", value.commerceDisclosureUrl), ("Service status", value.statusPageUrl),
+                    ("Server software " + value.version, Optional(value.sourceUrl)),
+                ] {
+                    if let url { rows.append(.init(name, url, url)) }
+                }
+                return AccountToolPage(rows)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         case .costs:
             switch try await generated.getInstanceCostTotals(query: .init(granularity: .month, from: from, to: to)) {
             case .ok(let response):
                 let value = try response.body.json
                 return AccountToolPage(
-                    value.periods.map { .init($0.label, $0.totals.map(price).joined(separator: ", ")) })
+                    value.periods.reversed().map {
+                        cost($0.label, $0.totals, $0.estimated, $0.converted, $0.breakdown)
+                    }, cursor: older)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .income:
             switch try await generated.getInstanceIncomeTotals(query: .init(granularity: .month, from: from, to: to)) {
             case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(value.periods.map { .init($0.label, $0.net.map(price).joined(separator: ", ")) })
+                return AccountToolPage(income(try response.body.json, current: cursor == nil), cursor: older)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
+        case .finance:
+            var rows = [AccountItem]()
+            switch try await generated.getFinanceCostTotals(query: .init(granularity: .month, from: from, to: to)) {
+            case .ok(let response):
+                for period in try response.body.json.periods.reversed() {
+                    let detail = period.items.map { item in
+                        [item.provider, item.name, item.memo, price(item.amount)].compactMap { $0 }.joined(
+                            separator: " · ")
+                    }
+                    rows.append(
+                        cost(period.label, period.totals, period.estimated, period.converted, period.breakdown, detail))
+                }
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+            switch try await generated.getFinanceIncomeTotals(query: .init(granularity: .month, from: from, to: to)) {
+            case .ok(let response): rows += income(try response.body.json, current: cursor == nil)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+            if cursor == nil, case .ok(let response) = try await generated.getFinanceExchangeRates() {
+                rows += rates(try response.body.json)
+            }
+            return AccountToolPage(rows, cursor: older)
         case .rates:
             switch try await generated.getInstanceExchangeRates() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.rates.map { .init("\($0.from) → \($0.to)", "\($0.rate) · \($0.effectiveOn.value1)") })
+            case .ok(let response): return AccountToolPage(rates(try response.body.json))
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .restrictions:
@@ -268,6 +407,64 @@ extension APIClient: AccountTools {
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
 
+        }
+    }
+
+    public func submitEmoji(_ request: EmojiSubmission, data: Data, mime: String) async throws {
+        let media = try await uploadAccountImage(data, mime: mime, purpose: "emoji")
+        let body = Components.Schemas.NewCustomEmojiRequest(
+            kind: request.replacing == nil ? .create : .image,
+            shortcode: request.replacing == nil ? request.shortcode : nil,
+            emojiId: request.replacing.map { .init(value1: $0) }, mediaId: media)
+        switch try await generated.createCustomEmojiRequest(
+            headers: .init(idempotencyKey: UUID().uuidString), body: .json(body))
+        {
+        case .created: return
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        case .unprocessableContent: throw TimelineLoadError.invalidAnswer
+        }
+    }
+
+    private func amounts(_ values: [Components.Schemas.Money], _ conversion: Components.Schemas.ConvertedMoney?)
+        -> String
+    {
+        let original = values.map(price).joined(separator: ", ")
+        guard let conversion else { return original }
+        return (["≈ " + price(conversion.amount)] + conversion.unconverted.map(price)).joined(separator: " + ") + " ("
+            + original + ")"
+    }
+
+    private func cost(
+        _ month: String, _ totals: [Components.Schemas.Money], _ estimate: Bool,
+        _ converted: Components.Schemas.ConvertedMoney?, _ breakdown: [Components.Schemas.CostBreakdownLine],
+        _ detail: [String] = []
+    ) -> AccountItem {
+        var lines = [amounts(totals, converted)]
+        lines += breakdown.map {
+            $0.category.rawValue + " · " + $0.provider + " · " + amounts([$0.amount], $0.converted)
+        }
+        return .init(month + (estimate ? " · Estimated costs" : " · Costs"), (lines + detail).joined(separator: "\n"))
+    }
+
+    private func income(_ data: Components.Schemas.IncomeTotals, current: Bool) -> [AccountItem] {
+        var rows = [AccountItem]()
+        if current {
+            for plan in data.plans ?? [] { rows.append(.init(plan.name, "Members · \(plan.members)")) }
+            if data.tips == true { rows.append(.init("Includes tips")) }
+        }
+        for period in data.periods.reversed() {
+            var line = amounts(period.net, period.netConverted)
+            if let balance = period.balance { line += "\nBalance · " + amounts(balance, period.balanceConverted) }
+            rows.append(.init(period.label + " · Income", line))
+        }
+        return rows
+    }
+
+    private func rates(_ rates: Components.Schemas.ExchangeRatesInUse) -> [AccountItem] {
+        rates.rates.map {
+            .init(
+                "\($0.from) → \($0.to)",
+                "\($0.rate) · \($0.effectiveOn.value1) · " + ($0.providerName ?? $0.source.value1.rawValue))
         }
     }
 
@@ -287,12 +484,30 @@ extension APIClient: AccountTools {
         case (.publishing, _):
             let patch: Components.Schemas.UpdatePreferencesRequest
             switch target {
+            case "reply", "announce", "quote":
+                let parts = input.components(separatedBy: " · approve ")
+                guard let automatic = Components.Schemas.InteractionAudience(rawValue: parts[0]) else {
+                    throw TimelineLoadError.invalidAnswer
+                }
+                let manual = parts.dropFirst().first.flatMap(Components.Schemas.InteractionAudience.init(rawValue:))
+                let rule = Components.Schemas.InteractionRule(
+                    automatic: automatic, manual: manual.map { .init(value1: $0) })
+                let change = Components.Schemas.InteractionPolicyChange(
+                    reply: target == "reply" ? rule : nil,
+                    announce: target == "announce" ? .init(value1: rule) : nil, quote: target == "quote" ? rule : nil)
+                patch = .init(defaultInteractionPolicy: .init(value1: change))
             case "language": patch = .init(defaultPostLanguage: input)
             case "languages": patch = .init(timelineLanguages: fields)
             case "alt": patch = .init(requireMediaDescription: enabled)
             case "insert": patch = .init(timelineAutoInsert: enabled)
-            case "zone": patch = .init(timeZone: input, timeZoneFollowsBrowser: false)
-            case "locale": patch = .init(locale: input, localeFollowsBrowser: false)
+            case "zone":
+                patch = .init(
+                    timeZone: input.isEmpty ? TimeZone.current.identifier : input, timeZoneFollowsBrowser: input.isEmpty
+                )
+            case "locale":
+                patch = .init(
+                    locale: input.isEmpty ? Locale.preferredLanguages.first : input, localeFollowsBrowser: input.isEmpty
+                )
             case "cards": patch = .init(linkCardSize: .init(rawValue: input))
             case "visibility": patch = .init(defaultVisibility: .init(rawValue: input))
             default: throw TimelineLoadError.invalidAnswer
@@ -411,6 +626,18 @@ extension APIClient: AccountTools {
             {
             case .noContent: return
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        case (.emojis, .edit):
+            let parts = target.split(separator: "/", maxSplits: 1)
+            guard parts.count == 2 else { throw TimelineLoadError.invalidAnswer }
+            let patch = Components.Schemas.UpdateOwnCustomEmojiRequest(
+                category: parts[0] == "category" ? input : nil, aliases: parts[0] == "aliases" ? fields : nil)
+            switch try await generated.updateOwnCustomEmoji(
+                path: .init(id: String(parts[1])), headers: .init(idempotencyKey: key), body: .json(patch))
+            {
+            case .ok: return
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .unprocessableContent: throw TimelineLoadError.invalidAnswer
             }
         case (.emojis, _):
             switch try await generated.updateOwnCustomEmoji(

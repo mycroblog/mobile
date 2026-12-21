@@ -113,9 +113,11 @@ internal fun PostActions(
             Action(if (favourite) R.string.action_unfavourite else R.string.action_favourite, model) {
                 act(if (favourite) ActionKind.UNFAVOURITE else ActionKind.FAVOURITE)
             }
-            if (post.boosted || post.canBoost(context.accountId)) {
-                Action(if (post.boosted) R.string.action_unboost else R.string.action_boost, model) {
-                    act(if (post.boosted) ActionKind.UNBOOST else ActionKind.BOOST)
+            val boosted = post.boosted || post.pendingBoost
+            if (post.pendingBoost || post.pendingApproval) Text(stringResource(R.string.compose_pending))
+            if (boosted || post.canBoost(context.accountId)) {
+                Action(if (boosted) R.string.action_unboost else R.string.action_boost, model) {
+                    act(if (boosted) ActionKind.UNBOOST else ActionKind.BOOST)
                 }
             }
             val event = post.eventId
@@ -135,12 +137,33 @@ internal fun PostActions(
                 }
                 Action(R.string.action_delete, model) { dialog = ActionKind.DELETE }
             } else {
+                Action(R.string.action_mute_author, model) {
+                    model.act(context, SocialAction(ActionKind.MUTE, item.author.id))
+                }
+                dev.mycroblog.core.social.MuteServerButton(context, item.author)
+                Action(R.string.action_block_author, model) { dialog = ActionKind.BLOCK }
                 ReportButton(context, ReportTarget.Person(item.author, item))
             }
         }
     }
     dialog?.let { kind ->
-        Confirm(context, model, kind, item) { dialog = null }
+        if (kind == ActionKind.BLOCK) {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.action_block_question)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        dialog = null
+                        model.act(context, SocialAction(ActionKind.BLOCK, item.author.id))
+                    }) { Text(stringResource(R.string.action_block_author)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = null }) { Text(stringResource(android.R.string.cancel)) }
+                },
+            )
+        } else {
+            Confirm(context, model, kind, item) { dialog = null }
+        }
     }
 }
 

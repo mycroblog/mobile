@@ -1,5 +1,6 @@
 import Domain
 import SwiftUI
+import UIKit
 
 /// The focused post is the original even when the reader arrived through a boost.
 struct SocialPostControls: View {
@@ -9,20 +10,22 @@ struct SocialPostControls: View {
     @Environment(\.posting) private var posting
     @State private var detail: PostDetail?
     @State private var reacting = false
-    @State private var emoji = ""
     let contentVisible: Bool
     @Environment(\.openAuthor) private var openAuthor
     @Environment(\.openVoiceRoom) private var openVoiceRoom
     @State private var editing = false
+    @State private var mutedHost: String?
     @State private var reporting = false
+    @State private var blockingAuthor = false
     @State private var deleting = false
+    @State private var redrafting = false
     @State private var updating = false
     @State private var error: String?
 
     private var post: Post { item.post }
     private var pending: PendingSocialItem? { model.pending(.favourite(post, enabled: true)) }
     private var favourite: Bool { pending?.enabled ?? (post.actions?.favourited == true) }
-    private var boosted: Bool { post.actions?.boosted == true }
+    private var boosted: Bool { post.actions?.boosted == true || post.actions?.pendingBoost == true }
     private var saved: Bool { post.actions?.bookmarked == true }
 
     var body: some View {
@@ -43,6 +46,13 @@ struct SocialPostControls: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.bordered)
             .disabled(updating)
+            if post.actions?.approval == "pending" { Text("Waiting for the author to approve your reply.") }
+            if post.actions?.approval == "rejected" { Text("The author declined your reply.") }
+            if post.actions?.pendingBoost == true {
+                Text("Boost awaiting approval.")
+            } else if post.actions?.requiresBoostApproval == true && !boosted {
+                Text("A boost needs approval from the author.")
+            }
             if updating { ProgressView() }
             if let pending { PendingActionRow(model: model, item: pending) }
             if let error { Text(verbatim: error).foregroundStyle(.red) }
@@ -54,21 +64,41 @@ struct SocialPostControls: View {
                 perform { try await model.delete(post.id) }
             }
         }
+        .confirmationDialog(
+            "Delete this post and start a new draft?", isPresented: $redrafting, titleVisibility: .visible
+        ) {
+            Button("Delete and Redraft", role: .destructive) {
+                guard let posting, posting.account.context == model.account.context else { return }
+                perform {
+                    var draft: PostDraft
+                    if post.article != nil {
+                        draft = try await model.client.articleSource(post)
+                        draft.editingArticleID = nil
+                        draft.separateDraft = true
+                        draft.rules = post.actions?.rules ?? [:]
+                    } else {
+                        draft = PostComposer.redraft(post, source: try await model.client.source(post.id))
+                    }
+                    // Make the copy durable before asking the server to remove the original.
+                    try posting.outbox.save(draft, in: model.account.context)
+                    try await model.delete(post.id)
+                    posting.present(draft)
+                }
+            }
+        } message: {
+            Text("Boosts and favourites will be lost. The copy stays in your drafts until you publish it.")
+        }
         .sheet(item: $detail) { kind in
             PostDetailsScreen(kind: kind, model: model, post: post, open: open) { openAuthor?.open($0) }
         }
-        .alert("React", isPresented: $reacting) {
-            TextField("Emoji or custom emoji name", text: $emoji)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("React") { act(.react(trimmedEmoji)) }
-                .disabled(trimmedEmoji.isEmpty || trimmedEmoji.count > 130 || pending != nil)
-            Button("Remove Reaction", role: .destructive) { act(.unreact) }.disabled(pending != nil)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("A reaction replaces your favourite or previous reaction.")
+        .sheet(isPresented: $reacting) {
+            EmojiPicker(client: model.client) { emoji in act(.react(emoji)) }
         }
         .sheet(isPresented: $editing) { EditPost(model: model, post: post) }
+        .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
+        .confirmationDialog("Block this account and end any mutual follows?", isPresented: $blockingAuthor) {
+            Button("Block", role: .destructive) { changeAuthor(.block) }
+        }
         .sheet(isPresented: $reporting) { ReportScreen(model: model, target: .person(item.author), post: post) }
     }
 
@@ -98,7 +128,11 @@ struct SocialPostControls: View {
         }
         Button("View Profile", systemImage: "person.crop.circle") { openAuthor?.open(item.author.id) }
         Menu {
-            if contentVisible, let url = post.url { ShareLink(item: url) }
+            if contentVisible, let url = post.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+                ShareLink(item: url)
+                Button("Copy Link", systemImage: "doc.on.doc") { UIPasteboard.general.url = url }
+                Link(destination: url) { Label("Open Original", systemImage: "safari") }
+            }
             moreActions
             if item.author.id == model.account.accountID {
                 if post.article != nil {
@@ -108,8 +142,16 @@ struct SocialPostControls: View {
                 {
                     Button("Edit Post", systemImage: "pencil") { editing = true }
                 }
+                if posting != nil && post.omittedMediaCount == 0 && post.unshownParts?.contains(.article) != true {
+                    Button("Delete and Redraft", systemImage: "arrow.uturn.backward", role: .destructive) {
+                        redrafting = true
+                    }
+                }
                 Button("Delete Post", systemImage: "trash", role: .destructive) { deleting = true }
             } else {
+                Button("Mute Author", systemImage: "speaker.slash") { changeAuthor(.mute) }
+                MuteServerButton(model: model, account: item.author, host: $mutedHost)
+                Button("Block Author", systemImage: "nosign", role: .destructive) { blockingAuthor = true }
                 Button("Report Post", systemImage: "flag") { reporting = true }
             }
         } label: {
@@ -117,14 +159,14 @@ struct SocialPostControls: View {
         }
     }
 
-    private var trimmedEmoji: String { emoji.trimmingCharacters(in: .whitespacesAndNewlines) }
-
     @ViewBuilder private var moreActions: some View {
         let own = item.author.id == model.account.accountID
         Button("React", systemImage: "face.smiling") {
-            emoji = post.actions?.reaction ?? ""
             reacting = true
         }.disabled(pending != nil)
+        if post.actions?.reaction != nil {
+            Button("Remove Reaction", role: .destructive) { act(.unreact) }.disabled(pending != nil)
+        }
         Button("Reactions", systemImage: "person.2") { detail = .reactions }
         if post.actions?.muted == true {
             Button("Unmute Thread", systemImage: "bell") { act(.unmuteThread) }
@@ -159,6 +201,13 @@ struct SocialPostControls: View {
                 default: Button("View Quoted Post", systemImage: "text.quote") { open(id) }
                 }
             }
+        }
+    }
+
+    private func changeAuthor(_ action: RelationshipAction) {
+        perform {
+            _ = try await model.client.changeRelationship(item.author.id, action: action)
+            await model.changed(.relationship)
         }
     }
 

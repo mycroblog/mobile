@@ -16,6 +16,8 @@ struct SocialFeedsTests {
         let item = TimelineItem(id: post.id, post: post, author: actor)
         let conversation = Conversation(id: "chat", accounts: [actor], latest: item, unread: true)
         let initial = SocialPage(entries: [.post(item)], nextCursor: "more")
+        var muted = SocialPage(entries: [.account(actor)])
+        muted.mutes[actor.id] = MuteDetails(hideNotifications: true, expiresAt: Date(timeIntervalSince1970: 12345))
         do {
             let store = try TimelineStore.onDisk(at: file)
             try await store.writeSocial(initial, feed: .bookmarks, cursor: nil, in: context)
@@ -27,6 +29,7 @@ struct SocialFeedsTests {
                 .init(entries: [.conversation(conversation)]), feed: .conversations, cursor: nil, in: context)
             try await store.writeSocial(
                 .init(entries: [.account(actor)]), feed: .following("one"), cursor: nil, in: context)
+            try await store.writeSocial(muted, feed: .mutes, cursor: nil, in: context)
             try await store.prune(maxEntries: 100)
         }
         let store = try TimelineStore.onDisk(at: file)
@@ -39,6 +42,8 @@ struct SocialFeedsTests {
         readConversation.unread = false
         #expect(try await read(.conversations).entries == [.conversation(readConversation)])
         #expect(try await read(.following("one")).entries == [.account(actor)])
+        #expect(try await read(.mutes) == muted)
+        #expect(try await read(.following("one")).mutes.isEmpty)
         #expect(try await read(.bookmarks) == initial)
         let profile = try await read(.accountPosts(actor.id))
         #expect(profile.pinnedIDs == [post.id])

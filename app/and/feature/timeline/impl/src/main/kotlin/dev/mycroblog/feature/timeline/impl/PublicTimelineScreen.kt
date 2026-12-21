@@ -71,12 +71,14 @@ internal fun PublicTimelineRoute(
     onCompose: (ComposeKey) -> Unit,
     onOpenMedia: (MediaViewerKey) -> Unit,
     subtitle: String? = null,
+    onTag: ((String) -> Unit)? = null,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, viewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.observe() }
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val options = dev.mycroblog.core.designsystem.LocalReaderOptions.current
     val context = uiState.context
     PublicTimelineScreen(
         title = title,
@@ -85,9 +87,10 @@ internal fun PublicTimelineRoute(
                 ComposeButton { onCompose(ComposeKey(context.origin, id)) }
             }
         },
-        pending = { if (context?.accountId != null) Outbox(context) },
+        pending = { if (context?.accountId != null) Outbox(context, edit = onCompose) },
         subtitle = subtitle,
-        uiState = uiState,
+        onTag = onTag,
+        uiState = uiState.copy(posts = uiState.posts.filter { options.accepts(it.post.language) }),
         onRefresh = viewModel::refresh,
         onLoadOlder = viewModel::loadOlder,
         onRetryOlder = viewModel::retryOlder,
@@ -127,6 +130,7 @@ fun PublicTimelineScreen(
     onOpenPost: (TimelinePost) -> Unit = {},
     onOpenMedia: (TimelinePost, Int) -> Unit = { _, _ -> },
     subtitle: String? = null,
+    onTag: ((String) -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -168,7 +172,7 @@ fun PublicTimelineScreen(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    if (uiState.empty) {
+                    if (uiState.empty && !uiState.hasOlder) {
                         FullMessage(message = stringResource(R.string.timeline_empty))
                     } else {
                         Posts(
@@ -182,6 +186,7 @@ fun PublicTimelineScreen(
                             onToggleMedia,
                             onOpenPost,
                             onOpenMedia,
+                            onTag,
                         )
                     }
                 }
@@ -203,22 +208,26 @@ private fun Posts(
     onToggleMedia: (String) -> Unit,
     onOpenPost: (TimelinePost) -> Unit,
     onOpenMedia: (TimelinePost, Int) -> Unit,
+    onTag: ((String) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
-    // Keep following live posts only at the very top. Else the stable item key keeps the visible row in place.
+    val auto = dev.mycroblog.core.designsystem.LocalReaderOptions.current.autoInsert
     val first = uiState.posts.firstOrNull()?.id
-    var previous by remember { mutableStateOf(first) }
-    SideEffect {
-        if (previous != first && previous != null && uiState.positionReady &&
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 &&
-            !listState.isScrollInProgress && uiState.posts.any { it.id == previous }
-        ) {
-            listState.requestScrollToItem(0)
-        }
-        previous = first
+    var presented by remember(uiState.context, auto) { mutableStateOf(first) }
+    val waiting = uiState.posts.indexOfFirst { it.id == presented }.coerceAtLeast(0)
+    val visible = if (auto) uiState else uiState.copy(posts = uiState.posts.drop(waiting))
+    val atTop by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
-    val posts by rememberUpdatedState(uiState.posts)
-    RestorePosition(uiState, listState, onPositionRestored)
+    SideEffect {
+        if (waiting == 0) presented = first
+        if (waiting > 0 && auto && atTop && uiState.positionReady && !listState.isScrollInProgress) {
+            listState.requestScrollToItem(0)
+            presented = first
+        }
+    }
+    val posts by rememberUpdatedState(visible.posts)
+    RestorePosition(visible, listState, onPositionRestored)
     // The position is saved as the post at the top and the offset from it, once the list stops moving.
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
@@ -240,9 +249,22 @@ private fun Posts(
         uiState.refreshFailure?.let { failure ->
             Banner(failureMessage(failure), enabled = !uiState.rateLimited, onRetry = onRefresh)
         }
+        if (waiting > 0) {
+            OutlinedButton(onClick = {
+                presented = first
+                listState.requestScrollToItem(0)
+            }) {
+                Text(stringResource(R.string.timeline_new_arrivals, waiting))
+            }
+        }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            items(uiState.posts, key = { it.id }, contentType = { "post" }) { post ->
+            items(visible.posts, key = { it.id }, contentType = { "post" }) { post ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (onTag != null && post.post.filterLabel == null) {
+                        for (tag in post.post.followedTags) {
+                            androidx.compose.material3.TextButton(onClick = { onTag(tag) }) { Text("#$tag") }
+                        }
+                    }
                     PostItem(
                         post = post,
                         contentOpen = post.id in uiState.openContent,

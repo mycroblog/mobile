@@ -86,6 +86,13 @@ extension TimelineStore {
             return accounts[id].map(SocialEntry.account)
         }
         var page = SocialPage(entries: entries, nextCursor: cursor)
+        if feed == .mutes {
+            for row in rows {
+                if let data = row["mute"] as Data? {
+                    page.mutes[row["id"] as String] = try JSONDecoder().decode(MuteDetails.self, from: data)
+                }
+            }
+        }
         page.pinnedIDs = Set(rows.compactMap { ($0["pinned"] as Bool) ? ($0["id"] as String) : nil })
         return page
     }
@@ -143,12 +150,12 @@ extension TimelineStore {
                 let ids = String(decoding: try encoder.encode(actors.map(\.id)), as: UTF8.self)
                 try db.execute(
                     sql: """
-                        INSERT INTO socialEntry (context,feed,position,id,postID,actors,unread,tagCount,pinned)
-                        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(context,feed,id) DO NOTHING
+                        INSERT INTO socialEntry (context,feed,position,id,postID,actors,unread,tagCount,pinned,mute)
+                        VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(context,feed,id) DO NOTHING
                         """,
                     arguments: [
                         context.key, key, position, entry.id, postID, ids, unread, count,
-                        page.pinnedIDs.contains(entry.id),
+                        page.pinnedIDs.contains(entry.id), try page.mutes[entry.id].map { try encoder.encode($0) },
                     ])
                 position += db.changesCount
             }

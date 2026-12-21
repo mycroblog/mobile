@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -118,6 +119,9 @@ fun PostItem(
         }
         if (warning == null || expanded) {
             if (post.content.isNotEmpty()) Content(post, open)
+            post.post.card?.let { card ->
+                PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
+            }
             if (post.hasUnshownContent) UnshownContent(post.url)
             if (post.media.isNotEmpty()) {
                 MediaGrid(
@@ -177,15 +181,7 @@ private fun Modifier.openOnTap(onOpen: () -> Unit): Modifier {
 /** The date and time a post was posted, in full, as the post a thread was opened for shows it. */
 @Composable
 private fun FullTime(createdAt: Long) {
-    val context = LocalContext.current
-    val time = remember(createdAt) {
-        DateUtils.formatDateTime(
-            context,
-            createdAt,
-            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or
-                DateUtils.FORMAT_SHOW_WEEKDAY,
-        )
-    }
+    val time = dev.mycroblog.core.designsystem.readerDate(createdAt)
     Text(time, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -395,5 +391,38 @@ private fun Count(icon: ImageVector, count: Int) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = color)
         Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = color)
+    }
+}
+
+@Composable
+private fun PostLinkPreview(
+    card: dev.mycroblog.core.model.PostLinkCard,
+    sensitive: Boolean,
+    shown: Boolean,
+    toggle: () -> Unit,
+) {
+    val handler = LocalUriHandler.current
+    val small = dev.mycroblog.core.designsystem.LocalReaderOptions.current.smallCards
+    androidx.compose.material3.OutlinedCard(onClick = { handler.openUri(card.url) }) {
+        Column(Modifier.padding(12.dp)) {
+            val image = card.image
+            if (image != null && (!sensitive || shown) &&
+                (image.startsWith("https://") || image.startsWith("http://"))
+            ) {
+                coil3.compose.AsyncImage(
+                    model = image,
+                    contentDescription = card.alt,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = if (small) 72.dp else 260.dp),
+                )
+            }
+            Text(card.title.ifEmpty { card.url }, style = MaterialTheme.typography.titleSmall)
+            if (!small && card.description.isNotEmpty()) Text(card.description, maxLines = 4)
+            Text(card.site, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+    if (sensitive && card.image != null) {
+        TextButton(onClick = toggle) {
+            Text(stringResource(if (shown) R.string.post_show_less else R.string.post_show_more))
+        }
     }
 }

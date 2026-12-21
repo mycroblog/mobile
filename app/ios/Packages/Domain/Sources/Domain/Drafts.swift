@@ -49,9 +49,17 @@ public struct ArticlePreview: Sendable {
     }
 }
 
+public struct AttachmentFocus: Codable, Hashable, Sendable {
+    public var x: Double = 0
+    public var y: Double = 0
+    public init() {}
+}
+
 public struct SavedMedia: Sendable, Hashable, Codable, Identifiable {
     public let id: String
     public var description: String
+    public var focus: AttachmentFocus?
+    public var fromPost: Bool?
 
     public init(id: String, description: String) {
         self.id = id
@@ -68,6 +76,8 @@ public enum DraftDelivery: Sendable, Hashable, Codable {
 extension PostDraft {
     /// Unique among the account's editable documents; never send this local key to the server.
     public var storageTarget: String {
+        if let originalTarget { return originalTarget }
+        if separateDraft == true { return "separate:" + id }
         if let eventID { return "board:\(eventID.utf8.count):\(eventID):" + (replyTo ?? "") }
         if let serverID { return "saved:" + serverID }
         if let editingArticleID { return "article:" + editingArticleID }
@@ -96,7 +106,25 @@ public struct SavedDraft: Sendable, Identifiable {
     }
 }
 
-public protocol DraftService: Sendable {
+public struct DraftVersion: Sendable {
+    public let id: String
+    public let tag: String?
+    public init(id: String, tag: String?) {
+        self.id = id
+        self.tag = tag
+    }
+}
+
+public protocol ArticleSaving: Sendable {
+    func saveDraftVersion(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> DraftVersion
+}
+
+public protocol DraftService: ArticleSaving {
+    func articleImage(_ file: URL, mime: String) async throws -> String
+    func postingDefaults() async throws -> PostingDefaults
+    func composerEmojis() async throws -> [ComposerEmoji]
+    func sharedDraft(_ link: SharedLink, as account: SignedInAccount, defaults: PostingDefaults) async throws
+        -> PostDraft
     func drafts(scheduled: Bool?, cursor: String?) async throws -> ItemsPage<SavedDraft>
     func serverDraft(_ id: String) async throws -> SavedDraft
     func deleteDraft(_ id: String) async throws

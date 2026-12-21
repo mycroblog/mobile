@@ -9,6 +9,8 @@ import dev.mycroblog.core.api.client.ReportsClient
 import dev.mycroblog.core.api.client.StatusesClient
 import dev.mycroblog.core.api.models.Account
 import dev.mycroblog.core.api.models.AccountNoteUpdate
+import dev.mycroblog.core.api.models.Announcement
+import dev.mycroblog.core.api.models.FollowAccountRequest
 import dev.mycroblog.core.api.models.KeywordFilterAction
 import dev.mycroblog.core.api.models.KeywordFilterContext
 import dev.mycroblog.core.api.models.KeywordFilterKeyword
@@ -36,6 +38,19 @@ internal data class CommunityEntry(
     val post: Status? = null,
 )
 
+private fun Announcement.entry() = CommunityEntry(
+    id.toString(),
+    CommunityDetails.Announcement(
+        title,
+        PostContentParser.parseHtml(content, emptyList()),
+        publishedAt.toEpochMilliseconds(),
+        read,
+        ended,
+        endsAt?.toEpochMilliseconds(),
+        revisedAt.toEpochMilliseconds(),
+    ),
+)
+
 internal suspend fun HttpClient.community(feed: SocialFeed, cursor: String?): CommunityResponse {
     val users = AccountsClient(this)
     val lists = ListsClient(this)
@@ -48,15 +63,26 @@ internal suspend fun HttpClient.community(feed: SocialFeed, cursor: String?): Co
 
         SocialKind.FEATURED_TAGS -> CommunityResponse(
             users.listAccountFeaturedTags(UUID.fromString(feed.value)).socialResult().items.map {
-                CommunityEntry(it.name, CommunityDetails.Hashtag(it.name))
+                CommunityEntry(
+                    it.name,
+                    CommunityDetails.Hashtag(it.name, it.statusesCount, it.lastStatusAt?.toEpochMilliseconds()),
+                )
             },
         )
 
-        SocialKind.LISTS -> CommunityResponse(
-            lists.listLists().socialResult().items.map {
-                CommunityEntry(it.id.toString(), CommunityDetails.NamedList(it.name, it.membersCount))
-            },
-        )
+        SocialKind.LISTS -> {
+            val memberships = if (feed.value.isBlank()) {
+                emptySet()
+            } else {
+                lists.listAccountLists(UUID.fromString(feed.value)).socialResult().items.map { it.id }.toSet()
+            }
+            CommunityResponse(
+                lists.listLists().socialResult().items.map {
+                    val details = CommunityDetails.NamedList(it.name, it.membersCount, it.id in memberships)
+                    CommunityEntry(it.id.toString(), details)
+                },
+            )
+        }
 
         SocialKind.LIST_ACCOUNTS, SocialKind.BLOCKS, SocialKind.FOLLOW_REQUESTS -> {
             val page = when (feed.kind) {
@@ -85,11 +111,22 @@ internal suspend fun HttpClient.community(feed: SocialFeed, cursor: String?): Co
             )
         }
 
-        SocialKind.FOLLOWED_TAGS -> CommunityResponse(
-            StatusesClient(this).listFollowedTags().socialResult().items.map {
-                CommunityEntry(it.name, CommunityDetails.Hashtag(it.name))
-            },
-        )
+        SocialKind.FOLLOWED_TAGS -> {
+            val posts = StatusesClient(this)
+            if (feed.value.isBlank()) {
+                CommunityResponse(
+                    posts.listFollowedTags().socialResult().items.map {
+                        val info = CommunityDetails.Hashtag(it.name, url = it.url.toString(), following = true)
+                        CommunityEntry(it.name, info)
+                    },
+                )
+            } else {
+                val name = feed.value.removePrefix("#")
+                val tag = posts.getTag(pathValue(if (name.equals("search", true)) "#$name" else name)).socialResult()
+                val info = CommunityDetails.Hashtag(tag.name, url = tag.url.toString(), following = tag.following)
+                CommunityResponse(listOf(CommunityEntry(tag.name, info)))
+            }
+        }
 
         SocialKind.FILTERS -> CommunityResponse(
             FiltersClient(this).listKeywordFilters().socialResult().items.map { filter ->
@@ -105,17 +142,22 @@ internal suspend fun HttpClient.community(feed: SocialFeed, cursor: String?): Co
             },
         )
 
-        SocialKind.ANNOUNCEMENTS -> CommunityResponse(
-            AnnouncementsClient(this).listAnnouncements().socialResult().items.map {
-                val details = CommunityDetails.Announcement(
-                    it.title,
-                    PostContentParser.parseHtml(it.content, emptyList()),
-                    it.publishedAt.toEpochMilliseconds(),
-                    it.read,
-                )
-                CommunityEntry(it.id.toString(), details)
-            },
-        )
+        SocialKind.ANNOUNCEMENTS -> {
+            val announcements = AnnouncementsClient(this)
+            when (feed.value) {
+                "" -> CommunityResponse(announcements.listAnnouncements().socialResult().items.map { it.entry() })
+
+                "history" -> {
+                    val page = announcements.listAnnouncementHistory(cursor = cursor).socialResult()
+                    CommunityResponse(page.items.map { it.entry() }, page.nextCursor)
+                }
+
+                else -> {
+                    val item = announcements.getAnnouncement(UUID.fromString(feed.value)).socialResult()
+                    CommunityResponse(listOf(item.entry()))
+                }
+            }
+        }
 
         SocialKind.NOTIFICATION_REQUESTS -> {
             val api = NotificationsClient(this)
@@ -213,6 +255,14 @@ internal suspend fun HttpClient.manageCommunity(kind: SocialKind, action: Commun
     val filters = FiltersClient(this)
     val notifications = NotificationsClient(this)
     when (action) {
+        is CommunityAction.ShowBoosts -> {
+            val id = UUID.fromString(action.id)
+            // The follow endpoint can also start a follow. Avoid doing so from a stale profile.
+            val current = users.getRelationships(listOf(id)).socialResult().items.first { it.id == id }
+            if (current.following != true) return current
+            return users.followAccount(FollowAccountRequest(showBoosts = action.enabled), id, key).socialResult()
+        }
+
         is CommunityAction.NameList -> {
             val request = ListRequest(action.name.trim())
             if (action.id == null) {

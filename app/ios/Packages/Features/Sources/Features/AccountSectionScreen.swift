@@ -7,10 +7,10 @@ struct AccountSectionScreen: View {
     let origin: URL
     private var browserPath: String? {
         switch section {
-        case .sessions: "security"
-        case .invites: "invites"
-        case .apps: "apps"
+        case .retention: "account/auto-delete"
+        case .aliases: "account/aliases"
         case .membership, .plans: "supporter"
+        case .tips: "supporter/tip"
         case .emojis, .emojiRequests: "custom-emojis"
         default: nil
         }
@@ -37,14 +37,13 @@ struct AccountSectionScreen: View {
             if let browserPath {
                 Link(
                     "Manage in Browser",
-                    destination: origin.appending(path: "settings").appending(component: browserPath))
+                    destination: origin.appending(path: "settings").appending(path: browserPath))
             }
             if failed {
                 Text("Could not load or save changes.").foregroundStyle(.red)
                 Button("Reload") { Task { await load() } }
             }
             if section == .domains { addButton(.mute) }
-            if section == .aliases { addButton(.alias) }
             if rows.isEmpty && !busy && !failed && !unavailable {
                 ContentUnavailableView("Nothing to Show", systemImage: "tray")
             }
@@ -55,6 +54,11 @@ struct AccountSectionScreen: View {
                     if !item.detail.isEmpty {
                         Text(verbatim: item.detail).font(.subheadline).foregroundStyle(.secondary).textSelection(
                             .enabled)
+                    }
+                    if section == .about, let url = URL(string: item.target),
+                        ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+                    {
+                        Link("Open Link", destination: url)
                     }
                     ForEach(item.buttons, id: \.self) { button in
                         Button(button.rawValue) { edit(item, button) }
@@ -71,42 +75,50 @@ struct AccountSectionScreen: View {
         .task { await load() }
         .refreshable { await load() }
         .sheet(item: $pending) { edit in
-            NavigationStack {
-                Form {
-                    Section {
-                        Text(verbatim: edit.item.title)
-                        if [.mute, .alias, .edit].contains(edit.action) {
-                            TextField(edit.action.rawValue, text: $input)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                        } else if !edit.item.choices.isEmpty {
-                            Picker(edit.item.title, selection: $input) {
-                                ForEach(edit.item.choices, id: \.self) { Text(verbatim: $0).tag($0) }
+            if edit.action == .requestEmoji || edit.action == .replaceImage {
+                EmojiRequestForm(tools: tools, item: edit.item, replacing: edit.action == .replaceImage) {
+                    pending = nil
+                    Task { await load() }
+                }
+            } else {
+                NavigationStack {
+                    Form {
+                        Section {
+                            Text(verbatim: edit.item.title)
+                            if [.mute, .alias, .edit].contains(edit.action) {
+                                TextField(edit.action.rawValue, text: $input)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            } else if !edit.item.choices.isEmpty {
+                                Picker(edit.item.title, selection: $input) {
+                                    ForEach(edit.item.choices, id: \.self) { Text(verbatim: $0).tag($0) }
+                                }
+                                .pickerStyle(.inline)
+                            } else if !edit.item.detail.isEmpty {
+                                Text(verbatim: edit.item.detail)
                             }
-                            .pickerStyle(.inline)
-                        } else if !edit.item.detail.isEmpty {
-                            Text(verbatim: edit.item.detail)
+                        }
+                        let destructive = [.delete, .revoke, .remove, .withdraw].contains(edit.action)
+                        Button(
+                            edit.action == .edit ? "Save" : edit.action.rawValue, role: destructive ? .destructive : nil
+                        ) {
+                            let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                            pending = nil
+                            Task { await load(edit: edit, value: value) }
+                        }
+                        .disabled(
+                            [.mute, .alias].contains(edit.action)
+                                && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .navigationTitle(section.rawValue)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { pending = nil }
                         }
                     }
-                    let destructive = [.delete, .revoke, .remove, .withdraw].contains(edit.action)
-                    Button(edit.action == .edit ? "Save" : edit.action.rawValue, role: destructive ? .destructive : nil)
-                    {
-                        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                        pending = nil
-                        Task { await load(edit: edit, value: value) }
-                    }
-                    .disabled(
-                        [.mute, .alias].contains(edit.action)
-                            && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .navigationTitle(section.rawValue)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { pending = nil }
-                    }
-                }
+                .presentationDetents([.medium, .large])
             }
-            .presentationDetents([.medium, .large])
         }
     }
 
@@ -128,6 +140,9 @@ struct AccountSectionScreen: View {
         do {
             if let edit {
                 try await tools.apply(section, target: edit.item.target, action: edit.action, input: value)
+                if section == .publishing {
+                    NotificationCenter.default.post(name: .displaySettingsChanged, object: nil)
+                }
             }
             let page = try await tools.page(section, cursor: after)
             rows = after == nil ? page.items : rows + page.items

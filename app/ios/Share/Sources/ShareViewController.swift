@@ -48,6 +48,7 @@ final class ShareModel {
     var input: ShareInput
     private(set) var phase = Phase.loading
     var couldNotStart = false
+    var preparingLink = false
     @ObservationIgnored private weak var context: NSExtensionContext?
     @ObservationIgnored private let delivery: ShareDelivery
 
@@ -103,8 +104,26 @@ final class ShareModel {
         delivery.discard(media)
     }
 
+    func useLink() async {
+        guard !preparingLink, case .editing = phase, let link = input.sharedLink, let account = input.account else {
+            return
+        }
+        preparingLink = true
+        defer { preparingLink = false }
+        do {
+            var resolved = try await delivery.prepare(link, as: account)
+            guard case .editing = phase, input.account?.id == account.id else { return }
+            resolved.media = input.draft.media
+            resolved.spoilerText = input.draft.spoilerText
+            resolved.sensitive = input.draft.sensitive
+            input.draft = resolved
+        } catch {
+            if !Task.isCancelled { couldNotStart = true }
+        }
+    }
+
     func post() async {
-        guard case .editing = phase, input.canPost, let account = input.account else { return }
+        guard !preparingLink, case .editing = phase, input.canPost, let account = input.account else { return }
         phase = .sending
         do {
             let result = try await delivery.send(input.draft, as: account)

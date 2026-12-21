@@ -26,9 +26,14 @@ extension APIClient: SocialService {
             switch try await generated.listMutes(query: .init(cursor: cursor)) {
             case .ok(let response):
                 let page = try response.body.json
-                return SocialPage(
+                var result = SocialPage(
                     entries: page.value2.items.map { .account(Account($0.account)) }, nextCursor: page.value1.nextCursor
                 )
+                for mute in page.value2.items {
+                    result.mutes[mute.account.id] = MuteDetails(
+                        hideNotifications: mute.hideNotifications, expiresAt: mute.expiresAt)
+                }
+                return result
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .list(let id):
@@ -163,17 +168,12 @@ extension APIClient: SocialService {
             }
         }
         switch try await generated.verifyAccountCredentials() {
-        case .ok(let response): return AccountProfile(try response.body.json)
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-        }
-    }
-
-    public func editProfile(name: String, bio: String, locked: Bool) async throws -> AccountProfile {
-        let request = Components.Schemas.UpdateCredentialsRequest(displayName: name, note: bio, locked: locked)
-        switch try await generated.updateAccountCredentials(
-            headers: .init(idempotencyKey: UUID().uuidString), body: .json(request))
-        {
-        case .ok(let response): return AccountProfile(try response.body.json)
+        case .ok(let response):
+            var profile = AccountProfile(try response.body.json)
+            if case .ok(let instance) = try? await generated.getInstance() {
+                profile.editor?.aiPolicy = try? instance.body.json.aiUsage.rawValue
+            }
+            return profile
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }
@@ -186,9 +186,12 @@ extension APIClient: SocialService {
         }
     }
 
-    public func featuredTags(_ id: String) async throws -> [String] {
+    public func featuredTags(_ id: String) async throws -> [ProfileTag] {
         switch try await generated.listAccountFeaturedTags(path: .init(id: id)) {
-        case .ok(let response): return try response.body.json.items.map(\.name)
+        case .ok(let response):
+            return try response.body.json.items.map {
+                ProfileTag(name: $0.name, count: $0.statusesCount, lastUsed: $0.lastStatusAt)
+            }
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }
@@ -439,8 +442,11 @@ extension SocialPage {
 }
 
 extension AccountProfile {
-    fileprivate init(_ value: Components.Schemas.CredentialAccount) {
+    init(_ value: Components.Schemas.CredentialAccount) {
         self.init(value.value1, sourceBio: value.value2.source.note)
+        editor = ProfileDraft(value)
+        details.posts = value.value2.statusesCount
+        details.requests = value.value2.followRequestsCount
     }
 
     fileprivate init(_ value: Components.Schemas.Account, sourceBio: String? = nil) {
@@ -449,15 +455,24 @@ extension AccountProfile {
             account: Account(value), bio: PostContentParser.blocks(html: value.note, emojis: emojis),
             followers: value.followersCount, following: value.followingCount, locked: value.locked,
             sourceName: value.displayName, sourceBio: sourceBio)
+        details.header = value.header.flatMap { URL(string: $0.large.url) }
+        details.joined = value.createdAt
+        details.bot = value.bot
+        details.badges = value.badges.map { $0.label }
+        details.fields = value.fields.map { ($0.name, PostContentParser.blocks(html: $0.value, emojis: emojis)) }
+        details.moved = value.moved.map { Account($0) }
+        details.unavailable = value.unavailable == true
+        details.room = value.voiceRoom.map { ($0.id, $0.name, $0.role.rawValue, $0.participantsCount) }
     }
 }
 
 extension Relationship {
-    fileprivate init(_ value: Components.Schemas.Relationship) {
+    init(_ value: Components.Schemas.Relationship) {
         self.init(
             following: value.following == true, requested: value.requested == true,
             followsYou: value.followedBy == true, muting: value.muting == true, blocking: value.blocking == true,
             note: value.note ?? "", subscribed: value.notify == true)
+        showBoosts = value.showBoosts ?? true
     }
 }
 

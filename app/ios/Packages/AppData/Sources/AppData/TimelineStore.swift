@@ -117,6 +117,9 @@ public final class TimelineStore: ReaderStore {
         migrator.registerMigration("v8: profile pins") { db in
             try db.execute(sql: "ALTER TABLE socialEntry ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
         }
+        migrator.registerMigration("v9: mute metadata") { db in
+            try db.execute(sql: "ALTER TABLE socialEntry ADD COLUMN mute BLOB")
+        }
         return migrator
     }
 

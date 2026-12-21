@@ -126,7 +126,15 @@ internal fun DraftControls(view: ComposeViewModel, draft: PostDraft, enabled: Bo
             view.saveRemote(true)
         }) { Text(stringResource(R.string.drafts_copy)) }
     }
-    if (!view.remote) {
+    if (!view.conflict) {
+        Schedule(view, enabled && view.valid(draft))
+        if (view.remote) {
+            TextButton(enabled = enabled && view.valid(draft), onClick = {
+                view.saveRemote(after = dev.mycroblog.core.model.DraftAction.Publish)
+            }) { Text(stringResource(R.string.drafts_publish)) }
+        }
+    }
+    if (!view.remote && !view.conflict) {
         FlowRow {
             TextButton(enabled = enabled, onClick = {
                 view.saveRemote()

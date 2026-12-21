@@ -123,6 +123,30 @@ final class VoiceModel {
         }
     }
 
+    var movableSession: String? {
+        guard let join, !busy, room?.hostID != account.accountID,
+            room?.people.first(where: { $0.session == join.session })?.host == false
+        else { return nil }
+        return join.session
+    }
+
+    /// Only an explicit confirmation for this exact call can replace it. The server joins and
+    /// leaves atomically. Stop local capture first, then retire the old session on a failed join.
+    func move(from session: String, to id: String) async throws {
+        guard let previous = calls?.current, previous !== self, previous.account.id == account.id,
+            previous.movableSession == session, let old = previous.join, old.room.id != id
+        else { throw TimelineLoadError.invalidAnswer }
+        previous.stop(notify: false)
+        do {
+            try await enter { try await service.joinRoom(id) }
+        } catch {
+            Task { [service] in
+                try? await service.leaveRoom(old.room.id, session: session, next: nil)
+            }
+            throw error
+        }
+    }
+
     func enter(_ request: @MainActor () async throws -> RoomJoin) async throws {
         guard let calls else { throw CancellationError() }
         try calls.reserve(self)

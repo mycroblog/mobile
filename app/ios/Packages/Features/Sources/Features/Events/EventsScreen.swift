@@ -94,6 +94,7 @@ struct PageFooter<Item: Identifiable & Sendable>: View {
 }
 
 struct EventDates: View {
+    @Environment(\.timeZone) private var viewerZone
     let dates: EventTime
     let zone: String
     var state: EventState = .scheduled
@@ -105,7 +106,7 @@ struct EventDates: View {
                 Label("Date Poll Open", systemImage: "calendar.badge.clock")
             } else {
                 dateLine
-                if let location = TimeZone(identifier: zone), location.identifier != TimeZone.current.identifier {
+                if let location = TimeZone(identifier: zone), location.identifier != viewerZone.identifier {
                     Text(verbatim: zone).font(.caption).foregroundStyle(.secondary)
                     dateLine.environment(\.timeZone, location).foregroundStyle(.secondary)
                 }

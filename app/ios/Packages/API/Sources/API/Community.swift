@@ -39,11 +39,7 @@ extension APIClient {
     public func announcements() async throws -> [ServerAnnouncement] {
         switch try await generated.listAnnouncements() {
         case .ok(let response):
-            return try response.body.json.items.map {
-                ServerAnnouncement(
-                    id: $0.id, title: $0.title, content: PostContentParser.blocks(html: $0.content, emojis: []),
-                    published: $0.publishedAt, read: $0.read)
-            }
+            return try response.body.json.items.map(ServerAnnouncement.init)
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }

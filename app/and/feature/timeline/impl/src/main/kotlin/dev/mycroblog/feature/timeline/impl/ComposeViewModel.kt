@@ -10,16 +10,24 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.ArticlePreview
+import dev.mycroblog.core.model.ComposerSource
+import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.PostVisibility
+import dev.mycroblog.core.model.PostingDefaults
 import dev.mycroblog.core.model.ServerDraft
 import dev.mycroblog.core.model.ServerDrafts
+import dev.mycroblog.core.model.SocialFeed
+import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.ThreadStore
+import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -37,6 +45,8 @@ class ComposeViewModel @AssistedInject constructor(
     private val threads: ThreadStore,
     private val people: Notifications,
     private val server: ServerDrafts,
+    private val composer: ComposerSource,
+    private val social: Socials,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -44,9 +54,17 @@ class ComposeViewModel @AssistedInject constructor(
     }
 
     private val writes = Mutex()
-    private val context = key.context
+    val context = key.context
+    var defaults by mutableStateOf(PostingDefaults())
+        private set
+    var matches by mutableStateOf<List<Account>?>(null)
+        private set
+    var needsApproval by mutableStateOf(false)
+        private set
+    private var replyId = key.replyId
     val direct = key.direct || key.directTo != null
     private val draftId = when {
+        key.recoveryId != null -> key.recoveryId
         key.serverDraftId != null -> "server:${key.serverDraftId}"
         key.editArticleId != null -> "article:${key.editArticleId}"
         key.quotedStatusId != null -> "quote:${key.quotedStatusId}"
@@ -55,10 +73,15 @@ class ComposeViewModel @AssistedInject constructor(
     }
     val remote = key.serverDraftId != null
     val editingArticle = key.editArticleId != null
-    val replying = key.replyId != null
-    val mayWriteArticle =
-        !replying && !direct && key.shareId == null && key.quotedStatusId == null && !editingArticle && !remote
-    private var existing: ServerDraft? = null
+    val replying get() = replyId != null
+    val mayWriteArticle get() = existing == null && defaults.canWriteArticle && !replying && !direct &&
+        key.shareId == null &&
+        key.quotedStatusId == null &&
+        !editingArticle &&
+        !remote
+    private var existing by mutableStateOf<ServerDraft?>(null)
+    var autoSaved by mutableStateOf(false)
+        private set
     private var requestKey = UUID.randomUUID().toString()
     var preview by mutableStateOf<ArticlePreview?>(null)
         private set
@@ -87,17 +110,23 @@ class ComposeViewModel @AssistedInject constructor(
         val account = accounts.accounts.first().first { it.context == context && !it.needsSignIn }
         handle = account.handle
         val saved = outbox.load(context, draftId)
+        defaults = composer.defaults(context)
+        if (key.recoveryId != null && saved == null) {
+            closed = true
+            return@runExclusive
+        }
         key.serverDraftId?.let { id ->
             val result = server.get(context, id)
             existing = result
+            replyId = result.reply
             draft = saved ?: result.draft
             audiences =
                 if (result.reply == null &&
                     result.draft.quotedStatusId == null
                 ) {
-                    PostVisibility.entries
+                    defaults.audiences
                 } else {
-                    replyAudiences(result.draft.visibility)
+                    replyAudiences(result.draft.visibility).filter { it in defaults.audiences }
                 }
             return@runExclusive
         }
@@ -105,14 +134,31 @@ class ComposeViewModel @AssistedInject constructor(
             draft = saved ?: server.article(context, id)
             return@runExclusive
         }
-        val original = key.replyId?.let { threads.post(context, it).first() }
-        val visibility = when {
+        saved?.savedArticleId?.let { id ->
+            existing = ServerDraft(id, saved, null, 0, null, null, saved.serverVersion)
+        }
+        val incoming = saved?.takeIf { key.shareId != null && it.incoming }
+        val share = incoming?.takeIf { it.media.isEmpty() }?.let { parseShareLink(context.origin, it.text) }
+        val target = share?.takeIf { it.id != null || it.uri != null }?.let {
+            composer.target(context, it.id, it.uri)?.takeIf { post ->
+                if (it.reply) post.post.allowsReply else post.post.allowsQuote
+            }
+        }
+        replyId = key.replyId ?: saved?.sharedReply ?: target?.takeIf { share.reply }?.post?.id
+        val original = target ?: replyId?.let { threads.post(context, it).first() }
+        needsApproval = replying && original?.post?.approvalRequired == true
+        val ceiling = when {
             direct -> PostVisibility.DIRECT
             key.quotedStatusId != null -> key.quotedVisibility ?: PostVisibility.DIRECT
-            replying -> original?.post?.visibility ?: PostVisibility.DIRECT
+            target != null -> target.post.visibility ?: PostVisibility.DIRECT
+            saved?.sharedAudience != null -> checkNotNull(saved.sharedAudience)
+            replying -> original?.post?.visibility ?: saved?.visibility ?: PostVisibility.DIRECT
             else -> PostVisibility.PUBLIC
         }
-        audiences = replyAudiences(visibility)
+        audiences = replyAudiences(ceiling).filter { it in defaults.audiences }
+        val preferred =
+            share?.visibility ?: if (replying || key.quotedStatusId != null) ceiling else defaults.visibility
+        val visibility = preferred.takeIf { it in audiences } ?: audiences.first()
         val recipients = buildList {
             key.directTo?.let { add(checkNotNull(people.account(context, it).first()?.handle)) }
             if (visibility == PostVisibility.DIRECT && original != null) {
@@ -134,20 +180,52 @@ class ComposeViewModel @AssistedInject constructor(
             return@runExclusive
         }
         draft = when {
-            saved == null -> PostDraft(text = mention, visibility = visibility, quotedStatusId = key.quotedStatusId)
+            incoming != null -> incoming.copy(
+                text = mention + (share?.text ?: incoming.text),
+                incoming = false,
+                sharedReply = replyId,
+                sharedAudience = ceiling,
+                missingTarget = target == null && (share?.id != null || share?.uri != null),
+                visibility = visibility, policy = defaults.policy, language = defaults.language,
+                quotedStatusId = target?.takeUnless { replying }?.post?.id,
+            ).also { outbox.save(context, draftId, it) }
+
+            saved == null -> PostDraft(
+                text = mention,
+                visibility = visibility,
+                quotedStatusId = key.quotedStatusId,
+                language = defaults.language,
+                policy = defaults.policy,
+            )
+
             saved.visibility in audiences -> saved
-            else -> saved.copy(visibility = visibility)
+
+            else -> saved.copy(
+                visibility = replyAudiences(saved.visibility).first { it in audiences },
+            )
         }
     }
+
+    fun search(query: String) = runExclusive(R.string.compose_read_error) {
+        val feed = SocialFeed(SocialKind.ACCOUNTS, query.trim(), resolve = true)
+        check(social.load(context, feed) == TimelineLoad.Loaded)
+        matches =
+            social.observe(context, feed).first().accounts.filter { it.id != context.accountId && it.handle != null }
+    }
+
+    fun valid(value: PostDraft): Boolean = value.canSend() && !defaults.requiresAlt(value) &&
+        (defaults.remaining(value) ?: 0) >= 0 &&
+        (value.visibility != PostVisibility.DIRECT || directHandles(value.text).isNotEmpty())
 
     fun edit(value: PostDraft) {
         if (busy || closed) return
         requestKey = UUID.randomUUID().toString()
         preview = null
         draft = value
+        scheduleAutosave()
         viewModelScope.launch {
             writes.withLock {
-                attempt(R.string.compose_write_error) { outbox.save(context, draftId, value) }
+                attempt(R.string.compose_write_error) { outbox.save(context, draftId, checkNotNull(draft)) }
             }
         }
     }
@@ -167,52 +245,122 @@ class ComposeViewModel @AssistedInject constructor(
                 outbox.save(context, draftId, updated)
                 requestKey = UUID.randomUUID().toString()
                 draft = updated
+                scheduleAutosave()
             }
         }
     }
 
     // Closing drains writes. A send and the last keystroke must not race and recreate an already sent draft.
     fun close() = runExclusive(R.string.compose_write_error) {
-        if (key.shareId != null) {
+        val empty = draft?.let {
+            it.text.isEmpty() && it.spoilerText.isEmpty() && it.media.isEmpty() && it.poll == null &&
+                it.article == null && it.quotedStatusId == null
+        } == true
+        if (key.shareId != null || autoSaved || (empty && key.recoveryId == null && !remote)) {
             outbox.discardDraft(context, draftId)
         } else {
-            draft?.let { outbox.save(context, draftId, it) }
+            if (key.recoveryId == null) draft?.let { outbox.save(context, draftId, it) }
         }
         closed = true
     }
 
     fun send() = runExclusive(R.string.compose_queue_error) {
         val value = checkNotNull(draft)
-        require(value.canSend() && value.visibility in audiences && !remote)
+        require(valid(value) && value.visibility in audiences && !remote)
         val articleId = key.editArticleId
         if (articleId != null) {
             server.edit(context, articleId, value, requestKey)
             outbox.discardDraft(context, draftId)
+        } else if (existing != null) {
+            publishOrSave(value, false, DraftAction.Publish)
+            return@runExclusive
         } else {
-            outbox.enqueue(context, key.replyId, value, draftId)
+            outbox.enqueue(context, replyId, value.copy(refusalId = null, sharedAudience = value.visibility), draftId)
         }
         closed = true
     }
 
-    fun saveRemote(copy: Boolean = false) = runExclusive(R.string.drafts_failed) {
-        val value = checkNotNull(draft)
-        val existing = existing
+    // Each edit gets a new request id. Only the last pause starts a save, and an in-flight
+    // response advances the ETag without replacing anything typed while the request was running.
+    private fun scheduleAutosave() {
+        autoSaved = false
+        if (draft?.article == null || editingArticle || existing?.scheduled != null || conflict) return
+        val key = requestKey
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1400)
+            if (key != requestKey) return@launch
+            writes.withLock {
+                if (key != requestKey || closed || busy || conflict) return@withLock
+                attempt(R.string.compose_autosave_failed) {
+                    try {
+                        save(checkNotNull(draft), false, autosave = true)
+                    } catch (_: DraftConflict) {
+                        conflict = true
+                        requestKey = UUID.randomUUID().toString()
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun save(value: PostDraft, copy: Boolean, autosave: Boolean = false): ServerDraft {
+        val key = requestKey
+        val result = server.save(context, value, existing?.reply ?: replyId, key, if (copy) null else existing)
+        existing = result
+        if (requestKey == key) {
+            autoSaved = autosave
+            requestKey = UUID.randomUUID().toString()
+        }
+        val current = checkNotNull(draft)
+        val updated = current.copy(
+            serverVersion = result.etag,
+            savedArticleId = result.id.takeIf { current.article != null },
+            media = current.media.map { item ->
+                val position = value.media.indexOfFirst { it.id == item.id }
+                val remote = result.draft.media.getOrNull(position)?.remoteId
+                if (remote != null) {
+                    item.copy(remoteId = remote, storedFocus = value.media[position].focus)
+                } else {
+                    item
+                }
+            },
+        )
+        draft = updated
+        outbox.save(context, draftId, updated)
+        return result
+    }
+
+    fun saveRemote(copy: Boolean = false, after: DraftAction? = null) = runExclusive(R.string.drafts_failed) {
+        publishOrSave(checkNotNull(draft), copy, after)
+    }
+
+    private suspend fun publishOrSave(value: PostDraft, copy: Boolean, after: DraftAction?) {
+        if (conflict && !copy) return
+        autoSaved = false
         try {
-            server.save(context, value, existing?.reply ?: key.replyId, requestKey, if (copy) null else existing)
-        } catch (e: DraftConflict) {
+            if (after != null) {
+                require(valid(value) && value.visibility in audiences)
+                if (after is DraftAction.Schedule) {
+                    require(defaults.canSchedule(checkNotNull(after.time), System.currentTimeMillis()))
+                }
+            }
+            val saved = save(value, copy)
+            if (after != null) server.act(context, saved.id, after, requestKey)
+        } catch (_: DraftConflict) {
             conflict = true
             requestKey = UUID.randomUUID().toString()
-            return@runExclusive
+            return
         }
         outbox.discardDraft(context, draftId)
         closed = true
     }
 
     fun reload() = runExclusive(R.string.drafts_failed) {
-        val result = server.get(context, checkNotNull(key.serverDraftId))
+        val result = server.get(context, checkNotNull(existing?.id))
         outbox.discardDraft(context, draftId)
         existing = result
-        draft = result.draft
+        draft = result.draft.copy(savedArticleId = result.id.takeIf { result.draft.article != null })
+        autoSaved = true
         requestKey = UUID.randomUUID().toString()
         conflict = false
     }
@@ -229,6 +377,7 @@ class ComposeViewModel @AssistedInject constructor(
         preview = null
         requestKey = UUID.randomUUID().toString()
         draft = next
+        scheduleAutosave()
     }
 
     private fun runExclusive(@StringRes message: Int, block: suspend () -> Unit) {

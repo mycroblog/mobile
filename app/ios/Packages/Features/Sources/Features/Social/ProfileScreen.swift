@@ -7,12 +7,16 @@ struct ProfileScreen: View {
     @State private var profile: AccountProfile?
     @State private var relationship: Relationship?
     @State private var editing = false
+    @State private var mutedHost: String?
     @State private var reporting = false
     @State private var blocking = false
     @State private var removingFollower = false
+    @State private var unfollowing = false
+    @State private var lists = false
     @State private var showingNote = false
     @State private var scope = ProfileScope.posts
-    @State private var featuredTags: [String] = []
+    @State private var events = [EventInfo]()
+    @State private var featuredTags: [ProfileTag] = []
     @State private var updating = false
     @State private var error: String?
 
@@ -30,26 +34,71 @@ struct ProfileScreen: View {
             }
             if let profile {
                 VStack(alignment: .leading, spacing: 12) {
+                    if let header = profile.details.header {
+                        Color.clear.aspectRatio(3, contentMode: .fit)
+                            .overlay {
+                                AsyncImage(url: header) { image in
+                                    image.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color.secondary.opacity(0.1)
+                                }
+                            }
+                            .clipped()
+                            .accessibilityHidden(true)
+                    }
                     AccountLabel(account: profile.account)
                     if let url = profile.account.url { ShareLink(item: url) }
-                    if profile.locked { Label("Locked", systemImage: "lock") }
-                    if !profile.bio.isEmpty { PostContentView(blocks: profile.bio) }
+                    if profile.account.remoteProfile {
+                        Text("This server may have only some of this account’s posts.").font(.caption)
+                        if let url = profile.account.url { Link("View Original Profile", destination: url) }
+                    }
+                    metadata(profile)
                     if own {
-                        Button("Edit Profile") { editing = true }
+                        Button("Edit Profile") { editing = true }.disabled(profile.editor == nil)
                     } else if let relationship {
                         controls(relationship)
                     }
                 }
                 .buttonStyle(.bordered)
                 .padding(.vertical)
+                if let moved = profile.details.moved {
+                    NavigationLink(value: SocialRoute.profile(moved.id)) {
+                        VStack(alignment: .leading) {
+                            Text("Moved to")
+                            AccountLabel(account: moved)
+                        }
+                    }
+                }
+                if let room = profile.details.room {
+                    NavigationLink(value: SocialRoute.voice(room.id)) {
+                        Label("Live · \(room.role) · \(room.name) (\(room.participants))", systemImage: "waveform")
+                    }
+                }
+                if !events.isEmpty {
+                    Text("Upcoming events").font(.headline)
+                    ForEach(events) { event in
+                        NavigationLink(value: SocialRoute.event(event.id)) {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: event.settings.title)
+                                EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
+                            }
+                        }
+                    }
+                }
                 if !featuredTags.isEmpty {
                     DisclosureGroup("Featured Hashtags") {
-                        ForEach(featuredTags, id: \.self) { name in
+                        ForEach(featuredTags) { tag in
                             Button {
-                                scope = .tagged(name)
+                                scope = .tagged(tag.name)
                             } label: {
-                                Text(verbatim: "#" + name)
+                                VStack(alignment: .leading) {
+                                    Text("#\(tag.name) · \(tag.count) posts")
+                                    if let last = tag.lastUsed {
+                                        Text("Last used \(last, format: .dateTime.year().month().day())").font(.caption)
+                                    }
+                                }
                             }
+                            NavigationLink("All posts tagged #\(tag.name)", value: SocialRoute.hashtag(tag.name))
                         }
                     }
                 }
@@ -81,17 +130,24 @@ struct ProfileScreen: View {
         }
         .id(scope)
         .task(id: model.revision) { await load() }
+        .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
         .confirmationDialog("Block this account?", isPresented: $blocking) {
             Button("Block", role: .destructive) { change(.block) }
         }
         .confirmationDialog("Remove this follower?", isPresented: $removingFollower) {
             Button("Remove Follower", role: .destructive) { change(.removeFollower) }
         }
+        .confirmationDialog("Unfollow this account?", isPresented: $unfollowing) {
+            Button("Unfollow", role: .destructive) { change(.unfollow) }
+        }
+        .sheet(isPresented: $lists) { NavigationStack { ProfileMemberships(model: model, id: id) } }
         .sheet(isPresented: $showingNote) {
             if let relationship { PrivateNoteEditor(note: relationship.note, save: change) }
         }
         .sheet(isPresented: $editing) {
-            if let profile { EditProfile(model: model, profile: profile) { self.profile = $0 } }
+            if let profile, let editor = profile.editor {
+                EditProfile(model: model, profile: profile, original: editor) { self.profile = $0 }
+            }
         }
         .sheet(isPresented: $reporting) {
             if let profile { ReportScreen(model: model, target: .person(profile.account)) }
@@ -108,6 +164,12 @@ struct ProfileScreen: View {
                 let value = try await model.client.relationship(id)
                 if !Task.isCancelled { relationship = value }
             }
+            if !loaded.details.unavailable && loaded.details.moved == nil {
+                let upcoming = try? await model.client.organizedEvents(id)
+                if !Task.isCancelled { events = upcoming ?? [] }
+            } else {
+                events = []
+            }
             let tags = try await model.client.featuredTags(id)
             if !Task.isCancelled { featuredTags = tags }
         } catch {
@@ -115,14 +177,42 @@ struct ProfileScreen: View {
         }
     }
 
+    @ViewBuilder private func metadata(_ profile: AccountProfile) -> some View {
+        let details = profile.details
+        if details.unavailable { Text("Account unavailable") }
+        if profile.locked { Label("Locked", systemImage: "lock") }
+        if details.bot { Label("Automated account", systemImage: "gearshape") }
+        if !details.badges.isEmpty {
+            Text(verbatim: details.badges.joined(separator: " · ")).font(.subheadline.bold())
+        }
+        if let joined = details.joined {
+            Text("Joined \(joined, format: .dateTime.year().month().day())").font(.subheadline)
+        }
+        if let posts = details.posts, let requests = details.requests {
+            Text("\(posts) posts · \(requests) follow requests").font(.subheadline)
+        }
+        if !profile.bio.isEmpty { PostContentView(blocks: profile.bio) }
+        ForEach(details.fields.indices, id: \.self) { index in
+            VStack(alignment: .leading) {
+                Text(verbatim: details.fields[index].name).font(.subheadline.bold())
+                PostContentView(blocks: details.fields[index].value)
+            }
+        }
+    }
+
     @ViewBuilder private func controls(_ relationship: Relationship) -> some View {
         let pending = model.pending(.follow(id, enabled: true))
         let following = pending?.enabled ?? (relationship.following || relationship.requested)
+        let restricted = profile?.account.remoteProfile == true && model.account.remoteFollowing == false
+        if restricted && !following { Text("This server does not allow following remote accounts.").font(.caption) }
         if relationship.followsYou { Text("Follows you").font(.caption).foregroundStyle(.secondary) }
+        if relationship.requested { Text("Follow request pending").font(.caption) }
         HStack {
-            if !relationship.blocking {
+            if (following || !restricted) && !relationship.blocking && profile?.details.unavailable == false
+                && profile?.details.moved == nil
+            {
                 Button {
-                    change(following ? .unfollow : .follow)
+                    if relationship.following { unfollowing = true } else { change(following ? .unfollow : .follow) }
                 } label: {
                     if following {
                         if relationship.requested || (pending != nil && profile?.locked == true) {
@@ -130,6 +220,10 @@ struct ProfileScreen: View {
                         } else {
                             Text("Unfollow")
                         }
+                    } else if profile?.locked == true {
+                        Text("Request to Follow")
+                    } else if relationship.followsYou {
+                        Text("Follow Back")
                     } else {
                         Text("Follow")
                     }
@@ -138,6 +232,21 @@ struct ProfileScreen: View {
             }
             Menu {
                 Button("Private Note", systemImage: "note.text") { showingNote = true }
+                if relationship.following {
+                    Button("Manage Lists", systemImage: "list.bullet") { lists = true }.disabled(pending != nil)
+                    Button {
+                        updating = true
+                        Task {
+                            defer { updating = false }
+                            do {
+                                self.relationship = try await model.client.showBoosts(!relationship.showBoosts, by: id)
+                                await model.changed(.relationship)
+                            } catch { self.error = socialError(error) }
+                        }
+                    } label: {
+                        if relationship.showBoosts { Text("Hide Boosts") } else { Text("Show Boosts") }
+                    }.disabled(pending != nil)
+                }
                 if relationship.subscribed {
                     Button("Stop Post Notifications", systemImage: "bell.slash") { change(.unsubscribe) }
                 } else if !relationship.blocking {
@@ -152,6 +261,9 @@ struct ProfileScreen: View {
                     Button("Unmute", systemImage: "speaker.wave.2") { change(.unmute) }
                 } else {
                     Button("Mute", systemImage: "speaker.slash") { change(.mute) }
+                }
+                if let profile {
+                    MuteServerButton(model: model, account: profile.account, host: $mutedHost)
                 }
                 if relationship.blocking {
                     Button("Unblock", systemImage: "person.crop.circle.badge.checkmark") { change(.unblock) }
@@ -183,55 +295,6 @@ struct ProfileScreen: View {
                     relationship = try await model.client.changeRelationship(id, action: action)
                     await model.changed(.relationship)
                 }
-            } catch { self.error = socialError(error) }
-        }
-    }
-}
-
-private struct EditProfile: View {
-    let model: SocialModel
-    let saved: (AccountProfile) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var bio: String
-    @State private var locked: Bool
-    @State private var updating = false
-    @State private var error: String?
-
-    init(model: SocialModel, profile: AccountProfile, saved: @escaping (AccountProfile) -> Void) {
-        self.model = model
-        self.saved = saved
-        _name = State(initialValue: profile.sourceName)
-        _bio = State(initialValue: profile.sourceBio ?? "")
-        _locked = State(initialValue: profile.locked)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Display name", text: $name)
-                TextField("Bio", text: $bio, axis: .vertical).lineLimit(3...12)
-                Toggle("Approve follow requests", isOn: $locked)
-                if let error { Text(verbatim: error).foregroundStyle(.red) }
-            }
-            .disabled(updating)
-            .navigationTitle("Edit Profile")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(updating) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(updating) }
-            }
-        }
-        .interactiveDismissDisabled(updating)
-    }
-
-    private func save() {
-        updating = true
-        Task {
-            defer { updating = false }
-            do {
-                saved(try await model.client.editProfile(name: name, bio: bio, locked: locked))
-                dismiss()
-                await model.changed(.profile)
             } catch { self.error = socialError(error) }
         }
     }

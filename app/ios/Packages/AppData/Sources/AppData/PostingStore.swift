@@ -50,14 +50,16 @@ struct StoredPost: Sendable, Codable, Equatable {
     func expired(at now: Date) -> Bool { deadline.map { now >= $0 } ?? false }
 
     var presentation: QueuedPost {
-        QueuedPost(draft: draft, isUnsent: isUnsent, reason: reason)
+        var result = QueuedPost(draft: draft, isUnsent: isUnsent, reason: reason)
+        result.editable = key == nil
+        return result
     }
 
     func write(_ db: Database) throws {
         try db.execute(
             sql: """
                 INSERT INTO outbox (id, context, target, sendKey, record) VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET record = excluded.record, sendKey = excluded.sendKey
+                ON CONFLICT(id) DO UPDATE SET record = excluded.record, sendKey = excluded.sendKey, target = excluded.target
                 """, arguments: [draft.id, context.key, draft.storageTarget, key, try JSONEncoder().encode(self)])
     }
 
@@ -124,6 +126,26 @@ final class PostingStore: Sendable {
         }
         for item in removed { try? FileManager.default.removeItem(at: file(item.id)) }
         return key
+    }
+
+    /// Move a failed, immutable send back to an independent editable document in one transaction.
+    /// The existing media remain attached to its ID. Never overwrite a newer draft at the old target.
+    func recover(_ id: String, in context: ReaderContext) throws -> PostDraft {
+        try writer.write { db in
+            guard let account = self.account(context), !account.needsSignIn,
+                let post = try StoredPost.read(db, where: "context = ? AND id = ?", [context.key, id]).first,
+                post.isUnsent, post.key != nil
+            else { throw CancellationError() }
+            var draft = post.draft
+            draft.delivery = nil
+            draft.originalTarget = nil
+            draft.separateDraft = true
+            draft.serverID = nil
+            draft.serverETag = nil
+            draft.scheduledAt = nil
+            try StoredPost(context: context, draft: draft).write(db)
+            return draft
+        }
     }
 
     func retry(_ id: String, in context: ReaderContext) throws -> String? {
@@ -199,7 +221,9 @@ final class PostingStore: Sendable {
         AsyncThrowingStream { continuation in
             let task = Task {
                 let observation = ValueObservation.tracking { db in
-                    try StoredPost.read(db, where: "context = ? AND sendKey IS NOT NULL", [context.key]).map(
+                    try StoredPost.read(
+                        db, where: "context = ? AND (sendKey IS NOT NULL OR target LIKE 'separate:%')", [context.key]
+                    ).map(
                         \.presentation)
                 }.removeDuplicates()
                 do {

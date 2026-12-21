@@ -12,10 +12,16 @@ sealed interface CommunityDetails {
     data class Mute(val notifications: Boolean, val until: Long?) : CommunityDetails
 
     @Serializable
-    data class NamedList(val name: String, val count: Int) : CommunityDetails
+    data class NamedList(val name: String, val count: Int, val member: Boolean = false) : CommunityDetails
 
     @Serializable
-    data class Hashtag(val name: String) : CommunityDetails
+    data class Hashtag(
+        val name: String,
+        val count: Long? = null,
+        val lastAt: Long? = null,
+        val url: String? = null,
+        val following: Boolean = false,
+    ) : CommunityDetails
 
     @Serializable
     data class Filter(
@@ -28,8 +34,15 @@ sealed interface CommunityDetails {
     ) : CommunityDetails
 
     @Serializable
-    data class Announcement(val title: String, val body: List<ContentBlock>, val published: Long, val read: Boolean) :
-        CommunityDetails
+    data class Announcement(
+        val title: String,
+        val body: List<ContentBlock>,
+        val published: Long,
+        val read: Boolean,
+        val ended: Boolean = false,
+        val endsAt: Long? = null,
+        val revisedAt: Long? = null,
+    ) : CommunityDetails
 
     @Serializable
     data class NotificationRequest(val count: Long, val latest: String?) : CommunityDetails
@@ -64,6 +77,7 @@ data class CommunityItem(val id: String, val details: CommunityDetails, val acco
 
 sealed interface CommunityAction {
     data class Note(val id: String, val text: String) : CommunityAction
+    data class ShowBoosts(val id: String, val enabled: Boolean) : CommunityAction
     data class Subscribe(val id: String, val subscribe: Boolean) : CommunityAction
     data class RemoveFollower(val id: String) : CommunityAction
     data class NameList(val id: String?, val name: String) : CommunityAction

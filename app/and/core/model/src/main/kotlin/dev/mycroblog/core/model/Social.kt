@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class SocialKind {
     ACCOUNTS,
+    SEARCH_ACCOUNTS,
     POSTS,
     TAGS,
     HASHTAG,
@@ -39,11 +40,12 @@ data class SocialFeed(
     val value: String = "",
     val scope: ProfileScope = ProfileScope.POSTS,
     val tag: String? = null,
+    val resolve: Boolean = false,
 ) {
     val key: String get() = if (kind == SocialKind.PROFILE) {
         "${kind.name}:$value:$scope:${tag.orEmpty()}"
     } else {
-        "${kind.name}:$value"
+        if (resolve) "resolve:${kind.name}:$value" else "${kind.name}:$value"
     }
 }
 
@@ -56,6 +58,7 @@ data class SocialRelation(
     val note: String = "",
     val subscribed: Boolean = false,
     val followedBy: Boolean = false,
+    val showBoosts: Boolean = true,
 )
 
 data class SocialProfile(
@@ -66,6 +69,8 @@ data class SocialProfile(
     val relation: SocialRelation?,
     val name: String,
     val source: String?,
+    val details: ProfileDetails = ProfileDetails(),
+    val editor: ProfileDraft? = null,
 )
 
 data class SocialTag(val name: String, val count: Long)
@@ -81,16 +86,30 @@ data class SocialPage(
     val profile: SocialProfile? = null,
     val tools: List<CommunityItem> = emptyList(),
     val pinnedIds: Set<String> = emptySet(),
+    val relationships: Map<String, SocialRelation> = emptyMap(),
 ) {
     val empty: Boolean get() = accounts.isEmpty() && posts.isEmpty() && tags.isEmpty() && messages.isEmpty() &&
         tools.isEmpty()
 }
 
+data class SearchOptions(
+    val posts: Boolean = false,
+    val suggestions: Boolean = false,
+    val remoteFollows: Boolean = true,
+)
+
 interface Socials {
     suspend fun manage(context: ReaderContext, feed: SocialFeed, action: CommunityAction, key: String): TimelineLoad
     fun observe(context: ReaderContext, feed: SocialFeed): Flow<SocialPage>
     suspend fun load(context: ReaderContext, feed: SocialFeed, older: Boolean = false): TimelineLoad
-    suspend fun updateProfile(context: ReaderContext, name: String, bio: String): TimelineLoad
+    suspend fun updateProfile(
+        context: ReaderContext,
+        feed: SocialFeed,
+        original: ProfileDraft,
+        changes: ProfileDraft,
+        avatar: ByteArray?,
+        header: ByteArray?,
+    ): TimelineLoad
     suspend fun conversation(context: ReaderContext, id: String, hide: Boolean): TimelineLoad
-    suspend fun searchable(context: ReaderContext): Boolean
+    suspend fun searchOptions(context: ReaderContext): SearchOptions
 }

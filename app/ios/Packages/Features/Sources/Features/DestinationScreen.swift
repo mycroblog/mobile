@@ -106,7 +106,9 @@ struct DestinationScreen: View {
                 SupportersScreen(session: session, context: context, server: server).id(context)
             }
         case .funding:
-            if let meter = session.serverNavigation(in: context)?.funding { FundingScreen(meter: meter) }
+            if let context, let meter = session.serverNavigation(in: context)?.funding {
+                FundingScreen(meter: meter, session: session, context: context)
+            }
         case .directMessages, .profile, .bookmarks, .favourites, .lists, .announcements, .search:
             if let model = session.social(in: context) {
                 SocialHome(destination: destination, model: model)

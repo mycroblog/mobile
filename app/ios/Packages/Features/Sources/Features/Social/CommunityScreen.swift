@@ -35,7 +35,7 @@ struct CommunityScreen: View {
         case .lists: AccountListsScreen(model: model)
         case .list(let id):
             SocialList(model: model, feed: .list(id)) {
-                link(.members(id), "Members", "person.2")
+                ListSummary(model: model, id: id)
             }.navigationTitle("List Timeline")
         case .members(let id):
             SocialList(model: model, feed: .members(id)) {
@@ -48,6 +48,10 @@ struct CommunityScreen: View {
         case .tags:
             CommunityList(model: model, load: { _ in ItemsPage(try await model.client.followedTags()) }) { tag in
                 NavigationLink(value: SocialRoute.hashtag(tag.name)) { Text(verbatim: "#" + tag.name) }
+                    .swipeActions {
+                        CommunityButton(
+                            model: model, title: "Unfollow", action: .tag(tag.name, follow: false), destructive: true)
+                    }
             }.navigationTitle("Followed Hashtags")
         case .blocks:
             SocialList(model: model, feed: .blocks) { EmptyView() }.navigationTitle("Blocked Accounts")
@@ -67,6 +71,25 @@ struct CommunityScreen: View {
                 announcement in
                 AnnouncementRow(model: model, announcement: announcement)
             }.navigationTitle("Announcements")
+                .toolbar { link(.announcementHistory, "Announcement History", "clock.arrow.circlepath") }
+        case .announcementHistory:
+            CommunityList(model: model, load: { try await model.client.announcementHistory(cursor: $0) }) { item in
+                NavigationLink(value: SocialRoute.community(.announcement(item.id))) {
+                    VStack(alignment: .leading) {
+                        if !item.title.isEmpty { Text(verbatim: item.title).font(.headline) }
+                        Text(item.published, style: .date)
+                        if item.ended {
+                            Text("Ended").foregroundStyle(.secondary)
+                        } else if !item.read {
+                            Label("Unread", systemImage: "circle.fill")
+                        }
+                    }
+                }
+            }.navigationTitle("Announcement History")
+        case .announcement(let id):
+            CommunityList(model: model, load: { _ in ItemsPage([try await model.client.announcement(id)]) }) { item in
+                AnnouncementRow(model: model, announcement: item)
+            }.navigationTitle("Announcement")
         case .moderation: ModerationScreen(model: model)
         case .reports:
             CommunityList(model: model, load: { try await model.client.reports(cursor: $0) }) { report in
@@ -209,9 +232,17 @@ private struct AnnouncementRow: View {
             if !announcement.title.isEmpty { Text(verbatim: announcement.title).font(.headline) }
             Text(announcement.published, style: .date).font(.subheadline).foregroundStyle(.secondary)
             PostContentView(blocks: announcement.content)
-            if !announcement.read {
+            if let revised = announcement.revised, revised > announcement.published {
+                Text("Updated \(revised.formatted())").font(.caption)
+            }
+            if announcement.ended {
+                Text("Ended").foregroundStyle(.secondary)
+            } else if let end = announcement.endsAt {
+                Text("Ends \(end.formatted())").font(.caption)
+            }
+            if !announcement.read && !announcement.ended {
                 CommunityButton(model: model, title: "Mark Read", action: .markAnnouncementRead(announcement.id))
-            } else {
+            } else if announcement.read {
                 Label("Read", systemImage: "checkmark").font(.caption)
             }
         }
@@ -261,6 +292,7 @@ struct SocialAccountRow: View {
             NavigationLink(value: SocialRoute.profile(account.id)) { AccountLabel(account: account) }
             HStack {
                 switch feed {
+                case .accounts: QuickFollow(model: model, account: account)
                 case .blocks: Button("Unblock") { act(.unblock) }
                 case .mutes: Button("Unmute") { act(.unmute) }
                 case .followRequests:
@@ -303,12 +335,14 @@ struct SocialAccountRow: View {
 struct FollowTagButton: View {
     let model: SocialModel
     let name: String
-    @State private var following: Bool?
+    @State private var tag: TagInfo?
     @State private var error: String?
 
     var body: some View {
         Group {
-            if let following {
+            if let tag {
+                let following = tag.following
+                if let url = tag.url { ShareLink(item: url) }
                 CommunityButton(
                     model: model, title: following ? "Unfollow Hashtag" : "Follow Hashtag",
                     action: .tag(name, follow: !following))
@@ -324,8 +358,7 @@ struct FollowTagButton: View {
     private func load() async {
         error = nil
         do {
-            let tags = try await model.client.followedTags()
-            following = tags.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            tag = try await model.client.tagInfo(name)
         } catch { if !Task.isCancelled { self.error = socialError(error) } }
     }
 }

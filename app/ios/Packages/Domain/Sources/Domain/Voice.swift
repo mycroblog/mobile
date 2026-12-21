@@ -8,7 +8,10 @@ public struct RoomOptions: Hashable, Sendable {
     public var visibility = "local"
     public var speakers = "manual"
     public var capacity: Int?
-    public var post = ""
+    /// nil skips the post, an empty string creates a post containing just the room link.
+    public var post: String?
+    public var postLanguage = ""
+    public var allowsPost: Bool { ["local", "followers"].contains(visibility) }
     public init() {}
 }
 
@@ -65,13 +68,16 @@ public struct RoomPage: Sendable {
         public let title: String
         public let subtitle: String
         public let available: Bool
+        public let openedAt: Date?
         public let endedAt: Date?
         public let endReason: String?
 
         public init(
-            id: String, title: String, subtitle: String, available: Bool = true, endedAt: Date? = nil,
+            id: String, title: String, subtitle: String, available: Bool = true, openedAt: Date? = nil,
+            endedAt: Date? = nil,
             endReason: String? = nil
         ) {
+            self.openedAt = openedAt
             self.endedAt = endedAt
             self.endReason = endReason
             self.id = id

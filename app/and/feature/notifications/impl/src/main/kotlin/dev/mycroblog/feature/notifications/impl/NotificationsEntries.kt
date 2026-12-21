@@ -82,7 +82,7 @@ internal fun NotificationItem.destination(context: ReaderContext): NavKey? {
 
         "report_resolved" -> ProfileFeedKey(SocialKind.REPORTS)
 
-        "announcement" -> ProfileFeedKey(SocialKind.ANNOUNCEMENTS)
+        "announcement" -> ProfileFeedKey(SocialKind.ANNOUNCEMENTS, details.announcementId.orEmpty())
 
         "custom_emoji_request_decided" -> AccountSectionKey("EMOJI_REQUESTS")
 

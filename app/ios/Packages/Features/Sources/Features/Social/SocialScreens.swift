@@ -165,7 +165,7 @@ private struct SearchScreen: View {
             }
             if let feed {
                 SocialList(model: model, feed: feed) { EmptyView() }.id(feed)
-            } else if scope == .accounts && text.isEmpty {
+            } else if scope == .accounts && text.isEmpty && model.account.postingDefaults?.singleUser != true {
                 AccountSuggestions(model: model)
             } else {
                 ContentUnavailableView("Enter a Search", systemImage: "magnifyingglass")
@@ -183,6 +183,20 @@ private struct SearchScreen: View {
             query = text
         }
         .onChange(of: text) { _, value in if value.isEmpty { query = "" } }
+        .task(id: text) {
+            let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = input.hasPrefix("@") ? String(input.dropFirst()) : input
+            guard !name.isEmpty else { return }
+            // A remote resolution can reach another server. Wait for an explicit submission.
+            if name.contains("@") || name.contains("://") {
+                if query != text { query = "" }
+                return
+            }
+            do { try await Task.sleep(for: .milliseconds(320)) } catch { return }
+            if input.hasPrefix("#") { scope = .tags }
+            if input.hasPrefix("@") { scope = .accounts }
+            query = text
+        }
         .task { await checkAvailability() }
     }
 
@@ -272,7 +286,13 @@ struct SocialList<Header: View>: View {
     @ViewBuilder private func row(_ entry: SocialEntry) -> some View {
         switch entry {
         case .account(let account):
-            SocialAccountRow(model: model, feed: feed, account: account)
+            VStack(alignment: .leading) {
+                SocialAccountRow(model: model, feed: feed, account: account)
+                if let mute = results.mutes[account.id] {
+                    if mute.hideNotifications { Label("Notifications silenced", systemImage: "bell.slash") }
+                    if let end = mute.expiresAt { LabeledContent("Until") { Text(end, format: .dateTime) } }
+                }
+            }
         case .tag(let name, let count):
             NavigationLink(value: SocialRoute.hashtag(name)) {
                 VStack(alignment: .leading) {

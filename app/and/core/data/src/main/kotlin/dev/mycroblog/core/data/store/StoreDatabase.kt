@@ -145,7 +145,9 @@ abstract class TimelineDao {
     @Query("SELECT * FROM social WHERE context = :context AND feed = :feed ORDER BY position")
     abstract suspend fun social(context: String, feed: String): List<SocialEntity>
 
-    @Query("UPDATE social SET relation = :relation WHERE context = :context AND account_id = :id AND position = -1")
+    @Query(
+        "UPDATE social SET relation = :relation WHERE context = :context AND account_id = :id AND relation IS NOT NULL",
+    )
     abstract suspend fun relationship(context: String, id: String, relation: String)
 
     @Query("DELETE FROM social WHERE context = :context AND feed = :feed")

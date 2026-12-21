@@ -46,6 +46,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
         HomeRoute(
             onChooseServer = { navigate(ChooseServerKey) },
             onOpenTimeline = openDestination,
+            onTag = { navigate(dev.mycroblog.feature.search.api.HashtagKey(it)) },
             onOpenThread = openDetail,
             onCompose = navigate,
             onOpenMedia = navigate,
@@ -78,6 +79,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
         // Beside the list, the detail needs no Up button: the list is the way back.
         val besideList = LocalListDetailSceneScope.current != null
         ThreadRoute(
+            onCompose = navigate,
             viewModel = hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(
                 creationCallback = { factory -> factory.create(key) },
             ),

@@ -8,6 +8,7 @@ dependencies {
     implementation(project(":feature:voice:api"))
     implementation(project(":core:social"))
     implementation(project(":feature:profile:api"))
+    implementation(project(":feature:search:api"))
     implementation(project(":core:model"))
     implementation(libs.androidx.activity.compose)
     // Home opens the server screen of the settings feature, by its key.
