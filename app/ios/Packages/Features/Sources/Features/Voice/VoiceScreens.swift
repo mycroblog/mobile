@@ -99,6 +99,7 @@ private struct VoiceContent: View {
         List {
             if let active = session.voiceCalls.current, active !== model, let current = active.room {
                 Button("Return to Active Room", systemImage: "phone.fill") { open?.open(current.id) }
+                    .menuRowSeparator()
             }
             if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
             if model.busy { ProgressView() }
@@ -184,6 +185,7 @@ private struct VoiceContent: View {
     @ViewBuilder private var lobby: some View {
         Section {
             Button("Start a Room", systemImage: "plus") { editing = true }
+                .menuRowSeparator()
                 .disabled(session.voiceCalls.current != nil)
                 .id(TabListAnchor.start)
             Picker("Rooms", selection: $history) {
@@ -241,6 +243,7 @@ private struct VoiceContent: View {
             if !room.options.description.isEmpty { Text(verbatim: room.options.description) }
             if me?.cohost != true, let host = room.hostID, let social = session.social(in: model.account.context) {
                 ReportButton(model: social, target: .voice(host: host, id: room.id, title: room.options.name))
+                    .menuRowSeparator()
             }
             if !room.options.tags.isEmpty { Text(verbatim: room.options.tags) }
             LabeledContent("Participants", value: "\(room.count)/\(room.options.capacity ?? room.count)")
@@ -248,6 +251,7 @@ private struct VoiceContent: View {
                 if let active = session.voiceCalls.current {
                     if let previous = active.movableSession {
                         Button("Move Here", systemImage: "headphones") { moving = previous }
+                            .menuRowSeparator()
                     } else {
                         Text("Leave your current room before joining another.")
                     }
@@ -255,6 +259,7 @@ private struct VoiceContent: View {
                     Button("Join with Microphone Off", systemImage: "headphones") {
                         model.run { try await model.enter { try await model.service.joinRoom(room.id) } }
                     }
+                    .menuRowSeparator()
                 }
             } else {
                 if !model.connected {
@@ -279,6 +284,7 @@ private struct VoiceContent: View {
                             Label("Turn On Microphone", systemImage: "mic")
                         }
                     }
+                    .menuRowSeparator()
                     if denied { Text("Allow microphone access to speak. You can still listen.") }
                     if me?.host != true {
                         Button("Listen Only") { model.perform(.listen) }
@@ -289,12 +295,14 @@ private struct VoiceContent: View {
                     Button("Lower Hand") { model.perform(.lowerHand) }
                 } else {
                     Button("Raise Hand", systemImage: "hand.raised") { model.perform(.raiseHand) }
+                        .menuRowSeparator()
                 }
                 Menu("React", systemImage: "face.smiling") {
                     ForEach(["👍", "👏", "❤️", "😂", "🎉", "🤔"], id: \.self) { emoji in
                         Button(emoji) { model.perform(.react(emoji)) }
                     }
                 }
+                .menuRowSeparator()
                 if me?.host != true || room.count == 1 {
                     Button("Leave", role: .destructive) { model.leave() }
                 }
