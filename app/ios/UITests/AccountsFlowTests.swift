@@ -183,8 +183,18 @@ final class AccountsFlowTests: XCTestCase {
         }
         XCTAssertEqual(posts.count, 1)
         XCTAssertEqual(published.mediaAttachments.compactMap(\.description), ["sky.png", "pattern.mp4"])
-        let post = app.otherElements["timeline-entry-\(published.id)"]
-        XCTAssertTrue(post.waitForExistence(timeout: 45), "The device did not display the delivered post")
+        // The combined accessibility element can inherit a media trait. Match the
+        // exact timeline entry independently of the type UIKit assigns it.
+        let post = app.descendants(matching: .any).matching(identifier: "timeline-entry-\(published.id)").firstMatch
+        guard post.waitForExistence(timeout: 45) else {
+            let pending = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show new posts'")).firstMatch
+            let homeVisible = app.navigationBars["Home"].exists
+            let actionVisible = app.buttons["react-\(published.id)"].exists
+            XCTFail(
+                "Published media row missing. Home: \(homeVisible), action: \(actionVisible), waiting: \(pending.exists)"
+            )
+            return
+        }
         XCTAssertTrue(post.label.contains(marker))
     }
 
