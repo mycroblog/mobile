@@ -110,6 +110,7 @@ private struct AccountRow: View {
             }
         }
         .foregroundStyle(.primary)
+        .accessibilityIdentifier("settings-account-\(account.address)")
         .accessibilityAddTraits(isShown ? .isSelected : [])
         // Not the destructive role, which removes the row at once: the sign-out waits for its confirmation.
         .swipeActions {
