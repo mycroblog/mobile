@@ -72,7 +72,7 @@ final class AccountsFlowTests: XCTestCase {
 
     /// The row of `account` in the Accounts section of Settings.
     func row(of account: Account, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", account.address)).firstMatch
+        app.buttons["settings-account-\(account.address)"]
     }
 
     /// Opens Settings and shows `account` from its row, which is checked then.
