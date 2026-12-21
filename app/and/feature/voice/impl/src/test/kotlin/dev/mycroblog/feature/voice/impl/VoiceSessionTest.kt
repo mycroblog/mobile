@@ -65,6 +65,24 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun missingInitialStateReleasesTheCallAndRetryCancelsTheTimeout() = runTest {
+        api.sendState = false
+        val session = active.start(user.context, "room", null)
+        advanceTimeBy(60_001)
+        assertTrue(session.closed)
+        assertTrue(session.failure != null)
+        assertTrue(media.closed)
+        assertNull(active.current)
+        assertNull(foreground.active)
+
+        api.sendState = true
+        val retry = active.start(user.context, "room", null)
+        advanceTimeBy(60_001)
+        assertTrue(retry.connected)
+        assertSame(retry, active.current)
+    }
+
+    @Test
     fun returningToTheRoomUsesTheSameConnectionAndLogoutStopsIt() = runTest {
         val session = active.start(user.context, "room", null)
         runCurrent()
@@ -189,6 +207,7 @@ class VoiceSessionTest {
     private class Rooms : VoiceRooms {
         val mic = mutableListOf<Boolean>()
         val ready = CompletableDeferred<Unit>()
+        var sendState = true
         var beats = 0
         var joins = 0
         private val me = RoomMember("user", "@user", true, false, false, false, false, "session")
@@ -203,7 +222,7 @@ class VoiceSessionTest {
             session: String,
             emit: suspend (RoomEvent) -> Unit,
         ) {
-            emit(RoomEvent.State(room.copy(id = id)))
+            if (sendState) emit(RoomEvent.State(room.copy(id = id)))
             awaitCancellation()
         }
         override suspend fun mic(context: ReaderContext, id: String, session: String, on: Boolean) {

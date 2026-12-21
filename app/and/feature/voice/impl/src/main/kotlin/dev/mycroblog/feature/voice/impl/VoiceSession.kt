@@ -100,6 +100,7 @@ class VoiceSession internal constructor(
         val signals = Mutex()
         val microphoneChanges = Mutex()
         var renewal: Job? = null
+        var waitingForState: Job? = null
         val id = entry.room.id
         val session = entry.session
     }
@@ -241,11 +242,16 @@ class VoiceSession internal constructor(
                     }
                 }
             }
+            // Retries and heartbeats alone cannot confirm room membership.
+            waitingForState = launchSafe {
+                delay(60_000)
+                if (call === current && !connected) fail()
+            }
             launchSafe {
                 api.stream(context, id, session) { event ->
                     if (call === current) handle(event)
                 }
-                if (call === current) finish(false)
+                if (call === current) fail()
             }
         }
     }
@@ -295,6 +301,8 @@ class VoiceSession internal constructor(
                 }
                 if (!me.speaker) silence()
                 room = event.room
+                waitingForState?.cancel()
+                waitingForState = null
                 connected = true
                 media.state(
                     people.filterNot { it.blocked }.mapNotNull { user -> user.session?.let { it to user.id } }.toMap(),

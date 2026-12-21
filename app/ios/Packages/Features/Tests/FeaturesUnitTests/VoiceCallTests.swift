@@ -20,6 +20,27 @@ struct VoiceCallTests {
             room: room, session: session, grant: .init(json: "{}", expiry: Date.now.addingTimeInterval(3600)))
     }
 
+    @Test func missingInitialStateReleasesTheRoomAndAllowsRetry() async throws {
+        let calls = VoiceCalls()
+        let engine = TestVoiceMedia()
+        let api = TestVoiceService()
+        let call = VoiceModel(
+            service: api, account: account, calls: calls, initialStateTimeout: .zero, factory: { engine })
+        try await call.enter { entry() }
+        call.receive(.state(entry("stale").room), session: "stale")
+        await api.waitForLeave()
+        #expect(await api.departures == ["session"])
+        #expect(call.disconnected && call.failure != nil && !call.connected)
+        #expect(engine.closed && calls.current == nil)
+        let retry = VoiceModel(
+            service: api, account: account, calls: calls, initialStateTimeout: .zero, factory: { TestVoiceMedia() })
+        try await retry.enter { entry("retry") }
+        retry.receive(.state(entry("retry").room), session: "retry")
+        for _ in 0..<10 { await Task.yield() }
+        #expect(retry.connected && calls.current === retry)
+        retry.stop(notify: false)
+    }
+
     @Test func aScreenCanDisappearAndSystemControlsStillReachTheSameCall() async throws {
         let calls = VoiceCalls()
         let engine = TestVoiceMedia()

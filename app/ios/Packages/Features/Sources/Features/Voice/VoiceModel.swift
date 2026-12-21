@@ -28,6 +28,8 @@ final class VoiceModel {
     @ObservationIgnored private weak var calls: VoiceCalls?
     let service: any VoiceService
     let account: SignedInAccount
+    private let initialStateTimeout: Duration
+    @ObservationIgnored private var waitingForState: Task<Void, Never>?
     private let factory: @MainActor () -> any VoiceMedia
     private var media: (any VoiceMedia)?
     private(set) var join: RoomJoin?
@@ -71,11 +73,13 @@ final class VoiceModel {
 
     init(
         service: any VoiceService, account: SignedInAccount, calls: VoiceCalls,
+        initialStateTimeout: Duration = .seconds(60),
         factory: @escaping @MainActor () -> any VoiceMedia
     ) {
         self.service = service
         self.account = account
         self.calls = calls
+        self.initialStateTimeout = initialStateTimeout
         self.factory = factory
     }
 
@@ -212,11 +216,17 @@ final class VoiceModel {
                 }
             }
         }
+        // Heartbeats and retries can continue indefinitely without confirming our session.
+        waitingForState = Task { [weak self, initialStateTimeout] in
+            do { try await Task.sleep(for: initialStateTimeout) } catch { return }
+            self?.failed(TimelineLoadError.unreachable, session: session)
+        }
         stream = Task { [weak self, service] in
             do {
                 try await service.voiceStream(id, session: session) { [weak self] event in
                     await self?.receive(event, session: session)
                 }
+                self?.failed(TimelineLoadError.unreachable, session: session)
             } catch { self?.failed(error, session: session) }
         }
     }
@@ -252,6 +262,8 @@ final class VoiceModel {
             }
             if !me.speaker { silence() }
             room = state
+            waitingForState?.cancel()
+            waitingForState = nil
             connected = true
             var sessions = [String: String]()
             for user in people where !user.blocked {
@@ -330,7 +342,7 @@ final class VoiceModel {
         micChange = nil
         signals?.finish()
         signals = nil
-        for task in [signaling, heartbeat, stream, renewal] { task?.cancel() }
+        for task in [signaling, heartbeat, stream, renewal, waitingForState] { task?.cancel() }
         media?.close()
         media = nil
         speaking.removeAll()
