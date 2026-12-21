@@ -94,7 +94,8 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         if let response = options.notificationResponse, let tap = NotificationTap(response) { open(tap) }
-        return scene.configuration
+        // SwiftUI wraps the supplied delegate. Reusing its scene configuration forwards back into itself.
+        return UISceneConfiguration(name: nil, sessionRole: scene.role)
     }
 
     nonisolated func userNotificationCenter(
