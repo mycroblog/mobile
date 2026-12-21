@@ -228,7 +228,8 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertEqual(row.value as? String, "Unread")
         row.tap()
         XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 15))
-        let post = app.otherElements["thread-post-\(id)"]
+        // The focused post is a heading. Its accessibility element type differs from a reply.
+        let post = app.descendants(matching: .any).matching(identifier: "thread-post-\(id)").firstMatch
         XCTAssertTrue(post.waitForExistence(timeout: 20))
         XCTAssertTrue(post.label.contains(marker))
         app.navigationBars.buttons["BackButton"].tap()
