@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.lifecycle.Lifecycle
@@ -210,7 +211,7 @@ class SignInFlowTest {
             val row = showing(text, substring = true) and hasClickAction()
             waitFor(row, "a mention without refreshing")
             waitFor(showing(string(NotificationsR.string.notifications_mention, "@ren")), "the notification actor")
-            compose.onAllNodes(row).onFirst().performClick()
+            compose.onAllNodes(row).onFirst().performScrollTo().performClick()
             waitFor(threadTitle, "the mentioned post")
             waitFor(showing(text, substring = true), "the mention in the thread")
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
