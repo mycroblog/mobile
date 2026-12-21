@@ -33,7 +33,7 @@ public struct RemoteTimelineSource: TimelineSource {
 }
 
 /// Keeps the store's timelines in step with the server, the one writer of the store (ADR-0008 §1).
-public final class TimelineSync: Sendable {
+public final class TimelineSync: ReaderSync {
     /// The most pages a refresh follows to meet the stored list before it replaces it (ADR-0008 §3).
     public static let maxPagesToMeet = 5
 
@@ -136,8 +136,12 @@ public final class TimelineSync: Sendable {
         try await store.forget(context)
     }
 
+    public func prune() async throws {
+        try await prune(maxEntries: TimelineStore.maxEntriesPerTimeline)
+    }
+
     /// Cuts each timeline to its newest `maxEntries` and deletes what no timeline uses. The app calls it at launch.
-    public func prune(maxEntries: Int = TimelineStore.maxEntriesPerTimeline) async throws {
+    public func prune(maxEntries: Int) async throws {
         try await store.prune(maxEntries: maxEntries)
     }
 }

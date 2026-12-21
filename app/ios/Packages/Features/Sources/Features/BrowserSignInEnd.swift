@@ -1,5 +1,5 @@
-import AppData
 import AuthenticationServices
+import Domain
 import Foundation
 
 /// How the system's browser session of a sign-in ended without bringing back the server's redirect: the user closed it,

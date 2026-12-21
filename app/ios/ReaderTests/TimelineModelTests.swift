@@ -1,9 +1,8 @@
 import AppData
 import Domain
+import Features
 import Foundation
 import Testing
-
-@testable import Features
 
 /// The screen of a public timeline: it shows the store's posts, refreshes and pages older ones through the sync, and
 /// shows a failure with retry, holding the retry back until the `Retry-After` of a 429 has passed.

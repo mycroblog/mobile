@@ -1,9 +1,8 @@
 import AppData
 import Domain
+import Features
 import Foundation
 import Testing
-
-@testable import Features
 
 /// The screen of a post's thread: it shows what the store holds of the post at once, reads the thread through the
 /// sync, says when the post is gone, holds a retry back until the `Retry-After` of a 429 has passed, and keeps the

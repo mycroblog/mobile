@@ -1,9 +1,8 @@
 import AppData
 import Domain
+import Features
 import Foundation
 import Testing
-
-@testable import Features
 
 /// The reader who has not signed in: the destinations of the public timelines appear only as the chosen server offers
 /// them to anonymous readers, and not after one answers 404 (ADR-0002 §6); the server and the timeline come back after a

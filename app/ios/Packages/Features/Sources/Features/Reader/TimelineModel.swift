@@ -1,4 +1,3 @@
-import AppData
 import Domain
 import Foundation
 import Observation
@@ -37,7 +36,7 @@ public final class TimelineModel {
     /// The posts whose hidden media the reader showed.
     public private(set) var shownMedia: Set<String> = []
 
-    @ObservationIgnored private let sync: TimelineSync
+    @ObservationIgnored private let sync: any ReaderSync
     @ObservationIgnored private let onUnavailable: () -> Void
     @ObservationIgnored private var didRefreshOnOpen = false
     @ObservationIgnored private var isWorking = false
@@ -47,7 +46,7 @@ public final class TimelineModel {
     public init(
         timeline: PublicTimeline,
         context: ReaderContext,
-        sync: TimelineSync,
+        sync: any ReaderSync,
         onUnavailable: @escaping () -> Void = {}
     ) {
         self.timeline = timeline

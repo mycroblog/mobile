@@ -3,20 +3,8 @@
 import Domain
 import Foundation
 
-/// The server a reader reads without an account, and the public timelines it was last known to offer.
-public struct ChosenServer: Sendable, Hashable, Codable {
-    public var context: ReaderContext
-    /// The public timelines it offers to a reader who has not signed in, as its instance last said.
-    public var publicTimelines: [PublicTimeline]
-
-    public init(context: ReaderContext, publicTimelines: [PublicTimeline]) {
-        self.context = context
-        self.publicTimelines = publicTimelines
-    }
-}
-
 /// Remembers the chosen server in the user defaults: a setting of the reader, not a secret.
-public struct ChosenServerStore: Sendable {
+public struct ChosenServerStore: ServerSelection {
     private let suiteName: String?
     private let key: String
 

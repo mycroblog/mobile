@@ -1,4 +1,3 @@
-import AppData
 import Domain
 import Foundation
 import Observation
@@ -37,12 +36,12 @@ public final class ThreadModel {
     /// screen again, keeps the reader's place; nil until the reader scrolls, when the opened post is at the top.
     public var topPostID: String?
 
-    @ObservationIgnored private let sync: TimelineSync
+    @ObservationIgnored private let sync: any ReaderSync
     @ObservationIgnored private var didRefreshOnOpen = false
     @ObservationIgnored private var isWorking = false
 
     /// The model of the thread of the post `postID` of `context`, kept in step by `sync`.
-    public init(postID: String, context: ReaderContext, sync: TimelineSync) {
+    public init(postID: String, context: ReaderContext, sync: any ReaderSync) {
         self.postID = postID
         self.context = context
         self.sync = sync

@@ -1,4 +1,3 @@
-import AppData
 import Domain
 import Foundation
 import Observation
@@ -20,9 +19,9 @@ public final class ReaderSession {
     public private(set) var postponedSignIns: Set<String> = []
 
     @ObservationIgnored public let instanceLookup: any InstanceLookup
-    @ObservationIgnored public let accountManager: AccountManager?
-    @ObservationIgnored private let sync: TimelineSync?
-    @ObservationIgnored private let serverStore: ChosenServerStore
+    @ObservationIgnored public let accountManager: (any ReaderAccounts)?
+    @ObservationIgnored private let sync: (any ReaderSync)?
+    @ObservationIgnored private let serverStore: any ServerSelection
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
     private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
@@ -42,9 +41,9 @@ public final class ReaderSession {
     /// with `accountManager`. It restores the server chosen last and the accounts.
     public init(
         instanceLookup: any InstanceLookup,
-        sync: TimelineSync?,
-        serverStore: ChosenServerStore,
-        accountManager: AccountManager? = nil
+        sync: (any ReaderSync)?,
+        serverStore: any ServerSelection,
+        accountManager: (any ReaderAccounts)? = nil
     ) {
         self.instanceLookup = instanceLookup
         self.sync = sync
@@ -197,7 +196,7 @@ public final class ReaderSession {
 
     // MARK: Models
 
-    private func sync(of context: ReaderContext) -> TimelineSync? {
+    private func sync(of context: ReaderContext) -> (any ReaderSync)? {
         if context.isSignedIn {
             guard let account = account(of: context) else { return nil }
             return accountManager?.sync(of: account)

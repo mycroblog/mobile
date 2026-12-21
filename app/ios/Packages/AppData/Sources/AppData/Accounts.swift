@@ -10,32 +10,7 @@ public typealias BackgroundTime = API.BackgroundTime
 /// Who the app is to the servers; tests pass a client registered with my's dynamic registration.
 public typealias OAuthConfiguration = API.OAuthConfiguration
 
-/// A sign-in that waits for the browser: the URL to open, and the callback that ends it.
-public struct SignInRequest: Sendable, Hashable {
-    /// The authorization page of the server.
-    public var url: URL
-    /// The host and the path of the claimed https redirect.
-    public var callbackHost: String
-    public var callbackPath: String
-}
-
-/// Why a sign-in failed, as the screen tells it apart.
-public enum SignInError: Error, Sendable, Hashable {
-    /// The server did not answer.
-    case unreachable
-    /// The server does not let this app sign in.
-    case unsupportedServer
-    /// The user declined on the server's page.
-    case denied
-    /// The answer that came back is not the one of this sign-in (another `state` or issuer), or no sign-in waited.
-    case mismatchedCallback
-    /// The rate limit was reached; trying again is allowed after `retryAfter` seconds, when the server says.
-    case rateLimited(retryAfter: Int?)
-    /// The server refused for another reason, which it may describe.
-    case refused(description: String?)
-    /// The system's browser could not show the server's page, or ended without the user closing it.
-    case browserFailed
-
+extension SignInError {
     init(_ error: any Error) {
         switch error {
         case OAuthError.unreachable, is URLError, TimelineLoadError.unreachable: self = .unreachable
@@ -52,7 +27,7 @@ public enum SignInError: Error, Sendable, Hashable {
 
 /// The signed-in accounts and everything kept for each: the record in the shared container, the credential in the
 /// Keychain, the records of the store. The app owns one.
-public final class AccountManager: Sendable {
+public final class AccountManager: ReaderAccounts {
     private let directory: AccountDirectory
     private let credentials: CredentialStore
     /// The credentials of accounts that signed out and whose revocation has not reached their server yet.

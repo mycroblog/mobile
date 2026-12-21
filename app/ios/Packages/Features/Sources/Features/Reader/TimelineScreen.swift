@@ -1,4 +1,3 @@
-import AppData
 import Domain
 import SwiftUI
 
@@ -358,3 +357,26 @@ extension TimelineLoadError {
         }
     }
 }
+
+#if DEBUG
+    private struct TimelinePreview: View {
+        @State private var model: TimelineModel
+
+        init(_ fixture: TimelineFixture) {
+            _model = State(initialValue: fixture.model())
+        }
+
+        var body: some View {
+            NavigationStack {
+                TimelineScreen(model: model, title: "Local")
+            }
+        }
+    }
+
+    #Preview("Loading") { TimelinePreview(.loading) }
+    #Preview("Empty") { TimelinePreview(.empty) }
+    #Preview("Offline") { TimelinePreview(.offline) }
+    #Preview("Media, warnings and long posts") { TimelinePreview(.posts) }
+    #Preview("Dark") { TimelinePreview(.posts).preferredColorScheme(.dark) }
+    #Preview("Large text") { TimelinePreview(.posts).dynamicTypeSize(.accessibility5) }
+#endif
