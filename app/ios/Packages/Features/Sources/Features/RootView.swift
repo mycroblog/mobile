@@ -11,9 +11,9 @@ import SwiftUI
 public struct RootView: View {
     @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
     @SceneStorage("RootView.navigation") private var savedNavigation: String?
+    @State private var showingAppSettings = false
     @State private var switchingAccounts = false
     @State private var accountChoice: AccountChoice?
-    @State private var editingNavigation: SignedInAccount?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -101,8 +101,7 @@ public struct RootView: View {
 
     private var actions: RootActions {
         RootActions(
-            chooseServer: lookUpAServer, switchAccounts: openAccounts,
-            editNavigation: { editingNavigation = $0 },
+            chooseServer: lookUpAServer, switchAccounts: openAccounts, openAppSettings: { showingAppSettings = true },
             open: show,
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
@@ -124,14 +123,14 @@ public struct RootView: View {
             ReaderSplitView(
                 source: .notifications(notifications), session: session,
                 navigation: stack(in: notifications.context, saved: $notificationNavigations), returnToMenu: back,
-                switchAccounts: openAccounts
+                switchAccounts: openAccounts, openAppSettings: { showingAppSettings = true }
             )
             .id(notifications.context)
         } else if let model = timelineModel(of: destination) {
             ReaderSplitView(
                 source: .timeline(destination, model), session: session,
                 navigation: postNavigation(of: model.timeline, in: model.context), returnToMenu: back,
-                switchAccounts: openAccounts
+                switchAccounts: openAccounts, openAppSettings: { showingAppSettings = true }
             )
             .id(model.context)
         } else {
@@ -220,14 +219,6 @@ public struct RootView: View {
         )
         .environment(\.socialModel, session.social(in: shownContext))
         .environment(
-            \.openNotificationRequests,
-            OpenNotificationRequests { route in
-                guard let context = shownContext, context.isSignedIn else { return }
-                socialPaths[context, .profile] = [.community(route)]
-                show(.profile)
-            }
-        )
-        .environment(
             \.openEvent,
             OpenEvent { id in
                 guard let context = shownContext, context.isSignedIn else { return }
@@ -276,6 +267,9 @@ public struct RootView: View {
                 media: request.media, index: mediaIndex, calls: session.voiceCalls, close: { mediaViewer = nil }
             )
             .opensLinksInAppBrowser()
+        }
+        .sheet(isPresented: $showingAppSettings) {
+            AppSettingsSheet(account: session.account(of: shownContext), session: session)
         }
         .sheet(isPresented: $switchingAccounts, onDismiss: finishAccountChoice) {
             AccountSwitcher(session: session, context: shownContext, actions: actions) { choice in
@@ -410,12 +404,9 @@ public struct RootView: View {
                 } else {
                     serverLookup = nil
                 }
+                showingAppSettings = false
                 switchingAccounts = false
                 accountChoice = nil
-                if editingNavigation?.context != context { editingNavigation = nil }
-            }
-            .sheet(item: $editingNavigation) { account in
-                NavigationEditor(session: session, account: account)
             }
             .task(id: scenePhase == .active ? session.pendingNotification?.tap : nil) {
                 guard scenePhase == .active, let destination = session.pendingNotification else { return }
@@ -494,13 +485,13 @@ public struct RootView: View {
             return
         }
         session.pendingNotification = nil
+        showingAppSettings = false
         switchingAccounts = false
         accountChoice = nil
         shownAccount = account.id
         serverLookup = nil
         mediaViewer = nil
         notificationNavigations[context] = PostNavigation()
-        editingNavigation = nil
         navigation.select(
             tab: .destination(.notifications), in: session.navigationLayout(in: context, compact: isCompact))
         resolvingNotification = destination
@@ -511,7 +502,7 @@ public struct RootView: View {
         guard let id = destination.id, let model = session.notifications(in: context),
             let item = await model.resolve(id), !Task.isCancelled,
             shownContext == context, navigation.selection == .destination(.notifications),
-            notificationNavigations[context].selection == nil
+            !notificationNavigations[context].hasDetail
         else { return }
         notificationNavigations[context].open(id)
         await model.markRead(item)
@@ -555,9 +546,9 @@ public struct RootView: View {
         } else if let serverLookup {
             serverLookup.address = text
         } else {
+            showingAppSettings = false
             switchingAccounts = false
             accountChoice = nil
-            editingNavigation = nil
             mediaViewer = nil
             serverLookup = ServerLookupModel(lookup: instanceLookup, address: text)
         }

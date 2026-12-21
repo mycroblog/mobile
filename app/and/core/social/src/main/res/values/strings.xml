@@ -14,4 +14,11 @@
     <string name="social_share">Share link</string>
     <string name="social_mute_server">Mute server</string>
     <string name="social_mute_domain">Mute %1$s and its subdomains?</string>
+    <string name="social_mute_for">Mute %1$s for…</string>
+    <string name="social_mute_notifications">Also mute notifications</string>
+    <string name="social_mute_forever">Until I unmute</string>
+    <string name="social_mute_hour">1 hour</string>
+    <string name="social_mute_day">1 day</string>
+    <string name="social_mute_week">7 days</string>
+    <string name="social_mute_month">30 days</string>
 </resources>

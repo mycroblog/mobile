@@ -59,6 +59,7 @@ class NavigationLayout private constructor(
                 addAll(remaining.values)
             }
             val hidden = buildSet {
+                if (shown !is ShownContext.SignedIn) add(TopLevelDestination.SETTINGS)
                 if (PublicTimeline.LOCAL !in shown.timelines) add(TopLevelDestination.LOCAL)
                 if (PublicTimeline.FEDERATED !in shown.timelines) add(TopLevelDestination.FEDERATED)
                 if (server?.voice != true && !inCall) add(TopLevelDestination.VOICE)

@@ -39,4 +39,9 @@
     <string name="profile_server_training">Your server already opts out of AI training.</string>
     <string name="profile_domain_help">These public domains and their subdomains can credit your handle through fediverse:creator.</string>
     <string name="profile_event_poll">Date poll open</string>
+    <string name="profile_change_photo">Change %1$s</string>
+    <string name="profile_undo_photo">Undo change</string>
+    <string name="profile_fields">Profile fields</string>
+    <string name="profile_author_credit">Author credit</string>
+    <string name="profile_discovery">Visibility and discovery</string>
 </resources>

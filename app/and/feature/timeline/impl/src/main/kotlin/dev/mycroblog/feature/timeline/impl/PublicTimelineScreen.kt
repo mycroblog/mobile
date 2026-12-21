@@ -47,10 +47,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import dev.mycroblog.core.designsystem.AccountSwitcherButton
 import dev.mycroblog.core.designsystem.ComposeButton
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OnTabReselected
+import dev.mycroblog.core.designsystem.ReaderControls
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.FeedPost
@@ -154,9 +154,9 @@ fun PublicTimelineScreen(
                         }
                     },
                     navigationIcon = {
-                        if (onUp != null) NavigateUpButton(onClick = onUp) else AccountSwitcherButton()
+                        if (onUp != null) NavigateUpButton(onClick = onUp) else ReaderControls()
                     },
-                    actions = { if (onUp != null) AccountSwitcherButton() },
+                    actions = { if (onUp != null) ReaderControls() },
                 )
                 pending()
             }

@@ -2,12 +2,17 @@ package dev.mycroblog.core.designsystem
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +27,7 @@ import java.util.TimeZone
 val LocalReaderOptions = staticCompositionLocalOf { DisplayOptions() }
 val LocalTimeZone = staticCompositionLocalOf { TimeZone.getDefault() }
 val LocalUpdateDisplay = staticCompositionLocalOf<(DisplayOptions) -> Unit> { {} }
+internal val LocalSystemReduced = staticCompositionLocalOf { !ValueAnimator.areAnimatorsEnabled() }
 val LocalReduceMotion = staticCompositionLocalOf { !ValueAnimator.areAnimatorsEnabled() }
 
 enum class Appearance { SYSTEM, LIGHT, DARK }
@@ -63,13 +69,29 @@ fun MycroblogTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composa
         Appearance.LIGHT -> false
         Appearance.DARK -> true
     }
-    val reduce = when (display.motion) {
-        Motion.SYSTEM -> !ValueAnimator.areAnimatorsEnabled()
-        Motion.REDUCE -> true
-        Motion.ALLOW -> false
+    var systemReduced by remember { mutableStateOf(!ValueAnimator.areAnimatorsEnabled()) }
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                systemReduced =
+                    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        observer.onChange(false)
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
+    val reduce = (systemReduced && display.motion == Motion.SYSTEM) || display.motion == Motion.REDUCE
     val colorScheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    CompositionLocalProvider(LocalDeviceDisplay provides display, LocalReduceMotion provides reduce) {
+    CompositionLocalProvider(
+        LocalSystemReduced provides systemReduced,
+        LocalDeviceDisplay provides display,
+        LocalReduceMotion provides reduce,
+    ) {
         MaterialTheme(colorScheme = colorScheme, content = content)
     }
 }

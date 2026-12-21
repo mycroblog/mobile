@@ -4,7 +4,7 @@ import SwiftUI
 /// Local preferences never write to the server.
 struct SettingsScreen: View {
     let account: SignedInAccount?
-    let actions: RootActions
+    let editNavigation: (SignedInAccount) -> Void
 
     var body: some View {
         List {
@@ -12,7 +12,7 @@ struct SettingsScreen: View {
             if let account {
                 Section {
                     Button("Customize Navigation", systemImage: "list.bullet.indent") {
-                        actions.editNavigation(account)
+                        editNavigation(account)
                     }
                     .accessibilityIdentifier("customize-navigation")
                 } header: {
@@ -43,6 +43,27 @@ extension View {
             } else {
                 Text("The app forgets this account and everything it kept of it.")
             }
+        }
+    }
+}
+
+struct AppSettingsSheet: View {
+    let account: SignedInAccount?
+    let session: ReaderSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: SignedInAccount?
+
+    var body: some View {
+        NavigationStack {
+            SettingsScreen(account: account, editNavigation: { editing = $0 })
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
+        .sheet(item: $editing) { account in
+            NavigationEditor(session: session, account: account)
         }
     }
 }

@@ -27,7 +27,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.model.Article
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.DraftPolicy
@@ -274,7 +274,7 @@ private fun RenderArticle(html: String) {
         if (match.range.first > position) ArticleText(html.substring(position, match.range.first), listener)
         val url = source.find(match.value)?.groupValues?.get(1)
         val description = alt.find(match.value)?.groupValues?.get(1)
-        if (url != null && web(url)) AsyncImage(url, description, Modifier.fillMaxWidth())
+        if (url != null && web(url)) MotionImage(url, description, Modifier.fillMaxWidth())
         position = match.range.last + 1
     }
     if (position < html.length) ArticleText(html.substring(position), listener)

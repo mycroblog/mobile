@@ -12,12 +12,10 @@
     <string name="account_notifications">Notifications</string>
     <string name="account_profile">Profile</string>
     <string name="account_emoji">Custom emoji</string>
-    <string name="account_safety">Privacy and safety</string>
     <string name="account_security">Sign-in and security</string>
     <string name="account_data">Account data and migration</string>
     <string name="account_stored_at">Settings for this account are stored on %1$s.</string>
     <string name="account_notification_requests">Notification requests</string>
-    <string name="account_filters_blocks">Filters and blocks</string>
     <string name="account_filters">Keyword filters</string>
     <string name="account_mutes">Muted accounts</string>
     <string name="account_blocks">Blocked accounts</string>
@@ -121,4 +119,8 @@
     <string name="notice_announcement">Announcements</string>
     <string name="notice_auto_delete_limit">Automatic deletion limits</string>
     <string name="notice_scheduled_status_failed">Failed scheduled posts</string>
+    <string name="account_relationships">Relationships</string>
+    <string name="account_followed_tags">Followed hashtags</string>
+    <string name="account_access">Access</string>
+    <string name="account_general">Account</string>
 </resources>

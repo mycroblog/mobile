@@ -18,7 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.model.ServerProfile
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -29,7 +29,7 @@ internal fun LazyListScope.serverProfile(server: ServerProfile) {
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             server.image?.let {
-                AsyncImage(it, server.imageAlt, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
+                MotionImage(it, server.imageAlt, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
             }
             Text(server.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             Text(server.domain, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -52,7 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.R
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ContentRun
@@ -103,56 +103,58 @@ fun PostItem(
         }
         return
     }
-    val openLabel = stringResource(R.string.post_open_thread)
-    val level = if (replyLevel > 0) stringResource(R.string.post_reply_level, replyLevel) else null
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onOpen != null) Modifier.openOnTap(onOpen) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val open = onOpen?.let { OpenAction(openLabel, it) }
-        post.boostedBy?.let { BoostedBy(it) }
-        Header(post, open, focused, level, onProfile)
-        val warning = post.contentWarning
-        if (warning != null) {
-            ContentWarning(warning, post, expanded, toggle)
-        } else if (filter != null) {
-            OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_less)) }
-        }
-        if (warning == null || expanded) {
-            if (post.content.isNotEmpty()) Content(post, open)
-            post.post.card?.let { card ->
-                PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
+    dev.mycroblog.core.designsystem.MotionRegion(post.id, modifier) { input ->
+        val openLabel = stringResource(R.string.post_open_thread)
+        val level = if (replyLevel > 0) stringResource(R.string.post_reply_level, replyLevel) else null
+        Column(
+            modifier = input
+                .fillMaxWidth()
+                .then(if (onOpen != null) Modifier.openOnTap(onOpen) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val open = onOpen?.let { OpenAction(openLabel, it) }
+            post.boostedBy?.let { BoostedBy(it) }
+            Header(post, open, focused, level, onProfile)
+            val warning = post.contentWarning
+            if (warning != null) {
+                ContentWarning(warning, post, expanded, toggle)
+            } else if (filter != null) {
+                OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_less)) }
             }
-            post.post.quote?.let { QuotePreview(it, onOpenQuote) }
-            if (post.hasUnshownContent) UnshownContent(post.url)
-            if (post.media.isNotEmpty()) {
-                MediaGrid(
-                    media = post.media,
-                    sensitive = post.post.sensitive,
-                    covered = post.post.sensitive && !mediaShown,
-                    onToggle = onToggleMedia,
-                    onOpen = onOpenMedia,
-                )
+            if (warning == null || expanded) {
+                if (post.content.isNotEmpty()) Content(post, open)
+                post.post.card?.let { card ->
+                    PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
+                }
+                post.post.quote?.let { QuotePreview(it, onOpenQuote) }
+                if (post.hasUnshownContent) UnshownContent(post.url)
+                if (post.media.isNotEmpty()) {
+                    MediaGrid(
+                        media = post.media,
+                        sensitive = post.post.sensitive,
+                        covered = post.post.sensitive && !mediaShown,
+                        onToggle = onToggleMedia,
+                        onOpen = onOpenMedia,
+                    )
+                }
+                if (post.omittedMediaCount > 0) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.post_omitted_media,
+                            post.omittedMediaCount,
+                            post.omittedMediaCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            if (post.omittedMediaCount > 0) {
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.post_omitted_media,
-                        post.omittedMediaCount,
-                        post.omittedMediaCount,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (focused) FullTime(post.createdAt)
+            Counts(post)
+            if (warning == null || expanded) {
+                if (inlineActions == null) ReactionChips(post.post) else inlineActions()
             }
-        }
-        if (focused) FullTime(post.createdAt)
-        Counts(post)
-        if (warning == null || expanded) {
-            if (inlineActions == null) ReactionChips(post.post) else inlineActions()
         }
     }
 }
@@ -256,7 +258,7 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
                     runs = author.displayName,
                     emojis = author.emojis,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
+                    maxLines = 1,
                 )
                 author.handle?.let {
                     Text(
@@ -265,6 +267,7 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
                         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -282,6 +285,7 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
                 }
                 Text(
                     time,
+                    maxLines = 1,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -308,7 +312,7 @@ private fun Avatar(url: String?) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        AsyncImage(
+        MotionImage(
             model = url,
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -428,7 +432,7 @@ private fun PostLinkPreview(
             if (image != null && (!sensitive || shown) &&
                 (image.startsWith("https://") || image.startsWith("http://"))
             ) {
-                coil3.compose.AsyncImage(
+                MotionImage(
                     model = image,
                     contentDescription = card.alt,
                     modifier = Modifier.fillMaxWidth().heightIn(max = if (small) 72.dp else 260.dp),

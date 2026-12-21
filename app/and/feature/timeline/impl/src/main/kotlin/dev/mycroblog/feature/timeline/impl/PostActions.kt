@@ -140,7 +140,7 @@ internal fun PostActions(
                 Action(R.string.action_delete, model) { dialog = ActionKind.DELETE }
             } else {
                 Action(R.string.action_mute_author, model) {
-                    model.act(context, SocialAction(ActionKind.MUTE, item.author.id))
+                    dialog = ActionKind.MUTE
                 }
                 dev.mycroblog.core.social.MuteServerButton(context, item.author)
                 Action(R.string.action_block_author, model) { dialog = ActionKind.BLOCK }
@@ -149,7 +149,9 @@ internal fun PostActions(
         }
     }
     dialog?.let { kind ->
-        if (kind == ActionKind.BLOCK) {
+        if (kind == ActionKind.MUTE) {
+            dev.mycroblog.core.social.AccountMuteDialog(context, item.author, model) { dialog = null }
+        } else if (kind == ActionKind.BLOCK) {
             AlertDialog(
                 onDismissRequest = { dialog = null },
                 title = { Text(stringResource(R.string.action_block_question)) },

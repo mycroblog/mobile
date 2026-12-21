@@ -23,7 +23,7 @@ extension APIClient {
     private func profileImage(_ bytes: Data?, purpose: String) async throws -> String? {
         guard let bytes else { return nil }
         if bytes.isEmpty { return "" }
-        return try await uploadAccountImage(bytes, mime: "image/jpeg", purpose: purpose)
+        return try await uploadAccountImage(bytes, mime: ProfileDraft.imageMIME(bytes), purpose: purpose)
     }
 }
 

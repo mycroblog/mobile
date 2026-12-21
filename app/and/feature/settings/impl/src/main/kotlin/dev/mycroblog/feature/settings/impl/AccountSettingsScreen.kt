@@ -46,7 +46,6 @@ internal enum class AccountGroup(@param:StringRes val label: Int) {
     NOTIFICATIONS(R.string.account_notifications),
     PROFILE(R.string.account_profile),
     EMOJI(R.string.account_emoji),
-    SAFETY(R.string.account_safety),
     SECURITY(R.string.account_security),
     DATA(R.string.account_data),
     SERVER(R.string.tools_public),
@@ -92,10 +91,25 @@ internal fun AccountSettingsScreen(
                     PreferenceGroup.entries.forEach {
                         page(it.label, AccountSectionKey(AccountSection.PUBLISHING.name, it.name))
                     }
-                    for (entry in AccountGroup.entries) {
-                        page(entry.label, AccountGroupKey(entry.name))
-                        if (entry == AccountGroup.EMOJI && server?.plans != false) section(AccountSection.MEMBERSHIP)
-                    }
+                    fun group(entry: AccountGroup) = page(entry.label, AccountGroupKey(entry.name))
+                    group(AccountGroup.PROFILE)
+                    group(AccountGroup.NOTIFICATIONS)
+                    group(AccountGroup.EMOJI)
+                    if (server?.plans != false) section(AccountSection.MEMBERSHIP)
+                    header(R.string.account_relationships)
+                    feed(R.string.account_blocks, SocialKind.BLOCKS)
+                    feed(R.string.account_mutes, SocialKind.MUTES)
+                    section(AccountSection.DOMAINS)
+                    feed(R.string.account_followed_tags, SocialKind.FOLLOWED_TAGS)
+                    feed(R.string.account_filters, SocialKind.FILTERS)
+                    header(R.string.account_access)
+                    group(AccountGroup.SECURITY)
+                    web(R.string.tools_web_apps, "apps")
+                    web(R.string.tools_web_linked, "linked-accounts")
+                    web(R.string.tools_invites, "invites")
+                    header(R.string.account_general)
+                    group(AccountGroup.DATA)
+                    group(AccountGroup.SERVER)
                 }
 
                 AccountGroup.NOTIFICATIONS -> {
@@ -103,6 +117,8 @@ internal fun AccountSettingsScreen(
                     section(AccountSection.REQUESTS)
                     section(AccountSection.SUBSCRIPTIONS)
                     feed(R.string.account_notification_requests, SocialKind.NOTIFICATION_REQUESTS)
+                    feed(R.string.account_follows, SocialKind.FOLLOW_REQUESTS)
+                    feed(R.string.account_interactions, SocialKind.INTERACTION_REQUESTS)
                 }
 
                 AccountGroup.PROFILE -> {
@@ -117,33 +133,19 @@ internal fun AccountSettingsScreen(
                     section(AccountSection.DIRECTORY)
                 }
 
-                AccountGroup.SAFETY -> {
-                    header(R.string.account_filters_blocks)
-                    feed(R.string.account_filters, SocialKind.FILTERS)
-                    feed(R.string.account_mutes, SocialKind.MUTES)
-                    section(AccountSection.DOMAINS)
-                    feed(R.string.account_blocks, SocialKind.BLOCKS)
-                    header(R.string.account_requests)
-                    feed(R.string.account_follows, SocialKind.FOLLOW_REQUESTS)
-                    feed(R.string.account_interactions, SocialKind.INTERACTION_REQUESTS)
-                    header(R.string.account_decisions)
-                    feed(R.string.account_reports, SocialKind.REPORTS)
-                    page(R.string.account_history, ModerationKey)
-                    web(R.string.tools_web_status, "account/status")
-                }
-
                 AccountGroup.SECURITY -> {
                     header(R.string.tools_web)
                     web(R.string.tools_web_security, "security")
                     web(R.string.tools_web_security_passkey, "security/passkey")
                     web(R.string.tools_web_security_two_factor, "security/two-factor")
                     web(R.string.tools_web_security_password, "security/password")
-                    web(R.string.tools_web_apps, "apps")
-                    web(R.string.tools_web_linked, "linked-accounts")
-                    web(R.string.tools_invites, "invites")
                 }
 
                 AccountGroup.DATA -> {
+                    header(R.string.account_decisions)
+                    feed(R.string.account_reports, SocialKind.REPORTS)
+                    page(R.string.account_history, ModerationKey)
+                    web(R.string.tools_web_status, "account/status")
                     section(AccountSection.RETENTION)
                     web(R.string.tools_web_account_export, "account/export")
                     web(R.string.tools_web_account_import, "account/import")
@@ -167,7 +169,7 @@ internal fun AccountSettingsScreen(
                     item { ServerFinances(account.origin) }
                 }
             }
-            if (group == AccountGroup.SECURITY || group == AccountGroup.DATA || group == AccountGroup.SAFETY) {
+            if (group == AccountGroup.SECURITY || group == AccountGroup.DATA || group == null) {
                 item {
                     Text(
                         stringResource(R.string.account_browser_notice),

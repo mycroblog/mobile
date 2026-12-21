@@ -17,7 +17,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.SocialProfile
 import dev.mycroblog.core.social.plain
@@ -31,7 +31,7 @@ import java.time.format.FormatStyle
 @Composable
 internal fun ProfileBanner(url: String?) {
     if (url != null) {
-        AsyncImage(
+        MotionImage(
             url,
             null,
             Modifier.fillMaxWidth().heightIn(max = 152.dp).aspectRatio(3f),

@@ -47,6 +47,8 @@ data class SocialAction(
     val accountId: String? = null,
     val pollId: String? = null,
     val rule: PostRule? = null,
+    val muteSeconds: Int = 0,
+    val hideNotifications: Boolean = true,
 )
 
 data class PendingAction(val id: String, val action: SocialAction, val failed: Boolean, val reason: String? = null)

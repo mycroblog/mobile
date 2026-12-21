@@ -252,8 +252,11 @@ extension APIClient: SocialService {
                 case .ok(let response): return Relationship(try response.body.json)
                 case .default(let status, let problem): throw Self.timelineError(status: status, problem)
                 }
-            case .mute:
-                switch try await generated.muteAccount(path: .init(id: id), headers: .init(idempotencyKey: key)) {
+            case .mute(let seconds, let hideNotifications):
+                switch try await generated.muteAccount(
+                    path: .init(id: id), headers: .init(idempotencyKey: key),
+                    body: .json(.init(hideNotifications: hideNotifications, duration: seconds)))
+                {
                 case .ok(let response): return Relationship(try response.body.json)
                 case .default(let status, let problem): throw Self.timelineError(status: status, problem)
                 }
@@ -455,7 +458,7 @@ extension AccountProfile {
             account: Account(value), bio: PostContentParser.blocks(html: value.note, emojis: emojis),
             followers: value.followersCount, following: value.followingCount, locked: value.locked,
             sourceName: value.displayName, sourceBio: sourceBio)
-        details.header = value.header.flatMap { URL(string: $0.large.url) }
+        details.header = value.header.flatMap { URL(string: $0.animated?.medium.url ?? $0.large.url) }
         details.joined = value.createdAt
         details.bot = value.bot
         details.badges = value.badges.map { $0.label }

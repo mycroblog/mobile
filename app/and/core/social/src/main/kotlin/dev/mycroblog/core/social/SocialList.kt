@@ -39,10 +39,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
 import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.designsystem.rememberTabListState
@@ -89,7 +89,7 @@ fun AccountRow(account: Account, trailing: (@Composable () -> Unit)? = null, sel
         supportingContent = { account.handle?.let { Text(it) } },
         trailingContent = trailing,
         leadingContent = {
-            account.avatar?.let { AsyncImage(it, null, Modifier.size(48.dp).clip(CircleShape)) }
+            account.avatar?.let { MotionImage(it, null, Modifier.size(48.dp).clip(CircleShape)) }
         },
     )
 }

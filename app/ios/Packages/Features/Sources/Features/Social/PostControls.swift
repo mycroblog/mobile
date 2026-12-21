@@ -17,6 +17,7 @@ struct SocialPostControls: View {
     @Environment(\.openAuthor) private var openAuthor
     @Environment(\.openVoiceRoom) private var openVoiceRoom
     @State private var editing = false
+    @State private var choosingMute = false
     @State private var mutedHost: String?
     @State private var reporting = false
     @State private var blockingAuthor = false
@@ -106,6 +107,9 @@ struct SocialPostControls: View {
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $editing) { EditPost(model: model, post: post) }
+        .sheet(isPresented: $choosingMute) {
+            AccountMuteSheet(handle: item.author.handle ?? item.author.displayName.plainText, apply: changeAuthor)
+        }
         .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
         .confirmationDialog("Block this account and end any mutual follows?", isPresented: $blockingAuthor) {
             Button("Block", role: .destructive) { changeAuthor(.block) }
@@ -190,7 +194,7 @@ struct SocialPostControls: View {
                 }
                 Button("Delete Post", systemImage: "trash", role: .destructive) { deleting = true }
             } else {
-                Button("Mute Author", systemImage: "speaker.slash") { changeAuthor(.mute) }
+                Button("Mute Author", systemImage: "speaker.slash") { choosingMute = true }
                 MuteServerButton(model: model, account: item.author, host: $mutedHost)
                 Button("Block Author", systemImage: "nosign", role: .destructive) { blockingAuthor = true }
                 Button("Report Post", systemImage: "flag") { reporting = true }

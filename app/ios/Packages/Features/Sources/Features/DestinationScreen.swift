@@ -7,7 +7,7 @@ struct RootActions {
     /// Opens the screen that looks up a server, to read it or to sign in to it.
     let chooseServer: () -> Void
     let switchAccounts: () -> Void
-    let editNavigation: (SignedInAccount) -> Void
+    let openAppSettings: () -> Void
     /// Shows a top-level destination.
     let open: (TopLevelDestination) -> Void
     /// Shows an account, by its ID, or the server read without one (ReaderSession.readerSelection).
@@ -55,9 +55,11 @@ struct DestinationScreen: View {
                         ServerInformationButton(session: session, context: context)
                     }
                 }
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     AccountSwitcherButton(
                         account: session.account(of: context), context: context, open: actions.switchAccounts)
+                    Button("App Settings", systemImage: "gearshape", action: actions.openAppSettings)
+                        .accessibilityIdentifier("app-settings")
                 }
             }
         }
@@ -84,7 +86,11 @@ struct DestinationScreen: View {
                 DestinationAccess(destination: destination)
             }
         case .settings:
-            SettingsScreen(account: session.account(of: context), actions: actions)
+            if let model = session.social(in: context) {
+                SocialDetail(route: .accountSettings, model: model, session: session)
+            } else {
+                DestinationAccess(destination: destination)
+            }
         case .notifications:
             if let account = session.account(of: context) {
                 // The root shows the list whenever this account can use its store.

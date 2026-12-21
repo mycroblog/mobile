@@ -104,6 +104,7 @@ import dev.mycroblog.feature.notifications.impl.open
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
+import dev.mycroblog.feature.settings.api.AppSettingsShortcutKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.settings.impl.ChooseServerRoute
 import dev.mycroblog.feature.settings.impl.LoginConfirmation
@@ -422,6 +423,7 @@ private fun ContextRoot(
             ReaderActions(
                 account = account,
                 switchAccount = { switching = true },
+                appSettings = { state.navigate(AppSettingsShortcutKey) },
                 compose = { id ->
                     reader?.accountId?.let { state.navigate(ComposeKey(reader.origin, it, replyId = id)) }
                 },

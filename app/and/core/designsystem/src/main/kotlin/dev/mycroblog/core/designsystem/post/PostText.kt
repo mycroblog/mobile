@@ -30,11 +30,10 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 import coil3.SingletonImageLoader
-import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import dev.mycroblog.core.designsystem.LocalReduceMotion
+import dev.mycroblog.core.designsystem.playImages
 import dev.mycroblog.core.model.BlockType
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.ContentRun
@@ -134,9 +133,9 @@ private fun emojiId(shortcode: String) = "emoji:$shortcode"
  */
 @Composable
 internal fun rememberEmojiContent(emojis: List<CustomEmoji>): Map<String, InlineTextContent> {
-    val animate = !LocalReduceMotion.current
+    val animate = playImages
     val context = LocalPlatformContext.current
-    val loaded = remember(emojis, animate) { mutableStateMapOf<String, Boolean>() }
+    val loaded = remember(emojis) { mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(emojis, animate) {
         emojis.forEach { emoji ->
             launch {
@@ -149,7 +148,11 @@ internal fun rememberEmojiContent(emojis: List<CustomEmoji>): Map<String, Inline
     return emojis.filter { loaded[it.shortcode] == true }.associate { emoji ->
         emojiId(emoji.shortcode) to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
             // The text's alternate ":shortcode:" describes the emoji to accessibility services.
-            AsyncImage(model = emoji.imageUrl(animate), contentDescription = null)
+            dev.mycroblog.core.designsystem.MotionImage(
+                model = emoji.url,
+                still = emoji.staticUrl,
+                contentDescription = null,
+            )
         }
     }
 }

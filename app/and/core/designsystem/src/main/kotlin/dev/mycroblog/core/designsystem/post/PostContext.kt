@@ -99,8 +99,15 @@ fun QuotePreview(quote: PostQuote, open: ((String) -> Unit)? = null) {
                 }
                 TextButton(onClick = { revealed = true }) { Text(label) }
             } else {
-                RunsText(author.displayName, author.emojis, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                author.handle?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                RunsText(author.displayName, author.emojis, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                author.handle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
                 if (quote.text.isNotEmpty()) Text(quote.text, maxLines = 6)
                 if (quote.mediaCount > 0) Text(stringResource(R.string.quote_media, quote.mediaCount))
                 FlowRow {

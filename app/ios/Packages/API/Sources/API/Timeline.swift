@@ -222,7 +222,7 @@ extension Account {
             domain: account.domain,
             acct: account.acct,
             emojis: account.emojis.compactMap { CustomEmoji($0) },
-            avatar: account.avatar.flatMap { URL(string: $0.small.url) },
+            avatar: account.avatar.flatMap { URL(string: $0.animated?.small.url ?? $0.small.url) },
             url: URL(string: account.url)
         )
     }
@@ -246,7 +246,7 @@ extension MediaAttachment {
             id: attachment.id,
             kind: kind,
             description: attachment.description.flatMap { $0.isEmpty ? nil : $0 },
-            preview: attachment.previewUrl.flatMap(URL.init(string:)),
+            preview: (attachment.variants?.animated?.medium.url ?? attachment.previewUrl).flatMap(URL.init(string:)),
             blurhash: attachment.blurhash,
             aspectRatio: aspectRatio,
             url: attachment.url.flatMap(URL.init(string:))

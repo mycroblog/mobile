@@ -9,6 +9,7 @@ import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.feature.settings.api.AccountGroupKey
 import dev.mycroblog.feature.settings.api.AccountSectionKey
 import dev.mycroblog.feature.settings.api.AccountSettingsKey
+import dev.mycroblog.feature.settings.api.AppSettingsShortcutKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.settings.api.SettingsKey
 
@@ -28,13 +29,23 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     signIn: (ServerAddress) -> Unit = {},
 ) {
     entry<SettingsKey> { key ->
+        AccountSettingsScreen(context, null, navigate, navigateUp(key))
+    }
+    entry<AppSettingsShortcutKey> { key ->
         SettingsRoute(onNavigation, navigateUp(key), appIconSetting)
     }
     entry<AccountSettingsKey> { key ->
         AccountSettingsScreen(context, null, navigate, navigateUp(key))
     }
     entry<AccountGroupKey> { key ->
-        AccountSettingsScreen(context, AccountGroup.valueOf(key.group), navigate, navigateUp(key))
+        AccountSettingsScreen(
+            context,
+            AccountGroup.entries.firstOrNull {
+                it.name == key.group
+            },
+            navigate,
+            navigateUp(key),
+        )
     }
     entry<AccountSectionKey> { key ->
         val up = navigateUp(key)

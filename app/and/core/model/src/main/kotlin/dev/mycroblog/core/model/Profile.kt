@@ -54,3 +54,8 @@ data class ProfileDetails(
     val posts: Long? = null,
     val requests: Long? = null,
 )
+
+fun ByteArray.profileMimeType(): String = when (decodeToString(0, minOf(size, 6))) {
+    "GIF87a", "GIF89a" -> "image/gif"
+    else -> "image/jpeg"
+}

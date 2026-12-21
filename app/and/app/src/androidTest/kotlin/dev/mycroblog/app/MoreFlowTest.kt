@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,7 +18,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** On a phone, a destination that the navigation bar has no room for opens from "More". */
 @RunWith(AndroidJUnit4::class)
 class MoreFlowTest {
     @get:Rule
@@ -26,9 +26,11 @@ class MoreFlowTest {
     private fun string(@StringRes id: Int): String = compose.activity.getString(id)
 
     @Test
-    fun settingsOpensFromMore() {
-        val more = hasText(string(R.string.destination_more))
-        compose.waitUntil(15_000) { compose.onAllNodes(hasSetTextAction() or more).fetchSemanticsNodes().isNotEmpty() }
+    fun settingsOpensBesideAccountSwitcher() {
+        val settings = hasTestTag("app-settings")
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasSetTextAction() or settings).fetchSemanticsNodes().isNotEmpty()
+        }
         if (compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()) {
             if (Build.VERSION.SDK_INT >= 37) {
                 InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
@@ -43,10 +45,8 @@ class MoreFlowTest {
             compose.waitUntil(30_000) { compose.onAllNodes(guest).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(guest).performClick()
         }
-        compose.waitUntil(15_000) { compose.onAllNodes(more).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(more).performClick()
-        compose.onNodeWithText(string(R.string.destination_settings)).performClick()
-
+        compose.waitUntil(15_000) { compose.onAllNodes(settings).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(settings).performClick()
         compose.onNodeWithText(string(SettingsR.string.settings_title)).assertIsDisplayed()
         compose.onNodeWithText(string(SettingsR.string.tools_theme)).assertIsDisplayed()
     }

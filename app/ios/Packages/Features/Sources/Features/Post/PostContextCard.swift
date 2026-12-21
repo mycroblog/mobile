@@ -33,10 +33,10 @@ struct PostContextCard: View {
                 }
             } else {
                 if let author {
-                    HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
                         RunsText(runs: author.displayName, textStyle: .subheadline).fontWeight(.semibold)
                         if let handle = author.handle { Text(verbatim: handle).foregroundStyle(.secondary) }
-                    }.lineLimit(1)
+                    }.lineLimit(1).truncationMode(.tail)
                 }
                 if !excerpt.isEmpty { Text(verbatim: excerpt).lineLimit(3) }
                 if mediaCount > 0 {

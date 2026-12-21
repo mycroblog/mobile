@@ -156,9 +156,7 @@ struct EmojiPicker: View {
                                 Button {
                                     select(":" + item.shortcode + ":")
                                 } label: {
-                                    AsyncImage(url: item.image) { image in
-                                        image.resizable().scaledToFit()
-                                    } placeholder: {
+                                    MotionImage(url: item.image, pixels: 120, mode: .fit) {
                                         Text(verbatim: item.shortcode).font(.caption2)
                                     }
                                     .frame(width: size, height: size)

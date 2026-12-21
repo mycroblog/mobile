@@ -29,8 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.model.ComposerSource
 import dev.mycroblog.core.model.PickerEmoji
 import dev.mycroblog.core.model.ReaderContext
@@ -180,7 +180,7 @@ internal fun EmojiDialog(reader: ReaderContext, close: () -> Unit, select: (Stri
                             if (item.image.isEmpty()) {
                                 Text(value, style = MaterialTheme.typography.titleLarge)
                             } else {
-                                AsyncImage(item.image, value, Modifier.size(26.dp))
+                                MotionImage(item.image, value, Modifier.size(26.dp))
                             }
                         }
                     }

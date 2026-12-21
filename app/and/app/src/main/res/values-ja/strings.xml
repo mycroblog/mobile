@@ -13,7 +13,7 @@
     <string name="destination_messages">メッセージ</string>
     <string name="destination_profile">プロフィール</string>
     <string name="destination_bookmarks">ブックマーク</string>
-    <string name="destination_settings">アプリ設定</string>
+    <string name="destination_settings">アカウント設定</string>
     <string name="destination_more">その他</string>
     <string name="sign_in_denied">サーバーでログインが拒否されました。</string>
     <string name="sign_in_no_browser">サーバーのログイン画面を開けませんでした。Chromeなどのブラウザをインストールまたは更新して、もう一度お試しください。</string>

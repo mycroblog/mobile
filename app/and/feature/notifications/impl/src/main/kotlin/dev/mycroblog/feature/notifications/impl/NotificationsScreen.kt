@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.ContentRun
@@ -83,11 +83,14 @@ private fun NotificationPane(
         topBar = {
             TopAppBar(
                 title = { Text(title) },
+                actions = {
+                    if (up != null && inbox != null) dev.mycroblog.core.designsystem.ReaderControls()
+                },
                 navigationIcon = {
                     if (up != null) {
                         NavigateUpButton(up)
                     } else if (inbox != null) {
-                        dev.mycroblog.core.designsystem.AccountSwitcherButton()
+                        dev.mycroblog.core.designsystem.ReaderControls()
                     }
                 },
             )
@@ -279,7 +282,7 @@ private fun NotificationRow(
         ),
 
         leadingContent = actor?.avatar?.let { url ->
-            { AsyncImage(url, contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape)) }
+            { MotionImage(url, contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape)) }
         },
         overlineContent = {
             val time = if (read) date else stringResource(R.string.notifications_unread) + " · " + date
@@ -430,7 +433,7 @@ internal fun NotificationAccount(
             if (actor == null) {
                 Text(stringResource(R.string.notifications_gone))
             } else {
-                actor.avatar?.let { AsyncImage(it, null, Modifier.size(88.dp).clip(CircleShape)) }
+                actor.avatar?.let { MotionImage(it, null, Modifier.size(88.dp).clip(CircleShape)) }
                 Text(actor.displayName.plain(), style = MaterialTheme.typography.headlineSmall)
                 actor.handle?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 TextButton(onClick = profile) { Text(stringResource(R.string.notifications_profile)) }

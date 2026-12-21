@@ -233,24 +233,33 @@ private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun MediaPage(medium: Media, active: Boolean, onZoomed: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val url = medium.url
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        when (medium.type) {
-            MediaType.IMAGE -> ZoomableImage(url ?: medium.still ?: medium.preview, onZoomed)
+    dev.mycroblog.core.designsystem.MotionRegion(medium, modifier) { input ->
+        Box(input.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when (medium.type) {
+                MediaType.IMAGE -> if (active) {
+                    ZoomableImage(
+                        url ?: medium.still ?: medium.preview,
+                        onZoomed,
+                    )
+                } else {
+                    Still(medium)
+                }
 
-            MediaType.VIDEO -> if (active && url != null) PlayerPage(url, loop = false) else Still(medium)
+                MediaType.VIDEO -> if (active && url != null) PlayerPage(url, loop = false) else Still(medium)
 
-            MediaType.AUDIO -> Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Still(medium) }
-                if (active && url != null) {
-                    Box(Modifier.fillMaxWidth().windowInsetsPadding(viewerInsets()).height(AudioControlsHeight)) {
-                        PlayerPage(url, loop = false)
+                MediaType.AUDIO -> Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Still(medium) }
+                    if (active && url != null) {
+                        Box(Modifier.fillMaxWidth().windowInsetsPadding(viewerInsets()).height(AudioControlsHeight)) {
+                            PlayerPage(url, loop = false)
+                        }
                     }
                 }
+
+                MediaType.GIFV -> Animation(medium, active)
+
+                MediaType.UNKNOWN -> Still(medium)
             }
-
-            MediaType.GIFV -> Animation(medium, active)
-
-            MediaType.UNKNOWN -> Still(medium)
         }
     }
 }
@@ -262,7 +271,7 @@ private fun Still(medium: Media) {
     var failed by remember(still) { mutableStateOf(still == null) }
     if (still != null) {
         AsyncImage(
-            model = still,
+            model = dev.mycroblog.core.designsystem.imageModel(still),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             onError = { failed = true },
@@ -284,28 +293,13 @@ private fun NotShown() {
     )
 }
 
-/**
- * An animation, which loops muted without taking the audio focus; when the system removes animations, its still frame
- * with a play button, which plays it.
- */
 @Composable
 private fun Animation(medium: Media, active: Boolean) {
-    val reduce = LocalReduceMotion.current
-    var playing by rememberSaveable(reduce) { mutableStateOf(!reduce) }
     val url = medium.url
-    if (active && playing && url != null) {
+    if (active && dev.mycroblog.core.designsystem.playImages && url != null) {
         PlayerPage(url, loop = true)
     } else {
         Still(medium)
-        if (url != null) {
-            val play = stringResource(R.string.media_play)
-            FilledTonalIconButton(
-                onClick = { playing = true },
-                modifier = Modifier.size(64.dp).semantics { contentDescription = play },
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(36.dp))
-            }
-        }
     }
 }
 
@@ -371,7 +365,7 @@ private fun ZoomableImage(url: String?, onZoomed: (Boolean) -> Unit) {
         return
     }
     AsyncImage(
-        model = url,
+        model = dev.mycroblog.core.designsystem.imageModel(url),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         onError = { failed = true },

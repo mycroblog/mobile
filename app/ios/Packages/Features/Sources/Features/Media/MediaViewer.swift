@@ -194,7 +194,7 @@ private struct MediaPage: View {
         Group {
             switch attachment.kind {
             case .image:
-                ImagePage(attachment: attachment, close: close, toggleChrome: toggleChrome)
+                ImagePage(attachment: attachment, isCurrent: isCurrent, close: close, toggleChrome: toggleChrome)
             case .video, .audio:
                 if let url = attachment.url {
                     PlayerPage(attachment: attachment, url: url, isCurrent: isCurrent)
@@ -203,7 +203,7 @@ private struct MediaPage: View {
                 }
             case .gifv:
                 if let url = attachment.url {
-                    LoopPage(attachment: attachment, url: url, isCurrent: isCurrent)
+                    LoopPage(attachment: attachment, url: url, isCurrent: isCurrent).motionRegion()
                 } else {
                     UnavailablePage(attachment: attachment)
                 }
@@ -218,17 +218,22 @@ private struct MediaPage: View {
 /// An image, loaded at its full size, that zooms and pans; its preview shows while it loads.
 private struct ImagePage: View {
     let attachment: MediaAttachment
+    let isCurrent: Bool
     let close: () -> Void
     let toggleChrome: () -> Void
 
-    @State private var image: UIImage?
+    @State private var frames: ImageFrames?
     @State private var didFail = false
 
     var body: some View {
         ZStack {
-            if let image {
-                ZoomableImage(
-                    image: image, label: attachment.description, close: close, toggleChrome: toggleChrome)
+            if let frames {
+                FrameClock(animated: frames.animated && isCurrent) { time in
+                    ZoomableImage(
+                        image: frames.frame(time), label: attachment.description, close: close,
+                        toggleChrome: toggleChrome)
+                }
+                .motionRegion()
             } else {
                 MediaPlaceholder(attachment: attachment)
                 if didFail {
@@ -243,15 +248,14 @@ private struct ImagePage: View {
         }
         .ignoresSafeArea()
         .task(id: attachment.id) {
-            guard image == nil, let url = attachment.url ?? attachment.preview else {
-                didFail = image == nil
+            guard let url = attachment.url ?? attachment.preview else {
+                didFail = true
                 return
             }
-            if let data = try? await URLSession.shared.data(from: url).0, let loaded = UIImage(data: data) {
-                image = loaded
-            } else {
-                didFail = true
-            }
+            let loaded = await ImageFrameCache.shared.load(url, pixels: 0)
+            guard !Task.isCancelled else { return }
+            frames = loaded
+            didFail = loaded == nil
         }
     }
 }
@@ -323,20 +327,22 @@ private struct AudioArtwork: View {
     }
 }
 
-/// A gifv: a video that loops muted, without the player's controls, with a button that plays and pauses it. When the
-/// system reduces motion it shows its first frame and waits for the button.
+/// A muted loop. Reduced motion limits playback to the current touch.
 private struct LoopPage: View {
     let attachment: MediaAttachment
     let url: URL
     let isCurrent: Bool
 
-    @Environment(\.reduceAppMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
+    @Environment(\.reduceAppMotion) private var appReduced
+    private var reduceMotion: Bool { systemReduced || appReduced }
+    @Environment(\.holdingImageRegion) private var held
     @State private var loop: Loop?
     /// What the reader chose with the button, or nil until they used it.
     @State private var isPlayingByChoice: Bool?
     @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
 
-    private var isPlaying: Bool { isCurrent && (isPlayingByChoice ?? !reduceMotion) }
+    private var isPlaying: Bool { isCurrent && (reduceMotion ? held : (isPlayingByChoice ?? true)) }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -348,21 +354,23 @@ private struct LoopPage: View {
             } else {
                 MediaPlaceholder(attachment: attachment)
             }
-            Button {
-                isPlayingByChoice = !isPlaying
-            } label: {
-                Label(
-                    isPlaying ? "Pause Animation" : "Play Animation",
-                    systemImage: isPlaying ? "pause.fill" : "play.fill"
-                )
-                .labelStyle(.iconOnly)
-                .frame(minWidth: buttonSize, minHeight: buttonSize)
+            if !reduceMotion {
+                Button {
+                    isPlayingByChoice = !isPlaying
+                } label: {
+                    Label(
+                        isPlaying ? "Pause Animation" : "Play Animation",
+                        systemImage: isPlaying ? "pause.fill" : "play.fill"
+                    )
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: buttonSize, minHeight: buttonSize)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .tint(.white)
+                .padding()
+                .padding(.bottom, 48)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .tint(.white)
-            .padding()
-            .padding(.bottom, 48)
         }
         .task(id: url) {
             if loop == nil { loop = Loop(url: url) }

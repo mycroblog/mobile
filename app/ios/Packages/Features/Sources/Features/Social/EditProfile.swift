@@ -10,6 +10,7 @@ struct EditProfile: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ProfileDraft
     @State private var busy = false
+    @State private var editingDomains = false
     @State private var discard = false
     @State private var error: String?
 
@@ -27,31 +28,66 @@ struct EditProfile: View {
             Form {
                 if let error { Text(verbatim: error).foregroundStyle(.red) }
                 Section {
-                    ProfilePicture(
-                        header: false, url: profile.account.avatar, data: $draft.avatar, busy: $busy, error: $error)
-                    ProfilePicture(
-                        header: true, url: profile.details.header, data: $draft.header, busy: $busy, error: $error)
+                    ZStack(alignment: .bottomLeading) {
+                        ProfilePicture(
+                            header: true, url: profile.details.header, data: $draft.header, busy: $busy, error: $error
+                        )
+                        .padding(.bottom, 44)
+                        ProfilePicture(
+                            header: false, url: profile.account.avatar, data: $draft.avatar, busy: $busy, error: $error
+                        )
+                        .frame(width: 88, height: 88)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(.background, lineWidth: 4))
+                        .padding(.leading, 16)
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    if let handle = profile.account.handle {
+                        Text(verbatim: handle).font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
-                Section {
-                    TextField("Display name", text: $draft.name)
-                    count(draft.name.unicodeScalars.count, 30)
-                    TextField("Bio", text: $draft.bio, axis: .vertical).lineLimit(3...12)
-                    count(draft.bio.unicodeScalars.count, 500)
+                Section("Display name") {
+                    HStack {
+                        TextField("Display name", text: $draft.name)
+                        count(draft.name.unicodeScalars.count, 30)
+                    }
+                }
+                Section("Bio") {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        TextField("Bio", text: $draft.bio, axis: .vertical).lineLimit(3...12)
+                        count(draft.bio.unicodeScalars.count, 500)
+                    }
                 }
                 fields
-                preferences
-                Section("Author credit domains") {
-                    Text("These public domains and their subdomains can credit your handle through fediverse:creator.")
+                Section {
+                    NavigationLink {
+                        Form { preferences }
+                            .navigationTitle("Visibility and discovery")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        Label("Visibility and discovery", systemImage: "eye")
+                    }
+                    DisclosureGroup("Author credit domains", isExpanded: $editingDomains) {
+                        Text(
+                            "These public domains and their subdomains can credit your handle through fediverse:creator."
+                        )
                         .font(.footnote).foregroundStyle(.secondary)
-                    TextField("One domain per line", text: $draft.domains, axis: .vertical)
-                        .lineLimit(3...12)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    count(draft.websites.count, 100)
+                        VStack(alignment: .trailing) {
+                            TextField("One domain per line", text: $draft.domains, axis: .vertical)
+                                .lineLimit(3...12)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            count(draft.websites.count, 100)
+                        }
+                    }
+                    .tint(draft.websites.count > 100 ? .red : .accentColor)
                 }
             }
             .disabled(busy)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Edit Profile")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -81,13 +117,25 @@ struct EditProfile: View {
     private var fields: some View {
         Section("Profile fields") {
             ForEach(draft.fields.indices, id: \.self) { index in
-                VStack(alignment: .leading) {
-                    TextField("Field name", text: $draft.fields[index].name)
-                    count(draft.fields[index].name.unicodeScalars.count, 255)
-                    TextField("Field value", text: $draft.fields[index].value)
-                    count(draft.fields[index].value.unicodeScalars.count, 255)
-                    Button("Remove Field", role: .destructive) { draft.fields.remove(at: index) }
-                        .buttonStyle(.borderless)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TextField("Field name", text: $draft.fields[index].name).font(.headline)
+                        if draft.fields[index].name.unicodeScalars.count > 255 {
+                            count(draft.fields[index].name.unicodeScalars.count, 255)
+                        }
+                        TextField("Field value", text: $draft.fields[index].value, axis: .vertical)
+                            .lineLimit(1...5)
+                            .textInputAutocapitalization(.never)
+                        if draft.fields[index].value.unicodeScalars.count > 255 {
+                            count(draft.fields[index].value.unicodeScalars.count, 255)
+                        }
+                    }
+                    Button("Remove Field", systemImage: "minus.circle", role: .destructive) {
+                        draft.fields.remove(at: index)
+                    }
+                    .buttonStyle(.borderless)
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
                 }
             }
             if draft.fields.count < 4 {
@@ -96,10 +144,12 @@ struct EditProfile: View {
         }
     }
 
-    private var preferences: some View {
-        Section("Account and discovery") {
+    @ViewBuilder private var preferences: some View {
+        Section("Account") {
             Toggle("Approve follow requests", isOn: $draft.locked)
             Toggle("Automated account", isOn: $draft.bot)
+        }
+        Section("Visibility and discovery") {
             Toggle("Suggest my account and match partial names in search", isOn: $draft.discoverable)
             Toggle("Allow indexing of my profile and public posts", isOn: $draft.indexable)
             if draft.aiPolicy == "deny" {

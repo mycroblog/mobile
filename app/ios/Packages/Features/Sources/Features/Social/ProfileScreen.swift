@@ -7,6 +7,7 @@ struct ProfileScreen: View {
     @State private var profile: AccountProfile?
     @State private var relationship: Relationship?
     @State private var editing = false
+    @State private var choosingMute = false
     @State private var mutedHost: String?
     @State private var reporting = false
     @State private var blocking = false
@@ -35,9 +36,7 @@ struct ProfileScreen: View {
                     if let header = profile.details.header {
                         Color.clear.aspectRatio(3, contentMode: .fit)
                             .overlay {
-                                AsyncImage(url: header) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
+                                MotionImage(url: header, pixels: 1200) {
                                     Color.secondary.opacity(0.1)
                                 }
                             }
@@ -125,15 +124,18 @@ struct ProfileScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if let url = profile?.account.url { ShareLink(item: url) }
                 if own {
                     NavigationLink(value: SocialRoute.accountSettings) {
-                        Label("Account Settings", systemImage: "gearshape")
+                        Text("Account Settings")
                     }
                 }
+                if let url = profile?.account.url { ShareLink(item: url) }
             }
         }
         .task(id: model.revision) { await load() }
+        .sheet(isPresented: $choosingMute) {
+            AccountMuteSheet(handle: title, apply: change)
+        }
         .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
         .confirmationDialog("Block this account?", isPresented: $blocking) {
             Button("Block", role: .destructive) { change(.block) }
@@ -293,7 +295,7 @@ struct ProfileScreen: View {
                 if relationship.muting {
                     Button("Unmute", systemImage: "speaker.wave.2") { change(.unmute) }
                 } else {
-                    Button("Mute", systemImage: "speaker.slash") { change(.mute) }
+                    Button("Mute", systemImage: "speaker.slash") { choosingMute = true }
                 }
                 if let profile {
                     MuteServerButton(model: model, account: profile.account, host: $mutedHost)

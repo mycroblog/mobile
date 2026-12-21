@@ -40,4 +40,9 @@
     <string name="profile_server_training">ご利用のサーバーはすでにAI学習を拒否しています。</string>
     <string name="profile_domain_help">これらの公開ドメインとそのサブドメインでは、fediverse:creatorを使ってあなたのユーザー名を著者として表示できます。</string>
     <string name="profile_event_poll">日程投票を受付中</string>
+    <string name="profile_change_photo">%1$sを変更</string>
+    <string name="profile_undo_photo">変更を取り消す</string>
+    <string name="profile_fields">追加項目</string>
+    <string name="profile_author_credit">著者表示</string>
+    <string name="profile_discovery">公開範囲と検索</string>
 </resources>

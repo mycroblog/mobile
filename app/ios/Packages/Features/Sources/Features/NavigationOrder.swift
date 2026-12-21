@@ -59,6 +59,7 @@ struct NavigationOrder: Equatable, Sendable {
                 belowDivider = true
                 continue
             }
+            if place == .settings && !signedIn { continue }
             if let timeline = place.publicTimeline, !offered.contains(timeline) { continue }
             if place == .voice && !activeVoice && metadata?.voiceEnabled == false { continue }
             if place == .funding && metadata?.funding == nil { continue }

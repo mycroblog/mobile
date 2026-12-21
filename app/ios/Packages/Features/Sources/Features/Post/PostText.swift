@@ -8,6 +8,7 @@ struct RunsText: View {
     var textStyle: Font.TextStyle = .body
 
     @Environment(\.displayScale) private var displayScale
+    @State private var pictures: [URL: ImageFrames] = [:]
     @ScaledMetric private var emojiSize: CGFloat
 
     init(runs: [ContentRun], textStyle: Font.TextStyle = .body) {
@@ -17,7 +18,32 @@ struct RunsText: View {
     }
 
     var body: some View {
-        let text = Self.text(of: runs, emoji: emojiText)
+        let emojis = runs.compactMap(\.emoji)
+        if emojis.isEmpty {
+            Self.text(of: runs) { _ in Text(verbatim: "") }
+        } else {
+            FrameClock(animated: pictures.values.contains(where: \.animated)) { time in
+                rendered(at: time)
+            }
+            .motionRegion()
+            .task(id: emojis) {
+                let pixels = max(1, Int((emojiSize * displayScale).rounded(.up)))
+                let urls = Set(emojis.map(\.url))
+                pictures = pictures.filter { urls.contains($0.key) }
+                for emoji in emojis where pictures[emoji.url] == nil {
+                    var frames = await ImageFrameCache.shared.load(emoji.url, pixels: pixels)
+                    if frames == nil && emoji.url != emoji.staticURL {
+                        frames = await ImageFrameCache.shared.load(emoji.staticURL, pixels: pixels)
+                    }
+                    guard !Task.isCancelled else { return }
+                    pictures[emoji.url] = frames
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func rendered(at time: TimeInterval) -> some View {
+        let text = Self.text(of: runs) { emojiText($0, time: time) }
         // VoiceOver skips the label of an image inside Text; with emoji, the text reads as its plain form, each emoji
         // as its shortcode.
         // A label would also hide the text's links from it, so a text with links keeps them instead.
@@ -44,9 +70,9 @@ struct RunsText: View {
         }
     }
 
-    private func emojiText(_ emoji: CustomEmoji) -> Text {
+    private func emojiText(_ emoji: CustomEmoji, time: TimeInterval) -> Text {
         let label = Text(verbatim: ":\(emoji.shortcode):")
-        guard let image = EmojiImages.shared.image(of: emoji, pointSize: emojiSize, scale: displayScale),
+        guard let image = pictures[emoji.url]?.frame(time),
             let cgImage = image.cgImage
         else { return label }
         // Drawn at the emoji's size whatever the size of its file: an image smaller than asked for is scaled up.

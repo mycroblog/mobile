@@ -21,6 +21,7 @@ struct ReaderSplitView: View {
     @Binding var navigation: PostNavigation
     var returnToMenu: (() -> Void)?
     let switchAccounts: () -> Void
+    let openAppSettings: () -> Void
 
     @Environment(\.posting) private var posting
     @Environment(\.scenePhase) private var scenePhase
@@ -47,21 +48,30 @@ struct ReaderSplitView: View {
                                 .accessibilityIdentifier("BackButton")
                         }
                     }
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItemGroup(placement: .topBarLeading) {
                         AccountSwitcherButton(
                             account: session.account(of: source.context), context: source.context, open: switchAccounts)
+                        Button("App Settings", systemImage: "gearshape", action: openAppSettings)
+                            .accessibilityIdentifier("app-settings")
                     }
                 }
         } detail: {
-            detail
+            if case .notifications(let model) = source, let page = navigation.community?.root,
+                let social = session.social(in: model.context)
+            {
+                communityDetail(page, social: social)
+            } else {
+                detail
+            }
         }
+        .environment(\.openNotificationRequests, OpenNotificationRequests { navigation.openCommunity($0) })
         .task(id: scenePhase == .active ? publicTimeline.map(ObjectIdentifier.init) : nil) {
             if scenePhase == .active { await publicTimeline?.followWhileVisible() }
         }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             width.isCompact = sizeClass == .compact
             // A post open beside the list goes over it when the window narrows.
-            if sizeClass != .compact, navigation.selection != nil { navigation.isPostOnTop = true }
+            if sizeClass != .compact, navigation.hasDetail { navigation.isPostOnTop = true }
         }
     }
 
@@ -80,12 +90,30 @@ struct ReaderSplitView: View {
                 open: { navigation.open($0) })
         case .notifications(let model):
             NotificationsScreen(
-                model: model, selection: selection, requestPush: session.requestPush, open: { navigation.open($0) })
+                model: model, selection: selection, requestPush: session.requestPush, open: { navigation.open($0) }
+            )
         }
     }
 
-    // One stack for as long as the split view lives: when closing a post replaced the stack while collapsed, the
-    // thread opened next never loaded.
+    private func communityDetail(_ page: CommunityRoute, social: SocialModel) -> some View {
+        let path = Binding<[SocialRoute]>(
+            get: { navigation.communityPath },
+            set: { if navigation.community?.root == page { navigation.communityPath = $0 } })
+        return NavigationStack(path: path) {
+            CommunityScreen(model: social, page: page)
+                .navigationDestination(for: SocialRoute.self) { route in
+                    SocialDetail(route: route, model: social, session: session)
+                }
+        }
+        .environment(\.openSocial, OpenSocial { path.wrappedValue.append($0) })
+        .environment(\.openAuthor, OpenAuthor { path.wrappedValue.append(.profile($0)) })
+        .environment(\.openEvent, OpenEvent { path.wrappedValue.append(.event($0)) })
+        .environment(\.openVoiceRoom, OpenVoiceRoom { path.wrappedValue.append(.voice($0)) })
+        .id(page)
+    }
+
+    // Preserve the post stack while the reader switches between rows. Replacing it on every compact pop
+    // prevents the next thread from loading.
     private var detail: some View {
         NavigationStack(path: $navigation.path) {
             Group {
@@ -161,9 +189,9 @@ struct ReaderSplitView: View {
         } set: { column in
             // Going back from a post opened from the thread also says the list is on top, before the stack drops that
             // post: the post it was opened from is still open over the list.
-            if column == .sidebar, !navigation.path.isEmpty { return }
-            navigation.isPostOnTop = column == .detail && navigation.selection != nil
-            guard column == .sidebar, navigation.selection != nil else { return }
+            if column == .sidebar, navigation.hasPushedDetail { return }
+            navigation.isPostOnTop = column == .detail && navigation.hasDetail
+            guard column == .sidebar, navigation.hasDetail else { return }
             // The split view also says the list is on top when the window widens. Going back in compact width
             // closes the post, so that a wider window does not show it again; a widening keeps it.
             let width = width

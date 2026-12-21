@@ -14,4 +14,11 @@
     <string name="social_share">リンクを共有</string>
     <string name="social_mute_server">サーバーをミュート</string>
     <string name="social_mute_domain">%1$sとそのサブドメインをミュートしますか？</string>
+    <string name="social_mute_for">%1$s のミュート期間</string>
+    <string name="social_mute_notifications">通知もミュート</string>
+    <string name="social_mute_forever">解除するまで</string>
+    <string name="social_mute_hour">1時間</string>
+    <string name="social_mute_day">1日</string>
+    <string name="social_mute_week">7日</string>
+    <string name="social_mute_month">30日</string>
 </resources>

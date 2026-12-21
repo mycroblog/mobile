@@ -40,9 +40,12 @@ extension AccountsFlowTests {
         let first = try await account("yuki")
         let second = try await account("sam")
         let app = launch(signedInAs: [first, second])
-        openDestination("App Settings", in: app)
+        openDestination("Home", in: app)
+        app.buttons["app-settings"].tap()
         MoreFlowTests.assertAppSettings(in: app)
         XCTAssertTrue(app.buttons["customize-navigation"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 5))
 
         for (current, other) in [(first, second), (second, first)] {
             if current.address == second.address { show(second, in: app) }

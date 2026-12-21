@@ -29,6 +29,13 @@ public struct ProfileDraft: Sendable, Equatable {
 
     public init() {}
 
+    public static func imageMIME(_ bytes: Data) -> String {
+        switch String(decoding: bytes.prefix(6), as: UTF8.self) {
+        case "GIF87a", "GIF89a": "image/gif"
+        default: "image/jpeg"
+        }
+    }
+
     public var websites: [String] {
         domains.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter {
             !$0.isEmpty

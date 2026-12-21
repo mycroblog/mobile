@@ -50,7 +50,7 @@ data class Media(
     val type: MediaType,
     /** The description, the accessible label; null when the author gave none. */
     val description: String?,
-    /** The server's preview image (`preview_url`), or null when it has none. */
+    /** The moving rendition when available, otherwise the server preview. */
     val preview: String?,
     val blurhash: String?,
     /** The width over the height of the original, or null when the server does not know it. */
@@ -170,3 +170,6 @@ data class PostLinkCard(
     val image: String?,
     val alt: String?,
 )
+
+fun shouldPlayImages(systemReduced: Boolean, appReduced: Boolean, held: Boolean): Boolean =
+    held || !(systemReduced || appReduced)

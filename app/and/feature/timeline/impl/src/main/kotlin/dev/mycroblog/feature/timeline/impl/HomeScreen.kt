@@ -208,10 +208,10 @@ private fun HomeMessage(
                     if (onUp != null) {
                         NavigateUpButton(onClick = onUp)
                     } else {
-                        dev.mycroblog.core.designsystem.AccountSwitcherButton()
+                        dev.mycroblog.core.designsystem.ReaderControls()
                     }
                 },
-                actions = { if (onUp != null) dev.mycroblog.core.designsystem.AccountSwitcherButton() },
+                actions = { if (onUp != null) dev.mycroblog.core.designsystem.ReaderControls() },
             )
         },
     ) { padding ->

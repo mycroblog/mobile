@@ -66,7 +66,7 @@ internal fun ApiAccount.toAccount(): Account {
         id = id.toString(),
         displayName = PostContentParser.parsePlainRuns(name, emojis),
         handle = acct.takeIf { it.isNotEmpty() }?.let { "@$it" },
-        avatar = avatar?.small?.url?.toString(),
+        avatar = (avatar?.animated?.small ?: avatar?.small)?.url?.toString(),
         emojis = emojis,
         url = url.toString(),
     )
@@ -175,7 +175,7 @@ private fun MediaAttachment.toModel(): Media {
             MediaAttachmentType.UNKNOWN, MediaAttachmentType.UNRECOGNIZED -> MediaType.UNKNOWN
         },
         description = description?.takeIf { it.isNotBlank() },
-        preview = previewUrl?.toString(),
+        preview = (variants?.animated?.medium?.url ?: previewUrl)?.toString(),
         blurhash = blurhash,
         aspectRatio = if (width != null && height != null && height > 0) width / height.toFloat() else null,
         url = url?.toString(),

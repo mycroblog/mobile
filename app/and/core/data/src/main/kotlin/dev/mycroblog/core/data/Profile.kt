@@ -14,6 +14,7 @@ import dev.mycroblog.core.model.ProfileEvent
 import dev.mycroblog.core.model.ProfileField
 import dev.mycroblog.core.model.ProfileFieldInput
 import dev.mycroblog.core.model.ProfileRoom
+import dev.mycroblog.core.model.profileMimeType
 import io.ktor.client.HttpClient
 
 internal fun CredentialAccount.profileDraft() = ProfileDraft(
@@ -40,7 +41,7 @@ internal suspend fun Account.details(client: HttpClient, owner: CredentialAccoun
     }
     val custom = toAccount().emojis
     return ProfileDetails(
-        header?.large?.url?.toString(), locked, bot, createdAt.toString(),
+        (header?.animated?.medium ?: header?.large)?.url?.toString(), locked, bot, createdAt.toString(),
         fields.map { ProfileField(it.name, PostContentParser.parseHtml(it.value, custom)) },
         badges.map { it.label }, moved?.id?.toString(), moved?.acct, unavailable == true,
         voiceRoom?.let { ProfileRoom(it.id.toString(), it.name, it.role.value, it.participantsCount) },
@@ -51,7 +52,7 @@ internal suspend fun Account.details(client: HttpClient, owner: CredentialAccoun
 internal suspend fun HttpClient.profileImageId(image: ByteArray?, purpose: String): String? = when {
     image == null -> null
     image.isEmpty() -> ""
-    else -> uploadAccountImage(image, "image/jpeg", purpose).toString()
+    else -> uploadAccountImage(image, image.profileMimeType(), purpose).toString()
 }
 
 // Only send changes. Sending feed_enabled even with the same value would override inheritance.

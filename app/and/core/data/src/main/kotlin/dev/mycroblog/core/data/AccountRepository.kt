@@ -292,7 +292,7 @@ private fun CredentialAccount.toAccount(origin: String) = SignedInAccount(
     id = id.toString(),
     username = username,
     displayName = displayName.ifEmpty { username },
-    avatar = avatar?.small?.url?.toString(),
+    avatar = (avatar?.animated?.small ?: avatar?.small)?.url?.toString(),
 )
 
 private fun NetworkError.toSignInFailure(): SignInFailure = when (this) {

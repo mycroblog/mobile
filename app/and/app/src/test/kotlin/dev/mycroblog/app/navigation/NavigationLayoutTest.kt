@@ -9,6 +9,9 @@ import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerNavigation
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.feature.profile.api.ProfileFeedKey
+import dev.mycroblog.feature.settings.api.AppSettingsShortcutKey
 import java.io.File
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -54,6 +57,34 @@ class NavigationLayoutTest {
         assertEquals(order.menu, layout.menu.map { it.place })
         assertEquals(16, (layout.bar + layout.menu).distinctBy { it.key }.size)
         assertEquals(TopLevelDestination.EVENTS, layout.start)
+    }
+
+    @Test
+    fun requestsAndAppSettingsReturnToTheInboxWithoutReplacingTheProfileStack() {
+        val state = RootNavigationState(
+            TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
+            NavBackStack<NavKey>(MoreKey),
+            mutableStateOf(TopLevelDestination.PROFILE),
+            mutableStateOf(false),
+            mutableStateOf(null),
+            mutableStateOf(true),
+            mutableStateOf(resolve()),
+        )
+        val profileDetail = ProfileFeedKey(SocialKind.FOLLOW_REQUESTS)
+        state.navigate(profileDetail)
+        state.select(TopLevelDestination.NOTIFICATIONS)
+        val requests = ProfileFeedKey(SocialKind.NOTIFICATION_REQUESTS)
+        state.openDetail(requests)
+        state.navigate(ProfileFeedKey(SocialKind.REQUEST_ITEMS, "id"))
+        state.back()
+        assertEquals(requests, state.shownStacks.last().last())
+        state.back()
+        state.navigate(AppSettingsShortcutKey)
+        state.back()
+        assertEquals(TopLevelDestination.NOTIFICATIONS, state.selected)
+        assertEquals(TopLevelDestination.NOTIFICATIONS.key, state.shownStacks.last().single())
+        state.select(TopLevelDestination.PROFILE)
+        assertEquals(profileDetail, state.shownStacks.last().last())
     }
 
     @Test

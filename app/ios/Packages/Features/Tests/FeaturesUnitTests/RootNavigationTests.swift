@@ -135,6 +135,10 @@ struct RootNavigationTests {
         #expect(layout(voice: false, active: true).bar == layout().bar)
         #expect(layout(compact: false).bar == [.events, .voice, .home, .notifications, .lists, .favourites])
         #expect(layout(compact: false).menu.first == .settings)
+        let pinned = ServerNavigation(bar: ["settings"], menu: [], voiceEnabled: false, supporters: .off)
+        let custom = NavigationOrder(server: pinned).layout(
+            compact: true, offered: [], metadata: pinned, signedIn: true)
+        #expect(custom.bar.first == .settings)
         #expect(!layout().contains(.funding))
         #expect(layout().contains(.supporters))
     }
@@ -147,6 +151,7 @@ struct RootNavigationTests {
         let layout = order.layout(compact: true, offered: [], metadata: server, signedIn: false)
         #expect(layout.bar.isEmpty)
         #expect(layout.first == .events)
+        #expect(!layout.contains(.settings))
         #expect(layout.firstTab == .overflowList)
         #expect(!layout.contains(.localTimeline))
         #expect(!layout.contains(.supporters))

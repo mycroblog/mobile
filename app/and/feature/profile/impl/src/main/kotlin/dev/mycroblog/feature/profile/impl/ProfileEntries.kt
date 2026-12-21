@@ -148,6 +148,7 @@ private fun ProfileHeader(
     val id = profile.account.id
     var editing by rememberSaveable { mutableStateOf(false) }
     var blocking by rememberSaveable { mutableStateOf(false) }
+    var choosingMute by rememberSaveable(id) { mutableStateOf(false) }
     var unfollow by rememberSaveable(id) { mutableStateOf(false) }
     val remote = profile.account.handle.orEmpty().count { it == '@' } > 1
     if (remote) LaunchedEffect(context) { model.checkSearch(context) }
@@ -222,7 +223,7 @@ private fun ProfileHeader(
                     }
                     TextButton(
                         enabled = !model.writing,
-                        onClick = { act(if (relation.muting) ActionKind.UNMUTE else ActionKind.MUTE) },
+                        onClick = { if (relation.muting) act(ActionKind.UNMUTE) else choosingMute = true },
                     ) { Text(stringResource(if (relation.muting) R.string.profile_unmute else R.string.profile_mute)) }
                     TextButton(
                         enabled = !model.writing,
@@ -235,6 +236,9 @@ private fun ProfileHeader(
                 }
             }
         }
+    }
+    if (choosingMute) {
+        dev.mycroblog.core.social.AccountMuteDialog(context, profile.account, model) { choosingMute = false }
     }
     if (unfollow) {
         AlertDialog(

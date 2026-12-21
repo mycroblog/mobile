@@ -1,5 +1,6 @@
 package dev.mycroblog.core.designsystem
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -8,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,7 +25,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.SignedInAccount
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 class ReaderActions(
     val account: SignedInAccount?,
     val switchAccount: () -> Unit,
+    val appSettings: () -> Unit,
     val compose: (replyId: String?) -> Unit,
     val quote: (PostRecord) -> Unit,
     val profile: (String) -> Unit,
@@ -63,8 +65,18 @@ fun ComposeButton(reply: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-fun AccountSwitcherButton() {
+fun ReaderControls() {
     val actions = LocalReaderActions.current ?: return
+    Row {
+        AccountSwitcherButton(actions)
+        IconButton(onClick = actions.appSettings, modifier = Modifier.testTag("app-settings")) {
+            Icon(Icons.Outlined.Settings, stringResource(R.string.reader_app_settings))
+        }
+    }
+}
+
+@Composable
+private fun AccountSwitcherButton(actions: ReaderActions) {
     val account = actions.account
     val label = stringResource(R.string.reader_switch_account) + account?.let { ", " + it.handle }.orEmpty()
     IconButton(onClick = actions.switchAccount, modifier = Modifier.testTag("switch-account")) {
@@ -72,7 +84,7 @@ fun AccountSwitcherButton() {
         if (avatar.isNullOrBlank()) {
             Icon(Icons.Outlined.AccountCircle, label)
         } else {
-            AsyncImage(
+            MotionImage(
                 model = avatar,
                 contentDescription = label,
                 modifier = Modifier.size(32.dp).clip(CircleShape),

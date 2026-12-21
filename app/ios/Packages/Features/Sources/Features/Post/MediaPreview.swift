@@ -148,14 +148,8 @@ private struct MediaTile: View {
             .overlay { placeholder }
             .overlay {
                 if !isHidden, let preview = attachment.preview {
-                    AsyncImage(url: preview) { phase in
-                        if let image = phase.image {
-                            // The frame takes the tile's size whatever the image's shape, so that what overflows is
-                            // only drawn and clipped, never hit or framed for VoiceOver.
-                            image.resizable().scaledToFill()
-                                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                        }
-                    }
+                    MotionImage(url: preview, pixels: 1000) { Color.clear }
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 }
             }
             .overlay {

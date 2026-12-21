@@ -97,7 +97,10 @@ struct PostView: View {
                     openLink(url)
                     return .handled
                 }
-            ).onDisappear { revealedFilter = nil }
+            )
+            .contentShape(Rectangle())
+            .motionRegion()
+            .onDisappear { revealedFilter = nil }
         }
     }
 
@@ -216,46 +219,22 @@ struct PostView: View {
         }
     }
 
-    @ViewBuilder private var header: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            // One to a line, so that nothing wraps into its neighbour.
+    private var header: some View {
+        HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 authorName
                 handle
-                time
             }
-        } else {
-            compactHeader
-        }
-    }
-
-    private var compactHeader: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                authorName
-                handle
-                Spacer(minLength: 0)
-                time
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                authorName
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    handle
-                    time
-                }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                authorName
-                handle
-                time
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            time.layoutPriority(1)
         }
     }
 
     private var authorName: some View {
         RunsText(runs: item.author.displayName, textStyle: .headline)
             .font(.headline)
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 
     @ViewBuilder private var handle: some View {
@@ -264,7 +243,7 @@ struct PostView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .truncationMode(.tail)
         }
     }
 
@@ -282,19 +261,13 @@ struct PostView: View {
     }
 
     private var time: some View {
-        // At the accessibility sizes "Edited" goes under the time, so that neither wraps beside the other.
-        let layout =
-            dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
-        return layout {
+        VStack(alignment: .trailing, spacing: 2) {
             Text(post.createdAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
-            if post.isEdited {
-                Text("Edited")
-            }
+            if post.isEdited { Text("Edited") }
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+        .lineLimit(1)
     }
 
     private func contentWarning(_ warning: [ContentRun]) -> some View {
@@ -377,13 +350,7 @@ struct Avatar: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        placeholder
-                    }
-                }
+                MotionImage(url: url) { placeholder }
             } else {
                 placeholder
             }
@@ -477,12 +444,9 @@ private struct PostLinkPreview: View {
         Link(destination: card.url) {
             VStack(alignment: .leading, spacing: 4) {
                 if !hidden, let image = card.image, ["https", "http"].contains(image.scheme?.lowercased() ?? "") {
-                    AsyncImage(url: image) { photo in
-                        photo.resizable().scaledToFit().frame(maxHeight: options.smallCards ? 72 : 260)
-                            .accessibilityLabel(Text(verbatim: card.alt ?? ""))
-                    } placeholder: {
-                        EmptyView()
-                    }
+                    MotionImage(url: image, pixels: 800, mode: .fit) { Color.clear.frame(height: 1) }
+                        .frame(maxHeight: options.smallCards ? 72 : 260)
+                        .accessibilityLabel(Text(verbatim: card.alt ?? ""))
                 }
                 Text(verbatim: card.title.isEmpty ? card.url.absoluteString : card.title).font(.headline)
                 if !options.smallCards && !card.description.isEmpty {

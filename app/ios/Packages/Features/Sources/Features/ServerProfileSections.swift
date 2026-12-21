@@ -28,14 +28,10 @@ struct ServerProfileSections: View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 if let url = server.image {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFit()
-                                .clipShape(.rect(cornerRadius: 12))
-                                .accessibilityLabel(Text(verbatim: server.imageAlt ?? ""))
-                                .accessibilityHidden(server.imageAlt?.isEmpty != false)
-                        }
-                    }
+                    MotionImage(url: url, pixels: 1200, mode: .fit) { Color.clear.frame(height: 1) }
+                        .clipShape(.rect(cornerRadius: 12))
+                        .accessibilityLabel(Text(verbatim: server.imageAlt ?? ""))
+                        .accessibilityHidden(server.imageAlt?.isEmpty != false)
                 }
                 Text(verbatim: server.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(verbatim: server.domain).foregroundStyle(.secondary)

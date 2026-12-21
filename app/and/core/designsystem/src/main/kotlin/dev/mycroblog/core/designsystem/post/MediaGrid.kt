@@ -161,7 +161,7 @@ private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onO
             var failed by remember(media.preview) { mutableStateOf(media.preview == null) }
             if (media.preview != null) {
                 AsyncImage(
-                    model = media.preview,
+                    model = dev.mycroblog.core.designsystem.imageModel(media.preview),
                     contentDescription = null,
                     onError = { failed = true },
                     onSuccess = { failed = false },

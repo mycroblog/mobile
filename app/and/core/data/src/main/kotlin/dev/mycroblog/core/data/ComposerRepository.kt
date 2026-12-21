@@ -111,7 +111,7 @@ class ComposerRepository @Inject constructor(
 
     override suspend fun emoji(reader: ReaderContext) = request(reader) { client ->
         InstanceClient(client).listCustomEmojis().socialResult().items.map {
-            PickerEmoji(":${it.shortcode}:", it.staticUrl.toString(), it.category, it.aliases)
+            PickerEmoji(":${it.shortcode}:", it.url.toString(), it.category, it.aliases)
         }
     }
 

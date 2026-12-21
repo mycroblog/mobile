@@ -11,42 +11,56 @@ struct ProfilePicture: View {
     @Binding var error: String?
     @State private var selection: PhotosPickerItem?
 
+    @State private var choosing = false
+
+    private var label: LocalizedStringKey { header ? "Change Banner" : "Change Profile Picture" }
+
     var body: some View {
-        VStack(alignment: .leading) {
-            if let data, let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .frame(maxWidth: header ? 240 : 80)
-            } else if data == nil, let url {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.secondary.opacity(0.1)
+        Button {
+            choosing = true
+        } label: {
+            Color.secondary.opacity(0.12)
+                .aspectRatio(header ? 3 : 1, contentMode: .fit)
+                .overlay {
+                    MotionImage(url: url, data: data, pixels: header ? 1200 : 256) { Color.clear }
                 }
-                .frame(width: header ? 240 : 80, height: 80)
                 .clipped()
-            }
-            TakePhotoButton { jpeg in
-                prepare { try await CameraPhoto.write(jpeg) }
-            }
-            PhotosPicker(selection: $selection, matching: .images) {
-                if header {
-                    Label("Change Banner", systemImage: "photo")
-                } else {
-                    Label("Change Profile Picture", systemImage: "person.crop.circle")
+                .overlay {
+                    Image(systemName: "camera.fill")
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.black.opacity(0.55), in: Circle())
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+        .popover(isPresented: $choosing) {
+            VStack(alignment: .leading, spacing: 18) {
+                PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .current) {
+                    Label(label, systemImage: "photo")
+                }
+                TakePhotoButton { jpeg in
+                    choosing = false
+                    prepare { try await CameraPhoto.write(jpeg) }
+                }
+                if data != nil {
+                    Button("Undo", systemImage: "arrow.uturn.backward") {
+                        data = nil
+                        choosing = false
+                    }
+                } else if url != nil {
+                    Button("Remove", systemImage: "trash", role: .destructive) {
+                        data = Data()
+                        choosing = false
+                    }
                 }
             }
-            if let data, !data.isEmpty {
-                Button("Undo", systemImage: "arrow.uturn.backward") { self.data = nil }
-            }
-            if url != nil && data == nil {
-                Button("Remove", role: .destructive) { data = Data() }
-            } else if data?.isEmpty == true {
-                Button("Restore") { data = nil }
-            }
+            .padding()
+            .presentationCompactAdaptation(.popover)
         }
-        .buttonStyle(.borderless)
         .onChange(of: selection) { _, item in
             guard let item else { return }
+            choosing = false
             selection = nil
             prepare {
                 guard let file = try await item.loadTransferable(type: PickedMedia.self) else {
@@ -67,7 +81,7 @@ struct ProfilePicture: View {
                 let url = try await load()
                 data = try await Self.crop(url, ratio: header ? 3 : 1)
             } catch {
-                self.error = "Cannot use this image. Choose a smaller picture or a different format."
+                self.error = String(localized: "Cannot use this image. Choose a smaller picture or a different format.")
             }
         }
     }
@@ -87,6 +101,9 @@ struct ProfilePicture: View {
             width > 0, height > 0, height <= 150_000_000 / width,
             let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { throw CocoaError(.fileReadCorruptFile) }
+        if let type = CGImageSourceGetType(source), type as String == UTType.gif.identifier {
+            return try Data(contentsOf: url, options: .mappedIfSafe)
+        }
         let h = min(image.height, image.width / ratio)
         let w = h * ratio
         let rect = CGRect(x: (image.width - w) / 2, y: (image.height - h) / 2, width: w, height: h)

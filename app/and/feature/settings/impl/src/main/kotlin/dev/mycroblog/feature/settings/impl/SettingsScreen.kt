@@ -56,8 +56,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.AccountSection
@@ -302,7 +302,7 @@ private fun AccountItem(account: SignedInAccount, shown: Boolean, onClick: () ->
             if (account.avatar == null) {
                 Icon(Icons.Filled.AccountCircle, null, image, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                AsyncImage(
+                MotionImage(
                     account.avatar,
                     null,
                     image,

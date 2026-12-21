@@ -5,6 +5,8 @@ plugins {
 
 dependencies {
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.coil.compose)
     implementation(project(":core:social"))
     implementation(project(":feature:settings:api"))

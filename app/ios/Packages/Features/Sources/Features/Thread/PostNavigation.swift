@@ -7,6 +7,26 @@ import Foundation
 public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     /// The selected row ID, a post ID on timelines and a notification ID on Notifications.
     public private(set) var selection: String?
+    /// A request list and its descendants occupy the notification detail column, never a different tab.
+    struct CommunityDetail: Hashable, Sendable, Codable {
+        let root: CommunityRoute
+        var path: [SocialRoute] = []
+    }
+
+    private(set) var community: CommunityDetail?
+    var communityPath: [SocialRoute] {
+        get { community?.path ?? [] }
+        set { community?.path = newValue }
+    }
+    var hasDetail: Bool { selection != nil || community != nil }
+    var hasPushedDetail: Bool { !path.isEmpty || !communityPath.isEmpty }
+
+    mutating func openCommunity(_ route: CommunityRoute) {
+        close()
+        community = CommunityDetail(root: route)
+        isPostOnTop = true
+    }
+
     /// The posts opened from the thread, in the order they were opened.
     public var path: [OpenedPost] {
         didSet {
@@ -29,6 +49,7 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
 
     /// Opens the row in place of what was open.
     public mutating func open(_ rowID: String) {
+        community = nil
         selection = rowID
         positions.removeAll()
         path = []
@@ -43,6 +64,7 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
 
     /// Closes every open post: the list alone is shown.
     public mutating func close() {
+        community = nil
         selection = nil
         positions.removeAll()
         path = []
@@ -51,7 +73,13 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
 
     /// Closes the post on top: the last one opened from a thread, or the one opened from the list.
     public mutating func back() {
-        if path.isEmpty { close() } else { path.removeLast() }
+        if !communityPath.isEmpty {
+            communityPath.removeLast()
+        } else if !path.isEmpty {
+            path.removeLast()
+        } else {
+            close()
+        }
     }
 
     /// The post on top, or nil when none is open.
@@ -63,6 +91,15 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         guard let stack = fields.first else { return nil }
         let parts = stack.split(separator: " ").map(String.init)
         guard let flag = parts.first, flag == "+" || flag == "-" else { return nil }
+        if parts.count == 1, fields.count == 2 {
+            guard let data = Data(base64Encoded: String(fields[1])),
+                let detail = try? JSONDecoder().decode(CommunityDetail.self, from: data)
+            else { return nil }
+            self.init()
+            community = detail
+            isPostOnTop = flag == "+"
+            return
+        }
         let ids = parts.dropFirst()
         self.init(
             selection: ids.first, path: ids.dropFirst().map(OpenedPost.init(id:)), isPostOnTop: flag == "+")
@@ -75,9 +112,12 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
 
     public var rawValue: String {
         let stack = ([isPostOnTop ? "+" : "-"] + [selection].compactMap { $0 } + path.map(\.id)).joined(separator: " ")
-        guard !positions.isEmpty else { return stack }
+        guard community != nil || !positions.isEmpty else { return stack }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
+        if let community, let data = try? encoder.encode(community) {
+            return stack + "\t" + data.base64EncodedString()
+        }
         guard let data = try? encoder.encode(positions) else { return stack }
         return stack + "\t" + data.base64EncodedString()
     }

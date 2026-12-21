@@ -30,7 +30,7 @@ extension APIClient {
         switch try await generated.listCustomEmojis() {
         case .ok(let response):
             return try response.body.json.items.map { item in
-                let image = URL(string: item.staticUrl)
+                let image = URL(string: item.url)
                 return ComposerEmoji(
                     shortcode: item.shortcode, aliases: item.aliases, category: item.category,
                     image: image?.scheme == "https" ? image : nil)

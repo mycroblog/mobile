@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SettingsKey : NavKey
 
+@Serializable
+data object AppSettingsShortcutKey : NavKey
+
 /** The screen that looks up a server by its address and shows its instance, the first step of adding an account. */
 @Serializable
 data object ChooseServerKey : NavKey

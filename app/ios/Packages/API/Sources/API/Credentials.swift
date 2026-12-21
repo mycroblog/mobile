@@ -20,7 +20,7 @@ extension APIClient {
                     accountID: account.id,
                     username: account.username,
                     displayName: account.displayName.isEmpty ? account.username : account.displayName,
-                    avatar: account.avatar.flatMap { URL(string: $0.small.url) }
+                    avatar: account.avatar.flatMap { URL(string: $0.animated?.small.url ?? $0.small.url) }
                 )
                 result.followsNobody = account.followingCount.map { $0 == 0 }
                 result.articlePermission = credentials.value2.permissions.contains(.createArticles)

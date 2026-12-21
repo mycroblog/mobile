@@ -201,7 +201,8 @@ public struct Relationship: Sendable, Hashable {
 }
 
 public enum RelationshipAction: Sendable {
-    case follow, unfollow, block, unblock, mute, unmute
+    case follow, unfollow, block, unblock, unmute
+    case mute(seconds: Int, hideNotifications: Bool)
     case subscribe, unsubscribe, removeFollower
     case setNote(String)
     case deleteNote

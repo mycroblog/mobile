@@ -235,7 +235,11 @@ class SocialActionRepository(
 
             ActionKind.UNBLOCK -> people.unblockAccount(id, key)
 
-            ActionKind.MUTE -> people.muteAccount(MuteAccountRequest(), id, key)
+            ActionKind.MUTE -> people.muteAccount(
+                MuteAccountRequest(hideNotifications = action.hideNotifications, duration = action.muteSeconds),
+                id,
+                key,
+            )
 
             ActionKind.UNMUTE -> people.unmuteAccount(id, key)
 

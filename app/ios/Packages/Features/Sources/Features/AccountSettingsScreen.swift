@@ -1,7 +1,7 @@
 import Domain
 import SwiftUI
 
-/// Opened only from the signed-in person's own profile. All destinations use this account and origin.
+/// Both the settings destination and the profile open settings for this account and origin.
 struct AccountSettingsScreen: View {
     let account: SignedInAccount
     let tools: any AccountTools
@@ -19,6 +19,8 @@ struct AccountSettingsScreen: View {
                         page(.requests)
                         page(.subscriptions)
                         community(.notifications, "Notification Requests")
+                        community(.follows, "Follow Requests")
+                        community(.interactions, "Interaction Requests")
                     }.navigationTitle("Notifications")
                 } label: {
                     Label("Notifications", systemImage: "bell")
@@ -51,17 +53,28 @@ struct AccountSettingsScreen: View {
                     page(.membership, icon: "heart")
                 }
             }
+            Section("Relationships") {
+                community(.blocks, "Blocked Accounts")
+                community(.mutes, "Muted Accounts")
+                page(.domains)
+                community(.tags, "Followed Hashtags")
+            }
             Section {
-                NavigationLink {
-                    safety
-                } label: {
-                    Label("Privacy and Safety", systemImage: "hand.raised")
-                }.menuRowSeparator()
+                community(.filters, "Keyword Filters")
+            }
+            Section {
                 NavigationLink {
                     security
                 } label: {
                     Label("Sign-In and Security", systemImage: "lock")
                 }.menuRowSeparator()
+                web("Connected Apps", "apps")
+                web("Linked Accounts", "linked-accounts")
+                web("Invitations", "invites")
+            } header: {
+                Text("Access")
+            }
+            Section {
                 NavigationLink {
                     data
                 } label: {
@@ -75,26 +88,6 @@ struct AccountSettingsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var safety: some View {
-        List {
-            Section("Filters and Blocks") {
-                community(.filters, "Keyword Filters")
-                community(.mutes, "Muted Accounts")
-                page(.domains)
-                community(.blocks, "Blocked Accounts")
-            }
-            Section("Requests") {
-                community(.follows, "Follow Requests")
-                community(.interactions, "Interaction Requests")
-            }
-            Section("Reports and Decisions") {
-                community(.reports, "My Reports")
-                community(.moderation, "Moderation History")
-                web("Account Status and Appeals", "account/status")
-            }
-        }.navigationTitle("Privacy and Safety")
-    }
-
     private var security: some View {
         List {
             Section("Sign-In") {
@@ -103,16 +96,16 @@ struct AccountSettingsScreen: View {
                 web("Two-Factor Authentication", "security/two-factor")
                 web("Password", "security/password")
             }
-            Section("Access") {
-                web("Connected Apps", "apps")
-                web("Linked Accounts", "linked-accounts")
-                web("Invitations", "invites")
-            }
         }.navigationTitle("Sign-In and Security")
     }
 
     private var data: some View {
         List {
+            Section("Reports and Decisions") {
+                community(.reports, "My Reports")
+                community(.moderation, "Moderation History")
+                web("Account Status and Appeals", "account/status")
+            }
             Section("Posts and Data") {
                 page(.retention)
                 web("Export Data", "account/export")
