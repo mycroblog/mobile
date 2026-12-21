@@ -1,8 +1,10 @@
 package dev.mycroblog.core.data.auth
 
 import dev.mycroblog.core.model.ReaderContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The outcome of [AccountSession.refresh]. */
 sealed interface RefreshResult {
@@ -56,13 +58,17 @@ class AccountSession internal constructor(
         if (used != null && tokens.accessToken != used) return@withLock RefreshResult.Refreshed(tokens.accessToken)
         when (val result = oauth.refresh(context.origin, tokens.refreshToken)) {
             is TokenResult.Issued -> {
-                vault.write(name, result.tokens)
+                withContext(NonCancellable) { vault.write(name, result.tokens) }
                 RefreshResult.Refreshed(result.tokens.accessToken)
             }
 
             TokenResult.InvalidGrant -> {
-                vault.delete(name)
-                onExpired()
+                // A screen can disappear while the Keystore IO returns. Finish both local changes
+                // under the session lock so the next screen never sees a signed-in account without tokens.
+                withContext(NonCancellable) {
+                    vault.delete(name)
+                    onExpired()
+                }
                 RefreshResult.Expired
             }
 

@@ -228,13 +228,10 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
     } else {
         0
     }
+    // Read the current access in the entry, not while composing the root that updates it.
     val notificationAccess = rememberUpdatedState(
-        if (account?.needsSignIn ==
-            true
-        ) {
-            AccountAccess.SignedOut { ServerAddress.parse(account.origin)?.let(onSignIn) }
-        } else {
-            access()
+        account?.takeIf { it.needsSignIn }?.let { expired ->
+            AccountAccess.SignedOut { ServerAddress.parse(expired.origin)?.let(onSignIn) }
         },
     )
 
@@ -247,7 +244,9 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
             onSignIn,
             homeIsTimeline = (shown as? ShownContext.SignedIn)?.account?.needsSignIn == false,
         )
-        notificationsEntries(state::navigateUp, { notificationAccess.value }, reader, notifications, state::openDetail)
+        notificationsEntries(state::navigateUp, {
+            notificationAccess.value ?: access()
+        }, reader, notifications, state::openDetail)
         searchEntries(state::navigateUp)
         messagesEntries(state::navigateUp, access)
         profileEntries(state::navigateUp, access)
