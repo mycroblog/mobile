@@ -176,7 +176,7 @@ struct EmojiPicker: View {
                                 == true
                     }
                     if !glyphs.isEmpty {
-                        Section(category.rawValue) {
+                        Section(LocalizedStringKey(category.rawValue)) {
                             LazyVGrid(columns: columns) {
                                 ForEach(glyphs, id: \.self) { value in
                                     let variant =

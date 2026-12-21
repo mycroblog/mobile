@@ -34,10 +34,6 @@ struct ShareScreen: View {
                 }
         }
         .environment(
-            \.locale,
-            model.input.account?.postingDefaults?.locale.map { Locale(identifier: $0) } ?? .autoupdatingCurrent
-        )
-        .environment(
             \.timeZone,
             model.input.account?.postingDefaults?.timeZone.flatMap { TimeZone(identifier: $0) } ?? .autoupdatingCurrent
         )
@@ -132,7 +128,7 @@ struct ShareScreen: View {
             Section {
                 Picker("Visibility", selection: $model.input.draft.visibility) {
                     ForEach(model.input.visibilities, id: \.self) { value in
-                        Text(verbatim: value == .private ? String(localized: "Followers") : value.rawValue.capitalized)
+                        Text(visibilityTitle(value))
                             .tag(value)
                     }
                 }
@@ -154,6 +150,16 @@ struct ShareScreen: View {
     private func address(of account: SignedInAccount) -> some View {
         Text(verbatim: account.address.map(String.init).joined(separator: "\u{200B}"))
             .accessibilityLabel(Text(verbatim: account.address))
+    }
+
+    private func visibilityTitle(_ value: PostVisibility) -> LocalizedStringKey {
+        switch value {
+        case .public: "Public"
+        case .local: "Local"
+        case .unlisted: "Unlisted"
+        case .private: "Followers"
+        case .direct: "Direct"
+        }
     }
 
     private func message(for failure: ShareInput.Failure) -> LocalizedStringKey {

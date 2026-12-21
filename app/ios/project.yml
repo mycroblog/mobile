@@ -36,6 +36,8 @@ targets:
     platform: iOS
     sources:
       - path: NotificationService/Sources
+      - path: App/Resources
+        includes: ["**/Localizable.strings"]
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
       - package: API
@@ -98,6 +100,8 @@ targets:
     platform: iOS
     sources:
       - path: Share/Sources
+      - path: App/Resources
+        includes: ["**/Localizable.strings"]
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
       - package: API

@@ -77,8 +77,12 @@ platform :ios do
         UI.user_error!("Check the internal TestFlight export declaration in the signed app's Info.plist")
       end
       Zip::File.open(ipa) do |archive|
-        %w[Localizable InfoPlist].each do |table|
-          path = "Payload/Mycroblog.app/ja.lproj/#{table}.strings"
+        resources = %w[ja.lproj/Localizable.strings ja.lproj/InfoPlist.strings]
+        %w[MycroblogShare MycroblogNotificationService].each do |target|
+          resources << "PlugIns/#{target}.appex/ja.lproj/Localizable.strings"
+        end
+        resources.each do |resource|
+          path = "Payload/Mycroblog.app/#{resource}"
           UI.user_error!("Missing #{path} in the signed app") unless archive.find_entry(path)&.size.to_i.positive?
         end
       end

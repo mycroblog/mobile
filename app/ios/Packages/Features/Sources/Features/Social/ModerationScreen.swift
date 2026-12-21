@@ -1,6 +1,18 @@
 import Domain
 import SwiftUI
 
+private func decisionState(_ state: String) -> String {
+    switch state {
+    case "active": String(localized: "In Effect")
+    case "expired": String(localized: "Expired")
+    case "lifted": String(localized: "Lifted")
+    case "pending": String(localized: "Awaiting Review")
+    case "upheld": String(localized: "Decision Upheld")
+    case "overturned": String(localized: "Decision Overturned")
+    default: state
+    }
+}
+
 struct ModerationScreen: View {
     let model: SocialModel
     @State private var refusal = false
@@ -23,7 +35,7 @@ struct ModerationScreen: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: action.kind).font(.headline)
                 Text(verbatim: action.reason)
-                Text("\(action.state.capitalized) · \(action.issued.formatted())").foregroundStyle(.secondary)
+                Text("\(decisionState(action.state)) · \(action.issued.formatted())").foregroundStyle(.secondary)
                 if let date = action.lifted {
                     Text("Lifted \(date.formatted())")
                 } else if let date = action.expires {
@@ -71,7 +83,7 @@ private struct AppealSummary: View {
     let result: AppealResult
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Appeal · \(result.state.capitalized)").font(.headline)
+            Text("Appeal · \(decisionState(result.state))").font(.headline)
             Text("Submitted \(result.submitted.formatted())")
             if let text = result.text { Text(verbatim: text) }
             if let date = result.decided { Text("Decided \(date.formatted())") }

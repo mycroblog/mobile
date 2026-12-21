@@ -177,7 +177,12 @@ private struct RequestRow: View {
                     Text("View notifications (\(count))").font(.subheadline)
                 }
             } else {
-                Text(verbatim: request.kind == "announce" ? String(localized: "Boost") : request.kind.capitalized)
+                switch request.kind {
+                case "announce": Text("Boost")
+                case "reply": Text("Reply")
+                case "quote": Text("Quote")
+                default: Text(verbatim: request.kind)
+                }
             }
             if let item = request.post {
                 if let warning = item.post.displayedWarning, !revealed {
@@ -208,10 +213,22 @@ private struct ReportRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: report.state.capitalized).font(.headline)
+            Group {
+                switch report.state {
+                case "open": Text("Awaiting Review")
+                case "resolved": Text("Resolved")
+                default: Text(verbatim: report.state)
+                }
+            }.font(.headline)
             Text(report.filed, style: .date).foregroundStyle(.secondary)
             if let account = report.account { AccountLabel(account: account) }
-            Text(verbatim: report.category.capitalized)
+            switch ReportReason(rawValue: report.category) {
+            case .spam: Text("Spam")
+            case .legal: Text("Illegal Content")
+            case .violation: Text("Server Rule Violation")
+            case .other: Text("Other")
+            case nil: Text(verbatim: report.category)
+            }
             if !report.comment.isEmpty { Text(verbatim: report.comment) }
             if let event = report.event { NavigationLink("Event", value: SocialRoute.event(event)) }
             if let room = report.room { NavigationLink("Voice Room", value: SocialRoute.voice(room)) }

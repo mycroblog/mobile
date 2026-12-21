@@ -95,7 +95,13 @@ private struct EventContents: View {
             Text(verbatim: event.settings.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
             if let reason = event.cancellationReason {
-                Text(verbatim: reason.replacingOccurrences(of: "_", with: " ").capitalized)
+                switch reason {
+                case "organizer": Text("Canceled by the organizer.")
+                case "moderator": Text("Canceled by a moderator.")
+                case "organizer_suspended": Text("The organizer’s account was suspended.")
+                case "organizer_deleted": Text("The organizer’s account was deleted.")
+                default: Text(verbatim: reason)
+                }
             }
             if let note = event.cancellation { Text(verbatim: note) }
             if !event.settings.details.isEmpty { Text(event.settings.linkedDescription).textSelection(.enabled) }
@@ -133,7 +139,13 @@ private struct EventContents: View {
                     if let room = place.roomID {
                         Button("Open Voice Room") { openVoiceRoom?.open(room) }.disabled(openVoiceRoom == nil)
                     } else if let reason = place.roomUnavailable {
-                        Text("Room unavailable (\(reason.replacingOccurrences(of: "_", with: " "))).")
+                        switch reason {
+                        case "disabled": Text("Voice chat is disabled on this server.")
+                        case "not_eligible": Text("The organizer cannot host voice rooms.")
+                        case "too_many_rooms": Text("This server has reached its voice room limit.")
+                        case "hosting_elsewhere": Text("The organizer is hosting another room.")
+                        default: Text("Room unavailable (\(reason)).")
+                        }
                     } else if place.kind == .voice {
                         Text("The voice room opens at the start of the event.")
                     }
