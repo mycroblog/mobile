@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_icon">アプリアイコン</string>
+    <string name="app_icon_error">アイコンを変更できませんでした。もう一度お試しください。</string>
+    <string name="app_icon_delay">ホーム画面に反映されるまで時間がかかることがあります。</string>
+    <string name="icon_default">標準</string>
+    <string name="icon_amber_terminal">アンバー</string>
+    <string name="icon_deep_sea">深海</string>
+    <string name="icon_lavender_reading">ラベンダー</string>
+    <string name="icon_matcha">抹茶</string>
+    <string name="icon_sakura">桜</string>
+    <string name="icon_sumi">墨</string>
+</resources>

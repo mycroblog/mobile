@@ -22,6 +22,7 @@ struct DisplaySettings: View {
                     Label("App Language in iOS Settings", systemImage: "globe")
                 }.menuRowSeparator()
             }
+            AppIconSetting().menuRowSeparator()
             Picker("Appearance", selection: $scheme) {
                 Text("System").tag("system")
                 Text("Light").tag("light")

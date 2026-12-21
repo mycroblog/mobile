@@ -1,3 +1,9 @@
 <resources>
     <color name="launcher_background">#FF6B6B</color>
+    <color name="launcher_background_amber_terminal">#D98E04</color>
+    <color name="launcher_background_deep_sea">#0F7AA8</color>
+    <color name="launcher_background_lavender_reading">#7C5CD6</color>
+    <color name="launcher_background_matcha">#6F9A3C</color>
+    <color name="launcher_background_sakura">#F48FB1</color>
+    <color name="launcher_background_sumi">#1A1A1A</color>
 </resources>

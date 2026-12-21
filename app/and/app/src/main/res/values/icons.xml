@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_error">Could not change the icon. Try again.</string>
+    <string name="app_icon_delay">Your home screen may take a moment to update.</string>
+    <string name="icon_default">Default</string>
+    <string name="icon_amber_terminal">Amber Terminal</string>
+    <string name="icon_deep_sea">Deep Sea</string>
+    <string name="icon_lavender_reading">Lavender Reading</string>
+    <string name="icon_matcha">Matcha</string>
+    <string name="icon_sakura">Sakura</string>
+    <string name="icon_sumi">Sumi</string>
+</resources>

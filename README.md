@@ -31,4 +31,7 @@ The [iOS app icon](app/ios/App/Resources/Assets.xcassets/AppIcon.appiconset/AppI
 [mycroblog’s maskable icon](https://github.com/mycroblog/my/blob/8d921aa54a7e549db975189a679b2569f7732823/web/brand/icon-maskable.svg)
 by mycroblog, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The iOS asset is an opaque PNG.
 The Android adaptive icon separates the background from the vector artwork and adds the launcher inset.
-Neither asset includes a corner mask. The image license grants no trademark rights.
+The alternate icons and their previews use the six color variants by mycroblog from the
+[theme catalog](https://themes.mycroblog.dev/) under the same license. They use the square maskable artwork
+with each theme’s original fills. The operating system applies the corner mask. The image license grants
+no trademark rights.

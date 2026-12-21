@@ -1,5 +1,6 @@
 package dev.mycroblog.feature.settings.impl
 
+import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.model.AccountSection
@@ -21,12 +22,13 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     navigate: (NavKey) -> Unit,
     readServer: (ServerAddress) -> Unit,
     onNavigation: () -> Unit,
+    appIconSetting: @Composable () -> Unit,
     onReviewLogin: (String) -> Unit,
     context: ReaderContext?,
     signIn: (ServerAddress) -> Unit = {},
 ) {
     entry<SettingsKey> { key ->
-        SettingsRoute(onNavigation, navigateUp(key))
+        SettingsRoute(onNavigation, navigateUp(key), appIconSetting)
     }
     entry<AccountSettingsKey> { key ->
         AccountSettingsScreen(context, null, navigate, navigateUp(key))

@@ -1104,3 +1104,12 @@
 "Source code" = "ソースコード";
 "Software version" = "ソフトウェアのバージョン";
 "Started %@" = "%@ 開設";
+"App Icon" = "アプリアイコン";
+"Could Not Change App Icon" = "アプリアイコンを変更できませんでした";
+"Default" = "標準";
+"Amber Terminal" = "アンバー";
+"Deep Sea" = "深海";
+"Lavender Reading" = "ラベンダー";
+"Matcha" = "抹茶";
+"Sakura" = "桜";
+"Sumi" = "墨";

@@ -353,6 +353,7 @@ private fun ContextRoot(
             },
             signIn = onSignIn,
             onNavigation = { state.navigate(NavigationEditorKey) },
+            appIconSetting = { AppIconSetting() },
             context = reader,
         )
         entry<NavigationEditorKey> {

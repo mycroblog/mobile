@@ -130,6 +130,7 @@ internal val SettingsUiState.selected: SignedInAccount?
 internal fun SettingsRoute(
     onNavigation: () -> Unit,
     onUp: (() -> Unit)?,
+    appIconSetting: @Composable () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +142,7 @@ internal fun SettingsRoute(
     }) { padding ->
         LazyColumn(state = rememberTabListState(), contentPadding = padding) {
             item { DisplaySettings() }
+            item { appIconSetting() }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 item { LanguageSetting() }
             }
