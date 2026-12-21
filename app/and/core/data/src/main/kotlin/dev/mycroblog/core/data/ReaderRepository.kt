@@ -11,6 +11,7 @@ import dev.mycroblog.core.api.models.InstanceAudience
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.Reader
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.TimelineAudience
 import dev.mycroblog.core.model.offeredPublicTimelines
@@ -30,9 +31,9 @@ import kotlinx.coroutines.flow.map
 class ReaderRepository @Inject constructor(
     private val engine: HttpClientEngine,
     @param:ReaderPreferences private val preferences: DataStore<Preferences>,
-) {
+) : ReaderSource {
     /** The reader, or null before a server is chosen. */
-    val reader: Flow<Reader?> = preferences.data
+    override val reader: Flow<Reader?> = preferences.data
         .map { it.toReader() }
         .distinctUntilChanged()
 

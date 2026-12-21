@@ -17,6 +17,7 @@ import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelineLoader
 import io.ktor.client.engine.HttpClientEngine
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -39,7 +40,7 @@ class TimelineSync @Inject constructor(
     private val database: StoreDatabase,
     private val readers: ReaderRepository,
     private val accounts: AccountRepository? = null,
-) {
+) : TimelineLoader {
     private val dao = database.timelines()
     private val writing = Mutex()
 
@@ -48,7 +49,7 @@ class TimelineSync @Inject constructor(
      * posts go on top of the stored ones. If it does not meet them, the stored order is replaced (ADR-0008 §3). With
      * nothing stored, it reads the newest page only.
      */
-    suspend fun refresh(context: ReaderContext, timeline: PublicTimeline): TimelineLoad = writing.withLock {
+    override suspend fun refresh(context: ReaderContext, timeline: PublicTimeline): TimelineLoad = writing.withLock {
         guarded { refreshLocked(context, timeline) }
     }
 
@@ -105,7 +106,7 @@ class TimelineSync @Inject constructor(
     }
 
     /** Appends the next older page to the stored order; at the end of the timeline it does nothing. */
-    suspend fun loadOlder(context: ReaderContext, timeline: PublicTimeline): TimelineLoad = writing.withLock {
+    override suspend fun loadOlder(context: ReaderContext, timeline: PublicTimeline): TimelineLoad = writing.withLock {
         guarded { loadOlderLocked(context, timeline) }
     }
 

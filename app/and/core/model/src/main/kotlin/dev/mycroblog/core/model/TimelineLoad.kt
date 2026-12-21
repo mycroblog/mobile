@@ -38,3 +38,6 @@ data class TimelinePosition(val anchorId: String, val offset: Int)
  * process (ADR-0008 §1, §2).
  */
 data class PostState(val contentOpen: Boolean = false, val mediaShown: Boolean = false)
+
+/** What the store holds of a timeline besides its posts. */
+data class StoredTimeline(val loaded: Boolean, val hasOlder: Boolean)

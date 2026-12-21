@@ -14,6 +14,7 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadEntry
 import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadLoad
+import dev.mycroblog.core.model.ThreadLoader
 import dev.mycroblog.core.model.ThreadReply
 import dev.mycroblog.core.model.arrangeThread
 import io.ktor.client.engine.HttpClientEngine
@@ -35,7 +36,7 @@ class ThreadSync @Inject constructor(
     private val engine: HttpClientEngine,
     database: StoreDatabase,
     private val accounts: AccountRepository? = null,
-) {
+) : ThreadLoader {
     private val now: () -> Long = System::currentTimeMillis
     private val dao = database.timelines()
 
@@ -43,7 +44,7 @@ class ThreadSync @Inject constructor(
      * Reads the post [postId] and its thread again and replaces the stored thread; a remote thread may have grown.
      * When the server says the post is gone (404), the stored thread is forgotten.
      */
-    suspend fun refresh(context: ReaderContext, postId: String): ThreadLoad = try {
+    override suspend fun refresh(context: ReaderContext, postId: String): ThreadLoad = try {
         refreshGuarded(context, postId)
     } catch (e: CancellationException) {
         throw e

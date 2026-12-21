@@ -15,7 +15,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:data"))
+    implementation(project(":core:model"))
     // The server screen asks for a permission at run time (LocalNetworkPermission.kt).
     implementation(libs.androidx.activity.compose)
     // The server screen lays out its form by the window's height class (ADR-0010 §4).
@@ -26,6 +26,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     // The ViewModel's tests give its repository an engine that answers as each case needs.
+    testImplementation(project(":core:data"))
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.serialization.json)
 }

@@ -8,11 +8,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.SignInRepository
-import dev.mycroblog.core.data.SignInStatus
 import dev.mycroblog.core.data.TimelineSync
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.SignedInAccount
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
