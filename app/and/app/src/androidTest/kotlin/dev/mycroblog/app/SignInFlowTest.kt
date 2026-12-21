@@ -204,66 +204,6 @@ class SignInFlowTest {
             }
         }
 
-    /** The sender keeps its task. The selected posting account does not become the reader. */
-    private fun sharePhotoAndLink(
-        my: HeadlessMy,
-        token: String,
-        author: SignedInAccount,
-        reader: SignedInAccount,
-        marker: String,
-    ) {
-        val resolver = context.contentResolver
-        val label = "Shared photo $marker"
-        val text = "$label https://example.org/photo/$marker"
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "$marker.png")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-        val photo = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
-        val choose = string(R.string.share_choose_account)
-        val send = string(TimelineR.string.compose_send)
-        val attachment = string(TimelineR.string.compose_file, 1, "image/png")
-        try {
-            checkNotNull(resolver.openOutputStream(photo)).use { output ->
-                InstrumentationRegistry.getInstrumentation().context.assets.open("sky.png").use { it.copyTo(output) }
-            }
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            resolver.update(photo, values, null, null)
-            compose.activityRule.scenario.onActivity { activity ->
-                activity.startActivity(
-                    Intent(activity, ShareActivity::class.java).apply {
-                        action = Intent.ACTION_SEND
-                        type = "image/png"
-                        putExtra(Intent.EXTRA_TEXT, text)
-                        putExtra(Intent.EXTRA_STREAM, photo)
-                        clipData = ClipData.newUri(resolver, "Photo", photo)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    },
-                )
-            }
-            waitFor(hasText(choose), "the share account chooser")
-            val account = showing(author.handle) and hasClickAction()
-            waitFor(account, "the posting account")
-            compose.onAllNodes(account).onFirst().performClick()
-            waitFor(hasText(text) and hasSetTextAction(), "the shared link")
-            waitFor(hasText(attachment), "the copied PNG")
-        } finally {
-            // The original no longer exists when the person confirms the post.
-            resolver.delete(photo, null, null)
-        }
-        compose.onNode(hasText(send) and hasClickAction()).performClick()
-        waitForNone(hasSetTextAction(), "the closed share screen")
-        waitFor(signedInAs(reader), "the unchanged reader after sharing")
-        assertTrue(
-            "the selected account did not publish the photo and link",
-            eventually(90_000) {
-                my.hasPhoto(token, author.id, marker)
-            },
-        )
-    }
-
     /** Save an edit, publish it from the editor, then reply to the actual post in its thread. */
     private fun publishAndReply(marker: String) {
         val body = "My new post $marker"
@@ -331,6 +271,66 @@ class SignInFlowTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
         }
         waitFor(openThread and showing(text, substring = true), "the media post after returning")
+    }
+
+    /** The sender keeps its task. The selected posting account does not become the reader. */
+    private fun sharePhotoAndLink(
+        my: HeadlessMy,
+        token: String,
+        author: SignedInAccount,
+        reader: SignedInAccount,
+        marker: String,
+    ) {
+        val resolver = context.contentResolver
+        val label = "Shared photo $marker"
+        val text = "$label https://example.org/photo/$marker"
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$marker.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val photo = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+        val choose = string(R.string.share_choose_account)
+        val send = string(TimelineR.string.compose_send)
+        val attachment = string(TimelineR.string.compose_file, 1, "image/png")
+        try {
+            checkNotNull(resolver.openOutputStream(photo)).use { output ->
+                InstrumentationRegistry.getInstrumentation().context.assets.open("sky.png").use { it.copyTo(output) }
+            }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(photo, values, null, null)
+            compose.activityRule.scenario.onActivity { activity ->
+                activity.startActivity(
+                    Intent(activity, ShareActivity::class.java).apply {
+                        action = Intent.ACTION_SEND
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        putExtra(Intent.EXTRA_STREAM, photo)
+                        clipData = ClipData.newUri(resolver, "Photo", photo)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                )
+            }
+            waitFor(hasText(choose), "the share account chooser")
+            val account = showing(author.handle) and hasClickAction()
+            waitFor(account, "the posting account")
+            compose.onAllNodes(account).onFirst().performClick()
+            waitFor(hasText(text) and hasSetTextAction(), "the shared link")
+            waitFor(hasText(attachment), "the copied PNG")
+        } finally {
+            // The original no longer exists when the person confirms the post.
+            resolver.delete(photo, null, null)
+        }
+        compose.onNode(hasText(send) and hasClickAction()).performClick()
+        waitForNone(hasSetTextAction(), "the closed share screen")
+        waitFor(signedInAs(reader), "the unchanged reader after sharing")
+        assertTrue(
+            "the selected account did not publish the photo and link",
+            eventually(90_000) {
+                my.hasPhoto(token, author.id, marker)
+            },
+        )
     }
 
     @Test
