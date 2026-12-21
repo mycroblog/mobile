@@ -249,26 +249,78 @@ cmd_pr_open() {
   gh pr create --repo "$REPO" --head "$branch" --title "$subject" --body "$body"
 }
 
+# The removal belongs to the submission after the last add. Its beforeCommit points at the merge group,
+# whose checks are separate from the checks of the pull request.
+queue_snapshot() {
+  local query
+  query="$(cat <<'GRAPHQL'
+    query($number: Int!) {
+      repository(owner: "mycroblog", name: "mobile") {
+        pullRequest(number: $number) {
+          state headRefName autoMergeRequest { enabledAt }
+          mergeQueueEntry { id headCommit { oid } }
+          timelineItems(last: 1, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
+            nodes {
+              ... on AddedToMergeQueueEvent { id }
+              ... on RemovedFromMergeQueueEvent { id reason beforeCommit { oid } }
+            }
+          }
+        }
+      }
+    }
+GRAPHQL
+)"
+  gh api graphql -F number="$1" -f query="$query" | jq -ce '.data.repository.pullRequest | select(.state != null) | .event = .timelineItems.nodes[-1]'
+}
+
+queue_failure() {
+  local pr="$1" reason="$2" sha="$3" runs=''
+  if [[ -n "$sha" ]]; then
+    runs="$(gh run list --repo "$REPO" --event merge_group --commit "$sha" --json url,conclusion \
+      -q '.[] | "\(.conclusion): \(.url)"' 2>/dev/null || true)"
+    runs="${runs:-gh run list --repo $REPO --event merge_group --commit $sha}"
+  else
+    runs='GitHub reported no merge group commit.'
+  fi
+  die "#$pr left the merge queue ($reason). $runs Fix the cause and run scripts/kit pr land $pr again."
+}
+
 cmd_pr_land() {
   local pr="${1:-}"
-  [[ -n "$pr" ]] || die "pr land needs a pull request number: scripts/kit pr land <pr>"
-  local branch state
-  branch="$(gh pr view "$pr" --repo "$REPO" --json headRefName -q .headRefName)"
-  # The merge queue of main sets how it merges (ADR-0006 §3): --auto puts the pull request in it once its checks pass.
-  gh pr merge "$pr" --repo "$REPO" --auto >/dev/null || \
-    die "#$pr cannot be queued: read gh pr view $pr --repo $REPO, fix what it says, then run this again."
-  printf 'queued #%s; following it\n' "$pr"
-  gh pr checks "$pr" --repo "$REPO" --watch --fail-fast >/dev/null 2>&1 || true
+  [[ "$pr" =~ ^[0-9]+$ ]] || die "pr land needs a pull request number: scripts/kit pr land <pr>"
+  local branch snapshot previous head='' idle=0
+  snapshot="$(queue_snapshot "$pr")" || die "cannot read the merge queue for #$pr: check gh auth status."
+  branch="$(jq -r .headRefName <<<"$snapshot")"
+  head="$(jq -r '.mergeQueueEntry.headCommit.oid // empty' <<<"$snapshot")"
+  previous="$(jq -r '.event.id // empty' <<<"$snapshot")"
+  if jq -e '.state == "OPEN" and .mergeQueueEntry == null and .autoMergeRequest == null' <<<"$snapshot" >/dev/null; then
+    gh pr merge "$pr" --repo "$REPO" --auto >/dev/null || \
+      die "#$pr cannot be queued: read gh pr view $pr --repo $REPO, fix what it says, then run this again."
+  fi
+  printf 'following #%s through auto-merge and the merge queue\n' "$pr"
   while :; do
-    state="$(gh pr view "$pr" --repo "$REPO" --json state -q .state)"
-    case "$state" in
+    snapshot="$(queue_snapshot "$pr")" || die "cannot read the merge queue for #$pr: check gh auth status."
+    case "$(jq -r .state <<<"$snapshot")" in
       MERGED) break ;;
       CLOSED) die "#$pr was closed without merging." ;;
     esac
-    if gh pr checks "$pr" --repo "$REPO" --json bucket -q '.[].bucket' 2>/dev/null | grep -q fail; then
+    if jq -e '.mergeQueueEntry != null' <<<"$snapshot" >/dev/null; then
+      head="$(jq -r '.mergeQueueEntry.headCommit.oid // empty' <<<"$snapshot")"
+      idle=0
+    elif jq -e --arg prior "$previous" '.event.id != $prior and (.event | has("reason"))' <<<"$snapshot" >/dev/null; then
+      queue_failure "$pr" "$(jq -r '.event.reason // "unknown reason"' <<<"$snapshot")" \
+        "$(jq -r --arg head "$head" '.event.beforeCommit.oid // $head' <<<"$snapshot")"
+    elif jq -e '.autoMergeRequest != null' <<<"$snapshot" >/dev/null; then
+      idle=0
+    else
+      # The entry can briefly disappear before GitHub reports the merge or removal.
+      idle=$((idle + 1))
+      if (( idle >= 3 )); then queue_failure "$pr" 'no queue entry or pending auto-merge' "$head"; fi
+    fi
+    if grep -Eq '^(fail|cancel)$' <<<"$(gh pr checks "$pr" --repo "$REPO" --json bucket -q '.[].bucket' 2>/dev/null || true)"; then
       die "a check of #$pr failed: gh pr checks $pr --repo $REPO shows which; fix it and push, then run this again."
     fi
-    sleep 30
+    sleep 10
   done
   if [[ "$(git -C "$ROOT" rev-parse --absolute-git-dir)" != "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)" ]]; then
     # A linked worktree cannot switch to main, which the main checkout holds.
