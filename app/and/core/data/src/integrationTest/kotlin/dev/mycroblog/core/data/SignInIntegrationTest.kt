@@ -167,6 +167,57 @@ class SignInIntegrationTest {
     }
 
     @Test
+    fun notificationsFromAnotherAccountArriveWithoutARefresh() = runBlocking<Unit> {
+        val (reader, tokens) = add(HeadlessMy.layla)
+        val other = tokensOf(HeadlessMy.ren).accessToken
+        val context = reader.context
+        val sync = TimelineSync(engine, database, readers, accounts)
+        val notifications = NotificationRepository(engine, database, accounts, sync)
+        val follow = "accounts/${reader.id}/follow"
+        HeadlessMy.interact(other, follow, remove = true)
+        val stream = launch { notifications.stream(context) }
+        val home = launch { sync.stream(context, HomeTimeline) }
+        val post = HeadlessMy.changePost(tokens.accessToken, text = "A post for notifications")
+        try {
+            val state = notifications.state(context)
+            val rows = notifications.items(context)
+            withTimeout(30_000) { state.first { it.loaded } }
+            val before = rows.first().map { it.id }.toSet()
+            val mention = HeadlessMy.changePost(other, text = "@${reader.username} See this")
+            try {
+                HeadlessMy.interact(other, "statuses/$post/favourite")
+                HeadlessMy.interact(other, "statuses/$post/boost")
+                HeadlessMy.interact(other, follow)
+                val expected = setOf("mention", "favourite", "boost", "follow")
+                val received = withTimeout(30_000) {
+                    rows.first { items ->
+                        items.filter { it.id !in before }.map { it.type }.containsAll(expected)
+                    }
+                }.filter { it.id !in before }
+                val mentioned = received.first { it.type == "mention" }
+                assertEquals(mention, mentioned.post?.post?.id)
+                assertEquals(post, received.first { it.type == "favourite" }.post?.post?.id)
+                assertEquals(post, received.first { it.type == "boost" }.post?.post?.id)
+                assertEquals("@ren", received.first { it.type == "follow" }.account?.handle)
+                assertFalse(mentioned.read)
+                val unread = withTimeout(10_000) { state.first { it.unreadCount >= 4 }.unreadCount }
+                assertEquals(TimelineLoad.Loaded, notifications.markRead(context, mentioned.id))
+                withTimeout(10_000) {
+                    rows.first { items -> items.any { it.id == mentioned.id && it.read } }
+                    state.first { it.unreadCount == unread - 1 }
+                }
+            } finally {
+                HeadlessMy.changePost(other, mention)
+            }
+        } finally {
+            home.cancelAndJoin()
+            stream.cancelAndJoin()
+            HeadlessMy.changePost(tokens.accessToken, post)
+            HeadlessMy.interact(other, follow, remove = true)
+        }
+    }
+
+    @Test
     fun homeFollowsChangesFromAnotherClient() = runBlocking<Unit> {
         val (account, tokens) = add(HeadlessMy.layla)
         val sync = TimelineSync(engine, database, readers, accounts)

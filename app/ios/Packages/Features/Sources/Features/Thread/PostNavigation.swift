@@ -1,9 +1,8 @@
-/// The posts open from a list of posts (#43): the post opened from the list, which the detail column shows at regular
-/// width and the stack shows over the list at compact width, and the posts opened from its thread, pushed over it.
+/// A selected timeline post or notification and the posts opened from its thread, pushed over it.
 /// A scene keeps one per destination above its split view and restores it with the scene (ADR-0009 §3), so a width
 /// change and the end of the process keep the open post.
 public struct PostNavigation: Hashable, Sendable, RawRepresentable {
-    /// The post opened from the list, or nil when none is open.
+    /// The selected row ID, a post ID on timelines and a notification ID on Notifications.
     public private(set) var selection: String?
     /// The posts opened from the thread, in the order they were opened.
     public var path: [OpenedPost]
@@ -17,9 +16,9 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         self.isPostOnTop = selection != nil && isPostOnTop
     }
 
-    /// Opens the post `postID` from the list, in place of what was open.
-    public mutating func open(_ postID: String) {
-        selection = postID
+    /// Opens the row in place of what was open.
+    public mutating func open(_ rowID: String) {
+        selection = rowID
         path = []
         isPostOnTop = true
     }

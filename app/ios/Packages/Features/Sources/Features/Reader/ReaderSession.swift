@@ -24,6 +24,7 @@ public final class ReaderSession {
     @ObservationIgnored private var composers: [String: PostComposer] = [:]
     @ObservationIgnored private let sync: (any ReaderSync)?
     @ObservationIgnored private let serverStore: any ServerSelection
+    @ObservationIgnored private var notificationModels: [ReaderContext: NotificationsModel] = [:]
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
     private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
@@ -63,6 +64,22 @@ public final class ReaderSession {
                 }
             }
         }
+    }
+
+    public var requestPush: (() -> Void)?
+
+    struct NotificationDestination: Equatable {
+        let context: ReaderContext
+        let id: String?
+        let tap = UUID()
+    }
+
+    var pendingNotification: NotificationDestination?
+    @ObservationIgnored var openingWindowForTap: UUID?
+
+    public func openNotification(in context: ReaderContext, id: String?) {
+        guard let account = account(of: context), !account.needsSignIn else { return }
+        pendingNotification = NotificationDestination(context: context, id: id)
     }
 
     // MARK: What a window shows
@@ -197,6 +214,7 @@ public final class ReaderSession {
     private func forgetModels(of context: ReaderContext) {
         for (key, model) in timelineModels where key.context == context { model.stopFollowing() }
         timelineModels = timelineModels.filter { $0.key.context != context }
+        notificationModels[context] = nil
         threadModels = threadModels.filter { $0.key.context != context }
     }
 
@@ -219,6 +237,16 @@ public final class ReaderSession {
             return accountManager?.sync(of: account)
         }
         return server?.context == context ? sync : nil
+    }
+
+    /// The same account's windows share a list and an unread count, but choose their own notification.
+    func notifications(in context: ReaderContext) -> NotificationsModel? {
+        guard let account = account(of: context), !account.needsSignIn else { return nil }
+        if let model = notificationModels[context] { return model }
+        guard let sync = accountManager?.sync(of: account) else { return nil }
+        let model = NotificationsModel(context: context, sync: sync)
+        notificationModels[context] = model
+        return model
     }
 
     /// The model of `timeline` of the server read without an account; see ``model(of:in:)``.

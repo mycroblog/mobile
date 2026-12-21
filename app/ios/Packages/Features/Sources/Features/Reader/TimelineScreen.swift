@@ -338,7 +338,7 @@ private struct FailureBanner: View {
 }
 
 /// "Try Again", disabled with the time left until the rate limit allows it.
-private struct RetryButton: View {
+struct RetryButton: View {
     let retryAt: Date?
     let retry: () -> Void
 

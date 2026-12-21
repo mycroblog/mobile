@@ -65,10 +65,13 @@ final class AccountIntegrationTests: XCTestCase {
     }
 
     /// An account signed in with tokens got without the manager, as the test seam signs one in.
-    func signedIn(to manager: AccountManager, expiresAt: Date = .now.addingTimeInterval(3600)) async throws -> (
+    func signedIn(
+        to manager: AccountManager, expiresAt: Date = .now.addingTimeInterval(3600),
+        person: String = AccountIntegrationTests.person
+    ) async throws -> (
         SignedInAccount, LocalMySignIn.Tokens
     ) {
-        let tokens = try await LocalMySignIn.shared.tokens(of: Self.person)
+        let tokens = try await LocalMySignIn.shared.tokens(of: person)
         do {
             let account = try await manager.signIn(
                 to: origin, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
@@ -181,6 +184,64 @@ final class AccountIntegrationTests: XCTestCase {
         XCTAssertFalse(try queue.hasWork(in: context))
         _ = try await LocalMySignIn.changePost(token: tokens.accessToken, id: child.id)
         _ = try await LocalMySignIn.changePost(token: tokens.accessToken, id: parent.id)
+    }
+
+    func testNotificationsArriveLiveAndOpeningOneOnlyReadsThatOne() async throws {
+        let manager = manager()
+        let (account, tokens) = try await signedIn(to: manager, person: "layla")
+        let other = try await LocalMySignIn.shared.tokens(of: "ren").accessToken
+        let follow = "accounts/\(account.accountID)/follow"
+        try await LocalMySignIn.interact(token: other, path: follow, remove: true)
+        let sync = try XCTUnwrap(manager.sync(of: account))
+        let context = account.context
+        let stream = Task { try await sync.follow(.home, in: context) }
+        defer { stream.cancel() }
+
+        func waitFor(_ change: String, until matches: (NotificationSnapshot) -> Bool) async throws
+            -> NotificationSnapshot
+        {
+            for _ in 0..<150 {
+                let snapshot = try await sync.store.notifications(in: context)
+                if matches(snapshot) { return snapshot }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            throw LocalMySignIn.Failure("Notifications did not reflect \(change)")
+        }
+
+        let initial = try await waitFor("the initial page") { $0.wasLoaded }
+        let before = Set(initial.items.map(\.id))
+        let post = try await LocalMySignIn.changePost(token: tokens.accessToken, text: "A post for notifications")
+        let mention = try await LocalMySignIn.changePost(token: other, text: "@layla See this")
+        do {
+            try await LocalMySignIn.interact(token: other, path: "statuses/\(post)/favourite")
+            try await LocalMySignIn.interact(token: other, path: "statuses/\(post)/boost")
+            try await LocalMySignIn.interact(token: other, path: follow)
+            let kinds: Set<String> = ["mention", "favourite", "boost", "follow"]
+            let page = try await waitFor("four new interactions") { snapshot in
+                let new = snapshot.items.filter { !before.contains($0.id) }
+                return kinds.isSubset(of: Set(new.map(\.kind))) && snapshot.unreadCount >= initial.unreadCount + 4
+            }
+            let new = page.items.filter { !before.contains($0.id) }
+            let item = try XCTUnwrap(new.first { $0.kind == "mention" })
+            XCTAssertFalse(item.isRead)
+            XCTAssertEqual(item.status?.post.id, mention)
+            XCTAssertEqual(new.first { $0.kind == "favourite" }?.status?.post.id, post)
+            XCTAssertEqual(new.first { $0.kind == "boost" }?.status?.post.id, post)
+            XCTAssertEqual(new.first { $0.kind == "follow" }?.account?.handle, "@ren")
+            try await sync.readNotification(item.id, in: context)
+            _ = try await waitFor("individual read") { snapshot in
+                snapshot.unreadCount == page.unreadCount - 1
+                    && snapshot.items.contains { $0.id == item.id && $0.isRead }
+            }
+        } catch {
+            _ = try? await LocalMySignIn.changePost(token: other, id: mention)
+            _ = try? await LocalMySignIn.changePost(token: tokens.accessToken, id: post)
+            try? await LocalMySignIn.interact(token: other, path: follow, remove: true)
+            throw error
+        }
+        _ = try await LocalMySignIn.changePost(token: other, id: mention)
+        _ = try await LocalMySignIn.changePost(token: tokens.accessToken, id: post)
+        try await LocalMySignIn.interact(token: other, path: follow, remove: true)
     }
 
     /// Observe the stored Home through insert, edit and removal, with no refresh by the reader.

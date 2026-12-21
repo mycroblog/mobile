@@ -37,7 +37,7 @@ internal class StreamParser {
             val value = data.dropLast(1).toString()
             data.clear()
             val kind = when (event) {
-                "update", "status_update", "delete" -> event
+                "update", "status_update", "delete", "notification", "notifications_read" -> event
                 else -> "unknown"
             }
             return StreamEvent(kind, value, event)

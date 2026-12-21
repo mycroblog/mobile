@@ -5,6 +5,7 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
 | File | Holds |
 | --- | --- |
 | `duo-and-layout.md` | iPhone Duo, size classes, windows and scenes, bars, navigation containers |
+| `push.md` | APNs registration, permission, notification taps, multiple windows and CryptoKit |
 | `extensions.md` | Notification Service and Share Extensions, Keychain sharing, App Intents |
 | `background-and-data.md` | Background execution, background URLSession, GRDB and SwiftData across processes |
 | `cross-process-locks.md` | 0xDEAD10CC, file locks and NSFileCoordinator across app and extensions, Keychain atomicity and sharing |

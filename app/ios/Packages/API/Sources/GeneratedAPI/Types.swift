@@ -28,6 +28,78 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /media/{id}`.
     /// - Remark: Generated from `#/paths//media/{id}/get(getMedia)`.
     func getMedia(_ input: Operations.GetMedia.Input) async throws -> Operations.GetMedia.Output
+    /// List the authenticated user's notifications
+    ///
+    /// The user's notifications, newest first. Dismissed notifications, notifications about
+    /// deleted posts, and notifications from accounts that the user blocks, is blocked by, or
+    /// mutes with notifications hidden are left out, also those that came before the block or
+    /// mute. The notifications that the user's notification policy filtered wait in the
+    /// notification requests instead, until the user accepts the request of their source. The
+    /// moderator notifications (`admin_report`, `admin_sign_up`, `admin_appeal`,
+    /// `admin_account_moved`, `admin_webhook_disabled`, `admin_custom_emoji_request`,
+    /// `admin_service_closure_due`, `admin_error_group`, `admin_hook_failing`, `admin_hook_appeal`, `admin_domain_list_failing`) are left out once
+    /// the user's roles no longer grant the permission they need.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications`.
+    /// - Remark: Generated from `#/paths//notifications/get(listNotifications)`.
+    func listNotifications(_ input: Operations.ListNotifications.Input) async throws -> Operations.ListNotifications.Output
+    /// Get the read marker and the unread count
+    ///
+    /// - Remark: HTTP `GET /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
+    func getNotificationMarker(_ input: Operations.GetNotificationMarker.Input) async throws -> Operations.GetNotificationMarker.Output
+    /// Get a notification
+    ///
+    /// One of the user's notifications, as the list shows it. A notification that is not the
+    /// user's, is dismissed, or that the list leaves out is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/{id}`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/get(getNotification)`.
+    func getNotification(_ input: Operations.GetNotification.Input) async throws -> Operations.GetNotification.Output
+    /// Mark one notification read
+    ///
+    /// Marks one notification read, wherever it is in the list, for every client of the user. A
+    /// notification is unread while it is newer than the marker's `last_read_id` and not marked
+    /// read here; marking it again, or marking one the marker already passed, changes nothing. A
+    /// notification that is not the user's is a 404, and so is a moderator notification to another
+    /// client than the server's own, which does not get it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/read`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
+    func readNotification(_ input: Operations.ReadNotification.Input) async throws -> Operations.ReadNotification.Output
+    /// Get the Web Push subscription of the grant
+    ///
+    /// The subscription that this grant (the access token and the tokens that refreshing it
+    /// issues) registered; a 404 when it has none. A subscription ends when the push service
+    /// reports it expired or the grant ends (sign-out, revocation, expiry).
+    ///
+    ///
+    /// - Remark: HTTP `GET /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/get(getPushSubscription)`.
+    func getPushSubscription(_ input: Operations.GetPushSubscription.Input) async throws -> Operations.GetPushSubscription.Output
+    /// Register the Web Push subscription of the grant
+    ///
+    /// Registers the browser's push subscription (`PushSubscription.toJSON()`, subscribed with
+    /// the instance's `push_server_key`) for the user's notifications of the `alerts` types,
+    /// replacing the grant's earlier subscription and any subscription with the same endpoint.
+    /// Sending it again with other `alerts` changes the types. The endpoint must be an
+    /// `https` URL; an invalid endpoint, key, or type is a 422 that names the property. A 404
+    /// means that the instance sends no Web Push (`Instance.push_server_key` is omitted).
+    ///
+    ///
+    /// - Remark: HTTP `PUT /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/put(putPushSubscription)`.
+    func putPushSubscription(_ input: Operations.PutPushSubscription.Input) async throws -> Operations.PutPushSubscription.Output
+    /// Delete the Web Push subscription of the grant
+    ///
+    /// Deleting it when there is none changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/delete(deletePushSubscription)`.
+    func deletePushSubscription(_ input: Operations.DeletePushSubscription.Input) async throws -> Operations.DeletePushSubscription.Output
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
@@ -150,6 +222,116 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// List the authenticated user's notifications
+    ///
+    /// The user's notifications, newest first. Dismissed notifications, notifications about
+    /// deleted posts, and notifications from accounts that the user blocks, is blocked by, or
+    /// mutes with notifications hidden are left out, also those that came before the block or
+    /// mute. The notifications that the user's notification policy filtered wait in the
+    /// notification requests instead, until the user accepts the request of their source. The
+    /// moderator notifications (`admin_report`, `admin_sign_up`, `admin_appeal`,
+    /// `admin_account_moved`, `admin_webhook_disabled`, `admin_custom_emoji_request`,
+    /// `admin_service_closure_due`, `admin_error_group`, `admin_hook_failing`, `admin_hook_appeal`, `admin_domain_list_failing`) are left out once
+    /// the user's roles no longer grant the permission they need.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications`.
+    /// - Remark: Generated from `#/paths//notifications/get(listNotifications)`.
+    package func listNotifications(
+        query: Operations.ListNotifications.Input.Query = .init(),
+        headers: Operations.ListNotifications.Input.Headers = .init()
+    ) async throws -> Operations.ListNotifications.Output {
+        try await listNotifications(Operations.ListNotifications.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get the read marker and the unread count
+    ///
+    /// - Remark: HTTP `GET /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
+    package func getNotificationMarker(headers: Operations.GetNotificationMarker.Input.Headers = .init()) async throws -> Operations.GetNotificationMarker.Output {
+        try await getNotificationMarker(Operations.GetNotificationMarker.Input(headers: headers))
+    }
+    /// Get a notification
+    ///
+    /// One of the user's notifications, as the list shows it. A notification that is not the
+    /// user's, is dismissed, or that the list leaves out is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/{id}`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/get(getNotification)`.
+    package func getNotification(
+        path: Operations.GetNotification.Input.Path,
+        headers: Operations.GetNotification.Input.Headers = .init()
+    ) async throws -> Operations.GetNotification.Output {
+        try await getNotification(Operations.GetNotification.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Mark one notification read
+    ///
+    /// Marks one notification read, wherever it is in the list, for every client of the user. A
+    /// notification is unread while it is newer than the marker's `last_read_id` and not marked
+    /// read here; marking it again, or marking one the marker already passed, changes nothing. A
+    /// notification that is not the user's is a 404, and so is a moderator notification to another
+    /// client than the server's own, which does not get it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/read`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
+    package func readNotification(
+        path: Operations.ReadNotification.Input.Path,
+        headers: Operations.ReadNotification.Input.Headers = .init()
+    ) async throws -> Operations.ReadNotification.Output {
+        try await readNotification(Operations.ReadNotification.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Get the Web Push subscription of the grant
+    ///
+    /// The subscription that this grant (the access token and the tokens that refreshing it
+    /// issues) registered; a 404 when it has none. A subscription ends when the push service
+    /// reports it expired or the grant ends (sign-out, revocation, expiry).
+    ///
+    ///
+    /// - Remark: HTTP `GET /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/get(getPushSubscription)`.
+    package func getPushSubscription(headers: Operations.GetPushSubscription.Input.Headers = .init()) async throws -> Operations.GetPushSubscription.Output {
+        try await getPushSubscription(Operations.GetPushSubscription.Input(headers: headers))
+    }
+    /// Register the Web Push subscription of the grant
+    ///
+    /// Registers the browser's push subscription (`PushSubscription.toJSON()`, subscribed with
+    /// the instance's `push_server_key`) for the user's notifications of the `alerts` types,
+    /// replacing the grant's earlier subscription and any subscription with the same endpoint.
+    /// Sending it again with other `alerts` changes the types. The endpoint must be an
+    /// `https` URL; an invalid endpoint, key, or type is a 422 that names the property. A 404
+    /// means that the instance sends no Web Push (`Instance.push_server_key` is omitted).
+    ///
+    ///
+    /// - Remark: HTTP `PUT /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/put(putPushSubscription)`.
+    package func putPushSubscription(
+        headers: Operations.PutPushSubscription.Input.Headers = .init(),
+        body: Operations.PutPushSubscription.Input.Body
+    ) async throws -> Operations.PutPushSubscription.Output {
+        try await putPushSubscription(Operations.PutPushSubscription.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete the Web Push subscription of the grant
+    ///
+    /// Deleting it when there is none changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/delete(deletePushSubscription)`.
+    package func deletePushSubscription(headers: Operations.DeletePushSubscription.Input.Headers = .init()) async throws -> Operations.DeletePushSubscription.Output {
+        try await deletePushSubscription(Operations.DeletePushSubscription.Input(headers: headers))
     }
     /// Post a status
     ///

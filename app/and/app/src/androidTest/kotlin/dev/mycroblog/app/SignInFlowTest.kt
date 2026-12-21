@@ -1,10 +1,14 @@
 package dev.mycroblog.app
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.os.Build
+import android.provider.MediaStore
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,6 +21,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.lifecycle.Lifecycle
@@ -31,6 +36,7 @@ import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.feature.notifications.impl.R as NotificationsR
 import dev.mycroblog.feature.settings.impl.R as SettingsR
 import dev.mycroblog.feature.timeline.impl.R as TimelineR
 import java.io.File
@@ -200,6 +206,41 @@ class SignInFlowTest {
             }
         }
 
+    /** The person stays in Notifications while another account mentions them. */
+    private fun receiveMention(reader: SignedInAccount, my: HeadlessMy, token: String, marker: String) {
+        open(R.string.destination_notifications)
+        val text = "A live mention $marker"
+        val mention = my.changePost(token, text = "@layla $text")
+        try {
+            val row = showing(text, substring = true) and hasClickAction()
+            waitFor(row, "a mention without refreshing")
+            waitFor(showing(string(NotificationsR.string.notifications_mention, "@ren")), "the notification actor")
+            compose.onAllNodes(row).onFirst().performScrollTo().performClick()
+            waitFor(threadTitle, "the mentioned post")
+            waitFor(showing(text, substring = true), "the mention in the thread")
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor(row, "the notification list again")
+            waitForNone(
+                row and showing(string(NotificationsR.string.notifications_unread), substring = true),
+                "unread marker",
+            )
+            open(R.string.destination_home)
+            waitFor(signedInAs(reader), "Home before opening the system notification")
+            val entry = EntryPointAccessors.fromApplication(context, DebugSignIn.Accounts::class.java)
+            val notification = runBlocking {
+                entry.notifications().items(reader.context).first().single { it.post?.post?.id == mention }
+            }
+            entry.pendingPush().tap.value = PushTap(reader.context, notification.id)
+            waitFor(threadTitle, "the thread reached from the system notification")
+            waitFor(showing(text, substring = true), "the exact post after opening the alert")
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor(row, "Back from a system notification returns to Notifications")
+            open(R.string.destination_home)
+        } finally {
+            my.changePost(token, mention)
+        }
+    }
+
     /** Save an edit, publish it from the editor, then reply to the actual post in its thread. */
     private fun publishAndReply(marker: String) {
         val body = "My new post $marker"
@@ -269,6 +310,66 @@ class SignInFlowTest {
         waitFor(openThread and showing(text, substring = true), "the media post after returning")
     }
 
+    /** The sender keeps its task. The selected posting account does not become the reader. */
+    private fun sharePhotoAndLink(
+        my: HeadlessMy,
+        token: String,
+        author: SignedInAccount,
+        reader: SignedInAccount,
+        marker: String,
+    ) {
+        val resolver = context.contentResolver
+        val label = "Shared photo $marker"
+        val text = "$label https://example.org/photo/$marker"
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$marker.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val photo = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+        val choose = string(R.string.share_choose_account)
+        val send = string(TimelineR.string.compose_send)
+        val attachment = string(TimelineR.string.compose_file, 1, "image/png")
+        try {
+            checkNotNull(resolver.openOutputStream(photo)).use { output ->
+                InstrumentationRegistry.getInstrumentation().context.assets.open("sky.png").use { it.copyTo(output) }
+            }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(photo, values, null, null)
+            compose.activityRule.scenario.onActivity { activity ->
+                activity.startActivity(
+                    Intent(activity, ShareActivity::class.java).apply {
+                        action = Intent.ACTION_SEND
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        putExtra(Intent.EXTRA_STREAM, photo)
+                        clipData = ClipData.newUri(resolver, "Photo", photo)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                )
+            }
+            waitFor(hasText(choose), "the share account chooser")
+            val account = showing(author.handle) and hasClickAction()
+            waitFor(account, "the posting account")
+            compose.onAllNodes(account).onFirst().performClick()
+            waitFor(hasText(text) and hasSetTextAction(), "the shared link")
+            waitFor(hasText(attachment), "the copied PNG")
+        } finally {
+            // The original no longer exists when the person confirms the post.
+            resolver.delete(photo, null, null)
+        }
+        compose.onNode(hasText(send) and hasClickAction()).performClick()
+        waitForNone(hasSetTextAction(), "the closed share screen")
+        waitFor(signedInAs(reader), "the unchanged reader after sharing")
+        assertTrue(
+            "the selected account did not publish the photo and link",
+            eventually(90_000) {
+                my.hasPhoto(token, author.id, marker)
+            },
+        )
+    }
+
     @Test
     fun twoAccountsOnTwoServersAreAddedSwitchedAndSignedOutAndAnEndedSignInAsksToSignInAgain() {
         // The system's dialog of the local network permission is not part of the app's flow: the person grants it.
@@ -303,10 +404,13 @@ class SignInFlowTest {
         my.changePost(token, first)
         publishAndReply(marker)
         publishMedia(layla, marker)
+        receiveMention(layla, my, renTokens.accessToken, marker)
 
         val ren = signIn(myUrl, renTokens)
         waitFor(signedInAs(ren), "Home of ${ren.handle} once signed in")
         assertEquals(setOf(layla, ren), runBlocking { accounts.accounts.first() }.toSet())
+
+        sharePhotoAndLink(my, token, layla, ren, marker)
 
         // Each account keeps its own back stacks: a thread opened as ren is not in layla's Local, and is still in
         // ren's when the person switches back.

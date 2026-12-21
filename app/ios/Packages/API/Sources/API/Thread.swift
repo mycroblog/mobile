@@ -45,7 +45,7 @@ extension APIClient {
     }
 }
 
-private func makeDecoder() -> JSONDecoder {
+func makeDecoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     let transcoder = RFC3339DateTranscoder()
     decoder.dateDecodingStrategy = .custom { decoder in

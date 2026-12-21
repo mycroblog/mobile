@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.InstanceSource
+import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.SignInSource
 import dev.mycroblog.core.model.ThreadLoader
@@ -17,6 +18,9 @@ import dev.mycroblog.core.model.TimelineStore
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScreenDataModule {
+    @Binds
+    abstract fun bindNotifications(source: NotificationRepository): Notifications
+
     @Binds
     abstract fun bindAccounts(source: AccountRepository): Accounts
 

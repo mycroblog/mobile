@@ -7,6 +7,11 @@
     <string name="destination_local">Local</string>
     <string name="destination_federated">Federated</string>
     <string name="destination_notifications">Notifications</string>
+    <plurals name="notification_count">
+        <item quantity="one">%1$d unread notification</item>
+        <item quantity="other">%1$d unread notifications</item>
+    </plurals>
+    <string name="notification_many">99+</string>
     <string name="destination_search">Search</string>
     <string name="destination_messages">Messages</string>
     <string name="destination_profile">Profile</string>
@@ -22,4 +27,10 @@
     <string name="sign_in_refused">The server refused the sign-in. Try again later.</string>
     <!-- %1$s is the reason the server gave. -->
     <string name="sign_in_refused_reason">The server refused the sign-in: %1$s</string>
+
+    <string name="share_choose_account">Choose an account to post from</string>
+    <string name="share_close">Close</string>
+    <string name="share_sign_in">Sign in to mycroblog before sharing.</string>
+    <string name="share_invalid">Could not open this share. Share text, a link or up to four images, videos or audio files.</string>
+    <string name="share_too_large">Shared files must total 512 MiB or less. Choose smaller files and share again.</string>
 </resources>

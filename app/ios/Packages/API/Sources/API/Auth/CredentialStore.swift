@@ -37,6 +37,11 @@ public struct CredentialStore: Sendable {
 
     /// The credential of `key`, or nil when there is none.
     public func credential(of key: String) throws(KeychainError) -> Credential? {
+        guard let data = try item(key) else { return nil }
+        return try? JSONDecoder().decode(Credential.self, from: data)
+    }
+
+    func item(_ key: String) throws(KeychainError) -> Data? {
         var query = query(key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -44,12 +49,16 @@ public struct CredentialStore: Sendable {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data else { throw KeychainError(status: status) }
-        return try? JSONDecoder().decode(Credential.self, from: data)
+        return data
     }
 
     /// Saves `credential` as the one of `key`, replacing what was there.
     public func save(_ credential: Credential, as key: String) throws(KeychainError) {
         guard let data = try? JSONEncoder().encode(credential) else { throw KeychainError(status: errSecParam) }
+        try saveItem(data, as: key)
+    }
+
+    func saveItem(_ data: Data, as key: String) throws(KeychainError) {
         let update: [String: Any] = [kSecValueData as String: data]
         var status = SecItemUpdate(query(key) as CFDictionary, update as CFDictionary)
         if status == errSecItemNotFound {
@@ -59,6 +68,15 @@ public struct CredentialStore: Sendable {
             add[kSecAttrSynchronizable as String] = false
             status = SecItemAdd(add as CFDictionary, nil)
         }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
+    /// A refresh may update an existing item but must not recreate one deleted during sign-out.
+    func replace(_ credential: Credential, as key: String) throws {
+        let data = try JSONEncoder().encode(credential)
+        let update: [String: Any] = [kSecValueData as String: data]
+        let status = SecItemUpdate(query(key) as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound { throw AuthenticationError.signedOut }
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 

@@ -96,6 +96,16 @@ object HeadlessMy {
         return id ?: json(body).getValue("id").jsonPrimitive.content
     }
 
+    /** The second person interacts with another account on the demo server. */
+    suspend fun interact(token: String, path: String, remove: Boolean = false) {
+        val response = http.request("${LocalMy.url}/api/v1/$path") {
+            method = if (remove) HttpMethod.Delete else HttpMethod.Post
+            bearerAuth(token)
+        }
+        response.bodyAsText()
+        check(response.status.value == 200) { "$path returned ${response.status}" }
+    }
+
     /** Revokes [token] of the client [clientId] at my's revocation endpoint, as another device of the person may. */
     suspend fun revoke(token: String, clientId: String) {
         val response = http.submitForm(

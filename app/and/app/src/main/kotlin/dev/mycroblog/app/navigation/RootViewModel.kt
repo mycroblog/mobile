@@ -5,7 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.app.PendingPush
+import dev.mycroblog.app.PushTap
 import dev.mycroblog.core.data.AccountRepository
+import dev.mycroblog.core.data.NotificationRepository
 import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.SignInRepository
@@ -19,6 +22,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,6 +40,8 @@ class RootViewModel @Inject constructor(
     private val signIn: SignInRepository,
     sync: TimelineSync,
     outbox: PostRepository,
+    private val pending: PendingPush,
+    private val notifications: NotificationRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /**
@@ -82,7 +88,22 @@ class RootViewModel @Inject constructor(
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val pushTap: StateFlow<PushTap?> = pending.tap
+
     init {
+        viewModelScope.launch {
+            val restored = saved.get<List<String>>(PUSH)
+            if (restored != null && pending.tap.value == null) {
+                val shown = accounts.shown.first() as? ShownContext.SignedIn
+                val account = shown?.account?.takeUnless { it.needsSignIn }
+                if (account != null && account.context.key == restored.firstOrNull()) {
+                    pending.tap.compareAndSet(null, PushTap(account.context, restored.getOrNull(1)))
+                }
+            }
+            pushTap.collect { tap ->
+                saved[PUSH] = tap?.let { arrayListOf(it.context.key).apply { it.notificationId?.let(::add) } }
+            }
+        }
         viewModelScope.launch { outbox.resume() }
         viewModelScope.launch {
             sync.prune()
@@ -95,6 +116,12 @@ class RootViewModel @Inject constructor(
     /** Makes [address] the server the reader reads, which switches every timeline to it. */
     fun readServer(address: ServerAddress) {
         viewModelScope.launch { readers.choose(address) }
+    }
+
+    suspend fun resolve(tap: PushTap) = tap.notificationId?.let { notifications.resolve(tap.context, it) }
+
+    fun handled(tap: PushTap) {
+        pending.tap.compareAndSet(tap, null)
     }
 
     /** The store of the ViewModels of the screens of the context [key]. */
@@ -145,6 +172,7 @@ class RootViewModel @Inject constructor(
     private companion object {
         /** The key of the context before any server is chosen or signed in to. */
         const val NO_CONTEXT = ""
+        const val PUSH = "pendingNotification"
         const val STARTED = "signInStartedFrom"
         const val CLOSING = "closingServerChoice"
         const val HOME = "showingHome"

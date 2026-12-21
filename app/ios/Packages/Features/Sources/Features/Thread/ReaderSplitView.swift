@@ -1,13 +1,22 @@
 import Domain
 import SwiftUI
 
-/// A timeline and the thread of the post opened from it (#43): a list and a detail in regular width, and in compact
-/// width one stack where the thread is pushed over the timeline (ADR-0009 §2). The open posts belong to the scene,
-/// which keeps them above the split view and restores them (ADR-0009 §3), so a width change and the end of the process
-/// keep them.
-struct TimelineSplitView: View {
-    let destination: TopLevelDestination
-    let model: TimelineModel
+/// A timeline or notifications and the detail opened from it. The scene owns the selected row ID and
+/// any further posts opened over that detail (ADR-0009 §§2–3).
+struct ReaderSplitView: View {
+    enum Source {
+        case timeline(TopLevelDestination, TimelineModel)
+        case notifications(NotificationsModel)
+
+        var context: ReaderContext {
+            switch self {
+            case .timeline(_, let model): model.context
+            case .notifications(let model): model.context
+            }
+        }
+    }
+
+    let source: Source
     let session: ReaderSession
     @Binding var navigation: PostNavigation
 
@@ -19,12 +28,12 @@ struct TimelineSplitView: View {
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
-            timeline
+            sidebar
         } detail: {
             detail
         }
-        .task(id: scenePhase == .active ? ObjectIdentifier(model) : nil) {
-            if scenePhase == .active { await model.followWhileVisible() }
+        .task(id: scenePhase == .active ? publicTimeline.map(ObjectIdentifier.init) : nil) {
+            if scenePhase == .active { await publicTimeline?.followWhileVisible() }
         }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             width.isCompact = sizeClass == .compact
@@ -33,11 +42,23 @@ struct TimelineSplitView: View {
         }
     }
 
-    private var timeline: some View {
-        TimelineScreen(
-            model: model, title: destination.title,
-            selection: horizontalSizeClass == .compact ? nil : navigation.selection,
-            open: { navigation.open($0) })
+    // The scene keeps the user stream alive for the badge. Public streams follow the visible timeline.
+    private var publicTimeline: TimelineModel? {
+        guard case .timeline(_, let model) = source, model.timeline != .home else { return nil }
+        return model
+    }
+
+    @ViewBuilder private var sidebar: some View {
+        let selection = horizontalSizeClass == .compact ? nil : navigation.selection
+        switch source {
+        case .timeline(let destination, let model):
+            TimelineScreen(
+                model: model, title: destination.title, selection: selection,
+                open: { navigation.open($0) })
+        case .notifications(let model):
+            NotificationsScreen(
+                model: model, selection: selection, requestPush: session.requestPush, open: { navigation.open($0) })
+        }
     }
 
     // One stack for as long as the split view lives: when closing a post replaced the stack while collapsed, the
@@ -45,7 +66,9 @@ struct TimelineSplitView: View {
     private var detail: some View {
         NavigationStack(path: $navigation.path) {
             Group {
-                if let selection = navigation.selection {
+                if case .notifications(let model) = source {
+                    notificationDetail(model)
+                } else if let selection = navigation.selection {
                     thread(of: selection)
                 } else {
                     ContentUnavailableView {
@@ -61,8 +84,30 @@ struct TimelineSplitView: View {
         }
     }
 
+    @ViewBuilder private func notificationDetail(_ model: NotificationsModel) -> some View {
+        if let selection = navigation.selection {
+            if let item = model.item(selection) {
+                if let post = item.status?.post {
+                    thread(of: post.id)
+                } else if let account = item.account {
+                    NotificationAccount(account: account)
+                } else {
+                    NotificationSummary(item: item)
+                        .padding()
+                        .navigationTitle("Notification")
+                }
+            } else if !model.hasReadStore {
+                ProgressView()
+            } else {
+                ContentUnavailableView("Notification Not Available", systemImage: "bell.slash")
+            }
+        } else {
+            ContentUnavailableView("Choose a Notification", systemImage: "bell")
+        }
+    }
+
     @ViewBuilder private func thread(of postID: String) -> some View {
-        if let threadModel = session.threadModel(of: postID, in: model.context) {
+        if let threadModel = session.threadModel(of: postID, in: source.context) {
             ThreadScreen(model: threadModel, open: { navigation.push($0) }, back: { navigation.back() })
                 .id(postID)
         }

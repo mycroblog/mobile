@@ -196,6 +196,19 @@ class HeadlessMy(private val origin: String) {
         }
     }
 
+    fun hasPhoto(token: String, author: String, marker: String): Boolean {
+        val answer = request("/api/v1/timelines/home", headers = mapOf("Authorization" to "Bearer $token"))
+        check(answer.status == 200) { "Home returned ${answer.status}" }
+        val posts = JSONObject(answer.body).getJSONArray("items")
+        return (0 until posts.length()).any { index ->
+            val post = posts.getJSONObject(index)
+            val content = post.getString("content")
+            post.getJSONObject("account").getString("id") == author &&
+                "Shared photo $marker" in content && "https://example.org/photo/$marker" in content &&
+                post.getJSONArray("media_attachments").getJSONObject(0).getString("type") == "image"
+        }
+    }
+
     /** Revokes [token] of the app's client, as when the person ends the app's sign-in on another device. */
     fun revoke(token: String) {
         val answer = request("/oauth/revoke", form = mapOf("token" to token, "client_id" to client.clientId))

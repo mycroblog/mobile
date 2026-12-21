@@ -214,6 +214,42 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(row.label.contains(reply))
     }
 
+    func testNotificationsOpenALiveMentionAndMarkItRead() async throws {
+        let reader = try await account("layla")
+        let other = try await account("ren")
+        let app = launch(signedInAs: [reader])
+        openDestination("Notifications", in: app)
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15))
+        let marker = "A live mention \(UUID().uuidString.prefix(8))"
+        let id = try await LocalMySignIn.changePost(token: other.tokens.accessToken, text: "@layla " + marker)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 45))
+        XCTAssertTrue(row.label.contains("@ren mentioned you"))
+        XCTAssertEqual(row.value as? String, "Unread")
+        let identifier = row.identifier
+        XCTAssertTrue(identifier.hasPrefix("notification-"))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 15))
+        // The focused post is a heading. Its accessibility element type differs from a reply.
+        let post = app.descendants(matching: .any).matching(identifier: "thread-post-\(id)").firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 20))
+        XCTAssertTrue(post.label.contains(marker))
+        app.navigationBars.buttons["BackButton"].tap()
+        let read = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND value == %@", marker, "Read"))
+        XCTAssertTrue(read.firstMatch.waitForExistence(timeout: 20))
+        openDestination("Home", in: app)
+        app.terminate()
+        app.launchArguments = []
+        app.launchEnvironment["TEST_ALERT_ACCOUNT"] = reader.address
+        app.launchEnvironment["TEST_ALERT_ID"] = String(identifier.dropFirst("notification-".count))
+        app.launch()
+        XCTAssertTrue(post.waitForExistence(timeout: 30), "a cold start from the alert did not open the post")
+        XCTAssertTrue(post.label.contains(marker))
+        app.navigationBars.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15))
+        _ = try await LocalMySignIn.changePost(token: other.tokens.accessToken, id: id)
+    }
+
     func testHomeUpdatesWithoutPullingToRefresh() async throws {
         let reader = try await account("yuki")
         let token = reader.tokens.accessToken

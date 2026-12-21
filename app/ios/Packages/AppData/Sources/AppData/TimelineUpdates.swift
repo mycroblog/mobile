@@ -34,6 +34,12 @@ extension TimelineSync {
         switch event {
         case .connected:
             try await refresh(timeline, in: context)
+            if timeline == .home { try await applyNotificationStream(in: context) }
+        case .notification(let item):
+            if timeline == .home { try await applyNotificationStream(item, in: context) }
+        case .notificationsRead(let marker):
+            guard timeline == .home, context.isSignedIn else { return }
+            try await updates.run { [store] in try await store.markNotifications(marker, in: context) }
         case .update(let page):
             try await updates.run { [store] in try await store.receive(page, addingTo: timeline, in: context) }
         case .edit(let page):

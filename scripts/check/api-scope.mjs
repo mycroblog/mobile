@@ -8,6 +8,13 @@ const operations = [
   'getMedia',
   'getStatusContext',
   'getHomeTimeline',
+  'listNotifications',
+  'getNotificationMarker',
+  'readNotification',
+  'getNotification',
+  'getPushSubscription',
+  'putPushSubscription',
+  'deletePushSubscription',
   'getLocalTimeline',
   'getFederatedTimeline',
   'getHashtagTimeline', // Android's path encoding test

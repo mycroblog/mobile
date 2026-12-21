@@ -1,18 +1,25 @@
 package dev.mycroblog.app
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.auth.AuthTabIntent
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
@@ -25,7 +32,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 /**
- * The one activity of the app (ADR-0010 §1). It opens a server's sign-in page in the Auth Tab (ADR-0004 §2), whose
+ * The main activity of the app (ADR-0010 §1). It opens a server's sign-in page in the Auth Tab (ADR-0004 §2), whose
  * result comes back to the launcher it registers at every creation, so that a sign-in whose process ended while the
  * browser was open still completes. A browser without the Auth Tab opens a Custom Tab instead, and the server's
  * redirect then comes as an App Link to this activity. Each sign-in asks for ephemeral browsing, as iOS's sign-in
@@ -35,6 +42,40 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     @Inject
     lateinit var signIn: SignInRepository
+
+    @Inject lateinit var push: PushNotifications
+
+    private val requestPush = mutableStateOf<(() -> Unit)?>(null)
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        updateNotifications()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateNotifications()
+    }
+
+    private fun updateNotifications() {
+        push.synchronize()
+        requestPush.value = if (push.configured && !push.enabled) ::enableNotifications else null
+    }
+
+    private fun enableNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            (
+                !getPreferences(MODE_PRIVATE).getBoolean("askedForNotifications", false) ||
+                    shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+                )
+        ) {
+            getPreferences(MODE_PRIVATE).edit { putBoolean("askedForNotifications", true) }
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+            )
+        }
+    }
 
     private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
         when (result.resultCode) {
@@ -57,7 +98,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MycroblogTheme {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    MycroblogRoot(onSignIn = ::startSignIn)
+                    MycroblogRoot(onSignIn = ::startSignIn, requestPush = requestPush.value)
                 }
             }
         }

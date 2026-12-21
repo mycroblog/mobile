@@ -1,0 +1,150 @@
+import API
+import Domain
+import Observation
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+/// The extension owns one delivery session. It never opens the app's store.
+final class ShareViewController: UIViewController {
+    private var model: ShareModel?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard let extensionContext else { return }
+        let model = ShareModel(context: extensionContext, delivery: ShareDelivery())
+        self.model = model
+        isModalInPresentation = true
+        let host = UIHostingController(rootView: ShareScreen(model: model))
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        host.didMove(toParent: self)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        model?.stop()
+    }
+}
+
+@Observable
+final class ShareModel {
+    enum Phase {
+        case loading
+        case invalid(ShareInput.Failure)
+        case editing
+        case sending
+        case unsent
+        case closed
+    }
+
+    var input: ShareInput
+    private(set) var phase = Phase.loading
+    var couldNotStart = false
+    @ObservationIgnored private weak var context: NSExtensionContext?
+    @ObservationIgnored private let delivery: ShareDelivery
+
+    init(context: NSExtensionContext, delivery: ShareDelivery) {
+        self.context = context
+        self.delivery = delivery
+        input = ShareInput(accounts: delivery.accounts())
+    }
+
+    func prepare() async {
+        guard case .loading = phase, !input.accounts.isEmpty else { return }
+        do {
+            var links: [URL] = []
+            var staged = 0
+            for case let item as NSExtensionItem in context?.inputItems ?? [] {
+                if let text = item.attributedContentText?.string { try input.add(text: text) }
+                for provider in item.attachments ?? [] {
+                    try Task.checkCancellation()
+                    if let type = provider.mediaType {
+                        guard input.draft.media.count < 4 else { throw ShareInput.Failure.tooManyFiles }
+                        let (media, total) = try await provider.copyMedia(type, staged: staged, using: delivery)
+                        guard case .loading = phase, !Task.isCancelled else {
+                            delivery.discard(media)
+                            return
+                        }
+                        staged = total
+                        input.draft.media.append(media)
+                    } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+                        links.append(try await provider.sharedLink())
+                    } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
+                        provider.canLoadObject(ofClass: NSString.self)
+                    {
+                        let text = try await provider.sharedText()
+                        try input.add(text: text)
+                    } else {
+                        throw ShareInput.Failure.unsupported
+                    }
+                }
+            }
+            for link in links { try input.add(link: link) }
+            guard input.hasText || !input.draft.media.isEmpty else { throw ShareInput.Failure.missing }
+            if case .loading = phase { phase = .editing }
+        } catch {
+            guard case .loading = phase else { return }
+            discardCopies()
+            phase = .invalid(error as? ShareInput.Failure ?? .unsupported)
+        }
+    }
+
+    func remove(_ media: DraftMedia) {
+        guard case .editing = phase else { return }
+        input.draft.media.removeAll { $0.id == media.id }
+        delivery.discard(media)
+    }
+
+    func post() async {
+        guard case .editing = phase, input.canPost, let account = input.account else { return }
+        phase = .sending
+        do {
+            let result = try await delivery.send(input.draft, as: account)
+            guard case .sending = phase else { return }
+            switch result {
+            case .posted, .uploading: finish()
+            case .unsent: phase = .unsent
+            }
+        } catch {
+            guard case .sending = phase else {
+                discardCopies()
+                return
+            }
+            phase = .editing
+            couldNotStart = true
+        }
+    }
+
+    func finish() {
+        stop()
+        context?.completeRequest(returningItems: nil, completionHandler: nil)
+    }
+
+    func cancel() {
+        stop()
+        context?.cancelRequest(withError: CocoaError(.userCancelled))
+    }
+
+    func stop() {
+        switch phase {
+        case .closed: return
+        case .loading, .invalid, .editing: discardCopies()
+        case .sending, .unsent: break  // Delivery owns the files once the user posts.
+        }
+        phase = .closed
+        delivery.stop()
+    }
+
+    private func discardCopies() {
+        for media in input.draft.media { delivery.discard(media) }
+        input.draft.media.removeAll()
+    }
+}

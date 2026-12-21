@@ -1,21 +1,57 @@
 package dev.mycroblog.feature.notifications.impl
 
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.PlaceholderScreen
+import dev.mycroblog.core.model.NotificationItem
+import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.feature.notifications.api.NotificationAccountKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
+import dev.mycroblog.feature.timeline.api.ThreadKey
 
-/**
- * The destinations of the notifications feature, for the app's NavDisplay. [navigateUp] says what the Up button
- * of the screen of a key does, or null when it has none, and [access] how the shown context reaches them.
- */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.notificationsEntries(
     navigateUp: (NavKey) -> (() -> Unit)?,
     access: () -> AccountAccess,
+    context: ReaderContext?,
+    model: NotificationsViewModel,
+    requestPush: (() -> Unit)?,
+    openDetail: (NavKey) -> Unit,
 ) {
-    entry<NotificationsKey> { key ->
-        PlaceholderScreen(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
+    val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ChooseNotification() })
+    entry<NotificationsKey>(metadata = if (context != null) list else emptyMap()) { key ->
+        if (context == null) {
+            PlaceholderScreen(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
+        } else {
+            NotificationsScreen(context, model, navigateUp(key), requestPush) { item ->
+                model.open(context, item, openDetail)
+            }
+        }
+    }
+    entry<NotificationAccountKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+        val besideList = LocalListDetailSceneScope.current != null
+        val up = navigateUp(key).takeUnless { besideList }
+        if (context == null) {
+            PlaceholderScreen(stringResource(R.string.notifications_account), access(), onUp = up)
+        } else {
+            NotificationAccount(context, key.accountId, model, up)
+        }
+    }
+}
+
+/** List taps and system notifications have the same destinations and read semantics. */
+fun NotificationsViewModel.open(context: ReaderContext, item: NotificationItem, openDetail: (NavKey) -> Unit) {
+    if (!item.read) read(context, item.id)
+    val post = item.post
+    val actor = item.account
+    if (post != null) {
+        openDetail(ThreadKey(context, post.post.id))
+    } else if (actor != null) {
+        openDetail(NotificationAccountKey(actor.id))
     }
 }

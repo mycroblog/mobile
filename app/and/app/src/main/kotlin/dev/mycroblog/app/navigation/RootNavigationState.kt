@@ -138,6 +138,13 @@ class RootNavigationState(
         TopLevelDestination.entries.firstOrNull { it.key == key }?.let(::select) ?: navigate(key)
     }
 
+    /** Back from a push detail returns to this account's list. Leave every other tab alone. */
+    fun showNotifications() {
+        select(TopLevelDestination.NOTIFICATIONS)
+        val stack = stacks.getValue(selected)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
     /** Shows Home at its root, as after the reader chose a server. */
     fun showHome() {
         val stack = stacks.getValue(selected)

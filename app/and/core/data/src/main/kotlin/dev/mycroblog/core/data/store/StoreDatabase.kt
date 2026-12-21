@@ -24,10 +24,12 @@ import kotlinx.coroutines.flow.Flow
         TimelineEntryEntity::class,
         TimelineEntity::class,
         PostStateEntity::class,
+        NotificationEntity::class,
+        NotificationStateEntity::class,
         ThreadEntity::class,
         ThreadEntryEntity::class,
     ],
-    version = 3,
+    version = 4,
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -123,6 +125,91 @@ data class TimelineRow(
 
 @Dao
 abstract class TimelineDao {
+    @Query(
+        """
+        SELECT n.id, n.type, n.created_at, n.seen, actor.data AS actor,
+               p.data AS post, a.data AS account, b.data AS boost, ba.data AS boost_account
+        FROM notifications n
+        LEFT JOIN accounts actor ON actor.context = n.context AND actor.id = n.actor_id
+        LEFT JOIN posts p ON p.context = n.context AND p.id = n.post_id
+        LEFT JOIN accounts a ON a.context = p.context AND a.id = p.account_id
+        LEFT JOIN posts b ON b.context = p.context AND b.id = p.boost_id
+        LEFT JOIN accounts ba ON ba.context = b.context AND ba.id = b.account_id
+        WHERE n.context = :context
+        ORDER BY n.created_at DESC, n.id DESC
+        """,
+    )
+    abstract fun notificationRows(context: String): Flow<List<NotificationRow>>
+
+    @Query("SELECT data FROM accounts WHERE context = :context AND id = :id")
+    abstract fun accountData(context: String, id: String): Flow<String?>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE context = :context AND id = :id)")
+    abstract suspend fun hasNotification(context: String, id: String): Boolean
+
+    @Query("SELECT * FROM notifications WHERE context = :context ORDER BY created_at DESC, id DESC")
+    abstract suspend fun notifications(context: String): List<NotificationEntity>
+
+    @Query("SELECT * FROM notification_states WHERE context = :context")
+    abstract fun observeNotifications(context: String): Flow<NotificationStateEntity?>
+
+    @Query("SELECT * FROM notification_states WHERE context = :context")
+    abstract suspend fun notificationState(context: String): NotificationStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun setNotificationState(state: NotificationStateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsertNotifications(rows: List<NotificationEntity>)
+
+    @Query("DELETE FROM notifications WHERE context = :context")
+    abstract suspend fun clearNotifications(context: String)
+
+    @Query("DELETE FROM notification_states WHERE context = :context")
+    abstract suspend fun clearNotificationState(context: String)
+
+    @Query("DELETE FROM notifications WHERE context = :context AND post_id = :id")
+    abstract suspend fun deletePostNotifications(context: String, id: String)
+
+    @Query("UPDATE notifications SET seen = 1 WHERE context = :context AND (id = :id OR id <= :through)")
+    abstract suspend fun markNotifications(context: String, id: String?, through: String?)
+
+    @Transaction
+    open suspend fun writeNotifications(
+        context: String,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+        rows: List<NotificationEntity>,
+        replace: Boolean,
+        state: NotificationStateEntity?,
+    ) {
+        upsertAccounts(accounts)
+        upsertPosts(posts)
+        if (replace) clearNotifications(context)
+        upsertNotifications(rows)
+        if (state != null) setNotificationState(state)
+    }
+
+    /** An individual read leaves all the other rows beyond the shared marker untouched. */
+    @Transaction
+    open suspend fun readNotifications(context: String, id: String?, through: String?, unread: Int) {
+        markNotifications(context, id, through)
+        val state = notificationState(context) ?: NotificationStateEntity(context)
+        setNotificationState(state.copy(unread = unread))
+    }
+
+    @Query(
+        """
+        DELETE FROM notifications WHERE rowid IN (
+            SELECT entry FROM (
+                SELECT rowid AS entry, ROW_NUMBER() OVER (PARTITION BY context ORDER BY created_at DESC, id DESC) AS ordinal
+                FROM notifications
+            ) WHERE ordinal > :max
+        )
+        """,
+    )
+    abstract suspend fun pruneNotifications(max: Int)
+
     /** The rows of a timeline, newest first; a row whose records are missing is left out. */
     @Query(
         """
@@ -256,6 +343,7 @@ abstract class TimelineDao {
     @Transaction
     open suspend fun removePost(context: String, id: String) {
         for (entry in boostsOf(context, id) + id) {
+            deletePostNotifications(context, entry)
             deleteTimelinePost(context, entry)
             deleteThreadPost(context, entry)
             deleteThread(context, entry)
@@ -270,6 +358,7 @@ abstract class TimelineDao {
      */
     @Transaction
     open suspend fun prune(max: Int, maxThreads: Int) {
+        pruneNotifications(max)
         deleteEntriesFrom(max)
         deleteOldThreads(maxThreads)
         deleteUnheldThreadEntries()
@@ -306,6 +395,11 @@ abstract class TimelineDao {
         ) AND NOT EXISTS (
             SELECT 1 FROM timeline_entries e JOIN posts w ON w.context = e.context AND w.id = e.post_id
             WHERE w.context = posts.context AND w.boost_id = posts.id
+        ) AND NOT EXISTS (
+            SELECT 1 FROM notifications n WHERE n.context = posts.context AND n.post_id = posts.id
+        ) AND NOT EXISTS (
+            SELECT 1 FROM notifications n JOIN posts p ON p.context = n.context AND p.id = n.post_id
+            WHERE p.context = posts.context AND p.boost_id = posts.id
         ) AND NOT EXISTS (
             SELECT 1 FROM thread_entries t WHERE t.context = posts.context AND t.post_id = posts.id
         )
@@ -391,6 +485,8 @@ abstract class TimelineDao {
     /** Drops every record of the context [context], as when its account signs out (ADR-0007 §6). */
     @Transaction
     open suspend fun deleteContext(context: String) {
+        clearNotifications(context)
+        clearNotificationState(context)
         deleteEntryRows(context)
         deleteTimelineRows(context)
         deleteThreadEntryRows(context)
@@ -424,6 +520,8 @@ abstract class TimelineDao {
     @Query(
         """
         DELETE FROM accounts WHERE NOT EXISTS (
+            SELECT 1 FROM notifications n WHERE n.context = accounts.context AND n.actor_id = accounts.id
+        ) AND NOT EXISTS (
             SELECT 1 FROM posts p WHERE p.context = accounts.context AND p.account_id = accounts.id
         )
         """,

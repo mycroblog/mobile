@@ -42,6 +42,7 @@ public final class AccountManager: ReaderAccounts {
 
     private struct State {
         weak var outbox: PostingQueue?
+        weak var subscriptions: PushSubscriptions?
         var refreshers: [String: TokenRefresher] = [:]
         var syncs: [String: TimelineSync] = [:]
         var observers: [UUID: AsyncStream<[SignedInAccount]>.Continuation] = [:]
@@ -74,6 +75,10 @@ public final class AccountManager: ReaderAccounts {
 
     func attach(_ outbox: PostingQueue) {
         state.withLock { $0.outbox = outbox }
+    }
+
+    func attach(_ subscriptions: PushSubscriptions) {
+        state.withLock { $0.subscriptions = subscriptions }
     }
 
     func postingClient(for account: SignedInAccount) -> APIClient {
@@ -128,8 +133,8 @@ public final class AccountManager: ReaderAccounts {
     private func tokens(ofKey key: String, in state: inout State) -> TokenRefresher {
         if let refresher = state.refreshers[key] { return refresher }
         let refresher = TokenRefresher(
-            key: key, store: credentials, lease: lease, session: session, backgroundTime: backgroundTime
-        ) { [weak self] in self?.needsSignIn(key) }
+            key: key, store: credentials, lease: lease, session: session, backgroundTime: backgroundTime,
+            invalidGrant: { [weak self] in self?.needsSignIn(key) })
         state.refreshers[key] = refresher
         return refresher
     }
@@ -239,7 +244,8 @@ public final class AccountManager: ReaderAccounts {
                 change { accounts in
                     for index in accounts.indices where accounts[index].id == account.id { accounts[index] = updated }
                 }
-            } catch AuthenticationError.signInAgain {
+            } catch AuthenticationError.signInAgain, AuthenticationError.signedOut {
+                // The extension may have already removed an invalid credential. Only the app edits the directory.
                 needsSignIn(account.id)
             } catch {
                 continue
@@ -271,6 +277,9 @@ public final class AccountManager: ReaderAccounts {
         }
         let outbox = state.withLock { $0.outbox }
         await outbox?.forget(account.context)
+        // Revoking the grant ends the server subscription. Remove the relay entry even while offline.
+        let subscriptions = state.withLock { $0.subscriptions }
+        await subscriptions?.forget(account)
         await removed?.updates.stop()
     }
 

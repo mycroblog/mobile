@@ -1,0 +1,20 @@
+{
+  "source": "Test only. Python cryptography P-256, HKDF-SHA-256 and AESGCM, checked against RFC 8291 §5 and draft-ietf-webpush-encryption-04 §5.",
+  "privateKey": "U_RECCT24yg5OEwL6AS7_0MyQwGxTJ4mbqih8uGffZM",
+  "privateKeyPKCS8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgU_RECCT24yg5OEwL6AS7_0MyQwGxTJ4mbqih8uGffZOhRANCAAR90kBoVas7CVdSO4iYYV6cRaa9eSvWzdG2B-9vbV1buQ0buRq6h2d_FVHP_lPDj-EmIbmYcVbaYUU6BBXafVbb",
+  "p256dh": "BH3SQGhVqzsJV1I7iJhhXpxFpr15K9bN0bYH729tXVu5DRu5GrqHZ38VUc_-U8OP4SYhuZhxVtphRToEFdp9Vts",
+  "auth": "OMQGslQHRSO8dlRifzxrxw",
+  "plaintext": "{\"notification_id\":\"notif-47\",\"title\":\"Aki mentioned you 🌱\",\"type\":\"mention\",\"lang\":\"en\",\"path\":\"/ignore-me\",\"future\":true}",
+  "messages": [
+    {
+      "encoding": "aes128gcm",
+      "body": "6IT9v7fvs0dtx37iLkLtbQAAEABBBOK0sCmgSvekZuvdIdSFsSACJ9BNxIKnrOQND1YIhK1m_CQopBLEIn4gJvcoUwC2DAR_8Zs4fVYB99FIhCRziEaKaOiyZ6JU8THxQNQII8gkGviu3WUHxBKuKm1_yTD9s1iNiD6CR0MDg8reOJGpzimWAL7sVteaUA02P01DrcqIM1_YuIXNLpi5SxX5lT-qFiAq8iXdgrV__7V2Q5bddEesTXBiKw44CW-OwIqWBHO90wn9hgg5da9kOEMzgAAKnHr8J2gIrrnWQK0mGMLW7mCpXDjK"
+    },
+    {
+      "encoding": "aesgcm",
+      "body": "q3MqbeB_-7wzBAbM3JPh6L5lj4ncD2M5sQaTwWvc0KoJuadHsjPfOiPGizdZ8cPPtZ1PkHeR24OuJ3hWm2Qay42YaaPjmRWal_j1HCYcpMQ6GhS6C7rS7M1asyPU3ZOGZO-ghBAd99Fc8l8gDLZxutSEs3xl2Sq29fDoZr4kzr7-cBciedY3REqT83ch5RaihkBP6KY",
+      "encryption": "salt=\"Tz2RbP_T-SAMMvILJNJBuQ\"; rs=4096",
+      "cryptoKey": "keyid=sender; dh=\"BN3kj3tWkrJq1Tpj7rfuEzG2p_FWyoWILTEFTNouLHbZUIv42a_tayQlGlXNaXnaVj3pyUKv_06zwZy3qdvftrw\""
+    }
+  ]
+}

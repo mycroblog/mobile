@@ -1,4 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notifications_title">Notifications</string>
+    <string name="notifications_account">Account</string>
+    <string name="notifications_choose">Select a notification</string>
+    <string name="notifications_none">No notifications yet</string>
+    <string name="notifications_retry">Try again</string>
+    <string name="notifications_failed">Could not update notifications</string>
+    <string name="notifications_mark_failed">Could not mark the notification as read</string>
+    <string name="notifications_older">Load older notifications</string>
+    <string name="notifications_unread">Unread</string>
+    <string name="notifications_profile">View profile</string>
+    <string name="notifications_gone">Account unavailable</string>
+    <string name="notifications_unknown">Someone</string>
+    <string name="notifications_mention">%1$s mentioned you</string>
+    <string name="notifications_favourite">%1$s favourited your post</string>
+    <string name="notifications_boost">%1$s boosted your post</string>
+    <string name="notifications_follow">%1$s followed you</string>
+    <string name="notifications_follow_request">%1$s requested to follow you</string>
+    <string name="notifications_follow_accepted">%1$s accepted your follow request</string>
+    <string name="notifications_quote">%1$s quoted your post</string>
+    <string name="notifications_reaction">%1$s reacted to your post</string>
+    <string name="notifications_status">%1$s posted</string>
+    <string name="notifications_other">%1$s · %2$s</string>
+    <string name="notifications_enable">Turn on alerts for new notifications</string>
 </resources>

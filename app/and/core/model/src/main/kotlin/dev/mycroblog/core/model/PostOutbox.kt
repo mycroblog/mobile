@@ -34,15 +34,16 @@ data class OutgoingPost(
 
 /** Local drafts and the durable send queue of a signed-in account (ADR-0008 §6). */
 interface PostOutbox {
-    suspend fun load(context: ReaderContext, replyId: String?): PostDraft?
+    suspend fun load(context: ReaderContext, draftId: String?): PostDraft?
 
-    suspend fun save(context: ReaderContext, replyId: String?, draft: PostDraft)
+    suspend fun save(context: ReaderContext, draftId: String?, draft: PostDraft)
 
-    suspend fun discardDraft(context: ReaderContext, replyId: String?)
+    suspend fun discardDraft(context: ReaderContext, draftId: String?)
 
     suspend fun importMedia(context: ReaderContext, uriString: String): DraftMedia
 
-    suspend fun enqueue(context: ReaderContext, replyId: String?, draft: PostDraft): String
+    /** An incoming share has its own draft, independent of the account's unsent new post. */
+    suspend fun enqueue(context: ReaderContext, replyId: String?, draft: PostDraft, draftId: String? = replyId): String
 
     fun observe(context: ReaderContext): Flow<List<OutgoingPost>>
 

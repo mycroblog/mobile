@@ -30,3 +30,7 @@ fails both.
 - `posting/` holds three synthetic uploads shared by the native tests. FFmpeg generated the blue PNG, one second
   of the test pattern in a regular H.264 MP4, and one second of a 440 Hz tone in MP3. The tests use the file
   names as descriptions to check attachment order.
+- `web-push/cases.json` holds a synthetic subscription and the same notification encrypted in both Web Push
+  encodings. The Python `cryptography` generator reproduced the examples in [RFC 8291 §5](https://www.rfc-editor.org/rfc/rfc8291#section-5)
+  and [draft-ietf-webpush-encryption-04 §5](https://datatracker.ietf.org/doc/html/draft-ietf-webpush-encryption-04#section-5)
+  before generating the fixture. The test key is given both raw and in PKCS#8 for the platform key importers.

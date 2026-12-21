@@ -11,7 +11,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.app.MainActivity
+import dev.mycroblog.app.PendingPush
 import dev.mycroblog.core.data.AccountRepository
+import dev.mycroblog.core.data.NotificationRepository
 import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.model.SignInResult
@@ -65,6 +67,8 @@ object DebugSignIn {
         fun accounts(): AccountRepository
 
         fun posts(): PostRepository
+        fun notifications(): NotificationRepository
+        fun pendingPush(): PendingPush
     }
 }
 

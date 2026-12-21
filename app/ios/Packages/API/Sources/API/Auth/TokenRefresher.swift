@@ -52,6 +52,7 @@ public actor TokenRefresher: AccessTokenProvider {
     private let session: URLSession
     private let backgroundTime: BackgroundTime
     private let owner: String
+    private let canRefresh: @Sendable () -> Bool
     private let invalidGrant: @Sendable () async -> Void
     private var inFlight: Task<Credential, any Error>?
 
@@ -64,6 +65,7 @@ public actor TokenRefresher: AccessTokenProvider {
         session: URLSession = .shared,
         backgroundTime: BackgroundTime = .none,
         owner: String = UUID().uuidString,
+        canRefresh: @escaping @Sendable () -> Bool = { true },
         invalidGrant: @escaping @Sendable () async -> Void = {}
     ) {
         self.key = key
@@ -72,6 +74,7 @@ public actor TokenRefresher: AccessTokenProvider {
         self.session = session
         self.backgroundTime = backgroundTime
         self.owner = owner
+        self.canRefresh = canRefresh
         self.invalidGrant = invalidGrant
     }
 
@@ -115,7 +118,9 @@ public actor TokenRefresher: AccessTokenProvider {
         defer { end() }
         // Wait for the lease, or for the refresh of the process that holds it.
         let giveUpAt = Date.now.addingTimeInterval(RefreshLease.duration * 2)
-        while !lease.acquire(key, owner: owner) {
+        while true {
+            guard canRefresh(), !expired.withLock({ $0 }) else { throw CancellationError() }
+            if lease.acquire(key, owner: owner) { break }
             try await Task.sleep(for: .milliseconds(500))
             if let current = try store.credential(of: key), current.tokens != stale.tokens { return current }
             if Date.now > giveUpAt { throw OAuthError.unreachable }
@@ -129,8 +134,10 @@ public actor TokenRefresher: AccessTokenProvider {
             return current
         }
         do {
+            guard canRefresh(), !expired.withLock({ $0 }) else { throw CancellationError() }
             let fresh = try await OAuthClient(configuration: current.configuration, session: session).refresh(current)
-            try store.save(fresh, as: key)
+            // A sign-out in the containing app can delete this item while the extension is refreshing.
+            try store.replace(fresh, as: key)
             lease.release(key, owner: owner)
             return fresh
         } catch OAuthError.invalidGrant {

@@ -1,0 +1,76 @@
+import Domain
+import Foundation
+
+/// The host does not choose an identity. A file enters the draft only after the provider's copy is ours.
+nonisolated struct ShareInput: Sendable {
+    enum Failure: Error, Equatable {
+        case unsupported
+        case tooManyFiles
+        case tooLarge
+        case missing
+    }
+
+    let accounts: [SignedInAccount]
+    var accountID: String?
+    var draft = PostDraft()
+
+    init(accounts: [SignedInAccount]) {
+        self.accounts = accounts.filter { !$0.needsSignIn }
+        accountID = self.accounts.count == 1 ? self.accounts[0].id : nil
+    }
+
+    var account: SignedInAccount? {
+        accounts.first { $0.id == accountID }
+    }
+
+    var hasText: Bool {
+        !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var canPost: Bool {
+        account != nil && hasText && !draft.text.utf8.contains(0) && draft.language.count <= 35
+            && draft.media.count <= 4
+    }
+
+    mutating func add(text: String) throws {
+        guard !text.utf8.contains(0) else { throw Failure.unsupported }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text != draft.text else { return }
+        if !draft.text.isEmpty { draft.text.append("\n") }
+        draft.text.append(text)
+    }
+
+    /// Browsers may supply the same address as both text and a URL attachment.
+    mutating func add(link: URL) throws {
+        guard let scheme = link.scheme?.lowercased(), scheme == "https" || scheme == "http",
+            let host = link.host(), !host.isEmpty, link.user() == nil, link.password() == nil
+        else { throw Failure.unsupported }
+        let address = link.absoluteString
+        if !draft.text.split(whereSeparator: \.isWhitespace).contains(where: { $0 == address }) {
+            try add(text: address)
+        }
+    }
+
+    /// A local staging budget for the entire share. Each server applies its own limits at upload.
+    static func totalBytes(staged: Int, adding bytes: Int) throws -> Int {
+        guard staged >= 0, bytes > 0 else { throw Failure.unsupported }
+        guard bytes <= 512 * 1024 * 1024 - staged else { throw Failure.tooLarge }
+        return staged + bytes
+    }
+
+    static func mimeType(forFileExtension suffix: String) throws -> String {
+        switch suffix.lowercased() {
+        case "jpg", "jpeg": "image/jpeg"
+        case "png": "image/png"
+        case "gif": "image/gif"
+        case "webp": "image/webp"
+        case "mov": "video/quicktime"
+        case "mp4": "video/mp4"
+        case "webm": "video/webm"
+        case "mp3": "audio/mpeg"
+        case "ogg", "oga": "audio/ogg"
+        case "m4a": "audio/mp4"
+        default: throw Failure.unsupported
+        }
+    }
+}

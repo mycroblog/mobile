@@ -80,6 +80,19 @@ public final class TimelineStore: ReaderStore {
                         PRIMARY KEY (context, focusID));
                     """)
         }
+        migrator.registerMigration("v4: notifications") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE notification (
+                        context TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL, kind TEXT NOT NULL,
+                        createdAt REAL NOT NULL, isRead INTEGER NOT NULL, accountID TEXT, postID TEXT,
+                        PRIMARY KEY (context, id));
+                    CREATE INDEX notificationOrder ON notification(context, position);
+                    CREATE TABLE notificationState (
+                        context TEXT PRIMARY KEY, olderCursor TEXT, unreadCount INTEGER NOT NULL DEFAULT 0,
+                        wasLoaded INTEGER NOT NULL DEFAULT 0);
+                    """)
+        }
         return migrator
     }
 
@@ -219,16 +232,7 @@ public final class TimelineStore: ReaderStore {
             db,
             sql: "SELECT olderCursor, reachedEnd FROM timelineState WHERE context = ? AND timeline = ?",
             arguments: [context.key, timeline.rawValue])
-        let decoder = JSONDecoder()
-        var posts: [String: Post] = [:]
-        for post in try fetchPosts(db, ids: ids, context: context, decoder: decoder) { posts[post.id] = post }
-        let boosted = posts.values.compactMap(\.boostOf).filter { posts[$0] == nil }
-        for post in try fetchPosts(db, ids: boosted, context: context, decoder: decoder) { posts[post.id] = post }
-        let accountIDs = Set(posts.values.map(\.accountID))
-        var accounts: [String: Account] = [:]
-        for account in try fetchAccounts(db, ids: Array(accountIDs), context: context, decoder: decoder) {
-            accounts[account.id] = account
-        }
+        let (posts, accounts) = try records(db, ids: ids, context: context)
         let cursor: String? = state.flatMap { $0["olderCursor"] as String? }
         let reachedEnd: Bool = state.flatMap { $0["reachedEnd"] as Bool? } ?? false
         return TimelineSnapshot(
@@ -236,6 +240,22 @@ public final class TimelineStore: ReaderStore {
             hasOlder: cursor != nil && !reachedEnd,
             wasLoaded: state != nil
         )
+    }
+
+    static func records(_ db: Database, ids: [String], extraAccounts: [String] = [], context: ReaderContext) throws
+        -> ([String: Post], [String: Account])
+    {
+        let decoder = JSONDecoder()
+        var posts: [String: Post] = [:]
+        for post in try fetchPosts(db, ids: ids, context: context, decoder: decoder) { posts[post.id] = post }
+        let boosted = posts.values.compactMap(\.boostOf).filter { posts[$0] == nil }
+        for post in try fetchPosts(db, ids: boosted, context: context, decoder: decoder) { posts[post.id] = post }
+        let accountIDs = Set(posts.values.map(\.accountID)).union(extraAccounts)
+        var accounts: [String: Account] = [:]
+        for account in try fetchAccounts(db, ids: Array(accountIDs), context: context, decoder: decoder) {
+            accounts[account.id] = account
+        }
+        return (posts, accounts)
     }
 
     private static func fetchPosts(_ db: Database, ids: [String], context: ReaderContext, decoder: JSONDecoder) throws
@@ -340,7 +360,7 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
-    private static func replace(
+    static func replace(
         _ db: Database, posts: [(Post, Data)], accounts: [(Account, Data)], in context: ReaderContext
     ) throws {
         for (post, record) in posts {
@@ -392,7 +412,14 @@ public final class TimelineStore: ReaderStore {
             let boosts = try String.fetchAll(
                 db, sql: "SELECT id FROM post WHERE context = ? AND boostOf = ?", arguments: [context.key, id])
             for removed in [id] + boosts {
+                try db.execute(
+                    sql: """
+                        UPDATE notificationState SET unreadCount = MAX(0, unreadCount - (
+                            SELECT COUNT(*) FROM notification WHERE context = ? AND postID = ? AND isRead = 0))
+                        WHERE context = ?
+                        """, arguments: [context.key, removed, context.key])
                 for (table, column) in [
+                    ("notification", "postID"),
                     ("timelineEntry", "postID"), ("postDisplay", "postID"), ("readingPosition", "anchorID"),
                     ("post", "id"),
                 ] {
@@ -498,6 +525,7 @@ public final class TimelineStore: ReaderStore {
         try await writer.write { db in
             for table in [
                 "account", "post", "timelineEntry", "timelineState", "readingPosition", "postDisplay", "thread",
+                "notification", "notificationState",
             ] {
                 try db.execute(sql: "DELETE FROM \(table) WHERE context = ?", arguments: [context.key])
             }
@@ -538,7 +566,26 @@ public final class TimelineStore: ReaderStore {
                 arguments: [maxEntries])
             try db.execute(
                 sql: """
+                    UPDATE notificationState SET olderCursor = NULL
+                    WHERE EXISTS (
+                        SELECT 1 FROM notification n WHERE n.context = notificationState.context LIMIT 1 OFFSET ?)
+                    """, arguments: [maxEntries])
+            try db.execute(
+                sql: """
+                    DELETE FROM notification WHERE rowid IN (
+                        SELECT id FROM (
+                            SELECT rowid AS id, ROW_NUMBER() OVER (PARTITION BY context ORDER BY position) AS rank
+                            FROM notification
+                        ) WHERE rank > ?)
+                    """, arguments: [maxEntries])
+            try db.execute(
+                sql: """
                     DELETE FROM post WHERE NOT EXISTS (
+                        SELECT 1 FROM notification n WHERE n.context = post.context AND n.postID = post.id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM notification n JOIN post b ON b.context = n.context AND b.id = n.postID
+                        WHERE b.context = post.context AND b.boostOf = post.id)
+                    AND NOT EXISTS (
                         SELECT 1 FROM timelineEntry e WHERE e.context = post.context AND e.postID = post.id)
                     AND NOT EXISTS (
                         SELECT 1 FROM timelineEntry e JOIN post b ON b.context = e.context AND b.id = e.postID
@@ -552,6 +599,8 @@ public final class TimelineStore: ReaderStore {
             try db.execute(
                 sql: """
                     DELETE FROM account WHERE NOT EXISTS (
+                        SELECT 1 FROM notification n WHERE n.context = account.context AND n.accountID = account.id)
+                    AND NOT EXISTS (
                         SELECT 1 FROM post p WHERE p.context = account.context AND p.accountID = account.id)
                     """)
             try db.execute(

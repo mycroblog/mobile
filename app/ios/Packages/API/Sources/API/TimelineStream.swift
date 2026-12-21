@@ -9,6 +9,8 @@ public enum TimelineEvent: Sendable {
     case update(PostPage)
     case edit(PostPage)
     case delete(String)
+    case notification(ServerNotification)
+    case notificationsRead(NotificationMarker)
 }
 
 extension APIClient {
@@ -33,7 +35,7 @@ extension APIClient {
                     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
                     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
                     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    let (bytes, response) = try await session.bytes(for: request, delegate: StreamRedirects())
+                    let (bytes, response) = try await session.bytes(for: request, delegate: RejectRedirects())
                     defer { bytes.task.cancel() }
                     guard let http = response as? HTTPURLResponse else { throw TimelineLoadError.invalidAnswer }
                     status = http.statusCode
@@ -109,7 +111,7 @@ extension APIClient {
 }
 
 /// Never follow another URL with a bearer token.
-private final class StreamRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+final class RejectRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest,
@@ -140,6 +142,9 @@ package struct TimelineStreamFrame {
     package func event() throws -> TimelineEvent? {
         struct Deletion: Decodable { let id: String }
         switch kind {
+        case "notification": return .notification(try ServerNotification(decodingJSON: data))
+        case "notifications_read":
+            return .notificationsRead(try JSONDecoder().decode(NotificationMarker.self, from: data))
         case "update": return .update(try PostPage(decodingStatusJSON: data))
         case "status_update": return .edit(try PostPage(decodingStatusJSON: data))
         case "delete": return .delete(try JSONDecoder().decode(Deletion.self, from: data).id)
@@ -183,7 +188,9 @@ package struct TimelineStreamParser {
             }
             guard !data.isEmpty else { return nil }
             data.removeLast()
-            let kind = ["update", "status_update", "delete"].contains(name) ? name : "unknown"
+            let kind =
+                ["update", "status_update", "delete", "notification", "notifications_read"].contains(name)
+                ? name : "unknown"
             return TimelineStreamFrame(kind: kind, data: data)
         }
         let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)

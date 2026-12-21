@@ -1,24 +1,28 @@
 import AppData
+import Domain
 import Features
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// The app's one place of assembly (ADR-0009 §6).
 @main
 struct MycroblogApp: App {
     @UIApplicationDelegateAdaptor(TransferDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var scenePhase
     private let session: ReaderSession
 
     init() {
         // The store is a cache of what the servers hold (ADR-0008 §1); without it, no timeline is read.
         let sync = (try? TimelineStore.app()).map { TimelineSync(store: $0, source: RemoteTimelineSource()) }
         let accounts = AccountManager(backgroundTime: Self.backgroundTask, sync: sync)
-        let outbox = try? PostingQueue(
-            directory: URL.applicationSupportDirectory.appending(path: "Outbox"), accounts: accounts)
+        let outbox = try? PostingQueue.app(accounts: accounts)
         session = ReaderSession(
             instanceLookup: RemoteInstanceLookup(), sync: sync, serverStore: ChosenServerStore(),
             accountManager: accounts, outbox: outbox)
         delegate.outbox = outbox
+        delegate.session = session
+        delegate.subscriptions = PushSubscriptions(accounts: accounts)
         Task { [session] in
             #if DEBUG
                 await TestSeam.apply(to: session, accounts: accounts, outbox: outbox)
@@ -30,8 +34,16 @@ struct MycroblogApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            RootView(session: session)
+        WindowGroup(for: ReaderContext.self) { $context in
+            RootView(session: session, windowContext: $context)
+                .task(id: scenePhase == .active ? session.accounts : nil) {
+                    guard scenePhase == .active else { return }
+                    await delegate.checkAuthorization()
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    await delegate.outbox?.resumeShares()
+                }
         }
     }
 
@@ -62,8 +74,92 @@ private final class BackgroundTask {
 }
 
 /// SwiftUI owns the delegate for the lifetime of the app, including a launch to finish a transfer.
-private final class TransferDelegate: NSObject, UIApplicationDelegate {
+private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var outbox: PostingQueue?
+    var subscriptions: PushSubscriptions?
+    weak var session: ReaderSession?
+    private var lastResponse: String?
+    private var requestedToken = false
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(
+        _ application: UIApplication, configurationForConnecting scene: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        if let response = options.notificationResponse, let tap = NotificationTap(response) { open(tap) }
+        return scene.configuration
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        let tap = NotificationTap(response)
+        Task { @MainActor in
+            if let tap { open(tap) }
+            completionHandler()
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list])
+    }
+
+    private func open(_ tap: NotificationTap) {
+        guard tap.request != lastResponse, let context = subscriptions?.destination(for: tap.registration)
+        else { return }
+        lastResponse = tap.request
+        session?.openNotification(in: context, id: tap.id)
+    }
+
+    @concurrent private static func authorizationStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    func checkAuthorization() async {
+        #if DEBUG
+            guard UserDefaults.standard.string(forKey: TestSeam.argument) == nil else { return }
+        #endif
+        guard let session else { return }
+        let status = await Self.authorizationStatus()
+        guard !Task.isCancelled else { return }
+        if status == .notDetermined || status == .provisional {
+            session.requestPush = { [weak self] in
+                self?.session?.requestPush = nil
+                Task {
+                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                    await self?.checkAuthorization()
+                }
+            }
+        } else {
+            session.requestPush = nil
+        }
+        let enabled = status == .authorized
+        if enabled, !session.accounts.isEmpty, !requestedToken {
+            requestedToken = true
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        if !enabled { requestedToken = false }
+        await subscriptions?.refresh(enabled: enabled)
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        Task { await subscriptions?.registered(token) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        requestedToken = false
+    }
 
     func application(
         _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
@@ -74,5 +170,23 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate {
             return
         }
         outbox.handleEvents(identifier: identifier, completion: completionHandler)
+    }
+}
+
+/// Copy only the typed route values before leaving the system callback's isolation domain.
+private nonisolated struct NotificationTap: Sendable {
+    let request: String
+    let registration: String
+    let id: String?
+
+    init?(_ response: UNNotificationResponse) {
+        let notification = response.notification
+        let userInfo = notification.request.content.userInfo
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+            let registration = userInfo["registration"] as? String, !registration.isEmpty
+        else { return nil }
+        request = notification.request.identifier
+        self.registration = registration
+        id = userInfo["notificationID"] as? String
     }
 }

@@ -37,6 +37,18 @@ actor LocalMySignIn {
         return try JSONDecoder().decode(Created.self, from: data).id
     }
 
+    /// Perform an interaction as a second user, independently of the running app.
+    static func interact(token: String, path: String, remove: Bool = false) async throws {
+        var request = URLRequest(url: try origin().appending(path: "api/v1/" + path))
+        request.httpMethod = remove ? "DELETE" : "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+        let (_, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw Failure("The demo server refused \(path)")
+        }
+    }
+
     /// The client IP of every request of this process.
     static let clientIP = "10.\(UInt8.random(in: 0...255)).\(UInt8.random(in: 0...255)).\(UInt8.random(in: 1...254))"
     /// The redirect URI of the client this process registers; nothing listens there, the tests read the redirect.
