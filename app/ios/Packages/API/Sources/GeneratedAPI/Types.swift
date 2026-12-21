@@ -49,6 +49,15 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /notifications/marker`.
     /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
     func getNotificationMarker(_ input: Operations.GetNotificationMarker.Input) async throws -> Operations.GetNotificationMarker.Output
+    /// Get a notification
+    ///
+    /// One of the user's notifications, as the list shows it. A notification that is not the
+    /// user's, is dismissed, or that the list leaves out is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/{id}`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/get(getNotification)`.
+    func getNotification(_ input: Operations.GetNotification.Input) async throws -> Operations.GetNotification.Output
     /// Mark one notification read
     ///
     /// Marks one notification read, wherever it is in the list, for every client of the user. A
@@ -61,6 +70,36 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /notifications/{id}/read`.
     /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
     func readNotification(_ input: Operations.ReadNotification.Input) async throws -> Operations.ReadNotification.Output
+    /// Get the Web Push subscription of the grant
+    ///
+    /// The subscription that this grant (the access token and the tokens that refreshing it
+    /// issues) registered; a 404 when it has none. A subscription ends when the push service
+    /// reports it expired or the grant ends (sign-out, revocation, expiry).
+    ///
+    ///
+    /// - Remark: HTTP `GET /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/get(getPushSubscription)`.
+    func getPushSubscription(_ input: Operations.GetPushSubscription.Input) async throws -> Operations.GetPushSubscription.Output
+    /// Register the Web Push subscription of the grant
+    ///
+    /// Registers the browser's push subscription (`PushSubscription.toJSON()`, subscribed with
+    /// the instance's `push_server_key`) for the user's notifications of the `alerts` types,
+    /// replacing the grant's earlier subscription and any subscription with the same endpoint.
+    /// Sending it again with other `alerts` changes the types. The endpoint must be an
+    /// `https` URL; an invalid endpoint, key, or type is a 422 that names the property. A 404
+    /// means that the instance sends no Web Push (`Instance.push_server_key` is omitted).
+    ///
+    ///
+    /// - Remark: HTTP `PUT /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/put(putPushSubscription)`.
+    func putPushSubscription(_ input: Operations.PutPushSubscription.Input) async throws -> Operations.PutPushSubscription.Output
+    /// Delete the Web Push subscription of the grant
+    ///
+    /// Deleting it when there is none changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/delete(deletePushSubscription)`.
+    func deletePushSubscription(_ input: Operations.DeletePushSubscription.Input) async throws -> Operations.DeletePushSubscription.Output
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
@@ -215,6 +254,23 @@ extension APIProtocol {
     package func getNotificationMarker(headers: Operations.GetNotificationMarker.Input.Headers = .init()) async throws -> Operations.GetNotificationMarker.Output {
         try await getNotificationMarker(Operations.GetNotificationMarker.Input(headers: headers))
     }
+    /// Get a notification
+    ///
+    /// One of the user's notifications, as the list shows it. A notification that is not the
+    /// user's, is dismissed, or that the list leaves out is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/{id}`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/get(getNotification)`.
+    package func getNotification(
+        path: Operations.GetNotification.Input.Path,
+        headers: Operations.GetNotification.Input.Headers = .init()
+    ) async throws -> Operations.GetNotification.Output {
+        try await getNotification(Operations.GetNotification.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Mark one notification read
     ///
     /// Marks one notification read, wherever it is in the list, for every client of the user. A
@@ -234,6 +290,48 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// Get the Web Push subscription of the grant
+    ///
+    /// The subscription that this grant (the access token and the tokens that refreshing it
+    /// issues) registered; a 404 when it has none. A subscription ends when the push service
+    /// reports it expired or the grant ends (sign-out, revocation, expiry).
+    ///
+    ///
+    /// - Remark: HTTP `GET /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/get(getPushSubscription)`.
+    package func getPushSubscription(headers: Operations.GetPushSubscription.Input.Headers = .init()) async throws -> Operations.GetPushSubscription.Output {
+        try await getPushSubscription(Operations.GetPushSubscription.Input(headers: headers))
+    }
+    /// Register the Web Push subscription of the grant
+    ///
+    /// Registers the browser's push subscription (`PushSubscription.toJSON()`, subscribed with
+    /// the instance's `push_server_key`) for the user's notifications of the `alerts` types,
+    /// replacing the grant's earlier subscription and any subscription with the same endpoint.
+    /// Sending it again with other `alerts` changes the types. The endpoint must be an
+    /// `https` URL; an invalid endpoint, key, or type is a 422 that names the property. A 404
+    /// means that the instance sends no Web Push (`Instance.push_server_key` is omitted).
+    ///
+    ///
+    /// - Remark: HTTP `PUT /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/put(putPushSubscription)`.
+    package func putPushSubscription(
+        headers: Operations.PutPushSubscription.Input.Headers = .init(),
+        body: Operations.PutPushSubscription.Input.Body
+    ) async throws -> Operations.PutPushSubscription.Output {
+        try await putPushSubscription(Operations.PutPushSubscription.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete the Web Push subscription of the grant
+    ///
+    /// Deleting it when there is none changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /push/subscription`.
+    /// - Remark: Generated from `#/paths//push/subscription/delete(deletePushSubscription)`.
+    package func deletePushSubscription(headers: Operations.DeletePushSubscription.Input.Headers = .init()) async throws -> Operations.DeletePushSubscription.Output {
+        try await deletePushSubscription(Operations.DeletePushSubscription.Input(headers: headers))
     }
     /// Post a status
     ///

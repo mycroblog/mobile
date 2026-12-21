@@ -5943,6 +5943,117 @@ extension Components {
                 case value
             }
         }
+        /// The Web Push subscription of a grant.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PushSubscription`.
+        package struct PushSubscription: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PushSubscription/id`.
+            package var id: Components.Schemas.Id
+            /// The push service URL of the browser's subscription.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscription/endpoint`.
+            package var endpoint: Swift.String
+            /// The notification types that are pushed, in a stable order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscription/alerts`.
+            package var alerts: [Components.Schemas.NotificationType]
+            /// The instance's VAPID public key now. When it differs from the key the browser
+            /// subscribed with, the subscription receives nothing; subscribe again.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscription/server_key`.
+            package var serverKey: Swift.String
+            /// Creates a new `PushSubscription`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - endpoint: The push service URL of the browser's subscription.
+            ///   - alerts: The notification types that are pushed, in a stable order.
+            ///   - serverKey: The instance's VAPID public key now. When it differs from the key the browser
+            package init(
+                id: Components.Schemas.Id,
+                endpoint: Swift.String,
+                alerts: [Components.Schemas.NotificationType],
+                serverKey: Swift.String
+            ) {
+                self.id = id
+                self.endpoint = endpoint
+                self.alerts = alerts
+                self.serverKey = serverKey
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case endpoint
+                case alerts
+                case serverKey = "server_key"
+            }
+        }
+        /// The keys of a browser's push subscription (RFC 8291 §3), in base64url.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PushSubscriptionKeys`.
+        package struct PushSubscriptionKeys: Codable, Hashable, Sendable {
+            /// The browser's P-256 public key, an uncompressed point.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionKeys/p256dh`.
+            package var p256dh: Swift.String
+            /// The 16-byte authentication secret.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionKeys/auth`.
+            package var auth: Swift.String
+            /// Creates a new `PushSubscriptionKeys`.
+            ///
+            /// - Parameters:
+            ///   - p256dh: The browser's P-256 public key, an uncompressed point.
+            ///   - auth: The 16-byte authentication secret.
+            package init(
+                p256dh: Swift.String,
+                auth: Swift.String
+            ) {
+                self.p256dh = p256dh
+                self.auth = auth
+            }
+            package enum CodingKeys: String, CodingKey {
+                case p256dh
+                case auth
+            }
+        }
+        /// A browser's push subscription and the notification types to push to it.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PushSubscriptionRequest`.
+        package struct PushSubscriptionRequest: Codable, Hashable, Sendable {
+            /// The push service URL (`PushSubscription.endpoint`), an `https` URL.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionRequest/endpoint`.
+            package var endpoint: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionRequest/keys`.
+            package var keys: Components.Schemas.PushSubscriptionKeys
+            /// The notification types to push, each at most once; empty pushes none. A third-party
+            /// client's subscription leaves out the moderator notification types.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionRequest/alerts`.
+            package var alerts: [Components.Schemas.NotificationType]
+            /// Creates a new `PushSubscriptionRequest`.
+            ///
+            /// - Parameters:
+            ///   - endpoint: The push service URL (`PushSubscription.endpoint`), an `https` URL.
+            ///   - keys:
+            ///   - alerts: The notification types to push, each at most once; empty pushes none. A third-party
+            package init(
+                endpoint: Swift.String,
+                keys: Components.Schemas.PushSubscriptionKeys,
+                alerts: [Components.Schemas.NotificationType]
+            ) {
+                self.endpoint = endpoint
+                self.keys = keys
+                self.alerts = alerts
+            }
+            package enum CodingKeys: String, CodingKey {
+                case endpoint
+                case keys
+                case alerts
+            }
+        }
         /// Whom an interaction policy admits, narrowest first: `nobody` the author alone, `mentioned`
         /// the accounts the status mentions, `followers` the author's followers and the accounts the
         /// status mentions, `everyone` anyone who may see the status. The author always may interact.

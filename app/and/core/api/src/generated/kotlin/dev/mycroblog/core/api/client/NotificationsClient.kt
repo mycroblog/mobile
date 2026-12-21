@@ -1,5 +1,6 @@
 package dev.mycroblog.core.api.client
 
+import dev.mycroblog.core.api.models.Notification
 import dev.mycroblog.core.api.models.NotificationMarker
 import dev.mycroblog.core.api.models.NotificationPage
 import dev.mycroblog.core.api.models.NotificationType
@@ -110,6 +111,57 @@ public class NotificationsClient(
   public suspend fun getNotificationMarker(apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<NotificationMarker> {
     val basePath = apiConfiguration.basePath.trimEnd('/')
     val url = basePath + """/notifications/marker"""
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Get a notification
+   * One of the user's notifications, as the list shows it. A notification that is not the
+   * user's, is dismissed, or that the list leaves out is a 404.
+   *
+   *
+   * Parameters:
+   * 	 @param id The ID of the notification.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Notification] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getNotification(id: UUID, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<Notification> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/${id}"""
 
     return try {
       val response = httpClient.`get`(url) {
