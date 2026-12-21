@@ -143,19 +143,21 @@ final class AccountsFlowTests: XCTestCase {
         let marker = "Media post \(UUID().uuidString.prefix(8))"
         editor.tap()
         editor.typeText(marker)
-        app.buttons["Post"].tap()
+        let send = app.buttons["Post"]
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        send.tap()
         XCUIDevice.shared.press(.home)
         _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
         app.activate()
-        let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
-        XCTAssertTrue(post.waitForExistence(timeout: 120))
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 10), "The media draft was not queued")
         let request = try LocalMySignIn.origin().appending(path: "api/v1/timelines/home")
         var home = URLRequest(url: request)
+        home.cachePolicy = .reloadIgnoringLocalCacheData
         home.setValue("Bearer \(reader.tokens.accessToken)", forHTTPHeaderField: "Authorization")
-        let (data, _) = try await LocalMySignIn.session.data(for: home)
         struct Page: Decodable {
             struct Status: Decodable {
                 struct Media: Decodable { let description: String? }
+                let id: String
                 let content: String
                 let mediaAttachments: [Media]
             }
@@ -163,9 +165,27 @@ final class AccountsFlowTests: XCTestCase {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let posts = try decoder.decode(Page.self, from: data).items.filter { $0.content.contains(marker) }
+        // Distinguish a transfer that never finished from an entry missing only on the device.
+        var posts: [Page.Status] = []
+        let deadline = Date().addingTimeInterval(120)
+        repeat {
+            let (data, response) = try await LocalMySignIn.session.data(for: home)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            posts = try decoder.decode(Page.self, from: data).items.filter { $0.content.contains(marker) }
+            if !posts.isEmpty { break }
+            try await Task.sleep(for: .seconds(2))
+        } while Date() < deadline
+        guard let published = posts.first else {
+            XCTFail(
+                "Media not delivered. Unsent: \(app.buttons["Retry"].exists), sending: \(app.staticTexts["Sending…"].exists)"
+            )
+            return
+        }
         XCTAssertEqual(posts.count, 1)
-        XCTAssertEqual(posts.first?.mediaAttachments.compactMap(\.description), ["sky.png", "pattern.mp4"])
+        XCTAssertEqual(published.mediaAttachments.compactMap(\.description), ["sky.png", "pattern.mp4"])
+        let post = app.otherElements["timeline-entry-\(published.id)"]
+        XCTAssertTrue(post.waitForExistence(timeout: 45), "The device did not display the delivered post")
+        XCTAssertTrue(post.label.contains(marker))
     }
 
     func testSavedDraftPostsToHomeAndAcceptsAReply() async throws {
@@ -227,7 +247,7 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(post.waitForExistence(timeout: 45))
         post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
         XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 10))
-        open("Reply")
+        open("reply-\(parent)")
         editor.tap()
         editor.typeText(reply)
         publish()
