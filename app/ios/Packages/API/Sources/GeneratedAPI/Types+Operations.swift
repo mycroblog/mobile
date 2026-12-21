@@ -505,6 +505,523 @@ package enum Operations {
             }
         }
     }
+    /// List the authenticated user's notifications
+    ///
+    /// The user's notifications, newest first. Dismissed notifications, notifications about
+    /// deleted posts, and notifications from accounts that the user blocks, is blocked by, or
+    /// mutes with notifications hidden are left out, also those that came before the block or
+    /// mute. The notifications that the user's notification policy filtered wait in the
+    /// notification requests instead, until the user accepts the request of their source. The
+    /// moderator notifications (`admin_report`, `admin_sign_up`, `admin_appeal`,
+    /// `admin_account_moved`, `admin_webhook_disabled`, `admin_custom_emoji_request`,
+    /// `admin_service_closure_due`, `admin_error_group`, `admin_hook_failing`, `admin_hook_appeal`, `admin_domain_list_failing`) are left out once
+    /// the user's roles no longer grant the permission they need.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications`.
+    /// - Remark: Generated from `#/paths//notifications/get(listNotifications)`.
+    package enum ListNotifications {
+        package static let id: Swift.String = "listNotifications"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/notifications/GET/query`.
+            package struct Query: Sendable, Hashable {
+                /// Keep only notifications of these types; omitted keeps every type.
+                ///
+                /// - Remark: Generated from `#/paths/notifications/GET/query/types`.
+                package var types: [Components.Schemas.NotificationType]?
+                /// The `next_cursor` of the previous page; omitted for the first page.
+                ///
+                /// - Remark: Generated from `#/paths/notifications/GET/query/cursor`.
+                package var cursor: Components.Parameters.Cursor?
+                /// The maximum number of items in the page.
+                ///
+                /// - Remark: Generated from `#/paths/notifications/GET/query/limit`.
+                package var limit: Components.Parameters.Limit?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - types: Keep only notifications of these types; omitted keeps every type.
+                ///   - cursor: The `next_cursor` of the previous page; omitted for the first page.
+                ///   - limit: The maximum number of items in the page.
+                package init(
+                    types: [Components.Schemas.NotificationType]? = nil,
+                    cursor: Components.Parameters.Cursor? = nil,
+                    limit: Components.Parameters.Limit? = nil
+                ) {
+                    self.types = types
+                    self.cursor = cursor
+                    self.limit = limit
+                }
+            }
+            package var query: Operations.ListNotifications.Input.Query
+            /// - Remark: Generated from `#/paths/notifications/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListNotifications.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListNotifications.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ListNotifications.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            package init(
+                query: Operations.ListNotifications.Input.Query = .init(),
+                headers: Operations.ListNotifications.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/notifications/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/notifications/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.ListNotifications.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/notifications/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/notifications/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.NotificationPage)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.NotificationPage {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.ListNotifications.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.ListNotifications.Output.Ok.Headers = .init(),
+                    body: Operations.ListNotifications.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// A page of notifications.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/get(listNotifications)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListNotifications.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.ListNotifications.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/get(listNotifications)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Get the read marker and the unread count
+    ///
+    /// - Remark: HTTP `GET /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
+    package enum GetNotificationMarker {
+        package static let id: Swift.String = "getNotificationMarker"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/notifications/marker/GET/header`.
+            package struct Headers: Sendable, Hashable {
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetNotificationMarker.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                package init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetNotificationMarker.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.GetNotificationMarker.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            package init(headers: Operations.GetNotificationMarker.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/notifications/marker/GET/responses/200/headers`.
+                package struct Headers: Sendable, Hashable {
+                    /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    ///
+                    /// - Remark: Generated from `#/paths/notifications/marker/GET/responses/200/headers/Cache-Control`.
+                    package var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                    package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                package var headers: Operations.GetNotificationMarker.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/notifications/marker/GET/responses/200/content`.
+                @frozen package enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/notifications/marker/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.NotificationMarker)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    package var json: Components.Schemas.NotificationMarker {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                package var body: Operations.GetNotificationMarker.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                package init(
+                    headers: Operations.GetNotificationMarker.Output.Ok.Headers = .init(),
+                    body: Operations.GetNotificationMarker.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The read marker.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetNotificationMarker.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            package var ok: Operations.GetNotificationMarker.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// Mark one notification read
+    ///
+    /// Marks one notification read, wherever it is in the list, for every client of the user. A
+    /// notification is unread while it is newer than the marker's `last_read_id` and not marked
+    /// read here; marking it again, or marking one the marker already passed, changes nothing. A
+    /// notification that is not the user's is a 404, and so is a moderator notification to another
+    /// client than the server's own, which does not get it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/read`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
+    package enum ReadNotification {
+        package static let id: Swift.String = "readNotification"
+        package struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/notifications/{id}/read/POST/path`.
+            package struct Path: Sendable, Hashable {
+                /// The ID of the notification.
+                ///
+                /// - Remark: Generated from `#/paths/notifications/{id}/read/POST/path/id`.
+                package var id: Components.Schemas.Id
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the notification.
+                package init(id: Components.Schemas.Id) {
+                    self.id = id
+                }
+            }
+            package var path: Operations.ReadNotification.Input.Path
+            /// - Remark: Generated from `#/paths/notifications/{id}/read/POST/header`.
+            package struct Headers: Sendable, Hashable {
+                /// A key the client chooses per request, which makes the request safe to send again. Within
+                /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
+                /// anonymous client: the same address) already sent to the operation gets the first answer
+                /// again instead of being carried out again. The same key with another request (another
+                /// path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+                /// while the first request is still being carried out is a 409
+                /// `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+                /// or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+                /// 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/notifications/{id}/read/POST/header/Idempotency-Key`.
+                package var idempotencyKey: Components.Parameters.IdempotencyKey?
+                package var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ReadNotification.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - idempotencyKey: A key the client chooses per request, which makes the request safe to send again. Within
+                ///   - accept:
+                package init(
+                    idempotencyKey: Components.Parameters.IdempotencyKey? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ReadNotification.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.idempotencyKey = idempotencyKey
+                    self.accept = accept
+                }
+            }
+            package var headers: Operations.ReadNotification.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            package init(
+                path: Operations.ReadNotification.Input.Path,
+                headers: Operations.ReadNotification.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen package enum Output: Sendable, Hashable {
+            package struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                package init() {}
+            }
+            /// The notification is read.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.ReadNotification.Output.NoContent)
+            /// The notification is read.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            package static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            package var noContent: Operations.ReadNotification.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An error, as an RFC 9457 problem document.
+            ///
+            /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses.Problem)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            package var `default`: Components.Responses.Problem {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen package enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            package init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            package var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            package static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`

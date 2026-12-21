@@ -28,6 +28,39 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /media/{id}`.
     /// - Remark: Generated from `#/paths//media/{id}/get(getMedia)`.
     func getMedia(_ input: Operations.GetMedia.Input) async throws -> Operations.GetMedia.Output
+    /// List the authenticated user's notifications
+    ///
+    /// The user's notifications, newest first. Dismissed notifications, notifications about
+    /// deleted posts, and notifications from accounts that the user blocks, is blocked by, or
+    /// mutes with notifications hidden are left out, also those that came before the block or
+    /// mute. The notifications that the user's notification policy filtered wait in the
+    /// notification requests instead, until the user accepts the request of their source. The
+    /// moderator notifications (`admin_report`, `admin_sign_up`, `admin_appeal`,
+    /// `admin_account_moved`, `admin_webhook_disabled`, `admin_custom_emoji_request`,
+    /// `admin_service_closure_due`, `admin_error_group`, `admin_hook_failing`, `admin_hook_appeal`, `admin_domain_list_failing`) are left out once
+    /// the user's roles no longer grant the permission they need.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications`.
+    /// - Remark: Generated from `#/paths//notifications/get(listNotifications)`.
+    func listNotifications(_ input: Operations.ListNotifications.Input) async throws -> Operations.ListNotifications.Output
+    /// Get the read marker and the unread count
+    ///
+    /// - Remark: HTTP `GET /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
+    func getNotificationMarker(_ input: Operations.GetNotificationMarker.Input) async throws -> Operations.GetNotificationMarker.Output
+    /// Mark one notification read
+    ///
+    /// Marks one notification read, wherever it is in the list, for every client of the user. A
+    /// notification is unread while it is newer than the marker's `last_read_id` and not marked
+    /// read here; marking it again, or marking one the marker already passed, changes nothing. A
+    /// notification that is not the user's is a 404, and so is a moderator notification to another
+    /// client than the server's own, which does not get it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/read`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
+    func readNotification(_ input: Operations.ReadNotification.Input) async throws -> Operations.ReadNotification.Output
     /// Post a status
     ///
     /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
@@ -147,6 +180,57 @@ extension APIProtocol {
         headers: Operations.GetMedia.Input.Headers = .init()
     ) async throws -> Operations.GetMedia.Output {
         try await getMedia(Operations.GetMedia.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the authenticated user's notifications
+    ///
+    /// The user's notifications, newest first. Dismissed notifications, notifications about
+    /// deleted posts, and notifications from accounts that the user blocks, is blocked by, or
+    /// mutes with notifications hidden are left out, also those that came before the block or
+    /// mute. The notifications that the user's notification policy filtered wait in the
+    /// notification requests instead, until the user accepts the request of their source. The
+    /// moderator notifications (`admin_report`, `admin_sign_up`, `admin_appeal`,
+    /// `admin_account_moved`, `admin_webhook_disabled`, `admin_custom_emoji_request`,
+    /// `admin_service_closure_due`, `admin_error_group`, `admin_hook_failing`, `admin_hook_appeal`, `admin_domain_list_failing`) are left out once
+    /// the user's roles no longer grant the permission they need.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications`.
+    /// - Remark: Generated from `#/paths//notifications/get(listNotifications)`.
+    package func listNotifications(
+        query: Operations.ListNotifications.Input.Query = .init(),
+        headers: Operations.ListNotifications.Input.Headers = .init()
+    ) async throws -> Operations.ListNotifications.Output {
+        try await listNotifications(Operations.ListNotifications.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get the read marker and the unread count
+    ///
+    /// - Remark: HTTP `GET /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
+    package func getNotificationMarker(headers: Operations.GetNotificationMarker.Input.Headers = .init()) async throws -> Operations.GetNotificationMarker.Output {
+        try await getNotificationMarker(Operations.GetNotificationMarker.Input(headers: headers))
+    }
+    /// Mark one notification read
+    ///
+    /// Marks one notification read, wherever it is in the list, for every client of the user. A
+    /// notification is unread while it is newer than the marker's `last_read_id` and not marked
+    /// read here; marking it again, or marking one the marker already passed, changes nothing. A
+    /// notification that is not the user's is a 404, and so is a moderator notification to another
+    /// client than the server's own, which does not get it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/read`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
+    package func readNotification(
+        path: Operations.ReadNotification.Input.Path,
+        headers: Operations.ReadNotification.Input.Headers = .init()
+    ) async throws -> Operations.ReadNotification.Output {
+        try await readNotification(Operations.ReadNotification.Input(
             path: path,
             headers: headers
         ))
