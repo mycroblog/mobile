@@ -6,7 +6,7 @@ import Foundation
 /// post it does not have answers 404, as my does for a post that is gone or not visible. It fails with the errors
 /// queued in `failures`, one per request. While it is held, a request waits until `release()`, so that a test sees
 /// what the screen shows before the network answers.
-@MainActor final class StubPostSource: PostSource {
+@MainActor final class StubPostSource: AppData.PostSource {
     var threads: [String: [String]]
     private(set) var requests = 0
     private var failures: [TimelineLoadError]
