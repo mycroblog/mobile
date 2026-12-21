@@ -25,3 +25,10 @@ normal browser sign-in with its own registered callback. Never grant access base
 
 The code is licensed under the [Apache License 2.0](LICENSE). The mycroblog name, logos, and app icons are not
 covered by this license.
+
+The [iOS app icon](app/ios/App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png) and
+[Android launcher mark](app/and/app/src/main/res/drawable/launcher_mark.xml) use
+[mycroblog’s maskable icon](https://github.com/mycroblog/my/blob/8d921aa54a7e549db975189a679b2569f7732823/web/brand/icon-maskable.svg)
+by mycroblog, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The iOS asset is an opaque PNG.
+The Android adaptive icon separates the background from the vector artwork and adds the launcher inset.
+Neither asset includes a corner mask. The image license grants no trademark rights.
