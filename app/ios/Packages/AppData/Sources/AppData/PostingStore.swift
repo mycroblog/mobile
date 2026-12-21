@@ -56,7 +56,7 @@ struct StoredPost: Sendable, Codable, Equatable {
             sql: """
                 INSERT INTO outbox (id, context, target, sendKey, record) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET record = excluded.record, sendKey = excluded.sendKey
-                """, arguments: [draft.id, context.key, draft.replyTo ?? "", key, try JSONEncoder().encode(self)])
+                """, arguments: [draft.id, context.key, draft.storageTarget, key, try JSONEncoder().encode(self)])
     }
 
     static func read(_ db: Database, where condition: String = "1", _ arguments: StatementArguments = []) throws
@@ -100,7 +100,7 @@ final class PostingStore: Sendable {
             guard let account = self.account(context), !account.needsSignIn else { throw AuthenticationError.signedOut }
             let old = try StoredPost.read(db, where: "id = ?", [draft.id]).first
             if let old {
-                guard old.context == context, old.key == nil, old.draft.replyTo == draft.replyTo else {
+                guard old.context == context, old.key == nil, old.draft.storageTarget == draft.storageTarget else {
                     throw CancellationError()
                 }
             }
@@ -210,4 +210,10 @@ final class PostingStore: Sendable {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
+}
+
+extension PostDraft {
+    // Keep a new message separate from a public draft and from every reply.
+    static let messageTarget = "new-message"
+    var storageTarget: String { isNewMessage ? Self.messageTarget : replyTo ?? "" }
 }

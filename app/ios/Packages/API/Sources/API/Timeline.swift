@@ -137,11 +137,28 @@ extension Post {
             ),
             unshownParts: Self.unshownParts(of: status)
         )
+        if status.favourited != nil || status.boosted != nil || status.bookmarked != nil || status.visibility == .direct
+        {
+            actions = PostActions(
+                favourited: status.favourited == true, boosted: status.boosted == true,
+                bookmarked: status.bookmarked == true,
+                allowsBoost: status.permissions?.value1.announce.value1 != .denied && status.visibility != .direct
+                    && status.visibility != ._private,
+                allowsReply: status.permissions?.value1.reply.value1 != .denied,
+                mentions: Dictionary(
+                    status.mentions.map { ($0.id, "@" + $0.acct) }, uniquingKeysWith: { first, _ in first }))
+        }
+        if let value = status.poll {
+            poll = PostPoll(
+                id: value.id, options: value.options.map { .init(title: $0.title, votes: $0.votesCount) },
+                multiple: value.multiple, voted: value.voted == true, ownVotes: value.ownVotes ?? [],
+                expired: value.expired,
+                expiresAt: value.expiresAt, votes: value.votesCount)
+        }
     }
 
     private static func unshownParts(of status: Components.Schemas.Status) -> [UnshownPart]? {
         var parts: [UnshownPart] = []
-        if status.poll != nil { parts.append(.poll) }
         if status.quote != nil { parts.append(.quote) }
         if status.article != nil { parts.append(.article) }
         if status.eventBoard != nil { parts.append(.eventBoard) }

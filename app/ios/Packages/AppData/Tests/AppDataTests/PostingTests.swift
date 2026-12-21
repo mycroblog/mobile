@@ -53,6 +53,22 @@ struct PostingTests {
         #expect(retried?.draft == draft)
     }
 
+    @Test func aMessageAndAPublicDraftSurviveTogether() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let publicDraft = PostDraft()
+        var message = PostDraft()
+        message.replyVisibility = .direct
+        message.visibility = .direct
+        message.text = "@bob hello"
+        do {
+            let store = try open()
+            _ = try store.save(publicDraft, in: account.context, sending: false)
+            _ = try store.save(message, in: account.context, sending: false)
+        }
+        let drafts = try open().writer.read { try StoredPost.read($0).map(\.draft) }
+        #expect(Set(drafts) == [publicDraft, message])
+    }
+
     @Test func rateLimitDoesNotExtendTheIdempotencyWindow() {
         let now = Date(timeIntervalSince1970: 100)
         var post = StoredPost(context: account.context, draft: PostDraft())

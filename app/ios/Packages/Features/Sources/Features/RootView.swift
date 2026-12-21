@@ -10,6 +10,7 @@ import SwiftUI
 /// open from a list in a fifth tab, so that the system's More tab never appears: a NavigationStack inside it shows a
 /// second navigation bar under the system's own.
 public struct RootView: View {
+    @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
     @SceneStorage("RootView.navigation") private var navigation = RootNavigation()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -115,10 +116,12 @@ public struct RootView: View {
                         )
                         .id(model.context)
                     } else {
-                        NavigationStack {
+                        NavigationStack(path: socialPath(for: destination)) {
                             DestinationScreen(
                                 destination: destination, session: session, context: shownContext,
-                                signingIn: signingIn, actions: actions)
+                                signingIn: signingIn, actions: actions
+                            )
+                            .navigationDestination(for: SocialRoute.self, destination: socialDestination)
                         }
                         .id(shownContext)
                     }
@@ -134,12 +137,9 @@ public struct RootView: View {
                 Tab(value: RootSelection.overflowList) {
                     NavigationStack(path: overflowPath) {
                         OverflowList()
-                            .navigationDestination(for: TopLevelDestination.self) { destination in
-                                DestinationScreen(
-                                    destination: destination, session: session, context: shownContext,
-                                    signingIn: signingIn, actions: actions)
-                            }
+                            .navigationDestination(for: SocialRoute.self, destination: socialDestination)
                     }
+                    .id(shownContext)
                 } label: {
                     TabLabel(title: "More", systemImage: "ellipsis")
                 }
@@ -151,6 +151,28 @@ public struct RootView: View {
             \.openMedia,
             OpenMediaAction { item, index in
                 mediaViewer = MediaViewerRequest(item: item, index: index)
+            }
+        )
+        .environment(\.socialModel, session.social(in: shownContext))
+        .environment(
+            \.openSocial,
+            OpenSocial { route in
+                guard case .destination(let tab) = navigation.selection else { return }
+                socialPaths[shownContext, tab].append(route)
+            }
+        )
+        .environment(
+            \.openAuthor,
+            OpenAuthor { id in
+                guard let context = shownContext, context.isSignedIn else { return }
+                if case .destination(let tab) = navigation.selection,
+                    [.search, .directMessages, .profile, .bookmarks].contains(tab)
+                {
+                    socialPaths[context, tab].append(.profile(id))
+                    return
+                }
+                socialPaths[context, .profile] = id == context.accountID ? [] : [.profile(id)]
+                show(.profile)
             }
         )
         .opensLinksInAppBrowser()
@@ -176,6 +198,9 @@ public struct RootView: View {
 
     public var body: some View {
         accountPrompts(tabs)
+            .task(id: session.social(in: shownContext).map(ObjectIdentifier.init)) {
+                await session.social(in: shownContext)?.observe()
+            }
             .modifier(PostingPresentation(session: session, account: session.account(of: shownContext)))
             // The user stream carries both home and notifications, even when neither tab is visible.
             .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
@@ -375,6 +400,7 @@ public struct RootView: View {
     /// Drops the stacks of the accounts signed out and of a server no longer read, also when restoring the scene.
     private func dropRemovedContexts() {
         let contexts = remainingContexts
+        socialPaths.keep(only: contexts)
         notificationNavigations.keep(only: contexts)
         homeNavigations.keep(only: contexts)
         localTimelineNavigations.keep(only: contexts)
@@ -412,14 +438,46 @@ public struct RootView: View {
         }
     }
 
-    /// The stack of the overflow list's tab: the overflow destination open in it, if any.
-    private var overflowPath: Binding<[TopLevelDestination]> {
-        Binding {
-            navigation.overflowPath
-        } set: { path in
-            navigation.setOverflowPath(path)
+    @ViewBuilder private func socialDestination(_ route: SocialRoute) -> some View {
+        if case .tab(let destination) = route {
+            DestinationScreen(
+                destination: destination, session: session, context: shownContext, signingIn: signingIn,
+                actions: actions
+            )
+            .id(shownContext)
+        } else if let social = session.social(in: shownContext) {
+            SocialDetail(route: route, model: social, session: session)
+                .id(shownContext)
         }
     }
+
+    private func socialPath(for destination: TopLevelDestination) -> Binding<[SocialRoute]> {
+        let context = shownContext
+        return Binding {
+            guard session.social(in: context) != nil else { return [] }
+            return socialPaths[context, destination]
+        } set: { path in
+            socialPaths[context, destination] = path
+        }
+    }
+
+    /// Compact and regular navigation share each destination's account-specific stack.
+    private var overflowPath: Binding<[SocialRoute]> {
+        let context = shownContext
+        return Binding {
+            guard let destination = navigation.overflowDestination else { return [] }
+            guard session.social(in: context) != nil else { return [.tab(destination)] }
+            return [.tab(destination)] + socialPaths[context, destination]
+        } set: { path in
+            guard case .tab(let destination) = path.first else {
+                navigation.setOverflowPath([])
+                return
+            }
+            navigation.setOverflowPath([destination])
+            socialPaths[context, destination] = Array(path.dropFirst())
+        }
+    }
+
 }
 
 /// The label of a tab. Its symbol's accessible name is the tab's title, not the symbol's name.
@@ -445,7 +503,7 @@ private struct TabLabel: View {
 private struct OverflowList: View {
     var body: some View {
         List(RootSelection.overflowDestinations, id: \.self) { destination in
-            NavigationLink(value: destination) {
+            NavigationLink(value: SocialRoute.tab(destination)) {
                 Label(destination.title, systemImage: destination.systemImage)
             }
         }

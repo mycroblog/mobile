@@ -124,7 +124,9 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     /// How many media the server left out of `media`.
     public var omittedMediaCount: Int
     public var counts: PostCounts
-    /// The parts of the post this app does not show yet, such as a poll or an article; nil or empty when none.
+    public var actions: PostActions?
+    public var poll: PostPoll?
+    /// The parts of the post this app does not show yet, such as an article.
     public var unshownParts: [UnshownPart]?
 
     public init(

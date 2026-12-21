@@ -24,6 +24,7 @@ public final class ReaderSession {
     @ObservationIgnored private var composers: [String: PostComposer] = [:]
     @ObservationIgnored private let sync: (any ReaderSync)?
     @ObservationIgnored private let serverStore: any ServerSelection
+    @ObservationIgnored private var socialModels: [ReaderContext: SocialModel] = [:]
     @ObservationIgnored private var notificationModels: [ReaderContext: NotificationsModel] = [:]
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
@@ -215,6 +216,7 @@ public final class ReaderSession {
         for (key, model) in timelineModels where key.context == context { model.stopFollowing() }
         timelineModels = timelineModels.filter { $0.key.context != context }
         notificationModels[context] = nil
+        socialModels[context] = nil
         threadModels = threadModels.filter { $0.key.context != context }
     }
 
@@ -237,6 +239,15 @@ public final class ReaderSession {
             return accountManager?.sync(of: account)
         }
         return server?.context == context ? sync : nil
+    }
+
+    func social(in context: ReaderContext?) -> SocialModel? {
+        guard let context, let account = account(of: context), !account.needsSignIn else { return nil }
+        if let model = socialModels[context] { return model }
+        guard let social = (accountManager as? any SocialAccounts)?.social(for: account) else { return nil }
+        let model = SocialModel(account: account, session: social)
+        socialModels[context] = model
+        return model
     }
 
     /// The same account's windows share a list and an unread count, but choose their own notification.

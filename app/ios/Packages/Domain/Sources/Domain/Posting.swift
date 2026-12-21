@@ -24,6 +24,7 @@ public struct PostDraft: Sendable, Hashable, Codable, Identifiable {
     public let id: String
     public let replyTo: String?
     public var replyVisibility: PostVisibility?
+    public var isNewMessage: Bool { replyTo == nil && replyVisibility == .direct }
     public var text = ""
     public var spoilerText = ""
     public var language = ""
@@ -51,6 +52,7 @@ public struct QueuedPost: Sendable, Hashable, Identifiable {
 }
 
 public protocol PostOutbox: Sendable {
+    func messageDraft(in context: ReaderContext) throws -> PostDraft?
     func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft?
     func save(_ draft: PostDraft, in context: ReaderContext) throws
     func send(_ draft: PostDraft, in context: ReaderContext) throws
@@ -59,4 +61,8 @@ public protocol PostOutbox: Sendable {
     func hasWork(in context: ReaderContext) throws -> Bool
     @concurrent func stage(_ url: URL, mimeType: String, in context: ReaderContext) async throws -> DraftMedia
     func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error>
+}
+
+extension PostOutbox {
+    public func messageDraft(in context: ReaderContext) throws -> PostDraft? { nil }
 }

@@ -36,7 +36,7 @@ struct SignInFailure: Hashable {
     }
 }
 
-/// The screen of a top-level destination: its feature, or its placeholder until the feature lands.
+/// The screen of a top-level destination in the account shown by this window.
 struct DestinationScreen: View {
     let destination: TopLevelDestination
     let session: ReaderSession
@@ -63,7 +63,7 @@ struct DestinationScreen: View {
                 TimelineScreen(model: model, title: destination.title)
                     .id(model.context)
             } else {
-                DestinationPlaceholder(destination: destination)
+                DestinationAccess(destination: destination)
             }
         case .settings:
             SettingsScreen(session: session, shown: context, signingIn: signingIn, actions: actions)
@@ -88,18 +88,24 @@ struct DestinationScreen: View {
                 }
                 .navigationTitle(destination.title)
             } else {
-                DestinationPlaceholder(destination: destination, access: access, signingIn: signingIn, actions: actions)
+                DestinationAccess(destination: destination, access: access, signingIn: signingIn, actions: actions)
             }
-        case .directMessages, .profile, .bookmarks:
-            DestinationPlaceholder(destination: destination, access: access, signingIn: signingIn, actions: actions)
-        case .search:
-            DestinationPlaceholder(destination: destination)
+        case .directMessages, .profile, .bookmarks, .search:
+            if let model = session.social(in: context) {
+                SocialHome(destination: destination, model: model)
+                    .id(model.account.context)
+            } else {
+                DestinationAccess(destination: destination, access: access, signingIn: signingIn, actions: actions)
+            }
         }
     }
 
     /// How the shown context reaches a destination that needs an account.
     private var access: AccountAccess {
         guard let context else { return .noServer }
+        if session.account(of: context)?.needsSignIn == true {
+            return .signedOut(host: context.host, origin: context.origin)
+        }
         if context.isSignedIn { return .signedIn }
         return .signedOut(host: context.host, origin: context.origin)
     }
@@ -181,10 +187,8 @@ enum AccountAccess {
     case noServer
 }
 
-/// The screen of a destination this app does not show yet. For a destination that needs an account (`access`), a
-/// reader without one is told so, with the way to sign in, or to choose a server first. Its symbol is decorative, so
-/// VoiceOver skips it.
-struct DestinationPlaceholder: View {
+/// A route whose account or server is unavailable offers the corresponding sign-in action.
+struct DestinationAccess: View {
     let destination: TopLevelDestination
     /// How the shown context reaches the destination, or nil when it needs no account.
     var access: AccountAccess?
@@ -202,7 +206,7 @@ struct DestinationPlaceholder: View {
         } description: {
             switch access {
             case nil, .signedIn:
-                Text("This app doesn't show this yet.")
+                Text("This destination is unavailable for the current account or server.")
             case .signedOut(let host, _):
                 Text("This needs an account. Sign in to \(host) to use it.")
             case .noServer:

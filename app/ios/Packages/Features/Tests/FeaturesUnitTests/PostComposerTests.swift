@@ -37,6 +37,32 @@ struct PostComposerTests {
         #expect(outbox.sent.withLock { $0 } == [saved])
     }
 
+    @Test func aNewMessageIsDirectAndRequiresARecipient() {
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostComposer.newMessage()) {}
+        #expect(model.visibilities == [.direct])
+        #expect(model.draft.isNewMessage)
+        model.draft.text = "Private greeting"
+        #expect(!model.canSend)
+        model.draft.text = "@bob Hello"
+        #expect(model.canSend)
+        model.draft.visibility = .public
+        #expect(!model.canSend)
+    }
+
+    @Test func replyingToMyOwnMessageAddressesTheOtherParticipants() {
+        let account = Account(id: author.accountID, displayName: [], handle: "@alice", avatar: nil)
+        var post = Post(id: "mine", accountID: author.accountID, visibility: .direct, createdAt: .now, content: [])
+        post.actions = PostActions(
+            favourited: false, boosted: false, bookmarked: false, allowsBoost: false, allowsReply: true,
+            mentions: ["bob": "@bob", "carol": "@carol@two.example", "alice": "@alice"])
+        let draft = PostComposer.newDraft(
+            replyingTo: TimelineItem(id: post.id, post: post, author: account), as: author)
+        #expect(draft.text == "@bob @carol@two.example ")
+        #expect(!draft.isNewMessage)
+        #expect(draft.visibility == .direct)
+        #expect(draft.replyTo == post.id)
+    }
+
     @Test func aFailedWriteKeepsTheEditorOpen() {
         let outbox = RecordingOutbox()
         let model = PostComposer(account: author, outbox: outbox, draft: PostDraft()) {}

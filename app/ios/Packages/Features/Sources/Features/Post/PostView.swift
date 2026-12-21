@@ -56,6 +56,7 @@ struct PostView: View {
                                 // All of it, whatever height a list proposes for the row.
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        if let poll = post.poll { PollSummary(poll: poll) }
                         if !post.media.isEmpty || post.omittedMediaCount > 0 {
                             MediaGrid(
                                 media: post.media,

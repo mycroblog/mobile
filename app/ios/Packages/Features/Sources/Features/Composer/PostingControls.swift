@@ -14,9 +14,9 @@ struct PostingControls: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         if threadID == nil {
-                            Button("New Post", systemImage: "square.and.pencil") { posting.open(nil) }
-                        } else if let reply {
-                            Button("Reply", systemImage: "arrowshape.turn.up.left") { posting.open(reply) }
+                            Button("New Post", systemImage: "square.and.pencil") { posting.open(nil, false) }
+                        } else if let reply, reply.post.actions?.allowsReply != false {
+                            Button("Reply", systemImage: "arrowshape.turn.up.left") { posting.open(reply, false) }
                         }
                     }
                 }
@@ -31,10 +31,12 @@ struct PostingControls: ViewModifier {
 }
 
 /// Pending posts stay visible even over an empty or offline timeline. The server's posts keep their own scroll position.
-private struct OutboxRows: View {
+struct OutboxRows: View {
     let context: ReaderContext
     let threadID: String?
     let outbox: any PostOutbox
+    var messagesOnly = false
+    var onRemoval: (() -> Void)?
 
     @ScaledMetric(relativeTo: .body) private var maximumHeight: CGFloat = 150
     @State private var entries: [QueuedPost] = []
@@ -55,7 +57,12 @@ private struct OutboxRows: View {
         .task(id: observation) {
             do {
                 for try await posts in outbox.observe(in: context) {
-                    entries = posts.filter { threadID == nil || $0.draft.replyTo == threadID }
+                    let current = posts.filter {
+                        (!messagesOnly || $0.draft.visibility == .direct)
+                            && (threadID == nil || $0.draft.replyTo == threadID)
+                    }
+                    if !Set(entries.map(\.id)).isSubset(of: current.map(\.id)) { onRemoval?() }
+                    entries = current
                 }
             } catch {
                 if !Task.isCancelled { failed = true }

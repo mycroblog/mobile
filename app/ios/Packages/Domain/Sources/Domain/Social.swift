@@ -1,0 +1,228 @@
+import Foundation
+
+/// The authenticated reader's state travels with each cached post. Older cache entries omit it.
+public struct PostActions: Codable, Hashable, Sendable {
+    public var favourited: Bool
+    public var boosted: Bool
+    public var bookmarked: Bool
+    public let allowsBoost: Bool
+    public let allowsReply: Bool
+    public let mentions: [String: String]
+
+    public init(
+        favourited: Bool, boosted: Bool, bookmarked: Bool, allowsBoost: Bool, allowsReply: Bool,
+        mentions: [String: String]
+    ) {
+        self.favourited = favourited
+        self.boosted = boosted
+        self.bookmarked = bookmarked
+        self.allowsBoost = allowsBoost
+        self.allowsReply = allowsReply
+        self.mentions = mentions
+    }
+}
+
+public struct PostPoll: Codable, Hashable, Sendable {
+    public struct Option: Codable, Hashable, Sendable {
+        public let title: String
+        public let votes: Int?
+
+        public init(title: String, votes: Int?) {
+            self.title = title
+            self.votes = votes
+        }
+    }
+
+    public let id: String
+    public let options: [Option]
+    public let multiple: Bool
+    public let voted: Bool
+    public let ownVotes: [Int]
+    public let expired: Bool
+    public let expiresAt: Date?
+    public let votes: Int
+
+    public init(
+        id: String, options: [Option], multiple: Bool, voted: Bool, ownVotes: [Int], expired: Bool, expiresAt: Date?,
+        votes: Int
+    ) {
+        self.id = id
+        self.options = options
+        self.multiple = multiple
+        self.voted = voted
+        self.ownVotes = ownVotes
+        self.expired = expired
+        self.expiresAt = expiresAt
+        self.votes = votes
+    }
+
+    public func accepts(_ choices: Set<Int>, now: Date = .now) -> Bool {
+        !expired && !voted && (expiresAt ?? .distantFuture) > now && !choices.isEmpty
+            && (multiple || choices.count == 1) && choices.allSatisfy { options.indices.contains($0) }
+    }
+}
+
+public enum SocialFeed: Hashable, Sendable, Codable {
+    case accounts(String)
+    case posts(String)
+    case tags(String)
+    case hashtag(String)
+    case accountPosts(String)
+    case followers(String)
+    case following(String)
+    case bookmarks, favourites, conversations
+}
+
+public struct Conversation: Hashable, Sendable, Identifiable {
+    public let id: String
+    public let accounts: [Account]
+    public let latest: TimelineItem
+    public var unread: Bool
+
+    public init(id: String, accounts: [Account], latest: TimelineItem, unread: Bool) {
+        self.id = id
+        self.accounts = accounts
+        self.latest = latest
+        self.unread = unread
+    }
+}
+
+public enum SocialEntry: Hashable, Sendable, Identifiable {
+    case account(Account)
+    case post(TimelineItem)
+    case tag(name: String, count: Int64)
+    case conversation(Conversation)
+
+    public var id: String {
+        switch self {
+        case .account(let account): account.id
+        case .post(let item): item.id
+        case .tag(let name, _): name
+        case .conversation(let conversation): conversation.id
+        }
+    }
+}
+
+public struct SocialPage: Sendable, Equatable {
+    /// Includes the original status of each boost, before the UI resolves it.
+    public var records: PostPage?
+    public var entries: [SocialEntry]
+    public var nextCursor: String?
+
+    public init(entries: [SocialEntry], nextCursor: String? = nil, records: PostPage? = nil) {
+        self.records = records
+        self.entries = entries
+        self.nextCursor = nextCursor
+    }
+}
+
+public struct AccountProfile: Sendable {
+    public let account: Account
+    public let bio: [ContentBlock]
+    public let followers: Int?
+    public let following: Int?
+    public let locked: Bool
+    public let sourceName: String
+    public let sourceBio: String?
+
+    public init(
+        account: Account, bio: [ContentBlock], followers: Int?, following: Int?, locked: Bool, sourceName: String,
+        sourceBio: String?
+    ) {
+        self.account = account
+        self.bio = bio
+        self.followers = followers
+        self.following = following
+        self.locked = locked
+        self.sourceName = sourceName
+        self.sourceBio = sourceBio
+    }
+}
+
+public struct Relationship: Sendable, Hashable {
+    public let following: Bool
+    public let requested: Bool
+    public let followsYou: Bool
+    public let muting: Bool
+    public let blocking: Bool
+
+    public init(following: Bool, requested: Bool, followsYou: Bool, muting: Bool, blocking: Bool) {
+        self.following = following
+        self.requested = requested
+        self.followsYou = followsYou
+        self.muting = muting
+        self.blocking = blocking
+    }
+}
+
+public enum RelationshipAction: Sendable {
+    case follow, unfollow, block, unblock, mute, unmute
+}
+
+public struct PostSource: Sendable {
+    public var text: String
+    public var warning: String
+    public var language: String
+
+    public init(text: String, warning: String, language: String) {
+        self.text = text
+        self.warning = warning
+        self.language = language
+    }
+}
+
+public enum PostAction: Sendable {
+    case favourite, unfavourite, boost, unboost, bookmark, unbookmark
+    case vote(poll: String, choices: [Int])
+    case edit(PostSource)
+}
+
+public protocol SocialService: Sendable {
+    func canSearchPosts() async throws -> Bool
+    func page(_ feed: SocialFeed, cursor: String?) async throws -> SocialPage
+    func profile(_ id: String?) async throws -> AccountProfile
+    func editProfile(name: String, bio: String, locked: Bool) async throws -> AccountProfile
+    func relationship(_ id: String) async throws -> Relationship
+    func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship
+    func conversation(_ id: String, markRead: Bool) async throws -> Conversation
+    func hideConversation(_ id: String) async throws
+    func source(_ id: String) async throws -> PostSource
+    func changePost(_ post: Post, action: PostAction) async throws -> PostPage
+    func deletePost(_ id: String) async throws
+    func report(account: String, post: String?, comment: String) async throws
+}
+
+public enum SocialChange: Sendable {
+    case post(PostPage)
+    case deleted(String)
+    case profile, relationship
+}
+
+public protocol SocialFeeds: Sendable {
+    func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error>
+    func load(_ feed: SocialFeed, cursor: String?) async throws
+    func markRead(_ id: String) async throws -> Conversation
+    func hide(_ id: String) async throws
+}
+
+/// A service bound to a single account and its cache.
+public struct SocialSession: Sendable {
+    public let service: any SocialService
+    public let feeds: (any SocialFeeds)?
+    public let outbox: (any SocialOutbox)?
+    public let changed: @Sendable (SocialChange) async -> Void
+
+    public init(
+        service: any SocialService, feeds: (any SocialFeeds)? = nil, outbox: (any SocialOutbox)? = nil,
+        changed: @escaping @Sendable (SocialChange) async -> Void
+    ) {
+        self.service = service
+        self.feeds = feeds
+        self.outbox = outbox
+        self.changed = changed
+    }
+}
+
+public protocol SocialAccounts: Sendable {
+    func social(for account: SignedInAccount) -> SocialSession?
+}

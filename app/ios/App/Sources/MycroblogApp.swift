@@ -28,6 +28,7 @@ struct MycroblogApp: App {
                 await TestSeam.apply(to: session, accounts: accounts, outbox: outbox)
             #endif
             outbox?.start()
+            await accounts.resumeSocialActions()
             await session.prune()
             await session.refreshAccounts()
         }

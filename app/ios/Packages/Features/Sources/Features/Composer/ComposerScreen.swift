@@ -42,6 +42,9 @@ struct ComposerScreen: View {
                         .autocorrectionDisabled()
                 } footer: {
                     Text(model.draft.visibility.audience)
+                    if model.draft.visibility == .direct {
+                        Text("Include each recipient’s @handle in your message.")
+                    }
                     Text("Enter a language tag such as en or ja, or leave blank for your account default.")
                     if model.draft.language.count > 35 {
                         Text("Use at most 35 characters for the language tag.").foregroundStyle(.red)
@@ -49,7 +52,10 @@ struct ComposerScreen: View {
                 }
                 media
             }
-            .navigationTitle(model.draft.replyTo == nil ? "New Post" : "Reply")
+            .navigationTitle(
+                model.draft.isNewMessage
+                    ? LocalizedStringKey("New Message") : model.draft.replyTo == nil ? "New Post" : "Reply"
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

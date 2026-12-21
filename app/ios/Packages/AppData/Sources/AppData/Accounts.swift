@@ -1,6 +1,7 @@
 // The signed-in accounts of the app (ADR-0004, ADR-0007 §3–§6): signing in through the browser, the account bundle
 // of each account (its record, its token, its sync), and signing out, which leaves nothing of the account.
 import API
+import CryptoKit
 import Domain
 import Foundation
 import Synchronization
@@ -41,6 +42,7 @@ public final class AccountManager: ReaderAccounts {
     private let state = Mutex(State())
 
     private struct State {
+        var socialQueues: [String: SocialQueue] = [:]
         weak var outbox: PostingQueue?
         weak var subscriptions: PushSubscriptions?
         var refreshers: [String: TokenRefresher] = [:]
@@ -277,6 +279,11 @@ public final class AccountManager: ReaderAccounts {
         }
         let outbox = state.withLock { $0.outbox }
         await outbox?.forget(account.context)
+        if let queue = state.withLock({ $0.socialQueues.removeValue(forKey: account.id) }) {
+            await queue.forget()
+        } else {
+            try? FileManager.default.removeItem(at: socialFile(account))
+        }
         // Revoking the grant ends the server subscription. Remove the relay entry even while offline.
         let subscriptions = state.withLock { $0.subscriptions }
         await subscriptions?.forget(account)
@@ -336,5 +343,71 @@ struct PendingSignInStore: Sendable {
         } else {
             defaults.removeObject(forKey: key)
         }
+    }
+}
+
+extension AccountManager: SocialAccounts {
+    private func socialFile(_ account: SignedInAccount) -> URL {
+        let name = SHA256.hash(data: Data(account.id.utf8)).map { String(format: "%02x", $0) }.joined()
+        return directory.url.deletingLastPathComponent().appending(path: "Actions/\(name).json")
+    }
+
+    func hasSocialWork(_ context: ReaderContext) throws -> Bool {
+        guard let account = accounts().first(where: { $0.context == context }) else { return false }
+        let file = socialFile(account)
+        guard FileManager.default.fileExists(atPath: file.path) else { return false }
+        return try !JSONDecoder().decode([PendingSocialItem].self, from: Data(contentsOf: file)).isEmpty
+    }
+
+    public func resumeSocialActions() async {
+        for account in accounts() where !account.needsSignIn {
+            if let queue = social(for: account)?.outbox as? SocialQueue {
+                await queue.resume()
+            }
+        }
+    }
+
+    public func social(for account: SignedInAccount) -> SocialSession? {
+        guard accounts().contains(where: { $0.id == account.id && !$0.needsSignIn }) else { return nil }
+        let client = postingClient(for: account)
+        let changed: @Sendable (SocialChange) async -> Void = { [weak self] change in
+            guard let self else { return }
+            if case .profile = change { await refreshAccounts() }
+            guard let sync = sync(of: account) else { return }
+            switch change {
+            case .post(let page):
+                try? await sync.apply(.edit(page), to: .home, in: account.context)
+            case .deleted(let id):
+                try? await sync.apply(.delete(id), to: .home, in: account.context)
+            case .profile, .relationship:
+                try? await sync.refresh(.home, in: account.context)
+            }
+        }
+        let queue = state.withLock { state -> SocialQueue in
+            if let queue = state.socialQueues[account.id] { return queue }
+            let queue = SocialQueue(file: socialFile(account)) { [weak self] row in
+                guard let self, accounts().contains(where: { $0.id == account.id && !$0.needsSignIn }) else {
+                    throw CancellationError()
+                }
+                let client = postingClient(for: account)
+                let key = row.id.uuidString
+                let change: SocialChange
+                switch row.action {
+                case .favourite(let post, let enabled):
+                    let result = try await client.changePost(
+                        post, action: enabled ? .favourite : .unfavourite, key: key)
+                    change = .post(result)
+                case .follow(let id, let enabled):
+                    _ = try await client.changeRelationship(id, action: enabled ? .follow : .unfollow, key: key)
+                    change = .relationship
+                }
+                try Task.checkCancellation()
+                await changed(change)
+            }
+            state.socialQueues[account.id] = queue
+            return queue
+        }
+        let feeds = sync(of: account).map { StoredSocialFeeds(context: account.context, sync: $0, client: client) }
+        return SocialSession(service: client, feeds: feeds, outbox: queue, changed: changed)
     }
 }

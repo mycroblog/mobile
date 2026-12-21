@@ -186,6 +186,73 @@ final class AccountIntegrationTests: XCTestCase {
         _ = try await LocalMySignIn.changePost(token: tokens.accessToken, id: parent.id)
     }
 
+    func testSearchProfileEditAndSavedPosts() async throws {
+        let manager = manager()
+        let (account, tokens) = try await signedIn(to: manager)
+        let client = try XCTUnwrap(manager.social(for: account)).service
+        let results = try await client.page(.accounts("ren"), cursor: nil)
+        let ren = try XCTUnwrap(
+            results.entries.first {
+                if case .account(let person) = $0 { return person.handle == "@ren" }
+                return false
+            })
+        let profile = try await client.profile(ren.id)
+        XCTAssertEqual(profile.account.id, ren.id)
+        let id = try await LocalMySignIn.changePost(token: tokens.accessToken, text: "A saved post")
+        do {
+            let page = try await client.page(.accountPosts(account.accountID), cursor: nil)
+            guard case .post(let item) = page.entries.first(where: { $0.id == id }) else {
+                throw LocalMySignIn.Failure("The profile did not include its new post")
+            }
+            var source = try await client.source(id)
+            XCTAssertEqual(source.text, "A saved post")
+            source.text = "Edited"
+            _ = try await client.changePost(item.post, action: .edit(source))
+            let edited = try await client.source(id)
+            XCTAssertEqual(edited.text, "Edited")
+            _ = try await client.changePost(item.post, action: .bookmark)
+            let saved = try await client.page(.bookmarks, cursor: nil)
+            XCTAssertTrue(saved.entries.contains { $0.id == id })
+            _ = try await client.changePost(item.post, action: .favourite)
+            let favourites = try await client.page(.favourites, cursor: nil)
+            XCTAssertTrue(favourites.entries.contains { $0.id == id })
+            _ = try await client.changePost(item.post, action: .unfavourite)
+            _ = try await client.changePost(item.post, action: .unbookmark)
+            let remaining = try await client.page(.bookmarks, cursor: nil)
+            XCTAssertFalse(remaining.entries.contains { $0.id == id })
+            try await client.deletePost(id)
+        } catch {
+            _ = try? await LocalMySignIn.changePost(token: tokens.accessToken, id: id)
+            throw error
+        }
+    }
+
+    func testDirectConversationCanBeReadAndHidden() async throws {
+        let manager = manager()
+        let (account, _) = try await signedIn(to: manager, person: "layla")
+        let client = try XCTUnwrap(manager.social(for: account)).service
+        let other = try await LocalMySignIn.shared.tokens(of: "ren").accessToken
+        let id = try await LocalMySignIn.changePost(token: other, text: "@layla A direct message", visibility: "direct")
+        do {
+            let page = try await client.page(.conversations, cursor: nil)
+            let messages = page.entries.compactMap { entry -> Conversation? in
+                guard case .conversation(let message) = entry, message.latest.id == id else { return nil }
+                return message
+            }
+            let message = try XCTUnwrap(messages.first)
+            XCTAssertTrue(message.unread)
+            let read = try await client.conversation(message.id, markRead: true)
+            XCTAssertFalse(read.unread)
+            try await client.hideConversation(message.id)
+            let remaining = try await client.page(.conversations, cursor: nil)
+            XCTAssertFalse(remaining.entries.contains { $0.id == message.id })
+        } catch {
+            _ = try? await LocalMySignIn.changePost(token: other, id: id)
+            throw error
+        }
+        _ = try await LocalMySignIn.changePost(token: other, id: id)
+    }
+
     func testNotificationsArriveLiveAndOpeningOneOnlyReadsThatOne() async throws {
         let manager = manager()
         let (account, tokens) = try await signedIn(to: manager, person: "layla")

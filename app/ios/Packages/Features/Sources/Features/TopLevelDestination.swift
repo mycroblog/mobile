@@ -4,7 +4,7 @@ import SwiftUI
 /// A top-level destination of the app, in the order of ADR-0002 §6.
 ///
 /// The server-provided timelines are the local and the federated one; a server shows only those it offers.
-public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable {
+public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codable {
     case home
     case localTimeline
     case federatedTimeline

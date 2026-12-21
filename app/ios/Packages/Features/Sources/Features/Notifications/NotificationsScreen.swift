@@ -146,6 +146,8 @@ struct NotificationSummary: View {
 /// A notification without a status opens its actor, with the full profile available on the web.
 struct NotificationAccount: View {
     let account: Account
+    @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.socialModel) private var socialModel
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 72
 
     var body: some View {
@@ -159,7 +161,11 @@ struct NotificationAccount: View {
                     HandleText(address: handle)
                         .foregroundStyle(.secondary)
                 }
-                if let url = account.url, let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+                if let openAuthor, socialModel != nil {
+                    Button("View Profile") { openAuthor.open(account.id) }.buttonStyle(.bordered)
+                } else if let url = account.url, let scheme = url.scheme?.lowercased(),
+                    scheme == "https" || scheme == "http"
+                {
                     Link("View Profile", destination: url)
                         .buttonStyle(.bordered)
                 }

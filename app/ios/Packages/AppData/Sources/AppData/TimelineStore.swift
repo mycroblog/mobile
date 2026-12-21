@@ -93,6 +93,20 @@ public final class TimelineStore: ReaderStore {
                         wasLoaded INTEGER NOT NULL DEFAULT 0);
                     """)
         }
+        migrator.registerMigration("v5: social feeds") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE socialState (
+                        context TEXT NOT NULL, feed TEXT NOT NULL, olderCursor TEXT, readAt REAL NOT NULL,
+                        PRIMARY KEY(context, feed));
+                    CREATE TABLE socialEntry (
+                        context TEXT NOT NULL, feed TEXT NOT NULL, position INTEGER NOT NULL, id TEXT NOT NULL,
+                        postID TEXT, actors TEXT NOT NULL, unread INTEGER, tagCount INTEGER,
+                        PRIMARY KEY(context, feed, id),
+                        FOREIGN KEY(context, feed) REFERENCES socialState(context, feed) ON DELETE CASCADE);
+                    CREATE INDEX socialPost ON socialEntry(context, postID);
+                    """)
+        }
         return migrator
     }
 
@@ -419,7 +433,7 @@ public final class TimelineStore: ReaderStore {
                         WHERE context = ?
                         """, arguments: [context.key, removed, context.key])
                 for (table, column) in [
-                    ("notification", "postID"),
+                    ("socialEntry", "postID"), ("notification", "postID"),
                     ("timelineEntry", "postID"), ("postDisplay", "postID"), ("readingPosition", "anchorID"),
                     ("post", "id"),
                 ] {
@@ -525,7 +539,7 @@ public final class TimelineStore: ReaderStore {
         try await writer.write { db in
             for table in [
                 "account", "post", "timelineEntry", "timelineState", "readingPosition", "postDisplay", "thread",
-                "notification", "notificationState",
+                "notification", "notificationState", "socialEntry", "socialState",
             ] {
                 try db.execute(sql: "DELETE FROM \(table) WHERE context = ?", arguments: [context.key])
             }
@@ -580,7 +594,27 @@ public final class TimelineStore: ReaderStore {
                     """, arguments: [maxEntries])
             try db.execute(
                 sql: """
+                    DELETE FROM socialState WHERE rowid IN (
+                        SELECT id FROM (
+                            SELECT rowid AS id, ROW_NUMBER() OVER (PARTITION BY context ORDER BY readAt DESC) AS rank
+                            FROM socialState
+                        ) WHERE rank > 24);
+                    """)
+            try db.execute(
+                sql: """
+                    UPDATE socialState SET olderCursor = NULL
+                    WHERE EXISTS (SELECT 1 FROM socialEntry e WHERE e.context = socialState.context
+                        AND e.feed = socialState.feed AND e.position >= ?);
+                    DELETE FROM socialEntry WHERE position >= ?;
+                    """, arguments: [maxEntries, maxEntries])
+            try db.execute(
+                sql: """
                     DELETE FROM post WHERE NOT EXISTS (
+                        SELECT 1 FROM socialEntry s WHERE s.context = post.context AND s.postID = post.id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM socialEntry s JOIN post b ON b.context = s.context AND b.id = s.postID
+                        WHERE b.context = post.context AND b.boostOf = post.id)
+                    AND NOT EXISTS (
                         SELECT 1 FROM notification n WHERE n.context = post.context AND n.postID = post.id)
                     AND NOT EXISTS (
                         SELECT 1 FROM notification n JOIN post b ON b.context = n.context AND b.id = n.postID
@@ -599,6 +633,9 @@ public final class TimelineStore: ReaderStore {
             try db.execute(
                 sql: """
                     DELETE FROM account WHERE NOT EXISTS (
+                        SELECT 1 FROM socialEntry s JOIN json_each(s.actors) actor
+                        WHERE s.context = account.context AND actor.value = account.id)
+                    AND NOT EXISTS (
                         SELECT 1 FROM notification n WHERE n.context = account.context AND n.accountID = account.id)
                     AND NOT EXISTS (
                         SELECT 1 FROM post p WHERE p.context = account.context AND p.accountID = account.id)

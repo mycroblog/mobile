@@ -111,6 +111,10 @@ public final class PostingQueue: PostOutbox {
         }
     }
 
+    public func messageDraft(in context: ReaderContext) throws -> PostDraft? {
+        try draft(replyTo: PostDraft.messageTarget, in: context)
+    }
+
     public func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft? {
         try store.writer.read { db in
             try StoredPost.read(
@@ -121,6 +125,7 @@ public final class PostingQueue: PostOutbox {
     }
 
     public func hasWork(in context: ReaderContext) throws -> Bool {
+        if try accounts.hasSocialWork(context) { return true }
         if shareInbox?.pending().contains(where: { $0.context == context }) == true { return true }
         return try store.writer.read { db in
             try StoredPost.read(db, where: "context = ?", [context.key]).contains { post in

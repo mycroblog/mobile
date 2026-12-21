@@ -5,6 +5,7 @@ import SwiftUI
 /// indented by their reply depth, pulled to refresh. A post that is gone or not visible says so, with a way back.
 struct ThreadScreen: View {
     @Bindable var model: ThreadModel
+    @Environment(\.socialModel) private var socialModel
     /// Opens a post of the thread over it.
     let open: (String) -> Void
     /// Closes the thread.
@@ -91,6 +92,16 @@ struct ThreadScreen: View {
                         .padding(.horizontal)
                         .frame(maxWidth: readableWidth)
                         .frame(maxWidth: .infinity)
+                    if item.entry.role == .focus, let socialModel, socialModel.account.context == model.context {
+                        SocialPostControls(
+                            model: socialModel, item: item.timelineItem,
+                            contentVisible: !item.timelineItem.isContentHidden
+                                || model.openedContentWarnings.contains(item.id)
+                        )
+                        .padding(.horizontal)
+                        .frame(maxWidth: readableWidth)
+                        .frame(maxWidth: .infinity)
+                    }
                     Divider()
                 }
                 .measuredPost(item.id, in: geometry)

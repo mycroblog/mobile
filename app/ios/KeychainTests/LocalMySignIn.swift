@@ -13,7 +13,9 @@ actor LocalMySignIn {
     static let shared = LocalMySignIn()
 
     /// An independent client changes a post while the app reads its Home stream.
-    static func changePost(token: String, id: String? = nil, text: String? = nil) async throws -> String {
+    static func changePost(token: String, id: String? = nil, text: String? = nil, visibility: String = "unlisted")
+        async throws -> String
+    {
         var url = try origin().appending(path: "api/v1/statuses")
         if let id { url.append(path: id) }
         var request = URLRequest(url: url)
@@ -22,7 +24,7 @@ actor LocalMySignIn {
         request.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
         if let text {
             var body = ["text": text]
-            if id == nil { body["visibility"] = "unlisted" }
+            if id == nil { body["visibility"] = visibility }
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }

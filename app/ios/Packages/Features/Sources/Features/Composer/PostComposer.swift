@@ -26,13 +26,23 @@ final class PostComposer: Identifiable {
         self.finish = finish
     }
 
+    static func newMessage() -> PostDraft {
+        var draft = PostDraft()
+        draft.replyVisibility = .direct
+        draft.visibility = .direct
+        return draft
+    }
+
     static func newDraft(replyingTo item: TimelineItem?, as account: SignedInAccount) -> PostDraft {
         var draft = PostDraft(replyTo: item?.post.id)
         if let item {
             draft.replyVisibility = item.post.visibility
             draft.visibility = item.post.visibility
-            if draft.visibility == .direct, item.author.id != account.accountID, let handle = item.author.handle {
-                draft.text = handle + " "
+            if draft.visibility == .direct {
+                var recipients = item.post.actions?.mentions ?? [:]
+                if let handle = item.author.handle { recipients[item.author.id] = handle }
+                recipients.removeValue(forKey: account.accountID)
+                draft.text = Set(recipients.values).sorted().map { $0 + " " }.joined()
             }
         }
         return draft
@@ -52,6 +62,10 @@ final class PostComposer: Identifiable {
     var canSend: Bool {
         !isFinished && !isAddingMedia && !hasUnsavedChanges && visibilities.contains(draft.visibility)
             && !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (draft.visibility != .direct
+                || draft.text.split(whereSeparator: { $0.isWhitespace }).contains {
+                    $0.hasPrefix("@") && $0.count > 1
+                })
             && draft.language.count <= 35
     }
 
