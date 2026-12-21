@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.Flow
         ThreadEntity::class,
         ThreadEntryEntity::class,
     ],
-    version = 5,
+    version = 6,
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -185,7 +185,7 @@ abstract class TimelineDao {
 
     @Query(
         """
-        SELECT n.id, n.type, n.created_at, n.seen, actor.data AS actor,
+        SELECT n.id, n.type, n.created_at, n.seen, n.event_id, n.voice_room_id, actor.data AS actor,
                p.data AS post, a.data AS account, b.data AS boost, ba.data AS boost_account
         FROM notifications n
         LEFT JOIN accounts actor ON actor.context = n.context AND actor.id = n.actor_id
@@ -222,6 +222,9 @@ abstract class TimelineDao {
 
     @Query("DELETE FROM notifications WHERE context = :context")
     abstract suspend fun clearNotifications(context: String)
+
+    @Query("DELETE FROM notifications WHERE context = :context AND id = :id")
+    abstract suspend fun deleteNotification(context: String, id: String)
 
     @Query("DELETE FROM notification_states WHERE context = :context")
     abstract suspend fun clearNotificationState(context: String)

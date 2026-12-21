@@ -4,4 +4,6 @@
     <string name="search_accounts">Accounts</string>
     <string name="search_posts">Posts</string>
     <string name="search_tags">Hashtags</string>
+    <string name="search_follow">Follow hashtag</string>
+    <string name="search_unfollow">Unfollow hashtag</string>
 </resources>

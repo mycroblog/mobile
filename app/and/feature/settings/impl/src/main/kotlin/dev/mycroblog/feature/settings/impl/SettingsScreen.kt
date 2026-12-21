@@ -107,6 +107,15 @@ internal fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val selected = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey && !it.needsSignIn }
+    var section by rememberSaveable(selected?.context?.key) {
+        mutableStateOf<dev.mycroblog.core.model.AccountSection?>(null)
+    }
+    val current = section
+    if (current != null && selected != null) {
+        AccountSectionScreen(selected.context, current) { section = null }
+        return
+    }
     SettingsScreen(
         uiState = uiState,
         onChangeServer = onChangeServer,
@@ -114,6 +123,7 @@ internal fun SettingsRoute(
         onSwitch = viewModel::switchTo,
         onSignIn = onSignIn,
         onSignOut = viewModel::signOut,
+        onSection = if (selected != null) { value -> section = value } else null,
         onUp = onUp,
     )
 }
@@ -134,6 +144,7 @@ fun SettingsScreen(
     onSwitch: (SignedInAccount) -> Unit = {},
     onSignIn: (ServerAddress) -> Unit = {},
     onSignOut: (SignedInAccount) -> Unit = {},
+    onSection: ((dev.mycroblog.core.model.AccountSection) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
 ) {
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,6 +176,15 @@ fun SettingsScreen(
                     modifier = Modifier.clickable(onClick = onAddAccount),
                 ) {
                     Text(stringResource(R.string.settings_add_account))
+                }
+            }
+            if (onSection != null) {
+                val current = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey }
+                if (current != null) item { BrowserSettings(current.origin) }
+                items(dev.mycroblog.core.model.AccountSection.entries) { section ->
+                    ListItem(modifier = Modifier.clickable { onSection(section) }) {
+                        Text(stringResource(section.label()))
+                    }
                 }
             }
             if (uiState.accounts.isEmpty()) {
@@ -300,3 +320,38 @@ private fun String.unbroken(): String {
 
 /** An account's handle as a left-to-right isolate in the sentence it is put in. */
 private fun String.isolated(): String = "\u2066$this\u2069"
+
+@Composable
+private fun BrowserSettings(origin: String) {
+    var expanded by rememberSaveable(origin) { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Column {
+        ListItem(modifier = Modifier.clickable { expanded = !expanded }) { Text(stringResource(R.string.tools_web)) }
+        if (expanded) {
+            BrowserSetting(origin, "security", R.string.tools_web_security)
+            BrowserSetting(origin, "security/passkey", R.string.tools_web_security_passkey)
+            BrowserSetting(origin, "security/two-factor", R.string.tools_web_security_two_factor)
+            BrowserSetting(origin, "security/password", R.string.tools_web_security_password)
+            BrowserSetting(origin, "account/export", R.string.tools_web_account_export)
+            BrowserSetting(origin, "account/import", R.string.tools_web_account_import)
+            BrowserSetting(origin, "account/move", R.string.tools_web_account_move)
+            BrowserSetting(origin, "account/auto-delete", R.string.tools_web_account_auto_delete)
+            BrowserSetting(origin, "account", R.string.tools_web_account)
+            BrowserSetting(origin, "apps", R.string.tools_web_apps)
+        }
+    }
+}
+
+@Composable
+internal fun BrowserSetting(origin: String, path: String, @androidx.annotation.StringRes label: Int) {
+    val handler = androidx.compose.ui.platform.LocalUriHandler.current
+    val url = origin.trimEnd('/') + "/settings/" + path
+    var failed by remember(url) { mutableStateOf(false) }
+    TextButton(onClick = {
+        try {
+            handler.openUri(url)
+        } catch (_: IllegalArgumentException) {
+            failed = true
+        }
+    }) { Text(stringResource(label)) }
+    if (failed) Text(url)
+}

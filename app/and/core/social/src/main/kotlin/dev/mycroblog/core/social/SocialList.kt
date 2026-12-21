@@ -42,6 +42,7 @@ import dev.mycroblog.core.designsystem.AccountRequired
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.EmojiRun
 import dev.mycroblog.core.model.ReaderContext
@@ -131,6 +132,7 @@ fun SocialList(
     media: (String, Int) -> Unit = { _, _ -> },
     person: (String) -> Unit = {},
     hashtag: (String) -> Unit = {},
+    tool: @Composable (CommunityItem) -> Unit = {},
 ) {
     LaunchedEffect(context, feed) { model.load(context, feed) }
     Scaffold(
@@ -185,6 +187,7 @@ fun SocialList(
                                 },
                             )
                         }
+                        items(page.tools, key = { it.id }) { tool(it) }
                         items(page.messages, key = { it.id }) { message(it) }
                         items(page.posts, key = { it.id }) { SocialPost(it, open, media) }
                         if (page.hasOlder) {

@@ -43,6 +43,23 @@ class NotificationsViewModel @Inject constructor(private val source: Notificatio
         }
     }
 
+    internal fun markThrough(context: ReaderContext, id: String) = mutate { source.markThrough(context, id) }
+
+    internal fun dismiss(context: ReaderContext, id: String) = mutate { source.dismiss(context, id) }
+
+    private fun mutate(action: suspend () -> TimelineLoad) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                failed = action() is TimelineLoad.Failed
+                if (!failed) readFailure = null
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     internal fun read(context: ReaderContext, id: String) {
         readFailure = null
         viewModelScope.launch {

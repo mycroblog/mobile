@@ -10,10 +10,14 @@ import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.feature.events.api.EventKey
 import dev.mycroblog.feature.notifications.api.NotificationAccountKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
+import dev.mycroblog.feature.profile.api.ProfileFeedKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.notificationsEntries(
@@ -29,7 +33,9 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         if (context == null) {
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
-            NotificationsScreen(context, model, navigateUp(key), requestPush) { item ->
+            NotificationsScreen(context, model, navigateUp(key), requestPush, requests = {
+                openDetail(ProfileFeedKey(SocialKind.NOTIFICATION_REQUESTS))
+            }) { item ->
                 model.open(context, item, openDetail)
             }
         }
@@ -50,6 +56,14 @@ fun NotificationsViewModel.open(context: ReaderContext, item: NotificationItem, 
     if (!item.read) read(context, item.id)
     val post = item.post
     val actor = item.account
+    item.eventId?.let {
+        openDetail(EventKey(it))
+        return
+    }
+    item.voiceRoomId?.let {
+        openDetail(VoiceRoomKey(it))
+        return
+    }
     if (post != null) {
         openDetail(ThreadKey(context, post.post.id))
     } else if (actor != null) {

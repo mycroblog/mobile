@@ -90,6 +90,7 @@ import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
+import dev.mycroblog.feature.events.impl.eventsEntries
 import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.NotificationsViewModel
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
@@ -101,6 +102,7 @@ import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
+import dev.mycroblog.feature.voice.impl.voiceEntries
 
 /**
  * The root of the app: the shown context's navigation ([ContextRoot]). Each context (an account, or a server read
@@ -246,6 +248,16 @@ private fun ContextRoot(
         },
     )
 
+    val voiceTap by viewModel.voice.returnToCall.collectAsStateWithLifecycle()
+    LaunchedEffect(reader, voiceTap) {
+        val token = voiceTap ?: return@LaunchedEffect
+        val session = viewModel.voice.current ?: return@LaunchedEffect
+        if (session.token == token && session.context == reader) {
+            state.showVoice()
+            viewModel.voice.returnToCall.compareAndSet(token, null)
+        }
+    }
+
     val pushTap by viewModel.pushTap.collectAsStateWithLifecycle()
     LaunchedEffect(reader, pushTap) {
         val tap = pushTap?.takeIf { it.context == reader } ?: return@LaunchedEffect
@@ -272,6 +284,8 @@ private fun ContextRoot(
             notificationAccess.value ?: access()
         }, reader, notifications, requestPush, state::openDetail)
         val signedInAccess = { notificationAccess.value ?: access() }
+        eventsEntries(state::navigateUp, signedInAccess, reader, state::navigate)
+        voiceEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         searchEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         messagesEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         profileEntries(state::navigateUp, signedInAccess, reader, state::navigate)

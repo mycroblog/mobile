@@ -26,7 +26,10 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
-    listOf("timeline", "notifications", "search", "messages", "profile", "bookmarks", "settings").forEach {
+    listOf(
+        "timeline", "notifications", "search", "messages", "profile", "bookmarks",
+        "events", "voice", "settings",
+    ).forEach {
         implementation(project(":feature:$it:impl"))
     }
 

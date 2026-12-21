@@ -18,6 +18,8 @@ dependencies {
     // The engine of the HttpClient on Android. The repositories take the engine from Hilt (HttpEngineModule), so a
     // test can give another one.
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.webrtc)
+    implementation(libs.okhttp)
     // The store (ADR-0008 §7), with the SQLite it bundles, and the preferences of the reader.
     implementation(libs.androidx.room3.runtime)
     implementation(libs.androidx.sqlite.bundled)

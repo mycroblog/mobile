@@ -9,12 +9,30 @@ import dev.mycroblog.core.data.auth.RefreshResult
 import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.OutboxDatabase
+import dev.mycroblog.core.model.AccountButton
+import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.ActionKind
+import dev.mycroblog.core.model.ArticleDraft
+import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.CommunityDetails
+import dev.mycroblog.core.model.DraftAction
+import dev.mycroblog.core.model.DraftConflict
+import dev.mycroblog.core.model.EventChange
+import dev.mycroblog.core.model.EventDate
+import dev.mycroblog.core.model.EventFeed
+import dev.mycroblog.core.model.EventPlaces
+import dev.mycroblog.core.model.EventPoll
+import dev.mycroblog.core.model.EventReminderSettings
+import dev.mycroblog.core.model.EventSection
+import dev.mycroblog.core.model.EventSettings
+import dev.mycroblog.core.model.FilterWord
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.MediaType
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.RoomAction
+import dev.mycroblog.core.model.RoomEvent
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInResult
@@ -24,12 +42,14 @@ import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.VoiceSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
@@ -120,6 +140,349 @@ class SignInIntegrationTest {
 
     private suspend fun status(accessToken: String, origin: String = LocalMy.url): Int =
         HeadlessMy.verifyCredentials(accessToken, origin).first
+
+    @Test
+    fun articlesPollsAndQuotesUseTheSameDurableDeliveryQueue() = runBlocking<Unit> {
+        val (host, token) = add(HeadlessMy.layla)
+        val reader = host.context
+        val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val storage = OutboxStorage(queue, folder.newFolder(), PostScheduler { _, _ -> })
+        val repository =
+            PostRepository(
+                engine,
+                accounts,
+                TimelineSync(engine, database, readers, accounts),
+                ThreadSync(engine, database, accounts),
+                storage,
+            )
+        val home = TimelineRepository(database).posts(reader, HomeTimeline)
+        val created = mutableListOf<String>()
+        suspend fun send(draft: PostDraft): dev.mycroblog.core.model.PostRecord {
+            val key = repository.enqueue(reader, null, draft)
+            assertTrue(repository.send(key))
+            val pending = repository.observe(reader).first()
+            assertTrue(pending.toString(), pending.isEmpty())
+            val post = home.first().first().post
+            created += post.id
+            return post
+        }
+        try {
+            val article = send(PostDraft("## A heading", article = ArticleDraft("A title")))
+            assertEquals("A title", article.article?.title)
+            val poll = send(PostDraft("Choose one", poll = EventPoll(listOf("Tea", "Coffee"), 3600, false, false)))
+            assertEquals(2, poll.poll?.options?.size)
+            val quote = send(PostDraft("A quote", quotedStatusId = poll.id))
+            assertEquals(poll.id, quote.quotedPostId)
+        } finally {
+            for (id in created.asReversed()) HeadlessMy.changePost(token.accessToken, id)
+            queue.close()
+        }
+    }
+
+    @Test
+    fun serverDraftsRespectVersionsAndScheduleAndPublishArticles() = runBlocking<Unit> {
+        val (host, token) = add(HeadlessMy.layla)
+        val reader = host.context
+        val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val storage = OutboxStorage(queue, folder.newFolder(), PostScheduler { _, _ -> })
+        val drafts =
+            DraftRepository(
+                engine,
+                accounts,
+                storage,
+                database,
+                TimelineSync(engine, database, readers, accounts),
+                ThreadSync(engine, database, accounts),
+            )
+        fun key() = UUID.randomUUID().toString()
+        val title = "Draft " + key().take(7)
+        val article =
+            PostDraft(
+                text = "## Introduction\n\nHello!",
+                article = ArticleDraft(title),
+                visibility = PostVisibility.UNLISTED,
+                language = "en",
+            )
+        val created = drafts.save(reader, article, null, key())
+        var published = false
+        try {
+            val first = drafts.get(reader, created.id)
+            assertTrue(drafts.preview(reader, article).html.contains("Introduction"))
+            drafts.save(reader, article.copy(text = "Revised"), null, key(), first)
+            val stale = runCatching { drafts.save(reader, article, null, key(), first) }.exceptionOrNull()
+            assertTrue(stale is DraftConflict)
+            drafts.act(reader, created.id, DraftAction.Schedule(System.currentTimeMillis() + 86400000), key())
+            drafts.refresh(reader)
+            assertTrue(drafts.observe(reader).first().rows.single { it.id == created.id }.scheduled != null)
+            drafts.act(reader, created.id, DraftAction.Schedule(null), key())
+            drafts.act(reader, created.id, DraftAction.Publish, key())
+            published = true
+            val status = TimelineRepository(database).posts(reader, HomeTimeline).first().first {
+                it.post.article?.title ==
+                    title
+            }
+            try {
+                val source = drafts.article(reader, status.id)
+                assertEquals("Revised", source.text)
+                drafts.edit(reader, status.id, source.copy(text = "Edited"), key())
+                assertEquals("Edited", drafts.article(reader, status.id).text)
+            } finally {
+                HeadlessMy.changePost(token.accessToken, status.id)
+            }
+        } finally {
+            if (!published) drafts.act(reader, created.id, DraftAction.Delete, key())
+            queue.close()
+        }
+    }
+
+    @Test
+    fun profileToolsPersistAcrossRefreshAndAreScopedToTheReader() = runBlocking<Unit> {
+        val context = add(HeadlessMy.layla).first.context
+        val social = SocialRepository(engine, database, accounts)
+        val label = "tools" + UUID.randomUUID().toString().take(7)
+        suspend fun read(kind: SocialKind, value: String = ""): SocialPage {
+            val feed = SocialFeed(kind, value)
+            assertEquals(kind.name, TimelineLoad.Loaded, social.load(context, feed))
+            return social.observe(context, feed).first()
+        }
+        suspend fun act(kind: SocialKind, action: CommunityAction) {
+            val result = social.manage(context, SocialFeed(kind), action, UUID.randomUUID().toString())
+            assertEquals(action.toString(), TimelineLoad.Loaded, result)
+        }
+        for (kind in listOf(
+            SocialKind.BLOCKS,
+            SocialKind.MUTES,
+            SocialKind.FOLLOW_REQUESTS,
+            SocialKind.REPORTS,
+            SocialKind.ANNOUNCEMENTS,
+            SocialKind.INTERACTION_REQUESTS,
+            SocialKind.NOTIFICATION_REQUESTS,
+        )) {
+            read(kind)
+        }
+        val other = read(SocialKind.ACCOUNTS, "ren").accounts.first { it.handle == "@ren" }
+        read(SocialKind.FEATURED_TAGS, other.id)
+        read(SocialKind.SUGGESTIONS)
+        val feed = SocialFeed(SocialKind.PROFILE, other.id)
+        suspend fun relationship() = checkNotNull(read(SocialKind.PROFILE, other.id).profile?.relation)
+        suspend fun change(action: CommunityAction) {
+            val result = social.manage(context, feed, action, UUID.randomUUID().toString())
+            assertEquals(action.toString(), TimelineLoad.Loaded, result)
+        }
+        val original = relationship()
+        try {
+            change(CommunityAction.Note(other.id, label))
+            assertEquals(label, relationship().note)
+            change(CommunityAction.Subscribe(other.id, !original.subscribed))
+            assertEquals(!original.subscribed, relationship().subscribed)
+        } finally {
+            change(CommunityAction.Note(other.id, original.note))
+            change(CommunityAction.Subscribe(other.id, original.subscribed))
+        }
+        val tags = SocialKind.FOLLOWED_TAGS
+        act(tags, CommunityAction.Hashtag(label, true))
+        try {
+            assertTrue(read(tags).tools.any { it.id == label })
+        } finally {
+            act(tags, CommunityAction.Hashtag(label, false))
+        }
+        val lists = SocialKind.LISTS
+        act(lists, CommunityAction.NameList(null, label))
+        val list = read(lists).tools.single { (it.details as CommunityDetails.NamedList).name == label }
+        try {
+            act(lists, CommunityAction.NameList(list.id, label + "2"))
+            read(SocialKind.LIST_POSTS, list.id)
+            read(SocialKind.LIST_ACCOUNTS, list.id)
+        } finally {
+            act(lists, CommunityAction.DeleteList(list.id))
+        }
+        val filters = SocialKind.FILTERS
+        val filter = CommunityDetails.Filter(label, false, listOf("home"), listOf(FilterWord(label, true)), null)
+        act(filters, CommunityAction.SaveFilter(null, filter))
+        val rule = read(filters).tools.single { (it.details as CommunityDetails.Filter).title == label }
+        try {
+            act(filters, CommunityAction.SaveFilter(rule.id, filter.copy(hide = true)))
+            assertTrue((read(filters).tools.single { it.id == rule.id }.details as CommunityDetails.Filter).hide)
+        } finally {
+            act(filters, CommunityAction.DeleteFilter(rule.id))
+        }
+    }
+
+    @Test
+    fun eventsPollInvitationsAttendanceBoardAndCalendarStayWithTheirReader() = runBlocking<Unit> {
+        val host = add(HeadlessMy.layla).first
+        val guest = add(HeadlessMy.ren).first
+        val context = host.context
+        val events = EventRepository(engine, database, accounts)
+        val settings = EventSettings(
+            "Agenda", "Planning", "Asia/Tokyo", 10, "invited", "approved", "readers", "manual",
+            EventPlaces(venue = "Library", address = "Main Street"),
+        )
+        val start = (System.currentTimeMillis() / 60000 + 1440) * 60000
+        val date = EventDate(start, start + 3600000)
+        val create = EventChange.Create(settings, listOf(date), true)
+        val result = events.change(context, null, create, UUID.randomUUID().toString())
+        assertEquals(TimelineLoad.Loaded, result.outcome)
+        val id = checkNotNull(result.id)
+        suspend fun act(action: EventChange, user: SignedInAccount = host) {
+            val response = events.change(user.context, id, action, UUID.randomUUID().toString())
+            assertEquals(action.toString(), TimelineLoad.Loaded, response.outcome)
+        }
+        suspend fun read(feed: EventFeed, user: SignedInAccount = host) = events.run {
+            assertEquals(feed.toString(), TimelineLoad.Loaded, load(user.context, feed))
+            observe(user.context, feed).first()
+        }
+        val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val storage = OutboxStorage(queue, folder.newFolder(), PostScheduler { _, _ -> })
+        val posts = PostRepository(
+            engine,
+            accounts,
+            TimelineSync(engine, database, readers, accounts),
+            ThreadSync(engine, database, accounts),
+            storage,
+        )
+        try {
+            val details = EventFeed(EventSection.DETAILS, id)
+            val original = read(details).events.single()
+            assertEquals("unscheduled", original.state)
+            act(EventChange.Edit(original, settings.copy(title = "Revised agenda"), null))
+            act(EventChange.Invitation(guest.id, true))
+            assertEquals(guest.id, read(EventFeed(EventSection.INVITATIONS, id)).people.single().account.id)
+            val dates = EventFeed(EventSection.DATES, id)
+            val slot = read(dates).dates.single().id
+            act(EventChange.AddDate(EventDate(start + 86400000, start + 90000000)))
+            act(EventChange.Withdraw(read(dates).dates.single { it.id != slot }.id))
+            act(EventChange.Vote(slot, "yes"), guest)
+            val ballots = EventFeed(EventSection.VOTES, id, slot, vote = "yes")
+            assertEquals(guest.id, read(ballots).people.single().account.id)
+            act(EventChange.Confirm(slot))
+            act(EventChange.Respond("going"), guest)
+            assertEquals("", read(details, guest).events.single().settings.places.venue)
+            act(EventChange.Approval(guest.id, true))
+            assertEquals("Library", read(details, guest).events.single().settings.places.venue)
+            assertTrue(
+                read(EventFeed(EventSection.ATTENDEES, id)).people.any {
+                    it.account.id == guest.id && it.approved
+                },
+            )
+            assertTrue(checkNotNull(events.calendar(guest.context, id)).contains("BEGIN:VEVENT"))
+            val board = EventFeed(EventSection.BOARD, id)
+            val post = PostDraft("Agenda question", eventId = id)
+            val key = posts.enqueue(context, null, post, "board:$id")
+            assertTrue(posts.send(key))
+            assertTrue(posts.observe(context).first().isEmpty())
+            val item = read(board).posts.single().post
+            assertEquals(id, item.eventId)
+            assertFalse(item.allowsBoost)
+            assertFalse(item.allowsReply)
+            assertTrue(TimelineRepository(database).posts(context, HomeTimeline).first().none { it.id == item.id })
+            act(EventChange.Approval(guest.id, false))
+            act(EventChange.Invitation(guest.id, false))
+            act(EventChange.Organizer(guest.id, true))
+            assertTrue(read(details, guest).events.single().coorganizer)
+            act(EventChange.Organizer(guest.id, false))
+            val reminders = EventFeed(EventSection.REMINDERS)
+            val old = checkNotNull(read(reminders).reminders)
+            try {
+                act(EventChange.Reminders(EventReminderSettings(listOf(20))))
+                assertEquals(listOf(20), read(reminders).reminders?.minutes)
+            } finally {
+                act(EventChange.Reminders(old))
+            }
+        } finally {
+            queue.close()
+            act(EventChange.Cancel("Integration test finished"))
+        }
+    }
+
+    @Test
+    fun accountToolsReadSettingsAndUpdateOnlyTheChosenNotificationRule() = runBlocking<Unit> {
+        val context = add(HeadlessMy.layla).first.context
+        val tools = AccountToolRepository(engine, accounts)
+        val sections = listOf(
+            AccountSection.PUBLISHING, AccountSection.DELIVERY, AccountSection.SESSIONS,
+            AccountSection.APPS, AccountSection.SUBSCRIPTIONS, AccountSection.DOMAINS, AccountSection.TAGS,
+            AccountSection.INVITES, AccountSection.BADGES, AccountSection.ALIASES, AccountSection.DIRECTORY,
+            AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS, AccountSection.RESTRICTIONS,
+        )
+        for (section in sections) {
+            try {
+                tools.page(context, section)
+                assertFalse(section in listOf(AccountSection.SESSIONS, AccountSection.APPS, AccountSection.INVITES))
+            } catch (error: dev.mycroblog.core.model.AccountToolUnavailable) {
+                when (section) {
+                    AccountSection.SESSIONS, AccountSection.APPS, AccountSection.INVITES,
+                    AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS,
+                    -> assertEquals(403, error.status)
+
+                    AccountSection.RESTRICTIONS -> assertEquals(404, error.status)
+
+                    else -> throw AssertionError("Unexpected refusal of $section", error)
+                }
+            } catch (error: Exception) {
+                throw AssertionError("Could not load $section", error)
+            }
+        }
+        suspend fun rules() = tools.page(context, AccountSection.REQUESTS).items.associate { it.target to it.detail }
+        val original = rules()
+        val before = original.getValue("new")
+        val after = if (before == "accept") "filter" else "accept"
+        try {
+            tools.apply(context, AccountSection.REQUESTS, "new", AccountButton.CHOOSE, after)
+            assertEquals(original + ("new" to after), rules())
+        } finally {
+            tools.apply(context, AccountSection.REQUESTS, "new", AccountButton.CHOOSE, before)
+        }
+    }
+
+    @Test
+    fun voiceSessionsReceiveRoomStateAndRespectTheCurrentSessionOnLeave() = runBlocking<Unit> {
+        val host = add(HeadlessMy.Person("hana")).first.context
+        val guest = add(HeadlessMy.ren).first.context
+        val rooms = VoiceRepository(engine, accounts)
+        val settings = VoiceSettings("Listening together", speakers = "manual", capacity = 4)
+        val opened = rooms.open(host, settings)
+        val id = opened.room.id
+        try {
+            assertTrue(rooms.list(guest, false, "", null).entries.any { it.id == id })
+            rooms.edit(host, id, settings.copy(description = "Music"))
+            val joined = rooms.join(guest, id)
+            assertEquals("Music", joined.room.settings.description)
+            assertFalse(joined.grant.json.isBlank())
+            val state = CompletableDeferred<RoomEvent.State>()
+            val mic = CompletableDeferred<RoomEvent.Microphone>()
+            val stream = launch {
+                rooms.stream(guest, id, joined.session) { event ->
+                    if (event is RoomEvent.State) state.complete(event)
+                    if (event is RoomEvent.Microphone && event.on) mic.complete(event)
+                }
+            }
+            try {
+                val live = withTimeout(15000) { state.await() }
+                assertTrue(live.room.people.any { it.session == joined.session })
+                rooms.heartbeat(guest, id, joined.session)
+                rooms.mic(host, id, opened.session, true)
+                assertEquals(host.accountId, withTimeout(15000) { mic.await() }.participant)
+                rooms.mic(host, id, opened.session, false)
+                rooms.act(guest, id, RoomAction.RAISE)
+                rooms.act(host, id, RoomAction.GRANT, checkNotNull(guest.accountId))
+                rooms.act(guest, id, RoomAction.SPEAK)
+                assertTrue(rooms.room(host, id).people.single { it.id == guest.accountId }.speaker)
+                rooms.act(guest, id, RoomAction.LISTEN)
+            } finally {
+                stream.cancelAndJoin()
+            }
+            val replacement = rooms.join(guest, id)
+            rooms.leave(guest, id, joined.session)
+            rooms.heartbeat(guest, id, replacement.session)
+            rooms.leave(guest, id, replacement.session)
+            assertEquals(1, rooms.room(host, id).count)
+        } finally {
+            rooms.act(host, id, RoomAction.END)
+        }
+        assertFalse(rooms.summary(guest, id).available)
+        assertTrue(rooms.list(host, true, "", null).entries.any { it.id == id && !it.available })
+    }
 
     @Test
     fun aPollVoteAndAccountChangesUpdateTheOpenProfile() = runBlocking<Unit> {

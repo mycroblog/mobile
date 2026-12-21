@@ -4,6 +4,8 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":feature:events:api"))
+    implementation(project(":feature:voice:api"))
     implementation(project(":core:model"))
     implementation(project(":feature:timeline:api"))
     implementation(project(":feature:profile:api"))

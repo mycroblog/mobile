@@ -13,18 +13,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.social.SocialList
 import dev.mycroblog.core.social.WithAccount
 import dev.mycroblog.feature.profile.api.AccountProfileKey
@@ -94,12 +99,25 @@ fun EntryProviderScope<NavKey>.searchEntries(
         val title = "#${key.name}"
         val up = navigateUp(key)
         WithAccount(title, context, access, up) { reader, model ->
+            val followed = SocialFeed(SocialKind.FOLLOWED_TAGS)
+            val tags by remember(reader) { model.observe(reader, followed) }.collectAsStateWithLifecycle(SocialPage())
+            LaunchedEffect(reader) { model.refreshTags(reader) }
+            val following = tags.tools.any {
+                (it.details as? CommunityDetails.Hashtag)?.name?.equals(key.name, true) == true
+            }
             SocialList(
                 title,
                 reader,
                 SocialFeed(SocialKind.HASHTAG, key.name),
                 model,
                 up,
+                header = {
+                    if (tags.loaded) {
+                        TextButton(enabled = !model.writing, onClick = {
+                            model.manage(reader, followed, CommunityAction.Hashtag(key.name, !following))
+                        }) { Text(stringResource(if (following) R.string.search_unfollow else R.string.search_follow)) }
+                    }
+                },
                 open = { navigate(ThreadKey(reader, it)) },
                 media = { id, index -> navigate(MediaViewerKey(reader, id, index)) },
             )

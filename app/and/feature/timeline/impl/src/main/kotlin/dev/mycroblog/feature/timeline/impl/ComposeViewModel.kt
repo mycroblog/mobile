@@ -11,12 +11,17 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.ArticlePreview
+import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.PostVisibility
+import dev.mycroblog.core.model.ServerDraft
+import dev.mycroblog.core.model.ServerDrafts
 import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.feature.timeline.api.ComposeKey
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -31,6 +36,7 @@ class ComposeViewModel @AssistedInject constructor(
     private val accounts: Accounts,
     private val threads: ThreadStore,
     private val people: Notifications,
+    private val server: ServerDrafts,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -40,8 +46,24 @@ class ComposeViewModel @AssistedInject constructor(
     private val writes = Mutex()
     private val context = key.context
     val direct = key.direct || key.directTo != null
-    private val draftId = if (direct) "direct:${key.directTo.orEmpty()}" else key.shareId ?: key.replyId
+    private val draftId = when {
+        key.serverDraftId != null -> "server:${key.serverDraftId}"
+        key.editArticleId != null -> "article:${key.editArticleId}"
+        key.quotedStatusId != null -> "quote:${key.quotedStatusId}"
+        direct -> "direct:${key.directTo.orEmpty()}"
+        else -> key.shareId ?: key.replyId
+    }
+    val remote = key.serverDraftId != null
+    val editingArticle = key.editArticleId != null
     val replying = key.replyId != null
+    val mayWriteArticle =
+        !replying && !direct && key.shareId == null && key.quotedStatusId == null && !editingArticle && !remote
+    private var existing: ServerDraft? = null
+    private var requestKey = UUID.randomUUID().toString()
+    var preview by mutableStateOf<ArticlePreview?>(null)
+        private set
+    var conflict by mutableStateOf(false)
+        private set
     var handle by mutableStateOf("")
         private set
     var recipient by mutableStateOf<String?>(null)
@@ -64,9 +86,29 @@ class ComposeViewModel @AssistedInject constructor(
     fun load() = runExclusive(R.string.compose_read_error) {
         val account = accounts.accounts.first().first { it.context == context && !it.needsSignIn }
         handle = account.handle
+        val saved = outbox.load(context, draftId)
+        key.serverDraftId?.let { id ->
+            val result = server.get(context, id)
+            existing = result
+            draft = saved ?: result.draft
+            audiences =
+                if (result.reply == null &&
+                    result.draft.quotedStatusId == null
+                ) {
+                    PostVisibility.entries
+                } else {
+                    replyAudiences(result.draft.visibility)
+                }
+            return@runExclusive
+        }
+        key.editArticleId?.let { id ->
+            draft = saved ?: server.article(context, id)
+            return@runExclusive
+        }
         val original = key.replyId?.let { threads.post(context, it).first() }
         val visibility = when {
             direct -> PostVisibility.DIRECT
+            key.quotedStatusId != null -> key.quotedVisibility ?: PostVisibility.DIRECT
             replying -> original?.post?.visibility ?: PostVisibility.DIRECT
             else -> PostVisibility.PUBLIC
         }
@@ -86,14 +128,13 @@ class ComposeViewModel @AssistedInject constructor(
         }.distinct()
         recipient = if (recipients.isEmpty()) original?.author?.handle else recipients.joinToString(" ")
         val mention = recipients.joinToString("") { "$it " }
-        val saved = outbox.load(context, draftId)
         if (key.shareId != null && saved == null) {
             // A previous process may have committed the share just before the activity was restored.
             closed = true
             return@runExclusive
         }
         draft = when {
-            saved == null -> PostDraft(text = mention, visibility = visibility)
+            saved == null -> PostDraft(text = mention, visibility = visibility, quotedStatusId = key.quotedStatusId)
             saved.visibility in audiences -> saved
             else -> saved.copy(visibility = visibility)
         }
@@ -101,6 +142,8 @@ class ComposeViewModel @AssistedInject constructor(
 
     fun edit(value: PostDraft) {
         if (busy || closed) return
+        requestKey = UUID.randomUUID().toString()
+        preview = null
         draft = value
         viewModelScope.launch {
             writes.withLock {
@@ -112,7 +155,7 @@ class ComposeViewModel @AssistedInject constructor(
     fun attach(uris: List<String>) {
         if (uris.isEmpty()) return
         val before = draft ?: return
-        if (before.media.size + uris.size > 4) {
+        if (before.media.size + uris.size > (if (before.article == null) 4 else 1)) {
             error = R.string.compose_max
             return
         }
@@ -122,6 +165,7 @@ class ComposeViewModel @AssistedInject constructor(
                 val current = checkNotNull(draft)
                 val updated = current.copy(media = current.media + media)
                 outbox.save(context, draftId, updated)
+                requestKey = UUID.randomUUID().toString()
                 draft = updated
             }
         }
@@ -139,9 +183,52 @@ class ComposeViewModel @AssistedInject constructor(
 
     fun send() = runExclusive(R.string.compose_queue_error) {
         val value = checkNotNull(draft)
-        require(value.text.isNotBlank() && value.visibility in audiences)
-        outbox.enqueue(context, key.replyId, value, draftId)
+        require(value.canSend() && value.visibility in audiences && !remote)
+        val articleId = key.editArticleId
+        if (articleId != null) {
+            server.edit(context, articleId, value, requestKey)
+            outbox.discardDraft(context, draftId)
+        } else {
+            outbox.enqueue(context, key.replyId, value, draftId)
+        }
         closed = true
+    }
+
+    fun saveRemote(copy: Boolean = false) = runExclusive(R.string.drafts_failed) {
+        val value = checkNotNull(draft)
+        val existing = existing
+        try {
+            server.save(context, value, existing?.reply ?: key.replyId, requestKey, if (copy) null else existing)
+        } catch (e: DraftConflict) {
+            conflict = true
+            requestKey = UUID.randomUUID().toString()
+            return@runExclusive
+        }
+        outbox.discardDraft(context, draftId)
+        closed = true
+    }
+
+    fun reload() = runExclusive(R.string.drafts_failed) {
+        val result = server.get(context, checkNotNull(key.serverDraftId))
+        outbox.discardDraft(context, draftId)
+        existing = result
+        draft = result.draft
+        requestKey = UUID.randomUUID().toString()
+        conflict = false
+    }
+
+    fun previewArticle() = runExclusive(R.string.drafts_failed) {
+        preview = server.preview(context, checkNotNull(draft))
+    }
+
+    fun insertImage(uri: String) = runExclusive(R.string.compose_attach_error) {
+        val old = checkNotNull(draft)
+        val id = server.insertImage(context, outbox.importMedia(context, uri))
+        val next = old.copy(text = old.text + "\n\n![](media:$id)")
+        outbox.save(context, draftId, next)
+        preview = null
+        requestKey = UUID.randomUUID().toString()
+        draft = next
     }
 
     private fun runExclusive(@StringRes message: Int, block: suspend () -> Unit) {

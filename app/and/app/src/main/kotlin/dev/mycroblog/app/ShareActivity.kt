@@ -104,7 +104,7 @@ private fun Intent.readShare(app: Context): SharedContent {
 private fun ShareScreen(model: ShareViewModel, onClose: () -> Unit) {
     val destination = model.destination
     if (destination != null) {
-        PostEditor(destination, onClose)
+        PostEditor(destination, onClose = onClose)
         return
     }
     BackHandler { model.cancel() }

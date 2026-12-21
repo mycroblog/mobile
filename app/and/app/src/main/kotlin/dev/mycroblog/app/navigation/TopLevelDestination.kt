@@ -3,7 +3,9 @@ package dev.mycroblog.app.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Notifications
@@ -12,7 +14,9 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Headset
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Notifications
@@ -24,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.app.R
 import dev.mycroblog.feature.bookmarks.api.BookmarksKey
+import dev.mycroblog.feature.events.api.EventsKey
 import dev.mycroblog.feature.messages.api.MessagesKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
 import dev.mycroblog.feature.profile.api.ProfileKey
@@ -32,6 +37,7 @@ import dev.mycroblog.feature.settings.api.SettingsKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.HomeTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
+import dev.mycroblog.feature.voice.api.VoiceKey
 
 /**
  * The top-level destinations of ADR-0002 §6, in its order. The navigation rail shows them all; the navigation bar,
@@ -70,5 +76,7 @@ enum class TopLevelDestination(
         Icons.Filled.Bookmark,
         Icons.Outlined.BookmarkBorder,
     ),
+    EVENTS(EventsKey, R.string.destination_events, Icons.Filled.Event, Icons.Outlined.Event),
+    VOICE(VoiceKey, R.string.destination_voice, Icons.Filled.Headset, Icons.Outlined.Headset),
     SETTINGS(SettingsKey, R.string.destination_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 }

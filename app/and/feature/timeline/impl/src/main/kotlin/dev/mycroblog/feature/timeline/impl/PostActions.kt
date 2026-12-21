@@ -77,6 +77,9 @@ internal fun PostActions(
     item: TimelinePost,
     contentOpen: Boolean,
     profile: (String) -> Unit,
+    board: (String) -> Unit,
+    open: (String) -> Unit,
+    quote: (String) -> Unit,
     model: SocialViewModel = hiltViewModel(),
 ) {
     val post = item.post
@@ -114,11 +117,19 @@ internal fun PostActions(
                     act(if (post.boosted) ActionKind.UNBOOST else ActionKind.BOOST)
                 }
             }
-            Action(if (post.bookmarked) R.string.action_unbookmark else R.string.action_bookmark, model) {
-                act(if (post.bookmarked) ActionKind.UNBOOKMARK else ActionKind.BOOKMARK)
+            val event = post.eventId
+            if (event != null) {
+                TextButton(onClick = { board(event) }) { Text(stringResource(R.string.action_board)) }
+            } else {
+                Action(if (post.bookmarked) R.string.action_unbookmark else R.string.action_bookmark, model) {
+                    act(if (post.bookmarked) ActionKind.UNBOOKMARK else ActionKind.BOOKMARK)
+                }
             }
+            PostMoreActions(
+                context, post, own, contentOpen || !item.contentHidden, pending == null, model, profile, open, quote,
+            )
             if (own) {
-                if (post.poll == null && post.omittedMediaCount == 0) {
+                if (post.poll == null && post.omittedMediaCount == 0 && post.article == null) {
                     Action(R.string.action_edit, model) { dialog = ActionKind.EDIT }
                 }
                 Action(R.string.action_delete, model) { dialog = ActionKind.DELETE }

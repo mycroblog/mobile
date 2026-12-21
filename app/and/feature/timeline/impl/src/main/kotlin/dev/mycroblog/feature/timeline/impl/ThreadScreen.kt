@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -48,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadPost
@@ -59,7 +61,11 @@ internal fun ThreadRoute(
     viewModel: ThreadViewModel,
     context: ReaderContext,
     onReply: (String) -> Unit,
+    onQuote: (String, PostVisibility?) -> Unit,
+    onEditArticle: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenBoard: (String) -> Unit,
+    onOpenVoice: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (postId: String, index: Int) -> Unit,
     onBack: () -> Unit,
@@ -77,8 +83,34 @@ internal fun ThreadRoute(
             }
         },
         actions = { item ->
+            val post = item.post.post
+            if (!item.post.contentHidden || item.id in uiState.openContent) {
+                post.voiceRoom?.let { voice ->
+                    TextButton(onClick = { onOpenVoice(voice.id) }) {
+                        val status = if (voice.open) {
+                            stringResource(R.string.thread_voice_open, voice.count ?: 0)
+                        } else {
+                            stringResource(R.string.thread_voice_ended)
+                        }
+                        Text(voice.name + " · " + status)
+                    }
+                }
+                post.article?.let {
+                    ArticleBody(post.id, it, post.sensitive, post.accountId == context.accountId) {
+                        onEditArticle(post.id)
+                    }
+                }
+            }
             if (context.accountId != null) {
-                PostActions(context, item.post, item.id in uiState.openContent, onOpenProfile)
+                PostActions(
+                    context,
+                    item.post,
+                    item.id in uiState.openContent,
+                    onOpenProfile,
+                    onOpenBoard,
+                    onOpenPost,
+                    { id -> onQuote(id, post.visibility) },
+                )
             }
         },
         pending = { if (context.accountId != null) Outbox(context, uiState.postId) },

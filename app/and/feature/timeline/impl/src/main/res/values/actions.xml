@@ -16,4 +16,5 @@
     <string name="action_save">Save</string>
     <string name="action_vote">Vote</string>
     <string name="action_closed">Poll closed</string>
+    <string name="action_board">Event board</string>
 </resources>

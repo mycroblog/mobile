@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialActions
@@ -13,6 +15,7 @@ import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -34,8 +37,24 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
     var searchable by mutableStateOf(false)
         private set
 
+    private var retry: Pair<CommunityAction, String>? = null
+
+    fun manage(context: ReaderContext, feed: SocialFeed, action: CommunityAction) = change {
+        val token = retry?.takeIf { it.first == action }?.second ?: UUID.randomUUID().toString()
+        retry = action to token
+        repository.manage(context, feed, action, token).also { if (it == TimelineLoad.Loaded) retry = null }
+    }
+
     fun observe(context: ReaderContext, feed: SocialFeed) = repository.observe(context, feed)
     fun pending(context: ReaderContext) = actions.pending(context)
+    suspend fun search(context: ReaderContext, feed: SocialFeed) = repository.load(context, feed)
+
+    fun refreshTags(context: ReaderContext) {
+        viewModelScope.launch {
+            repository.load(context, SocialFeed(dev.mycroblog.core.model.SocialKind.FOLLOWED_TAGS))
+        }
+    }
+
     fun checkSearch(context: ReaderContext) {
         viewModelScope.launch { searchable = repository.searchable(context) }
     }
@@ -80,6 +99,8 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
             }
         }
     }
+
+    suspend fun details(context: ReaderContext, request: PostDetailRequest) = actions.details(context, request)
 
     suspend fun source(context: ReaderContext, id: String) = actions.source(context, id)
 }

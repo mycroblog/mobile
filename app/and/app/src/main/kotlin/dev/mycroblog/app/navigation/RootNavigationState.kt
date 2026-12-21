@@ -138,6 +138,14 @@ class RootNavigationState(
         TopLevelDestination.entries.firstOrNull { it.key == key }?.let(::select) ?: navigate(key)
     }
 
+    /** Return to the active call, keeping the other destinations in place. */
+    fun showVoice() {
+        val destination = TopLevelDestination.VOICE
+        select(destination)
+        val stack = stacks.getValue(destination)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
     /** Back from a push detail returns to this account's list. Leave every other tab alone. */
     fun showNotifications() {
         select(TopLevelDestination.NOTIFICATIONS)

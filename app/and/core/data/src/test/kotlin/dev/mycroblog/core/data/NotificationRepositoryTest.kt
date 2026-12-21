@@ -7,6 +7,7 @@ import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
@@ -47,7 +48,12 @@ class NotificationRepositoryTest {
 
             "/api/v1/notifications/${FakeMy.id(5)}" -> return@MockEngine respond("", HttpStatusCode.NotFound)
 
-            "/api/v1/notifications/marker" -> """{"unread_count":$count}"""
+            "/api/v1/notifications/marker" -> if (request.method == HttpMethod.Put) {
+                count = 1
+                """{"unread_count":1,"last_read_id":"${FakeMy.id(2)}"}"""
+            } else {
+                """{"unread_count":$count}"""
+            }
 
             "/api/v1/notifications" -> if (FakeMy.queryValue(request, "cursor") == cursor) {
                 """{"items":[${item(1, "follow")}]}"""
@@ -100,6 +106,23 @@ class NotificationRepositoryTest {
         assertNull(notifications.resolve(context, FakeMy.id(5)))
         assertNull(notifications.resolve(context, "/not-a-notification"))
         assertTrue(read.isEmpty())
+    }
+
+    @Test
+    fun markThroughAndDismissUseTheServerMarkerAndOnlyThisReader() = runBlocking {
+        notifications.refresh(context)
+        notifications.loadOlder(context)
+        notifications.refresh(other)
+        assertEquals(TimelineLoad.Loaded, notifications.markThrough(context, FakeMy.id(2)))
+        val items = notifications.items(context).first()
+        assertFalse(items.first().read)
+        assertTrue(items.drop(1).all { it.read })
+        assertEquals(1, notifications.state(context).first().unreadCount)
+        assertEquals(TimelineLoad.Loaded, notifications.dismiss(context, FakeMy.id(3)))
+        assertTrue(notifications.items(context).first().none { it.id == FakeMy.id(3) })
+        assertEquals(0, notifications.state(context).first().unreadCount)
+        assertEquals("/api/v1/notifications/${FakeMy.id(3)}/dismiss", read.single())
+        assertTrue(notifications.items(other).first().all { !it.read })
     }
 
     @Test

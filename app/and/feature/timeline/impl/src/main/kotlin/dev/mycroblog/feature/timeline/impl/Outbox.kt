@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,7 +58,7 @@ class OutboxViewModel @Inject constructor(private val outbox: PostOutbox) : View
 internal fun Outbox(context: ReaderContext, replyId: String? = null, viewModel: OutboxViewModel = hiltViewModel()) {
     val flow = remember(context, viewModel) { viewModel.observe(context) }
     val queue by flow.collectAsStateWithLifecycle(emptyList())
-    val shown = if (replyId == null) queue else queue.filter { it.replyId == replyId }
+    val shown = queue.filter { it.draft.eventId == null && (replyId == null || it.replyId == replyId) }
     if (replyId == null) PendingActions(context)
     if (shown.isEmpty()) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -78,7 +79,9 @@ internal fun Outbox(context: ReaderContext, replyId: String? = null, viewModel: 
                             PostFailure.REJECTED -> R.string.compose_rejected
                             PostFailure.MEDIA -> R.string.compose_failed_media
                         }
-                        Text(item.reason ?: stringResource(reason), color = MaterialTheme.colorScheme.error)
+                        SelectionContainer {
+                            Text(item.reason ?: stringResource(reason), color = MaterialTheme.colorScheme.error)
+                        }
                         Row {
                             TextButton(onClick = { viewModel.resolve(context, item.id, true) }) {
                                 Text(stringResource(R.string.compose_retry))

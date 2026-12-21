@@ -7,6 +7,7 @@ import dev.mycroblog.core.api.models.MediaAttachment
 import dev.mycroblog.core.api.models.MediaAttachmentType
 import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.Article
 import dev.mycroblog.core.model.CustomEmoji
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
@@ -16,6 +17,7 @@ import dev.mycroblog.core.model.PostCounts
 import dev.mycroblog.core.model.PostPoll
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostVisibility
+import dev.mycroblog.core.model.PostVoiceRoom
 import dev.mycroblog.core.model.TimelinePost
 
 /** The records the store keeps of a status: its own and, for a boost, the boosted one's, with their accounts. */
@@ -75,21 +77,37 @@ private fun Status.toPostRecord(): PostRecord {
         boostId = boost?.id?.toString(),
         createdAt = createdAt.toEpochMilliseconds(),
         url = url?.toString(),
-        contentWarning = spoilerText.takeIf { it.isNotEmpty() }?.let { PostContentParser.parsePlainRuns(it, emojis) },
-        // An article's body comes only from `GET /statuses/{id}`, never in a list. This app does not show articles
-        // yet, so a record keeps none, and an article shows the same wherever it was read.
-        content = if (article != null) emptyList() else PostContentParser.parseHtml(content, emojis),
+        contentWarning = (filtered.map { it.filter.title } + spoilerText).filter(String::isNotBlank)
+            .joinToString(" · ").takeIf(String::isNotEmpty)?.let { PostContentParser.parsePlainRuns(it, emojis) },
+        article = article?.let { Article(it.title, it.summary, content) },
+        content =
+            article?.let {
+                PostContentParser.parsePlainText(
+                    listOf(it.title, it.summary).filter { value ->
+                        value.isNotBlank()
+                    }.joinToString("\n"),
+                    emojis,
+                )
+            }
+                ?: PostContentParser.parseHtml(content, emojis),
         sensitive = sensitive,
-        media = mediaAttachments.map { it.toModel() },
+        media = article?.let { listOfNotNull(it.cover?.toModel()) } ?: mediaAttachments.map { it.toModel() },
         omittedMediaCount = omittedMediaCount ?: 0,
         edited = editedAt != null,
         counts = PostCounts(replies = repliesCount, boosts = boostsCount, favourites = favouritesCount),
         emojis = emojis,
-        allowsBoost = permissions?.announce != InteractionPermission.DENIED,
-        allowsReply = permissions?.reply != InteractionPermission.DENIED,
+        allowsBoost = eventBoard == null && permissions?.announce != InteractionPermission.DENIED,
+        allowsReply = eventBoard == null && permissions?.reply != InteractionPermission.DENIED,
         favourited = favourited == true,
         boosted = this.boosted == true,
         bookmarked = bookmarked == true,
+        pinned = pinned == true,
+        threadMuted = muted == true,
+        reaction = reactions.firstOrNull { it.me == true }?.name,
+        allowsQuote = eventBoard == null && permissions?.quote != InteractionPermission.DENIED,
+        quotedPostId = quote?.quotedStatus?.id?.toString(),
+        quoteState = quote?.state?.value,
+        rules = interactionPolicy?.postRules().orEmpty(),
         mentionedHandles = mentions.associate { it.id.toString() to "@${it.acct}" },
         poll = poll?.let { ballot ->
             PostPoll(
@@ -102,7 +120,11 @@ private fun Status.toPostRecord(): PostRecord {
                 },
             )
         },
-        hasUnshownContent = quote != null || article != null || eventBoard != null,
+        hasUnshownContent = quote != null,
+        eventId = eventBoard?.eventId?.toString(),
+        voiceRoom = voiceRoom?.let {
+            PostVoiceRoom(it.id.toString(), it.name, it.participantsCount, it.state.value == "open")
+        },
         visibility = PostVisibility.entries.firstOrNull { it.name == visibility.name },
     )
 }

@@ -33,4 +33,6 @@
     <string name="share_sign_in">Sign in to mycroblog before sharing.</string>
     <string name="share_invalid">Could not open this share. Share text, a link or up to four images, videos or audio files.</string>
     <string name="share_too_large">Shared files must total 512 MiB or less. Choose smaller files and share again.</string>
+    <string name="destination_events">Events</string>
+    <string name="destination_voice">Voice chat</string>
 </resources>

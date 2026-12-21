@@ -4,6 +4,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.InstanceSource
 import dev.mycroblog.core.model.Notifications
@@ -14,11 +15,18 @@ import dev.mycroblog.core.model.ThreadLoader
 import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.core.model.TimelineLoader
 import dev.mycroblog.core.model.TimelineStore
+import dev.mycroblog.core.model.VoiceRooms
 
 /** The app supplies its repositories and sync to the features through the interfaces of :core:model. */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScreenDataModule {
+    @Binds
+    abstract fun bindAccountTools(source: AccountToolRepository): AccountTools
+
+    @Binds
+    abstract fun bindVoice(source: VoiceRepository): VoiceRooms
+
     @Binds
     abstract fun bindSocials(source: SocialRepository): Socials
 

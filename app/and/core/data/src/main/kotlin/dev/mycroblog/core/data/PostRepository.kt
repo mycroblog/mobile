@@ -168,7 +168,7 @@ class PostRepository(
             // A confirmed post is no longer pending even if the disposable timeline cache cannot be written.
             dao.remove(post.context, id)
             storage.removeFiles(post.context, draft)
-            timelines.published(context, status)
+            if (draft.eventId == null) timelines.published(context, status)
             post.replyId?.let { threads.refresh(context, it) }
             true
         } catch (e: CancellationException) {

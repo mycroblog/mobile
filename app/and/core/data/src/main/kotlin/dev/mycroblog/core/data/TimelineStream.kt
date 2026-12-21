@@ -102,6 +102,18 @@ internal suspend fun readTimelineStream(
         HomeTimeline -> "/api/v1/streaming"
         is PublicTimeline -> "/api/v1/streaming/timelines/${timeline.apiName}"
     }
+    readAccountStream(client, path, onOpen, {
+        if (timeline is PublicTimeline) onNotOffered()
+    }, onEvent)
+}
+
+internal suspend fun readAccountStream(
+    client: suspend () -> HttpClient,
+    path: String,
+    onOpen: suspend () -> Unit,
+    onNotOffered: suspend () -> Unit,
+    onEvent: suspend (StreamEvent) -> Unit,
+) {
     var attempt = 0
     var first = true
     while (true) {
@@ -137,7 +149,7 @@ internal suspend fun readTimelineStream(
             // A dropped connection, malformed frame or failed write leaves a gap. The next open fills it.
             currentCoroutineContext().ensureActive()
         }
-        if (status == 404 && timeline is PublicTimeline) {
+        if (status == 404) {
             onNotOffered()
             return
         }

@@ -10,6 +10,7 @@ import dev.mycroblog.core.api.models.CreateReportRequest
 import dev.mycroblog.core.api.models.EditStatusRequest
 import dev.mycroblog.core.api.models.FollowAccountRequest
 import dev.mycroblog.core.api.models.MuteAccountRequest
+import dev.mycroblog.core.api.models.ReactToStatusRequest
 import dev.mycroblog.core.api.models.Relationship
 import dev.mycroblog.core.api.models.ReportCategory
 import dev.mycroblog.core.api.models.Status
@@ -19,6 +20,8 @@ import dev.mycroblog.core.data.store.ActionEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PendingAction
+import dev.mycroblog.core.model.PostDetailPage
+import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialActions
@@ -78,6 +81,13 @@ class SocialActionRepository(
         }
         if (result == TimelineLoad.Loaded) storage.scheduleAction(row)
         result
+    }
+
+    override suspend fun details(context: ReaderContext, request: PostDetailRequest) = withContext(Dispatchers.IO) {
+        val session =
+            accounts.session(context) ?: return@withContext PostDetailPage(failure = TimelineFailure.Unexpected)
+        val retry = RetryAfterRecorder()
+        authorizedClient(engine, session, retry).use { StatusesClient(it).details(request, retry) }
     }
 
     override suspend fun source(context: ReaderContext, id: String): String? {
@@ -195,6 +205,22 @@ class SocialActionRepository(
             ActionKind.FAVOURITE -> posts.favouriteStatus(id, key)
 
             ActionKind.UNFAVOURITE -> posts.unfavouriteStatus(id, key)
+
+            ActionKind.POLICY -> posts.setStatusInteractionPolicy(action.policyChange(), id, key)
+
+            ActionKind.PIN -> posts.pinStatus(id, key)
+
+            ActionKind.UNPIN -> posts.unpinStatus(id, key)
+
+            ActionKind.MUTE_THREAD -> posts.muteStatusThread(id, key)
+
+            ActionKind.UNMUTE_THREAD -> posts.unmuteStatusThread(id, key)
+
+            ActionKind.REACT -> posts.reactToStatus(ReactToStatusRequest(action.text), id, key)
+
+            ActionKind.UNREACT -> posts.unreactToStatus(id, key)
+
+            ActionKind.REVOKE_QUOTE -> posts.revokeStatusQuoteApproval(id, UUID.fromString(action.text), key)
 
             ActionKind.BOOST -> posts.boostStatus(id, key)
 

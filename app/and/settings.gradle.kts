@@ -25,6 +25,9 @@ include(":app")
 include(":core:model", ":core:api", ":core:data", ":core:designsystem", ":core:social")
 
 // Each feature is a key module (api: only its destination keys) and an implementation module (impl), ADR-0010 §6.
-listOf("timeline", "notifications", "search", "messages", "profile", "bookmarks", "settings").forEach {
+listOf(
+    "timeline", "notifications", "search", "messages", "profile", "bookmarks",
+    "events", "voice", "settings",
+).forEach {
     include(":feature:$it:api", ":feature:$it:impl")
 }

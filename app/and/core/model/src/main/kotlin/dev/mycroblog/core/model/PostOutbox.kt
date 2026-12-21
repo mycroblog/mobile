@@ -8,7 +8,7 @@ enum class PostVisibility { PUBLIC, LOCAL, UNLISTED, PRIVATE, DIRECT }
 
 /** The opaque id points to the app's private copy of an attachment. */
 @Serializable
-data class DraftMedia(val id: String, val mimeType: String, val description: String = "")
+data class DraftMedia(val id: String, val mimeType: String, val description: String = "", val remoteId: String? = null)
 
 @Serializable
 data class PostDraft(
@@ -18,6 +18,13 @@ data class PostDraft(
     val visibility: PostVisibility = PostVisibility.PUBLIC,
     val media: List<DraftMedia> = emptyList(),
     val sensitive: Boolean = false,
+    val eventId: String? = null,
+    val poll: EventPoll? = null,
+    val quotedStatusId: String? = null,
+    val article: ArticleDraft? = null,
+    val policy: DraftPolicy? = null,
+    val serverVersion: String? = null,
+
 )
 
 enum class PostFailure { EXPIRED, REJECTED, MEDIA, SIGN_IN }

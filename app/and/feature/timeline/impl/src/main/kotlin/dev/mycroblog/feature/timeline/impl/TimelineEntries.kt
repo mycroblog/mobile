@@ -8,7 +8,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.feature.events.api.EventBoardKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
@@ -16,7 +18,9 @@ import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.HomeTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
+import dev.mycroblog.feature.timeline.api.ServerDraftsKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
 
 /**
  * The destinations of the timeline feature, for the app's NavDisplay. [navigateUp] says what the Up button
@@ -77,17 +81,32 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(
                 creationCallback = { factory -> factory.create(key) },
             ),
+            onOpenVoice = { navigate(VoiceRoomKey(it)) },
+            onOpenBoard = { navigate(EventBoardKey(it)) },
             onOpenProfile = { navigate(AccountProfileKey(it)) },
             onOpenPost = { postId -> navigate(ThreadKey(key.context, postId)) },
             onOpenMedia = { postId, index -> navigate(MediaViewerKey(key.context, postId, index)) },
             onBack = back,
             context = key.context,
             onReply = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, id)) } },
+            onEditArticle = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, editArticleId = id)) } },
+            onQuote = { id, visibility ->
+                key.accountId?.let {
+                    navigate(ComposeKey(key.origin, it, quotedStatusId = id, quotedVisibility = visibility))
+                }
+            },
             onUp = navigateUp(key).takeUnless { besideList },
         )
     }
     entry<ComposeKey> { key ->
-        PostEditor(key, onClose = navigateUp(key) ?: {})
+        PostEditor(key, onDrafts = {
+            navigate(ServerDraftsKey(key.origin, key.accountId))
+        }, onClose = navigateUp(key) ?: {})
+    }
+    entry<ServerDraftsKey> { key ->
+        DraftList(ReaderContext(key.origin, key.accountId), navigateUp(key)) { id ->
+            navigate(ComposeKey(key.origin, key.accountId, serverDraftId = id))
+        }
     }
     entry<MediaViewerKey> { key ->
         MediaViewerRoute(
@@ -101,11 +120,12 @@ fun EntryProviderScope<NavKey>.timelineEntries(
 
 /** A compose screen can be a stack entry or the share activity in the sender's task. */
 @Composable
-fun PostEditor(key: ComposeKey, onClose: () -> Unit) {
+fun PostEditor(key: ComposeKey, onDrafts: (() -> Unit)? = null, onClose: () -> Unit) {
     ComposeRoute(
         viewModel = hiltViewModel<ComposeViewModel, ComposeViewModel.Factory>(
             creationCallback = { factory -> factory.create(key) },
         ),
         onClose = onClose,
+        onDrafts = onDrafts,
     )
 }

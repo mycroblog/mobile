@@ -1,0 +1,8 @@
+<resources>
+    <string name="call_channel">Active voice chats</string>
+    <string name="call_title">Voice chat in progress</string>
+    <string name="call_live">Microphone on · Tap to return to the room</string>
+    <string name="call_listening">Microphone off · Tap to return to the room</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_leave">Hang up</string>
+</resources>

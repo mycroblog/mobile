@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 interface SocialActions {
+    suspend fun details(context: ReaderContext, request: PostDetailRequest): PostDetailPage
     suspend fun act(context: ReaderContext, action: SocialAction): TimelineLoad
     suspend fun source(context: ReaderContext, id: String): String?
     fun pending(context: ReaderContext): Flow<List<PendingAction>>
@@ -28,6 +29,14 @@ enum class ActionKind {
     EDIT,
     DELETE,
     VOTE,
+    PIN,
+    UNPIN,
+    MUTE_THREAD,
+    UNMUTE_THREAD,
+    REACT,
+    UNREACT,
+    REVOKE_QUOTE,
+    POLICY,
 }
 
 @Serializable
@@ -38,6 +47,7 @@ data class SocialAction(
     val choices: List<Int> = emptyList(),
     val accountId: String? = null,
     val pollId: String? = null,
+    val rule: PostRule? = null,
 )
 
 data class PendingAction(val id: String, val action: SocialAction, val failed: Boolean, val reason: String? = null)

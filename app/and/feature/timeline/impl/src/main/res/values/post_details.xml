@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="post_more">More actions</string>
+    <string name="post_pin">Pin to profile</string>
+    <string name="post_unpin">Unpin from profile</string>
+    <string name="post_mute">Mute thread</string>
+    <string name="post_unmute">Unmute thread</string>
+    <string name="post_react">React</string>
+    <string name="post_unreact">Remove reaction</string>
+    <string name="post_emoji">Emoji or custom emoji name</string>
+    <string name="post_react_info">A reaction replaces your favourite or previous reaction.</string>
+    <string name="post_reactions">Reactions</string>
+    <string name="post_history">Edit history</string>
+    <string name="post_translate">Translate</string>
+    <string name="post_language">Language code</string>
+    <string name="post_translate_info">Your server may send the text to a translation provider. Monthly limits apply.</string>
+    <string name="post_quote">Quote post</string>
+    <string name="post_quoted">View quoted post</string>
+    <string name="post_quoted_hidden">Quoted post hidden · %1$s</string>
+    <string name="post_quotes">Quotes</string>
+    <string name="post_revoke">Revoke approval</string>
+    <string name="post_revoke_question">Remove your post from this quote?</string>
+    <string name="post_details_more">Load more</string>
+    <string name="post_details_empty">Nothing to show</string>
+    <string name="post_details_show">Show content</string>
+    <string name="post_policy">Interaction settings</string>
+    <string name="post_policy_reply">Replies</string>
+    <string name="post_policy_boost">Boosts</string>
+    <string name="post_policy_quote">Quotes</string>
+    <string name="post_policy_automatic">Allow automatically</string>
+    <string name="post_policy_manual">Require approval</string>
+    <string name="post_policy_none">No additional audience</string>
+    <string name="post_policy_nobody">Only me</string>
+    <string name="post_policy_mentioned">Mentioned accounts</string>
+    <string name="post_policy_followers">Followers and mentions</string>
+    <string name="post_policy_everyone">Everyone who can see this post</string>
+    <string name="post_policy_note">Existing approvals remain. Mentioned accounts can always reply.</string>
+</resources>

@@ -3,7 +3,34 @@ package dev.mycroblog.core.model
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
-enum class SocialKind { ACCOUNTS, POSTS, TAGS, HASHTAG, MESSAGES, PROFILE, FOLLOWERS, FOLLOWING, BOOKMARKS, FAVOURITES }
+@Serializable
+enum class SocialKind {
+    ACCOUNTS,
+    POSTS,
+    TAGS,
+    HASHTAG,
+    MESSAGES,
+    PROFILE,
+    FOLLOWERS,
+    FOLLOWING,
+    BOOKMARKS,
+    FAVOURITES,
+    LISTS,
+    LIST_POSTS,
+    LIST_ACCOUNTS,
+    BLOCKS,
+    MUTES,
+    FOLLOW_REQUESTS,
+    FOLLOWED_TAGS,
+    FILTERS,
+    ANNOUNCEMENTS,
+    NOTIFICATION_REQUESTS,
+    REQUEST_ITEMS,
+    INTERACTION_REQUESTS,
+    REPORTS,
+    SUGGESTIONS,
+    FEATURED_TAGS,
+}
 
 data class SocialFeed(val kind: SocialKind, val value: String = "") {
     val key: String get() = "${kind.name}:$value"
@@ -15,6 +42,9 @@ data class SocialRelation(
     val requested: Boolean = false,
     val blocking: Boolean = false,
     val muting: Boolean = false,
+    val note: String = "",
+    val subscribed: Boolean = false,
+    val followedBy: Boolean = false,
 )
 
 data class SocialProfile(
@@ -38,11 +68,14 @@ data class SocialPage(
     val tags: List<SocialTag> = emptyList(),
     val messages: List<SocialMessage> = emptyList(),
     val profile: SocialProfile? = null,
+    val tools: List<CommunityItem> = emptyList(),
 ) {
-    val empty: Boolean get() = accounts.isEmpty() && posts.isEmpty() && tags.isEmpty() && messages.isEmpty()
+    val empty: Boolean get() = accounts.isEmpty() && posts.isEmpty() && tags.isEmpty() && messages.isEmpty() &&
+        tools.isEmpty()
 }
 
 interface Socials {
+    suspend fun manage(context: ReaderContext, feed: SocialFeed, action: CommunityAction, key: String): TimelineLoad
     fun observe(context: ReaderContext, feed: SocialFeed): Flow<SocialPage>
     suspend fun load(context: ReaderContext, feed: SocialFeed, older: Boolean = false): TimelineLoad
     suspend fun updateProfile(context: ReaderContext, name: String, bio: String): TimelineLoad

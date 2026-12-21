@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moderation_history">Moderation history</string>
+    <string name="moderation_refusal">Refused post</string>
+    <string name="moderation_post">Post %1$s</string>
+    <string name="moderation_appeal">Appeal</string>
+    <string name="moderation_deadline">Appeal by %1$s</string>
+    <string name="moderation_lifted">Lifted %1$s</string>
+    <string name="moderation_expires">Expires %1$s</string>
+    <string name="moderation_submit">Submit appeal</string>
+    <string name="moderation_confirm">Submit this appeal?</string>
+    <string name="moderation_decision">Decision ID</string>
+    <string name="moderation_enter_id">Enter the decision ID from the refusal in your outbox.</string>
+    <string name="moderation_check">Check appeal</string>
+    <string name="moderation_not_found">No appeal was found for this decision.</string>
+    <string name="moderation_content">Original post</string>
+    <string name="moderation_comment">Comment (optional)</string>
+    <string name="moderation_reason">Reason for appeal</string>
+    <string name="moderation_once">You can appeal once. Moderators will receive the text you submit.</string>
+    <string name="moderation_result">Appeal · %1$s</string>
+    <string name="moderation_submitted">Submitted %1$s</string>
+    <string name="moderation_decided">Decided %1$s</string>
+    <string name="moderation_overturned">You can post again. The original post was not published.</string>
+    <string name="moderation_more">Load more</string>
+    <string name="moderation_refresh">Refresh</string>
+    <string name="moderation_empty">No actions on your account</string>
+    <string name="moderation_close">Close</string>
+</resources>

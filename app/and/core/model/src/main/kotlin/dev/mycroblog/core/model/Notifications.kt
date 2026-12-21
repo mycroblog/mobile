@@ -10,6 +10,8 @@ data class NotificationItem(
     val read: Boolean,
     val account: Account?,
     val post: TimelinePost?,
+    val eventId: String? = null,
+    val voiceRoomId: String? = null,
 )
 
 /** The server counts unread notifications across pages, including ones not loaded here. */
@@ -25,6 +27,10 @@ interface Notifications {
     suspend fun refresh(context: ReaderContext): TimelineLoad
 
     suspend fun loadOlder(context: ReaderContext): TimelineLoad
+
+    suspend fun markThrough(context: ReaderContext, id: String): TimelineLoad
+
+    suspend fun dismiss(context: ReaderContext, id: String): TimelineLoad
 
     suspend fun markRead(context: ReaderContext, id: String): TimelineLoad
 

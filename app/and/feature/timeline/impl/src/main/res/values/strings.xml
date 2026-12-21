@@ -42,4 +42,6 @@
     <string name="media_gone">This post is no longer available.</string>
     <string name="compose_direct_title">New message</string>
     <string name="compose_direct_hint">Include the @handle of everyone who should receive this message.</string>
+    <string name="thread_voice_open">Open voice room · Participants %1$d</string>
+    <string name="thread_voice_ended">View ended voice room</string>
 </resources>

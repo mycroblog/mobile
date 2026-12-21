@@ -18,6 +18,7 @@ import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.feature.voice.impl.ActiveVoice
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +42,7 @@ class RootViewModel @Inject constructor(
     sync: TimelineSync,
     outbox: PostRepository,
     private val pending: PendingPush,
+    val voice: ActiveVoice,
     private val notifications: NotificationRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {

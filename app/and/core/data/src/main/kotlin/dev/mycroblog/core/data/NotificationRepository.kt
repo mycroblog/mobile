@@ -6,6 +6,7 @@ import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.NotificationsClient
 import dev.mycroblog.core.api.models.Notification
+import dev.mycroblog.core.api.models.NotificationMarkerUpdate
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.NotificationEntity
 import dev.mycroblog.core.data.store.NotificationStateEntity
@@ -60,7 +61,7 @@ class NotificationRepository @Inject constructor(
                     val original = it.boostAccount?.let(authors::decode)
                     timelinePost(post, author, boosted) { id -> original?.takeIf { account -> account.id == id } }
                 }
-                NotificationItem(row.id, row.type, row.createdAt, row.seen, actor, status)
+                NotificationItem(row.id, row.type, row.createdAt, row.seen, actor, status, row.eventId, row.voiceRoomId)
             }
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
@@ -113,6 +114,20 @@ class NotificationRepository @Inject constructor(
         val cursor = state.nextCursor ?: return@load
         val page = api.listNotifications(cursor = queryValue(cursor)).result()
         write(context, page.items, state.copy(nextCursor = page.nextCursor))
+    }
+
+    override suspend fun markThrough(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
+        val body = NotificationMarkerUpdate(UUID.fromString(id))
+        val marker = api.updateNotificationMarker(body, UUID.randomUUID().toString()).result()
+        accounts.writeForContext(context) {
+            dao.readNotifications(context.key, null, marker.lastReadId?.toString(), marker.unreadCount.count())
+        }
+    }
+
+    override suspend fun dismiss(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
+        api.dismissNotification(UUID.fromString(id), UUID.randomUUID().toString()).result()
+        accounts.writeForContext(context) { dao.deleteNotification(context.key, id) }
+        updateMarker(context, api)
     }
 
     override suspend fun markRead(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
@@ -185,6 +200,8 @@ class NotificationRepository @Inject constructor(
                 it.type.value,
                 it.createdAt.toEpochMilliseconds(),
                 it.read,
+                it.eventId ?: it.event?.id?.toString(),
+                it.voiceRoomId ?: it.voiceRoom?.id?.toString(),
                 it.account?.id?.toString(),
                 it.status?.id?.toString(),
             )

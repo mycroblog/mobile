@@ -54,7 +54,7 @@ internal fun ComposeButton(reply: Boolean = false, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit) {
+internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDrafts: (() -> Unit)? = null) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         viewModel.attach(uris.map { it.toString() })
     }
@@ -79,8 +79,21 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit) {
                     )
                 },
                 actions = {
-                    Button(onClick = viewModel::send, enabled = enabled && !draft?.text.isNullOrBlank()) {
-                        Text(stringResource(R.string.compose_send))
+                    Button(
+                        onClick = { if (viewModel.remote) viewModel.saveRemote() else viewModel.send() },
+                        enabled = enabled && (viewModel.remote || draft?.canSend() == true),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (viewModel.remote ||
+                                    viewModel.editingArticle
+                                ) {
+                                    R.string.drafts_save
+                                } else {
+                                    R.string.compose_send
+                                },
+                            ),
+                        )
                     }
                 },
             )
@@ -102,9 +115,18 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit) {
                     Text(viewModel.handle, style = MaterialTheme.typography.labelLarge)
                     if (draft.visibility == PostVisibility.DIRECT) Text(stringResource(R.string.compose_direct_hint))
                     viewModel.recipient?.let { Text(stringResource(R.string.compose_reply_to, it)) }
-                    Editor(draft, viewModel.audiences, enabled, viewModel::edit) {
-                        picker.launch(arrayOf("image/*", "video/*", "audio/*"))
+                    val article = draft.article != null
+                    ExtraFields(viewModel, draft, enabled)
+                    Editor(
+                        draft,
+                        viewModel.audiences.filter { !article || it != PostVisibility.DIRECT },
+                        enabled,
+                        viewModel.editingArticle,
+                        viewModel::edit,
+                    ) {
+                        picker.launch(if (article) arrayOf("image/*") else arrayOf("image/*", "video/*", "audio/*"))
                     }
+                    DraftControls(viewModel, draft, enabled, onDrafts)
                 }
             }
         }
@@ -116,6 +138,7 @@ private fun Editor(
     draft: PostDraft,
     audiences: List<PostVisibility>,
     enabled: Boolean,
+    editingArticle: Boolean,
     update: (PostDraft) -> Unit,
     addMedia: () -> Unit,
 ) {
@@ -127,15 +150,17 @@ private fun Editor(
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
     )
-    Audience(draft.visibility, audiences, enabled) { update(draft.copy(visibility = it)) }
-    OutlinedTextField(
-        value = draft.spoilerText,
-        onValueChange = { update(draft.copy(spoilerText = it)) },
-        label = { Text(stringResource(R.string.compose_warning)) },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = enabled,
-        singleLine = true,
-    )
+    Audience(draft.visibility, audiences, enabled && !editingArticle) { update(draft.copy(visibility = it)) }
+    if (draft.article == null) {
+        OutlinedTextField(
+            value = draft.spoilerText,
+            onValueChange = { update(draft.copy(spoilerText = it)) },
+            label = { Text(stringResource(R.string.compose_warning)) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            singleLine = true,
+        )
+    }
     OutlinedTextField(
         value = draft.language,
         onValueChange = { if (it.length <= 35) update(draft.copy(language = it)) },
@@ -172,14 +197,22 @@ private fun Editor(
             enabled = enabled,
         )
     }
-    if (draft.media.isNotEmpty()) {
+    if (draft.media.isNotEmpty() || draft.article != null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(R.string.compose_sensitive))
             Switch(draft.sensitive, { update(draft.copy(sensitive = it)) }, enabled = enabled)
         }
     }
-    OutlinedButton(onClick = addMedia, enabled = enabled && draft.media.size < 4) {
-        Text(stringResource(R.string.compose_attach))
+    if (draft.poll ==
+        null
+    ) {
+        OutlinedButton(
+            onClick = addMedia,
+            enabled =
+                enabled && draft.media.size < (if (draft.article == null) 4 else 1),
+        ) {
+            Text(stringResource(if (draft.article == null) R.string.compose_attach else R.string.drafts_cover))
+        }
     }
 }
 

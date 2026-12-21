@@ -90,14 +90,24 @@ data class PostRecord(
     val counts: PostCounts,
     /** The custom emoji of the content and the content warning. */
     val emojis: List<CustomEmoji>,
-    /** Whether the post has a part this app does not show yet: a quote, an article or an event board. */
+    /** Whether the post has a part this app does not show yet: a quote or an article. */
     val hasUnshownContent: Boolean = false,
     val visibility: PostVisibility? = null,
+    val eventId: String? = null,
+    val voiceRoom: PostVoiceRoom? = null,
+    val article: Article? = null,
     val allowsBoost: Boolean = true,
     val allowsReply: Boolean = true,
     val favourited: Boolean = false,
     val boosted: Boolean = false,
     val bookmarked: Boolean = false,
+    val pinned: Boolean = false,
+    val threadMuted: Boolean = false,
+    val reaction: String? = null,
+    val allowsQuote: Boolean = false,
+    val quotedPostId: String? = null,
+    val quoteState: String? = null,
+    val rules: Map<String, PostRule> = emptyMap(),
     val poll: PostPoll? = null,
     val mentionedHandles: Map<String, String> = emptyMap(),
 )
@@ -127,3 +137,6 @@ data class TimelinePost(val id: String, val boostedBy: Account?, val author: Acc
     /** The post's page on its server. */
     val url: String? get() = post.url
 }
+
+@Serializable
+data class PostVoiceRoom(val id: String, val name: String, val count: Int?, val open: Boolean)

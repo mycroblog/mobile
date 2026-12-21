@@ -1,6 +1,7 @@
 package dev.mycroblog.feature.timeline.api
 
 import androidx.navigation3.runtime.NavKey
+import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import kotlinx.serialization.Serializable
 
@@ -52,6 +53,13 @@ data class ComposeKey(
     val shareId: String? = null,
     val direct: Boolean = false,
     val directTo: String? = null,
+    val quotedStatusId: String? = null,
+    val quotedVisibility: PostVisibility? = null,
+    val serverDraftId: String? = null,
+    val editArticleId: String? = null,
 ) : NavKey {
     val context: ReaderContext get() = ReaderContext(origin, accountId)
 }
+
+@Serializable
+data class ServerDraftsKey(val origin: String, val accountId: String) : NavKey

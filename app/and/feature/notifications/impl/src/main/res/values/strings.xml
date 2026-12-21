@@ -23,4 +23,9 @@
     <string name="notifications_status">%1$s posted</string>
     <string name="notifications_other">%1$s · %2$s</string>
     <string name="notifications_enable">Turn on alerts for new notifications</string>
+    <string name="notifications_requests">Requests</string>
+    <string name="notifications_mark_all">Mark all read</string>
+    <string name="notifications_confirm_all">Mark all notifications through the latest one as read on every device?</string>
+    <string name="notifications_dismiss">Dismiss</string>
+    <string name="notifications_confirm_dismiss">Dismiss this notification on every device?</string>
 </resources>

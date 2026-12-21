@@ -2,3 +2,7 @@
 plugins {
     alias(libs.plugins.mycroblog.feature.api)
 }
+
+dependencies {
+    api(project(":core:model"))
+}

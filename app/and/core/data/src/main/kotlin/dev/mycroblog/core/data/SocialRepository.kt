@@ -21,6 +21,9 @@ import dev.mycroblog.core.data.store.SocialRow
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.data.store.TimelineRow
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.CommunityDetails
+import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostRecord
@@ -103,6 +106,7 @@ class SocialRepository @Inject constructor(
         val statuses = mutableListOf<TimelinePost>()
         val tags = mutableListOf<SocialTag>()
         val messages = mutableListOf<SocialMessage>()
+        val tools = mutableListOf<CommunityItem>()
         for (row in rows.drop(1)) {
             val entry = row.entry
             val post = row.status?.decode()
@@ -121,10 +125,21 @@ class SocialRepository @Inject constructor(
 
                 SocialKind.FAVOURITES -> if (post?.post?.favourited == true) statuses += post
 
-                else -> if (post != null) statuses += post
+                SocialKind.LIST_POSTS, SocialKind.PROFILE, SocialKind.HASHTAG, SocialKind.POSTS -> if (post !=
+                    null
+                ) {
+                    statuses += post
+                }
+
+                else -> tools += CommunityItem(
+                    entry.id,
+                    json.decodeFromString<CommunityDetails>(checkNotNull(entry.metadata)),
+                    row.person?.let(authors::decode),
+                    post,
+                )
             }
         }
-        return SocialPage(true, header.entry.cursor != null, people, statuses, tags, messages, profile)
+        return SocialPage(true, header.entry.cursor != null, people, statuses, tags, messages, profile, tools)
     }
 
     /** The action writer already holds the account's write lock. */
@@ -133,12 +148,20 @@ class SocialRepository @Inject constructor(
     }
 
     private fun Relationship.encoded() = json.encodeToString(
-        SocialRelation(following == true, requested == true, blocking == true, muting == true),
+        SocialRelation(
+            following == true,
+            requested == true,
+            blocking == true,
+            muting == true,
+            note.orEmpty(),
+            notify == true,
+            followedBy == true,
+        ),
     )
 
     override suspend fun searchable(context: ReaderContext): Boolean {
         var offered = false
-        request(context) { offered = InstanceClient(it).getInstance().result().fullTextSearch.available }
+        request(context) { offered = InstanceClient(it).getInstance().socialResult().fullTextSearch.available }
         return offered
     }
 
@@ -182,7 +205,7 @@ class SocialRepository @Inject constructor(
         }
 
     private inner class Batch(
-        client: HttpClient,
+        val client: HttpClient,
         val context: ReaderContext,
         val feed: SocialFeed,
         var header: SocialEntity,
@@ -199,10 +222,17 @@ class SocialRepository @Inject constructor(
 
         suspend fun profile() {
             val id = UUID.fromString(feed.value)
-            val profile = users.getAccount(id).result()
+            val profile = users.getAccount(id).socialResult()
             val self = context.accountId == feed.value
-            val relation = if (self) null else users.getRelationships(listOf(id)).result().items.find { it.id == id }
-            val source = if (self) users.verifyAccountCredentials().result().source.note else null
+            val relation = if (self) {
+                null
+            } else {
+                users.getRelationships(listOf(id)).socialResult().items.find {
+                    it.id ==
+                        id
+                }
+            }
+            val source = if (self) users.verifyAccountCredentials().socialResult().source.note else null
             val account = profile.toAccount()
             people += account
             val info = ProfileInfo(
@@ -247,27 +277,29 @@ class SocialRepository @Inject constructor(
             val value = feed.value
             return when (feed.kind) {
                 SocialKind.ACCOUNTS -> {
-                    users.searchAccounts(queryValue(value.removePrefix("@"))).result().items.forEach(::person)
+                    users.searchAccounts(queryValue(value.removePrefix("@"))).socialResult().items.forEach(::person)
                     null
                 }
 
-                SocialKind.POSTS -> statuses(statuses.searchStatuses(queryValue(value), cursor = cursor).result())
+                SocialKind.POSTS -> statuses(statuses.searchStatuses(queryValue(value), cursor = cursor).socialResult())
 
                 SocialKind.TAGS -> {
-                    for (tag in statuses.searchTags(queryValue(value.removePrefix("#"))).result().items) {
+                    for (tag in statuses.searchTags(queryValue(value.removePrefix("#"))).socialResult().items) {
                         rows += row(tag.name).copy(metadata = tag.statusesCount.toString())
                     }
                     null
                 }
 
-                SocialKind.HASHTAG -> statuses(timelines.getHashtagTimeline(pathValue(value), cursor = cursor).result())
+                SocialKind.HASHTAG -> statuses(
+                    timelines.getHashtagTimeline(pathValue(value), cursor = cursor).socialResult(),
+                )
 
-                SocialKind.BOOKMARKS -> statuses(statuses.listBookmarks(cursor = cursor).result())
+                SocialKind.BOOKMARKS -> statuses(statuses.listBookmarks(cursor = cursor).socialResult())
 
-                SocialKind.FAVOURITES -> statuses(statuses.listFavourites(cursor = cursor).result())
+                SocialKind.FAVOURITES -> statuses(statuses.listFavourites(cursor = cursor).socialResult())
 
                 SocialKind.PROFILE -> {
-                    val page = timelines.listAccountStatuses(UUID.fromString(value), cursor = cursor).result()
+                    val page = timelines.listAccountStatuses(UUID.fromString(value), cursor = cursor).socialResult()
                     page.items.forEach(::post)
                     page.nextCursor
                 }
@@ -279,16 +311,35 @@ class SocialRepository @Inject constructor(
                     } else {
                         users.listAccountFollowing(id, cursor = cursor)
                     }
-                    page.result().also { it.items.forEach(::person) }.nextCursor
+                    page.socialResult().also { it.items.forEach(::person) }.nextCursor
                 }
 
+                SocialKind.LIST_POSTS -> statuses(
+                    timelines.getListTimeline(UUID.fromString(value), cursor = cursor).socialResult(),
+                )
+
                 SocialKind.MESSAGES -> {
-                    val page = conversations.listConversations(cursor = cursor).result()
+                    val page = conversations.listConversations(cursor = cursor).socialResult()
                     page.items.forEach {
                         store(it.lastStatus)
                         rows += it.entry(row(it.id.toString()))
                     }
                     page.nextCursor
+                }
+
+                else -> {
+                    val incoming = client.community(feed, cursor)
+                    for (item in incoming.items) {
+                        item.person?.let { people += it.toAccount() }
+                        item.post?.let { store(it) }
+                        rows +=
+                            row(item.id).copy(
+                                accountId = item.person?.id?.toString(),
+                                postId = item.post?.id?.toString(),
+                                metadata = json.encodeToString<CommunityDetails>(item.details),
+                            )
+                    }
+                    incoming.cursor
                 }
             }
         }
@@ -306,7 +357,7 @@ class SocialRepository @Inject constructor(
         val uuid = UUID.fromString(id)
         val key = UUID.randomUUID().toString()
         if (hide) {
-            api.hideConversation(uuid, key).result()
+            api.hideConversation(uuid, key).socialResult()
             accounts.writeIfSignedIn(context) { dao.hideConversation(context.key, feed, id) }
         } else {
             val row = dao.social(context.key, feed).find { it.id == id } ?: return@request
@@ -314,9 +365,9 @@ class SocialRepository @Inject constructor(
                 api.markConversationRead(
                     uuid,
                     key,
-                ).result()
+                ).socialResult()
             } else {
-                api.getConversation(uuid).result()
+                api.getConversation(uuid).socialResult()
             }
             val records = latest.lastStatus.toRecords()
             accounts.writeIfSignedIn(context) {
@@ -330,7 +381,9 @@ class SocialRepository @Inject constructor(
     override suspend fun updateProfile(context: ReaderContext, name: String, bio: String): TimelineLoad {
         val result = request(context) { client ->
             val request = UpdateCredentialsRequest(displayName = name, note = bio)
-            val own = AccountsClient(client).updateAccountCredentials(request, UUID.randomUUID().toString()).result()
+            val own = AccountsClient(
+                client,
+            ).updateAccountCredentials(request, UUID.randomUUID().toString()).socialResult()
             accounts.update(context) { it.copy(displayName = own.displayName.ifEmpty { own.username }) }
         }
         if (result is TimelineLoad.Loaded) {
@@ -340,6 +393,25 @@ class SocialRepository @Inject constructor(
             )
         }
         return result
+    }
+
+    override suspend fun manage(
+        context: ReaderContext,
+        feed: SocialFeed,
+        action: CommunityAction,
+        key: String,
+    ): TimelineLoad {
+        val result = request(context) { client ->
+            client.manageCommunity(feed.kind, action, key)?.let { relation ->
+                accounts.writeIfSignedIn(context) { relationship(context, relation) }
+            }
+            if (feed.kind == SocialKind.NOTIFICATION_REQUESTS && action is CommunityAction.Decide) {
+                accounts.writeIfSignedIn(context) {
+                    dao.clearFeed(context.key, SocialFeed(SocialKind.REQUEST_ITEMS, action.id).key)
+                }
+            }
+        }
+        return if (result == TimelineLoad.Loaded) load(context, feed) else result
     }
 
     private suspend fun request(context: ReaderContext, block: suspend (HttpClient) -> Unit): TimelineLoad =
@@ -353,18 +425,18 @@ class SocialRepository @Inject constructor(
                     TimelineLoad.Loaded
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Failed) {
+                } catch (e: SocialFailure) {
                     TimelineLoad.Failed(e.error.toFailure(retry.value))
                 } catch (_: Exception) {
                     TimelineLoad.Failed(TimelineFailure.Unexpected)
                 }
             }
         }
+}
 
-    private class Failed(val error: NetworkError) : Exception()
+internal class SocialFailure(val error: NetworkError) : Exception()
 
-    private fun <T> NetworkResult<T>.result(): T = when (this) {
-        is NetworkResult.Success -> data
-        is NetworkResult.Failure -> throw Failed(error)
-    }
+internal fun <T> NetworkResult<T>.socialResult(): T = when (this) {
+    is NetworkResult.Success -> data
+    is NetworkResult.Failure -> throw SocialFailure(error)
 }

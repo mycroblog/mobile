@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -26,7 +28,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +74,7 @@ internal fun NotificationsScreen(
     model: NotificationsViewModel,
     up: (() -> Unit)?,
     requestPush: (() -> Unit)?,
+    requests: () -> Unit,
     open: (NotificationItem) -> Unit,
 ) {
     val rows by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
@@ -86,10 +92,24 @@ internal fun NotificationsScreen(
                 if (followNewest && newest != null) list.scrollToItem(0)
             }
             LazyColumn(Modifier.fillMaxSize(), state = list, horizontalAlignment = Alignment.CenterHorizontally) {
-                if (requestPush != null) {
-                    item {
-                        TextButton(onClick = requestPush) {
-                            Text(stringResource(R.string.notifications_enable))
+                item {
+                    FlowRow {
+                        TextButton(onClick = requests) { Text(stringResource(R.string.notifications_requests)) }
+                        if (newest != null && page.unreadCount > 0) {
+                            ConfirmAction(
+                                R.string.notifications_mark_all,
+                                R.string.notifications_confirm_all,
+                                !model.busy,
+                            ) {
+                                model.markThrough(context, newest)
+                            }
+                        }
+                        if (requestPush !=
+                            null
+                        ) {
+                            TextButton(onClick = requestPush) {
+                                Text(stringResource(R.string.notifications_enable))
+                            }
                         }
                     }
                 }
@@ -109,7 +129,9 @@ internal fun NotificationsScreen(
                     }
                 }
                 items(rows, key = { it.id }) { item ->
-                    NotificationRow(item) { open(item) }
+                    NotificationRow(item, enabled = !model.busy, dismiss = {
+                        model.dismiss(context, item.id)
+                    }) { open(item) }
                     HorizontalDivider()
                 }
                 if (page.hasOlder) {
@@ -133,14 +155,42 @@ private fun Retry(message: String, retry: () -> Unit) {
 }
 
 @Composable
-private fun NotificationRow(item: NotificationItem, open: () -> Unit) {
+private fun ConfirmAction(label: Int, confirmation: Int, enabled: Boolean, click: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, enabled = enabled) { Text(stringResource(label)) }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(confirmation)) },
+            confirmButton = {
+                TextButton(enabled = enabled, onClick = {
+                    open = false
+                    click()
+                }) { Text(stringResource(label)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun NotificationRow(item: NotificationItem, enabled: Boolean, dismiss: () -> Unit, open: () -> Unit) {
     val actor = item.account
     val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.createdAt))
     val excerpt = item.post?.let { post ->
         post.contentWarning?.plain() ?: post.content.joinToString(" ") { it.runs.plain() }
     }
     ListItem(
-        modifier = Modifier.clickable(enabled = item.post != null || actor != null || !item.read, onClick = open),
+        modifier = Modifier.clickable(
+            enabled =
+                item.post != null || actor != null || !item.read || item.eventId != null || item.voiceRoomId != null,
+            onClick = open,
+        ),
+        trailingContent = {
+            ConfirmAction(R.string.notifications_dismiss, R.string.notifications_confirm_dismiss, enabled, dismiss)
+        },
         leadingContent = actor?.avatar?.let { url ->
             { AsyncImage(url, contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape)) }
         },

@@ -26,11 +26,13 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.model.ActionKind
+import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialProfile
+import dev.mycroblog.core.model.SocialRelation
 import dev.mycroblog.core.social.AccountRow
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialList
@@ -39,7 +41,10 @@ import dev.mycroblog.core.social.WithAccount
 import dev.mycroblog.core.social.plain
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.profile.api.ConnectionsKey
+import dev.mycroblog.feature.profile.api.ModerationKey
+import dev.mycroblog.feature.profile.api.ProfileFeedKey
 import dev.mycroblog.feature.profile.api.ProfileKey
+import dev.mycroblog.feature.profile.api.ProfileToolsKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
@@ -50,6 +55,13 @@ fun EntryProviderScope<NavKey>.profileEntries(
     context: ReaderContext?,
     navigate: (NavKey) -> Unit,
 ) {
+    communityEntries(navigateUp, access, context, navigate)
+    entry<ModerationKey> { key ->
+        val up = navigateUp(key)
+        WithAccount(stringResource(R.string.moderation_history), context, access, up) { reader, _ ->
+            ModerationScreen(reader, up, { navigate(ThreadKey(reader, it)) })
+        }
+    }
     entry<ProfileKey> { key -> Profile(context, context?.accountId, access, navigateUp(key), navigate) }
     entry<AccountProfileKey> { key -> Profile(context, key.accountId, access, navigateUp(key), navigate) }
     entry<ConnectionsKey> { key ->
@@ -105,6 +117,9 @@ private fun ProfileHeader(
     Column(Modifier.padding(horizontal = 16.dp)) {
         if (profile.bio.isNotEmpty()) Text(profile.bio.joinToString("\n") { it.runs.plain() })
         FlowRow {
+            TextButton(onClick = {
+                navigate(ProfileFeedKey(SocialKind.FEATURED_TAGS, id))
+            }) { Text(stringResource(R.string.community_featured)) }
             TextButton(onClick = { navigate(ConnectionsKey(id, true)) }) {
                 Text(listOfNotNull(profile.followers, stringResource(R.string.profile_followers)).joinToString(" "))
             }
@@ -114,8 +129,11 @@ private fun ProfileHeader(
         }
         if (id == context.accountId) {
             Button(onClick = { editing = true }) { Text(stringResource(R.string.profile_edit)) }
+            TextButton(onClick = { navigate(ModerationKey) }) { Text(stringResource(R.string.moderation_history)) }
+            TextButton(onClick = { navigate(ProfileToolsKey) }) { Text(stringResource(R.string.community_tools)) }
         } else {
             profile.relation?.let { relation ->
+                AccountActions(context, id, relation, model)
                 val following = when (change?.action?.kind) {
                     ActionKind.FOLLOW -> true
                     ActionKind.UNFOLLOW -> false
@@ -215,4 +233,81 @@ private fun EditProfile(profile: SocialProfile, context: ReaderContext, model: S
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
     )
+}
+
+@Composable
+private fun AccountActions(reader: ReaderContext, id: String, relation: SocialRelation, model: SocialViewModel) {
+    var edit by rememberSaveable { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    fun submit(action: CommunityAction) = model.manage(reader, SocialFeed(SocialKind.PROFILE, id), action)
+    if (relation.note.isNotEmpty()) Text(stringResource(R.string.community_note_saved, relation.note))
+    FlowRow {
+        TextButton(onClick = {
+            edit = true
+        }, enabled = !model.writing) { Text(stringResource(R.string.community_note)) }
+        if (!relation.blocking) {
+            TextButton(onClick = {
+                submit(CommunityAction.Subscribe(id, !relation.subscribed))
+            }, enabled = !model.writing) {
+                Text(
+                    stringResource(
+                        if (relation.subscribed) R.string.community_unsubscribe else R.string.community_subscribe,
+                    ),
+                )
+            }
+        }
+        if (relation.followedBy) {
+            TextButton(onClick = {
+                confirm = true
+            }, enabled = !model.writing) { Text(stringResource(R.string.community_remove_follower)) }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = {
+                confirm = false
+            },
+            title = { Text(stringResource(R.string.community_remove_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    submit(CommunityAction.RemoveFollower(id))
+                }) { Text(stringResource(R.string.community_remove)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+    if (edit) {
+        var text by rememberSaveable { mutableStateOf(relation.note) }
+        AlertDialog(
+            onDismissRequest = { edit = false },
+            title = { Text(stringResource(R.string.community_note)) },
+            text = {
+                Column {
+                    OutlinedTextField(text, { text = it }, minLines = 3)
+                    if (relation.note.isNotEmpty()) {
+                        TextButton(onClick = {
+                            edit = false
+                            submit(CommunityAction.Note(id, ""))
+                        }) { Text(stringResource(R.string.community_delete)) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        edit = false
+                        submit(CommunityAction.Note(id, text))
+                    },
+                    enabled =
+                        text.length <= 2000,
+                ) { Text(stringResource(R.string.profile_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { edit = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
 }
