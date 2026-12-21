@@ -9,6 +9,7 @@
     /// Live sessions (including ours) mapped to account IDs. Both lists contain account IDs.
     func state(_ sessions: [String: String], blocked: [String], speakers: [String])
     func receive(_ signal: String)
-    func microphone(_ enabled: Bool)
+    /// Returns whether capture is active. A refused unmute leaves the call listening.
+    @discardableResult func microphone(_ enabled: Bool) -> Bool
     func close()
 }

@@ -197,8 +197,16 @@ class VoiceSession internal constructor(
                     if (call !== current || revision != micRevision) return@withLock
                     api.mic(current.context, current.id, current.session, on)
                     if (call === current && revision == micRevision && on) {
-                        current.media.microphone(true)
-                        if (call === current && revision == micRevision) mic = true
+                        val enabled = current.media.microphone(true)
+                        if (call !== current || revision != micRevision) return@withLock
+                        if (enabled) {
+                            mic = true
+                            failure = null
+                        } else {
+                            silence()
+                            failure = TimelineFailure.Unexpected
+                            api.mic(current.context, current.id, current.session, false)
+                        }
                     }
                 }
             } catch (error: CancellationException) {

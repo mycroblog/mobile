@@ -18,6 +18,7 @@ import Network
     private(set) var joined = false
     private var factory: LKRTCPeerConnectionFactory?
     private var microphoneTrack: LKRTCAudioTrack?
+    private var duplexRoute = false
     private var sockets: URLSession?
     private var socket: URLSessionWebSocketTask?
     private var peers: [String: VoicePeer] = [:]
@@ -117,21 +118,23 @@ import Network
 
     private func refreshAudio() {
         let audio = LKRTCAudioSession.sharedInstance()
-        do {
-            if !gate.output {
-                microphoneTrack?.isEnabled = false
-                try availability(input: false, output: false)
-                audio.isAudioEnabled = false
-                if roster.speaker || microphoneTrack != nil { systemMute(true) }
-            } else {
-                let input = microphoneTrack != nil && canCapture
-                try configureRoute(input: input)
-                try availability(input: input, output: true)
-                audio.isAudioEnabled = true
-            }
-        } catch {
-            fail()
+        if !gate.output {
+            if roster.speaker || microphoneTrack?.isEnabled == true { systemMute(true) }
+            try? availability(input: false, output: false)
+            audio.isAudioEnabled = false
+            return
         }
+        let input = microphoneTrack?.isEnabled == true && canCapture
+        do {
+            try configureRoute(input: microphoneTrack != nil)
+            try availability(input: input, output: true)
+        } catch {
+            // An input failure must not tear down the room or prevent playback.
+            if microphoneTrack?.isEnabled == true { systemMute(true) }
+            try? configureRoute(input: false)
+            try? availability(input: false, output: true)
+        }
+        audio.isAudioEnabled = true
     }
 
     private func availability(input: Bool, output: Bool) throws {
@@ -147,6 +150,7 @@ import Network
         try audio.setCategory(
             input ? .playAndRecord : .playback, mode: input ? .voiceChat : .default,
             options: input ? [.defaultToSpeaker, .allowBluetoothHFP] : [])
+        duplexRoute = input
     }
 
     func updateGrant(_ grant: String) {
@@ -243,32 +247,40 @@ import Network
         }
     }
 
-    func microphone(_ enabled: Bool) {
-        guard Self.active === self else { return }
-        if enabled && !canCapture {
-            Task { @MainActor [weak self] in
-                guard let self, Self.active === self else { return }
-                self.systemMute(true)
-            }
-            return
+    @discardableResult
+    func microphone(_ enabled: Bool) -> Bool {
+        guard Self.active === self else { return false }
+        guard enabled, canCapture, let factory else {
+            muteInput()
+            return false
         }
-        VoiceCall.shared.setMuted(!enabled)
-        guard let factory, enabled != (microphoneTrack != nil) else { return }
         do {
-            if enabled {
-                try configureRoute(input: true)
-                try availability(input: true, output: true)
-                microphoneTrack = factory.audioTrack(withTrackId: "mic")
-            } else {
-                microphoneTrack?.isEnabled = false
-                microphoneTrack = nil
-                try availability(input: false, output: gate.output)
+            // Bind once per call. Muting gates capture without replacing the sender or changing the route.
+            if !duplexRoute { try configureRoute(input: true) }
+            if microphoneTrack == nil {
+                let track = factory.audioTrack(withTrackId: "mic")
+                track.isEnabled = false
+                microphoneTrack = track
+                for peer in peers.values { peer.attachMicrophone(track) }
             }
-            for peer in peers.values { try peer.route(roster, microphone: microphoneTrack) }
-            if !enabled && gate.output { try configureRoute(input: false) }
+            try availability(input: true, output: true)
+            microphoneTrack?.isEnabled = true
+            VoiceCall.shared.setMuted(false)
+            return true
         } catch {
-            fail()
+            microphoneTrack?.isEnabled = false
+            try? availability(input: false, output: gate.output)
+            VoiceCall.shared.setMuted(true)
+            return false
         }
+    }
+
+    private func muteInput() {
+        if microphoneTrack?.isEnabled == true {
+            microphoneTrack?.isEnabled = false
+            try? availability(input: false, output: gate.output)
+        }
+        VoiceCall.shared.setMuted(true)
     }
 
     private func peer(_ id: String) throws -> VoicePeer {

@@ -58,12 +58,22 @@ import Foundation
         if initiator { restart() }
     }
 
+    private func uplink(in channels: [LKRTCRtpTransceiver]) -> LKRTCRtpTransceiver? {
+        guard node else { return roster.speaker ? channels.first : nil }
+        let unlisted = channels.filter { speakers[$0.mid] == nil }
+        return unlisted.count == 1 ? unlisted.first : nil
+    }
+
+    func attachMicrophone(_ microphone: LKRTCAudioTrack) {
+        track = microphone
+        uplink(in: pc.transceivers.filter { !$0.isStopped })?.sender.track = microphone
+    }
+
     func route(_ roster: VoiceRoster, microphone: LKRTCAudioTrack?) throws {
         self.roster = roster
         track = microphone
         let channels = pc.transceivers.filter { !$0.isStopped }
-        let unlisted = node ? channels.filter { speakers[$0.mid] == nil } : []
-        let uplink = node ? (unlisted.count == 1 ? unlisted.first : nil) : channels.first
+        let uplink = uplink(in: channels)
         for channel in channels {
             let sends = channel === uplink && (node || roster.speaker)
             let receives = node ? roster.audible(speakers[channel.mid]) : roster.hears(remote)

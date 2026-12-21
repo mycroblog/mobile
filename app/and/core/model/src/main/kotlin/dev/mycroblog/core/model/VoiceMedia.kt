@@ -18,7 +18,8 @@ interface VoiceMedia {
     /** Called before audio is suspended for a transient interruption. */
     fun interrupted(action: () -> Unit)
 
-    fun microphone(enabled: Boolean)
+    /** Returns whether capture is active. A refused unmute leaves the call listening. */
+    fun microphone(enabled: Boolean): Boolean
 
     fun close()
 }

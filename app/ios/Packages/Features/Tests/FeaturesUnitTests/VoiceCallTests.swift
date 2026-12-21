@@ -111,6 +111,36 @@ struct VoiceCallTests {
         #expect(await api.departures == ["session"])
     }
 
+    @Test func failedUnmuteKeepsTheSameSessionAndCanRetry() async throws {
+        let calls = VoiceCalls()
+        let engine = TestVoiceMedia()
+        let api = TestVoiceService()
+        let call = VoiceModel(service: api, account: account, calls: calls, factory: { engine })
+        try await call.enter { entry() }
+        call.receive(.state(entry().room), session: "session")
+        call.microphone(true)
+        await engine.waitForCapture()
+        #expect(call.mic)
+        call.microphone(false)
+        for _ in 0..<100 where await api.microphoneChanges.count < 2 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        engine.refuseCapture = true
+        call.microphone(true)
+        for _ in 0..<100 where await api.microphoneChanges.count < 4 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await api.microphoneChanges == [true, false, true, false])
+        #expect(!engine.capturing && !call.mic && call.failure != nil)
+        #expect(call.connected && calls.current === call && !engine.closed)
+        engine.refuseCapture = false
+        call.microphone(true)
+        await engine.waitForCapture()
+        #expect(call.mic && call.failure == nil && call.join?.session == "session")
+        #expect(await api.departures.isEmpty)
+        call.stop(notify: false)
+    }
+
     @Test func revocationDuringAnUnmutePreventsCapture() async throws {
         let calls = VoiceCalls()
         let engine = TestVoiceMedia()
@@ -130,6 +160,7 @@ struct VoiceCallTests {
 private final class TestVoiceMedia: VoiceMedia {
     var closed = false
     var capturing = false
+    var refuseCapture = false
     var mute: (@MainActor (Bool) -> Void)?
     var hangUp: (@MainActor () -> Void)?
 
@@ -145,7 +176,10 @@ private final class TestVoiceMedia: VoiceMedia {
     func updateGrant(_ grant: String) {}
     func state(_ sessions: [String: String], blocked: [String], speakers: [String]) {}
     func receive(_ signal: String) {}
-    func microphone(_ enabled: Bool) { capturing = enabled }
+    func microphone(_ enabled: Bool) -> Bool {
+        capturing = enabled && !refuseCapture
+        return capturing
+    }
     func close() { closed = true }
 
     func waitForCapture() async {
@@ -161,7 +195,8 @@ private actor TestVoiceService: VoiceService {
 
     func leaveRoom(_ id: String, session: String, next: String?) async throws { departures.append(session) }
     func heartbeat(_ id: String, session: String) async throws {}
-    func mic(_ id: String, session: String, on: Bool) async throws {}
+    var microphoneChanges: [Bool] = []
+    func mic(_ id: String, session: String, on: Bool) async throws { microphoneChanges.append(on) }
     func signal(_ id: String, json: String) async throws {}
     func voiceStream(
         _ id: String, session: String, receive: @escaping @Sendable (VoiceEvent) async throws -> Void

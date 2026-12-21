@@ -310,7 +310,15 @@ final class VoiceModel {
             do {
                 try await service.mic(join.room.id, session: join.session, on: on)
                 guard revision == ticket, self.join?.session == join.session, on else { return }
-                media?.microphone(true)
+                guard media?.microphone(true) == true else {
+                    guard revision == ticket, self.join?.session == join.session else { return }
+                    silence()
+                    failure = socialError(TimelineLoadError.unreachable)
+                    try? await service.mic(join.room.id, session: join.session, on: false)
+                    return
+                }
+                guard revision == ticket, self.join?.session == join.session else { return }
+                failure = nil
                 mic = true
             } catch {
                 if revision == ticket, self.join?.session == join.session {

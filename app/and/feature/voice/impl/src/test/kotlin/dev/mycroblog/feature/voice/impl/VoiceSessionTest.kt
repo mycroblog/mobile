@@ -116,6 +116,32 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun failedUnmuteDoesNotEndTheSessionAndCanBeRetried() = runTest {
+        val session = active.start(user.context, "room", null)
+        api.ready.complete(Unit)
+        runCurrent()
+        session.microphone(true)
+        runCurrent()
+        assertTrue(media.mic)
+        session.microphone(false)
+        runCurrent()
+        media.refuseCapture = true
+        session.microphone(true)
+        runCurrent()
+        assertEquals(listOf(true, false, true, false), api.mic)
+        assertFalse(media.mic)
+        assertFalse(foreground.capturing)
+        assertTrue(session.connected)
+        assertFalse(media.closed)
+        assertSame(session, active.current)
+        media.refuseCapture = false
+        session.microphone(true)
+        runCurrent()
+        assertTrue(session.mic)
+        assertEquals(1, api.joins)
+    }
+
+    @Test
     fun notificationMuteCannotBeOverriddenByALateUnmuteResponse() = runTest {
         val session = active.start(user.context, "room", null)
         runCurrent()
@@ -195,8 +221,10 @@ class VoiceSessionTest {
         override fun interrupted(action: () -> Unit) = Unit
         override fun state(sessions: Map<String, String>, blocked: List<String>, speakers: List<String>) = Unit
         override fun receive(signal: String) = Unit
-        override fun microphone(enabled: Boolean) {
-            mic = enabled
+        var refuseCapture = false
+        override fun microphone(enabled: Boolean): Boolean {
+            mic = enabled && !refuseCapture
+            return mic
         }
         override fun close() {
             closed = true

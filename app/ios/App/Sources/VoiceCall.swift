@@ -143,6 +143,12 @@ import Foundation
 
     func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
         guard let action = action as? CXCallAction, action.callUUID == id else { return }
+        if let mute = action as? CXSetMutedCallAction {
+            if localChanges.remove(mute.uuid) != nil && mute.isMuted != muted { return }
+            muted = true
+            engine?.systemMute(true)
+            return
+        }
         engine?.fail()
     }
 

@@ -175,29 +175,37 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
         }
     }
 
-    override fun microphone(enabled: Boolean) {
-        if (active !== lease || enabled == (track != null)) return
-        if (enabled && !playback) {
-            pauseMic?.invoke()
-            return
+    override fun microphone(enabled: Boolean): Boolean {
+        if (active !== lease) return false
+        if (!enabled || !playback || !roster.speaker ||
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            muteInput()
+            return false
         }
-        if (enabled && !roster.speaker) return
-        try {
-            if (enabled) {
-                check(
-                    context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
-                )
+        return try {
+            val microphone = track ?: run {
                 val rtc = checkNotNull(factory)
-                source = rtc.createAudioSource(MediaConstraints())
-                track = rtc.createAudioTrack("mic", source)
-            } else {
-                track?.setEnabled(false)
+                val input = rtc.createAudioSource(MediaConstraints())
+                source = input
+                rtc.createAudioTrack("mic", input).also {
+                    track = it
+                    check(it.setEnabled(false))
+                }
             }
-            peers.values.forEach { it.route(roster, if (enabled) track else null) }
-            if (!enabled) releaseMic()
+            peers.values.forEach { it.startRecording(microphone) }
+            check(microphone.setEnabled(true))
+            true
         } catch (_: RuntimeException) {
-            fail()
+            muteInput()
+            if (track == null) releaseMic()
+            false
         }
+    }
+
+    private fun muteInput() {
+        runCatching { track?.setEnabled(false) }
+        peers.values.forEach { runCatching { it.stopRecording() } }
     }
 
     private fun peer(id: String) = VoicePeer(

@@ -72,10 +72,18 @@ internal class VoicePeer(
         if (!closed) pc.setAudioPlayout(enabled)
     }
 
+    fun startRecording(microphone: AudioTrack) {
+        if (track !== microphone) route(roster, microphone)
+        pc.setAudioRecording(true)
+    }
+
+    fun stopRecording() {
+        pc.setAudioRecording(false)
+    }
+
     fun route(roster: VoiceRoster, microphone: AudioTrack?) {
         this.roster = roster
-        track = microphone
-        pc.setAudioRecording(microphone != null)
+        pc.setAudioRecording(microphone?.enabled() == true && roster.speaker)
         val channels = pc.transceivers
         val uplink = if (node) {
             channels.singleOrNull {
@@ -97,6 +105,7 @@ internal class VoicePeer(
             }
             if (direction != channel.direction) check(channel.setDirection(direction))
         }
+        track = microphone
     }
 
     fun restart() {
