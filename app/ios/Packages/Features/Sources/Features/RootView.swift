@@ -160,11 +160,13 @@ public struct RootView: View {
                         }
                         .foregroundStyle(.primary)
                         .badge(badge(destination))
+                        .menuRowSeparator()
                     } else {
                         NavigationLink(value: SocialRoute.tab(destination)) {
                             Label(destination.title, systemImage: destination.systemImage)
                         }
                         .badge(badge(destination))
+                        .menuRowSeparator()
                     }
                 }
                 .navigationTitle("More")

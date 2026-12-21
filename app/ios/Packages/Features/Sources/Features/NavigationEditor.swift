@@ -16,7 +16,7 @@ struct NavigationEditor: View {
             List {
                 Section {
                     ForEach(order.rows, id: \.self) { row in
-                        entry(row)
+                        entry(row).menuRowSeparator()
                     }
                     .onMove(perform: move)
                 } header: {

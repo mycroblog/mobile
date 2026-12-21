@@ -48,6 +48,7 @@ struct AccountSwitcher: View {
                         }
                         .foregroundStyle(.primary)
                         .accessibilityAddTraits(context == account.context ? .isSelected : [])
+                        .menuRowSeparator()
                         .accessibilityIdentifier("switch-to-\(account.address)")
                         .swipeActions {
                             Button("Sign Out") { signingOut = account }.tint(.red)
@@ -82,6 +83,7 @@ struct AccountSwitcher: View {
                             }
                         }
                         .foregroundStyle(.primary)
+                        .menuRowSeparator()
                         .accessibilityAddTraits(guest == context ? .isSelected : [])
                     }
                 }
@@ -91,9 +93,10 @@ struct AccountSwitcher: View {
                             select(.addHere(context))
                         } label: {
                             Label("Sign In to \(HandleText.breakable(context.host))", systemImage: "person.badge.plus")
-                        }
+                        }.menuRowSeparator()
                     }
                     Button("Add Account", systemImage: "plus.circle") { select(.chooseServer) }
+                        .menuRowSeparator()
                 }
                 if session.server != nil {
                     Section {

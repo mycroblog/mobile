@@ -20,18 +20,18 @@ struct DisplaySettings: View {
             if let settings = URL(string: UIApplication.openSettingsURLString) {
                 Link(destination: settings) {
                     Label("App Language in iOS Settings", systemImage: "globe")
-                }
+                }.menuRowSeparator()
             }
             Picker("Appearance", selection: $scheme) {
                 Text("System").tag("system")
                 Text("Light").tag("light")
                 Text("Dark").tag("dark")
-            }
+            }.menuRowSeparator()
             Picker("Motion", selection: $motion) {
                 Text("System").tag("system")
                 Text("Reduce").tag("reduce")
                 Text("Allow").tag("allow")
-            }
+            }.menuRowSeparator()
         }
     }
 }

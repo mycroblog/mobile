@@ -22,7 +22,7 @@ struct AccountSettingsScreen: View {
                     }.navigationTitle("Notifications")
                 } label: {
                     Label("Notifications", systemImage: "bell")
-                }
+                }.menuRowSeparator()
             } header: {
                 HandleText(address: account.address).textCase(nil)
             } footer: {
@@ -37,7 +37,7 @@ struct AccountSettingsScreen: View {
                     }.navigationTitle("Profile")
                 } label: {
                     Label("Profile", systemImage: "person.crop.circle")
-                }
+                }.menuRowSeparator()
                 NavigationLink {
                     List {
                         page(.emojis)
@@ -46,7 +46,7 @@ struct AccountSettingsScreen: View {
                     }.navigationTitle("Custom Emoji")
                 } label: {
                     Label("Custom Emoji", systemImage: "face.smiling")
-                }
+                }.menuRowSeparator()
                 if account.navigation?.plansEnabled != false {
                     page(.membership, icon: "heart")
                 }
@@ -56,17 +56,17 @@ struct AccountSettingsScreen: View {
                     safety
                 } label: {
                     Label("Privacy and Safety", systemImage: "hand.raised")
-                }
+                }.menuRowSeparator()
                 NavigationLink {
                     security
                 } label: {
                     Label("Sign-In and Security", systemImage: "lock")
-                }
+                }.menuRowSeparator()
                 NavigationLink {
                     data
                 } label: {
                     Label("Account Data and Migration", systemImage: "arrow.left.arrow.right")
-                }
+                }.menuRowSeparator()
             } footer: {
                 Text("Links with an arrow open your server in a browser. Check the signed-in account there.")
             }
@@ -138,7 +138,7 @@ struct AccountSettingsScreen: View {
             AccountSectionScreen(section: .publishing, tools: tools, origin: account.origin, preferences: group)
         } label: {
             Label(LocalizedStringKey(group.rawValue), systemImage: image)
-        }
+        }.menuRowSeparator()
     }
 
     private func page(_ section: AccountSection, icon: String? = nil) -> some View {
@@ -150,7 +150,7 @@ struct AccountSettingsScreen: View {
             } else {
                 Text(LocalizedStringKey(section.rawValue))
             }
-        }
+        }.menuRowSeparator()
     }
 
     private func community(_ page: CommunityRoute, _ name: LocalizedStringKey) -> some View {
@@ -158,7 +158,7 @@ struct AccountSettingsScreen: View {
             CommunityScreen(model: model, page: page)
         } label: {
             Text(name)
-        }
+        }.menuRowSeparator()
     }
 
     private func web(_ title: LocalizedStringKey, _ path: String) -> some View {
@@ -168,6 +168,6 @@ struct AccountSettingsScreen: View {
                 Spacer()
                 Image(systemName: "arrow.up.right.square").accessibilityLabel("Open in Browser")
             }
-        }
+        }.menuRowSeparator()
     }
 }

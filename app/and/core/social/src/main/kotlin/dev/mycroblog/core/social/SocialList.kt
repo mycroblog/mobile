@@ -113,10 +113,13 @@ fun SocialPost(
     open: (String) -> Unit,
     media: (String, Int) -> Unit,
     context: ReaderContext? = null,
+    showDivider: Boolean = true,
 ) {
     var content by rememberSaveable(item.id) { mutableStateOf(false) }
     var sensitive by rememberSaveable(item.id) { mutableStateOf(false) }
-    FeedPost(item, context, content, { content = !content }, sensitive, { sensitive = !sensitive }, open, media)
+    FeedPost(
+        item, context, content, { content = !content }, sensitive, { sensitive = !sensitive }, open, media, showDivider,
+    )
 }
 
 @Composable
@@ -129,6 +132,7 @@ fun FeedPost(
     onToggleMedia: () -> Unit,
     open: (String) -> Unit,
     media: (String, Int) -> Unit,
+    showDivider: Boolean = true,
 ) {
     val actions = LocalReaderActions.current
     val controls: (@Composable () -> Unit)? =
@@ -161,7 +165,7 @@ fun FeedPost(
             inlineActions = controls,
         )
     }
-    HorizontalDivider()
+    if (showDivider) HorizontalDivider()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -36,15 +36,17 @@ struct NotificationsScreen: View {
                 Text("Mentions").tag(true)
             }
             .pickerStyle(.segmented)
+            .feedRowSeparator()
             .id(TabListAnchor.start)
             if !mentions, let requests {
                 if !follows.isEmpty {
                     Button("Follow Requests (\(follows.count)\(moreFollows ? "+" : ""))") { requests.open(.follows) }
+                        .feedRowSeparator()
                 }
                 if !interactions.isEmpty {
                     Button("Interaction Requests (\(interactions.count)\(moreInteractions ? "+" : ""))") {
                         requests.open(.interactions)
-                    }
+                    }.feedRowSeparator()
                 }
             }
             if case .failed(let error, let retryAt) = model.status {
@@ -54,12 +56,14 @@ struct NotificationsScreen: View {
                     if case .problem(let title, _) = error { Text(verbatim: title) }
                     RetryButton(retryAt: retryAt) { Task { await model.retry() } }
                         .buttonStyle(.bordered)
-                }
+                }.feedRowSeparator()
             }
             if groups.isEmpty, model.status == .idle, model.snapshot.wasLoaded {
                 ContentUnavailableView(mentions ? "No Mentions" : "No Notifications", systemImage: "bell")
+                    .feedRowSeparator()
             } else if groups.isEmpty, model.status == .refreshing {
                 ProgressView("Loading notifications…")
+                    .feedRowSeparator()
             }
             ForEach(groups) { group in
                 if expanded.contains(group.id) {
@@ -71,8 +75,10 @@ struct NotificationsScreen: View {
             }
             if model.status == .loadingOlder {
                 ProgressView("Loading older notifications…")
+                    .feedRowSeparator()
             } else if model.snapshot.hasOlder, model.status == .idle {
                 Button("Load Older Notifications") { Task { await model.loadOlder() } }
+                    .feedRowSeparator()
             }
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
@@ -183,6 +189,7 @@ struct NotificationsScreen: View {
                         : interactions.contains(item.details.interactionID ?? ""))
             }
         }
+        .feedRowSeparator(selected: members.contains { $0.id == selection })
         .swipeActions(allowsFullSwipe: false) {
             if members.count == 1 {
                 Button("Dismiss", systemImage: "xmark", role: .destructive) {
@@ -218,7 +225,6 @@ struct NotificationsScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(members.contains(where: { $0.id == selection }) ? Color.accentColor.opacity(0.12) : nil)
         .accessibilityIdentifier("notification-\(item.id)")
         .accessibilityAddTraits(members.contains(where: { $0.id == selection }) ? .isSelected : [])
         .accessibilityValue(item.isRead ? Text("Read") : Text("Unread"))

@@ -376,7 +376,7 @@ private class Management(
         item.post?.let { post ->
             SocialPost(post, {
                 navigate(ThreadKey(reader, it))
-            }, { id, index -> navigate(MediaViewerKey(reader, id, index)) })
+            }, { id, index -> navigate(MediaViewerKey(reader, id, index)) }, showDivider = false)
         }
     }
 
