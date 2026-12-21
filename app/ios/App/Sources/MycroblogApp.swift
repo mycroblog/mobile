@@ -16,8 +16,7 @@ struct MycroblogApp: App {
         // The store is a cache of what the servers hold (ADR-0008 §1); without it, no timeline is read.
         let sync = (try? TimelineStore.app()).map { TimelineSync(store: $0, source: RemoteTimelineSource()) }
         let accounts = AccountManager(backgroundTime: Self.backgroundTask, sync: sync)
-        let outbox = try? PostingQueue(
-            directory: URL.applicationSupportDirectory.appending(path: "Outbox"), accounts: accounts)
+        let outbox = try? PostingQueue.app(accounts: accounts)
         session = ReaderSession(
             instanceLookup: RemoteInstanceLookup(), sync: sync, serverStore: ChosenServerStore(),
             accountManager: accounts, outbox: outbox)
@@ -40,6 +39,10 @@ struct MycroblogApp: App {
                 .task(id: scenePhase == .active ? session.accounts : nil) {
                     guard scenePhase == .active else { return }
                     await delegate.checkAuthorization()
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    await delegate.outbox?.resumeShares()
                 }
         }
     }

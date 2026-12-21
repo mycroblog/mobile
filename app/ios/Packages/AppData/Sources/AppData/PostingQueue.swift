@@ -10,15 +10,28 @@ public final class PostingQueue: PostOutbox {
     private let store: PostingStore
     private let uploads: URLSession
     private let delegate: UploadDelegate
+    private let shareInbox: ShareInbox?
+    private let receiver: ShareReceiver?
+    @MainActor private var shareCompletions = [String: () -> Void]()
+    @MainActor private var shareSessions = [String: URLSession]()
     private let workers = Mutex([String: Task<Void, Never>]())
 
+    public static func app(accounts: AccountManager) throws -> PostingQueue {
+        try PostingQueue(
+            directory: URL.applicationSupportDirectory.appending(path: "Outbox"),
+            accounts: accounts, shareInbox: ShareInbox())
+    }
+
     public init(
-        directory: URL, accounts: AccountManager, sessionIdentifier: String = "dev.mycroblog.app.posting"
+        directory: URL, accounts: AccountManager, sessionIdentifier: String = "dev.mycroblog.app.posting",
+        shareInbox: ShareInbox? = nil
     ) throws {
         self.accounts = accounts
         store = try PostingStore(directory: directory) { context in
             accounts.accounts().first { $0.context == context }
         }
+        self.shareInbox = shareInbox
+        receiver = shareInbox.map { [store] in ShareReceiver(inbox: $0, store: store) }
         delegate = UploadDelegate(store: store)
         let configuration = URLSessionConfiguration.background(withIdentifier: sessionIdentifier)
         configuration.sessionSendsLaunchEvents = true
@@ -31,6 +44,7 @@ public final class PostingQueue: PostOutbox {
 
     /// Reconcile system transfers and local posts both on a normal launch and on a background wake.
     public func start() {
+        if receiver != nil { Task { await receiveShares() } }
         guard let records = try? store.writer.read({ try StoredPost.read($0, where: "sendKey IS NOT NULL") })
         else { return }
         for post in records where !post.isUnsent {
@@ -38,26 +52,63 @@ public final class PostingQueue: PostOutbox {
         }
     }
 
+    /// If the extension was interrupted before scheduling its first task there will be no wake.
+    /// Reconcile again while active until the grace period ends or iOS delivers the remaining events.
+    public func resumeShares() async {
+        guard let shareInbox else { return }
+        while !Task.isCancelled {
+            await receiveShares()
+            guard shareInbox.pending().contains(where: { store.account($0.context) != nil }) else { return }
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        }
+    }
+
+    private func receiveShares(finished: String? = nil) async {
+        guard let receiver else { return }
+        for post in await receiver.receive(finished: finished) {
+            if post.isUnsent {
+                await ShareNotice.show(post.draft.id)
+            } else if let key = post.key {
+                run(key)
+            }
+        }
+    }
+
     @MainActor public func handleEvents(identifier: String, completion: @escaping () -> Void) {
+        if let key = ShareInbox.key(for: identifier), let shareInbox {
+            shareCompletions[key] = completion
+            shareSessions[key] = shareInbox.session(
+                identifier: identifier,
+                finished: {
+                    self.shareSessions[key] = nil
+                    if let callback = self.shareCompletions.removeValue(forKey: key) {
+                        self.finishTransfers(share: key, completion: callback)
+                    }
+                })
+            return
+        }
         guard uploads.configuration.identifier == identifier else {
             completion()
             return
         }
-        delegate.whenFinished {
-            Task { @MainActor in
-                // Once UIKit takes its snapshot it can suspend us. Ask for time to poll getMedia
-                // and publish, without holding the session's completion handler across the network.
-                let end = await self.accounts.backgroundTime.begin("Finish posting media") {}
-                defer { end() }
-                completion()
-                self.start()
-                let limit = ContinuousClock.now.advanced(by: .seconds(20))
-                while ContinuousClock.now < limit && self.workers.withLock({ !$0.isEmpty }) {
-                    try? await Task.sleep(for: .milliseconds(500))
-                }
+        delegate.whenFinished { self.finishTransfers(share: nil, completion: completion) }
+        start()
+    }
+
+    @MainActor private func finishTransfers(share: String?, completion: @escaping () -> Void) {
+        Task { @MainActor in
+            // Once UIKit takes its snapshot it can suspend us. Ask for time to poll getMedia
+            // and publish, without holding the session's completion handler across the network.
+            let end = await self.accounts.backgroundTime.begin("Finish posting media") {}
+            defer { end() }
+            if let share { await receiveShares(finished: share) }
+            completion()
+            self.start()
+            let limit = ContinuousClock.now.advanced(by: .seconds(20))
+            while ContinuousClock.now < limit && self.workers.withLock({ !$0.isEmpty }) {
+                try? await Task.sleep(for: .milliseconds(500))
             }
         }
-        start()
     }
 
     public func draft(replyTo: String?, in context: ReaderContext) throws -> PostDraft? {
@@ -70,7 +121,8 @@ public final class PostingQueue: PostOutbox {
     }
 
     public func hasWork(in context: ReaderContext) throws -> Bool {
-        try store.writer.read { db in
+        if shareInbox?.pending().contains(where: { $0.context == context }) == true { return true }
+        return try store.writer.read { db in
             try StoredPost.read(db, where: "context = ?", [context.key]).contains { post in
                 post.key != nil || !post.draft.text.isEmpty || !post.draft.spoilerText.isEmpty
                     || !post.draft.media.isEmpty
@@ -87,7 +139,10 @@ public final class PostingQueue: PostOutbox {
     }
 
     public func retry(_ id: String, in context: ReaderContext) throws {
-        if let key = try store.retry(id, in: context) { run(key) }
+        if let key = try store.retry(id, in: context) {
+            if shareInbox != nil { ShareNotice.clear([id]) }
+            run(key)
+        }
     }
 
     public func discard(_ id: String, in context: ReaderContext) throws {
@@ -96,6 +151,7 @@ public final class PostingQueue: PostOutbox {
     }
 
     func forget(_ context: ReaderContext) async {
+        await receiver?.forget(context)
         if let keys = try? store.remove(in: context) { await cancel(keys) }
     }
 
@@ -143,10 +199,11 @@ public final class PostingQueue: PostOutbox {
                 guard
                     let post = try await store.writer.read({ db in
                         try StoredPost.read(db, where: "sendKey = ?", [key]).first
-                    }), !post.isUnsent, let deadline = post.deadline
+                    }), let deadline = post.deadline
                 else { return }
-                if post.expired(at: .now) {
-                    try store.update(key) { $0.isUnsent = true }
+                if post.isUnsent || post.expired(at: .now) {
+                    if !post.isUnsent { try store.update(key) { $0.isUnsent = true } }
+                    if post.fromShare == true { await ShareNotice.show(post.draft.id) }
                     for task in await uploads.allTasks where task.taskDescription?.hasPrefix(key + ".") == true {
                         task.cancel()
                     }

@@ -26,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -71,7 +72,10 @@ class PostRepositoryTest {
                 cancelled += context
             }
         }
-        storage = OutboxStorage(queue, folder.newFolder(), scheduler)
+        storage = OutboxStorage(queue, folder.newFolder(), scheduler) { uri ->
+            val mime = if (uri.endsWith("unsupported")) "application/pdf" else "image/png"
+            mime to "copied on receipt".byteInputStream()
+        }
         preferences = ReaderPreferences(folder.newFolder())
         preferences.store.edit {
             it[stringPreferencesKey("accounts")] =
@@ -105,6 +109,64 @@ class PostRepositoryTest {
         queue.close()
         cache.close()
         engine.close()
+    }
+
+    @Test
+    fun aShareCopiesBeforeAccountChoiceAndLeavesTheShownAccountAndOtherDraftsAlone() = runBlocking<Unit> {
+        val shares = ShareRepository(storage, accounts)
+        val ordinary = PostDraft("unfinished")
+        posts.save(other.context, null, ordinary)
+        val shown = accounts.shown.first()
+        val input = SharedContent("image/*", "https://example.social", listOf("content://photos/one"), false)
+        val key = shares.receive(input)
+        assertEquals(1, storage.directory(key).listFiles()?.size)
+        assertTrue(scheduled.isEmpty())
+        shares.assign(key, other.context)
+        assertNull(posts.load(context, key))
+        val draft = checkNotNull(posts.load(other.context, key))
+        assertEquals(input.text, draft.text)
+        val file = storage.file(other.context.key, draft.media.single().id)
+        assertEquals("copied on receipt", file.readText())
+        assertTrue(scheduled.isEmpty())
+        val id = posts.enqueue(other.context, null, draft, key)
+        assertEquals(listOf(other.context.key to id), scheduled)
+        assertNull(posts.observe(other.context).first().single().replyId)
+        assertNull(posts.load(other.context, key))
+        assertEquals(ordinary, posts.load(other.context, null))
+        assertTrue(file.isFile)
+        assertEquals(shown, accounts.shown.first())
+    }
+
+    @Test
+    fun cancellingOrRejectingAShareDoesNotLeaveItsCopiesOrQueueAPost() = runBlocking<Unit> {
+        val shares = ShareRepository(storage, accounts)
+        val parent = checkNotNull(storage.directory(context.key).parentFile)
+        val image = "content://photos/one"
+        val key = shares.receive(SharedContent("image/png", "", listOf(image), false))
+        shares.cancel(key)
+        assertFalse(storage.directory(key).exists())
+        assertNull(queue.posts().draft(key, ""))
+        val invalid = SharedContent("image/*", "", listOf(image, "content://photos/unsupported"), true)
+        assertTrue(runCatching { shares.receive(invalid) }.isFailure)
+        assertTrue(parent.walk().none { it.isFile })
+        val large = runCatching { storage.copy("stage", "image/png", "1234".byteInputStream(), maxBytes = 3) }
+        assertTrue(large.exceptionOrNull() is ShareTooLarge)
+        assertTrue(parent.walk().none { it.isFile })
+        assertTrue(scheduled.isEmpty())
+    }
+
+    @Test
+    fun textAndMediaSharesAcceptOnlySupportedContent() {
+        val text = SharedContent("text/plain", "A link", emptyList(), false)
+        val media = SharedContent("*/*", "", listOf("content://docs/a", "content://docs/b"), true)
+        assertTrue(media.accepts("video/mp4"))
+        assertTrue(media.accepts("audio/mpeg"))
+        assertFalse(media.accepts("application/pdf"))
+        assertThrows(IllegalArgumentException::class.java) { text.copy(text = " ") }
+        assertThrows(IllegalArgumentException::class.java) { text.copy(text = "a\u0000b") }
+        assertThrows(IllegalArgumentException::class.java) { media.copy(files = listOf("file:///private")) }
+        assertThrows(IllegalArgumentException::class.java) { media.copy(files = List(5) { "content://docs/$it" }) }
+        assertThrows(IllegalArgumentException::class.java) { media.copy(multiple = false) }
     }
 
     @Test

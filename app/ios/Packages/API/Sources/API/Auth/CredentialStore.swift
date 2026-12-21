@@ -71,6 +71,15 @@ public struct CredentialStore: Sendable {
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
+    /// A refresh may update an existing item but must not recreate one deleted during sign-out.
+    func replace(_ credential: Credential, as key: String) throws {
+        let data = try JSONEncoder().encode(credential)
+        let update: [String: Any] = [kSecValueData as String: data]
+        let status = SecItemUpdate(query(key) as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound { throw AuthenticationError.signedOut }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
     /// Deletes the credential of `key`, if there is one.
     public func delete(_ key: String) throws(KeychainError) {
         let status = SecItemDelete(query(key) as CFDictionary)

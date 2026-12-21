@@ -57,9 +57,17 @@ abstract class OutboxDao {
     abstract suspend fun insert(post: OutboxEntity)
 
     @Transaction
-    open suspend fun enqueue(post: OutboxEntity) {
+    open suspend fun enqueue(post: OutboxEntity, draftId: String) {
         insert(post)
-        discardDraft(post.context, post.replyId.orEmpty())
+        discardDraft(post.context, draftId)
+    }
+
+    /** Assign a private incoming draft to the account chosen in the share sheet. */
+    @Transaction
+    open suspend fun assignShare(shareId: String, context: String) {
+        val staged = checkNotNull(draft(shareId, ""))
+        save(DraftEntity(context, shareId, staged.draft))
+        discardDraft(shareId, "")
     }
 
     @Query("UPDATE outbox SET uploads = :uploads WHERE id = :id")
