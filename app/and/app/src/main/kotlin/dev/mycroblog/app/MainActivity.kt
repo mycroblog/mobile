@@ -25,7 +25,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 /**
- * The one activity of the app (ADR-0010 §1). It opens a server's sign-in page in the Auth Tab (ADR-0004 §2), whose
+ * The main activity of the app (ADR-0010 §1). It opens a server's sign-in page in the Auth Tab (ADR-0004 §2), whose
  * result comes back to the launcher it registers at every creation, so that a sign-in whose process ended while the
  * browser was open still completes. A browser without the Auth Tab opens a Custom Tab instead, and the server's
  * redirect then comes as an App Link to this activity. Each sign-in asks for ephemeral browsing, as iOS's sign-in

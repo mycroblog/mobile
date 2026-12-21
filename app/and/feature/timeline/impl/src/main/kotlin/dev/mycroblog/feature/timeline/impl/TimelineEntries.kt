@@ -3,6 +3,7 @@ package dev.mycroblog.feature.timeline.impl
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
@@ -84,12 +85,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
         )
     }
     entry<ComposeKey> { key ->
-        ComposeRoute(
-            viewModel = hiltViewModel<ComposeViewModel, ComposeViewModel.Factory>(
-                creationCallback = { factory -> factory.create(key) },
-            ),
-            onClose = navigateUp(key) ?: {},
-        )
+        PostEditor(key, onClose = navigateUp(key) ?: {})
     }
     entry<MediaViewerKey> { key ->
         MediaViewerRoute(
@@ -99,4 +95,15 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onClose = navigateUp(key) ?: {},
         )
     }
+}
+
+/** A compose screen can be a stack entry or the share activity in the sender's task. */
+@Composable
+fun PostEditor(key: ComposeKey, onClose: () -> Unit) {
+    ComposeRoute(
+        viewModel = hiltViewModel<ComposeViewModel, ComposeViewModel.Factory>(
+            creationCallback = { factory -> factory.create(key) },
+        ),
+        onClose = onClose,
+    )
 }

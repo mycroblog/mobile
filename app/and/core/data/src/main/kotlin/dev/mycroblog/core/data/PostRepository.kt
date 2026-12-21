@@ -38,19 +38,19 @@ class PostRepository(
     private val json = storeJson()
     private val background = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    override suspend fun load(context: ReaderContext, replyId: String?): PostDraft? =
-        dao.draft(context.key, replyId.orEmpty())?.let { json.decodeFromString<PostDraft>(it.draft) }
+    override suspend fun load(context: ReaderContext, draftId: String?): PostDraft? =
+        dao.draft(context.key, draftId.orEmpty())?.let { json.decodeFromString<PostDraft>(it.draft) }
 
-    override suspend fun save(context: ReaderContext, replyId: String?, draft: PostDraft) = edit(context) {
-        val old = load(context, replyId)
-        dao.save(DraftEntity(context.key, replyId.orEmpty(), json.encodeToString(draft)))
+    override suspend fun save(context: ReaderContext, draftId: String?, draft: PostDraft) = edit(context) {
+        val old = load(context, draftId)
+        dao.save(DraftEntity(context.key, draftId.orEmpty(), json.encodeToString(draft)))
         old?.let { storage.removeFiles(context.key, it, draft) }
         Unit
     }
 
-    override suspend fun discardDraft(context: ReaderContext, replyId: String?) = edit(context) {
-        val draft = load(context, replyId)
-        dao.discardDraft(context.key, replyId.orEmpty())
+    override suspend fun discardDraft(context: ReaderContext, draftId: String?) = edit(context) {
+        val draft = load(context, draftId)
+        dao.discardDraft(context.key, draftId.orEmpty())
         draft?.let { storage.removeFiles(context.key, it) }
         Unit
     }
@@ -70,10 +70,15 @@ class PostRepository(
         checkNotNull(result) { "Account is no longer signed in" }
     }.await()
 
-    override suspend fun enqueue(context: ReaderContext, replyId: String?, draft: PostDraft): String = edit(context) {
+    override suspend fun enqueue(
+        context: ReaderContext,
+        replyId: String?,
+        draft: PostDraft,
+        draftId: String?,
+    ): String = edit(context) {
         val id = UUID.randomUUID().toString()
         val post = OutboxEntity(id, context.key, replyId, json.encodeToString(draft), now())
-        dao.enqueue(post)
+        dao.enqueue(post, draftId.orEmpty())
         schedule(post)
         id
     }

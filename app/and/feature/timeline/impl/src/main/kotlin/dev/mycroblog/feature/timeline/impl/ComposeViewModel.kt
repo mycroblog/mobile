@@ -37,6 +37,7 @@ class ComposeViewModel @AssistedInject constructor(
 
     private val writes = Mutex()
     private val context = key.context
+    private val draftId = key.shareId ?: key.replyId
     val replying = key.replyId != null
     var handle by mutableStateOf("")
         private set
@@ -67,7 +68,12 @@ class ComposeViewModel @AssistedInject constructor(
         val mention = recipient?.takeIf {
             visibility == PostVisibility.DIRECT && original?.author?.id != account.id
         }?.let { "$it " }.orEmpty()
-        val saved = outbox.load(context, key.replyId)
+        val saved = outbox.load(context, draftId)
+        if (key.shareId != null && saved == null) {
+            // A previous process may have committed the share just before the activity was restored.
+            closed = true
+            return@runExclusive
+        }
         draft = when {
             saved == null -> PostDraft(text = mention, visibility = visibility)
             saved.visibility in audiences -> saved
@@ -80,7 +86,7 @@ class ComposeViewModel @AssistedInject constructor(
         draft = value
         viewModelScope.launch {
             writes.withLock {
-                attempt(R.string.compose_write_error) { outbox.save(context, key.replyId, value) }
+                attempt(R.string.compose_write_error) { outbox.save(context, draftId, value) }
             }
         }
     }
@@ -97,7 +103,7 @@ class ComposeViewModel @AssistedInject constructor(
                 val media = outbox.importMedia(context, uri)
                 val current = checkNotNull(draft)
                 val updated = current.copy(media = current.media + media)
-                outbox.save(context, key.replyId, updated)
+                outbox.save(context, draftId, updated)
                 draft = updated
             }
         }
@@ -105,14 +111,18 @@ class ComposeViewModel @AssistedInject constructor(
 
     // Closing drains writes. A send and the last keystroke must not race and recreate an already sent draft.
     fun close() = runExclusive(R.string.compose_write_error) {
-        draft?.let { outbox.save(context, key.replyId, it) }
+        if (key.shareId != null) {
+            outbox.discardDraft(context, draftId)
+        } else {
+            draft?.let { outbox.save(context, draftId, it) }
+        }
         closed = true
     }
 
     fun send() = runExclusive(R.string.compose_queue_error) {
         val value = checkNotNull(draft)
         require(value.text.isNotBlank() && value.visibility in audiences)
-        outbox.enqueue(context, key.replyId, value)
+        outbox.enqueue(context, key.replyId, value, draftId)
         closed = true
     }
 

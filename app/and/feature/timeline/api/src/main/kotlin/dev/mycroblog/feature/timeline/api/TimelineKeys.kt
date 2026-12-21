@@ -43,8 +43,13 @@ data class MediaViewerKey(val origin: String, val postId: String, val index: Int
         get() = ReaderContext(origin, accountId)
 }
 
-/** The route holds no post body. An account has a draft per conversation and one for new posts. */
+/** The route holds no post body. A share gets its own draft in the selected account. */
 @Serializable
-data class ComposeKey(val origin: String, val accountId: String, val replyId: String? = null) : NavKey {
+data class ComposeKey(
+    val origin: String,
+    val accountId: String,
+    val replyId: String? = null,
+    val shareId: String? = null,
+) : NavKey {
     val context: ReaderContext get() = ReaderContext(origin, accountId)
 }

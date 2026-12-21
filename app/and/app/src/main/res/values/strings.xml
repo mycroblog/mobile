@@ -22,4 +22,10 @@
     <string name="sign_in_refused">The server refused the sign-in. Try again later.</string>
     <!-- %1$s is the reason the server gave. -->
     <string name="sign_in_refused_reason">The server refused the sign-in: %1$s</string>
+
+    <string name="share_choose_account">Choose an account to post from</string>
+    <string name="share_close">Close</string>
+    <string name="share_sign_in">Sign in to mycroblog before sharing.</string>
+    <string name="share_invalid">Could not open this share. Share text, a link or up to four images, videos or audio files.</string>
+    <string name="share_too_large">Shared files must total 512 MiB or less. Choose smaller files and share again.</string>
 </resources>

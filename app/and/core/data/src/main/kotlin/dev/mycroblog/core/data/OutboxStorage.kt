@@ -7,6 +7,8 @@ import java.io.File
 import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** WorkManager gets the row id only. No credentials, draft text or attachment bytes are work inputs. */
@@ -25,17 +27,34 @@ class OutboxStorage(
 ) {
     internal val dao = database.posts()
 
-    private fun directory(context: String): File = root.resolve(outboxOwner(context))
+    internal fun directory(context: String): File = root.resolve(outboxOwner(context))
 
     internal fun file(context: String, id: String): File = directory(context).resolve(UUID.fromString(id).toString())
 
-    internal fun copy(context: String, mime: String, input: InputStream): DraftMedia = input.use {
+    internal suspend fun copy(
+        context: String,
+        mime: String,
+        input: InputStream,
+        maxBytes: Long = Long.MAX_VALUE,
+    ): DraftMedia = input.use {
         require(mime.matches(MEDIA_TYPE))
         val media = DraftMedia(UUID.randomUUID().toString(), mime)
         val file = file(context, media.id)
         file.parentFile?.mkdirs()
         try {
-            file.outputStream().use { output -> input.copyTo(output) }
+            file.outputStream().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0L
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > maxBytes) throw ShareTooLarge()
+                    output.write(buffer, 0, count)
+                }
+                require(total > 0)
+            }
             media
         } catch (e: Exception) {
             file.delete()
