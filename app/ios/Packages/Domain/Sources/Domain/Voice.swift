@@ -137,7 +137,7 @@ public enum VoiceEvent: Sendable {
     case muted, closed
 }
 
-public protocol VoiceService: Sendable {
+public protocol VoiceService: ServerEmojiSource {
     func rooms(history: Bool, tag: String, cursor: String?) async throws -> RoomPage
     func invitations(_ id: String, cursor: String?) async throws -> RoomPage
     func roomSummary(_ id: String) async throws -> RoomPage.Entry

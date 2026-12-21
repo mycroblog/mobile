@@ -87,6 +87,7 @@ private struct VoiceContent: View {
     @State private var history = false
     @State private var tag = ""
     @State private var editing = false
+    @State private var reacting = false
     @State private var invitations = false
     @State private var ending = false
     @State private var denied = false
@@ -140,6 +141,10 @@ private struct VoiceContent: View {
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
         .navigationTitle(model.room?.options.name ?? String(localized: "Voice Chat"))
+        .task(id: model.join?.session) {
+            guard model.join != nil else { return }
+            await model.emoji.load(from: model.service)
+        }
         .sheet(isPresented: $editing) {
             RoomEditor(model: model, initial: model.room?.options)
         }
@@ -297,12 +302,17 @@ private struct VoiceContent: View {
                     Button("Raise Hand", systemImage: "hand.raised") { model.perform(.raiseHand) }
                         .menuRowSeparator()
                 }
-                Menu("React", systemImage: "face.smiling") {
-                    ForEach(["👍", "👏", "❤️", "😂", "🎉", "🤔"], id: \.self) { emoji in
-                        Button(emoji) { model.perform(.react(emoji)) }
-                    }
+                if model.connected, let joined = model.join {
+                    Button("React", systemImage: "face.smiling") { reacting = true }
+                        .menuRowSeparator()
+                        .sheet(isPresented: $reacting) {
+                            EmojiPicker(client: model.service, sharedCatalog: model.emoji, forReaction: true) { code in
+                                guard model.connected, model.join?.session == joined.session else { return }
+                                model.perform(.react(code))
+                            }
+                            .presentationDetents([.medium, .large])
+                        }
                 }
-                .menuRowSeparator()
                 if me?.host != true || room.count == 1 {
                     Button("Leave", role: .destructive) { model.leave() }
                 }
@@ -340,7 +350,15 @@ private struct VoiceContent: View {
             Spacer()
             if person.hand { Image(systemName: "hand.raised").accessibilityLabel("Hand raised") }
             if model.speaking.contains(person.id) { Image(systemName: "mic").accessibilityLabel("Microphone on") }
-            if let emoji = model.reactions[person.id] { Text(verbatim: emoji) }
+            if let code = model.reactions[person.id] {
+                if let emoji = model.emoji[code] {
+                    RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title)
+                        .lineLimit(1).frame(maxWidth: 96)
+                } else {
+                    Text(verbatim: code).font(code.hasPrefix(":") ? .footnote : .title)
+                        .lineLimit(1).frame(maxWidth: 112)
+                }
+            }
             if person.id != model.account.accountID && !person.host && (me?.host == true || me?.cohost == true) {
                 Menu {
                     if person.hand { Button("Dismiss Hand") { model.perform(.dismissHand(person.id)) } }

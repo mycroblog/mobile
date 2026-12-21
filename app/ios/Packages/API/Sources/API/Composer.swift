@@ -31,9 +31,11 @@ extension APIClient {
         case .ok(let response):
             return try response.body.json.items.map { item in
                 let image = URL(string: item.url)
+                let still = URL(string: item.staticUrl)
                 return ComposerEmoji(
                     shortcode: item.shortcode, aliases: item.aliases, category: item.category,
-                    image: image?.scheme == "https" ? image : nil)
+                    image: image?.scheme == "https" ? image : nil,
+                    staticImage: still?.scheme == "https" ? still : nil)
             }
         case .default(let status, let error): throw Self.timelineError(status: status, error)
         }

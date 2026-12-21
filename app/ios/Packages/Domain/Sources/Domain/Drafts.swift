@@ -119,10 +119,13 @@ public protocol ArticleSaving: Sendable {
     func saveDraftVersion(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> DraftVersion
 }
 
-public protocol DraftService: ArticleSaving {
+public protocol ServerEmojiSource: Sendable {
+    func composerEmojis() async throws -> [ComposerEmoji]
+}
+
+public protocol DraftService: ArticleSaving, ServerEmojiSource {
     func articleImage(_ file: URL, mime: String) async throws -> String
     func postingDefaults() async throws -> PostingDefaults
-    func composerEmojis() async throws -> [ComposerEmoji]
     func sharedDraft(_ link: SharedLink, as account: SignedInAccount, defaults: PostingDefaults) async throws
         -> PostDraft
     func drafts(scheduled: Bool?, cursor: String?) async throws -> ItemsPage<SavedDraft>

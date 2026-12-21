@@ -76,33 +76,57 @@ private val unicode = groups.flatMapIndexed { index, range ->
     }
 }
 
+/** The room can resolve reactions without opening the picker or fetching the list per participant. */
+class EmojiCatalog internal constructor() {
+    internal var custom by mutableStateOf(emptyList<PickerEmoji>())
+        private set
+    internal var failed by mutableStateOf(false)
+    internal var attempt by mutableStateOf(0)
+    private var images by mutableStateOf(emptyMap<String, PickerEmoji>())
+
+    internal fun populate(items: List<PickerEmoji>) {
+        images = items.associateBy { it.code }
+        custom = items
+    }
+
+    operator fun get(code: String) = images[code]?.custom()
+}
+
+@Composable
+fun rememberEmojiCatalog(reader: ReaderContext): EmojiCatalog {
+    val model = hiltViewModel<EmojiModel>()
+    val catalog = remember(reader) { EmojiCatalog() }
+    LaunchedEffect(reader, catalog.attempt) {
+        catalog.failed = false
+        try {
+            catalog.populate(model.source.emoji(reader))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            catalog.failed = true
+        }
+    }
+    return catalog
+}
+
 @Composable
 fun EmojiPicker(reader: ReaderContext, enabled: Boolean, select: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember(reader) { mutableStateOf(false) }
     TextButton(onClick = { open = true }, enabled = enabled) { Text(stringResource(R.string.inline_emoji)) }
-    if (!open) return
-    EmojiDialog(reader, { open = false }, select)
+    if (open) EmojiDialog(reader, { open = false }, select)
 }
 
 @Composable
 internal fun EmojiDialog(reader: ReaderContext, close: () -> Unit, select: (String) -> Unit) {
-    val model = hiltViewModel<EmojiModel>()
-    var custom by remember(reader) { mutableStateOf<List<PickerEmoji>>(emptyList()) }
-    var failed by remember { mutableStateOf(false) }
-    var attempt by remember { mutableStateOf(0) }
+    EmojiDialog(rememberEmojiCatalog(reader), close, select)
+}
+
+@Composable
+fun EmojiDialog(catalog: EmojiCatalog, close: () -> Unit, select: (String) -> Unit) {
+    val custom = catalog.custom
     var query by remember { mutableStateOf("") }
     var group by remember { mutableStateOf<String?>(null) }
     var tone by remember { mutableStateOf("") }
-    LaunchedEffect(reader, attempt) {
-        failed = false
-        try {
-            custom = model.source.emoji(reader)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
-        }
-    }
     val single = remember(query) { query.isSingleEmoji() }
     val matches = remember(query, group, custom) {
         val term = query.trim(':', ' ')
@@ -141,8 +165,8 @@ internal fun EmojiDialog(reader: ReaderContext, close: () -> Unit, select: (Stri
                         select(query)
                     }) { Text(stringResource(R.string.inline_emoji_use, query)) }
                 }
-                if (failed) {
-                    TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.inline_emoji_failed)) }
+                if (catalog.failed) {
+                    TextButton(onClick = { catalog.attempt++ }) { Text(stringResource(R.string.inline_emoji_failed)) }
                 }
                 androidx.compose.foundation.lazy.LazyRow {
                     items(groups.size) { index ->
@@ -180,7 +204,7 @@ internal fun EmojiDialog(reader: ReaderContext, close: () -> Unit, select: (Stri
                             if (item.image.isEmpty()) {
                                 Text(value, style = MaterialTheme.typography.titleLarge)
                             } else {
-                                MotionImage(item.image, value, Modifier.size(26.dp))
+                                MotionImage(item.image, value, Modifier.size(26.dp), still = item.staticImage)
                             }
                         }
                     }

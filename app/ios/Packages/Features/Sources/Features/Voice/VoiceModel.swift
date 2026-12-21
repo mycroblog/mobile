@@ -36,6 +36,8 @@ final class VoiceModel {
     private(set) var connected = false
     private(set) var mic = false
     private(set) var speaking: Set<String> = []
+    let emoji = EmojiCatalog()
+    @ObservationIgnored private var reactionTimers: [String: Task<Void, Never>] = [:]
     private(set) var reactions: [String: String] = [:]
     private(set) var busy = false
     var failure: String?
@@ -285,9 +287,12 @@ final class VoiceModel {
         case .closed: stop(notify: false)
         case .reaction(let id, let emoji):
             reactions[id] = emoji
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(4))
-                if self?.join?.session == session, self?.reactions[id] == emoji { self?.reactions[id] = nil }
+            reactionTimers[id]?.cancel()
+            reactionTimers[id] = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                guard let self, join?.session == session else { return }
+                reactions[id] = nil
+                reactionTimers[id] = nil
             }
         }
     }
@@ -360,6 +365,8 @@ final class VoiceModel {
         media?.close()
         media = nil
         speaking.removeAll()
+        for task in reactionTimers.values { task.cancel() }
+        reactionTimers.removeAll()
         reactions.removeAll()
         if notify {
             Task { [service] in

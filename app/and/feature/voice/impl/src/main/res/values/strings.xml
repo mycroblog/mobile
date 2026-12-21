@@ -77,4 +77,5 @@
     <string name="voice_local_post">The post stays on this server.</string>
     <string name="voice_followers_post">Only followers will see this post.</string>
     <string name="voice_limits">Use up to 100 characters for the name, 500 for the description and five hashtags.</string>
+    <string name="voice_react">React</string>
 </resources>

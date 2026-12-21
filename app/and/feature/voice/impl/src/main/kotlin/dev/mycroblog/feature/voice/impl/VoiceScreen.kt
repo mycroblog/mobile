@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -45,15 +46,20 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
+import dev.mycroblog.core.designsystem.MotionRegion
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.VoiceSettings
+import dev.mycroblog.core.social.EmojiCatalog
+import dev.mycroblog.core.social.EmojiDialog
 import dev.mycroblog.core.social.ReportButton
 import dev.mycroblog.core.social.SocialError
+import dev.mycroblog.core.social.rememberEmojiCatalog
 import dev.mycroblog.feature.voice.api.VoiceKey
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
 
@@ -233,6 +239,14 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
     var moving by remember(room.id) { mutableStateOf<String?>(null) }
     var inviting by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
+    val session = model.session
+    val catalog = if (session != null) rememberEmojiCatalog(context) else null
+    var reacting by remember(context, session) { mutableStateOf(false) }
+    if (model.connected && reacting && catalog != null) {
+        EmojiDialog(catalog, { reacting = false }) { code ->
+            if (model.connected && session == model.session) model.act(context, RoomAction.REACT, code)
+        }
+    }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
@@ -338,14 +352,19 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
             if (model.connected) {
                 FlowRow {
                     listOf("👍", "👏", "❤️", "😂", "🎉", "🤔").forEach { emoji ->
-                        TextButton({ model.act(context, RoomAction.REACT, emoji) }) { Text(emoji) }
+                        TextButton({
+                            model.act(context, RoomAction.REACT, emoji)
+                        }, enabled = !model.busy) { Text(emoji) }
+                    }
+                    TextButton({ reacting = true }, enabled = !model.busy) {
+                        Text(stringResource(R.string.voice_react))
                     }
                 }
             }
             if (inviting && moderator) Invitations(context, model)
         }
         items(room.people, key = { it.id }) { person ->
-            Participant(context, model, person, host, moderator)
+            Participant(context, model, person, host, moderator, catalog)
         }
     }
     moving?.let { previous ->
@@ -383,6 +402,7 @@ private fun Participant(
     person: RoomMember,
     host: Boolean,
     moderator: Boolean,
+    catalog: EmojiCatalog?,
 ) {
     val role = when {
         person.hosting -> stringResource(R.string.voice_host)
@@ -395,10 +415,14 @@ private fun Participant(
     ListItem(
         headlineContent = { Text(person.handle) },
         supportingContent = {
-            Text(
-                role + (if (person.hand) " ✋" else "") + (if (person.id in model.live) " 🎙" else "") +
-                    model.reactions[person.id].orEmpty(),
-            )
+            Text(role + (if (person.hand) " ✋" else "") + (if (person.id in model.live) " 🎙" else ""))
+        },
+        trailingContent = model.reactions[person.id]?.let { code ->
+            @Composable {
+                MotionRegion(code, Modifier.widthIn(max = 112.dp)) { modifier ->
+                    Column(modifier) { ReactionGlyph(code, catalog?.get(code)) }
+                }
+            }
         },
         modifier = Modifier.clickable(enabled = controls) { expanded = !expanded },
     )

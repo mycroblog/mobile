@@ -2,6 +2,7 @@ package dev.mycroblog.feature.voice.impl
 
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.PickerEmoji
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomAction
@@ -115,6 +116,30 @@ class VoiceSessionTest {
         assertNull(foreground.active)
         assertNull(active.current)
         assertFalse(reopened.joined)
+    }
+
+    @Test
+    fun repeatingTheSameCustomEmojiExtendsItsDisplayFromTheMostRecentReaction() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        val emoji =
+            PickerEmoji(
+                ":wave_cat:",
+                "https://example.org/wave.gif",
+                null,
+                emptyList(),
+                "https://example.org/still.png",
+            )
+        assertEquals("wave_cat", emoji.custom()?.shortcode)
+        assertEquals("https://example.org/still.png", emoji.custom()?.staticUrl)
+        val event = RoomEvent.Reaction("user", emoji.code)
+        api.emit(event)
+        advanceTimeBy(3000)
+        api.emit(event)
+        advanceTimeBy(1001)
+        assertEquals(":wave_cat:", session.reactions["user"])
+        advanceTimeBy(3000)
+        assertTrue(session.reactions.isEmpty())
     }
 
     @Test
@@ -265,12 +290,14 @@ class VoiceSessionTest {
             joins++
             return RoomJoin(room.copy(id = id), "session", RoomGrant("grant", System.currentTimeMillis() + 3_600_000))
         }
+        lateinit var emit: suspend (RoomEvent) -> Unit
         override suspend fun stream(
             context: ReaderContext,
             id: String,
             session: String,
             emit: suspend (RoomEvent) -> Unit,
         ) {
+            this.emit = emit
             if (sendState) emit(RoomEvent.State(room.copy(id = id)))
             awaitCancellation()
         }

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.R
+import dev.mycroblog.core.model.CustomEmoji
 import dev.mycroblog.core.model.EmojiRun
 import dev.mycroblog.core.model.PostQuote
 import dev.mycroblog.core.model.PostReaction
@@ -31,7 +32,11 @@ import dev.mycroblog.core.model.SocialAction
 
 @Composable
 fun ReactionGlyph(reaction: PostReaction) {
-    val emoji = reaction.emoji
+    ReactionGlyph(reaction.shortcode?.let { ":$it:" } ?: reaction.name, reaction.emoji)
+}
+
+@Composable
+fun ReactionGlyph(code: String, emoji: CustomEmoji?) {
     if (emoji != null) {
         RunsText(
             listOf(EmojiRun(emoji.shortcode)),
@@ -42,7 +47,7 @@ fun ReactionGlyph(reaction: PostReaction) {
         )
     } else {
         Text(
-            reaction.shortcode?.let { ":$it:" } ?: reaction.name,
+            code,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
         )

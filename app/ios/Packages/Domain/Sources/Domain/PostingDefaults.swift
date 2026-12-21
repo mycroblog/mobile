@@ -65,12 +65,19 @@ public struct ComposerEmoji: Identifiable, Sendable {
     public let aliases: [String]
     public let category: String?
     public let image: URL?
+    public let staticImage: URL?
+    public var code: String { ":" + shortcode + ":" }
+    public var custom: CustomEmoji? {
+        guard let image else { return nil }
+        return CustomEmoji(shortcode: shortcode, url: image, staticURL: staticImage ?? image)
+    }
 
-    public init(shortcode: String, aliases: [String], category: String?, image: URL?) {
+    public init(shortcode: String, aliases: [String], category: String?, image: URL?, staticImage: URL? = nil) {
         self.shortcode = shortcode
         self.aliases = aliases
         self.category = category
         self.image = image
+        self.staticImage = staticImage
     }
 }
 

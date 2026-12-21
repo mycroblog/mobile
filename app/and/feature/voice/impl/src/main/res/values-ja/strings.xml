@@ -78,4 +78,5 @@
     <string name="voice_local_post">この投稿は他のサーバーに配信されません。</string>
     <string name="voice_followers_post">この投稿はフォロワーにのみ表示されます。</string>
     <string name="voice_limits">名前は100文字以内、説明は500文字以内、ハッシュタグは5個以内で入力してください。</string>
+    <string name="voice_react">リアクション</string>
 </resources>

@@ -27,6 +27,14 @@ class VoiceEventTest {
     }
 
     @Test
+    fun customReactionsKeepBothColons() {
+        assertEquals(
+            RoomEvent.Reaction("aurora", ":wave_cat:"),
+            receive("reaction", """{"participant":"aurora","emoji":":wave_cat:"}"""),
+        )
+    }
+
+    @Test
     fun microphoneAndSessionEndAreIndependentOfTimelineEvents() {
         assertEquals(RoomEvent.Microphone("aurora", true), receive("mic", Fixtures.read("voice/mic.json")))
         assertEquals(RoomEvent.Muted, receive("muted"))

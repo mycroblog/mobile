@@ -20,6 +20,29 @@ struct VoiceCallTests {
             room: room, session: session, grant: .init(json: "{}", expiry: Date.now.addingTimeInterval(3600)))
     }
 
+    @Test func reactionsUseTheRoomCatalogEvenBeforeOpeningThePicker() async throws {
+        let calls = VoiceCalls()
+        let api = TestVoiceService()
+        let call = VoiceModel(service: api, account: account, calls: calls, factory: { TestVoiceMedia() })
+        try await call.enter { entry() }
+        call.receive(.state(entry().room), session: "session")
+        call.receive(.reaction("me", ":wave_cat:"), session: "session")
+        let code = try #require(call.reactions["me"])
+        await call.emoji.load(from: api)
+        let image = try #require(call.emoji[code])
+        #expect(image.url.lastPathComponent == "wave.gif")
+        #expect(image.staticURL.lastPathComponent == "wave.png")
+        #expect(call.emoji[":missing:"] == nil && call.emoji["👏"] == nil)
+        await call.emoji.load(from: api)
+        #expect(await api.emojiLoads == 1)
+        let item = try #require(call.emoji.items.first)
+        call.perform(.react(item.code))
+        for _ in 0..<100 where call.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await api.sentReactions == [":wave_cat:"])
+        call.stop(notify: false)
+        #expect(call.reactions.isEmpty)
+    }
+
     @Test func missingInitialStateReleasesTheRoomAndAllowsRetry() async throws {
         let calls = VoiceCalls()
         let engine = TestVoiceMedia()
@@ -210,6 +233,16 @@ private final class TestVoiceMedia: VoiceMedia {
 
 private actor TestVoiceService: VoiceService {
     var departures: [String] = []
+    var emojiLoads = 0
+    func composerEmojis() async throws -> [ComposerEmoji] {
+        emojiLoads += 1
+        return [
+            ComposerEmoji(
+                shortcode: "wave_cat", aliases: ["hello"], category: "Cats",
+                image: URL(string: "https://example.org/wave.gif"),
+                staticImage: URL(string: "https://example.org/wave.png"))
+        ]
+    }
     func waitForLeave() async {
         for _ in 0..<100 where departures.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
     }
@@ -235,5 +268,9 @@ private actor TestVoiceService: VoiceService {
     func editRoom(_ id: String, options: RoomOptions) async throws -> RoomInfo { throw TimelineLoadError.notFound }
     func joinRoom(_ id: String) async throws -> RoomJoin { throw TimelineLoadError.notFound }
     func renewGrant(_ id: String, session: String) async throws -> RoomGrant { throw TimelineLoadError.notFound }
-    func perform(_ command: VoiceCommand, in id: String) async throws -> RoomInfo? { nil }
+    var sentReactions: [String] = []
+    func perform(_ command: VoiceCommand, in id: String) async throws -> RoomInfo? {
+        if case .react(let code) = command { sentReactions.append(code) }
+        return nil
+    }
 }

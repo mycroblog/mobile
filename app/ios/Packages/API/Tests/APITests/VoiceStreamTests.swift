@@ -8,7 +8,8 @@ struct VoiceStreamTests {
         let room = String(decoding: try SharedFixture.data("voice/state.json"), as: UTF8.self)
         let fields = room.split(separator: "\n").map { "data: " + $0 }.joined(separator: "\r\n")
         let signal = #"{"kind":"restart","from":"other-session"}"#
-        let wire = ": connected\r\n\r\nevent: state\r\n\(fields)\r\n\r\n"
+        let wire =
+            ": connected\r\n\r\nevent: state\r\n\(fields)\r\n\r\n"
             + ": heartbeat\n\nevent: signal\ndata: \(signal)\n\n"
         var parser = TimelineStreamParser()
         let frames = try wire.utf8.compactMap { try parser.consume($0) }
@@ -34,6 +35,8 @@ struct VoiceStreamTests {
         let mic = String(decoding: try SharedFixture.data("voice/mic.json"), as: UTF8.self)
         guard case .mic("aurora", true) = try receive("mic", mic.trimmingCharacters(in: .newlines)),
             case .muted = try receive("muted"),
+            case .reaction("aurora", ":wave_cat:") = try receive(
+                "reaction", #"{"participant":"aurora","emoji":":wave_cat:"}"#),
             case .reaction("aurora", "🙌") = try receive("reaction", #"{"participant":"aurora","emoji":"🙌"}"#)
         else {
             Issue.record("Missing voice controls")

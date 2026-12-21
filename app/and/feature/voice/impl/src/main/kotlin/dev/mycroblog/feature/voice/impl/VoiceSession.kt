@@ -101,6 +101,7 @@ class VoiceSession internal constructor(
         val microphoneChanges = Mutex()
         var renewal: Job? = null
         var waitingForState: Job? = null
+        val reactionTimers = mutableMapOf<String, Job>()
         val id = entry.room.id
         val session = entry.session
     }
@@ -335,9 +336,11 @@ class VoiceSession internal constructor(
 
             is RoomEvent.Reaction -> {
                 reactions = reactions + (event.participant to event.emoji)
-                scope.launch {
+                reactionTimers.remove(event.participant)?.cancel()
+                reactionTimers[event.participant] = scope.launch {
                     delay(4000)
-                    if (reactions[event.participant] == event.emoji) reactions = reactions - event.participant
+                    reactions = reactions - event.participant
+                    reactionTimers.remove(event.participant)
                 }
             }
 

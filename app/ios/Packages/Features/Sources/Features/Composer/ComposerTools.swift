@@ -97,14 +97,15 @@ struct InteractionEditor: View {
 }
 
 struct EmojiPicker: View {
-    let client: any DraftService
+    let client: any ServerEmojiSource
+    var sharedCatalog: EmojiCatalog? = nil
     var forReaction = false
     let choose: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var custom = [ComposerEmoji]()
+    @State private var localCatalog = EmojiCatalog()
+    private var catalog: EmojiCatalog { sharedCatalog ?? localCatalog }
     @State private var query = ""
     @State private var tone = ""
-    @State private var failed = false
     @State private var attempt = 0
     @ScaledMetric private var size: CGFloat = 32
 
@@ -112,7 +113,7 @@ struct EmojiPicker: View {
 
     private var matching: [ComposerEmoji] {
         let term = query.trimmingCharacters(in: CharacterSet(charactersIn: ": "))
-        return custom.filter { item in
+        return catalog.items.filter { item in
             term.isEmpty
                 || ([item.shortcode, item.category ?? ""] + item.aliases)
                     .contains { $0.localizedCaseInsensitiveContains(term) }
@@ -145,7 +146,7 @@ struct EmojiPicker: View {
                         Text(verbatim: "👋" + modifier).tag(modifier)
                     }
                 }
-                if failed {
+                if catalog.failed {
                     Button("Retry Server Emoji") { attempt += 1 }
                 }
                 let sections = Dictionary(grouping: matching) { $0.category ?? String(localized: "Server Emoji") }
@@ -154,7 +155,7 @@ struct EmojiPicker: View {
                         LazyVGrid(columns: columns) {
                             ForEach(sections[name] ?? []) { item in
                                 Button {
-                                    select(":" + item.shortcode + ":")
+                                    select(item.code)
                                 } label: {
                                     MotionImage(url: item.image, pixels: 120, mode: .fit) {
                                         Text(verbatim: item.shortcode).font(.caption2)
@@ -192,12 +193,7 @@ struct EmojiPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Search or enter emoji")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .task(id: attempt) {
-                do {
-                    custom = try await client.composerEmojis()
-                    failed = false
-                } catch { if !Task.isCancelled { failed = true } }
-            }
+            .task(id: attempt) { await catalog.load(from: client) }
         }
     }
 

@@ -31,7 +31,18 @@ data class PostingDefaults(
     fun requiresAlt(draft: PostDraft) = requireDescriptions && draft.media.any { it.description.isBlank() }
 }
 
-data class PickerEmoji(val code: String, val image: String, val category: String?, val aliases: List<String>)
+data class PickerEmoji(
+    val code: String,
+    val image: String,
+    val category: String?,
+    val aliases: List<String>,
+    val staticImage: String = image,
+) {
+    fun custom(): CustomEmoji? {
+        if (image.isEmpty() || !code.startsWith(':') || !code.endsWith(':') || code.length < 3) return null
+        return CustomEmoji(code.removeSurrounding(":"), image, staticImage)
+    }
+}
 
 interface ComposerSource {
     suspend fun defaults(reader: ReaderContext): PostingDefaults

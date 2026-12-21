@@ -477,16 +477,27 @@ class SignInIntegrationTest {
             assertFalse(joined.grant.json.isBlank())
             val state = CompletableDeferred<RoomEvent.State>()
             val mic = CompletableDeferred<RoomEvent.Microphone>()
+            val reaction = CompletableDeferred<RoomEvent.Reaction>()
             val stream = launch {
                 rooms.stream(guest, id, joined.session) { event ->
                     if (event is RoomEvent.State) state.complete(event)
                     if (event is RoomEvent.Microphone && event.on) mic.complete(event)
+                    if (event is RoomEvent.Reaction) reaction.complete(event)
                 }
             }
             try {
                 val live = withTimeout(15000) { state.await() }
                 assertTrue(live.room.people.any { it.session == joined.session })
                 rooms.heartbeat(guest, id, joined.session)
+                val picker = ComposerRepository(accounts, engine)
+                val emoji = picker.emoji(host).first()
+                rooms.act(host, id, RoomAction.REACT, emoji.code)
+                val received = withTimeout(15000) { reaction.await() }
+                assertEquals(host.accountId, received.participant)
+                assertEquals(emoji.code, received.emoji)
+                val image = picker.emoji(guest).first { it.code == received.emoji }.custom()
+                assertEquals(emoji.image, image?.url)
+                assertEquals(emoji.staticImage, image?.staticUrl)
                 rooms.mic(host, id, opened.session, true)
                 assertEquals(host.accountId, withTimeout(15000) { mic.await() }.participant)
                 rooms.mic(host, id, opened.session, false)
