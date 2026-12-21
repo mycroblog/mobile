@@ -146,3 +146,49 @@ scripts/my.sh down-https
 
 While it runs, the simulators that `scripts/drive ios start` and the iOS tests boot trust its certificate, so start it
 first. It runs beside the first one, which the tests keep using.
+
+## Distribute an internal beta
+
+Run **Beta** from GitHub Actions on `main`. Select `ios` or `android` and give a positive build number greater
+than the last upload for the platform. With **Upload** off, iOS verifies signing and discards the IPA when the
+runner exits. Android saves the signed AAB as a seven-day artifact for manual Play setup.
+Turning it on sends the build to TestFlight internal testing or Google Play's internal track. The workflow has no
+push or pull request trigger. Set the deployment branch of each GitHub environment to `main`.
+
+Use environment secrets for the table below. Encode each file using `openssl base64 -A -in FILE` for a name
+ending in `_BASE64`. Keep the original files outside the repository. For a local build, replace that suffix
+with `_PATH` and supply the absolute file path. Passwords, IDs and the key alias are plain values.
+
+| Environment | Needed for a signed file | Additional secrets for upload |
+| --- | --- | --- |
+| `beta-ios` | `IOS_DISTRIBUTION_P12_BASE64`, `IOS_DISTRIBUTION_PASSWORD`, `IOS_APP_PROFILE_BASE64`, `IOS_SHARE_PROFILE_BASE64`, `IOS_NOTIFICATION_PROFILE_BASE64` | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64` |
+| `beta-android` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | `PLAY_SERVICE_ACCOUNT_BASE64` |
+
+- **TestFlight** uses an Apple Distribution certificate with its private key in a password-protected P12.
+  Create App Store profiles for `dev.mycroblog.app`, `dev.mycroblog.app.share` and
+  `dev.mycroblog.app.notification-service`, respectively. All three use `group.dev.mycroblog.app`.
+  Enable Associated Domains for the app. Create its record in App Store Connect and configure an internal group
+  with automatic distribution. Supply a team API key (.p8) for uploads. Check processing and any export
+  compliance questions in App Store Connect. The lane monitors processing for up to 30 minutes after upload.
+- **Google Play** uses the upload keystore. Keep it for subsequent versions. Create the Play Console entry for
+  `dev.mycroblog.app`, set up Play App Signing, upload the first signed AAB manually and configure internal
+  testers. Grant the service account access to testing releases and use its JSON key for later uploads.
+  Compare the **Play app signing certificate** SHA-256 with
+  [assetlinks.json](https://mobile.mycroblog.dev/.well-known/assetlinks.json) before testing sign-in.
+  Include the Play fingerprint alongside existing fingerprints if it differs.
+
+The login files on `mobile.mycroblog.dev` are static and independent of the push relay (ADR-0004 §4).
+The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`
+environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile. Android uses
+`app/and/app/src/main/res/values/firebase_local.xml` when present. The workflow builds without Firebase
+configuration. Local Android push testing needs that file and an FCM-enabled relay.
+
+For a local build use Ruby 3.4.2 and the platform toolchain described above. Outputs go to `.tmp/beta/`.
+Use `beta` in place of `package_beta` only for an actual upload.
+
+```bash
+bundle install
+bundle exec ruby fastlane/test_beta.rb
+BETA_BUILD_NUMBER=2 bundle exec fastlane android package_beta
+BETA_BUILD_NUMBER=2 bundle exec fastlane ios package_beta
+```

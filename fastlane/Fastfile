@@ -1,0 +1,102 @@
+require_relative "beta"
+
+platform :android do
+  desc "Build a signed Play bundle without uploading it"
+  lane :package_beta do
+    number = Beta.number
+    key_alias = Beta.required("ANDROID_KEY_ALIAS")
+    Beta.required("ANDROID_STORE_PASSWORD")
+    Beta.required("ANDROID_KEY_PASSWORD")
+    project = File.join(Beta::ROOT, "app/and")
+    bundle = File.join(project, "app/build/outputs/bundle/release/app-release.aab")
+    FileUtils.mkdir_p(Beta::OUTPUT)
+    signed = File.join(Beta::OUTPUT, "Mycroblog-#{number}.aab")
+
+    store = Beta.file("ANDROID_KEYSTORE_PATH")
+    gradle(project_dir: project, task: ":app:bundleRelease", properties: { "betaVersionCode" => number })
+    sh("jarsigner", "-keystore", store, "-storepass:env", "ANDROID_STORE_PASSWORD",
+       "-keypass:env", "ANDROID_KEY_PASSWORD", "-signedjar", signed, bundle, key_alias, log: false)
+    sh("jarsigner", "-verify", signed)
+    UI.success("Signed bundle: #{signed}")
+    signed
+  end
+
+  desc "Distribute to the Google Play internal testing track only"
+  lane :beta do
+    credentials = Beta.file("PLAY_SERVICE_ACCOUNT_PATH")
+    bundle = package_beta
+    upload_to_play_store(
+      package_name: Beta::APP_ID, json_key: credentials, aab: bundle,
+      track: "internal", release_status: "completed", skip_upload_apk: true,
+      skip_upload_metadata: true, skip_upload_images: true,
+      skip_upload_screenshots: true, skip_upload_changelogs: true
+    )
+  end
+end
+
+platform :ios do
+  desc "Archive the app and both extensions for TestFlight without uploading"
+  lane :package_beta do
+    require "securerandom"
+    require "fastlane_core/provisioning_profile"
+    number = Beta.number
+    certificate = Beta.file("IOS_DISTRIBUTION_P12_PATH")
+    password = Beta.required("IOS_DISTRIBUTION_PASSWORD")
+    paths = Beta::PROFILES.transform_values { |key| Beta.file(key) }
+    profiles = paths.transform_values { |path| FastlaneCore::ProvisioningProfile.parse(path) }
+    push = ENV["IOS_BETA_PUSH"] == "true"
+    spec, options = Beta.ios_spec(profiles, number, push: push)
+    rights = Beta.ios_entitlements(push: push)
+
+    keychain = "beta-#{SecureRandom.hex(12)}"
+    keychain_password = SecureRandom.hex(32)
+    installed = []
+    begin
+      create_keychain(name: keychain, password: keychain_password, unlock: true, timeout: 7200, require_create: true)
+      created = true
+      import_certificate(certificate_path: certificate, certificate_password: password,
+                         keychain_name: keychain, keychain_password: keychain_password)
+      paths.each do |name, path|
+        folder = FastlaneCore::ProvisioningProfile.profiles_path
+        destination = File.join(folder, profiles.fetch(name).fetch("UUID") + ".mobileprovision")
+        installed << install_provisioning_profile(path: path) unless File.exist?(destination)
+      end
+      Dir.chdir(Beta::IOS) do
+        File.write("MycroblogBeta.entitlements", rights.to_plist)
+        File.write("MycroblogBeta.yml", YAML.dump(spec))
+        sh("xcodegen", "generate", "--spec", "MycroblogBeta.yml")
+      end
+      ipa = build_app(
+        project: File.join(Beta::IOS, "MycroblogBeta.xcodeproj"), scheme: "Mycroblog",
+        configuration: "Release", export_method: "app-store-connect", export_options: options,
+        skip_profile_detection: true, output_directory: Beta::OUTPUT, output_name: "Mycroblog-#{number}.ipa"
+      )
+    ensure
+      installed.each { |path| FileUtils.rm_f(path) }
+      delete_keychain(name: keychain) if created
+    end
+    ipa
+  end
+
+  desc "Upload an internal build to TestFlight"
+  lane :beta do
+    key_id = Beta.required("ASC_KEY_ID")
+    issuer = Beta.required("ASC_ISSUER_ID")
+    file = Beta.file("ASC_KEY_PATH")
+    ipa = package_beta
+    key = app_store_connect_api_key(key_id: key_id, issuer_id: issuer, key_filepath: file)
+    upload_to_testflight(api_key: key, app_identifier: Beta::APP_ID, ipa: ipa,
+                         distribute_external: false, skip_waiting_for_build_processing: true)
+    # Observe the uploaded build without changing tester groups or making an export declaration.
+    require "fastlane_core/build_watcher"
+    app = Spaceship::ConnectAPI::App.find(Beta::APP_ID)
+    build = FastlaneCore::BuildWatcher.wait_for_build_processing_to_be_complete(
+      app_id: app.id, platform: "ios", app_version: FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa),
+      build_version: Beta.number, poll_interval: 30, timeout_duration: 1800,
+      return_spaceship_testflight_build: false, wait_for_build_beta_detail_processing: true
+    )
+    UI.message("TestFlight #{build.app_version} (#{build.version}): #{build.processing_state}, #{build.build_beta_detail.internal_build_state}")
+    UI.user_error!("Apple could not process the build") unless build.processing_state == "VALID"
+    UI.important("Complete export compliance in App Store Connect") if build.missing_export_compliance?
+  end
+end

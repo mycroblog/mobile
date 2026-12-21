@@ -1,0 +1,92 @@
+name: Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: Platform
+        options: [ios, android]
+        required: true
+      build_number:
+        type: string
+        description: New positive build number for this platform
+        required: true
+      upload:
+        type: boolean
+        description: Upload to TestFlight or Google Play internal testing
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-${{ inputs.platform }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    environment: beta-${{ inputs.platform }}
+    runs-on: ${{ inputs.platform == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      BETA_BUILD_NUMBER: ${{ inputs.build_number }}
+      BETA_LANE: ${{ inputs.upload && 'beta' || 'package_beta' }}
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mobile
+          persist-credentials: false
+      - if: inputs.platform == 'ios'
+        name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < .xcode-version).app"
+      - uses: ./mobile/.github/actions/setup
+        with:
+          tools: ${{ inputs.platform == 'ios' && 'xcodegen' || 'java' }}
+      - if: inputs.platform == 'android'
+        uses: ./mobile/.github/actions/android
+        with:
+          emulator: 'false'
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.4.2'
+          working-directory: mobile
+          bundler-cache: true
+      - name: Check beta settings
+        run: bundle exec ruby fastlane/test_beta.rb
+      - name: Build for TestFlight
+        if: inputs.platform == 'ios'
+        env:
+          IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          IOS_DISTRIBUTION_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
+          IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+          IOS_SHARE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_PROFILE_BASE64 }}
+          IOS_NOTIFICATION_PROFILE_BASE64: ${{ secrets.IOS_NOTIFICATION_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ inputs.upload && secrets.ASC_KEY_ID || '' }}
+          ASC_ISSUER_ID: ${{ inputs.upload && secrets.ASC_ISSUER_ID || '' }}
+          ASC_KEY_BASE64: ${{ inputs.upload && secrets.ASC_KEY_BASE64 || '' }}
+          IOS_BETA_PUSH: ${{ vars.IOS_BETA_PUSH }}
+        run: ruby fastlane/ci.rb ios "$BETA_LANE"
+      - name: Build for Play internal testing
+        if: inputs.platform == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_BASE64: ${{ inputs.upload && secrets.PLAY_SERVICE_ACCOUNT_BASE64 || '' }}
+        run: ruby fastlane/ci.rb android "$BETA_LANE"
+      - name: Save the bundle for manual Play setup
+        if: inputs.platform == 'android' && !inputs.upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: beta-${{ inputs.platform }}-${{ github.run_id }}
+          include-hidden-files: true
+          retention-days: 7
+          path: mobile/.tmp/beta/*.aab

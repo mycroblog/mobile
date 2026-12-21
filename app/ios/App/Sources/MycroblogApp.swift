@@ -23,7 +23,9 @@ struct MycroblogApp: App {
         session.makeVoiceMedia = { VoiceMediaEngine() }
         delegate.outbox = outbox
         delegate.session = session
-        delegate.subscriptions = PushSubscriptions(accounts: accounts)
+        #if !BETA_WITHOUT_PUSH
+            delegate.subscriptions = PushSubscriptions(accounts: accounts)
+        #endif
         Task { [session] in
             #if DEBUG
                 await TestSeam.apply(to: session, accounts: accounts, outbox: outbox)
@@ -133,7 +135,7 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
         #if DEBUG
             guard UserDefaults.standard.string(forKey: TestSeam.argument) == nil else { return }
         #endif
-        guard let session else { return }
+        guard let session, subscriptions != nil else { return }
         let status = await Self.authorizationStatus()
         guard !Task.isCancelled else { return }
         if status == .notDetermined || status == .provisional {

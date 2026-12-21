@@ -12,7 +12,7 @@ android {
     bundle.language.enableSplit = false
     defaultConfig {
         applicationId = "dev.mycroblog.app"
-        versionCode = 1
+        versionCode = providers.gradleProperty("betaVersionCode").orNull?.toInt() ?: 1
         versionName = "0.1.0"
         // The UI-flow tests (ADR-0006 §1), in src/androidTest, on an emulator (task android:test-flow).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -21,8 +21,6 @@ android {
     }
     sourceSets.getByName("androidTest").assets.srcDir("../../../shared/fixtures/posting")
     testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"
-    // The app has no launcher icon yet (MissingApplicationIcon); the baseline holds only that.
-    lint.baseline = file("lint-baseline.xml")
 }
 
 dependencies {

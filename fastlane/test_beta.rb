@@ -1,0 +1,54 @@
+require_relative "beta"
+
+def expect_error(pattern)
+  yield
+rescue RuntimeError => error
+  raise unless error.message.match?(pattern)
+else
+  raise "Expected #{pattern}"
+end
+
+ENV["BETA_BUILD_NUMBER"] = "42"
+raise unless Beta.number == "42"
+%w[0 -1 01 2.2 2100000001 abc].each do |input|
+  ENV["BETA_BUILD_NUMBER"] = input
+  expect_error(/BETA_BUILD_NUMBER/) { Beta.number }
+end
+
+ids = {
+  "Mycroblog" => "dev.mycroblog.app",
+  "MycroblogShare" => "dev.mycroblog.app.share",
+  "MycroblogNotificationService" => "dev.mycroblog.app.notification-service"
+}
+profiles = ids.transform_values do |id|
+  {
+    "UUID" => "fixture-#{id}",
+    "Entitlements" => {
+      "application-identifier" => "WWCT3WSFQR.#{id}",
+      "beta-reports-active" => true,
+      "com.apple.developer.associated-domains" => "*",
+      "com.apple.security.application-groups" => ["group.dev.mycroblog.app"]
+    }
+  }
+end
+
+spec, export = Beta.ios_spec(profiles, "42", push: false)
+raise unless export[:testFlightInternalTestingOnly] && !export[:manageAppVersionAndBuildNumber]
+ids.each do |target, id|
+  settings = spec.fetch("targets").fetch(target).fetch("settings").fetch("base")
+  raise unless settings["CURRENT_PROJECT_VERSION"] == "42"
+  raise unless settings["PROVISIONING_PROFILE_SPECIFIER"] == "fixture-#{id}"
+  raise unless export.fetch(:provisioningProfiles).fetch(id) == "fixture-#{id}"
+end
+raise unless spec.dig("targets", "Mycroblog", "settings", "base", "SWIFT_ACTIVE_COMPILATION_CONDITIONS").include?("BETA_WITHOUT_PUSH")
+rights = Beta.ios_entitlements(push: false)
+raise if rights.key?("aps-environment")
+raise unless rights.fetch("com.apple.developer.associated-domains").include?("applinks:mobile.mycroblog.dev")
+raise unless rights.fetch("com.apple.security.application-groups").include?("group.dev.mycroblog.app")
+expect_error(/production APNs/) { Beta.ios_spec(profiles, "42", push: true) }
+profiles["Mycroblog"]["Entitlements"]["aps-environment"] = "production"
+Beta.ios_spec(profiles, "43", push: true)
+raise unless Beta.ios_entitlements(push: true).fetch("aps-environment") == "production"
+profiles["MycroblogShare"]["Entitlements"]["com.apple.security.application-groups"] = []
+expect_error(/App Group/) { Beta.ios_spec(profiles, "44", push: false) }
+puts "Beta settings passed"

@@ -9,3 +9,21 @@ app/ios/Packages/*/.swiftpm/
 app/ios/Tools/*/.build/
 app/ios/Tools/*/.swiftpm/
 .tmp/
+
+# Beta builds and local signing material
+.bundle/
+vendor/bundle/
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
+app/ios/MycroblogBeta.xcodeproj/
+*.p12
+*.p8
+*.mobileprovision
+*.keystore
+*.jks
+*.ipa
+*.aab
+play-service-account.json
+app/ios/MycroblogBeta.yml
+app/ios/MycroblogBeta.entitlements
