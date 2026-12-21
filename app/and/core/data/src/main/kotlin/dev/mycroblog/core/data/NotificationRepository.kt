@@ -9,6 +9,7 @@ import dev.mycroblog.core.api.client.NotificationsClient
 import dev.mycroblog.core.api.client.StatusesClient
 import dev.mycroblog.core.api.models.Notification
 import dev.mycroblog.core.api.models.NotificationMarkerUpdate
+import dev.mycroblog.core.api.models.NotificationRequestSummary
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.NotificationEntity
 import dev.mycroblog.core.data.store.NotificationStateEntity
@@ -168,7 +169,11 @@ class NotificationRepository @Inject constructor(
         }
     }
 
-    override suspend fun stream(context: ReaderContext, onRefresh: (TimelineLoad) -> Unit) {
+    override suspend fun stream(
+        context: ReaderContext,
+        onRequests: (Long, Long) -> Unit,
+        onRefresh: (TimelineLoad) -> Unit,
+    ) {
         if (context.accountId == null) return
         timelines.accountStreams.collect(
             context,
@@ -176,6 +181,11 @@ class NotificationRepository @Inject constructor(
             onEvent = { event ->
                 when (event.kind) {
                     "notification", "notifications_read" -> applyEvent(context, event)
+
+                    "notification_requests" -> {
+                        val summary = ApiJson.decodeFromString<NotificationRequestSummary>(event.data)
+                        onRequests(summary.notificationsCount, summary.accountsCount)
+                    }
 
                     "status_update", "delete" -> {
                         timelines.applyEvent(context, HomeTimeline, event)

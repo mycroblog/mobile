@@ -263,6 +263,12 @@ struct SocialList<Header: View>: View {
             }
         }
         .task(id: model.revision) { await results.follow(feed, using: model, restoring: savedPosition) }
+        .task(id: feed) {
+            guard case .list = feed, let feeds = model.feeds else { return }
+            for await _ in await feeds.refreshes(for: .reconnect) {
+                await results.load(feed, using: model)
+            }
+        }
         .refreshable { await results.load(feed, using: model) }
         .alert(
             "Could Not Update Conversation",

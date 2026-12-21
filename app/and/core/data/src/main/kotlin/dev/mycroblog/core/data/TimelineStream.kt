@@ -24,12 +24,23 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** For an unknown event [name] retains its wire name. The sync chooses which events affect the store. */
 internal data class StreamEvent(val kind: String, val data: String, val name: String = kind)
 
+internal val socialEventNames = setOf(
+    "list_update",
+    "conversation",
+    "announcement",
+    "announcement_removed",
+    "notification_requests",
+)
+
 /** One parser per connection. Only a blank line dispatches data; no event ID is retained (ADR-0003 §3). */
 internal class StreamParser {
+    private var firstLine = true
     private var name = ""
     private val data = StringBuilder()
 
-    fun line(line: String): StreamEvent? {
+    fun line(raw: String): StreamEvent? {
+        val line = if (firstLine) raw.removePrefix("\uFEFF") else raw
+        firstLine = false
         if (line.isEmpty()) {
             val event = name.ifEmpty { "message" }
             name = ""
@@ -37,7 +48,10 @@ internal class StreamParser {
             val value = data.dropLast(1).toString()
             data.clear()
             val kind = when (event) {
-                "update", "status_update", "delete", "notification", "notifications_read" -> event
+                "update", "status_update", "delete", "notification", "notifications_read",
+                in socialEventNames,
+                -> event
+
                 else -> "unknown"
             }
             return StreamEvent(kind, value, event)

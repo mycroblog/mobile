@@ -34,7 +34,18 @@ extension TimelineSync {
         switch event {
         case .connected:
             try await refresh(timeline, in: context)
-            if timeline == .home { try await applyNotificationStream(in: context) }
+            if timeline == .home {
+                await updates.refresh(.reconnect, in: context)
+                try await applyNotificationStream(in: context)
+            }
+        case .social(let feed, let page):
+            guard timeline == .home, context.isSignedIn else { return }
+            try await updates.run { [store] in
+                try await store.writeSocial(page, feed: feed, cursor: nil, in: context, live: true)
+            }
+        case .refresh(let target):
+            guard timeline == .home, context.isSignedIn else { return }
+            await updates.refresh(target, in: context)
         case .notification(let item):
             if timeline == .home { try await applyNotificationStream(item, in: context) }
         case .notificationsRead(let marker):
@@ -57,6 +68,30 @@ actor TimelineUpdates {
     private var pending: [UUID: Task<Void, any Error>] = [:]
     private var last: UUID?
     private var stopped = false
+    private var observers: [UUID: (ReaderContext, SocialRefresh, AsyncStream<Void>.Continuation)] = [:]
+
+    func refreshes(for target: SocialRefresh, in context: ReaderContext) -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        guard !stopped else {
+            continuation.finish()
+            return stream
+        }
+        let id = UUID()
+        observers[id] = (context, target, continuation)
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeObserver(id) }
+        }
+        return stream
+    }
+
+    private func removeObserver(_ id: UUID) { observers[id] = nil }
+
+    func refresh(_ target: SocialRefresh, in context: ReaderContext) {
+        for (reader, expected, continuation) in observers.values
+        where reader == context && (target == .reconnect || target == expected) {
+            continuation.yield()
+        }
+    }
 
     func run(serialized: Bool = true, _ operation: @escaping @Sendable () async throws -> Void) async throws {
         guard !stopped else { throw CancellationError() }
@@ -80,6 +115,8 @@ actor TimelineUpdates {
 
     func stop() async {
         stopped = true
+        for (_, _, continuation) in observers.values { continuation.finish() }
+        observers.removeAll()
         let tasks = pending.values
         for task in tasks { task.cancel() }
         for task in tasks { _ = await task.result }

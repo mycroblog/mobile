@@ -372,18 +372,16 @@ public struct RootView: View {
             )
             .task(id: scenePhase == .active ? shownContext : nil) {
                 guard scenePhase == .active, let social = session.social(in: shownContext) else { return }
+                guard let feeds = social.feeds else { return }
+                let refreshes = await feeds.refreshes(for: .reconnect)
                 async let observing: Void = social.watchMessages()
                 if navigation.selection != .destination(.directMessages) {
-                    try? await social.feeds?.load(.conversations, cursor: nil)
+                    try? await feeds.load(.conversations, cursor: nil)
+                }
+                for await _ in refreshes {
+                    try? await feeds.load(.conversations, cursor: nil)
                 }
                 await observing
-            }
-            .onChange(of: notifications?.snapshot.items.first?.id) {
-                if notifications?.snapshot.items.first?.status?.post.visibility == .direct,
-                    let social = session.social(in: shownContext)
-                {
-                    Task { try? await social.feeds?.load(.conversations, cursor: nil) }
-                }
             }
             // The user stream carries both home and notifications, even when neither tab is visible.
             .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {

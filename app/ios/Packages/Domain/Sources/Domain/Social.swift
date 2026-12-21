@@ -257,7 +257,12 @@ public enum SocialChange: Sendable {
     case profile, relationship, notificationRequests
 }
 
+public enum SocialRefresh: Sendable, Equatable {
+    case reconnect, announcements, notificationRequests
+}
+
 public protocol SocialFeeds: Sendable {
+    func refreshes(for target: SocialRefresh) async -> AsyncStream<Void>
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error>
     func load(_ feed: SocialFeed, cursor: String?) async throws
     func markRead(_ id: String) async throws -> Conversation

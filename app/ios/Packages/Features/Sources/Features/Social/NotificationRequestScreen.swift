@@ -39,13 +39,27 @@ struct NotificationRequestScreen: View {
             PageFooter(rows: rows, empty: "No Notifications", load: load)
         }
         .navigationTitle("Notification Request")
-        .task(id: id) { await load(false) }
+        .task(id: id) {
+            let changes = await model.feeds?.refreshes(for: .notificationRequests)
+            await load(false)
+            if let changes {
+                for await _ in changes where !updating { await load(false) }
+            }
+        }
         .refreshable { await load(false) }
     }
 
     private func load(_ more: Bool) async {
         await rows.load(more: more) { cursor in
-            if cursor == nil { request = try await model.client.notificationRequest(id) }
+            if cursor == nil {
+                do {
+                    request = try await model.client.notificationRequest(id)
+                } catch TimelineLoadError.notFound {
+                    // The request may have been handled on another device.
+                    request = nil
+                    return ItemsPage([])
+                }
+            }
             return try await model.client.requestedNotifications(id, cursor: cursor)
         }
     }

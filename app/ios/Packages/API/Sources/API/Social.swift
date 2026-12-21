@@ -435,7 +435,7 @@ extension APIClient: SocialService {
 }
 
 extension SocialPage {
-    fileprivate init(_ page: PostPage) {
+    init(_ page: PostPage) {
         self.init(entries: page.items.map(SocialEntry.post), nextCursor: page.nextCursor, records: page)
     }
 
@@ -480,7 +480,7 @@ extension Relationship {
 }
 
 extension Conversation {
-    fileprivate init(_ value: Components.Schemas.Conversation) throws {
+    init(_ value: Components.Schemas.Conversation) throws {
         guard let item = PostPage(status: value.lastStatus.value1).items.first else {
             throw TimelineLoadError.invalidAnswer
         }

@@ -69,6 +69,9 @@ class SocialRepositoryTest {
                 """{"items":[{"id":"$id","following":true,"show_boosts":false}]}"""
             }
 
+            "timelines/list/$conversation" ->
+                """{"items":[${FakeMy.status(1)}],"next_cursor":"$cursor"}"""
+
             "statuses/search" -> {
                 assertEquals(query, FakeMy.queryValue(request, "q"))
                 val older = FakeMy.queryValue(request, "cursor")
@@ -222,6 +225,32 @@ class SocialRepositoryTest {
         assertEquals(1, repository.observe(context, liked).first().posts.size)
         database.timelines().removePost(context.key, post.id)
         assertTrue(repository.observe(context, liked).first().posts.isEmpty())
+    }
+
+    @Test
+    fun accountEventsUpdateOnlyTheirOwnFeedAndPreservePagination() = runBlocking {
+        fun parse(kind: String, data: String): StreamEvent {
+            val parser = StreamParser()
+            parser.line("\uFEFFevent: $kind")
+            parser.line("data: $data")
+            return checkNotNull(parser.line(""))
+        }
+        val feed = SocialFeed(SocialKind.MESSAGES)
+        assertEquals(TimelineLoad.Loaded, repository.load(context, feed))
+        val status = JsonObject(FakeMy.status(1) + ("visibility" to JsonPrimitive("direct")))
+        val receipt = """{"id":"$conversation","accounts":[],"last_status":$status,"unread":false}"""
+        repository.applyEvent(context, feed, parse("conversation", receipt))
+        assertFalse(repository.observe(context, feed).first().messages.single().unread)
+
+        val list = SocialFeed(SocialKind.LIST_POSTS, conversation)
+        assertEquals(TimelineLoad.Loaded, repository.load(context, list))
+        fun update(id: String) = parse("list_update", """{"list_id":"$id","status":${FakeMy.status(2)}}""")
+        repository.applyEvent(context, list, update(FakeMy.id(13)))
+        assertEquals(1, repository.observe(context, list).first().posts.size)
+        repeat(2) { repository.applyEvent(context, list, update(conversation)) }
+        val page = repository.observe(context, list).first()
+        assertEquals(listOf(FakeMy.id(2), FakeMy.id(1)), page.posts.map { it.id })
+        assertEquals(cursor, database.timelines().social(context.key, list.key).first().cursor)
     }
 
     @Test

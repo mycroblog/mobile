@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
  * last subscriber leaves. Each subscriber catches up on join and reconnect before consuming its first event.
  */
 internal class AccountStreams(private val client: suspend (ReaderContext) -> HttpClient) {
+    // Observing cached social rows never opens a socket. The root already follows this account.
+    val socialEvents = MutableSharedFlow<Pair<ReaderContext, StreamEvent?>>()
     private val active = mutableMapOf<ReaderContext, Connection>()
 
     private inner class Connection(context: ReaderContext) {
@@ -32,9 +34,13 @@ internal class AccountStreams(private val client: suspend (ReaderContext) -> Htt
                 onOpen = {
                     connected = true
                     events.emit(null)
+                    socialEvents.emit(context to null)
                 },
                 onNotOffered = {},
-                onEvent = { events.emit(it) },
+                onEvent = { event ->
+                    events.emit(event)
+                    if (event.kind in socialEventNames) socialEvents.emit(context to event)
+                },
             )
         }
     }

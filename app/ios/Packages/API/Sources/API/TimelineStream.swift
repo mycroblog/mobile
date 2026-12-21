@@ -12,6 +12,8 @@ public enum TimelineEvent: Sendable {
     case delete(String)
     case notification(ServerNotification)
     case notificationsRead(NotificationMarker)
+    case social(SocialFeed, SocialPage)
+    case refresh(SocialRefresh)
 }
 
 extension APIClient {
@@ -186,7 +188,23 @@ package struct TimelineStreamFrame {
 
     package func event() throws -> TimelineEvent? {
         struct Deletion: Decodable { let id: String }
-        switch kind {
+        struct ListUpdate: Decodable {
+            let listID: String
+            let status: Components.Schemas.Status
+            enum CodingKeys: String, CodingKey {
+                case listID = "list_id"
+                case status
+            }
+        }
+        switch eventName {
+        case "list_update":
+            let update = try makeDecoder().decode(ListUpdate.self, from: data)
+            return .social(.list(update.listID), SocialPage(PostPage(status: update.status)))
+        case "conversation":
+            let value = try makeDecoder().decode(Components.Schemas.Conversation.self, from: data)
+            return .social(.conversations, SocialPage(entries: [.conversation(try Conversation(value))]))
+        case "notification_requests": return .refresh(.notificationRequests)
+        case "announcement", "announcement_removed": return .refresh(.announcements)
         case "notification": return .notification(try ServerNotification(decodingJSON: data))
         case "notifications_read":
             return .notificationsRead(try JSONDecoder().decode(NotificationMarker.self, from: data))
@@ -234,7 +252,10 @@ package struct TimelineStreamParser {
             guard !data.isEmpty else { return nil }
             data.removeLast()
             let kind =
-                ["update", "status_update", "delete", "notification", "notifications_read"].contains(name)
+                [
+                    "update", "status_update", "delete", "notification", "notifications_read", "list_update",
+                    "conversation", "notification_requests", "announcement", "announcement_removed",
+                ].contains(name)
                 ? name : "unknown"
             return TimelineStreamFrame(eventName: name, kind: kind, data: data)
         }

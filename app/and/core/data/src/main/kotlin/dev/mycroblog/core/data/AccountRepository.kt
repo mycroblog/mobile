@@ -65,6 +65,7 @@ class AccountRepository @Inject constructor(
     private val outbox: OutboxStorage? = null,
     private val push: PushStore? = null,
 ) : Accounts {
+    internal val accountStreams = AccountStreams { contextClient(engine, this, it) }
     private val now: () -> Long = System::currentTimeMillis
     private val sessions = mutableMapOf<String, AccountSession>()
     private val sessionsLock = Mutex()

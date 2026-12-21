@@ -57,5 +57,9 @@ interface Notifications {
     suspend fun markRead(context: ReaderContext, id: String): TimelineLoad
 
     /** The active account owns this subscription while the app is visible, even outside the list. */
-    suspend fun stream(context: ReaderContext, onRefresh: (TimelineLoad) -> Unit = {})
+    suspend fun stream(
+        context: ReaderContext,
+        onRequests: (held: Long, senders: Long) -> Unit = { _, _ -> },
+        onRefresh: (TimelineLoad) -> Unit = {},
+    )
 }

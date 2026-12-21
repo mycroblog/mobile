@@ -8,6 +8,49 @@ struct SocialFeedsTests {
     let context = ReaderContext(origin: URL(string: "https://one.example")!, accountID: "one")
     let actor = Account(id: "two", displayName: [], handle: "@bob", avatar: nil)
 
+    @Test func refreshesAreScopedToTheAccountAndScreen() async throws {
+        let sync = TimelineSync(store: try TimelineStore.inMemory(), source: StubServer(pageSize: 10))
+        let other = ReaderContext(origin: context.origin, accountID: "other")
+        let requests = await sync.updates.refreshes(for: .notificationRequests, in: context)
+        let announcements = await sync.updates.refreshes(for: .announcements, in: context)
+        let foreign = await sync.updates.refreshes(for: .notificationRequests, in: other)
+        try await sync.apply(.refresh(.notificationRequests), to: .home, in: context)
+        await sync.updates.stop()
+        var received = 0
+        for await _ in requests { received += 1 }
+        for await _ in announcements { Issue.record("A request refreshed announcements") }
+        for await _ in foreign { Issue.record("A request crossed accounts") }
+        #expect(received == 1)
+    }
+
+    @Test func liveEventsPreserveOlderRowsAndReadReceiptsKeepTheirPosition() async throws {
+        let store = try TimelineStore.inMemory()
+        let sync = TimelineSync(store: store, source: StubServer(pageSize: 10))
+        func item(_ id: String) -> TimelineItem {
+            TimelineItem(id: id, post: Post(id: id, accountID: actor.id, createdAt: .now, content: []), author: actor)
+        }
+        func read(_ feed: SocialFeed) async throws -> SocialPage {
+            try await store.writer.read { try TimelineStore.socialPage($0, feed: feed, in: context) }
+        }
+        let list = SocialFeed.list("friends")
+        try await store.writeSocial(
+            .init(entries: [.post(item("old"))], nextCursor: "more"), feed: list, cursor: nil, in: context)
+        let update = SocialPage(entries: [.post(item("new"))])
+        for _ in 0..<2 { try await sync.apply(.social(list, update), to: .home, in: context) }
+        let posts = try await read(list)
+        #expect(posts.entries.map(\.id) == ["new", "old"])
+        #expect(posts.nextCursor == "more")
+
+        let latest = Conversation(id: "one", accounts: [actor], latest: item("new"), unread: true)
+        var previous = Conversation(id: "two", accounts: [actor], latest: item("old"), unread: true)
+        let page = SocialPage(entries: [.conversation(latest), .conversation(previous)])
+        try await store.writeSocial(page, feed: .conversations, cursor: nil, in: context)
+        previous.unread = false
+        let receipt = SocialPage(entries: [.conversation(previous)])
+        try await sync.apply(.social(.conversations, receipt), to: .home, in: context)
+        #expect(try await read(.conversations).entries == [.conversation(latest), .conversation(previous)])
+    }
+
     @Test func relaunchAndPaginationResolveTheSamePostAsTheThread() async throws {
         let directory = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

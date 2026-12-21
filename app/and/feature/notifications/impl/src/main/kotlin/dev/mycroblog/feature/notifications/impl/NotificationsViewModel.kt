@@ -72,7 +72,9 @@ class NotificationsViewModel @Inject constructor(
         private set
 
     suspend fun follow(context: ReaderContext) {
-        source.stream(context) { result -> failed = result is TimelineLoad.Failed }
+        source.stream(context, onRequests = { held, senders ->
+            requests = requests.copy(held = held, senders = senders)
+        }) { result -> failed = result is TimelineLoad.Failed }
     }
 
     internal fun load(context: ReaderContext, older: Boolean = false) {

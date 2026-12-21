@@ -67,13 +67,17 @@ struct CommunityScreen: View {
             InteractionRequests(model: model)
         case .filters: KeywordFiltersScreen(model: model)
         case .announcements:
-            CommunityList(model: model, load: { _ in ItemsPage(try await model.client.announcements()) }) {
+            CommunityList(
+                model: model, updates: .announcements, load: { _ in ItemsPage(try await model.client.announcements()) }
+            ) {
                 announcement in
                 AnnouncementRow(model: model, announcement: announcement)
             }.navigationTitle("Announcements")
                 .toolbar { link(.announcementHistory, "Announcement History", "clock.arrow.circlepath") }
         case .announcementHistory:
-            CommunityList(model: model, load: { try await model.client.announcementHistory(cursor: $0) }) { item in
+            CommunityList(
+                model: model, updates: .announcements, load: { try await model.client.announcementHistory(cursor: $0) }
+            ) { item in
                 NavigationLink(value: SocialRoute.community(.announcement(item.id))) {
                     VStack(alignment: .leading) {
                         if !item.title.isEmpty { Text(verbatim: item.title).font(.headline) }
@@ -87,7 +91,10 @@ struct CommunityScreen: View {
                 }
             }.navigationTitle("Announcement History")
         case .announcement(let id):
-            CommunityList(model: model, load: { _ in ItemsPage([try await model.client.announcement(id)]) }) { item in
+            CommunityList(
+                model: model, updates: .announcements,
+                load: { _ in ItemsPage([try await model.client.announcement(id)]) }
+            ) { item in
                 AnnouncementRow(model: model, announcement: item)
             }.navigationTitle("Announcement")
         case .moderation: ModerationScreen(model: model)
@@ -105,6 +112,7 @@ struct CommunityScreen: View {
 
 struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
     let model: SocialModel
+    var updates: SocialRefresh? = nil
     let load: (String?) async throws -> ItemsPage<Item>
     @ViewBuilder let row: (Item) -> Row
     @State private var rows = PagedRows<Item>()
@@ -114,7 +122,18 @@ struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
             ForEach(rows.items) { item in row(item) }
             PageFooter(rows: rows, empty: "Nothing to show.", load: fetch)
         }
-        .task(id: model.revision) { await fetch(false) }
+        .task(id: model.revision) {
+            let changes: AsyncStream<Void>?
+            if let updates, let feeds = model.feeds {
+                changes = await feeds.refreshes(for: updates)
+            } else {
+                changes = nil
+            }
+            await fetch(false)
+            if let changes {
+                for await _ in changes { await fetch(false) }
+            }
+        }
         .refreshable { await fetch(false) }
     }
 
@@ -150,7 +169,8 @@ private struct RequestList: View {
         if let summary {
             Text("\(summary.notifications) notifications from \(summary.accounts) accounts").font(.subheadline)
         }
-        CommunityList(model: model, load: load) { request in
+        CommunityList(model: model, updates: kind == .notifications ? .notificationRequests : nil, load: load) {
+            request in
             RequestRow(model: model, kind: kind, request: request)
         }
     }

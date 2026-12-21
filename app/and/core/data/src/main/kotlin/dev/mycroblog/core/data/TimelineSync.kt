@@ -48,7 +48,7 @@ class TimelineSync @Inject constructor(
 ) : TimelineLoader {
     private val dao = database.timelines()
     private val writing = Mutex()
-    internal val accountStreams = AccountStreams { contextClient(engine, accounts, it) }
+    internal val accountStreams = accounts?.accountStreams ?: AccountStreams { contextClient(engine, null, it) }
 
     /**
      * Reads the newest page and follows its cursor until it meets the stored order, up to [MAX_PAGES] pages; the new
