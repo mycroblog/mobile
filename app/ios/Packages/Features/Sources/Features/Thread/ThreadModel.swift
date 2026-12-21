@@ -32,10 +32,6 @@ public final class ThreadModel {
     public private(set) var openedContentWarnings: Set<String> = []
     /// The posts whose hidden media the reader showed, by post ID.
     public private(set) var shownMedia: Set<String> = []
-    /// The post at the top of the screen, kept while the session lives so that a width change, which may build the
-    /// screen again, keeps the reader's place; nil until the reader scrolls, when the opened post is at the top.
-    public var topPostID: String?
-
     @ObservationIgnored private let sync: any ReaderSync
     @ObservationIgnored private var didRefreshOnOpen = false
     @ObservationIgnored private var isWorking = false

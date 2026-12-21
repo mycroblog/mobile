@@ -1,3 +1,5 @@
+import Domain
+import Foundation
 import Testing
 
 @testable import Features
@@ -10,6 +12,40 @@ struct PostNavigationTests {
     static let first = "f"
     static let reply = "r1"
     static let other = "g"
+
+    @Test func aParentThreadRestoresItsPlaceEvenAfterTheSystemPopsAReply() throws {
+        var navigation = PostNavigation()
+        navigation.open(Self.first)
+        let place = ReadingPosition(anchorID: "reply-5", offset: -95.5)
+        navigation.positions[Self.first] = place
+        navigation.push(Self.reply)
+        navigation.positions[Self.reply] = ReadingPosition(anchorID: "reply-7", offset: 32)
+        var restored = try #require(PostNavigation(rawValue: navigation.rawValue))
+        #expect(restored == navigation)
+        restored.path.removeLast()
+        #expect(restored.positions == [Self.first: place])
+        restored.open(Self.other)
+        #expect(restored.positions.isEmpty)
+        #expect(PostNavigation(rawValue: "+ f r1")?.top == Self.reply)
+    }
+
+    @Test func theTappedRowKeepsItsDistanceAndStaysVisibleAfterReflow() throws {
+        let geometry = PostListGeometry()
+        geometry.inset = 60
+        geometry.height = 500
+        geometry.frames["earlier"] = CGRect(x: 0, y: -100, width: 380, height: 88)
+        geometry.frames["first"] = CGRect(x: 0, y: 10, width: 380, height: 190)
+        geometry.frames["opened"] = CGRect(x: 0, y: 200, width: 380, height: 200)
+        #expect(geometry.top == ReadingPosition(anchorID: "first", offset: 50))
+        let tap = try #require(geometry.position(at: "opened"))
+        #expect(tap.offset == -140)
+        geometry.frames["opened"] = CGRect(x: 0, y: 60, width: 800, height: 110)
+        #expect(geometry.correction(for: tap) == -140)
+        geometry.height = 100
+        #expect(geometry.correction(for: tap) == -56)
+        geometry.frames["opened"] = nil
+        #expect(geometry.correction(for: tap) == nil)
+    }
 
     @Test func nothingIsOpenAtFirst() {
         let navigation = PostNavigation()

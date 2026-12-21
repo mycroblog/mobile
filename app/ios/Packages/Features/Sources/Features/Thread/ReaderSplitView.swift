@@ -108,8 +108,12 @@ struct ReaderSplitView: View {
 
     @ViewBuilder private func thread(of postID: String) -> some View {
         if let threadModel = session.threadModel(of: postID, in: source.context) {
-            ThreadScreen(model: threadModel, open: { navigation.push($0) }, back: { navigation.back() })
-                .id(postID)
+            ThreadScreen(
+                model: threadModel, open: { navigation.push($0) }, back: { navigation.back() },
+                savedPosition: navigation.positions[postID],
+                savePosition: { navigation.positions[postID] = $0 }
+            )
+            .id(postID)
         }
     }
 

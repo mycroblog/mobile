@@ -14,6 +14,7 @@ final class ThreadFlowTests: XCTestCase {
     /// A post of the local timeline as my gives it: its content as plain text, its replies, and its media's
     /// descriptions.
     struct Post {
+        let id: String
         let text: String
         let replies: Int
         let media: [String]
@@ -39,6 +40,7 @@ final class ThreadFlowTests: XCTestCase {
             let post = item["reblog"] as? [String: Any] ?? item
             let media = post["media_attachments"] as? [[String: Any]] ?? []
             return Post(
+                id: item["id"] as? String ?? "",
                 text: PublicTimelineFlowTests.plainText(post["content"] as? String ?? ""),
                 replies: post["replies_count"] as? Int ?? 0,
                 media: media.map { $0["description"] as? String ?? "" }
@@ -104,6 +106,33 @@ final class ThreadFlowTests: XCTestCase {
             from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return element.exists && element.isHittable
+    }
+
+    func testRotationBackFromAPostKeepsItsTimelineRowVisible() async throws {
+        let posts = try await localPosts()
+        let wanted = try XCTUnwrap(posts.first { $0.media.count >= 3 })
+        let app = XCUIApplication()
+        app.launchArguments = ["-accountsForTesting", ""]
+        app.launch()
+        try chooseTheLocalMy(in: app)
+        openDestination("Local", in: app)
+        returnToTheTimeline(in: app)
+        let device = XCUIDevice.shared
+        defer { device.orientation = .portrait }
+        device.orientation = .landscapeLeft
+        let entries = app.descendants(matching: .any)
+        let newest = try XCTUnwrap(posts.first)
+        let first = entries.matching(identifier: "timeline-entry-\(newest.id)").firstMatch
+        for _ in 0..<10 where !first.waitForExistence(timeout: 2) { app.swipeDown() }
+        let post = entries.matching(identifier: "timeline-entry-\(wanted.id)").firstMatch
+        XCTAssertTrue(scroll(to: post, in: app))
+        post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        let thread = app.navigationBars["Post"]
+        XCTAssertTrue(thread.waitForExistence(timeout: 15))
+        device.orientation = .portrait
+        thread.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 10))
+        XCTAssertTrue(post.wait(for: \.isHittable, toEqual: true, timeout: 10), "Back lost the opened timeline row")
     }
 
     func testOpenAPostWithRepliesItsThreadAndItsMedium() async throws {
