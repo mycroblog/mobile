@@ -2,3 +2,5 @@
 .kotlin/
 build/
 local.properties
+app/src/main/res/values/firebase_local.xml
+app/google-services.json

@@ -41,6 +41,12 @@ class NotificationRepositoryTest {
     private val engine = MockEngine { request ->
         val path = request.url.encodedPath
         val body = when (path) {
+            "/api/v1/notifications/${FakeMy.id(4)}" -> item(4, "mention").toString()
+
+            "/api/v1/notifications/${FakeMy.id(1)}" -> item(1, "follow").toString()
+
+            "/api/v1/notifications/${FakeMy.id(5)}" -> return@MockEngine respond("", HttpStatusCode.NotFound)
+
             "/api/v1/notifications/marker" -> """{"unread_count":$count}"""
 
             "/api/v1/notifications" -> if (FakeMy.queryValue(request, "cursor") == cursor) {
@@ -80,6 +86,20 @@ class NotificationRepositoryTest {
         runBlocking { preferences.close() }
         database.close()
         engine.close()
+    }
+
+    @Test
+    fun pushBeforeStreamOrListResolvesTheRightPostOrAccountWithoutMarkingItRead() = runBlocking {
+        val mention = checkNotNull(notifications.resolve(context, FakeMy.id(4)))
+        assertEquals(FakeMy.id(4), mention.post?.id)
+        assertFalse(mention.read)
+        val follow = checkNotNull(notifications.resolve(context, FakeMy.id(1)))
+        assertNull(follow.post)
+        assertTrue(follow.account != null)
+        assertTrue(notifications.items(other).first().isEmpty())
+        assertNull(notifications.resolve(context, FakeMy.id(5)))
+        assertNull(notifications.resolve(context, "/not-a-notification"))
+        assertTrue(read.isEmpty())
     }
 
     @Test

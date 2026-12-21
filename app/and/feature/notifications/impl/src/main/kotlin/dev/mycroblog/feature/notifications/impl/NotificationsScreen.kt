@@ -68,6 +68,7 @@ internal fun NotificationsScreen(
     context: ReaderContext,
     model: NotificationsViewModel,
     up: (() -> Unit)?,
+    requestPush: (() -> Unit)?,
     open: (NotificationItem) -> Unit,
 ) {
     val rows by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
@@ -78,6 +79,13 @@ internal fun NotificationsScreen(
             model.load(context)
         }, modifier = modifier) {
             LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (requestPush != null) {
+                    item {
+                        TextButton(onClick = requestPush) {
+                            Text(stringResource(R.string.notifications_enable))
+                        }
+                    }
+                }
                 if (model.failed) {
                     item { Retry(stringResource(R.string.notifications_failed)) { model.load(context) } }
                 }

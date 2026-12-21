@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.firebase.messaging)
     implementation(libs.kotlinx.serialization.core)
     ksp(libs.androidx.hilt.compiler)
 

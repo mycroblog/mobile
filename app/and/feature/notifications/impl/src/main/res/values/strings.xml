@@ -22,4 +22,5 @@
     <string name="notifications_reaction">%1$s reacted to your post</string>
     <string name="notifications_status">%1$s posted</string>
     <string name="notifications_other">%1$s · %2$s</string>
+    <string name="notifications_enable">Turn on alerts for new notifications</string>
 </resources>

@@ -35,7 +35,7 @@ extension APIClient {
                     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
                     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
                     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    let (bytes, response) = try await session.bytes(for: request, delegate: StreamRedirects())
+                    let (bytes, response) = try await session.bytes(for: request, delegate: RejectRedirects())
                     defer { bytes.task.cancel() }
                     guard let http = response as? HTTPURLResponse else { throw TimelineLoadError.invalidAnswer }
                     status = http.statusCode
@@ -111,7 +111,7 @@ extension APIClient {
 }
 
 /// Never follow another URL with a bearer token.
-private final class StreamRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+final class RejectRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest,

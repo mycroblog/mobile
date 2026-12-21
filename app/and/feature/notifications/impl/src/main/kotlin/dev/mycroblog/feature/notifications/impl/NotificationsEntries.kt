@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.PlaceholderScreen
+import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.feature.notifications.api.NotificationAccountKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
@@ -19,6 +20,7 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
     access: () -> AccountAccess,
     context: ReaderContext?,
     model: NotificationsViewModel,
+    requestPush: (() -> Unit)?,
     openDetail: (NavKey) -> Unit,
 ) {
     val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ChooseNotification() })
@@ -26,15 +28,8 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         if (context == null) {
             PlaceholderScreen(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
-            NotificationsScreen(context, model, navigateUp(key)) { item ->
-                if (!item.read) model.read(context, item.id)
-                val post = item.post
-                val actor = item.account
-                if (post != null) {
-                    openDetail(ThreadKey(context, post.post.id))
-                } else if (actor != null) {
-                    openDetail(NotificationAccountKey(actor.id))
-                }
+            NotificationsScreen(context, model, navigateUp(key), requestPush) { item ->
+                model.open(context, item, openDetail)
             }
         }
     }
@@ -46,5 +41,17 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         } else {
             NotificationAccount(context, key.accountId, model, up)
         }
+    }
+}
+
+/** List taps and system notifications have the same destinations and read semantics. */
+fun NotificationsViewModel.open(context: ReaderContext, item: NotificationItem, openDetail: (NavKey) -> Unit) {
+    if (!item.read) read(context, item.id)
+    val post = item.post
+    val actor = item.account
+    if (post != null) {
+        openDetail(ThreadKey(context, post.post.id))
+    } else if (actor != null) {
+        openDetail(NotificationAccountKey(actor.id))
     }
 }

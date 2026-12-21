@@ -24,6 +24,11 @@ private actor NotificationServer: NotificationSource {
         return NotificationPage(items: page, nextCursor: end < items.count ? String(end) : nil)
     }
 
+    func notification(_ id: String, in context: ReaderContext) async throws -> ServerNotification {
+        guard let item = items.first(where: { $0.id == id }) else { throw TimelineLoadError.notFound }
+        return item
+    }
+
     func notificationMarker(in context: ReaderContext) async throws -> NotificationMarker {
         if refusesMarker { throw TimelineLoadError.problem(title: "Forbidden", status: 403) }
         return NotificationMarker(unreadCount: count)
@@ -53,6 +58,19 @@ struct NotificationTests {
     private func item(_ id: String, kind: String = "follow", status: PostPage? = nil) -> ServerNotification {
         ServerNotification(
             id: id, kind: kind, createdAt: .now, isRead: false, account: StubServer.author, status: status)
+    }
+
+    @Test func anOlderAlertResolvesWithoutChangingTheListOrMarkingItRead() async throws {
+        await server.offer([item("a"), item("b"), item("c"), item("d")], unread: 4)
+        try await sync.refreshNotifications(in: context)
+        let before = try await store.notifications(in: context)
+        let target = try await sync.resolveNotification("d", in: context)
+        #expect(target?.account == StubServer.author)
+        #expect(target?.id == "d")
+        #expect(await server.opened.isEmpty)
+        #expect(try await store.notifications(in: context) == before)
+        try await sync.loadOlderNotifications(in: context)
+        #expect(try await store.notifications(in: context).items.last?.id == "d")
     }
 
     @Test func onlyTheOpenedItemIsMarkedAndTheBadgeComesFromTheServer() async throws {

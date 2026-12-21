@@ -28,14 +28,39 @@ packages:
     path: Packages/Domain
 
 targets:
+  MycroblogNotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NotificationService/Sources
+      - path: App/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: API
+      - package: Domain
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app.notification-service
+        CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: NotificationService/Info.plist
+
   Mycroblog:
     type: application
     platform: iOS
     sources:
       - path: App/Sources
+      - path: App/Resources
       # The privacy manifest: the app reads and writes its own user defaults (the chosen server).
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
+      - target: MycroblogNotificationService
+        embed: true
       - package: Features
       - package: Domain
       - package: AppData

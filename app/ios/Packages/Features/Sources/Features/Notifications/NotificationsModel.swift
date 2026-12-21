@@ -73,6 +73,18 @@ final class NotificationsModel {
         }
     }
 
+    private var resolved: NotificationItem?
+
+    func item(_ id: String) -> NotificationItem? {
+        snapshot.items.first { $0.id == id } ?? (resolved?.id == id ? resolved : nil)
+    }
+
+    func resolve(_ id: String) async -> NotificationItem? {
+        guard let item = try? await sync.resolveNotification(id, in: context), !Task.isCancelled else { return nil }
+        resolved = item
+        return item
+    }
+
     /// Only a tap marks an item. Restoring a selection or displaying the list never changes read state.
     func markRead(_ item: NotificationItem) async {
         guard !item.isRead, reading.insert(item.id).inserted else { return }

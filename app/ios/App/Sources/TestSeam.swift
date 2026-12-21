@@ -32,6 +32,14 @@
         }
 
         static func apply(to session: ReaderSession, accounts: AccountManager, outbox: PostingQueue?) async {
+            // A cold start from an alert uses the accounts persisted by the preceding launch.
+            let environment = ProcessInfo.processInfo.environment
+            if let address = environment["TEST_ALERT_ACCOUNT"], let id = environment["TEST_ALERT_ID"],
+                let account = session.accounts.first(where: { $0.address == address })
+            {
+                session.openNotification(in: account.context, id: id)
+                return
+            }
             guard let value = UserDefaults.standard.string(forKey: argument) else { return }
             await accounts.forgetAllForTesting()
             for entry in value.split(separator: ";") {

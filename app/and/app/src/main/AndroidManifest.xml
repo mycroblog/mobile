@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- The browsers that offer Custom Tabs and the Auth Tab, which the sign-in looks for (MainActivity). -->
     <queries>
         <intent>
@@ -42,6 +44,23 @@
                 <data android:scheme="https" android:host="mobile.mycroblog.dev" android:path="/oauth/callback" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".PushEntryActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- A configured build obtains its first token after permission is granted. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- WorkManager is initialized on demand with Hilt's worker factory (MycroblogApplication). -->
         <provider

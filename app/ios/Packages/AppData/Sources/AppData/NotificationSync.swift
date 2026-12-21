@@ -3,6 +3,7 @@ import Domain
 
 public protocol NotificationSource: TimelineSource {
     func notifications(in context: ReaderContext, cursor: String?) async throws -> NotificationPage
+    func notification(_ id: String, in context: ReaderContext) async throws -> ServerNotification
     func notificationMarker(in context: ReaderContext) async throws -> NotificationMarker
     func readNotification(_ id: String, in context: ReaderContext) async throws
 }
@@ -10,6 +11,10 @@ public protocol NotificationSource: TimelineSource {
 extension RemoteTimelineSource: NotificationSource {
     public func notifications(in context: ReaderContext, cursor: String?) async throws -> NotificationPage {
         try await client(of: context).notifications(cursor: cursor)
+    }
+
+    public func notification(_ id: String, in context: ReaderContext) async throws -> ServerNotification {
+        try await client(of: context).notification(id)
     }
 
     public func notificationMarker(in context: ReaderContext) async throws -> NotificationMarker {
@@ -55,6 +60,22 @@ extension TimelineSync {
             let page = try await source.notifications(in: context, cursor: cursor)
             try await store.writeNotifications(page, at: .older, marker: nil, in: context)
         }
+    }
+
+    /// An old alert can refer to a page the list has never loaded. Keep that lookup out of the
+    /// ordered list so it cannot introduce a false overlap or move the pagination cursor.
+    @concurrent public func resolveNotification(_ id: String, in context: ReaderContext) async throws
+        -> NotificationItem?
+    {
+        guard context.isSignedIn, let source = source as? any NotificationSource else { return nil }
+        if let item = try await store.notifications(in: context).items.first(where: { $0.id == id }) {
+            return item
+        }
+        let item = try await source.notification(id, in: context)
+        guard item.id == id else { throw TimelineLoadError.invalidAnswer }
+        return NotificationItem(
+            id: item.id, kind: item.kind, createdAt: item.createdAt, isRead: item.isRead,
+            account: item.account, status: item.status?.items.first)
     }
 
     /// Reading one notification never moves the shared marker. The server knows about unread pages and other clients.

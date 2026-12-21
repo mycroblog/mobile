@@ -93,6 +93,7 @@ import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.NotificationsViewModel
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
+import dev.mycroblog.feature.notifications.impl.open
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.api.ChooseServerKey
@@ -108,7 +109,11 @@ import dev.mycroblog.feature.timeline.impl.timelineEntries
  * process ended, are dropped.
  */
 @Composable
-fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = hiltViewModel()) {
+fun MycroblogRoot(
+    requestPush: (() -> Unit)?,
+    onSignIn: (ServerAddress) -> Unit,
+    viewModel: RootViewModel = hiltViewModel(),
+) {
     val shownKey by viewModel.shownKey.collectAsStateWithLifecycle()
     val liveKeys by viewModel.liveKeys.collectAsStateWithLifecycle()
     val holder = rememberSaveableStateHolder()
@@ -133,6 +138,7 @@ fun MycroblogRoot(onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel = 
     holder.SaveableStateProvider(key) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
             ContextRoot(
+                requestPush = requestPush,
                 key = key,
                 onSignIn = { address ->
                     viewModel.signInStarted(key)
@@ -167,7 +173,12 @@ private class ContextViewModelStoreOwner(
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewModel: RootViewModel) {
+private fun ContextRoot(
+    requestPush: (() -> Unit)?,
+    key: String,
+    onSignIn: (ServerAddress) -> Unit,
+    viewModel: RootViewModel,
+) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val offered by viewModel.offered.collectAsStateWithLifecycle()
     val known = offered.orEmpty()
@@ -235,6 +246,19 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
         },
     )
 
+    val pushTap by viewModel.pushTap.collectAsStateWithLifecycle()
+    LaunchedEffect(reader, pushTap) {
+        val tap = pushTap?.takeIf { it.context == reader } ?: return@LaunchedEffect
+        state.showNotifications()
+        val item = viewModel.resolve(tap)
+        if (item != null && viewModel.pushTap.value === tap &&
+            state.selected == TopLevelDestination.NOTIFICATIONS && state.shownStacks.last().size == 1
+        ) {
+            notifications.open(tap.context, item, state::openDetail)
+        }
+        viewModel.handled(tap)
+    }
+
     val entryProvider = entryProvider<NavKey> {
         timelineEntries(
             state::navigateUp,
@@ -246,7 +270,7 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
         )
         notificationsEntries(state::navigateUp, {
             notificationAccess.value ?: access()
-        }, reader, notifications, state::openDetail)
+        }, reader, notifications, requestPush, state::openDetail)
         searchEntries(state::navigateUp)
         messagesEntries(state::navigateUp, access)
         profileEntries(state::navigateUp, access)

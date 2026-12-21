@@ -1,0 +1,194 @@
+package dev.mycroblog.core.data
+
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.mycroblog.core.data.auth.OAuthClient
+import dev.mycroblog.core.data.auth.OAuthConfig
+import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.model.SignedInAccount
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class PushRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val alice = SignedInAccount("https://example.social", "alice", "alice", "Alice")
+    private val bob = alice.copy(id = "bob", username = "bob", displayName = "Bob")
+    private val cache = inMemoryStore()
+    private val calls = mutableListOf<String>()
+    private val removed = mutableListOf<String>()
+    private var registrations = 0
+    private var offline = false
+    private var enabled = true
+    private var state = PushState()
+    private val scheduler = object : PushScheduler {
+        override fun synchronize() = Unit
+        override fun cancel(registrationId: String) {
+            removed += registrationId
+        }
+    }
+    private val store = PushStore(scheduler, { state }, { state = Json.decodeFromString(Json.encodeToString(it)) })
+    private lateinit var preferences: ReaderPreferences
+    private lateinit var accounts: AccountRepository
+    private lateinit var push: PushRepository
+    private val engine = MockEngine { request ->
+        val path = request.url.encodedPath
+        val auth = request.headers[HttpHeaders.Authorization]
+        val call = "${request.method.value} $path"
+        calls += call
+        val body = request.body.toByteArray().decodeToString()
+        val json = headersOf(HttpHeaders.ContentType, "application/json")
+        when {
+            call == "GET /api/v1/instance" -> {
+                val fixture = Fixtures.read("instance/response.json")
+                val instance = if (enabled) fixture.replaceFirst("{", """{"push_server_key":"server",""") else fixture
+                respond(instance, headers = json)
+            }
+
+            call == "POST /push/registrations" -> {
+                assertEquals("mobile.mycroblog.dev", request.url.host)
+                assertNull(auth)
+                assertTrue(body.contains("server"))
+                assertFalse(body.contains("alice"))
+                val id = "reg${++registrations}"
+                val endpoint = "https://mobile.mycroblog.dev/push/send/$id"
+                respond("""{"id":"$id","secret":"secret-$id","endpoint":"$endpoint"}""", HttpStatusCode.Created, json)
+            }
+
+            path.startsWith("/push/registrations/") -> {
+                assertEquals("mobile.mycroblog.dev", request.url.host)
+                assertEquals("Bearer secret-${path.substringAfterLast('/')}", auth)
+                if (call.startsWith("PATCH")) assertEquals("""{"token":"rotated"}""", body)
+                respond("", if (offline) HttpStatusCode.ServiceUnavailable else HttpStatusCode.NoContent)
+            }
+
+            call == "PUT /api/v1/push/subscription" -> {
+                assertEquals("example.social", request.url.host)
+                val endpoint = Json.parseToJsonElement(body).jsonObject.getValue("endpoint").jsonPrimitive.content
+                val key = if (auth == "Bearer alice") alice.context.key else bob.context.key
+                assertEquals(state.subscriptions.getValue(key).relay.endpoint, endpoint)
+                assertFalse(body.contains("privateKey"))
+                assertFalse(body.contains("device-token"))
+                assertTrue(body.contains("mention"))
+                respond(
+                    """{"id":"${FakeMy.id(1)}","endpoint":"$endpoint","alerts":[],"server_key":"server"}""",
+                    headers = json,
+                )
+            }
+
+            call == "GET /api/v1/push/subscription" -> respond("", HttpStatusCode.NotFound)
+
+            call == "DELETE /api/v1/push/subscription" || call == "POST /oauth/revoke" ->
+                respond("", HttpStatusCode.NoContent)
+
+            else -> error(call)
+        }
+    }
+
+    @Before
+    fun open() = runBlocking<Unit> {
+        preferences = ReaderPreferences(folder.newFolder())
+        preferences.store.edit { it[stringPreferencesKey("accounts")] = storeJson().encodeToString(listOf(alice, bob)) }
+        val vault = MemoryVault()
+        for (account in listOf(alice, bob)) {
+            vault.write(account.context.key, Tokens(account.id, "refresh", Long.MAX_VALUE))
+        }
+        accounts = AccountRepository(
+            engine,
+            preferences.store,
+            vault,
+            OAuthClient(engine, OAuthConfig.Default),
+            cache,
+            ReaderRepository(engine, preferences.store),
+            CountingRevocations(),
+            push = store,
+        )
+        push = PushRepository(engine, accounts, store)
+    }
+
+    @After
+    fun close() {
+        runBlocking { preferences.close() }
+        engine.close()
+        cache.close()
+    }
+
+    @Test
+    fun separateKeysAndEndpointsTokenRotationOnlyContactsRelay() = runBlocking {
+        assertTrue(push.synchronize("device-token"))
+        val first = state.subscriptions.getValue(alice.context.key)
+        val second = state.subscriptions.getValue(bob.context.key)
+        assertNotEquals(first.relay.endpoint, second.relay.endpoint)
+        assertFalse(first.keys.privateKey.contentEquals(second.keys.privateKey))
+        calls.clear()
+        assertTrue(push.synchronize("rotated"))
+        assertEquals(listOf("PATCH /push/registrations/reg1", "PATCH /push/registrations/reg2"), calls)
+        assertEquals(first.relay, state.subscriptions.getValue(alice.context.key).relay)
+    }
+
+    @Test
+    fun emptyOrCorruptMessageResolvesOnlyByRegistrationAndSignOutForgetsIt() = runBlocking {
+        assertTrue(push.synchronize("device-token"))
+        val data = mapOf("registration" to "reg2")
+        assertEquals(ReceivedPush(bob, null, null), push.receive(data))
+        assertEquals(
+            ReceivedPush(bob, null, null),
+            push.receive(data + mapOf("body" to "bad", "encoding" to "aes128gcm")),
+        )
+        assertNull(push.receive(mapOf("registration" to "unknown")))
+        accounts.signOut(bob)
+        assertNull(push.receive(data))
+        assertEquals(listOf("reg2"), removed)
+        assertEquals(setOf(alice.context.key), state.subscriptions.keys)
+        assertEquals("reg2", state.pendingDeletes.single().id)
+    }
+
+    @Test
+    fun disableRemovesBothSubscriptionsAndRetriesFailedRelayDeletes() = runBlocking {
+        assertTrue(push.synchronize("device-token"))
+        offline = true
+        assertFalse(push.synchronize(null))
+        assertEquals(2, calls.count { it == "DELETE /api/v1/push/subscription" })
+        assertEquals(2, state.pendingDeletes.size)
+        assertTrue(state.subscriptions.isEmpty())
+        offline = false
+        assertTrue(push.synchronize(null))
+        assertTrue(state.pendingDeletes.isEmpty())
+        assertTrue(push.synchronize("device-token"))
+        assertEquals(4, registrations)
+    }
+
+    @Test
+    fun missingServerSubscriptionIsRepairedWithoutNewKeysOrRegistration() = runBlocking {
+        assertTrue(push.synchronize("device-token"))
+        val keys = state.subscriptions.getValue(alice.context.key).keys
+        assertTrue(push.synchronize("device-token"))
+        assertEquals(2, registrations)
+        assertEquals(4, calls.count { it == "PUT /api/v1/push/subscription" })
+        assertTrue(keys.privateKey.contentEquals(state.subscriptions.getValue(alice.context.key).keys.privateKey))
+    }
+
+    @Test
+    fun unsupportedInstanceNeverSharesDeviceToken() = runBlocking {
+        enabled = false
+        assertTrue(push.synchronize("device-token"))
+        assertEquals(0, registrations)
+    }
+}

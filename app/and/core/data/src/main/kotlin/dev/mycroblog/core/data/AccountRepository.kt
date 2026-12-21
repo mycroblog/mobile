@@ -60,6 +60,7 @@ class AccountRepository @Inject constructor(
     private val readers: ReaderRepository,
     private val revocations: RevocationScheduler,
     private val outbox: OutboxStorage? = null,
+    private val push: PushStore? = null,
 ) : Accounts {
     private val now: () -> Long = System::currentTimeMillis
     private val sessions = mutableMapOf<String, AccountSession>()
@@ -118,6 +119,7 @@ class AccountRepository @Inject constructor(
             prefs[SHOWN] = account.context.key
         }
         if (readers.forget(origin)) database.timelines().deleteContext(ReaderContext(origin).key)
+        push?.schedule()
         return SignInResult.SignedIn(account)
     }
 
@@ -165,6 +167,7 @@ class AccountRepository @Inject constructor(
         sessionsLock.withLock { sessions.remove(key) }
         database.timelines().deleteContext(key)
         outbox?.signOut(key)
+        push?.signOut(key)
         if (!sendPendingRevocations()) revocations.schedule()
     }
 
@@ -196,6 +199,7 @@ class AccountRepository @Inject constructor(
 
     private suspend fun markNeedsSignIn(context: ReaderContext) {
         update(context) { it.copy(needsSignIn = true) }
+        push?.signOut(context.key)
     }
 
     private suspend fun update(context: ReaderContext, change: (SignedInAccount) -> SignedInAccount) {

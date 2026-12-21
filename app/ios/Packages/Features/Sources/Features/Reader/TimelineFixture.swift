@@ -38,6 +38,9 @@
             if self == .offline { throw TimelineLoadError.unreachable }
         }
         @concurrent func loadOlderNotifications(in context: ReaderContext) async throws {}
+        @concurrent func resolveNotification(_ id: String, in context: ReaderContext) async throws -> NotificationItem?
+        { nil }
+
         @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws {
             if self == .offline { throw TimelineLoadError.unreachable }
         }

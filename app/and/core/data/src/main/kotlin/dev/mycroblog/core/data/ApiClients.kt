@@ -20,15 +20,20 @@ import java.io.IOException
  * A client of the shared [engine] for the server at [origin], for the generated clients; closing it leaves the engine
  * open. With [retryAfter], it records the `Retry-After` of a 429.
  */
-internal fun apiClient(engine: HttpClientEngine, origin: String, retryAfter: RetryAfterRecorder? = null) =
-    HttpClient(engine) {
-        installApi(origin)
-        install(HttpTimeout) {
-            connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
-            requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
-        }
-        retryAfter?.let { recordRetryAfter(it) }
+internal fun apiClient(
+    engine: HttpClientEngine,
+    origin: String,
+    retryAfter: RetryAfterRecorder? = null,
+    redirects: Boolean = true,
+) = HttpClient(engine) {
+    followRedirects = redirects
+    installApi(origin)
+    install(HttpTimeout) {
+        connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+        requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
     }
+    retryAfter?.let { recordRetryAfter(it) }
+}
 
 /**
  * A client of the shared [engine] for the account of [session]: each request carries its access token, refreshed

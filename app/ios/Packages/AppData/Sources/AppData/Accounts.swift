@@ -42,6 +42,7 @@ public final class AccountManager: ReaderAccounts {
 
     private struct State {
         weak var outbox: PostingQueue?
+        weak var subscriptions: PushSubscriptions?
         var refreshers: [String: TokenRefresher] = [:]
         var syncs: [String: TimelineSync] = [:]
         var observers: [UUID: AsyncStream<[SignedInAccount]>.Continuation] = [:]
@@ -74,6 +75,10 @@ public final class AccountManager: ReaderAccounts {
 
     func attach(_ outbox: PostingQueue) {
         state.withLock { $0.outbox = outbox }
+    }
+
+    func attach(_ subscriptions: PushSubscriptions) {
+        state.withLock { $0.subscriptions = subscriptions }
     }
 
     func postingClient(for account: SignedInAccount) -> APIClient {
@@ -271,6 +276,9 @@ public final class AccountManager: ReaderAccounts {
         }
         let outbox = state.withLock { $0.outbox }
         await outbox?.forget(account.context)
+        // Revoking the grant ends the server subscription. Remove the relay entry even while offline.
+        let subscriptions = state.withLock { $0.subscriptions }
+        await subscriptions?.forget(account)
         await removed?.updates.stop()
     }
 

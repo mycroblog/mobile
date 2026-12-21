@@ -38,10 +38,15 @@ public struct RootView: View {
     @State private var signingIn: String?
     @State private var signInFailure: SignInFailure?
 
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.openWindow) private var openWindow
+    @State private var resolvingNotification: ReaderSession.NotificationDestination?
+    @Binding private var windowContext: ReaderContext?
     private let session: ReaderSession
 
     /// The root of a scene, which reads the server of `session` and looks up servers with its lookup.
-    public init(session: ReaderSession) {
+    public init(session: ReaderSession, windowContext: Binding<ReaderContext?> = .constant(nil)) {
+        _windowContext = windowContext
         self.session = session
     }
 
@@ -175,6 +180,19 @@ public struct RootView: View {
                 await session.model(of: .home, in: notifications.context)?.followWhileVisible()
                 await observation
             }
+            .onAppear {
+                if let account = session.account(of: windowContext) { shownAccount = account.id }
+                windowContext = shownContext
+            }
+            .onChange(of: shownContext) { _, context in windowContext = context }
+            .task(id: scenePhase == .active ? session.pendingNotification?.tap : nil) {
+                guard scenePhase == .active, let destination = session.pendingNotification else { return }
+                receive(destination)
+            }
+            .task(id: resolvingNotification?.tap) {
+                guard let destination = resolvingNotification else { return }
+                await resolve(destination)
+            }
             .task { await session.refreshInstance() }
             .onChange(of: serverLookup?.address) { _, address in
                 serverAddress = address ?? ""
@@ -215,6 +233,39 @@ public struct RootView: View {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { receiveCallback(url) }
             }
+    }
+
+    private func receive(_ destination: ReaderSession.NotificationDestination) {
+        let context = destination.context
+        guard let account = session.account(of: context), !account.needsSignIn else {
+            session.pendingNotification = nil
+            return
+        }
+        if supportsMultipleWindows && shownContext != context && windowContext != context {
+            if session.openingWindowForTap != destination.tap {
+                session.openingWindowForTap = destination.tap
+                openWindow(value: context)
+            }
+            return
+        }
+        session.pendingNotification = nil
+        shownAccount = account.id
+        serverLookup = nil
+        mediaViewer = nil
+        notificationNavigations[context] = PostNavigation()
+        show(.notifications)
+        resolvingNotification = destination
+    }
+
+    private func resolve(_ destination: ReaderSession.NotificationDestination) async {
+        let context = destination.context
+        guard let id = destination.id, let model = session.notifications(in: context),
+            let item = await model.resolve(id), !Task.isCancelled,
+            shownContext == context, navigation.selection == .destination(.notifications),
+            notificationNavigations[context].selection == nil
+        else { return }
+        notificationNavigations[context].open(id)
+        await model.markRead(item)
     }
 
     /// Shows the top-level destination `destination`.

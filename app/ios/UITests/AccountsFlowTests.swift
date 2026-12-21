@@ -226,6 +226,8 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 45))
         XCTAssertTrue(row.label.contains("@ren mentioned you"))
         XCTAssertEqual(row.value as? String, "Unread")
+        let identifier = row.identifier
+        XCTAssertTrue(identifier.hasPrefix("notification-"))
         row.tap()
         XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 15))
         let post = app.otherElements["thread-post-\(id)"]
@@ -234,6 +236,16 @@ final class AccountsFlowTests: XCTestCase {
         app.navigationBars.buttons["BackButton"].tap()
         let read = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND value == %@", marker, "Read"))
         XCTAssertTrue(read.firstMatch.waitForExistence(timeout: 20))
+        openDestination("Home", in: app)
+        app.terminate()
+        app.launchArguments = []
+        app.launchEnvironment["TEST_ALERT_ACCOUNT"] = reader.address
+        app.launchEnvironment["TEST_ALERT_ID"] = String(identifier.dropFirst("notification-".count))
+        app.launch()
+        XCTAssertTrue(post.waitForExistence(timeout: 30), "a cold start from the alert did not open the post")
+        XCTAssertTrue(post.label.contains(marker))
+        app.navigationBars.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15))
         _ = try await LocalMySignIn.changePost(token: other.tokens.accessToken, id: id)
     }
 

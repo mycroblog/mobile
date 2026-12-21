@@ -4,6 +4,7 @@ import SwiftUI
 struct NotificationsScreen: View {
     let model: NotificationsModel
     let selection: String?
+    let requestPush: (() -> Void)?
     let open: (String) -> Void
 
     var body: some View {
@@ -41,6 +42,11 @@ struct NotificationsScreen: View {
         }
         .navigationTitle(TopLevelDestination.notifications.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let requestPush {
+                Button("Turn On Notifications", systemImage: "bell.badge", action: requestPush)
+            }
+        }
         .refreshable { await model.refresh() }
         .task { await model.refresh() }
     }

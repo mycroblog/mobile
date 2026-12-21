@@ -66,6 +66,22 @@ public final class ReaderSession {
         }
     }
 
+    public var requestPush: (() -> Void)?
+
+    struct NotificationDestination: Equatable {
+        let context: ReaderContext
+        let id: String?
+        let tap = UUID()
+    }
+
+    var pendingNotification: NotificationDestination?
+    @ObservationIgnored var openingWindowForTap: UUID?
+
+    public func openNotification(in context: ReaderContext, id: String?) {
+        guard let account = account(of: context), !account.needsSignIn else { return }
+        pendingNotification = NotificationDestination(context: context, id: id)
+    }
+
     // MARK: What a window shows
 
     /// The context a window shows, from what it saved (an account's ID, or ``readerSelection``): that account, the

@@ -12,6 +12,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.mycroblog.core.data.auth.KeystoreFiles
 import dev.mycroblog.core.data.store.StoreDatabase
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -38,6 +39,13 @@ annotation class SignInPreferences
 @Module
 @InstallIn(SingletonComponent::class)
 object StoreModule {
+    @Provides
+    @Singleton
+    fun pushStore(@ApplicationContext context: Context, scheduler: PushScheduler): PushStore {
+        val files = KeystoreFiles(context, "push", PushState.serializer())
+        return PushStore(scheduler, { files.read("subscriptions") }, { files.write("subscriptions", it) })
+    }
+
     @Provides
     @Singleton
     fun storeDatabase(@ApplicationContext context: Context): StoreDatabase =

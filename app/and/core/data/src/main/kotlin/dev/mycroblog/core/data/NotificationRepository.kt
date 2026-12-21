@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -69,6 +70,20 @@ class NotificationRepository @Inject constructor(
     override fun state(context: ReaderContext): Flow<StoredNotifications> = dao.observeNotifications(context.key)
         .map { StoredNotifications(it?.loaded == true, it?.nextCursor != null, it?.unread ?: 0) }
         .distinctUntilChanged()
+
+    /** A push can arrive before the stream or the first page. Resolve it in the same cache as the list. */
+    suspend fun resolve(context: ReaderContext, id: String): NotificationItem? {
+        val outcome = fetchOne(context, id)
+        if (outcome is TimelineLoad.Failed && outcome.failure != TimelineFailure.NoAnswer) return null
+        return items(context).first().find { it.id == id }
+    }
+
+    suspend fun fetchOne(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
+        val uuid = UUID.fromString(id)
+        val notification = api.getNotification(uuid).result()
+        require(notification.id == uuid)
+        write(context, listOf(notification))
+    }
 
     override suspend fun refresh(context: ReaderContext): TimelineLoad = load(context) { api ->
         val stored = dao.notifications(context.key)

@@ -203,7 +203,7 @@ class SignInFlowTest {
         }
 
     /** The person stays in Notifications while another account mentions them. */
-    private fun receiveMention(my: HeadlessMy, token: String, marker: String) {
+    private fun receiveMention(reader: SignedInAccount, my: HeadlessMy, token: String, marker: String) {
         open(R.string.destination_notifications)
         val text = "A live mention $marker"
         val mention = my.changePost(token, text = "@layla $text")
@@ -220,6 +220,17 @@ class SignInFlowTest {
                 row and showing(string(NotificationsR.string.notifications_unread), substring = true),
                 "unread marker",
             )
+            open(R.string.destination_home)
+            waitFor(signedInAs(reader), "Home before opening the system notification")
+            val entry = EntryPointAccessors.fromApplication(context, DebugSignIn.Accounts::class.java)
+            val notification = runBlocking {
+                entry.notifications().items(reader.context).first().single { it.post?.post?.id == mention }
+            }
+            entry.pendingPush().tap.value = PushTap(reader.context, notification.id)
+            waitFor(threadTitle, "the thread reached from the system notification")
+            waitFor(showing(text, substring = true), "the exact post after opening the alert")
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor(row, "Back from a system notification returns to Notifications")
             open(R.string.destination_home)
         } finally {
             my.changePost(token, mention)
@@ -329,7 +340,7 @@ class SignInFlowTest {
         my.changePost(token, first)
         publishAndReply(marker)
         publishMedia(layla, marker)
-        receiveMention(my, renTokens.accessToken, marker)
+        receiveMention(layla, my, renTokens.accessToken, marker)
 
         val ren = signIn(myUrl, renTokens)
         waitFor(signedInAs(ren), "Home of ${ren.handle} once signed in")

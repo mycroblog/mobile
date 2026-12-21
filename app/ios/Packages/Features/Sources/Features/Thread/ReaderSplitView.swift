@@ -56,7 +56,8 @@ struct ReaderSplitView: View {
                 model: model, title: destination.title, selection: selection,
                 open: { navigation.open($0) })
         case .notifications(let model):
-            NotificationsScreen(model: model, selection: selection, open: { navigation.open($0) })
+            NotificationsScreen(
+                model: model, selection: selection, requestPush: session.requestPush, open: { navigation.open($0) })
         }
     }
 
@@ -85,7 +86,7 @@ struct ReaderSplitView: View {
 
     @ViewBuilder private func notificationDetail(_ model: NotificationsModel) -> some View {
         if let selection = navigation.selection {
-            if let item = model.snapshot.items.first(where: { $0.id == selection }) {
+            if let item = model.item(selection) {
                 if let post = item.status?.post {
                     thread(of: post.id)
                 } else if let account = item.account {
