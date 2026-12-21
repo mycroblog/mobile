@@ -167,6 +167,57 @@ public class DraftsClient(
   }
 
   /**
+   * Get a draft
+   * A draft of the user, with its `ETag` for the next save. Another user's draft is a 404, and so
+   * is a `direct` draft without `read:direct`.
+   *
+   *
+   * Parameters:
+   * 	 @param id The ID of the draft.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Draft] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getDraft(id: UUID, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<Draft> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/drafts/${id}"""
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
    * Replace the content of a draft
    * Replaces the whole content of a draft. `If-Match` must be the `ETag` of the draft as the client
    * last read it: a draft that another save changed since is a 412, and a request without

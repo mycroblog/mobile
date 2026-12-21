@@ -544,6 +544,64 @@ extension Components {
                 typealias CodingKeys = Components.Schemas.Account.CodingKeys
             }
         }
+        /// An account that the user moves from: the user's actor names it in
+        /// `alsoKnownAs`, which lets it move its followers to the user. An alias alone changes nothing.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AccountAlias`.
+        package struct AccountAlias: Codable, Hashable, Sendable {
+            /// The ActivityPub id of the alias's actor.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AccountAlias/uri`.
+            package var uri: Swift.String
+            /// The handle of the alias, `username` for a local account and `username@domain` for a
+            /// remote one; omitted when the instance does not know the account or its handle.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AccountAlias/acct`.
+            package var acct: Swift.String?
+            /// When the user added the alias.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AccountAlias/created_at`.
+            package var createdAt: Foundation.Date
+            /// Creates a new `AccountAlias`.
+            ///
+            /// - Parameters:
+            ///   - uri: The ActivityPub id of the alias's actor.
+            ///   - acct: The handle of the alias, `username` for a local account and `username@domain` for a
+            ///   - createdAt: When the user added the alias.
+            package init(
+                uri: Swift.String,
+                acct: Swift.String? = nil,
+                createdAt: Foundation.Date
+            ) {
+                self.uri = uri
+                self.acct = acct
+                self.createdAt = createdAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case uri
+                case acct
+                case createdAt = "created_at"
+            }
+        }
+        /// The aliases of the user, oldest first; at most 5.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AccountAliasList`.
+        package struct AccountAliasList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AccountAliasList/items`.
+            package var items: [Components.Schemas.AccountAlias]
+            /// Creates a new `AccountAliasList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.AccountAlias]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
         /// The accounts, best match first.
         ///
         /// - Remark: Generated from `#/components/schemas/AccountList`.
@@ -561,6 +619,58 @@ extension Components {
                 case items
             }
         }
+        /// The suggested accounts.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AccountSuggestionList`.
+        package struct AccountSuggestionList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AccountSuggestionList/items`.
+            package var items: [Components.Schemas.AccountSuggestion]
+            /// Creates a new `AccountSuggestionList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.AccountSuggestion]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// An amount converted to the instance's base currency (the instance setting
+        /// `finance_base_currency`), present only while one is set. It is an estimate: each day's
+        /// amount is converted at the exchange rate in effect that day, the days are summed exactly, and
+        /// the sum is rounded once to the minor unit of the base currency, half to even. `amount` is in
+        /// the base currency; `unconverted` holds the amounts of the currencies with no rate to the base
+        /// currency, which `amount` leaves out, sorted by currency code.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConvertedMoney`.
+        package struct ConvertedMoney: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ConvertedMoney/amount`.
+            package var amount: Components.Schemas.Money
+            /// - Remark: Generated from `#/components/schemas/ConvertedMoney/unconverted`.
+            package var unconverted: [Components.Schemas.Money]
+            /// Creates a new `ConvertedMoney`.
+            ///
+            /// - Parameters:
+            ///   - amount:
+            ///   - unconverted:
+            package init(
+                amount: Components.Schemas.Money,
+                unconverted: [Components.Schemas.Money]
+            ) {
+                self.amount = amount
+                self.unconverted = unconverted
+            }
+            package enum CodingKeys: String, CodingKey {
+                case amount
+                case unconverted
+            }
+        }
+        /// An ISO 4217 alphabetic currency code, such as `JPY` or `USD`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CurrencyCode`.
+        package typealias CurrencyCode = Swift.String
         /// A draft of a post or of an article (`article`), saved on the server so that the user goes on
         /// writing it on another device, and publishes it at once or at a chosen time. Only the user reads
         /// it; it is never federated.
@@ -1266,6 +1376,211 @@ extension Components {
                 case publishAt = "publish_at"
             }
         }
+        /// The exchange rate that converts a currency to the base currency, in the direction it was
+        /// recorded: one unit of `from` is worth `rate` units of `to`, and one of the two is the base
+        /// currency. Where `to` is the other currency, the totals apply its inverse.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse`.
+        package struct ExchangeRateInUse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/from`.
+            package var from: Components.Schemas.CurrencyCode
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/to`.
+            package var to: Components.Schemas.CurrencyCode
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/rate`.
+            package var rate: Components.Schemas.ExchangeRateValue
+            /// The date the rate is in effect from.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/effective_on`.
+            package struct EffectiveOnPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/effective_on/value1`.
+                package var value1: Components.Schemas.CalendarDate
+                /// Creates a new `EffectiveOnPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.CalendarDate) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The date the rate is in effect from.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/effective_on`.
+            package var effectiveOn: Components.Schemas.ExchangeRateInUse.EffectiveOnPayload
+            /// `native` for a rate the operator entered; `plugin` for one that a plugin gave, from
+            /// `provider_name`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/source`.
+            package struct SourcePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/source/value1`.
+                package var value1: Components.Schemas.ExchangeRateSource
+                /// Creates a new `SourcePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.ExchangeRateSource) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// `native` for a rate the operator entered; `plugin` for one that a plugin gave, from
+            /// `provider_name`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/source`.
+            package var source: Components.Schemas.ExchangeRateInUse.SourcePayload
+            /// The provider that the plugin named for a `plugin` rate; omitted for `native`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/provider_name`.
+            package var providerName: Swift.String?
+            /// The `https` URL of the provider of a `plugin` rate; omitted when it gave none and for
+            /// `native`. The server never fetches it.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRateInUse/provider_url`.
+            package var providerUrl: Swift.String?
+            /// Creates a new `ExchangeRateInUse`.
+            ///
+            /// - Parameters:
+            ///   - from:
+            ///   - to:
+            ///   - rate:
+            ///   - effectiveOn: The date the rate is in effect from.
+            ///   - source: `native` for a rate the operator entered; `plugin` for one that a plugin gave, from
+            ///   - providerName: The provider that the plugin named for a `plugin` rate; omitted for `native`.
+            ///   - providerUrl: The `https` URL of the provider of a `plugin` rate; omitted when it gave none and for
+            package init(
+                from: Components.Schemas.CurrencyCode,
+                to: Components.Schemas.CurrencyCode,
+                rate: Components.Schemas.ExchangeRateValue,
+                effectiveOn: Components.Schemas.ExchangeRateInUse.EffectiveOnPayload,
+                source: Components.Schemas.ExchangeRateInUse.SourcePayload,
+                providerName: Swift.String? = nil,
+                providerUrl: Swift.String? = nil
+            ) {
+                self.from = from
+                self.to = to
+                self.rate = rate
+                self.effectiveOn = effectiveOn
+                self.source = source
+                self.providerName = providerName
+                self.providerUrl = providerUrl
+            }
+            package enum CodingKeys: String, CodingKey {
+                case from
+                case to
+                case rate
+                case effectiveOn = "effective_on"
+                case source
+                case providerName = "provider_name"
+                case providerUrl = "provider_url"
+            }
+        }
+        /// Two currencies of an exchange rate, one unit of `from` in units of `to`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExchangeRatePair`.
+        package struct ExchangeRatePair: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExchangeRatePair/from`.
+            package var from: Components.Schemas.CurrencyCode
+            /// - Remark: Generated from `#/components/schemas/ExchangeRatePair/to`.
+            package var to: Components.Schemas.CurrencyCode
+            /// Creates a new `ExchangeRatePair`.
+            ///
+            /// - Parameters:
+            ///   - from:
+            ///   - to:
+            package init(
+                from: Components.Schemas.CurrencyCode,
+                to: Components.Schemas.CurrencyCode
+            ) {
+                self.from = from
+                self.to = to
+            }
+            package enum CodingKeys: String, CodingKey {
+                case from
+                case to
+            }
+        }
+        /// Where exchange rates come from: `native` (entered by the holders of the
+        /// `manage_finance` permission) or `plugin` (given by a plugin of the operator's). The
+        /// server's configuration chooses it, never an API.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExchangeRateSource`.
+        @frozen package enum ExchangeRateSource: String, Codable, Hashable, Sendable, CaseIterable {
+            case native = "native"
+            case plugin = "plugin"
+        }
+        /// An exchange rate as a decimal string above zero, never a JSON number: at most 12
+        /// digits before the point and 12 after it, such as `150` or `0.0067`. The server answers it
+        /// without leading or trailing zeros.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExchangeRateValue`.
+        package typealias ExchangeRateValue = Swift.String
+        /// The exchange rates that convert the totals to the base currency today (UTC): for each
+        /// currency that has a rate with the base currency, the one rate that applies, ordered by
+        /// that currency. Rates of pairs without the base currency convert nothing and are left out,
+        /// and a currency with no rate with the base currency has no entry. No history.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExchangeRatesInUse`.
+        package struct ExchangeRatesInUse: Codable, Hashable, Sendable {
+            /// The instance setting `finance_base_currency` that the totals are converted to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRatesInUse/base_currency`.
+            package struct BaseCurrencyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ExchangeRatesInUse/base_currency/value1`.
+                package var value1: Components.Schemas.CurrencyCode
+                /// Creates a new `BaseCurrencyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.CurrencyCode) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The instance setting `finance_base_currency` that the totals are converted to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExchangeRatesInUse/base_currency`.
+            package var baseCurrency: Components.Schemas.ExchangeRatesInUse.BaseCurrencyPayload
+            /// - Remark: Generated from `#/components/schemas/ExchangeRatesInUse/rates`.
+            package var rates: [Components.Schemas.ExchangeRateInUse]
+            /// Creates a new `ExchangeRatesInUse`.
+            ///
+            /// - Parameters:
+            ///   - baseCurrency: The instance setting `finance_base_currency` that the totals are converted to.
+            ///   - rates:
+            package init(
+                baseCurrency: Components.Schemas.ExchangeRatesInUse.BaseCurrencyPayload,
+                rates: [Components.Schemas.ExchangeRateInUse]
+            ) {
+                self.baseCurrency = baseCurrency
+                self.rates = rates
+            }
+            package enum CodingKeys: String, CodingKey {
+                case baseCurrency = "base_currency"
+                case rates
+            }
+        }
         /// The scheduled post that a `scheduled_status_failed` tells of: its draft, why it was not
         /// published, and when it was to be published.
         ///
@@ -1443,6 +1758,27 @@ extension Components {
             package enum CodingKeys: String, CodingKey {
                 case target
                 case outcome
+            }
+        }
+        /// The viewer's private note on an account.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AccountNoteUpdate`.
+        package struct AccountNoteUpdate: Codable, Hashable, Sendable {
+            /// The note, up to 2,000 characters (Unicode code points). An empty note removes the one
+            /// the viewer has.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AccountNoteUpdate/note`.
+            package var note: Swift.String
+            /// Creates a new `AccountNoteUpdate`.
+            ///
+            /// - Parameters:
+            ///   - note: The note, up to 2,000 characters (Unicode code points). An empty note removes the one
+            package init(note: Swift.String) {
+                self.note = note
+            }
+            package enum CodingKeys: String, CodingKey {
+                case note
             }
         }
         /// A metadata field of a profile as the user typed it.
@@ -1651,6 +1987,65 @@ extension Components {
             package func encode(to encoder: any Swift.Encoder) throws {
                 try self.value1.encode(to: encoder)
                 try self.value2.encode(to: encoder)
+            }
+        }
+        /// An account suggested to follow, with why it is suggested.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AccountSuggestion`.
+        package struct AccountSuggestion: Codable, Hashable, Sendable {
+            /// Why the account is suggested: `featured` when the administrators feature it,
+            /// `recently_active` when it posted recently.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AccountSuggestion/source`.
+            @frozen package enum SourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case featured = "featured"
+                case recentlyActive = "recently_active"
+            }
+            /// Why the account is suggested: `featured` when the administrators feature it,
+            /// `recently_active` when it posted recently.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AccountSuggestion/source`.
+            package var source: Components.Schemas.AccountSuggestion.SourcePayload
+            /// - Remark: Generated from `#/components/schemas/AccountSuggestion/account`.
+            package var account: Components.Schemas.Account
+            /// Creates a new `AccountSuggestion`.
+            ///
+            /// - Parameters:
+            ///   - source: Why the account is suggested: `featured` when the administrators feature it,
+            ///   - account:
+            package init(
+                source: Components.Schemas.AccountSuggestion.SourcePayload,
+                account: Components.Schemas.Account
+            ) {
+                self.source = source
+                self.account = account
+            }
+            package enum CodingKeys: String, CodingKey {
+                case source
+                case account
+            }
+        }
+        /// The account to add as an alias.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AddAccountAliasRequest`.
+        package struct AddAccountAliasRequest: Codable, Hashable, Sendable {
+            /// The handle, `username` or `username@domain` (a leading `@` is ignored), or the `https`
+            /// URL of the account's actor or profile page.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddAccountAliasRequest/acct`.
+            package var acct: Swift.String
+            /// Creates a new `AddAccountAliasRequest`.
+            ///
+            /// - Parameters:
+            ///   - acct: The handle, `username` or `username@domain` (a leading `@` is ignored), or the `https`
+            package init(acct: Swift.String) {
+                self.acct = acct
+            }
+            package enum CodingKeys: String, CodingKey {
+                case acct
             }
         }
         /// The kind of reason for an action.
@@ -1928,6 +2323,317 @@ extension Components {
                 case url
                 case logoUrl = "logo_url"
                 case visibilities
+            }
+        }
+        /// What the invite allows now. `usable`: people may sign up with it. `revoked`: it was
+        /// revoked. `expired`: it passed `expires_at`. `exhausted`: it was used `max_uses` times.
+        /// `creator_ineligible`: a member created it who may no longer create invites (their
+        /// permission or plan ended, the instance setting `invite_creators` changed, or the account is
+        /// suspended, limited, or deleted); it works again when the member may.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AdminInviteState`.
+        @frozen package enum AdminInviteState: String, Codable, Hashable, Sendable, CaseIterable {
+            case usable = "usable"
+            case revoked = "revoked"
+            case expired = "expired"
+            case exhausted = "exhausted"
+            case creatorIneligible = "creator_ineligible"
+        }
+        /// The problem of a user who may not create invites of their own now (403,
+        /// `/api/v1/problems/invites-not-allowed`); `reason` says why, and `detail` says it to the
+        /// user. Another 403 has none.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InvitesNotAllowedProblem`.
+        package struct InvitesNotAllowedProblem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InvitesNotAllowedProblem/value1`.
+            package var value1: Components.Schemas.Problem
+            /// - Remark: Generated from `#/components/schemas/InvitesNotAllowedProblem/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InvitesNotAllowedProblem/value2/reason`.
+                package var reason: Components.Schemas.InvitesNotAllowedReason?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - reason:
+                package init(reason: Components.Schemas.InvitesNotAllowedReason? = nil) {
+                    self.reason = reason
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case reason
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/InvitesNotAllowedProblem/value2`.
+            package var value2: Components.Schemas.InvitesNotAllowedProblem.Value2Payload
+            /// Creates a new `InvitesNotAllowedProblem`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.Problem,
+                value2: Components.Schemas.InvitesNotAllowedProblem.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// Why the user may not create invites of their own now, the first that holds of
+        /// `registration_closed`: the registration mode is `closed`, which takes no new accounts;
+        /// `not_permitted`: the instance setting `invite_creators` is not `everyone` and the user's
+        /// roles lack `create_invites`; `not_approved`: the registration of the account is not
+        /// approved; `restricted`: the account is suspended or limited.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InvitesNotAllowedReason`.
+        @frozen package enum InvitesNotAllowedReason: String, Codable, Hashable, Sendable, CaseIterable {
+            case registrationClosed = "registration_closed"
+            case notPermitted = "not_permitted"
+            case notApproved = "not_approved"
+            case restricted = "restricted"
+        }
+        /// An invite that the user created as a member, which always has a limit of uses and an expiry.
+        ///
+        /// - Remark: Generated from `#/components/schemas/OwnInvite`.
+        package struct OwnInvite: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/id`.
+            package var id: Components.Schemas.Id
+            /// The code people enter on the registration page, 16 characters.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/code`.
+            package var code: Swift.String
+            /// The registration page with the code filled in, to send to people.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/url`.
+            package var url: Swift.String
+            /// How many sign-ups the invite allows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/max_uses`.
+            package var maxUses: Swift.Int
+            /// How many people have signed up with the invite.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/uses`.
+            package var uses: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/state`.
+            package var state: Components.Schemas.AdminInviteState
+            /// When the invite stops working.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/expires_at`.
+            package var expiresAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/OwnInvite/created_at`.
+            package var createdAt: Foundation.Date
+            /// Creates a new `OwnInvite`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - code: The code people enter on the registration page, 16 characters.
+            ///   - url: The registration page with the code filled in, to send to people.
+            ///   - maxUses: How many sign-ups the invite allows.
+            ///   - uses: How many people have signed up with the invite.
+            ///   - state:
+            ///   - expiresAt: When the invite stops working.
+            ///   - createdAt:
+            package init(
+                id: Components.Schemas.Id,
+                code: Swift.String,
+                url: Swift.String,
+                maxUses: Swift.Int,
+                uses: Swift.Int,
+                state: Components.Schemas.AdminInviteState,
+                expiresAt: Foundation.Date,
+                createdAt: Foundation.Date
+            ) {
+                self.id = id
+                self.code = code
+                self.url = url
+                self.maxUses = maxUses
+                self.uses = uses
+                self.state = state
+                self.expiresAt = expiresAt
+                self.createdAt = createdAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case code
+                case url
+                case maxUses = "max_uses"
+                case uses
+                case state
+                case expiresAt = "expires_at"
+                case createdAt = "created_at"
+            }
+        }
+        /// A page of the user's own invites, newest first, with what the user may do.
+        ///
+        /// - Remark: Generated from `#/components/schemas/OwnInvitePage`.
+        package struct OwnInvitePage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2/items`.
+                package var items: [Components.Schemas.OwnInvite]
+                /// Whether the user may create invites now: the instance setting `invite_creators` is
+                /// `everyone` or the user's roles have `create_invites`, the account is neither
+                /// suspended nor limited, its registration is approved, and the registration mode is
+                /// not `closed`. It does not count the cap of usable invites (`usable` against
+                /// `limits.max_active`). When it is false, `cannot_create_reason` says why; when it is
+                /// true, `cannot_create_reason` is omitted.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2/can_create`.
+                package var canCreate: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2/cannot_create_reason`.
+                package var cannotCreateReason: Components.Schemas.InvitesNotAllowedReason?
+                /// How many usable invites the user holds now, which `limits.max_active` bounds.
+                ///
+                /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2/usable`.
+                package var usable: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2/limits`.
+                package var limits: Components.Schemas.MemberInviteLimits
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                ///   - canCreate: Whether the user may create invites now: the instance setting `invite_creators` is
+                ///   - cannotCreateReason:
+                ///   - usable: How many usable invites the user holds now, which `limits.max_active` bounds.
+                ///   - limits:
+                package init(
+                    items: [Components.Schemas.OwnInvite],
+                    canCreate: Swift.Bool,
+                    cannotCreateReason: Components.Schemas.InvitesNotAllowedReason? = nil,
+                    usable: Swift.Int,
+                    limits: Components.Schemas.MemberInviteLimits
+                ) {
+                    self.items = items
+                    self.canCreate = canCreate
+                    self.cannotCreateReason = cannotCreateReason
+                    self.usable = usable
+                    self.limits = limits
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                    case canCreate = "can_create"
+                    case cannotCreateReason = "cannot_create_reason"
+                    case usable
+                    case limits
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/OwnInvitePage/value2`.
+            package var value2: Components.Schemas.OwnInvitePage.Value2Payload
+            /// Creates a new `OwnInvitePage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.OwnInvitePage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// The caps and defaults of the invites that members create, from the instance settings
+        /// `member_invite_max_active`, `member_invite_max_uses`, and `member_invite_max_lifetime_seconds`.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/MemberInviteLimits`.
+        package struct MemberInviteLimits: Codable, Hashable, Sendable {
+            /// How many usable invites one member may hold at once; 0 lets members create none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemberInviteLimits/max_active`.
+            package var maxActive: Swift.Int
+            /// The most sign-ups one invite may allow.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemberInviteLimits/max_uses`.
+            package var maxUses: Swift.Int
+            /// The longest time, in seconds, that one invite may work.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemberInviteLimits/max_expires_in`.
+            package var maxExpiresIn: Swift.Int
+            /// The sign-ups of an invite created without `max_uses`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemberInviteLimits/default_max_uses`.
+            package var defaultMaxUses: Swift.Int
+            /// The seconds an invite created without `expires_in` works.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemberInviteLimits/default_expires_in`.
+            package var defaultExpiresIn: Swift.Int
+            /// Creates a new `MemberInviteLimits`.
+            ///
+            /// - Parameters:
+            ///   - maxActive: How many usable invites one member may hold at once; 0 lets members create none.
+            ///   - maxUses: The most sign-ups one invite may allow.
+            ///   - maxExpiresIn: The longest time, in seconds, that one invite may work.
+            ///   - defaultMaxUses: The sign-ups of an invite created without `max_uses`.
+            ///   - defaultExpiresIn: The seconds an invite created without `expires_in` works.
+            package init(
+                maxActive: Swift.Int,
+                maxUses: Swift.Int,
+                maxExpiresIn: Swift.Int,
+                defaultMaxUses: Swift.Int,
+                defaultExpiresIn: Swift.Int
+            ) {
+                self.maxActive = maxActive
+                self.maxUses = maxUses
+                self.maxExpiresIn = maxExpiresIn
+                self.defaultMaxUses = defaultMaxUses
+                self.defaultExpiresIn = defaultExpiresIn
+            }
+            package enum CodingKeys: String, CodingKey {
+                case maxActive = "max_active"
+                case maxUses = "max_uses"
+                case maxExpiresIn = "max_expires_in"
+                case defaultMaxUses = "default_max_uses"
+                case defaultExpiresIn = "default_expires_in"
+            }
+        }
+        /// An appeal of a post that the automated review refused.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AppealHookDecisionRequest`.
+        package struct AppealHookDecisionRequest: Codable, Hashable, Sendable {
+            /// The text of the post the user tried to post, as plain text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppealHookDecisionRequest/status_text`.
+            package var statusText: Swift.String
+            /// Why the moderators should let the post through, as plain text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppealHookDecisionRequest/comment`.
+            package var comment: Swift.String?
+            /// Creates a new `AppealHookDecisionRequest`.
+            ///
+            /// - Parameters:
+            ///   - statusText: The text of the post the user tried to post, as plain text.
+            ///   - comment: Why the moderators should let the post through, as plain text.
+            package init(
+                statusText: Swift.String,
+                comment: Swift.String? = nil
+            ) {
+                self.statusText = statusText
+                self.comment = comment
+            }
+            package enum CodingKeys: String, CodingKey {
+                case statusText = "status_text"
+                case comment
             }
         }
         /// Where an appeal of a refused post stands: `pending` until a moderator decides it,
@@ -2267,6 +2973,69 @@ extension Components {
                 case items
             }
         }
+        /// A page of announcements.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AnnouncementPage`.
+        package struct AnnouncementPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AnnouncementPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/AnnouncementPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AnnouncementPage/value2/items`.
+                package var items: [Components.Schemas.Announcement]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.Announcement]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/AnnouncementPage/value2`.
+            package var value2: Components.Schemas.AnnouncementPage.Value2Payload
+            /// Creates a new `AnnouncementPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.AnnouncementPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// An appeal of an action on the user's own account.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AppealModerationActionRequest`.
+        package struct AppealModerationActionRequest: Codable, Hashable, Sendable {
+            /// Why the moderators should reconsider the action, as plain text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppealModerationActionRequest/text`.
+            package var text: Swift.String
+            /// Creates a new `AppealModerationActionRequest`.
+            ///
+            /// - Parameters:
+            ///   - text: Why the moderators should reconsider the action, as plain text.
+            package init(text: Swift.String) {
+                self.text = text
+            }
+            package enum CodingKeys: String, CodingKey {
+                case text
+            }
+        }
         /// The server maximum of the automatic deletion of old posts: while it is on, the automatic
         /// deletion of every local user without the permission `keep_posts_longer` is on, deletes a post
         /// at most `max_age_days` days after its publication, and keeps posts only by the exceptions that
@@ -2366,6 +3135,336 @@ extension Components {
                 case allowThresholds = "allow_thresholds"
             }
         }
+        /// The authenticated user's automatic deletion of their own old posts. A post is
+        /// deleted once it was published more than `min_age_days` days ago, unless one of the
+        /// exceptions (the `keep_` properties) keeps it.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy`.
+        package struct AutoDeletePolicy: Codable, Hashable, Sendable {
+            /// Whether old posts are deleted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/enabled`.
+            package var enabled: Swift.Bool
+            /// How many days after its publication a post is deleted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/min_age_days`.
+            package var minAgeDays: Swift.Int
+            /// Keep the posts pinned to the profile.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_pinned`.
+            package var keepPinned: Swift.Bool
+            /// Keep the posts that the user bookmarked.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_bookmarked`.
+            package var keepBookmarked: Swift.Bool
+            /// Keep the posts that the user favourited.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_favourited`.
+            package var keepFavourited: Swift.Bool
+            /// Keep the posts with media attachments.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_media`.
+            package var keepMedia: Swift.Bool
+            /// Keep the posts with a poll.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_polls`.
+            package var keepPolls: Swift.Bool
+            /// Keep the articles. Always given in an answer; omitted in a request, the saved value stays
+            /// (on for a user who never saved a policy).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_articles`.
+            package var keepArticles: Swift.Bool?
+            /// Keep the posts with these visibilities, from the widest audience to the narrowest; empty keeps none for their visibility.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_visibilities`.
+            package var keepVisibilities: [Components.Schemas.Visibility]
+            /// Keep the posts boosted at least this many times; 0 keeps none for their boosts.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_min_boosts`.
+            package var keepMinBoosts: Swift.Int
+            /// Keep the posts favourited at least this many times; 0 keeps none for their favourites.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePolicy/keep_min_favourites`.
+            package var keepMinFavourites: Swift.Int
+            /// Creates a new `AutoDeletePolicy`.
+            ///
+            /// - Parameters:
+            ///   - enabled: Whether old posts are deleted.
+            ///   - minAgeDays: How many days after its publication a post is deleted.
+            ///   - keepPinned: Keep the posts pinned to the profile.
+            ///   - keepBookmarked: Keep the posts that the user bookmarked.
+            ///   - keepFavourited: Keep the posts that the user favourited.
+            ///   - keepMedia: Keep the posts with media attachments.
+            ///   - keepPolls: Keep the posts with a poll.
+            ///   - keepArticles: Keep the articles. Always given in an answer; omitted in a request, the saved value stays
+            ///   - keepVisibilities: Keep the posts with these visibilities, from the widest audience to the narrowest; empty keeps none for their visibility.
+            ///   - keepMinBoosts: Keep the posts boosted at least this many times; 0 keeps none for their boosts.
+            ///   - keepMinFavourites: Keep the posts favourited at least this many times; 0 keeps none for their favourites.
+            package init(
+                enabled: Swift.Bool,
+                minAgeDays: Swift.Int,
+                keepPinned: Swift.Bool,
+                keepBookmarked: Swift.Bool,
+                keepFavourited: Swift.Bool,
+                keepMedia: Swift.Bool,
+                keepPolls: Swift.Bool,
+                keepArticles: Swift.Bool? = nil,
+                keepVisibilities: [Components.Schemas.Visibility],
+                keepMinBoosts: Swift.Int,
+                keepMinFavourites: Swift.Int
+            ) {
+                self.enabled = enabled
+                self.minAgeDays = minAgeDays
+                self.keepPinned = keepPinned
+                self.keepBookmarked = keepBookmarked
+                self.keepFavourited = keepFavourited
+                self.keepMedia = keepMedia
+                self.keepPolls = keepPolls
+                self.keepArticles = keepArticles
+                self.keepVisibilities = keepVisibilities
+                self.keepMinBoosts = keepMinBoosts
+                self.keepMinFavourites = keepMinFavourites
+            }
+            package enum CodingKeys: String, CodingKey {
+                case enabled
+                case minAgeDays = "min_age_days"
+                case keepPinned = "keep_pinned"
+                case keepBookmarked = "keep_bookmarked"
+                case keepFavourited = "keep_favourited"
+                case keepMedia = "keep_media"
+                case keepPolls = "keep_polls"
+                case keepArticles = "keep_articles"
+                case keepVisibilities = "keep_visibilities"
+                case keepMinBoosts = "keep_min_boosts"
+                case keepMinFavourites = "keep_min_favourites"
+            }
+        }
+        /// What a draft automatic deletion policy would delete now: how many of the user's posts, up
+        /// to a cap, and the oldest of them.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AutoDeletePreview`.
+        package struct AutoDeletePreview: Codable, Hashable, Sendable {
+            /// How many posts the policy would delete, at most 1000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePreview/count`.
+            package var count: Swift.Int
+            /// Whether the policy would delete more posts than `count`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePreview/more`.
+            package var more: Swift.Bool
+            /// Up to 3 of those posts, oldest first.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AutoDeletePreview/examples`.
+            package var examples: [Components.Schemas.Status]
+            /// Creates a new `AutoDeletePreview`.
+            ///
+            /// - Parameters:
+            ///   - count: How many posts the policy would delete, at most 1000.
+            ///   - more: Whether the policy would delete more posts than `count`.
+            ///   - examples: Up to 3 of those posts, oldest first.
+            package init(
+                count: Swift.Int,
+                more: Swift.Bool,
+                examples: [Components.Schemas.Status]
+            ) {
+                self.count = count
+                self.more = more
+                self.examples = examples
+            }
+            package enum CodingKeys: String, CodingKey {
+                case count
+                case more
+                case examples
+            }
+        }
+        /// The server maximum as it applies to the authenticated user, and the policy that the automatic
+        /// deletion uses under it.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit`.
+        package struct AutoDeleteServerLimit: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit/value1`.
+            package var value1: Components.Schemas.AutoDeleteLimit
+            /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// The policy that deletes the user's posts under the maximum: it is on, its days are the
+                /// saved ones or the maximum, whichever is fewer (the maximum when the saved policy is
+                /// off), and it keeps only the saved exceptions that the maximum allows, with at most
+                /// `kept_pins` pins.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit/value2/effective`.
+                package var effective: Components.Schemas.AutoDeletePolicy
+                /// Whether `effective` deletes posts that the saved policy keeps. A user whom the maximum
+                /// newly binds is told in advance and keeps the saved policy until `enforce_from`.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit/value2/bound`.
+                package var bound: Swift.Bool
+                /// When `effective` starts to delete the posts of a bound user, after the grace period;
+                /// absent while the user is not bound, and until the hourly job has told them.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit/value2/enforce_from`.
+                package var enforceFrom: Foundation.Date?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - effective: The policy that deletes the user's posts under the maximum: it is on, its days are the
+                ///   - bound: Whether `effective` deletes posts that the saved policy keeps. A user whom the maximum
+                ///   - enforceFrom: When `effective` starts to delete the posts of a bound user, after the grace period;
+                package init(
+                    effective: Components.Schemas.AutoDeletePolicy,
+                    bound: Swift.Bool,
+                    enforceFrom: Foundation.Date? = nil
+                ) {
+                    self.effective = effective
+                    self.bound = bound
+                    self.enforceFrom = enforceFrom
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case effective
+                    case bound
+                    case enforceFrom = "enforce_from"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/AutoDeleteServerLimit/value2`.
+            package var value2: Components.Schemas.AutoDeleteServerLimit.Value2Payload
+            /// Creates a new `AutoDeleteServerLimit`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.AutoDeleteLimit,
+                value2: Components.Schemas.AutoDeleteServerLimit.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// The authenticated user's automatic deletion of their own old posts as they saved it, with the
+        /// server maximum when it applies to them.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AutoDeleteSettings`.
+        package struct AutoDeleteSettings: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AutoDeleteSettings/value1`.
+            package var value1: Components.Schemas.AutoDeletePolicy
+            /// - Remark: Generated from `#/components/schemas/AutoDeleteSettings/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// The server maximum and what it makes of the policy; absent when the server sets no
+                /// maximum or the user has the permission `keep_posts_longer`.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/AutoDeleteSettings/value2/server_limit`.
+                package var serverLimit: Components.Schemas.AutoDeleteServerLimit?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - serverLimit: The server maximum and what it makes of the policy; absent when the server sets no
+                package init(serverLimit: Components.Schemas.AutoDeleteServerLimit? = nil) {
+                    self.serverLimit = serverLimit
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case serverLimit = "server_limit"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/AutoDeleteSettings/value2`.
+            package var value2: Components.Schemas.AutoDeleteSettings.Value2Payload
+            /// Creates a new `AutoDeleteSettings`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.AutoDeletePolicy,
+                value2: Components.Schemas.AutoDeleteSettings.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// A role that the authenticated user holds and that has a badge, with whether the user shows
+        /// the badge on their profile. A badge is hidden until the user shows it; losing the
+        /// role or its badge hides it again.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/BadgeChoice`.
+        package struct BadgeChoice: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BadgeChoice/role_id`.
+            package var roleId: Components.Schemas.Id
+            /// The name on the badge.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BadgeChoice/label`.
+            package var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BadgeChoice/color`.
+            package var color: Components.Schemas.BadgeColor
+            /// Whether the user shows the badge on their profile.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BadgeChoice/displayed`.
+            package var displayed: Swift.Bool
+            /// Creates a new `BadgeChoice`.
+            ///
+            /// - Parameters:
+            ///   - roleId:
+            ///   - label: The name on the badge.
+            ///   - color:
+            ///   - displayed: Whether the user shows the badge on their profile.
+            package init(
+                roleId: Components.Schemas.Id,
+                label: Swift.String,
+                color: Components.Schemas.BadgeColor,
+                displayed: Swift.Bool
+            ) {
+                self.roleId = roleId
+                self.label = label
+                self.color = color
+                self.displayed = displayed
+            }
+            package enum CodingKeys: String, CodingKey {
+                case roleId = "role_id"
+                case label
+                case color
+                case displayed
+            }
+        }
+        /// The roles with a badge that the authenticated user holds, highest position first; empty when there are none.
+        ///
+        /// - Remark: Generated from `#/components/schemas/BadgeChoiceList`.
+        package struct BadgeChoiceList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BadgeChoiceList/items`.
+            package var items: [Components.Schemas.BadgeChoice]
+            /// Creates a new `BadgeChoiceList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.BadgeChoice]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
         /// The color of a role badge: the name of a pair of the web client's design tokens
         /// for its background and its text, which keep their contrast in the light and the dark theme.
         /// Server themes do not change them. The color is decoration; the badge's `label` carries its
@@ -2383,6 +3482,17 @@ extension Components {
             case blue = "blue"
             case purple = "purple"
             case pink = "pink"
+        }
+        /// A source of the billing imports (`billing_sources`): a cloud provider, or `plugin`, the
+        /// operator's plugin that aggregates any other providers.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/BillingSourceName`.
+        @frozen package enum BillingSourceName: String, Codable, Hashable, Sendable, CaseIterable {
+            case aws = "aws"
+            case gcp = "gcp"
+            case cloudflare = "cloudflare"
+            case plugin = "plugin"
         }
         /// A calendar date `YYYY-MM-DD` without a time or a time zone, such as the day
         /// of a payment on a card statement or an invoice.
@@ -2509,6 +3619,295 @@ extension Components {
             package func encode(to encoder: any Swift.Encoder) throws {
                 try self.value1.encode(to: encoder)
                 try self.value2.encode(to: encoder)
+            }
+        }
+        /// How the totals place a payment. `amortized` (the default) spreads each
+        /// payment of a schedule longer than a month (every 2 or more months, every year, every 5 or
+        /// more weeks) by day over the days up to the next payment, with the cumulative rounding;
+        /// the other payments stay on their dates. `cash` places every payment on its date. Imported
+        /// usage charges spread by day over their billing period under both.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostBasis`.
+        @frozen package enum CostBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case amortized = "amortized"
+            case cash = "cash"
+        }
+        /// The amount of a provider, category, and currency in a period. The costs group by the provider
+        /// in NFKC and lower case, so `ConoHa`, `conoha`, and `ＣｏｎｏＨａ` share a line.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostBreakdownLine`.
+        package struct CostBreakdownLine: Codable, Hashable, Sendable {
+            /// The provider as entered, one spelling for every line of the same grouped provider
+            /// in the period: the provider of the cost item whose current label was revised last among the
+            /// items with payments in the period (the larger revision ID on a tie), or, for a provider of
+            /// imported costs only, the import's provider name (`AWS`, `Google Cloud`).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CostBreakdownLine/provider`.
+            package var provider: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CostBreakdownLine/category`.
+            package var category: Components.Schemas.CostCategory
+            /// - Remark: Generated from `#/components/schemas/CostBreakdownLine/amount`.
+            package var amount: Components.Schemas.Money
+            /// The `amount` converted to the base currency; only while one is set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CostBreakdownLine/converted`.
+            package var converted: Components.Schemas.ConvertedMoney?
+            /// Creates a new `CostBreakdownLine`.
+            ///
+            /// - Parameters:
+            ///   - provider: The provider as entered, one spelling for every line of the same grouped provider
+            ///   - category:
+            ///   - amount:
+            ///   - converted: The `amount` converted to the base currency; only while one is set.
+            package init(
+                provider: Swift.String,
+                category: Components.Schemas.CostCategory,
+                amount: Components.Schemas.Money,
+                converted: Components.Schemas.ConvertedMoney? = nil
+            ) {
+                self.provider = provider
+                self.category = category
+                self.amount = amount
+                self.converted = converted
+            }
+            package enum CodingKeys: String, CodingKey {
+                case provider
+                case category
+                case amount
+                case converted
+            }
+        }
+        /// The fixed category of a cost; clients translate its name.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostCategory`.
+        @frozen package enum CostCategory: String, Codable, Hashable, Sendable, CaseIterable {
+            case compute = "compute"
+            case database = "database"
+            case storage = "storage"
+            case network = "network"
+            case domain = "domain"
+            case email = "email"
+            case software = "software"
+            case other = "other"
+        }
+        /// The periods of the totals: ISO 8601 weeks (Monday to Sunday), calendar months, or calendar
+        /// years, cut by date.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostGranularity`.
+        @frozen package enum CostGranularity: String, Codable, Hashable, Sendable, CaseIterable {
+            case week = "week"
+            case month = "month"
+            case year = "year"
+        }
+        /// A week, month, or year of the totals (`label`: `2026-W17`, `2026-04`, or `2026`): the total
+        /// of each currency, sorted by currency code, and the breakdown by provider, category, and
+        /// currency, each also converted to the base currency while one is set (`converted`). A currency appears when a cost meets the period, even
+        /// with a zero amount. `estimated` reports that an imported usage charge of a billing month
+        /// that its provider has not closed meets the period: its amount may still
+        /// change.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostPeriodTotal`.
+        package struct CostPeriodTotal: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/label`.
+            package var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/starts_on`.
+            package var startsOn: Components.Schemas.CalendarDate
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/ends_on`.
+            package var endsOn: Components.Schemas.CalendarDate
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/totals`.
+            package var totals: [Components.Schemas.Money]
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/breakdown`.
+            package var breakdown: [Components.Schemas.CostBreakdownLine]
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/estimated`.
+            package var estimated: Swift.Bool
+            /// The `totals` converted to the base currency; only while one is set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CostPeriodTotal/converted`.
+            package var converted: Components.Schemas.ConvertedMoney?
+            /// Creates a new `CostPeriodTotal`.
+            ///
+            /// - Parameters:
+            ///   - label:
+            ///   - startsOn:
+            ///   - endsOn:
+            ///   - totals:
+            ///   - breakdown:
+            ///   - estimated:
+            ///   - converted: The `totals` converted to the base currency; only while one is set.
+            package init(
+                label: Swift.String,
+                startsOn: Components.Schemas.CalendarDate,
+                endsOn: Components.Schemas.CalendarDate,
+                totals: [Components.Schemas.Money],
+                breakdown: [Components.Schemas.CostBreakdownLine],
+                estimated: Swift.Bool,
+                converted: Components.Schemas.ConvertedMoney? = nil
+            ) {
+                self.label = label
+                self.startsOn = startsOn
+                self.endsOn = endsOn
+                self.totals = totals
+                self.breakdown = breakdown
+                self.estimated = estimated
+                self.converted = converted
+            }
+            package enum CodingKeys: String, CodingKey {
+                case label
+                case startsOn = "starts_on"
+                case endsOn = "ends_on"
+                case totals
+                case breakdown
+                case estimated
+                case converted
+            }
+        }
+        /// The cut of an imported provider's billing months: the IANA time zone they are kept in
+        /// (`UTC`, `America/Los_Angeles`), as the provider bills them.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostSourceRule`.
+        package struct CostSourceRule: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CostSourceRule/source`.
+            package var source: Components.Schemas.BillingSourceName
+            /// - Remark: Generated from `#/components/schemas/CostSourceRule/provider`.
+            package var provider: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CostSourceRule/time_zone`.
+            package var timeZone: Swift.String
+            /// Creates a new `CostSourceRule`.
+            ///
+            /// - Parameters:
+            ///   - source:
+            ///   - provider:
+            ///   - timeZone:
+            package init(
+                source: Components.Schemas.BillingSourceName,
+                provider: Swift.String,
+                timeZone: Swift.String
+            ) {
+                self.source = source
+                self.provider = provider
+                self.timeZone = timeZone
+            }
+            package enum CodingKeys: String, CodingKey {
+                case source
+                case provider
+                case timeZone = "time_zone"
+            }
+        }
+        /// The totals of the instance's costs over the periods from the one that holds `from` to the
+        /// one that holds `to`, oldest first.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostTotals`.
+        package struct CostTotals: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CostTotals/granularity`.
+            package var granularity: Components.Schemas.CostGranularity
+            /// - Remark: Generated from `#/components/schemas/CostTotals/basis`.
+            package var basis: Components.Schemas.CostBasis
+            /// - Remark: Generated from `#/components/schemas/CostTotals/periods`.
+            package var periods: [Components.Schemas.CostPeriodTotal]
+            /// - Remark: Generated from `#/components/schemas/CostTotals/rules`.
+            package var rules: Components.Schemas.CostTotalsRules
+            /// The pairs of a currency of the answer and the base currency that have no exchange rate,
+            /// so that the amounts of the currency stay unconverted, sorted by `from`; only while a base
+            /// currency is set, and only in the answer of `GET /admin/cost_totals`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CostTotals/missing_rates`.
+            package var missingRates: [Components.Schemas.ExchangeRatePair]?
+            /// Creates a new `CostTotals`.
+            ///
+            /// - Parameters:
+            ///   - granularity:
+            ///   - basis:
+            ///   - periods:
+            ///   - rules:
+            ///   - missingRates: The pairs of a currency of the answer and the base currency that have no exchange rate,
+            package init(
+                granularity: Components.Schemas.CostGranularity,
+                basis: Components.Schemas.CostBasis,
+                periods: [Components.Schemas.CostPeriodTotal],
+                rules: Components.Schemas.CostTotalsRules,
+                missingRates: [Components.Schemas.ExchangeRatePair]? = nil
+            ) {
+                self.granularity = granularity
+                self.basis = basis
+                self.periods = periods
+                self.rules = rules
+                self.missingRates = missingRates
+            }
+            package enum CodingKeys: String, CodingKey {
+                case granularity
+                case basis
+                case periods
+                case rules
+                case missingRates = "missing_rates"
+            }
+        }
+        /// How the totals cut the periods, to show next to them: by calendar date
+        /// without a time zone, weeks from `week_start` (ISO 8601), and each imported provider's
+        /// billing months in its own time zone (`billing_sources`, in its order).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CostTotalsRules`.
+        package struct CostTotalsRules: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CostTotalsRules/week_start`.
+            @frozen package enum WeekStartPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case monday = "monday"
+            }
+            /// - Remark: Generated from `#/components/schemas/CostTotalsRules/week_start`.
+            package var weekStart: Components.Schemas.CostTotalsRules.WeekStartPayload
+            /// - Remark: Generated from `#/components/schemas/CostTotalsRules/sources`.
+            package var sources: [Components.Schemas.CostSourceRule]
+            /// Creates a new `CostTotalsRules`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - sources:
+            package init(
+                weekStart: Components.Schemas.CostTotalsRules.WeekStartPayload,
+                sources: [Components.Schemas.CostSourceRule]
+            ) {
+                self.weekStart = weekStart
+                self.sources = sources
+            }
+            package enum CodingKeys: String, CodingKey {
+                case weekStart = "week_start"
+                case sources
+            }
+        }
+        /// A new invite of the user's own, within the caps of the instance settings.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CreateOwnInviteRequest`.
+        package struct CreateOwnInviteRequest: Codable, Hashable, Sendable {
+            /// How many sign-ups the invite allows, up to `member_invite_max_uses`; 1 (or the cap when it is lower) when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateOwnInviteRequest/max_uses`.
+            package var maxUses: Swift.Int?
+            /// How many seconds the invite works, up to `member_invite_max_lifetime_seconds`; 7 days (or the cap when it is shorter) when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateOwnInviteRequest/expires_in`.
+            package var expiresIn: Swift.Int?
+            /// Creates a new `CreateOwnInviteRequest`.
+            ///
+            /// - Parameters:
+            ///   - maxUses: How many sign-ups the invite allows, up to `member_invite_max_uses`; 1 (or the cap when it is lower) when omitted.
+            ///   - expiresIn: How many seconds the invite works, up to `member_invite_max_lifetime_seconds`; 7 days (or the cap when it is shorter) when omitted.
+            package init(
+                maxUses: Swift.Int? = nil,
+                expiresIn: Swift.Int? = nil
+            ) {
+                self.maxUses = maxUses
+                self.expiresIn = expiresIn
+            }
+            package enum CodingKeys: String, CodingKey {
+                case maxUses = "max_uses"
+                case expiresIn = "expires_in"
             }
         }
         /// A report of an account to the moderators.
@@ -3020,6 +4419,86 @@ extension Components {
                 case staticUrl = "static_url"
             }
         }
+        /// The problem of a custom emoji that breaks a rule (422,
+        /// `/api/v1/problems/invalid-custom-emoji`); `reason` says which. Another 422 (a malformed
+        /// request) has none.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CustomEmojiProblem`.
+        package struct CustomEmojiProblem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiProblem/value1`.
+            package var value1: Components.Schemas.Problem
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiProblem/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CustomEmojiProblem/value2/reason`.
+                package var reason: Components.Schemas.CustomEmojiProblemReason?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - reason:
+                package init(reason: Components.Schemas.CustomEmojiProblemReason? = nil) {
+                    self.reason = reason
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case reason
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiProblem/value2`.
+            package var value2: Components.Schemas.CustomEmojiProblem.Value2Payload
+            /// Creates a new `CustomEmojiProblem`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.Problem,
+                value2: Components.Schemas.CustomEmojiProblem.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// Why a custom emoji is refused. `invalid_shortcode`: not 2 to 30 letters, digits, and
+        /// underscores. `shortcode_taken`: a local emoji has the shortcode, or a pending request reserves it. `invalid_alias`: an
+        /// alias breaks the rules of a shortcode, or there are more than 10. `invalid_category`:
+        /// the category is longer than 64 characters or not text. `media_not_found`: the media
+        /// file is not an upload of the user. `media_not_ready`: it has not finished processing.
+        /// `unsupported_format`: it is not a PNG, a GIF, or a WebP. `too_large`: it is larger
+        /// than `custom_emoji_max_bytes`. `too_big`: it is larger than 1,024 pixels on a side.
+        /// `remote_emoji`: the operation is for local emoji only. `local_emoji`: the operation is
+        /// for remote emoji only. `fetch_failed`: the image of the remote emoji could not be
+        /// fetched (its server did not return it, or the instance rejects the media of its domain).
+        /// `limit_reached`: the approved and pending requests to create an emoji that the user submitted
+        /// this month (UTC) are as many as their monthly limit. `request_pending`: the emoji already has a pending request for a new image.
+        /// `invalid_reason`: the reason of a rejection is longer than 500 characters or not text.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CustomEmojiProblemReason`.
+        @frozen package enum CustomEmojiProblemReason: String, Codable, Hashable, Sendable, CaseIterable {
+            case invalidShortcode = "invalid_shortcode"
+            case shortcodeTaken = "shortcode_taken"
+            case invalidAlias = "invalid_alias"
+            case invalidCategory = "invalid_category"
+            case mediaNotFound = "media_not_found"
+            case mediaNotReady = "media_not_ready"
+            case unsupportedFormat = "unsupported_format"
+            case tooLarge = "too_large"
+            case tooBig = "too_big"
+            case remoteEmoji = "remote_emoji"
+            case localEmoji = "local_emoji"
+            case fetchFailed = "fetch_failed"
+            case limitReached = "limit_reached"
+            case requestPending = "request_pending"
+            case invalidReason = "invalid_reason"
+        }
         /// A request of a holder of `create_custom_emojis` for a new local custom emoji, or for a new
         /// image of one they made, which a holder of `manage_custom_emojis` approves or rejects. A request is not an emoji: no picker, post, reaction, or other server shows
         /// its image until it is approved.
@@ -3140,6 +4619,18 @@ extension Components {
                 case decidedAt = "decided_at"
             }
         }
+        /// Why a custom emoji request cannot be decided or withdrawn. `not_pending`: it was already
+        /// approved, rejected, withdrawn, or lapsed. `requester_cannot_create`: the requester no longer
+        /// holds `create_custom_emojis` or can no longer use the server. `shortcode_taken`: a local
+        /// emoji has the shortcode of the request. The last two can only be rejected.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestConflictReason`.
+        @frozen package enum CustomEmojiRequestConflictReason: String, Codable, Hashable, Sendable, CaseIterable {
+            case notPending = "not_pending"
+            case requesterCannotCreate = "requester_cannot_create"
+            case shortcodeTaken = "shortcode_taken"
+        }
         /// What a custom emoji request asks for: `create` a new local custom emoji,
         /// or `image` a new image of a local emoji that the requester made.
         ///
@@ -3148,6 +4639,96 @@ extension Components {
         @frozen package enum CustomEmojiRequestKind: String, Codable, Hashable, Sendable, CaseIterable {
             case create = "create"
             case image = "image"
+        }
+        /// A page of custom emoji requests.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestPage`.
+        package struct CustomEmojiRequestPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestPage/value2/items`.
+                package var items: [Components.Schemas.CustomEmojiRequest]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.CustomEmojiRequest]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestPage/value2`.
+            package var value2: Components.Schemas.CustomEmojiRequestPage.Value2Payload
+            /// Creates a new `CustomEmojiRequestPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.CustomEmojiRequestPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// The problem of a custom emoji request that cannot be decided or withdrawn (409,
+        /// `/api/v1/problems/custom-emoji-request-conflict`); `reason` says why.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestProblem`.
+        package struct CustomEmojiRequestProblem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestProblem/value1`.
+            package var value1: Components.Schemas.Problem
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestProblem/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestProblem/value2/reason`.
+                package var reason: Components.Schemas.CustomEmojiRequestConflictReason?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - reason:
+                package init(reason: Components.Schemas.CustomEmojiRequestConflictReason? = nil) {
+                    self.reason = reason
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case reason
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/CustomEmojiRequestProblem/value2`.
+            package var value2: Components.Schemas.CustomEmojiRequestProblem.Value2Payload
+            /// Creates a new `CustomEmojiRequestProblem`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.Problem,
+                value2: Components.Schemas.CustomEmojiRequestProblem.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
         }
         /// The state of a custom emoji request: `pending` until an administrator decides it, then
         /// `approved` or `rejected`; `withdrawn` by the requester before that; or `lapsed`, a request
@@ -3161,6 +4742,86 @@ extension Components {
             case rejected = "rejected"
             case withdrawn = "withdrawn"
             case lapsed = "lapsed"
+        }
+        /// Whether the emoji is shown; a disabled one stays `:shortcode:` text.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CustomEmojiState`.
+        @frozen package enum CustomEmojiState: String, Codable, Hashable, Sendable, CaseIterable {
+            case enabled = "enabled"
+            case disabled = "disabled"
+        }
+        /// A domain that the viewer mutes, with its subdomains.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DomainMute`.
+        package struct DomainMute: Codable, Hashable, Sendable {
+            /// The domain, in IDNA A-labels.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DomainMute/domain`.
+            package var domain: Swift.String
+            /// When the viewer muted the domain.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DomainMute/created_at`.
+            package var createdAt: Foundation.Date
+            /// Creates a new `DomainMute`.
+            ///
+            /// - Parameters:
+            ///   - domain: The domain, in IDNA A-labels.
+            ///   - createdAt: When the viewer muted the domain.
+            package init(
+                domain: Swift.String,
+                createdAt: Foundation.Date
+            ) {
+                self.domain = domain
+                self.createdAt = createdAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case domain
+                case createdAt = "created_at"
+            }
+        }
+        /// A page of domain mutes.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DomainMutePage`.
+        package struct DomainMutePage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DomainMutePage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/DomainMutePage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DomainMutePage/value2/items`.
+                package var items: [Components.Schemas.DomainMute]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.DomainMute]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/DomainMutePage/value2`.
+            package var value2: Components.Schemas.DomainMutePage.Value2Payload
+            /// Creates a new `DomainMutePage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.DomainMutePage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
         }
         /// The new content of a status.
         ///
@@ -4887,6 +6548,224 @@ extension Components {
                 case count
             }
         }
+        /// The amount of a cost item, or of a service of the imported costs, in a currency over a
+        /// period, with the provider and the category of its breakdown line. `provider` is the spelling
+        /// that the period's breakdown lines of the item's grouped provider show (`CostBreakdownLine`).
+        /// `name` is the item's name or the service, present only while the instance shows the names;
+        /// `memo` is the item's memo, present only while the instance shows the memos and the item has
+        /// one (an imported cost has none).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine`.
+        package struct FinanceCostItemLine: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine/provider`.
+            package var provider: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine/category`.
+            package var category: Components.Schemas.CostCategory
+            /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine/amount`.
+            package var amount: Components.Schemas.Money
+            /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine/name`.
+            package var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine/memo`.
+            package var memo: Swift.String?
+            /// The `amount` converted to the base currency; only while one is set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FinanceCostItemLine/converted`.
+            package var converted: Components.Schemas.ConvertedMoney?
+            /// Creates a new `FinanceCostItemLine`.
+            ///
+            /// - Parameters:
+            ///   - provider:
+            ///   - category:
+            ///   - amount:
+            ///   - name:
+            ///   - memo:
+            ///   - converted: The `amount` converted to the base currency; only while one is set.
+            package init(
+                provider: Swift.String,
+                category: Components.Schemas.CostCategory,
+                amount: Components.Schemas.Money,
+                name: Swift.String? = nil,
+                memo: Swift.String? = nil,
+                converted: Components.Schemas.ConvertedMoney? = nil
+            ) {
+                self.provider = provider
+                self.category = category
+                self.amount = amount
+                self.name = name
+                self.memo = memo
+                self.converted = converted
+            }
+            package enum CodingKeys: String, CodingKey {
+                case provider
+                case category
+                case amount
+                case name
+                case memo
+                case converted
+            }
+        }
+        /// A week, month, or year of the totals, as in `CostPeriodTotal`, with the item lines of the
+        /// period: empty unless the instance shows the names or the memos of the items, and sorted by
+        /// provider, category, name, and currency; without the names, by provider,
+        /// category, currency, and the larger amount first.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal`.
+        package struct FinanceCostPeriodTotal: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/label`.
+            package var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/starts_on`.
+            package var startsOn: Components.Schemas.CalendarDate
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/ends_on`.
+            package var endsOn: Components.Schemas.CalendarDate
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/totals`.
+            package var totals: [Components.Schemas.Money]
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/breakdown`.
+            package var breakdown: [Components.Schemas.CostBreakdownLine]
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/estimated`.
+            package var estimated: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/items`.
+            package var items: [Components.Schemas.FinanceCostItemLine]
+            /// The `totals` converted to the base currency; only while one is set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FinanceCostPeriodTotal/converted`.
+            package var converted: Components.Schemas.ConvertedMoney?
+            /// Creates a new `FinanceCostPeriodTotal`.
+            ///
+            /// - Parameters:
+            ///   - label:
+            ///   - startsOn:
+            ///   - endsOn:
+            ///   - totals:
+            ///   - breakdown:
+            ///   - estimated:
+            ///   - items:
+            ///   - converted: The `totals` converted to the base currency; only while one is set.
+            package init(
+                label: Swift.String,
+                startsOn: Components.Schemas.CalendarDate,
+                endsOn: Components.Schemas.CalendarDate,
+                totals: [Components.Schemas.Money],
+                breakdown: [Components.Schemas.CostBreakdownLine],
+                estimated: Swift.Bool,
+                items: [Components.Schemas.FinanceCostItemLine],
+                converted: Components.Schemas.ConvertedMoney? = nil
+            ) {
+                self.label = label
+                self.startsOn = startsOn
+                self.endsOn = endsOn
+                self.totals = totals
+                self.breakdown = breakdown
+                self.estimated = estimated
+                self.items = items
+                self.converted = converted
+            }
+            package enum CodingKeys: String, CodingKey {
+                case label
+                case startsOn = "starts_on"
+                case endsOn = "ends_on"
+                case totals
+                case breakdown
+                case estimated
+                case items
+                case converted
+            }
+        }
+        /// The totals of the instance's costs as the holders of `view_finance` read them over the
+        /// periods from the one that holds `from` to the one that holds `to`, oldest first, and the
+        /// instance settings that decide what they read.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/FinanceCostTotals`.
+        package struct FinanceCostTotals: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FinanceCostTotals/granularity`.
+            package var granularity: Components.Schemas.CostGranularity
+            /// - Remark: Generated from `#/components/schemas/FinanceCostTotals/basis`.
+            package var basis: Components.Schemas.CostBasis
+            /// - Remark: Generated from `#/components/schemas/FinanceCostTotals/periods`.
+            package var periods: [Components.Schemas.FinanceCostPeriodTotal]
+            /// - Remark: Generated from `#/components/schemas/FinanceCostTotals/rules`.
+            package var rules: Components.Schemas.CostTotalsRules
+            /// - Remark: Generated from `#/components/schemas/FinanceCostTotals/viewer`.
+            package var viewer: Components.Schemas.FinanceViewerSettings
+            /// Creates a new `FinanceCostTotals`.
+            ///
+            /// - Parameters:
+            ///   - granularity:
+            ///   - basis:
+            ///   - periods:
+            ///   - rules:
+            ///   - viewer:
+            package init(
+                granularity: Components.Schemas.CostGranularity,
+                basis: Components.Schemas.CostBasis,
+                periods: [Components.Schemas.FinanceCostPeriodTotal],
+                rules: Components.Schemas.CostTotalsRules,
+                viewer: Components.Schemas.FinanceViewerSettings
+            ) {
+                self.granularity = granularity
+                self.basis = basis
+                self.periods = periods
+                self.rules = rules
+                self.viewer = viewer
+            }
+            package enum CodingKeys: String, CodingKey {
+                case granularity
+                case basis
+                case periods
+                case rules
+                case viewer
+            }
+        }
+        /// How much of the income the holders of `view_finance` read (the instance setting
+        /// `finance_viewer_income`). `totals`: the total of each currency by period;
+        /// `plans`: also the number of members of each plan. No value shows the amounts of each plan or
+        /// who paid.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/FinanceViewerIncome`.
+        @frozen package enum FinanceViewerIncome: String, Codable, Hashable, Sendable, CaseIterable {
+            case totals = "totals"
+            case plans = "plans"
+        }
+        /// What the holders of `view_finance` read of the instance's finances beyond the totals and
+        /// their breakdown, by instance settings: `item_names`
+        /// (`finance_viewer_item_names`) shows the names of the cost items and the services of the
+        /// imported costs, `item_memos` (`finance_viewer_item_memos`) the memos of the cost items, and
+        /// `income` (`finance_viewer_income`) the income as totals only or with the number of members
+        /// of each plan.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/FinanceViewerSettings`.
+        package struct FinanceViewerSettings: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FinanceViewerSettings/item_names`.
+            package var itemNames: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/FinanceViewerSettings/item_memos`.
+            package var itemMemos: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/FinanceViewerSettings/income`.
+            package var income: Components.Schemas.FinanceViewerIncome
+            /// Creates a new `FinanceViewerSettings`.
+            ///
+            /// - Parameters:
+            ///   - itemNames:
+            ///   - itemMemos:
+            ///   - income:
+            package init(
+                itemNames: Swift.Bool,
+                itemMemos: Swift.Bool,
+                income: Components.Schemas.FinanceViewerIncome
+            ) {
+                self.itemNames = itemNames
+                self.itemMemos = itemMemos
+                self.income = income
+            }
+            package enum CodingKeys: String, CodingKey {
+                case itemNames = "item_names"
+                case itemMemos = "item_memos"
+                case income
+            }
+        }
         /// How much of the instance's costs everyone may read (the instance setting
         /// `finance_visibility`). `private`: nothing, and
         /// `GET /instance/cost_totals` is a 404; `totals`: the total of each currency by period;
@@ -5074,6 +6953,230 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/Id`.
         package typealias Id = Swift.String
+        /// A week, month, or year of the income totals (`label`: `2026-W17`, `2026-04`, or `2026`):
+        /// the net income of each currency (what the payments brought less the provider's fees and the
+        /// refunds), sorted by currency code, also converted to the base currency while one is set. `balance` is the net less the costs of
+        /// each currency under the same basis, present only where the balance is shown: a currency of
+        /// one side alone shows that side's amount.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal`.
+        package struct IncomePeriodTotal: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/label`.
+            package var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/starts_on`.
+            package var startsOn: Components.Schemas.CalendarDate
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/ends_on`.
+            package var endsOn: Components.Schemas.CalendarDate
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/net`.
+            package var net: [Components.Schemas.Money]
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/balance`.
+            package var balance: [Components.Schemas.Money]?
+            /// The `net` converted to the base currency; only while one is set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/net_converted`.
+            package var netConverted: Components.Schemas.ConvertedMoney?
+            /// The `balance` converted to the base currency; only with `balance` and while a base
+            /// currency is set.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/IncomePeriodTotal/balance_converted`.
+            package var balanceConverted: Components.Schemas.ConvertedMoney?
+            /// Creates a new `IncomePeriodTotal`.
+            ///
+            /// - Parameters:
+            ///   - label:
+            ///   - startsOn:
+            ///   - endsOn:
+            ///   - net:
+            ///   - balance:
+            ///   - netConverted: The `net` converted to the base currency; only while one is set.
+            ///   - balanceConverted: The `balance` converted to the base currency; only with `balance` and while a base
+            package init(
+                label: Swift.String,
+                startsOn: Components.Schemas.CalendarDate,
+                endsOn: Components.Schemas.CalendarDate,
+                net: [Components.Schemas.Money],
+                balance: [Components.Schemas.Money]? = nil,
+                netConverted: Components.Schemas.ConvertedMoney? = nil,
+                balanceConverted: Components.Schemas.ConvertedMoney? = nil
+            ) {
+                self.label = label
+                self.startsOn = startsOn
+                self.endsOn = endsOn
+                self.net = net
+                self.balance = balance
+                self.netConverted = netConverted
+                self.balanceConverted = balanceConverted
+            }
+            package enum CodingKeys: String, CodingKey {
+                case label
+                case startsOn = "starts_on"
+                case endsOn = "ends_on"
+                case net
+                case balance
+                case netConverted = "net_converted"
+                case balanceConverted = "balance_converted"
+            }
+        }
+        /// The number of members of a supporter plan now: the subscriptions that hold
+        /// the plan's role (active, canceling, or past due within the grace period). A retired plan
+        /// appears while it has members. Never the plan's amounts.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/IncomePlanCount`.
+        package struct IncomePlanCount: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/IncomePlanCount/plan_id`.
+            package var planId: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/IncomePlanCount/name`.
+            package var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/IncomePlanCount/members`.
+            package var members: Swift.Int64
+            /// Creates a new `IncomePlanCount`.
+            ///
+            /// - Parameters:
+            ///   - planId:
+            ///   - name:
+            ///   - members:
+            package init(
+                planId: Components.Schemas.Id,
+                name: Swift.String,
+                members: Swift.Int64
+            ) {
+                self.planId = planId
+                self.name = name
+                self.members = members
+            }
+            package enum CodingKeys: String, CodingKey {
+                case planId = "plan_id"
+                case name
+                case members
+            }
+        }
+        /// The IANA time zone (`UTC`, `Asia/Tokyo`) in which a payment provider's money movements fall
+        /// on their dates: the provider's reporting time zone, or `UTC` when it could not be read.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/IncomeProviderRule`.
+        package struct IncomeProviderRule: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/IncomeProviderRule/provider`.
+            package var provider: Swift.String
+            /// - Remark: Generated from `#/components/schemas/IncomeProviderRule/time_zone`.
+            package var timeZone: Swift.String
+            /// Creates a new `IncomeProviderRule`.
+            ///
+            /// - Parameters:
+            ///   - provider:
+            ///   - timeZone:
+            package init(
+                provider: Swift.String,
+                timeZone: Swift.String
+            ) {
+                self.provider = provider
+                self.timeZone = timeZone
+            }
+            package enum CodingKeys: String, CodingKey {
+                case provider
+                case timeZone = "time_zone"
+            }
+        }
+        /// The income totals over the periods from the one that holds `from` to the one that holds
+        /// `to`, oldest first. `plans`, the number of members of each supporter plan
+        /// now, is present only where the plans are shown, with `tips`, whether the totals include the
+        /// tips because the server takes them now. No answer carries individual payments, the
+        /// subscribers, the amounts of each plan, the amount or the number of the tips, or the gross and
+        /// the fees.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/IncomeTotals`.
+        package struct IncomeTotals: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/IncomeTotals/granularity`.
+            package var granularity: Components.Schemas.CostGranularity
+            /// - Remark: Generated from `#/components/schemas/IncomeTotals/basis`.
+            package var basis: Components.Schemas.CostBasis
+            /// - Remark: Generated from `#/components/schemas/IncomeTotals/periods`.
+            package var periods: [Components.Schemas.IncomePeriodTotal]
+            /// - Remark: Generated from `#/components/schemas/IncomeTotals/plans`.
+            package var plans: [Components.Schemas.IncomePlanCount]?
+            /// - Remark: Generated from `#/components/schemas/IncomeTotals/tips`.
+            package var tips: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/IncomeTotals/rules`.
+            package var rules: Components.Schemas.IncomeTotalsRules
+            /// Creates a new `IncomeTotals`.
+            ///
+            /// - Parameters:
+            ///   - granularity:
+            ///   - basis:
+            ///   - periods:
+            ///   - plans:
+            ///   - tips:
+            ///   - rules:
+            package init(
+                granularity: Components.Schemas.CostGranularity,
+                basis: Components.Schemas.CostBasis,
+                periods: [Components.Schemas.IncomePeriodTotal],
+                plans: [Components.Schemas.IncomePlanCount]? = nil,
+                tips: Swift.Bool? = nil,
+                rules: Components.Schemas.IncomeTotalsRules
+            ) {
+                self.granularity = granularity
+                self.basis = basis
+                self.periods = periods
+                self.plans = plans
+                self.tips = tips
+                self.rules = rules
+            }
+            package enum CodingKeys: String, CodingKey {
+                case granularity
+                case basis
+                case periods
+                case plans
+                case tips
+                case rules
+            }
+        }
+        /// How the income totals cut the periods and place the payments, to show
+        /// next to them: by calendar date without a time zone, weeks from `week_start` (ISO 8601),
+        /// each money movement on its date in its payment provider's reporting time zone
+        /// (`providers`), and under the `amortized` basis a payment that covers more than
+        /// `amortize_after_days` days spread by day over the days it covers, with its refunds and
+        /// chargebacks taking back the days before them on their own date and cancelling the later
+        /// ones.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules`.
+        package struct IncomeTotalsRules: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules/week_start`.
+            @frozen package enum WeekStartPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case monday = "monday"
+            }
+            /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules/week_start`.
+            package var weekStart: Components.Schemas.IncomeTotalsRules.WeekStartPayload
+            /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules/providers`.
+            package var providers: [Components.Schemas.IncomeProviderRule]
+            /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules/amortize_after_days`.
+            package var amortizeAfterDays: Swift.Int
+            /// Creates a new `IncomeTotalsRules`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - providers:
+            ///   - amortizeAfterDays:
+            package init(
+                weekStart: Components.Schemas.IncomeTotalsRules.WeekStartPayload,
+                providers: [Components.Schemas.IncomeProviderRule],
+                amortizeAfterDays: Swift.Int
+            ) {
+                self.weekStart = weekStart
+                self.providers = providers
+                self.amortizeAfterDays = amortizeAfterDays
+            }
+            package enum CodingKeys: String, CodingKey {
+                case weekStart = "week_start"
+                case providers
+                case amortizeAfterDays = "amortize_after_days"
+            }
+        }
         /// How much of the instance's income everyone may read (the instance setting
         /// `income_visibility`), apart from `finance_visibility`. `private`:
         /// nothing, and `GET /instance/income_totals` is a 404; `totals`: the net income of each
@@ -5675,6 +7778,177 @@ extension Components {
                 case email
             }
         }
+        /// How many members the instance has, how many public posts they made lately, and since when it
+        /// runs, as counted at `counted_at`. Omitted while the instance setting `public_counts` is off.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceCounts`.
+        package struct InstanceCounts: Codable, Hashable, Sendable {
+            /// The local accounts that are not deleted, the instance's own actor aside.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceCounts/members`.
+            package var members: Swift.Int
+            /// The public posts of local accounts that are not deleted, in each of the 7 periods of 24
+            /// hours before `counted_at`, oldest first: the last item counts the posts of the 24 hours
+            /// up to `counted_at`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceCounts/daily_posts`.
+            package var dailyPosts: [Swift.Int]
+            /// When the instance was set up.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceCounts/started_at`.
+            package var startedAt: Foundation.Date
+            /// When the counts were taken.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceCounts/counted_at`.
+            package var countedAt: Foundation.Date
+            /// Creates a new `InstanceCounts`.
+            ///
+            /// - Parameters:
+            ///   - members: The local accounts that are not deleted, the instance's own actor aside.
+            ///   - dailyPosts: The public posts of local accounts that are not deleted, in each of the 7 periods of 24
+            ///   - startedAt: When the instance was set up.
+            ///   - countedAt: When the counts were taken.
+            package init(
+                members: Swift.Int,
+                dailyPosts: [Swift.Int],
+                startedAt: Foundation.Date,
+                countedAt: Foundation.Date
+            ) {
+                self.members = members
+                self.dailyPosts = dailyPosts
+                self.startedAt = startedAt
+                self.countedAt = countedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case members
+                case dailyPosts = "daily_posts"
+                case startedAt = "started_at"
+                case countedAt = "counted_at"
+            }
+        }
+        /// The counts of the instance (`GET /instance/overview`), omitted while the instance setting
+        /// `public_counts` is off.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceOverview`.
+        package struct InstanceOverview: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InstanceOverview/counts`.
+            package var counts: Components.Schemas.InstanceCounts?
+            /// Creates a new `InstanceOverview`.
+            ///
+            /// - Parameters:
+            ///   - counts:
+            package init(counts: Components.Schemas.InstanceCounts? = nil) {
+                self.counts = counts
+            }
+            package enum CodingKeys: String, CodingKey {
+                case counts
+            }
+        }
+        /// A moderation action in effect on a remote domain and its subdomains, as the instance lists it publicly.
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceDomainAction`.
+        package struct InstanceDomainAction: Codable, Hashable, Sendable {
+            /// The domain, in IDNA A-labels. When the moderators chose to obfuscate it, the
+            /// characters of its middle half other than dots are replaced with `*`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainAction/domain`.
+            package var domain: Swift.String
+            /// The SHA-256 of the domain (not obfuscated) in lower-case hexadecimal, to check a known domain against an obfuscated item.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainAction/digest`.
+            package var digest: Swift.String
+            /// `suspend`: no federation with the domain at all. `limit`: its posts stay off the
+            /// public timelines and its accounts reach only their followers.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainAction/kind`.
+            @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case limit = "limit"
+                case suspend = "suspend"
+            }
+            /// `suspend`: no federation with the domain at all. `limit`: its posts stay off the
+            /// public timelines and its accounts reach only their followers.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainAction/kind`.
+            package var kind: Components.Schemas.InstanceDomainAction.KindPayload
+            /// The public reason for the action; omitted when there is none or the viewer may not read it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainAction/comment`.
+            package var comment: Swift.String?
+            /// Creates a new `InstanceDomainAction`.
+            ///
+            /// - Parameters:
+            ///   - domain: The domain, in IDNA A-labels. When the moderators chose to obfuscate it, the
+            ///   - digest: The SHA-256 of the domain (not obfuscated) in lower-case hexadecimal, to check a known domain against an obfuscated item.
+            ///   - kind: `suspend`: no federation with the domain at all. `limit`: its posts stay off the
+            ///   - comment: The public reason for the action; omitted when there is none or the viewer may not read it.
+            package init(
+                domain: Swift.String,
+                digest: Swift.String,
+                kind: Components.Schemas.InstanceDomainAction.KindPayload,
+                comment: Swift.String? = nil
+            ) {
+                self.domain = domain
+                self.digest = digest
+                self.kind = kind
+                self.comment = comment
+            }
+            package enum CodingKeys: String, CodingKey {
+                case domain
+                case digest
+                case kind
+                case comment
+            }
+        }
+        /// A page of public domain actions, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceDomainActionPage`.
+        package struct InstanceDomainActionPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainActionPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainActionPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InstanceDomainActionPage/value2/items`.
+                package var items: [Components.Schemas.InstanceDomainAction]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.InstanceDomainAction]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/InstanceDomainActionPage/value2`.
+            package var value2: Components.Schemas.InstanceDomainActionPage.Value2Payload
+            /// Creates a new `InstanceDomainActionPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.InstanceDomainActionPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// How the instance federates with other servers, so that clients offer only the
         /// operations on remote accounts and posts that can work.
         ///
@@ -5998,6 +8272,58 @@ extension Components {
                 case text
                 case hint
             }
+        }
+        /// A document that the instance has published, rendered for reading. The administrators write
+        /// it once, in any language, so every locale gets the same text.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceDocument`.
+        package struct InstanceDocument: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InstanceDocument/kind`.
+            package var kind: Components.Schemas.InstanceDocumentKind
+            /// The document as HTML, which the server renders from the administrators' Markdown and
+            /// sanitizes (headings from `h2`, paragraphs, lists, quotes, code, rules, tables, and links
+            /// to `http`, `https` and `mailto`; no raw HTML, scripts or images). Clients put it in the
+            /// page as it is. The language of the text is unknown: mark it `lang=""`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDocument/html`.
+            package var html: Swift.String
+            /// When the current revision of the document was recorded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDocument/revised_at`.
+            package var revisedAt: Foundation.Date
+            /// Creates a new `InstanceDocument`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - html: The document as HTML, which the server renders from the administrators' Markdown and
+            ///   - revisedAt: When the current revision of the document was recorded.
+            package init(
+                kind: Components.Schemas.InstanceDocumentKind,
+                html: Swift.String,
+                revisedAt: Foundation.Date
+            ) {
+                self.kind = kind
+                self.html = html
+                self.revisedAt = revisedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case kind
+                case html
+                case revisedAt = "revised_at"
+            }
+        }
+        /// The kind of an instance document: the terms of service, the privacy policy, and the
+        /// commerce disclosures of the supporter plans. Each is the instance text of the same name
+        /// (`terms`, `privacy_policy`, `commerce_disclosure`).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceDocumentKind`.
+        @frozen package enum InstanceDocumentKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case terms = "terms"
+            case privacyPolicy = "privacy_policy"
+            case commerceDisclosure = "commerce_disclosure"
         }
         /// Who may read something public about the instance, the value of the instance settings
         /// `local_timeline_visibility`, `federated_timeline_visibility`, `domain_actions_visibility`,
@@ -6799,6 +9125,94 @@ extension Components {
                 case title
             }
         }
+        /// A hashtag that an account features on its profile, with how many of the account's `public`
+        /// and `unlisted` posts that this server has carry it. The account's posts of the other
+        /// visibilities are never counted.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/FeaturedHashtag`.
+        package struct FeaturedHashtag: Codable, Hashable, Sendable {
+            /// The hashtag without `#`, as first written on the server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FeaturedHashtag/name`.
+            package var name: Swift.String
+            /// The hashtag's page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FeaturedHashtag/url`.
+            package var url: Swift.String
+            /// How many of the account's `public` and `unlisted` posts carry the hashtag now.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FeaturedHashtag/statuses_count`.
+            package var statusesCount: Swift.Int64
+            /// When one of those posts was last posted or edited with the hashtag; absent when none
+            /// carries it.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/FeaturedHashtag/last_status_at`.
+            package var lastStatusAt: Foundation.Date?
+            /// Creates a new `FeaturedHashtag`.
+            ///
+            /// - Parameters:
+            ///   - name: The hashtag without `#`, as first written on the server.
+            ///   - url: The hashtag's page.
+            ///   - statusesCount: How many of the account's `public` and `unlisted` posts carry the hashtag now.
+            ///   - lastStatusAt: When one of those posts was last posted or edited with the hashtag; absent when none
+            package init(
+                name: Swift.String,
+                url: Swift.String,
+                statusesCount: Swift.Int64,
+                lastStatusAt: Foundation.Date? = nil
+            ) {
+                self.name = name
+                self.url = url
+                self.statusesCount = statusesCount
+                self.lastStatusAt = lastStatusAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case name
+                case url
+                case statusesCount = "statuses_count"
+                case lastStatusAt = "last_status_at"
+            }
+        }
+        /// The hashtags that an account features on its profile, at most 10, in the order it chose.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FeaturedHashtagCollection`.
+        package struct FeaturedHashtagCollection: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeaturedHashtagCollection/items`.
+            package var items: [Components.Schemas.FeaturedHashtag]
+            /// Creates a new `FeaturedHashtagCollection`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.FeaturedHashtag]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// The hashtags to feature on the user's profile, in the order to show them.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SetFeaturedTagsRequest`.
+        package struct SetFeaturedTagsRequest: Codable, Hashable, Sendable {
+            /// The hashtags, with or without `#`, at most 10; a hashtag given twice counts once. An
+            /// empty list features none.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/SetFeaturedTagsRequest/names`.
+            package var names: [Swift.String]
+            /// Creates a new `SetFeaturedTagsRequest`.
+            ///
+            /// - Parameters:
+            ///   - names: The hashtags, with or without `#`, at most 10; a hashtag given twice counts once. An
+            package init(names: [Swift.String]) {
+                self.names = names
+            }
+            package enum CodingKeys: String, CodingKey {
+                case names
+            }
+        }
         /// The name of a list.
         ///
         /// - Remark: Generated from `#/components/schemas/ListRequest`.
@@ -7055,6 +9469,33 @@ extension Components {
                 case duration
             }
         }
+        /// The changes to a media file; a property left out keeps its value.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MediaUpdate`.
+        package struct MediaUpdate: Codable, Hashable, Sendable {
+            /// The alternative text; an empty string removes it. Text with U+0000 is a 422.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MediaUpdate/description`.
+            package var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MediaUpdate/focus`.
+            package var focus: Components.Schemas.MediaFocus?
+            /// Creates a new `MediaUpdate`.
+            ///
+            /// - Parameters:
+            ///   - description: The alternative text; an empty string removes it. Text with U+0000 is a 422.
+            ///   - focus:
+            package init(
+                description: Swift.String? = nil,
+                focus: Components.Schemas.MediaFocus? = nil
+            ) {
+                self.description = description
+                self.focus = focus
+            }
+            package enum CodingKeys: String, CodingKey {
+                case description
+                case focus
+            }
+        }
         /// A rendition of a media file, without metadata. Its URL never serves other content, so
         /// it may be cached for good. `content_type`, `width`, `height`, and `size` are present
         /// for an upload, and absent where unknown for a remote file served through the media
@@ -7286,6 +9727,50 @@ extension Components {
                 case appeal
             }
         }
+        /// A page of the actions on the user's own account, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ModerationActionPage`.
+        package struct ModerationActionPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ModerationActionPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/ModerationActionPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ModerationActionPage/value2/items`.
+                package var items: [Components.Schemas.ModerationAction]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.ModerationAction]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ModerationActionPage/value2`.
+            package var value2: Components.Schemas.ModerationActionPage.Value2Payload
+            /// Creates a new `ModerationActionPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.ModerationActionPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// The authenticated user's appeal of an action on their account. It never names the
         /// moderator who decided it.
         ///
@@ -7409,6 +9894,25 @@ extension Components {
                 case duration
             }
         }
+        /// The domain to mute.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MuteDomainRequest`.
+        package struct MuteDomainRequest: Codable, Hashable, Sendable {
+            /// A remote domain, such as `mastodon.example`; its subdomains are muted too.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MuteDomainRequest/domain`.
+            package var domain: Swift.String
+            /// Creates a new `MuteDomainRequest`.
+            ///
+            /// - Parameters:
+            ///   - domain: A remote domain, such as `mastodon.example`; its subdomains are muted too.
+            package init(domain: Swift.String) {
+                self.domain = domain
+            }
+            package enum CodingKeys: String, CodingKey {
+                case domain
+            }
+        }
         /// A page of mutes.
         ///
         /// - Remark: Generated from `#/components/schemas/MutePage`.
@@ -7486,6 +9990,71 @@ extension Components {
                 case account
                 case hideNotifications = "hide_notifications"
                 case expiresAt = "expires_at"
+            }
+        }
+        /// A new custom emoji request: `create` takes the `shortcode` of the new emoji, and `image` the
+        /// `emoji_id` of a local emoji that the user made. `media_id` is an upload of the user that
+        /// finished processing (upload it with the `emoji` purpose), under the rules of the image of a
+        /// custom emoji.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest`.
+        package struct NewCustomEmojiRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest/kind`.
+            package var kind: Components.Schemas.CustomEmojiRequestKind
+            /// For `create`, 2 to 30 letters (A to Z, a to z), digits, and underscores; case matters.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest/shortcode`.
+            package var shortcode: Swift.String?
+            /// For `image`, the emoji whose image the request replaces.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest/emoji_id`.
+            package struct EmojiIdPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest/emoji_id/value1`.
+                package var value1: Components.Schemas.Id
+                /// Creates a new `EmojiIdPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Id) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// For `image`, the emoji whose image the request replaces.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest/emoji_id`.
+            package var emojiId: Components.Schemas.NewCustomEmojiRequest.EmojiIdPayload?
+            /// - Remark: Generated from `#/components/schemas/NewCustomEmojiRequest/media_id`.
+            package var mediaId: Components.Schemas.Id
+            /// Creates a new `NewCustomEmojiRequest`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - shortcode: For `create`, 2 to 30 letters (A to Z, a to z), digits, and underscores; case matters.
+            ///   - emojiId: For `image`, the emoji whose image the request replaces.
+            ///   - mediaId:
+            package init(
+                kind: Components.Schemas.CustomEmojiRequestKind,
+                shortcode: Swift.String? = nil,
+                emojiId: Components.Schemas.NewCustomEmojiRequest.EmojiIdPayload? = nil,
+                mediaId: Components.Schemas.Id
+            ) {
+                self.kind = kind
+                self.shortcode = shortcode
+                self.emojiId = emojiId
+                self.mediaId = mediaId
+            }
+            package enum CodingKeys: String, CodingKey {
+                case kind
+                case shortcode
+                case emojiId = "emoji_id"
+                case mediaId = "media_id"
             }
         }
         /// A notification of something that happened to the authenticated user.
@@ -7999,6 +10568,126 @@ extension Components {
                 try self.value2.encode(to: encoder)
             }
         }
+        /// What the authenticated user's notification policy does with the notifications of other
+        /// accounts, by condition on their source. A notification that meets several conditions takes
+        /// the strictest action (`drop` before `filter` before `accept`); one that meets none is
+        /// accepted. Every condition accepts until the user chooses. The policy applies to `follow`,
+        /// `follow_request`, `mention`, `boost`, `favourite`, `reaction`, `quote`, and
+        /// `voice_room_invited`; the notifications the user asked for, those of the moderators, and the
+        /// notices of the server (moderation, reports, appeals, the service closure, the supporters, the
+        /// announcements) are never filtered or dropped. A source whose request the user accepted meets
+        /// no condition, and a source the user follows meets none but `limited_account`. A change
+        /// applies to the notifications created after it.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationPolicy`.
+        package struct NotificationPolicy: Codable, Hashable, Sendable {
+            /// Sources that the user does not follow (a follow request waiting for approval does not count).
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicy/not_following`.
+            package var notFollowing: Components.Schemas.NotificationPolicyAction
+            /// Sources that do not follow the user.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicy/not_follower`.
+            package var notFollower: Components.Schemas.NotificationPolicyAction
+            /// Sources whose account was created less than 30 days ago.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicy/new_account`.
+            package var newAccount: Components.Schemas.NotificationPolicyAction
+            /// Mentions in a direct post that does not answer a direct post of the user that mentioned
+            /// the source in the same conversation.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicy/unsolicited_private_mention`.
+            package var unsolicitedPrivateMention: Components.Schemas.NotificationPolicyAction
+            /// Sources that a moderator limited, by themselves or by their domain.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicy/limited_account`.
+            package var limitedAccount: Components.Schemas.NotificationPolicyAction
+            /// Creates a new `NotificationPolicy`.
+            ///
+            /// - Parameters:
+            ///   - notFollowing: Sources that the user does not follow (a follow request waiting for approval does not count).
+            ///   - notFollower: Sources that do not follow the user.
+            ///   - newAccount: Sources whose account was created less than 30 days ago.
+            ///   - unsolicitedPrivateMention: Mentions in a direct post that does not answer a direct post of the user that mentioned
+            ///   - limitedAccount: Sources that a moderator limited, by themselves or by their domain.
+            package init(
+                notFollowing: Components.Schemas.NotificationPolicyAction,
+                notFollower: Components.Schemas.NotificationPolicyAction,
+                newAccount: Components.Schemas.NotificationPolicyAction,
+                unsolicitedPrivateMention: Components.Schemas.NotificationPolicyAction,
+                limitedAccount: Components.Schemas.NotificationPolicyAction
+            ) {
+                self.notFollowing = notFollowing
+                self.notFollower = notFollower
+                self.newAccount = newAccount
+                self.unsolicitedPrivateMention = unsolicitedPrivateMention
+                self.limitedAccount = limitedAccount
+            }
+            package enum CodingKeys: String, CodingKey {
+                case notFollowing = "not_following"
+                case notFollower = "not_follower"
+                case newAccount = "new_account"
+                case unsolicitedPrivateMention = "unsolicited_private_mention"
+                case limitedAccount = "limited_account"
+            }
+        }
+        /// What the notification policy does with the notifications whose source meets a condition.
+        /// `accept` lists them and delivers them as the notification settings say; `filter` keeps them
+        /// out of the list and the unread count, in the request of their source, and delivers them
+        /// nowhere (no Web Push, email, sound, or streaming event); `drop` creates no notification.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationPolicyAction`.
+        @frozen package enum NotificationPolicyAction: String, Codable, Hashable, Sendable, CaseIterable {
+            case accept = "accept"
+            case filter = "filter"
+            case drop = "drop"
+        }
+        /// Changes of the authenticated user's notification policy; an omitted condition keeps its action.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationPolicyUpdate`.
+        package struct NotificationPolicyUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicyUpdate/not_following`.
+            package var notFollowing: Components.Schemas.NotificationPolicyAction?
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicyUpdate/not_follower`.
+            package var notFollower: Components.Schemas.NotificationPolicyAction?
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicyUpdate/new_account`.
+            package var newAccount: Components.Schemas.NotificationPolicyAction?
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicyUpdate/unsolicited_private_mention`.
+            package var unsolicitedPrivateMention: Components.Schemas.NotificationPolicyAction?
+            /// - Remark: Generated from `#/components/schemas/NotificationPolicyUpdate/limited_account`.
+            package var limitedAccount: Components.Schemas.NotificationPolicyAction?
+            /// Creates a new `NotificationPolicyUpdate`.
+            ///
+            /// - Parameters:
+            ///   - notFollowing:
+            ///   - notFollower:
+            ///   - newAccount:
+            ///   - unsolicitedPrivateMention:
+            ///   - limitedAccount:
+            package init(
+                notFollowing: Components.Schemas.NotificationPolicyAction? = nil,
+                notFollower: Components.Schemas.NotificationPolicyAction? = nil,
+                newAccount: Components.Schemas.NotificationPolicyAction? = nil,
+                unsolicitedPrivateMention: Components.Schemas.NotificationPolicyAction? = nil,
+                limitedAccount: Components.Schemas.NotificationPolicyAction? = nil
+            ) {
+                self.notFollowing = notFollowing
+                self.notFollower = notFollower
+                self.newAccount = newAccount
+                self.unsolicitedPrivateMention = unsolicitedPrivateMention
+                self.limitedAccount = limitedAccount
+            }
+            package enum CodingKeys: String, CodingKey {
+                case notFollowing = "not_following"
+                case notFollower = "not_follower"
+                case newAccount = "new_account"
+                case unsolicitedPrivateMention = "unsolicited_private_mention"
+                case limitedAccount = "limited_account"
+            }
+        }
         /// The filtered notifications of one source that wait for the authenticated user to accept or
         /// dismiss them. The request is named by the ID of its source account.
         ///
@@ -8088,6 +10777,35 @@ extension Components {
             package func encode(to encoder: any Swift.Encoder) throws {
                 try self.value1.encode(to: encoder)
                 try self.value2.encode(to: encoder)
+            }
+        }
+        /// How many notification requests wait for the authenticated user.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationRequestSummary`.
+        package struct NotificationRequestSummary: Codable, Hashable, Sendable {
+            /// The number of requests, one per source account.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationRequestSummary/accounts_count`.
+            package var accountsCount: Swift.Int64
+            /// The number of notifications in them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationRequestSummary/notifications_count`.
+            package var notificationsCount: Swift.Int64
+            /// Creates a new `NotificationRequestSummary`.
+            ///
+            /// - Parameters:
+            ///   - accountsCount: The number of requests, one per source account.
+            ///   - notificationsCount: The number of notifications in them.
+            package init(
+                accountsCount: Swift.Int64,
+                notificationsCount: Swift.Int64
+            ) {
+                self.accountsCount = accountsCount
+                self.notificationsCount = notificationsCount
+            }
+            package enum CodingKeys: String, CodingKey {
+                case accountsCount = "accounts_count"
+                case notificationsCount = "notifications_count"
             }
         }
         /// One channel of one row of the notification settings.
@@ -8439,6 +11157,203 @@ extension Components {
             case interactionAccepted = "interaction_accepted"
             case interactionRejected = "interaction_rejected"
         }
+        /// A local custom emoji that the user made.
+        ///
+        /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji`.
+        package struct OwnCustomEmoji: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/id`.
+            package var id: Components.Schemas.Id
+            /// The shortcode, without the colons around it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/shortcode`.
+            package var shortcode: Swift.String
+            /// The URL of the image, animated when the emoji is; absent when it cannot be shown.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/url`.
+            package var url: Swift.String?
+            /// The URL of a still image of the emoji; absent with `url`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/static_url`.
+            package var staticUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/state`.
+            package var state: Components.Schemas.CustomEmojiState
+            /// Whether the picker offers the emoji.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/visible_in_picker`.
+            package var visibleInPicker: Swift.Bool
+            /// The category of the emoji in the picker; absent for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/category`.
+            package var category: Swift.String?
+            /// The other names that the picker finds the emoji by.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/aliases`.
+            package var aliases: [Swift.String]
+            /// When the emoji was made.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/created_at`.
+            package var createdAt: Foundation.Date
+            /// When its current image was set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmoji/updated_at`.
+            package var updatedAt: Foundation.Date
+            /// Creates a new `OwnCustomEmoji`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - shortcode: The shortcode, without the colons around it.
+            ///   - url: The URL of the image, animated when the emoji is; absent when it cannot be shown.
+            ///   - staticUrl: The URL of a still image of the emoji; absent with `url`.
+            ///   - state:
+            ///   - visibleInPicker: Whether the picker offers the emoji.
+            ///   - category: The category of the emoji in the picker; absent for none.
+            ///   - aliases: The other names that the picker finds the emoji by.
+            ///   - createdAt: When the emoji was made.
+            ///   - updatedAt: When its current image was set.
+            package init(
+                id: Components.Schemas.Id,
+                shortcode: Swift.String,
+                url: Swift.String? = nil,
+                staticUrl: Swift.String? = nil,
+                state: Components.Schemas.CustomEmojiState,
+                visibleInPicker: Swift.Bool,
+                category: Swift.String? = nil,
+                aliases: [Swift.String],
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.shortcode = shortcode
+                self.url = url
+                self.staticUrl = staticUrl
+                self.state = state
+                self.visibleInPicker = visibleInPicker
+                self.category = category
+                self.aliases = aliases
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case shortcode
+                case url
+                case staticUrl = "static_url"
+                case state
+                case visibleInPicker = "visible_in_picker"
+                case category
+                case aliases
+                case createdAt = "created_at"
+                case updatedAt = "updated_at"
+            }
+        }
+        /// A page of the custom emoji that the user made, with what the user used of their monthly limit: `used` counts the requests to create an emoji that the user submitted this UTC
+        /// calendar month and that are approved or pending (deleting an emoji does not lower it),
+        /// `pending` is the part of `used` that the pending requests take, `limit` is how many they may
+        /// submit in a month, absent for no limit, and `resets_at` is when the count resets.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage`.
+        package struct OwnCustomEmojiPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2/items`.
+                package var items: [Components.Schemas.OwnCustomEmoji]
+                /// The approved and pending requests to create an emoji that the user submitted this month.
+                ///
+                /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2/used`.
+                package var used: Swift.Int
+                /// The part of `used` that the user's pending requests to create an emoji take.
+                ///
+                /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2/pending`.
+                package var pending: Swift.Int
+                /// How many requests to create an emoji the user may submit in a month; absent for no limit.
+                ///
+                /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2/limit`.
+                package var limit: Swift.Int?
+                /// When the count resets, the first day of the next month at 00:00 UTC.
+                ///
+                /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2/resets_at`.
+                package var resetsAt: Foundation.Date
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                ///   - used: The approved and pending requests to create an emoji that the user submitted this month.
+                ///   - pending: The part of `used` that the user's pending requests to create an emoji take.
+                ///   - limit: How many requests to create an emoji the user may submit in a month; absent for no limit.
+                ///   - resetsAt: When the count resets, the first day of the next month at 00:00 UTC.
+                package init(
+                    items: [Components.Schemas.OwnCustomEmoji],
+                    used: Swift.Int,
+                    pending: Swift.Int,
+                    limit: Swift.Int? = nil,
+                    resetsAt: Foundation.Date
+                ) {
+                    self.items = items
+                    self.used = used
+                    self.pending = pending
+                    self.limit = limit
+                    self.resetsAt = resetsAt
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                    case used
+                    case pending
+                    case limit
+                    case resetsAt = "resets_at"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/OwnCustomEmojiPage/value2`.
+            package var value2: Components.Schemas.OwnCustomEmojiPage.Value2Payload
+            /// Creates a new `OwnCustomEmojiPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.OwnCustomEmojiPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// The authenticated user's subscription that goes on, and whether they may subscribe.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/OwnSupporterSubscription`.
+        package struct OwnSupporterSubscription: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/OwnSupporterSubscription/subscription`.
+            package var subscription: Components.Schemas.SupporterSubscription?
+            /// - Remark: Generated from `#/components/schemas/OwnSupporterSubscription/ineligible_reason`.
+            package var ineligibleReason: Components.Schemas.SupporterIneligibleReason?
+            /// Creates a new `OwnSupporterSubscription`.
+            ///
+            /// - Parameters:
+            ///   - subscription:
+            ///   - ineligibleReason:
+            package init(
+                subscription: Components.Schemas.SupporterSubscription? = nil,
+                ineligibleReason: Components.Schemas.SupporterIneligibleReason? = nil
+            ) {
+                self.subscription = subscription
+                self.ineligibleReason = ineligibleReason
+            }
+            package enum CodingKeys: String, CodingKey {
+                case subscription
+                case ineligibleReason = "ineligible_reason"
+            }
+        }
         /// The pagination of a collection page; collection responses embed it with allOf.
         ///
         /// - Remark: Generated from `#/components/schemas/PageInfo`.
@@ -8454,6 +11369,219 @@ extension Components {
             }
             package enum CodingKeys: String, CodingKey {
                 case nextCursor = "next_cursor"
+            }
+        }
+        /// A browser signed in to the authenticated user's account.
+        ///
+        /// - Remark: Generated from `#/components/schemas/BrowserSession`.
+        package struct BrowserSession: Codable, Hashable, Sendable {
+            /// The ID of the browser's session, which `DELETE /sessions/{id}` takes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BrowserSession/id`.
+            package var id: Components.Schemas.Id
+            /// Whether this is the browser that asks.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BrowserSession/current`.
+            package var current: Swift.Bool
+            /// The IP address the browser signed in from, not where it is now. Absent when it is unknown
+            /// or was erased after its retention.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/BrowserSession/ip`.
+            package var ip: Swift.String?
+            /// The `User-Agent` of the sign-in. Absent when it is unknown or was erased after its retention.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/BrowserSession/user_agent`.
+            package var userAgent: Swift.String?
+            /// When the browser signed in.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BrowserSession/signed_in_at`.
+            package var signedInAt: Foundation.Date
+            /// When the browser was last used, exact to the hour. Absent when no use was recorded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BrowserSession/last_used_at`.
+            package var lastUsedAt: Foundation.Date?
+            /// Creates a new `BrowserSession`.
+            ///
+            /// - Parameters:
+            ///   - id: The ID of the browser's session, which `DELETE /sessions/{id}` takes.
+            ///   - current: Whether this is the browser that asks.
+            ///   - ip: The IP address the browser signed in from, not where it is now. Absent when it is unknown
+            ///   - userAgent: The `User-Agent` of the sign-in. Absent when it is unknown or was erased after its retention.
+            ///   - signedInAt: When the browser signed in.
+            ///   - lastUsedAt: When the browser was last used, exact to the hour. Absent when no use was recorded.
+            package init(
+                id: Components.Schemas.Id,
+                current: Swift.Bool,
+                ip: Swift.String? = nil,
+                userAgent: Swift.String? = nil,
+                signedInAt: Foundation.Date,
+                lastUsedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.current = current
+                self.ip = ip
+                self.userAgent = userAgent
+                self.signedInAt = signedInAt
+                self.lastUsedAt = lastUsedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case current
+                case ip
+                case userAgent = "user_agent"
+                case signedInAt = "signed_in_at"
+                case lastUsedAt = "last_used_at"
+            }
+        }
+        /// The browsers signed in to the authenticated user's account, the one that asks first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/BrowserSessionList`.
+        package struct BrowserSessionList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BrowserSessionList/items`.
+            package var items: [Components.Schemas.BrowserSession]
+            /// Creates a new `BrowserSessionList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.BrowserSession]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// An app the authenticated user authorized: the user's grants of one OAuth client that still
+        /// work. The name and the website are what the app says about itself; `registration`,
+        /// `client_id` and `registered_by` are what the server knows.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AuthorizedApp`.
+        package struct AuthorizedApp: Codable, Hashable, Sendable {
+            /// The ID of the client, which `DELETE /authorized_apps/{id}` takes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/id`.
+            package var id: Components.Schemas.Id
+            /// The client's public identifier. For an app registered by its Client ID Metadata Document it
+            /// is the document's `https` URL, whose host shows where the app comes from.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/client_id`.
+            package var clientId: Swift.String
+            /// The app's name, as the app gives it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/name`.
+            package var name: Swift.String
+            /// The app's home page, as the app gives it. Absent when it gave none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/website`.
+            package var website: Swift.String?
+            /// How the app was registered: `first_party` for the server's own client, `user` for an app a
+            /// user registered, `metadata_document` for a Client ID Metadata Document, and `dynamic` for
+            /// dynamic client registration (self-declared).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/registration`.
+            @frozen package enum RegistrationPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case firstParty = "first_party"
+                case user = "user"
+                case metadataDocument = "metadata_document"
+                case dynamic = "dynamic"
+            }
+            /// How the app was registered: `first_party` for the server's own client, `user` for an app a
+            /// user registered, `metadata_document` for a Client ID Metadata Document, and `dynamic` for
+            /// dynamic client registration (self-declared).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/registration`.
+            package var registration: Components.Schemas.AuthorizedApp.RegistrationPayload
+            /// The username of the user who registered the app (`user` only). Absent otherwise.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/registered_by`.
+            package var registeredBy: Swift.String?
+            /// Whether the app is one of the server's own clients.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/first_party`.
+            package var firstParty: Swift.Bool
+            /// The scopes the user granted, space separated, as the union of the app's working grants.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/scope`.
+            package var scope: Swift.String
+            /// When the user first authorized the app (the oldest of its working grants).
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/authorized_at`.
+            package var authorizedAt: Foundation.Date
+            /// When the app last made a request with a grant of the user, exact to the hour. Absent when
+            /// no use was recorded.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AuthorizedApp/last_used_at`.
+            package var lastUsedAt: Foundation.Date?
+            /// Creates a new `AuthorizedApp`.
+            ///
+            /// - Parameters:
+            ///   - id: The ID of the client, which `DELETE /authorized_apps/{id}` takes.
+            ///   - clientId: The client's public identifier. For an app registered by its Client ID Metadata Document it
+            ///   - name: The app's name, as the app gives it.
+            ///   - website: The app's home page, as the app gives it. Absent when it gave none.
+            ///   - registration: How the app was registered: `first_party` for the server's own client, `user` for an app a
+            ///   - registeredBy: The username of the user who registered the app (`user` only). Absent otherwise.
+            ///   - firstParty: Whether the app is one of the server's own clients.
+            ///   - scope: The scopes the user granted, space separated, as the union of the app's working grants.
+            ///   - authorizedAt: When the user first authorized the app (the oldest of its working grants).
+            ///   - lastUsedAt: When the app last made a request with a grant of the user, exact to the hour. Absent when
+            package init(
+                id: Components.Schemas.Id,
+                clientId: Swift.String,
+                name: Swift.String,
+                website: Swift.String? = nil,
+                registration: Components.Schemas.AuthorizedApp.RegistrationPayload,
+                registeredBy: Swift.String? = nil,
+                firstParty: Swift.Bool,
+                scope: Swift.String,
+                authorizedAt: Foundation.Date,
+                lastUsedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.clientId = clientId
+                self.name = name
+                self.website = website
+                self.registration = registration
+                self.registeredBy = registeredBy
+                self.firstParty = firstParty
+                self.scope = scope
+                self.authorizedAt = authorizedAt
+                self.lastUsedAt = lastUsedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case clientId = "client_id"
+                case name
+                case website
+                case registration
+                case registeredBy = "registered_by"
+                case firstParty = "first_party"
+                case scope
+                case authorizedAt = "authorized_at"
+                case lastUsedAt = "last_used_at"
+            }
+        }
+        /// The apps the authenticated user authorized, one per client, most recently used first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AuthorizedAppList`.
+        package struct AuthorizedAppList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AuthorizedAppList/items`.
+            package var items: [Components.Schemas.AuthorizedApp]
+            /// Creates a new `AuthorizedAppList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.AuthorizedApp]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
             }
         }
         /// A capability that a role grants. `manage_accounts`: the accounts and their moderation
@@ -8523,6 +11651,78 @@ extension Components {
             case keepPostsLonger = "keep_posts_longer"
             case createArticles = "create_articles"
             case createEvents = "create_events"
+        }
+        /// A local custom emoji that the picker offers. Picking it inserts
+        /// `:shortcode:` into the text.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/PickerCustomEmoji`.
+        package struct PickerCustomEmoji: Codable, Hashable, Sendable {
+            /// The shortcode, without the colons around it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PickerCustomEmoji/shortcode`.
+            package var shortcode: Swift.String
+            /// The URL of the image, animated when the emoji is.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PickerCustomEmoji/url`.
+            package var url: Swift.String
+            /// The URL of a still image of the emoji.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PickerCustomEmoji/static_url`.
+            package var staticUrl: Swift.String
+            /// The category that the picker groups the emoji in; absent for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PickerCustomEmoji/category`.
+            package var category: Swift.String?
+            /// Other names that a search of the picker finds the emoji by.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PickerCustomEmoji/aliases`.
+            package var aliases: [Swift.String]
+            /// Creates a new `PickerCustomEmoji`.
+            ///
+            /// - Parameters:
+            ///   - shortcode: The shortcode, without the colons around it.
+            ///   - url: The URL of the image, animated when the emoji is.
+            ///   - staticUrl: The URL of a still image of the emoji.
+            ///   - category: The category that the picker groups the emoji in; absent for none.
+            ///   - aliases: Other names that a search of the picker finds the emoji by.
+            package init(
+                shortcode: Swift.String,
+                url: Swift.String,
+                staticUrl: Swift.String,
+                category: Swift.String? = nil,
+                aliases: [Swift.String]
+            ) {
+                self.shortcode = shortcode
+                self.url = url
+                self.staticUrl = staticUrl
+                self.category = category
+                self.aliases = aliases
+            }
+            package enum CodingKeys: String, CodingKey {
+                case shortcode
+                case url
+                case staticUrl = "static_url"
+                case category
+                case aliases
+            }
+        }
+        /// The custom emoji of the picker.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PickerCustomEmojiList`.
+        package struct PickerCustomEmojiList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PickerCustomEmojiList/items`.
+            package var items: [Components.Schemas.PickerCustomEmoji]
+            /// Creates a new `PickerCustomEmojiList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.PickerCustomEmoji]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
         }
         /// The poll of a status; omitted when the status has none. The counts of a poll of
         /// another server are those its server last reported. A poll whose author hides the votes of
@@ -12883,6 +16083,18 @@ extension Components {
                 case participantsCount = "participants_count"
             }
         }
+        /// Why the user may not subscribe to a supporter plan or tip: `not_local`, not a user
+        /// of this server; `email_unverified`, the primary email address is not verified;
+        /// `restricted`, the account is suspended or its deletion is done or scheduled. Omitted when
+        /// the user may.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterIneligibleReason`.
+        @frozen package enum SupporterIneligibleReason: String, Codable, Hashable, Sendable, CaseIterable {
+            case notLocal = "not_local"
+            case emailUnverified = "email_unverified"
+            case restricted = "restricted"
+        }
         /// Why a `lapsed`, `expired`, or `revoked` subscription lost the plan's role; omitted in the
         /// other states. `lapsed`: no payment succeeded within 7 days after a payment failed, or the
         /// subscription is paused. `reversed`: a payment was refunded in full or charged back.
@@ -12907,6 +16119,226 @@ extension Components {
         @frozen package enum SupporterInterval: String, Codable, Hashable, Sendable, CaseIterable {
             case month = "month"
             case year = "year"
+        }
+        /// A member on the supporter list.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterListEntry`.
+        package struct SupporterListEntry: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SupporterListEntry/plan_id`.
+            package var planId: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/SupporterListEntry/account`.
+            package var account: Components.Schemas.Account
+            /// Creates a new `SupporterListEntry`.
+            ///
+            /// - Parameters:
+            ///   - planId:
+            ///   - account:
+            package init(
+                planId: Components.Schemas.Id,
+                account: Components.Schemas.Account
+            ) {
+                self.planId = planId
+                self.account = account
+            }
+            package enum CodingKeys: String, CodingKey {
+                case planId = "plan_id"
+                case account
+            }
+        }
+        /// A page of the supporter list: the members by plan, in the order of `plans`, newest first
+        /// within a plan.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterListPage`.
+        package struct SupporterListPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SupporterListPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/SupporterListPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// The plans that are not retired, in their order (the lowest first), on every page.
+                ///
+                /// - Remark: Generated from `#/components/schemas/SupporterListPage/value2/plans`.
+                package var plans: [Components.Schemas.SupporterListPlan]
+                /// - Remark: Generated from `#/components/schemas/SupporterListPage/value2/items`.
+                package var items: [Components.Schemas.SupporterListEntry]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - plans: The plans that are not retired, in their order (the lowest first), on every page.
+                ///   - items:
+                package init(
+                    plans: [Components.Schemas.SupporterListPlan],
+                    items: [Components.Schemas.SupporterListEntry]
+                ) {
+                    self.plans = plans
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case plans
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/SupporterListPage/value2`.
+            package var value2: Components.Schemas.SupporterListPage.Value2Payload
+            /// Creates a new `SupporterListPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.SupporterListPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// A plan of the supporter list. The name is written by the administrators in any language;
+        /// render it with `dir="auto"`.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterListPlan`.
+        package struct SupporterListPlan: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SupporterListPlan/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/SupporterListPlan/name`.
+            package var name: Swift.String
+            /// Creates a new `SupporterListPlan`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            package init(
+                id: Components.Schemas.Id,
+                name: Swift.String
+            ) {
+                self.id = id
+                self.name = name
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case name
+            }
+        }
+        /// Whether the user is on the supporter list.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterListing`.
+        package struct SupporterListing: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SupporterListing/listed`.
+            package var listed: Swift.Bool
+            /// Creates a new `SupporterListing`.
+            ///
+            /// - Parameters:
+            ///   - listed:
+            package init(listed: Swift.Bool) {
+                self.listed = listed
+            }
+            package enum CodingKeys: String, CodingKey {
+                case listed
+            }
+        }
+        /// A supporter plan that takes subscriptions. The name and the description are written by
+        /// the administrators in any language; render them with `dir="auto"`.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterPlan`.
+        package struct SupporterPlan: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SupporterPlan/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/SupporterPlan/name`.
+            package var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SupporterPlan/description`.
+            package var description: Swift.String
+            /// A higher rank is a higher plan, which includes everything of the lower ones.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SupporterPlan/rank`.
+            package var rank: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/SupporterPlan/monthly_price`.
+            package var monthlyPrice: Components.Schemas.Money
+            /// - Remark: Generated from `#/components/schemas/SupporterPlan/yearly_price`.
+            package var yearlyPrice: Components.Schemas.Money
+            /// Creates a new `SupporterPlan`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - description:
+            ///   - rank: A higher rank is a higher plan, which includes everything of the lower ones.
+            ///   - monthlyPrice:
+            ///   - yearlyPrice:
+            package init(
+                id: Components.Schemas.Id,
+                name: Swift.String,
+                description: Swift.String,
+                rank: Swift.Int,
+                monthlyPrice: Components.Schemas.Money,
+                yearlyPrice: Components.Schemas.Money
+            ) {
+                self.id = id
+                self.name = name
+                self.description = description
+                self.rank = rank
+                self.monthlyPrice = monthlyPrice
+                self.yearlyPrice = yearlyPrice
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case description
+                case rank
+                case monthlyPrice = "monthly_price"
+                case yearlyPrice = "yearly_price"
+            }
+        }
+        /// The supporter plans that take subscriptions, by rank.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SupporterPlanList`.
+        package struct SupporterPlanList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SupporterPlanList/items`.
+            package var items: [Components.Schemas.SupporterPlan]
+            /// Creates a new `SupporterPlanList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.SupporterPlan]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// The amounts that a tip may be, smallest first, all in one currency.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TipAmounts`.
+        package struct TipAmounts: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TipAmounts/amounts`.
+            package var amounts: [Components.Schemas.Money]
+            /// - Remark: Generated from `#/components/schemas/TipAmounts/ineligible_reason`.
+            package var ineligibleReason: Components.Schemas.SupporterIneligibleReason?
+            /// Creates a new `TipAmounts`.
+            ///
+            /// - Parameters:
+            ///   - amounts:
+            ///   - ineligibleReason:
+            package init(
+                amounts: [Components.Schemas.Money],
+                ineligibleReason: Components.Schemas.SupporterIneligibleReason? = nil
+            ) {
+                self.amounts = amounts
+                self.ineligibleReason = ineligibleReason
+            }
+            package enum CodingKeys: String, CodingKey {
+                case amounts
+                case ineligibleReason = "ineligible_reason"
+            }
         }
         /// A change to a lower plan or to the monthly price that waits for the end of the period.
         ///
@@ -13191,6 +16623,23 @@ extension Components {
                 case logoUrl = "logo_url"
             }
         }
+        /// Whether to show the badge of the role on the authenticated user's profile.
+        ///
+        /// - Remark: Generated from `#/components/schemas/UpdateBadgeChoiceRequest`.
+        package struct UpdateBadgeChoiceRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/UpdateBadgeChoiceRequest/displayed`.
+            package var displayed: Swift.Bool
+            /// Creates a new `UpdateBadgeChoiceRequest`.
+            ///
+            /// - Parameters:
+            ///   - displayed:
+            package init(displayed: Swift.Bool) {
+                self.displayed = displayed
+            }
+            package enum CodingKeys: String, CodingKey {
+                case displayed
+            }
+        }
         /// A change of the profile; properties left out keep their current values.
         ///
         /// - Remark: Generated from `#/components/schemas/UpdateCredentialsRequest`.
@@ -13320,6 +16769,43 @@ extension Components {
                 case feedEnabled = "feed_enabled"
                 case followsVisibility = "follows_visibility"
                 case attributionDomains = "attribution_domains"
+            }
+        }
+        /// The settings of a custom emoji that the user made to change; absent ones stay.
+        ///
+        /// - Remark: Generated from `#/components/schemas/UpdateOwnCustomEmojiRequest`.
+        package struct UpdateOwnCustomEmojiRequest: Codable, Hashable, Sendable {
+            /// Whether the picker offers the emoji.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateOwnCustomEmojiRequest/visible_in_picker`.
+            package var visibleInPicker: Swift.Bool?
+            /// The category in the picker, up to 64 characters; empty removes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateOwnCustomEmojiRequest/category`.
+            package var category: Swift.String?
+            /// The new aliases, each following the rules of a shortcode; at most 10.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateOwnCustomEmojiRequest/aliases`.
+            package var aliases: [Swift.String]?
+            /// Creates a new `UpdateOwnCustomEmojiRequest`.
+            ///
+            /// - Parameters:
+            ///   - visibleInPicker: Whether the picker offers the emoji.
+            ///   - category: The category in the picker, up to 64 characters; empty removes it.
+            ///   - aliases: The new aliases, each following the rules of a shortcode; at most 10.
+            package init(
+                visibleInPicker: Swift.Bool? = nil,
+                category: Swift.String? = nil,
+                aliases: [Swift.String]? = nil
+            ) {
+                self.visibleInPicker = visibleInPicker
+                self.category = category
+                self.aliases = aliases
+            }
+            package enum CodingKeys: String, CodingKey {
+                case visibleInPicker = "visible_in_picker"
+                case category
+                case aliases
             }
         }
         /// A change of the preferences; properties left out keep their current values.

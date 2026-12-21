@@ -143,6 +143,55 @@ public class FiltersClient(
   }
 
   /**
+   * Get a keyword filter
+   * A keyword filter of the user. Another user's filter is a 404, as if it did not exist.
+   *
+   * Parameters:
+   * 	 @param id The ID of the keyword filter.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.KeywordFilter] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getKeywordFilter(id: UUID, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<KeywordFilter> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/filters/${id}"""
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
    * Change a keyword filter
    * Replaces the title, action, contexts, words, and expiry of the filter, checked as in
    * `createKeywordFilter`; an `expires_at` left out makes the filter apply always. Another

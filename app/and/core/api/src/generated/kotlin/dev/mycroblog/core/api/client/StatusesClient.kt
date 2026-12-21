@@ -1,5 +1,6 @@
 package dev.mycroblog.core.api.client
 
+import dev.mycroblog.core.api.models.AppealHookDecisionRequest
 import dev.mycroblog.core.api.models.ArticlePreview
 import dev.mycroblog.core.api.models.ArticlePreviewRequest
 import dev.mycroblog.core.api.models.CreateArticleRequest
@@ -9,8 +10,10 @@ import dev.mycroblog.core.api.models.EditStatusRequest
 import dev.mycroblog.core.api.models.FollowedHashtagCollection
 import dev.mycroblog.core.api.models.Hashtag
 import dev.mycroblog.core.api.models.InteractionKind
+import dev.mycroblog.core.api.models.InteractionPolicyChange
 import dev.mycroblog.core.api.models.InteractionRequest
 import dev.mycroblog.core.api.models.InteractionRequestPage
+import dev.mycroblog.core.api.models.OwnHookAppeal
 import dev.mycroblog.core.api.models.ReactToStatusRequest
 import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.api.models.StatusContext
@@ -215,6 +218,137 @@ public class StatusesClient(
     return try {
       val response = httpClient.post(url) {
         `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Show the user's appeal of a post that the automated review refused
+   * Where the user's appeal of a refused post stands: `pending` until a moderator reviews it,
+   * then `upheld` (the refusal stays) or `overturned` (the user's posts are no longer reviewed,
+   * and the user posts again). A `hook_appeal_decided` notification tells the user when it is
+   * reviewed. A decision that the user has not appealed, or that is not about the user's post,
+   * is a 404, as is an appeal no longer kept.
+   *
+   *
+   * Parameters:
+   * 	 @param id The ID of the decision, `hook_decision_id` of the refusal.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.OwnHookAppeal] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getOwnHookAppeal(id: UUID, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<OwnHookAppeal> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/hook_decisions/${id}/appeal"""
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Appeal a post that the automated review refused
+   * Asks the moderators to let a refused post through (the 422
+   * `/api/v1/problems/status-rejected` of `POST /statuses`), once per decision and until its
+   * `appeal_deadline` (the instance's appeal window from the refusal, 180 days by default).
+   * People review it; the refused post is not stored, so the appeal sends its text. When a
+   * moderator overturns the decision, the user's posts are no longer reviewed and the user posts
+   * again. A second appeal is a 422 `/api/v1/problems/already-appealed`, an appeal after the
+   * deadline a 422 `/api/v1/problems/appeal-window-closed`, and an appeal of a decision that is
+   * not such a refusal a 422 `/api/v1/problems/not-appealable`. A `status_text` that is blank or
+   * too long, or a field that contains U+0000, is a 422 naming it. A decision that is not about
+   * the user's post is a 404.
+   *
+   *
+   * Parameters:
+   * 	 @param appealHookDecisionRequest 
+   * 	 @param id The ID of the decision.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.OwnHookAppeal] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun appealHookDecision(
+    appealHookDecisionRequest: AppealHookDecisionRequest,
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<OwnHookAppeal> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/hook_decisions/${id}/appeal"""
+
+    return try {
+      val response = httpClient.post(url) {
+        `header`("Accept", "application/json")
+        `header`("Content-Type", "application/json")
+        setBody(appealHookDecisionRequest)
         `header`("Idempotency-Key", idempotencyKey)
         headers {
           apiConfiguration.customHeaders.forEach { (name, value) ->
@@ -729,6 +863,78 @@ public class StatusesClient(
         add("q=${q}")
         limit?.let { add("limit=${it}") }
         cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Look up or resolve a status by its URL
+   * Finds the status whose ActivityPub id is `uri`, among the statuses the instance knows, or
+   * else fetches it from its server, as a reply button of another server asks to (the page that
+   * `Create` intents of WebFinger open). A page that serves the post, such as its `url`, is
+   * followed to the post's id. The post's parent is fetched too, one level. Posts of this
+   * instance are found by their id only.
+   *
+   * The answer is the status as `getStatus` gives it: a status that the viewer may not see is a
+   * 404, the same as a URL that leads to no post, or to an account.
+   *
+   * Only signed-in users can look a status up (anonymous requests get the 401 of
+   * `/api/v1/problems/unauthenticated`). Fetching an unknown status shares the limit of
+   * `lookupAccount`'s `resolve`, 30 fetches per account every 5 minutes (429 with
+   * `Retry-After`); finding a known one is not limited. While the instance takes nothing in from
+   * other servers (`Instance.federation.mode` `off` or `outbound`), only the known statuses are
+   * found: an unknown one is a 403 `/api/v1/problems/federation-restricted`, and nothing is
+   * fetched.
+   *
+   *
+   * Parameters:
+   * 	 @param uri The `https` URL of the post.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Status] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun lookupStatus(uri: String, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<Status> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/statuses/lookup""")
+      val params = buildList {
+        add("uri=${uri}")
       }
       if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
     }
@@ -2090,6 +2296,78 @@ public class StatusesClient(
   }
 
   /**
+   * Change who may reply to, boost, and quote the authenticated user's status
+   * Changes the `interaction_policy` of a status of the user for the kinds the request has;
+   * the others stay. Interactions approved before stay, and an approval of a quote is revoked
+   * on its own. Another account's status is a 403 when the user may see it and a 404
+   * otherwise. A `direct` status is a 404 to a token without `read:direct`, the user's own
+   * included.
+   *
+   *
+   * Parameters:
+   * 	 @param interactionPolicyChange 
+   * 	 @param id The ID of the status.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Status] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun setStatusInteractionPolicy(
+    interactionPolicyChange: InteractionPolicyChange,
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Status> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/statuses/${id}/interaction_policy"""
+
+    return try {
+      val response = httpClient.put(url) {
+        `header`("Accept", "application/json")
+        `header`("Content-Type", "application/json")
+        setBody(interactionPolicyChange)
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
    * List the statuses that quote the authenticated user's status
    * The statuses that quote a status of the user, newest first, each with its `quote` and
    * its state. Statuses the user may not see, and quotes taken away, are left
@@ -2127,6 +2405,75 @@ public class StatusesClient(
     return try {
       val response = httpClient.`get`(url) {
         `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Revoke the approval of a quote of the authenticated user's status
+   * Withdraws this server's approval of the quote: the quote shows the quoted
+   * status no more, and the quoting server is told. A quote without this server's approval
+   * (from software without approvals, or of the user's own status) is a 404, as is one revoked
+   * already.
+   *
+   *
+   * Parameters:
+   * 	 @param id The ID of the status.
+   * 	 @param quoteId The ID of the status that quotes.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [kotlin.Unit] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun revokeStatusQuoteApproval(
+    id: UUID,
+    quoteId: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Unit> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/statuses/${id}/quotes/${quoteId}/approval"""
+
+    return try {
+      val response = httpClient.delete(url) {
+        `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
         headers {
           apiConfiguration.customHeaders.forEach { (name, value) ->
             remove(name)
@@ -2245,6 +2592,60 @@ public class StatusesClient(
       }
       if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
     }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Get a hashtag
+   * The hashtag and whether the user follows it. A hashtag that no post has used yet is
+   * answered too, so that it can be followed.
+   *
+   *
+   * Parameters:
+   * 	 @param hashtag The hashtag, with or without a leading `#` (`%23`), matched under NFKC and lowercase: letters,
+   * marks, digits, and underscores with at least one letter or mark. Anything else is a 422
+   * naming `hashtag`. The hashtag `search` is written `%23search`, since `/tags/search` is the
+   * search of hashtags.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Hashtag] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getTag(hashtag: String, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<Hashtag> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/tags/${hashtag}"""
 
     return try {
       val response = httpClient.`get`(url) {

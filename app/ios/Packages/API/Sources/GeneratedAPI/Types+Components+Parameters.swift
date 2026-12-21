@@ -18,6 +18,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/AnnouncementId`.
         package typealias AnnouncementId = Components.Schemas.Id
+        /// The ID of the role whose badge it is.
+        ///
+        /// - Remark: Generated from `#/components/parameters/BadgeRoleId`.
+        package typealias BadgeRoleId = Components.Schemas.Id
         /// The ID of the conversation. The ID of a conversation that was merged into another, once a
         /// reply showed both to be one thread, names the conversation it was merged into.
         ///
@@ -28,6 +32,14 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/Cursor`.
         package typealias Cursor = Components.Schemas.Cursor
+        /// The ID of the custom emoji.
+        ///
+        /// - Remark: Generated from `#/components/parameters/CustomEmojiId`.
+        package typealias CustomEmojiId = Components.Schemas.Id
+        /// The ID of the custom emoji request.
+        ///
+        /// - Remark: Generated from `#/components/parameters/CustomEmojiRequestId`.
+        package typealias CustomEmojiRequestId = Components.Schemas.Id
         /// The ID of the draft.
         ///
         /// - Remark: Generated from `#/components/parameters/DraftId`.
@@ -48,6 +60,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/EventVoteFilter`.
         package typealias EventVoteFilter = Components.Schemas.EventVote
+        /// The ID of the decision.
+        ///
+        /// - Remark: Generated from `#/components/parameters/HookDecisionId`.
+        package typealias HookDecisionId = Components.Schemas.Id
         /// A key the client chooses per request, which makes the request safe to send again. Within
         /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
         /// anonymous client: the same address) already sent to the operation gets the first answer
@@ -68,10 +84,18 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/IfMatch`.
         package typealias IfMatch = Swift.String
+        /// The kind of the document.
+        ///
+        /// - Remark: Generated from `#/components/parameters/InstanceDocumentKind`.
+        package typealias InstanceDocumentKind = Components.Schemas.InstanceDocumentKind
         /// The ID of the interaction request.
         ///
         /// - Remark: Generated from `#/components/parameters/InteractionRequestId`.
         package typealias InteractionRequestId = Components.Schemas.Id
+        /// The ID of the invite.
+        ///
+        /// - Remark: Generated from `#/components/parameters/InviteId`.
+        package typealias InviteId = Components.Schemas.Id
         /// The maximum number of items in the page.
         ///
         /// - Remark: Generated from `#/components/parameters/Limit`.

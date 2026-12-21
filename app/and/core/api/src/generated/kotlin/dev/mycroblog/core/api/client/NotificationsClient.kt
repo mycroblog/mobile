@@ -4,7 +4,9 @@ import dev.mycroblog.core.api.models.Notification
 import dev.mycroblog.core.api.models.NotificationMarker
 import dev.mycroblog.core.api.models.NotificationMarkerUpdate
 import dev.mycroblog.core.api.models.NotificationPage
+import dev.mycroblog.core.api.models.NotificationRequest
 import dev.mycroblog.core.api.models.NotificationRequestPage
+import dev.mycroblog.core.api.models.NotificationRequestSummary
 import dev.mycroblog.core.api.models.NotificationType
 import io.ktor.client.HttpClient
 import io.ktor.client.call.NoTransformationFoundException
@@ -434,6 +436,169 @@ public class NotificationsClient(
     val url = buildString {
       append(basePath)
       append("""/notifications/requests""")
+      val params = buildList {
+        limit?.let { add("limit=${it}") }
+        cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Count the notification requests
+   * The number of requests that the list of requests shows, and of their notifications.
+   *
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.NotificationRequestSummary] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getNotificationRequestSummary(apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<NotificationRequestSummary> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/requests/summary"""
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Get a notification request
+   * The request of a source account; a 404 when the list of requests does not show one.
+   *
+   * Parameters:
+   * 	 @param id The account ID.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.NotificationRequest] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getNotificationRequest(id: UUID, apiConfiguration: ApiConfiguration = ApiConfiguration()): NetworkResult<NotificationRequest> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/requests/${id}"""
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * List the notifications of a notification request
+   * The notifications waiting in the request of a source account, newest first, without the
+   * dismissed ones and those about deleted posts; a 404 when the list of requests does not show
+   * the request.
+   *
+   *
+   * Parameters:
+   * 	 @param id The account ID.
+   * 	 @param limit The maximum number of items in the page.
+   * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.NotificationPage] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun listNotificationRequestNotifications(
+    id: UUID,
+    limit: Int? = null,
+    cursor: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<NotificationPage> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/notifications/requests/${id}/notifications""")
       val params = buildList {
         limit?.let { add("limit=${it}") }
         cursor?.let { add("cursor=${it}") }

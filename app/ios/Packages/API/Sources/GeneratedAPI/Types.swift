@@ -14,6 +14,213 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /instance`.
     /// - Remark: Generated from `#/paths//instance/get(getInstance)`.
     func getInstance(_ input: Operations.GetInstance.Input) async throws -> Operations.GetInstance.Output
+    /// List the custom emoji of the picker
+    ///
+    /// The custom emoji of the instance that the picker offers: every
+    /// enabled local emoji that is not hidden from the picker, by category (those without one
+    /// first) and shortcode. A text can use every enabled local emoji, hidden or not. The list
+    /// is not paginated.
+    ///
+    ///
+    /// - Remark: HTTP `GET /custom_emojis`.
+    /// - Remark: Generated from `#/paths//custom_emojis/get(listCustomEmojis)`.
+    func listCustomEmojis(_ input: Operations.ListCustomEmojis.Input) async throws -> Operations.ListCustomEmojis.Output
+    /// List the custom emoji that the user made
+    ///
+    /// The local custom emoji that the user made, newest first, with what the user
+    /// used of their monthly limit: the approved and pending requests to create an emoji that they
+    /// submitted this month (UTC), the limit, which a supporter plan sets and which is absent for no
+    /// limit, and when the count resets. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /custom_emojis/mine`.
+    /// - Remark: Generated from `#/paths//custom_emojis/mine/get(listOwnCustomEmojis)`.
+    func listOwnCustomEmojis(_ input: Operations.ListOwnCustomEmojis.Input) async throws -> Operations.ListOwnCustomEmojis.Output
+    /// Change a custom emoji that the user made
+    ///
+    /// Changes the aliases, the category, and the place in the picker of a local emoji that the
+    /// user made, and keeps the rest; a new image is a request
+    /// (`POST /custom_emoji_requests`). The rules of `PATCH /admin/custom_emojis/{id}` apply, and
+    /// the change is recorded in the audit log. An emoji that is not one the user made is a 404.
+    /// Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /custom_emojis/mine/{id}`.
+    /// - Remark: Generated from `#/paths//custom_emojis/mine/{id}/patch(updateOwnCustomEmoji)`.
+    func updateOwnCustomEmoji(_ input: Operations.UpdateOwnCustomEmoji.Input) async throws -> Operations.UpdateOwnCustomEmoji.Output
+    /// Delete a custom emoji that the user made
+    ///
+    /// Deletes a local emoji that the user made for good, as `DELETE /admin/custom_emojis/{id}`
+    /// does; the monthly limit counts requests, so the deletion gives no place back. A pending
+    /// request for a new image of it lapses. The deletion is recorded in the audit log. An emoji that is not one the user made
+    /// is a 404. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /custom_emojis/mine/{id}`.
+    /// - Remark: Generated from `#/paths//custom_emojis/mine/{id}/delete(deleteOwnCustomEmoji)`.
+    func deleteOwnCustomEmoji(_ input: Operations.DeleteOwnCustomEmoji.Input) async throws -> Operations.DeleteOwnCustomEmoji.Output
+    /// List the user's custom emoji requests
+    ///
+    /// The user's requests for new custom emoji and new images of their own,
+    /// newest first, in every state. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /custom_emoji_requests`.
+    /// - Remark: Generated from `#/paths//custom_emoji_requests/get(listCustomEmojiRequests)`.
+    func listCustomEmojiRequests(_ input: Operations.ListCustomEmojiRequests.Input) async throws -> Operations.ListCustomEmojiRequests.Output
+    /// Request a custom emoji or a new image of one
+    ///
+    /// Requests a new local custom emoji (`create`) or a new image of a local emoji that the user
+    /// made (`image`), which a holder of `manage_custom_emojis` approves or rejects. Until then, the request is no emoji: nothing shows its image. A pending `create`
+    /// request reserves its shortcode. The image follows the rules of `POST /admin/custom_emojis`.
+    /// A shortcode or an image that breaks the rules, a shortcode that a local emoji has or a
+    /// pending request reserves, a `create` request once the approved and pending `create`
+    /// requests that the user submitted this month (UTC) are as many as their monthly limit
+    /// (`limit_reached`), and a second pending `image`
+    /// request for an emoji (`request_pending`) are a 422
+    /// `/api/v1/problems/invalid-custom-emoji` whose `reason` says which. A `create` request
+    /// without `shortcode` and an `image` request without `emoji_id` are a 422 naming the
+    /// property, and an `image` request for an emoji that is not one the user made is a 404.
+    /// The request is recorded in the audit log and notified to the holders of
+    /// `manage_custom_emojis`. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `POST /custom_emoji_requests`.
+    /// - Remark: Generated from `#/paths//custom_emoji_requests/post(createCustomEmojiRequest)`.
+    func createCustomEmojiRequest(_ input: Operations.CreateCustomEmojiRequest.Input) async throws -> Operations.CreateCustomEmojiRequest.Output
+    /// Withdraw a custom emoji request
+    ///
+    /// Withdraws a pending request of the user, which frees its shortcode; the withdrawal is
+    /// recorded in the audit log. A request that is not pending is a 409
+    /// `/api/v1/problems/custom-emoji-request-conflict` (`not_pending`), and an unknown request
+    /// or one of another user a 404. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `POST /custom_emoji_requests/{id}/withdraw`.
+    /// - Remark: Generated from `#/paths//custom_emoji_requests/{id}/withdraw/post(withdrawCustomEmojiRequest)`.
+    func withdrawCustomEmojiRequest(_ input: Operations.WithdrawCustomEmojiRequest.Input) async throws -> Operations.WithdrawCustomEmojiRequest.Output
+    /// Get the counts of the instance
+    ///
+    /// What the landing page shows about the instance besides `GET /instance`: how many members it
+    /// has and how active they are. Only local, public data: the members are counted, never listed,
+    /// and only public posts count. The instance setting `public_counts` decides whether it shows
+    /// them; while it is off, they are left out. The counts are read again every few minutes, so
+    /// they may lag behind.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/overview`.
+    /// - Remark: Generated from `#/paths//instance/overview/get(getInstanceOverview)`.
+    func getInstanceOverview(_ input: Operations.GetInstanceOverview.Input) async throws -> Operations.GetInstanceOverview.Output
+    /// Get a document of the instance
+    ///
+    /// The body of the terms of service (`terms`), the privacy policy (`privacy_policy`) or the
+    /// commerce disclosures of the supporter plans (`commerce_disclosure`) that the instance
+    /// has published, as sanitized HTML with the time of its last revision. A 404 when the
+    /// instance has not published the document (`Instance.terms_url`,
+    /// `Instance.privacy_policy_url` and `Instance.commerce_disclosure_url` are omitted then),
+    /// and for an unknown kind. The web client shows it at `/about/terms`, `/about/privacy`
+    /// and `/about/commerce`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/documents/{kind}`.
+    /// - Remark: Generated from `#/paths//instance/documents/{kind}/get(getInstanceDocument)`.
+    func getInstanceDocument(_ input: Operations.GetInstanceDocument.Input) async throws -> Operations.GetInstanceDocument.Output
+    /// List the domains that the instance moderates
+    ///
+    /// The moderation actions in effect on remote domains that the instance lists publicly: `limit` and `suspend`, one item per action, newest first. The instance
+    /// setting `domain_actions_visibility`, which `GET /instance` gives, decides who may read it:
+    /// `off` makes it a 404, `signed_in` a 401 `/api/v1/problems/unauthenticated` for a request
+    /// without an access token, and `everyone` serves everyone. The setting `domain_actions_rationale_visibility`
+    /// decides, in the same way, who gets each action's public comment. The moderators'
+    /// private notes are never listed.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/domain_actions`.
+    /// - Remark: Generated from `#/paths//instance/domain_actions/get(listInstanceDomainActions)`.
+    func listInstanceDomainActions(_ input: Operations.ListInstanceDomainActions.Input) async throws -> Operations.ListInstanceDomainActions.Output
+    /// Total the instance's public costs by period
+    ///
+    /// The totals of the instance's costs that the instance setting `finance_visibility`
+    /// publishes. It takes the query of `GET /admin/cost_totals` and
+    /// answers the same shape: `private` makes it a 404; `totals` leaves every `breakdown` empty
+    /// and the `rules` without `sources`, which would name the providers; `breakdown` gives the
+    /// breakdown by provider, category, and currency, and the providers' rules. No level returns
+    /// the names, memos, or individual payments of the cost items. The periods stop at the one
+    /// that holds today (UTC): a `to` after today reads as today, and a `from` after today gives
+    /// no period. More than 104 weeks, 60 months, or 20 years, and `to` before `from`, are a 422
+    /// naming `to`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/cost_totals`.
+    /// - Remark: Generated from `#/paths//instance/cost_totals/get(getInstanceCostTotals)`.
+    func getInstanceCostTotals(_ input: Operations.GetInstanceCostTotals.Input) async throws -> Operations.GetInstanceCostTotals.Output
+    /// Total the instance's public income by period
+    ///
+    /// The net income that the instance setting `income_visibility` publishes. It takes the query of `GET /admin/cost_totals`: `private` makes it a
+    /// 404; `totals` gives the net of each currency by period; `plans` adds `plans`, the number
+    /// of members of each supporter plan now. Each period carries `balance`, the net less the
+    /// costs, only while `finance_visibility` is not `private` either, since the balance would
+    /// otherwise tell the hidden side. No level returns individual payments, the subscribers,
+    /// the amounts of each plan, or the gross and the fees. The periods stop at the one that
+    /// holds today (UTC): a `to` after today reads as today, and a `from` after today gives no
+    /// period. More than 104 weeks, 60 months, or 20 years, and `to` before `from`, are a 422
+    /// naming `to`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/income_totals`.
+    /// - Remark: Generated from `#/paths//instance/income_totals/get(getInstanceIncomeTotals)`.
+    func getInstanceIncomeTotals(_ input: Operations.GetInstanceIncomeTotals.Input) async throws -> Operations.GetInstanceIncomeTotals.Output
+    /// List the exchange rates the public totals use
+    ///
+    /// The exchange rates that convert the public totals to the base currency today (UTC), with
+    /// their effective dates and where they came from. It answers while the instance setting
+    /// `finance_base_currency` is set and `finance_visibility` or `income_visibility` is not
+    /// `private`; otherwise it is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/exchange_rates`.
+    /// - Remark: Generated from `#/paths//instance/exchange_rates/get(getInstanceExchangeRates)`.
+    func getInstanceExchangeRates(_ input: Operations.GetInstanceExchangeRates.Input) async throws -> Operations.GetInstanceExchangeRates.Output
+    /// List the supporter plans
+    ///
+    /// The supporter plans that take subscriptions, by rank, with their monthly and yearly
+    /// prices. A 404 while the supporter program is disabled
+    /// (`Instance.supporters_enabled`).
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/supporter_plans`.
+    /// - Remark: Generated from `#/paths//instance/supporter_plans/get(listSupporterPlans)`.
+    func listSupporterPlans(_ input: Operations.ListSupporterPlans.Input) async throws -> Operations.ListSupporterPlans.Output
+    /// List the supporters who chose to be listed
+    ///
+    /// The members of the supporter plans who chose to be listed (`PUT
+    /// /preferences/supporter_listing`), by plan in the plans' order and newest first within a
+    /// plan, with the plans that are not retired for the headings. Only each
+    /// member's account is listed: never an amount, an interval, a date, or a count. Accounts
+    /// that the viewer may not see are left out, so a page may be shorter than `limit`. The
+    /// instance setting `supporter_list_visibility` decides who may read it: `off` makes it a
+    /// 404, `signed_in` a 401 `/api/v1/problems/unauthenticated` for a request without an access
+    /// token, and `public` serves everyone. The responses always carry `X-Robots-Tag: noindex,
+    /// noarchive`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/supporters`.
+    /// - Remark: Generated from `#/paths//instance/supporters/get(listInstanceSupporters)`.
+    func listInstanceSupporters(_ input: Operations.ListInstanceSupporters.Input) async throws -> Operations.ListInstanceSupporters.Output
+    /// Get the amounts of the tips
+    ///
+    /// The amounts that a tip, a one-time payment to the server's operation with nothing in
+    /// return, may be: the operator's choices, smallest first, in one currency. A 404 while the
+    /// server takes no tips (`Instance.tips_enabled`). To a request whose access token grants
+    /// `read:supporters`, it also says why the user may not tip when they may not
+    /// (`ineligible_reason`, the check that `POST /supporter/tips` makes), and that answer is
+    /// `no-store`; a request without a token, or with one that does not grant the scope, gets the
+    /// amounts alone.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/tip_amounts`.
+    /// - Remark: Generated from `#/paths//instance/tip_amounts/get(getInstanceTipAmounts)`.
+    func getInstanceTipAmounts(_ input: Operations.GetInstanceTipAmounts.Input) async throws -> Operations.GetInstanceTipAmounts.Output
     /// Get the authenticated user's own account
     ///
     /// - Remark: HTTP `GET /accounts/verify_credentials`.
@@ -32,6 +239,44 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /accounts/update_credentials`.
     /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)`.
     func updateAccountCredentials(_ input: Operations.UpdateAccountCredentials.Input) async throws -> Operations.UpdateAccountCredentials.Output
+    /// List the authenticated user's aliases
+    ///
+    /// The accounts that the user moves from, which the user's actor names in
+    /// `alsoKnownAs`, oldest first.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/aliases`.
+    /// - Remark: Generated from `#/paths//accounts/aliases/get(listAccountAliases)`.
+    func listAccountAliases(_ input: Operations.ListAccountAliases.Input) async throws -> Operations.ListAccountAliases.Output
+    /// Add an alias to the authenticated user
+    ///
+    /// Adds the account that the user moves from as an alias: the user's actor
+    /// names it in `alsoKnownAs`, which lets that account move its followers to the user, and the
+    /// actor's `Update` goes to the user's followers as a profile change does. An alias alone
+    /// changes nothing else. `acct` is a handle or a URL, resolved to the account's actor as
+    /// `GET /accounts/lookup?resolve=true` resolves it: WebFinger and the fetch of the actor,
+    /// limited to 30 fetches per account every 5 minutes (429 with `Retry-After`).
+    ///
+    /// A handle or URL that leads to no account, the URL of something that is not an actor, the
+    /// instance actor, and the user itself are a 422 `/api/v1/problems/invalid-alias`; so is an
+    /// account that the instance does not know while it takes nothing in from other servers
+    /// (`Instance.federation.mode` `off` or `outbound`). A user has at most 5 aliases; one more
+    /// is a 422 `/api/v1/problems/too-many-aliases`. Adding an alias that the user has already
+    /// changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/aliases`.
+    /// - Remark: Generated from `#/paths//accounts/aliases/post(addAccountAlias)`.
+    func addAccountAlias(_ input: Operations.AddAccountAlias.Input) async throws -> Operations.AddAccountAlias.Output
+    /// Remove an alias of the authenticated user
+    ///
+    /// Removes an alias; the actor's `Update` goes to the user's followers as a
+    /// profile change does. Removing an alias that the user does not have changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/aliases`.
+    /// - Remark: Generated from `#/paths//accounts/aliases/delete(removeAccountAlias)`.
+    func removeAccountAlias(_ input: Operations.RemoveAccountAlias.Input) async throws -> Operations.RemoveAccountAlias.Output
     /// Get the authenticated user's preferences
     ///
     /// - Remark: HTTP `GET /preferences`.
@@ -48,6 +293,69 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /preferences`.
     /// - Remark: Generated from `#/paths//preferences/patch(updatePreferences)`.
     func updatePreferences(_ input: Operations.UpdatePreferences.Input) async throws -> Operations.UpdatePreferences.Output
+    /// Get the authenticated user's automatic deletion of old posts
+    ///
+    /// The policy that deletes the user's own posts some days after their publication, with
+    /// the server maximum in `server_limit` when it applies to the user. A user who has never
+    /// saved one gets the default policy, which is disabled; a user who signed up after the
+    /// operator set a server default got that default as their own policy.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/auto_delete`.
+    /// - Remark: Generated from `#/paths//preferences/auto_delete/get(getAutoDeletePolicy)`.
+    func getAutoDeletePolicy(_ input: Operations.GetAutoDeletePolicy.Input) async throws -> Operations.GetAutoDeletePolicy.Output
+    /// Replace the authenticated user's automatic deletion of old posts
+    ///
+    /// Replaces the whole policy. Once it is enabled, an hourly job deletes the user's posts
+    /// published more than `min_age_days` days ago, unless an exception keeps them, as the user
+    /// would delete them: each deletion is sent to the servers the post went to. A run deletes
+    /// at most 100 posts of a user, so a policy that finds more spreads their deletion over the
+    /// following hours. Boosts are not deleted. While the server maximum applies to the user,
+    /// a policy that is disabled, keeps posts longer than the maximum, or uses an exception that
+    /// the maximum does not allow is refused. A 422 problem names the property that is invalid or
+    /// over the maximum in `detail`.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/auto_delete`.
+    /// - Remark: Generated from `#/paths//preferences/auto_delete/put(updateAutoDeletePolicy)`.
+    func updateAutoDeletePolicy(_ input: Operations.UpdateAutoDeletePolicy.Input) async throws -> Operations.UpdateAutoDeletePolicy.Output
+    /// Estimate what a draft automatic deletion of old posts would delete
+    ///
+    /// Counts the user's posts that the given policy, which is not saved, would delete now,
+    /// as if it were enabled (`enabled` is ignored): posts published more than `min_age_days`
+    /// days ago that none of the exceptions keeps. The count stops at 1000 (`more` is then
+    /// true), so the call stays cheap enough to repeat as the user edits the policy. The
+    /// response also shows the oldest of those posts. While the server maximum applies to the
+    /// user, it counts what the policy deletes under the maximum (`server_limit.effective` of
+    /// `getAutoDeletePolicy` for the saved policy), so the preview of the saved policy of a bound
+    /// user shows what goes once the grace period ends. A 422 problem names the property that
+    /// is invalid in `detail`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /preferences/auto_delete/preview`.
+    /// - Remark: Generated from `#/paths//preferences/auto_delete/preview/post(previewAutoDeletePolicy)`.
+    func previewAutoDeletePolicy(_ input: Operations.PreviewAutoDeletePolicy.Input) async throws -> Operations.PreviewAutoDeletePolicy.Output
+    /// List the badges that the authenticated user may show
+    ///
+    /// The roles that the user holds and that have a badge, highest position first, with whether
+    /// the user shows each badge on their profile. Every badge is hidden until the user
+    /// shows it.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/badges`.
+    /// - Remark: Generated from `#/paths//preferences/badges/get(listBadgeChoices)`.
+    func listBadgeChoices(_ input: Operations.ListBadgeChoices.Input) async throws -> Operations.ListBadgeChoices.Output
+    /// Show or hide the badge of a role on the authenticated user's profile
+    ///
+    /// Shows or hides the badge of a role that the user holds on their profile. The
+    /// badge appears in `Account.badges` of the user's own account endpoints only, never on
+    /// posts, in lists of accounts, or to other servers. A role that the user does not hold, or
+    /// that has no badge, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/badges/{role_id}`.
+    /// - Remark: Generated from `#/paths//preferences/badges/{role_id}/put(updateBadgeChoice)`.
+    func updateBadgeChoice(_ input: Operations.UpdateBadgeChoice.Input) async throws -> Operations.UpdateBadgeChoice.Output
     /// Get the authenticated user's notification settings
     ///
     /// Whether the user gets each kind of notification in the app and by email, for the kinds
@@ -66,6 +374,24 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /preferences/notifications`.
     /// - Remark: Generated from `#/paths//preferences/notifications/patch(updateNotificationSettings)`.
     func updateNotificationSettings(_ input: Operations.UpdateNotificationSettings.Input) async throws -> Operations.UpdateNotificationSettings.Output
+    /// Get the authenticated user's notification policy
+    ///
+    /// What happens to the notifications of other accounts, by condition on their source: listed,
+    /// filtered into the request of their source, or dropped.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/notification_policy`.
+    /// - Remark: Generated from `#/paths//preferences/notification_policy/get(getNotificationPolicy)`.
+    func getNotificationPolicy(_ input: Operations.GetNotificationPolicy.Input) async throws -> Operations.GetNotificationPolicy.Output
+    /// Change the authenticated user's notification policy
+    ///
+    /// Changes the actions of the conditions in the body and keeps the others. The notifications
+    /// already created stay where they went.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /preferences/notification_policy`.
+    /// - Remark: Generated from `#/paths//preferences/notification_policy/patch(updateNotificationPolicy)`.
+    func updateNotificationPolicy(_ input: Operations.UpdateNotificationPolicy.Input) async throws -> Operations.UpdateNotificationPolicy.Output
     /// Get the authenticated user's reminders of events
     ///
     /// How long before the start of an event that the user answered going or maybe an
@@ -88,6 +414,104 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /preferences/event_reminders`.
     /// - Remark: Generated from `#/paths//preferences/event_reminders/put(updateEventReminders)`.
     func updateEventReminders(_ input: Operations.UpdateEventReminders.Input) async throws -> Operations.UpdateEventReminders.Output
+    /// Get whether the authenticated user is on the supporter list
+    ///
+    /// Whether the user chose to be listed on the supporter list (`GET /instance/supporters`). Nobody is listed until they choose to be, and the choice ends with the
+    /// subscription. A 404 for a user who is not a member of a plan (an `active`, `canceling`,
+    /// or `past_due` subscription) and while the program is disabled.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/supporter_listing`.
+    /// - Remark: Generated from `#/paths//preferences/supporter_listing/get(getSupporterListing)`.
+    func getSupporterListing(_ input: Operations.GetSupporterListing.Input) async throws -> Operations.GetSupporterListing.Output
+    /// Choose whether the authenticated user is on the supporter list
+    ///
+    /// Lists the user on the supporter list or takes them off it. The choice is one per user,
+    /// whichever plan they are a member of; it stays when the plan changes and is deleted when
+    /// the subscription ends. A 404 for a user who is not a member of a plan and while the
+    /// program is disabled.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/supporter_listing`.
+    /// - Remark: Generated from `#/paths//preferences/supporter_listing/put(updateSupporterListing)`.
+    func updateSupporterListing(_ input: Operations.UpdateSupporterListing.Input) async throws -> Operations.UpdateSupporterListing.Output
+    /// List the browsers signed in to the authenticated user's account
+    ///
+    /// One entry per browser session that still works or from which a grant of the server's own web
+    /// client still works, the browser that asks first, then the most recently used first. The apps
+    /// the user authorized are not listed here (`/authorized_apps`). Only the server's own clients
+    /// may call it.
+    ///
+    ///
+    /// - Remark: HTTP `GET /sessions`.
+    /// - Remark: Generated from `#/paths//sessions/get(listSessions)`.
+    func listSessions(_ input: Operations.ListSessions.Input) async throws -> Operations.ListSessions.Output
+    /// Sign out every browser but the one that asks
+    ///
+    /// Does for every other browser of the list what `DELETE /sessions/{id}` does for one, and
+    /// succeeds when there is no other browser. Only the server's own clients may call it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sessions/revoke_others`.
+    /// - Remark: Generated from `#/paths//sessions/revoke_others/post(revokeOtherSessions)`.
+    func revokeOtherSessions(_ input: Operations.RevokeOtherSessions.Input) async throws -> Operations.RevokeOtherSessions.Output
+    /// Sign out one of the browsers signed in to the account
+    ///
+    /// Ends the browser session and the web client's grants that started from it, so that their
+    /// access and refresh tokens stop working at once (the next request with one is a 401). The
+    /// password, two-factor authentication, and the apps the user authorized stay. An ID that is not
+    /// in the user's list is a 404, and the browser that asks is a 409 with the type
+    /// `/api/v1/problems/current-session`: signing out ends it. Only the server's own clients may
+    /// call it.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /sessions/{id}`.
+    /// - Remark: Generated from `#/paths//sessions/{id}/delete(revokeSession)`.
+    func revokeSession(_ input: Operations.RevokeSession.Input) async throws -> Operations.RevokeSession.Output
+    /// List the apps the authenticated user authorized
+    ///
+    /// One entry per client for which the user holds a grant that still works, most recently used
+    /// first (an app without a recorded use after those with one, newest authorization first). A
+    /// revoked or expired grant is not listed. The server's own web client is listed too
+    /// (`first_party`). Only the server's own clients may call it.
+    ///
+    ///
+    /// - Remark: HTTP `GET /authorized_apps`.
+    /// - Remark: Generated from `#/paths//authorized_apps/get(listAuthorizedApps)`.
+    func listAuthorizedApps(_ input: Operations.ListAuthorizedApps.Input) async throws -> Operations.ListAuthorizedApps.Output
+    /// Revoke an authorized app
+    ///
+    /// Revokes every grant of the app that the user holds, so that its access and refresh tokens
+    /// stop working at once (the next request with one is a 401). Revoking the server's own web
+    /// client signs the user out of every browser, this one included. An app the user holds no
+    /// working grant of is a 404. Only the server's own clients may call it.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /authorized_apps/{id}`.
+    /// - Remark: Generated from `#/paths//authorized_apps/{id}/delete(revokeAuthorizedApp)`.
+    func revokeAuthorizedApp(_ input: Operations.RevokeAuthorizedApp.Input) async throws -> Operations.RevokeAuthorizedApp.Output
+    /// Look up or resolve an account by its handle or URL
+    ///
+    /// Finds `username` (a local account), `username@domain`, or the `https` or `http` URL of an actor
+    /// among the accounts that the instance knows: its `uri` always, and a profile page that serves
+    /// the actor only with `resolve`, which fetches it. A leading `@` of a handle is ignored. An account that blocks the viewer, is
+    /// deactivated, or is deleted is a 404, the same as an unknown one.
+    ///
+    /// With `resolve=true`, a remote account that the instance does not know yet is fetched
+    /// from its server: a handle through WebFinger, a URL directly. Only accounts
+    /// whose handle WebFinger confirms are returned; a handle or URL that does not lead to one
+    /// is a 404. Resolving needs an access token (anonymous requests get the 401 of
+    /// `/api/v1/problems/unauthenticated`) and is limited to 30 fetches per account every
+    /// 5 minutes (429 with `Retry-After`); finding a known account is not limited. While the
+    /// instance takes nothing in from other servers (`Instance.federation.mode` `off` or
+    /// `outbound`), only the known accounts are found: resolving one that the instance does
+    /// not know, or one that is a 404 as above, is a 403 `/api/v1/problems/federation-restricted`,
+    /// and nothing is fetched.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/lookup`.
+    /// - Remark: Generated from `#/paths//accounts/lookup/get(lookupAccount)`.
+    func lookupAccount(_ input: Operations.LookupAccount.Input) async throws -> Operations.LookupAccount.Output
     /// Get the viewer's relationships with accounts
     ///
     /// Returns one relationship per requested account, in the order of the request. Accounts
@@ -125,6 +549,24 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /accounts/search`.
     /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)`.
     func searchAccounts(_ input: Operations.SearchAccounts.Input) async throws -> Operations.SearchAccounts.Output
+    /// Suggest accounts to follow
+    ///
+    /// Accounts of this server for the viewer to follow: first the accounts that the
+    /// administrators feature (the instance setting `featured_accounts`), in the order they gave,
+    /// then the accounts that published a public or local post in the last 30 days, the one that
+    /// posted last first. Each account comes once.
+    ///
+    /// Only accounts that are `discoverable` are suggested. The viewer itself, the accounts that
+    /// it follows, the accounts that it blocks, mutes, or is blocked by, and accounts that are
+    /// deactivated, deleted, or suspended are left out. There is no paging.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/suggestions`.
+    /// - Remark: Generated from `#/paths//accounts/suggestions/get(listAccountSuggestions)`.
+    func listAccountSuggestions(_ input: Operations.ListAccountSuggestions.Input) async throws -> Operations.ListAccountSuggestions.Output
     /// Get an account
     ///
     /// An account that blocks the viewer, is deactivated, or is deleted is a 404, the same as
@@ -205,6 +647,27 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /accounts/{id}/following`.
     /// - Remark: Generated from `#/paths//accounts/{id}/following/get(listAccountFollowing)`.
     func listAccountFollowing(_ input: Operations.ListAccountFollowing.Input) async throws -> Operations.ListAccountFollowing.Output
+    /// List the user's lists that have an account
+    ///
+    /// The user's lists that the account is in, oldest first.
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/lists`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/lists/get(listAccountLists)`.
+    func listAccountLists(_ input: Operations.ListAccountLists.Input) async throws -> Operations.ListAccountLists.Output
+    /// List the hashtags an account features
+    ///
+    /// The hashtags that the account features on its profile (at most 10), in the order it chose.
+    /// For a remote account they are those its server lists, as this server last fetched them
+    /// with the account. The counts read only the account's `public` and `unlisted` posts that
+    /// this server has, so a remote account's may be lower than on its server.
+    ///
+    /// An account that is not found by `getAccount` is a 404 here too: an unknown, suspended,
+    /// deactivated, or deleted account, the instance actor, and an account that blocks the viewer.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/featured_tags`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/featured_tags/get(listAccountFeaturedTags)`.
+    func listAccountFeaturedTags(_ input: Operations.ListAccountFeaturedTags.Input) async throws -> Operations.ListAccountFeaturedTags.Output
     /// Mute an account
     ///
     /// Hides the account's posts, and unless `notifications` is false its notifications,
@@ -222,6 +685,65 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /accounts/{id}/mute`.
     /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)`.
     func unmuteAccount(_ input: Operations.UnmuteAccount.Input) async throws -> Operations.UnmuteAccount.Output
+    /// Write a private note on an account
+    ///
+    /// Replaces the viewer's private note on the account, a local or a remote one. Only the
+    /// viewer reads the note (`Relationship.note`); the account is not told, and the note does
+    /// not leave this server. An empty `note` removes the note. A note on the viewer's own
+    /// account is a 422.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /accounts/{id}/note`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/note/put(setAccountNote)`.
+    func setAccountNote(_ input: Operations.SetAccountNote.Input) async throws -> Operations.SetAccountNote.Output
+    /// Remove the private note on an account
+    ///
+    /// Without a note it changes nothing. It also works on an account that blocks the user.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/note`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/note/delete(deleteAccountNote)`.
+    func deleteAccountNote(_ input: Operations.DeleteAccountNote.Input) async throws -> Operations.DeleteAccountNote.Output
+    /// Remove an account from the viewer's followers
+    ///
+    /// Ends the account's active follow of the viewer. Without one it changes nothing; a
+    /// pending request is declined with `rejectFollowRequest` instead.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/follower`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follower/delete(removeFollower)`.
+    func removeFollower(_ input: Operations.RemoveFollower.Input) async throws -> Operations.RemoveFollower.Output
+    /// Be notified of an account's new posts
+    ///
+    /// Subscribes the viewer to the account's new posts: each new post that the viewer may see
+    /// becomes a `status` notification, in the app and by Web Push, never by email. The account
+    /// is not told. An account on this server can be subscribed to with or without a follow; an
+    /// account on another server only while the viewer follows it (otherwise a 422). Subscribing to
+    /// the viewer's own account, to an account that the viewer blocks or that blocks the viewer, and
+    /// to more than 1,000 accounts is a 422. Subscribing again changes nothing. Unfollowing an
+    /// account on another server ends the subscription; a block ends it either way.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/subscribe`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/subscribe/post(subscribeAccount)`.
+    func subscribeAccount(_ input: Operations.SubscribeAccount.Input) async throws -> Operations.SubscribeAccount.Output
+    /// Stop being notified of an account's new posts
+    ///
+    /// Ends the viewer's subscription to the account's new posts, and one asked for with a follow
+    /// request that awaits the account's server. Without a subscription it changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/subscribe`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/subscribe/delete(unsubscribeAccount)`.
+    func unsubscribeAccount(_ input: Operations.UnsubscribeAccount.Input) async throws -> Operations.UnsubscribeAccount.Output
+    /// List the accounts whose new posts notify the viewer
+    ///
+    /// The viewer's subscriptions to new posts (`subscribeAccount`), newest first. Accounts that
+    /// the viewer may not see, deactivated, and deleted accounts are left out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /subscriptions`.
+    /// - Remark: Generated from `#/paths//subscriptions/get(listSubscriptions)`.
+    func listSubscriptions(_ input: Operations.ListSubscriptions.Input) async throws -> Operations.ListSubscriptions.Output
     /// List the accounts that the viewer blocks
     ///
     /// Newest block first. Deactivated and deleted accounts are left out.
@@ -294,6 +816,34 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /mutes`.
     /// - Remark: Generated from `#/paths//mutes/get(listMutes)`.
     func listMutes(_ input: Operations.ListMutes.Input) async throws -> Operations.ListMutes.Output
+    /// List the domains that the viewer mutes
+    ///
+    /// In the order of the domains.
+    ///
+    /// - Remark: HTTP `GET /domain_mutes`.
+    /// - Remark: Generated from `#/paths//domain_mutes/get(listDomainMutes)`.
+    func listDomainMutes(_ input: Operations.ListDomainMutes.Input) async throws -> Operations.ListDomainMutes.Output
+    /// Mute a domain
+    ///
+    /// Hides the posts of a remote domain and of its subdomains from the viewer's timelines
+    /// other than home, their boosts from home, and their notifications. The accounts
+    /// of the domain that the viewer follows stay on the home timeline. Nothing is sent to the
+    /// domain. Muting a domain that the viewer already mutes changes nothing. The domain is
+    /// normalized (IDNA A-labels in lower case, without a trailing dot); one that is not a
+    /// valid remote domain, or this server's own, is a 422 naming `domain`. A viewer mutes at
+    /// most 1000 domains; one more is a 422 `/api/v1/problems/too-many-domain-mutes`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /domain_mutes`.
+    /// - Remark: Generated from `#/paths//domain_mutes/post(muteDomain)`.
+    func muteDomain(_ input: Operations.MuteDomain.Input) async throws -> Operations.MuteDomain.Output
+    /// Unmute a domain
+    ///
+    /// The domain is normalized as in `muteDomain`. Without a mute it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /domain_mutes/{domain}`.
+    /// - Remark: Generated from `#/paths//domain_mutes/{domain}/delete(unmuteDomain)`.
+    func unmuteDomain(_ input: Operations.UnmuteDomain.Input) async throws -> Operations.UnmuteDomain.Output
     /// List the user's lists
     ///
     /// Every list of the user (at most 50), oldest first. Nobody else sees them.
@@ -311,6 +861,13 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /lists`.
     /// - Remark: Generated from `#/paths//lists/post(createList)`.
     func createList(_ input: Operations.CreateList.Input) async throws -> Operations.CreateList.Output
+    /// Get a list
+    ///
+    /// A list of the user. Another user's list is a 404, as if it did not exist.
+    ///
+    /// - Remark: HTTP `GET /lists/{id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/get(getList)`.
+    func getList(_ input: Operations.GetList.Input) async throws -> Operations.GetList.Output
     /// Rename a list
     ///
     /// Gives the list a new name, checked as in `createList`. Another user's list is a 404.
@@ -369,6 +926,75 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /media/{id}`.
     /// - Remark: Generated from `#/paths//media/{id}/get(getMedia)`.
     func getMedia(_ input: Operations.GetMedia.Input) async throws -> Operations.GetMedia.Output
+    /// Change the description or focal point of a media file
+    ///
+    /// Changes the description (alternative text) or the focal point of a media file of the
+    /// authenticated user that no post attaches yet; a property left out keeps its value. A
+    /// post copies the description when it attaches the file, so a file that a post attaches
+    /// is a 409 `media-attached`: edit the post instead. A file of another account is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /media/{id}`.
+    /// - Remark: Generated from `#/paths//media/{id}/patch(updateMedia)`.
+    func updateMedia(_ input: Operations.UpdateMedia.Input) async throws -> Operations.UpdateMedia.Output
+    /// List the moderation actions on the authenticated user's account
+    ///
+    /// The actions that moderators took on the user's own account, newest first,
+    /// lifted and expired ones included unless `active` is set, also those that the user was
+    /// not notified of. Each carries what the moderators chose to tell the user; never their
+    /// private note, the report the action follows from, or who filed it. `kind_label` and
+    /// `reason_category_label` are in the user's language.
+    ///
+    ///
+    /// - Remark: HTTP `GET /moderation/actions`.
+    /// - Remark: Generated from `#/paths//moderation/actions/get(listOwnModerationActions)`.
+    func listOwnModerationActions(_ input: Operations.ListOwnModerationActions.Input) async throws -> Operations.ListOwnModerationActions.Output
+    /// Appeal a moderation action on the authenticated user's account
+    ///
+    /// Asks the moderators to reconsider an action on the user's own account, once
+    /// per action and until its `appeal_deadline` (the instance's appeal window from the
+    /// action, 180 days by default; for a `ban`, also no later than the deletion of the
+    /// account 30 days after it). The moderators get an `admin_appeal` notification, and
+    /// the user an `appeal_decided` one when they decide. A second appeal of the action is a
+    /// 422 `/api/v1/problems/already-appealed`, an appeal after the deadline a 422
+    /// `/api/v1/problems/appeal-window-closed`, and an appeal of a `ban` whose account is
+    /// deleted a 422 `/api/v1/problems/not-appealable`. A `text` that is empty, too long, or
+    /// contains U+0000 is a 422 naming `text`. An action that is not on the user's account is a
+    /// 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /moderation/actions/{id}/appeal`.
+    /// - Remark: Generated from `#/paths//moderation/actions/{id}/appeal/post(appealModerationAction)`.
+    func appealModerationAction(_ input: Operations.AppealModerationAction.Input) async throws -> Operations.AppealModerationAction.Output
+    /// Show the user's appeal of a post that the automated review refused
+    ///
+    /// Where the user's appeal of a refused post stands: `pending` until a moderator reviews it,
+    /// then `upheld` (the refusal stays) or `overturned` (the user's posts are no longer reviewed,
+    /// and the user posts again). A `hook_appeal_decided` notification tells the user when it is
+    /// reviewed. A decision that the user has not appealed, or that is not about the user's post,
+    /// is a 404, as is an appeal no longer kept.
+    ///
+    ///
+    /// - Remark: HTTP `GET /hook_decisions/{id}/appeal`.
+    /// - Remark: Generated from `#/paths//hook_decisions/{id}/appeal/get(getOwnHookAppeal)`.
+    func getOwnHookAppeal(_ input: Operations.GetOwnHookAppeal.Input) async throws -> Operations.GetOwnHookAppeal.Output
+    /// Appeal a post that the automated review refused
+    ///
+    /// Asks the moderators to let a refused post through (the 422
+    /// `/api/v1/problems/status-rejected` of `POST /statuses`), once per decision and until its
+    /// `appeal_deadline` (the instance's appeal window from the refusal, 180 days by default).
+    /// People review it; the refused post is not stored, so the appeal sends its text. When a
+    /// moderator overturns the decision, the user's posts are no longer reviewed and the user posts
+    /// again. A second appeal is a 422 `/api/v1/problems/already-appealed`, an appeal after the
+    /// deadline a 422 `/api/v1/problems/appeal-window-closed`, and an appeal of a decision that is
+    /// not such a refusal a 422 `/api/v1/problems/not-appealable`. A `status_text` that is blank or
+    /// too long, or a field that contains U+0000, is a 422 naming it. A decision that is not about
+    /// the user's post is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /hook_decisions/{id}/appeal`.
+    /// - Remark: Generated from `#/paths//hook_decisions/{id}/appeal/post(appealHookDecision)`.
+    func appealHookDecision(_ input: Operations.AppealHookDecision.Input) async throws -> Operations.AppealHookDecision.Output
     /// List the authenticated user's notifications
     ///
     /// The user's notifications, newest first. Dismissed notifications, notifications about
@@ -448,6 +1074,30 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /notifications/requests`.
     /// - Remark: Generated from `#/paths//notifications/requests/get(listNotificationRequests)`.
     func listNotificationRequests(_ input: Operations.ListNotificationRequests.Input) async throws -> Operations.ListNotificationRequests.Output
+    /// Count the notification requests
+    ///
+    /// The number of requests that the list of requests shows, and of their notifications.
+    ///
+    /// - Remark: HTTP `GET /notifications/requests/summary`.
+    /// - Remark: Generated from `#/paths//notifications/requests/summary/get(getNotificationRequestSummary)`.
+    func getNotificationRequestSummary(_ input: Operations.GetNotificationRequestSummary.Input) async throws -> Operations.GetNotificationRequestSummary.Output
+    /// Get a notification request
+    ///
+    /// The request of a source account; a 404 when the list of requests does not show one.
+    ///
+    /// - Remark: HTTP `GET /notifications/requests/{id}`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/get(getNotificationRequest)`.
+    func getNotificationRequest(_ input: Operations.GetNotificationRequest.Input) async throws -> Operations.GetNotificationRequest.Output
+    /// List the notifications of a notification request
+    ///
+    /// The notifications waiting in the request of a source account, newest first, without the
+    /// dismissed ones and those about deleted posts; a 404 when the list of requests does not show
+    /// the request.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/requests/{id}/notifications`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/notifications/get(listNotificationRequestNotifications)`.
+    func listNotificationRequestNotifications(_ input: Operations.ListNotificationRequestNotifications.Input) async throws -> Operations.ListNotificationRequestNotifications.Output
     /// Accept a notification request
     ///
     /// Moves the notifications of the request into the list, unread when they are newer than the
@@ -601,6 +1251,15 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /drafts`.
     /// - Remark: Generated from `#/paths//drafts/post(createDraft)`.
     func createDraft(_ input: Operations.CreateDraft.Input) async throws -> Operations.CreateDraft.Output
+    /// Get a draft
+    ///
+    /// A draft of the user, with its `ETag` for the next save. Another user's draft is a 404, and so
+    /// is a `direct` draft without `read:direct`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /drafts/{id}`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/get(getDraft)`.
+    func getDraft(_ input: Operations.GetDraft.Input) async throws -> Operations.GetDraft.Output
     /// Replace the content of a draft
     ///
     /// Replaces the whole content of a draft. `If-Match` must be the `ETag` of the draft as the client
@@ -687,6 +1346,29 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /statuses/search`.
     /// - Remark: Generated from `#/paths//statuses/search/get(searchStatuses)`.
     func searchStatuses(_ input: Operations.SearchStatuses.Input) async throws -> Operations.SearchStatuses.Output
+    /// Look up or resolve a status by its URL
+    ///
+    /// Finds the status whose ActivityPub id is `uri`, among the statuses the instance knows, or
+    /// else fetches it from its server, as a reply button of another server asks to (the page that
+    /// `Create` intents of WebFinger open). A page that serves the post, such as its `url`, is
+    /// followed to the post's id. The post's parent is fetched too, one level. Posts of this
+    /// instance are found by their id only.
+    ///
+    /// The answer is the status as `getStatus` gives it: a status that the viewer may not see is a
+    /// 404, the same as a URL that leads to no post, or to an account.
+    ///
+    /// Only signed-in users can look a status up (anonymous requests get the 401 of
+    /// `/api/v1/problems/unauthenticated`). Fetching an unknown status shares the limit of
+    /// `lookupAccount`'s `resolve`, 30 fetches per account every 5 minutes (429 with
+    /// `Retry-After`); finding a known one is not limited. While the instance takes nothing in from
+    /// other servers (`Instance.federation.mode` `off` or `outbound`), only the known statuses are
+    /// found: an unknown one is a 403 `/api/v1/problems/federation-restricted`, and nothing is
+    /// fetched.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/lookup`.
+    /// - Remark: Generated from `#/paths//statuses/lookup/get(lookupStatus)`.
+    func lookupStatus(_ input: Operations.LookupStatus.Input) async throws -> Operations.LookupStatus.Output
     /// Get a status
     ///
     /// A status that the viewer may not see is a 404, the same as a missing one. An article comes
@@ -910,6 +1592,18 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /statuses/{id}/translation`.
     /// - Remark: Generated from `#/paths//statuses/{id}/translation/post(translateStatus)`.
     func translateStatus(_ input: Operations.TranslateStatus.Input) async throws -> Operations.TranslateStatus.Output
+    /// Change who may reply to, boost, and quote the authenticated user's status
+    ///
+    /// Changes the `interaction_policy` of a status of the user for the kinds the request has;
+    /// the others stay. Interactions approved before stay, and an approval of a quote is revoked
+    /// on its own. Another account's status is a 403 when the user may see it and a 404
+    /// otherwise. A `direct` status is a 404 to a token without `read:direct`, the user's own
+    /// included.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}/interaction_policy`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/interaction_policy/put(setStatusInteractionPolicy)`.
+    func setStatusInteractionPolicy(_ input: Operations.SetStatusInteractionPolicy.Input) async throws -> Operations.SetStatusInteractionPolicy.Output
     /// List the statuses that quote the authenticated user's status
     ///
     /// The statuses that quote a status of the user, newest first, each with its `quote` and
@@ -922,6 +1616,17 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /statuses/{id}/quotes`.
     /// - Remark: Generated from `#/paths//statuses/{id}/quotes/get(listStatusQuotes)`.
     func listStatusQuotes(_ input: Operations.ListStatusQuotes.Input) async throws -> Operations.ListStatusQuotes.Output
+    /// Revoke the approval of a quote of the authenticated user's status
+    ///
+    /// Withdraws this server's approval of the quote: the quote shows the quoted
+    /// status no more, and the quoting server is told. A quote without this server's approval
+    /// (from software without approvals, or of the user's own status) is a 404, as is one revoked
+    /// already.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/quotes/{quote_id}/approval`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/quotes/{quote_id}/approval/delete(revokeStatusQuoteApproval)`.
+    func revokeStatusQuoteApproval(_ input: Operations.RevokeStatusQuoteApproval.Input) async throws -> Operations.RevokeStatusQuoteApproval.Output
     /// Get the source of the authenticated user's status, for editing it
     ///
     /// Another account's status is a 404, the same as a missing one, and so is a `direct` status
@@ -974,6 +1679,15 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /tags/search`.
     /// - Remark: Generated from `#/paths//tags/search/get(searchTags)`.
     func searchTags(_ input: Operations.SearchTags.Input) async throws -> Operations.SearchTags.Output
+    /// Get a hashtag
+    ///
+    /// The hashtag and whether the user follows it. A hashtag that no post has used yet is
+    /// answered too, so that it can be followed.
+    ///
+    ///
+    /// - Remark: HTTP `GET /tags/{hashtag}`.
+    /// - Remark: Generated from `#/paths//tags/{hashtag}/get(getTag)`.
+    func getTag(_ input: Operations.GetTag.Input) async throws -> Operations.GetTag.Output
     /// Follow a hashtag
     ///
     /// The home timeline then also shows the `public` and `local` posts with the hashtag that the
@@ -1020,6 +1734,13 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /filters`.
     /// - Remark: Generated from `#/paths//filters/post(createKeywordFilter)`.
     func createKeywordFilter(_ input: Operations.CreateKeywordFilter.Input) async throws -> Operations.CreateKeywordFilter.Output
+    /// Get a keyword filter
+    ///
+    /// A keyword filter of the user. Another user's filter is a 404, as if it did not exist.
+    ///
+    /// - Remark: HTTP `GET /filters/{id}`.
+    /// - Remark: Generated from `#/paths//filters/{id}/get(getKeywordFilter)`.
+    func getKeywordFilter(_ input: Operations.GetKeywordFilter.Input) async throws -> Operations.GetKeywordFilter.Output
     /// Change a keyword filter
     ///
     /// Replaces the title, action, contexts, words, and expiry of the filter, checked as in
@@ -1037,6 +1758,27 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /filters/{id}`.
     /// - Remark: Generated from `#/paths//filters/{id}/delete(deleteKeywordFilter)`.
     func deleteKeywordFilter(_ input: Operations.DeleteKeywordFilter.Input) async throws -> Operations.DeleteKeywordFilter.Output
+    /// List the hashtags the user features
+    ///
+    /// The hashtags that the user features on their profile (at most 10), in the order the user
+    /// chose, with how many of the user's `public` and `unlisted` posts carry each.
+    ///
+    ///
+    /// - Remark: HTTP `GET /featured_tags`.
+    /// - Remark: Generated from `#/paths//featured_tags/get(listFeaturedTags)`.
+    func listFeaturedTags(_ input: Operations.ListFeaturedTags.Input) async throws -> Operations.ListFeaturedTags.Output
+    /// Choose the hashtags the user features
+    ///
+    /// Replaces the hashtags that the user features on their profile with `names`, in their
+    /// order; a hashtag that no post has used yet can be featured. The other servers that follow
+    /// the user learn of the change as of a change of the profile. A name that is no hashtag is a
+    /// 422, and more than 10 hashtags a 422 `/api/v1/problems/too-many-featured-tags`; either
+    /// changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /featured_tags`.
+    /// - Remark: Generated from `#/paths//featured_tags/put(setFeaturedTags)`.
+    func setFeaturedTags(_ input: Operations.SetFeaturedTags.Input) async throws -> Operations.SetFeaturedTags.Output
     /// Get the home timeline
     ///
     /// The viewer's own posts and boosts and those of the accounts the viewer follows, and the
@@ -1183,6 +1925,16 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /announcements`.
     /// - Remark: Generated from `#/paths//announcements/get(listAnnouncements)`.
     func listAnnouncements(_ input: Operations.ListAnnouncements.Input) async throws -> Operations.ListAnnouncements.Output
+    /// Get an announcement
+    ///
+    /// One announcement of `listAnnouncementHistory`: a published one whose `published_at`
+    /// has passed, one whose window has ended included (`ended`), with whether the user has read
+    /// it. A draft, a withdrawn one, one that has not started to show, or an unknown ID is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /announcements/{id}`.
+    /// - Remark: Generated from `#/paths//announcements/{id}/get(getAnnouncement)`.
+    func getAnnouncement(_ input: Operations.GetAnnouncement.Input) async throws -> Operations.GetAnnouncement.Output
     /// Mark an announcement read
     ///
     /// Records that the user read the announcement; marking it again changes nothing. An
@@ -1193,6 +1945,75 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /announcements/{id}/read`.
     /// - Remark: Generated from `#/paths//announcements/{id}/read/post(markAnnouncementRead)`.
     func markAnnouncementRead(_ input: Operations.MarkAnnouncementRead.Input) async throws -> Operations.MarkAnnouncementRead.Output
+    /// List the announcements, past ones included
+    ///
+    /// The server's announcements that have started to show to the local users: the
+    /// published ones whose `published_at` has passed, those whose window has ended included
+    /// (`ended`), and the withdrawn ones left out. The ones whose `published_at` is the latest come
+    /// first, each with whether the user has read it. Only the announcements that show now can be
+    /// marked read (`markAnnouncementRead`).
+    ///
+    ///
+    /// - Remark: HTTP `GET /announcements/history`.
+    /// - Remark: Generated from `#/paths//announcements/history/get(listAnnouncementHistory)`.
+    func listAnnouncementHistory(_ input: Operations.ListAnnouncementHistory.Input) async throws -> Operations.ListAnnouncementHistory.Output
+    /// Total the costs by period for the finance viewers
+    ///
+    /// The totals of the instance's costs for the holders of `view_finance`. It
+    /// takes the query of `GET /admin/cost_totals` and always answers its totals, their breakdown
+    /// by provider, category, and currency, and the rules that cut the periods. Each period adds
+    /// `items`, the amount of each cost item and each service of the imported costs, only while
+    /// the instance setting `finance_viewer_item_names` or `finance_viewer_item_memos` is on: an
+    /// item line carries `name` while names are shown and `memo` while memos are shown, so with
+    /// memos only it has a memo and no name. A holder of `manage_finance` reads every item line
+    /// with its name and memo whatever the settings. `viewer` reports the three settings. No
+    /// answer carries who paid what, the revisions of the prices, or who recorded the items. More
+    /// than 104 weeks, 60 months, or 20 years, and `to` before `from`, are a 422 naming `to`.
+    /// Needs the `view_finance` or the `manage_finance` permission (a 403
+    /// `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /finance/cost_totals`.
+    /// - Remark: Generated from `#/paths//finance/cost_totals/get(getFinanceCostTotals)`.
+    func getFinanceCostTotals(_ input: Operations.GetFinanceCostTotals.Input) async throws -> Operations.GetFinanceCostTotals.Output
+    /// Total the income by period for the finance viewers
+    ///
+    /// The income totals for the holders of `view_finance`. It takes
+    /// the query of `GET /admin/cost_totals` and always answers the net of each currency by
+    /// period with its `balance` against the costs, whatever `income_visibility` and
+    /// `finance_visibility` publish. `plans`, the number of members of each supporter plan now,
+    /// is present while the instance setting `finance_viewer_income` is `plans` or
+    /// `income_visibility` publishes the plans; a holder of `manage_finance` always reads it. No
+    /// answer carries individual payments, the subscribers, the amounts of each plan, or the
+    /// gross and the fees. More than 104 weeks, 60 months, or 20 years, and `to` before `from`,
+    /// are a 422 naming `to`. Needs the `view_finance` or the `manage_finance` permission (a 403
+    /// `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /finance/income_totals`.
+    /// - Remark: Generated from `#/paths//finance/income_totals/get(getFinanceIncomeTotals)`.
+    func getFinanceIncomeTotals(_ input: Operations.GetFinanceIncomeTotals.Input) async throws -> Operations.GetFinanceIncomeTotals.Output
+    /// List the exchange rates the totals use for the finance viewers
+    ///
+    /// The answer of `GET /instance/exchange_rates` for the holders of `view_finance`, whatever
+    /// `finance_visibility` and `income_visibility` publish. A 404 while the instance setting
+    /// `finance_base_currency` is empty. Needs the `view_finance` or the `manage_finance`
+    /// permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /finance/exchange_rates`.
+    /// - Remark: Generated from `#/paths//finance/exchange_rates/get(getFinanceExchangeRates)`.
+    func getFinanceExchangeRates(_ input: Operations.GetFinanceExchangeRates.Input) async throws -> Operations.GetFinanceExchangeRates.Output
+    /// Get the authenticated user's supporter subscription
+    ///
+    /// The user's subscription that goes on (any state but `expired`, `revoked`, and
+    /// `abandoned`), and why the user cannot subscribe when they cannot. A 404
+    /// while the supporter program is disabled (`Instance.supporters_enabled`).
+    ///
+    ///
+    /// - Remark: HTTP `GET /supporter/subscription`.
+    /// - Remark: Generated from `#/paths//supporter/subscription/get(getOwnSupporterSubscription)`.
+    func getOwnSupporterSubscription(_ input: Operations.GetOwnSupporterSubscription.Input) async throws -> Operations.GetOwnSupporterSubscription.Output
     /// List the open voice chat rooms
     ///
     /// The open voice chat rooms that the user sees: the rooms where the user follows the host or
@@ -1830,6 +2651,62 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /events/{id}/candidates/{candidate_id}/confirm`.
     /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/confirm/post(confirmEventCandidate)`.
     func confirmEventCandidate(_ input: Operations.ConfirmEventCandidate.Input) async throws -> Operations.ConfirmEventCandidate.Output
+    /// List the user's own invites
+    ///
+    /// The invites that the user created as a member, newest first, with how they
+    /// have been used, and what the user may do: whether they may create an invite now
+    /// (`can_create`) and why not (`cannot_create_reason`), the caps of the instance settings,
+    /// and how many usable invites they hold.
+    /// A user who may no longer create invites still lists and revokes the ones they made; an
+    /// otherwise usable one is then `creator_ineligible`. Invites of the staff
+    /// (`/admin/invites`) are not listed.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /invites`.
+    /// - Remark: Generated from `#/paths//invites/get(listOwnInvites)`.
+    func listOwnInvites(_ input: Operations.ListOwnInvites.Input) async throws -> Operations.ListOwnInvites.Output
+    /// Create an invite of the user's own
+    ///
+    /// Creates an invite with a new random code that people use to sign up while the
+    /// registration mode is `open`, `approval`, or `invite`. In `approval` mode a
+    /// person who signs up with it is approved at once. The user may create one when the
+    /// instance setting `invite_creators` is `everyone` or their roles have `create_invites`,
+    /// their account is neither suspended nor limited, their registration is approved, and the
+    /// registration mode is not `closed`; otherwise a 403 `/api/v1/problems/invites-not-allowed`
+    /// whose `reason` says which.
+    /// `max_uses` defaults to 1 and `expires_in` to 7 days (or the caps when they are lower); a
+    /// value over the cap of the instance settings (`member_invite_max_uses`,
+    /// `member_invite_max_lifetime_seconds`) is a 422 naming it. A user who already holds
+    /// `member_invite_max_active` usable invites gets a 409
+    /// `/api/v1/problems/too-many-invites`. The creation is recorded in the audit log with the
+    /// user as the actor. Every sign-up with the invite checks again that the user may create
+    /// invites; while they may not, the invite does not work.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /invites`.
+    /// - Remark: Generated from `#/paths//invites/post(createOwnInvite)`.
+    func createOwnInvite(_ input: Operations.CreateOwnInvite.Input) async throws -> Operations.CreateOwnInvite.Output
+    /// Revoke an invite of the user's own
+    ///
+    /// The invite stops working at once; the people who signed up with it keep their accounts.
+    /// Revoking a revoked invite changes nothing. The revocation is recorded in the audit log
+    /// with the user as the actor. A user revokes their own invites even when they may no longer
+    /// create invites. An unknown ID, or an invite that the user did not create as a member, is
+    /// a 404.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /invites/{id}/revoke`.
+    /// - Remark: Generated from `#/paths//invites/{id}/revoke/post(revokeOwnInvite)`.
+    func revokeOwnInvite(_ input: Operations.RevokeOwnInvite.Input) async throws -> Operations.RevokeOwnInvite.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -1840,6 +2717,313 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//instance/get(getInstance)`.
     package func getInstance(headers: Operations.GetInstance.Input.Headers = .init()) async throws -> Operations.GetInstance.Output {
         try await getInstance(Operations.GetInstance.Input(headers: headers))
+    }
+    /// List the custom emoji of the picker
+    ///
+    /// The custom emoji of the instance that the picker offers: every
+    /// enabled local emoji that is not hidden from the picker, by category (those without one
+    /// first) and shortcode. A text can use every enabled local emoji, hidden or not. The list
+    /// is not paginated.
+    ///
+    ///
+    /// - Remark: HTTP `GET /custom_emojis`.
+    /// - Remark: Generated from `#/paths//custom_emojis/get(listCustomEmojis)`.
+    package func listCustomEmojis(headers: Operations.ListCustomEmojis.Input.Headers = .init()) async throws -> Operations.ListCustomEmojis.Output {
+        try await listCustomEmojis(Operations.ListCustomEmojis.Input(headers: headers))
+    }
+    /// List the custom emoji that the user made
+    ///
+    /// The local custom emoji that the user made, newest first, with what the user
+    /// used of their monthly limit: the approved and pending requests to create an emoji that they
+    /// submitted this month (UTC), the limit, which a supporter plan sets and which is absent for no
+    /// limit, and when the count resets. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /custom_emojis/mine`.
+    /// - Remark: Generated from `#/paths//custom_emojis/mine/get(listOwnCustomEmojis)`.
+    package func listOwnCustomEmojis(
+        query: Operations.ListOwnCustomEmojis.Input.Query = .init(),
+        headers: Operations.ListOwnCustomEmojis.Input.Headers = .init()
+    ) async throws -> Operations.ListOwnCustomEmojis.Output {
+        try await listOwnCustomEmojis(Operations.ListOwnCustomEmojis.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Change a custom emoji that the user made
+    ///
+    /// Changes the aliases, the category, and the place in the picker of a local emoji that the
+    /// user made, and keeps the rest; a new image is a request
+    /// (`POST /custom_emoji_requests`). The rules of `PATCH /admin/custom_emojis/{id}` apply, and
+    /// the change is recorded in the audit log. An emoji that is not one the user made is a 404.
+    /// Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /custom_emojis/mine/{id}`.
+    /// - Remark: Generated from `#/paths//custom_emojis/mine/{id}/patch(updateOwnCustomEmoji)`.
+    package func updateOwnCustomEmoji(
+        path: Operations.UpdateOwnCustomEmoji.Input.Path,
+        headers: Operations.UpdateOwnCustomEmoji.Input.Headers = .init(),
+        body: Operations.UpdateOwnCustomEmoji.Input.Body
+    ) async throws -> Operations.UpdateOwnCustomEmoji.Output {
+        try await updateOwnCustomEmoji(Operations.UpdateOwnCustomEmoji.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a custom emoji that the user made
+    ///
+    /// Deletes a local emoji that the user made for good, as `DELETE /admin/custom_emojis/{id}`
+    /// does; the monthly limit counts requests, so the deletion gives no place back. A pending
+    /// request for a new image of it lapses. The deletion is recorded in the audit log. An emoji that is not one the user made
+    /// is a 404. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /custom_emojis/mine/{id}`.
+    /// - Remark: Generated from `#/paths//custom_emojis/mine/{id}/delete(deleteOwnCustomEmoji)`.
+    package func deleteOwnCustomEmoji(
+        path: Operations.DeleteOwnCustomEmoji.Input.Path,
+        headers: Operations.DeleteOwnCustomEmoji.Input.Headers = .init()
+    ) async throws -> Operations.DeleteOwnCustomEmoji.Output {
+        try await deleteOwnCustomEmoji(Operations.DeleteOwnCustomEmoji.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the user's custom emoji requests
+    ///
+    /// The user's requests for new custom emoji and new images of their own,
+    /// newest first, in every state. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /custom_emoji_requests`.
+    /// - Remark: Generated from `#/paths//custom_emoji_requests/get(listCustomEmojiRequests)`.
+    package func listCustomEmojiRequests(
+        query: Operations.ListCustomEmojiRequests.Input.Query = .init(),
+        headers: Operations.ListCustomEmojiRequests.Input.Headers = .init()
+    ) async throws -> Operations.ListCustomEmojiRequests.Output {
+        try await listCustomEmojiRequests(Operations.ListCustomEmojiRequests.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Request a custom emoji or a new image of one
+    ///
+    /// Requests a new local custom emoji (`create`) or a new image of a local emoji that the user
+    /// made (`image`), which a holder of `manage_custom_emojis` approves or rejects. Until then, the request is no emoji: nothing shows its image. A pending `create`
+    /// request reserves its shortcode. The image follows the rules of `POST /admin/custom_emojis`.
+    /// A shortcode or an image that breaks the rules, a shortcode that a local emoji has or a
+    /// pending request reserves, a `create` request once the approved and pending `create`
+    /// requests that the user submitted this month (UTC) are as many as their monthly limit
+    /// (`limit_reached`), and a second pending `image`
+    /// request for an emoji (`request_pending`) are a 422
+    /// `/api/v1/problems/invalid-custom-emoji` whose `reason` says which. A `create` request
+    /// without `shortcode` and an `image` request without `emoji_id` are a 422 naming the
+    /// property, and an `image` request for an emoji that is not one the user made is a 404.
+    /// The request is recorded in the audit log and notified to the holders of
+    /// `manage_custom_emojis`. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `POST /custom_emoji_requests`.
+    /// - Remark: Generated from `#/paths//custom_emoji_requests/post(createCustomEmojiRequest)`.
+    package func createCustomEmojiRequest(
+        headers: Operations.CreateCustomEmojiRequest.Input.Headers = .init(),
+        body: Operations.CreateCustomEmojiRequest.Input.Body
+    ) async throws -> Operations.CreateCustomEmojiRequest.Output {
+        try await createCustomEmojiRequest(Operations.CreateCustomEmojiRequest.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Withdraw a custom emoji request
+    ///
+    /// Withdraws a pending request of the user, which frees its shortcode; the withdrawal is
+    /// recorded in the audit log. A request that is not pending is a 409
+    /// `/api/v1/problems/custom-emoji-request-conflict` (`not_pending`), and an unknown request
+    /// or one of another user a 404. Needs the `create_custom_emojis` permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `POST /custom_emoji_requests/{id}/withdraw`.
+    /// - Remark: Generated from `#/paths//custom_emoji_requests/{id}/withdraw/post(withdrawCustomEmojiRequest)`.
+    package func withdrawCustomEmojiRequest(
+        path: Operations.WithdrawCustomEmojiRequest.Input.Path,
+        headers: Operations.WithdrawCustomEmojiRequest.Input.Headers = .init()
+    ) async throws -> Operations.WithdrawCustomEmojiRequest.Output {
+        try await withdrawCustomEmojiRequest(Operations.WithdrawCustomEmojiRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Get the counts of the instance
+    ///
+    /// What the landing page shows about the instance besides `GET /instance`: how many members it
+    /// has and how active they are. Only local, public data: the members are counted, never listed,
+    /// and only public posts count. The instance setting `public_counts` decides whether it shows
+    /// them; while it is off, they are left out. The counts are read again every few minutes, so
+    /// they may lag behind.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/overview`.
+    /// - Remark: Generated from `#/paths//instance/overview/get(getInstanceOverview)`.
+    package func getInstanceOverview(headers: Operations.GetInstanceOverview.Input.Headers = .init()) async throws -> Operations.GetInstanceOverview.Output {
+        try await getInstanceOverview(Operations.GetInstanceOverview.Input(headers: headers))
+    }
+    /// Get a document of the instance
+    ///
+    /// The body of the terms of service (`terms`), the privacy policy (`privacy_policy`) or the
+    /// commerce disclosures of the supporter plans (`commerce_disclosure`) that the instance
+    /// has published, as sanitized HTML with the time of its last revision. A 404 when the
+    /// instance has not published the document (`Instance.terms_url`,
+    /// `Instance.privacy_policy_url` and `Instance.commerce_disclosure_url` are omitted then),
+    /// and for an unknown kind. The web client shows it at `/about/terms`, `/about/privacy`
+    /// and `/about/commerce`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/documents/{kind}`.
+    /// - Remark: Generated from `#/paths//instance/documents/{kind}/get(getInstanceDocument)`.
+    package func getInstanceDocument(
+        path: Operations.GetInstanceDocument.Input.Path,
+        headers: Operations.GetInstanceDocument.Input.Headers = .init()
+    ) async throws -> Operations.GetInstanceDocument.Output {
+        try await getInstanceDocument(Operations.GetInstanceDocument.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the domains that the instance moderates
+    ///
+    /// The moderation actions in effect on remote domains that the instance lists publicly: `limit` and `suspend`, one item per action, newest first. The instance
+    /// setting `domain_actions_visibility`, which `GET /instance` gives, decides who may read it:
+    /// `off` makes it a 404, `signed_in` a 401 `/api/v1/problems/unauthenticated` for a request
+    /// without an access token, and `everyone` serves everyone. The setting `domain_actions_rationale_visibility`
+    /// decides, in the same way, who gets each action's public comment. The moderators'
+    /// private notes are never listed.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/domain_actions`.
+    /// - Remark: Generated from `#/paths//instance/domain_actions/get(listInstanceDomainActions)`.
+    package func listInstanceDomainActions(
+        query: Operations.ListInstanceDomainActions.Input.Query = .init(),
+        headers: Operations.ListInstanceDomainActions.Input.Headers = .init()
+    ) async throws -> Operations.ListInstanceDomainActions.Output {
+        try await listInstanceDomainActions(Operations.ListInstanceDomainActions.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Total the instance's public costs by period
+    ///
+    /// The totals of the instance's costs that the instance setting `finance_visibility`
+    /// publishes. It takes the query of `GET /admin/cost_totals` and
+    /// answers the same shape: `private` makes it a 404; `totals` leaves every `breakdown` empty
+    /// and the `rules` without `sources`, which would name the providers; `breakdown` gives the
+    /// breakdown by provider, category, and currency, and the providers' rules. No level returns
+    /// the names, memos, or individual payments of the cost items. The periods stop at the one
+    /// that holds today (UTC): a `to` after today reads as today, and a `from` after today gives
+    /// no period. More than 104 weeks, 60 months, or 20 years, and `to` before `from`, are a 422
+    /// naming `to`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/cost_totals`.
+    /// - Remark: Generated from `#/paths//instance/cost_totals/get(getInstanceCostTotals)`.
+    package func getInstanceCostTotals(
+        query: Operations.GetInstanceCostTotals.Input.Query,
+        headers: Operations.GetInstanceCostTotals.Input.Headers = .init()
+    ) async throws -> Operations.GetInstanceCostTotals.Output {
+        try await getInstanceCostTotals(Operations.GetInstanceCostTotals.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Total the instance's public income by period
+    ///
+    /// The net income that the instance setting `income_visibility` publishes. It takes the query of `GET /admin/cost_totals`: `private` makes it a
+    /// 404; `totals` gives the net of each currency by period; `plans` adds `plans`, the number
+    /// of members of each supporter plan now. Each period carries `balance`, the net less the
+    /// costs, only while `finance_visibility` is not `private` either, since the balance would
+    /// otherwise tell the hidden side. No level returns individual payments, the subscribers,
+    /// the amounts of each plan, or the gross and the fees. The periods stop at the one that
+    /// holds today (UTC): a `to` after today reads as today, and a `from` after today gives no
+    /// period. More than 104 weeks, 60 months, or 20 years, and `to` before `from`, are a 422
+    /// naming `to`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/income_totals`.
+    /// - Remark: Generated from `#/paths//instance/income_totals/get(getInstanceIncomeTotals)`.
+    package func getInstanceIncomeTotals(
+        query: Operations.GetInstanceIncomeTotals.Input.Query,
+        headers: Operations.GetInstanceIncomeTotals.Input.Headers = .init()
+    ) async throws -> Operations.GetInstanceIncomeTotals.Output {
+        try await getInstanceIncomeTotals(Operations.GetInstanceIncomeTotals.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the exchange rates the public totals use
+    ///
+    /// The exchange rates that convert the public totals to the base currency today (UTC), with
+    /// their effective dates and where they came from. It answers while the instance setting
+    /// `finance_base_currency` is set and `finance_visibility` or `income_visibility` is not
+    /// `private`; otherwise it is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/exchange_rates`.
+    /// - Remark: Generated from `#/paths//instance/exchange_rates/get(getInstanceExchangeRates)`.
+    package func getInstanceExchangeRates(headers: Operations.GetInstanceExchangeRates.Input.Headers = .init()) async throws -> Operations.GetInstanceExchangeRates.Output {
+        try await getInstanceExchangeRates(Operations.GetInstanceExchangeRates.Input(headers: headers))
+    }
+    /// List the supporter plans
+    ///
+    /// The supporter plans that take subscriptions, by rank, with their monthly and yearly
+    /// prices. A 404 while the supporter program is disabled
+    /// (`Instance.supporters_enabled`).
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/supporter_plans`.
+    /// - Remark: Generated from `#/paths//instance/supporter_plans/get(listSupporterPlans)`.
+    package func listSupporterPlans(headers: Operations.ListSupporterPlans.Input.Headers = .init()) async throws -> Operations.ListSupporterPlans.Output {
+        try await listSupporterPlans(Operations.ListSupporterPlans.Input(headers: headers))
+    }
+    /// List the supporters who chose to be listed
+    ///
+    /// The members of the supporter plans who chose to be listed (`PUT
+    /// /preferences/supporter_listing`), by plan in the plans' order and newest first within a
+    /// plan, with the plans that are not retired for the headings. Only each
+    /// member's account is listed: never an amount, an interval, a date, or a count. Accounts
+    /// that the viewer may not see are left out, so a page may be shorter than `limit`. The
+    /// instance setting `supporter_list_visibility` decides who may read it: `off` makes it a
+    /// 404, `signed_in` a 401 `/api/v1/problems/unauthenticated` for a request without an access
+    /// token, and `public` serves everyone. The responses always carry `X-Robots-Tag: noindex,
+    /// noarchive`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/supporters`.
+    /// - Remark: Generated from `#/paths//instance/supporters/get(listInstanceSupporters)`.
+    package func listInstanceSupporters(
+        query: Operations.ListInstanceSupporters.Input.Query = .init(),
+        headers: Operations.ListInstanceSupporters.Input.Headers = .init()
+    ) async throws -> Operations.ListInstanceSupporters.Output {
+        try await listInstanceSupporters(Operations.ListInstanceSupporters.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get the amounts of the tips
+    ///
+    /// The amounts that a tip, a one-time payment to the server's operation with nothing in
+    /// return, may be: the operator's choices, smallest first, in one currency. A 404 while the
+    /// server takes no tips (`Instance.tips_enabled`). To a request whose access token grants
+    /// `read:supporters`, it also says why the user may not tip when they may not
+    /// (`ineligible_reason`, the check that `POST /supporter/tips` makes), and that answer is
+    /// `no-store`; a request without a token, or with one that does not grant the scope, gets the
+    /// amounts alone.
+    ///
+    ///
+    /// - Remark: HTTP `GET /instance/tip_amounts`.
+    /// - Remark: Generated from `#/paths//instance/tip_amounts/get(getInstanceTipAmounts)`.
+    package func getInstanceTipAmounts(headers: Operations.GetInstanceTipAmounts.Input.Headers = .init()) async throws -> Operations.GetInstanceTipAmounts.Output {
+        try await getInstanceTipAmounts(Operations.GetInstanceTipAmounts.Input(headers: headers))
     }
     /// Get the authenticated user's own account
     ///
@@ -1869,6 +3053,62 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// List the authenticated user's aliases
+    ///
+    /// The accounts that the user moves from, which the user's actor names in
+    /// `alsoKnownAs`, oldest first.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/aliases`.
+    /// - Remark: Generated from `#/paths//accounts/aliases/get(listAccountAliases)`.
+    package func listAccountAliases(headers: Operations.ListAccountAliases.Input.Headers = .init()) async throws -> Operations.ListAccountAliases.Output {
+        try await listAccountAliases(Operations.ListAccountAliases.Input(headers: headers))
+    }
+    /// Add an alias to the authenticated user
+    ///
+    /// Adds the account that the user moves from as an alias: the user's actor
+    /// names it in `alsoKnownAs`, which lets that account move its followers to the user, and the
+    /// actor's `Update` goes to the user's followers as a profile change does. An alias alone
+    /// changes nothing else. `acct` is a handle or a URL, resolved to the account's actor as
+    /// `GET /accounts/lookup?resolve=true` resolves it: WebFinger and the fetch of the actor,
+    /// limited to 30 fetches per account every 5 minutes (429 with `Retry-After`).
+    ///
+    /// A handle or URL that leads to no account, the URL of something that is not an actor, the
+    /// instance actor, and the user itself are a 422 `/api/v1/problems/invalid-alias`; so is an
+    /// account that the instance does not know while it takes nothing in from other servers
+    /// (`Instance.federation.mode` `off` or `outbound`). A user has at most 5 aliases; one more
+    /// is a 422 `/api/v1/problems/too-many-aliases`. Adding an alias that the user has already
+    /// changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/aliases`.
+    /// - Remark: Generated from `#/paths//accounts/aliases/post(addAccountAlias)`.
+    package func addAccountAlias(
+        headers: Operations.AddAccountAlias.Input.Headers = .init(),
+        body: Operations.AddAccountAlias.Input.Body
+    ) async throws -> Operations.AddAccountAlias.Output {
+        try await addAccountAlias(Operations.AddAccountAlias.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove an alias of the authenticated user
+    ///
+    /// Removes an alias; the actor's `Update` goes to the user's followers as a
+    /// profile change does. Removing an alias that the user does not have changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/aliases`.
+    /// - Remark: Generated from `#/paths//accounts/aliases/delete(removeAccountAlias)`.
+    package func removeAccountAlias(
+        query: Operations.RemoveAccountAlias.Input.Query,
+        headers: Operations.RemoveAccountAlias.Input.Headers = .init()
+    ) async throws -> Operations.RemoveAccountAlias.Output {
+        try await removeAccountAlias(Operations.RemoveAccountAlias.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// Get the authenticated user's preferences
     ///
     /// - Remark: HTTP `GET /preferences`.
@@ -1891,6 +3131,99 @@ extension APIProtocol {
         body: Operations.UpdatePreferences.Input.Body
     ) async throws -> Operations.UpdatePreferences.Output {
         try await updatePreferences(Operations.UpdatePreferences.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the authenticated user's automatic deletion of old posts
+    ///
+    /// The policy that deletes the user's own posts some days after their publication, with
+    /// the server maximum in `server_limit` when it applies to the user. A user who has never
+    /// saved one gets the default policy, which is disabled; a user who signed up after the
+    /// operator set a server default got that default as their own policy.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/auto_delete`.
+    /// - Remark: Generated from `#/paths//preferences/auto_delete/get(getAutoDeletePolicy)`.
+    package func getAutoDeletePolicy(headers: Operations.GetAutoDeletePolicy.Input.Headers = .init()) async throws -> Operations.GetAutoDeletePolicy.Output {
+        try await getAutoDeletePolicy(Operations.GetAutoDeletePolicy.Input(headers: headers))
+    }
+    /// Replace the authenticated user's automatic deletion of old posts
+    ///
+    /// Replaces the whole policy. Once it is enabled, an hourly job deletes the user's posts
+    /// published more than `min_age_days` days ago, unless an exception keeps them, as the user
+    /// would delete them: each deletion is sent to the servers the post went to. A run deletes
+    /// at most 100 posts of a user, so a policy that finds more spreads their deletion over the
+    /// following hours. Boosts are not deleted. While the server maximum applies to the user,
+    /// a policy that is disabled, keeps posts longer than the maximum, or uses an exception that
+    /// the maximum does not allow is refused. A 422 problem names the property that is invalid or
+    /// over the maximum in `detail`.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/auto_delete`.
+    /// - Remark: Generated from `#/paths//preferences/auto_delete/put(updateAutoDeletePolicy)`.
+    package func updateAutoDeletePolicy(
+        headers: Operations.UpdateAutoDeletePolicy.Input.Headers = .init(),
+        body: Operations.UpdateAutoDeletePolicy.Input.Body
+    ) async throws -> Operations.UpdateAutoDeletePolicy.Output {
+        try await updateAutoDeletePolicy(Operations.UpdateAutoDeletePolicy.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Estimate what a draft automatic deletion of old posts would delete
+    ///
+    /// Counts the user's posts that the given policy, which is not saved, would delete now,
+    /// as if it were enabled (`enabled` is ignored): posts published more than `min_age_days`
+    /// days ago that none of the exceptions keeps. The count stops at 1000 (`more` is then
+    /// true), so the call stays cheap enough to repeat as the user edits the policy. The
+    /// response also shows the oldest of those posts. While the server maximum applies to the
+    /// user, it counts what the policy deletes under the maximum (`server_limit.effective` of
+    /// `getAutoDeletePolicy` for the saved policy), so the preview of the saved policy of a bound
+    /// user shows what goes once the grace period ends. A 422 problem names the property that
+    /// is invalid in `detail`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /preferences/auto_delete/preview`.
+    /// - Remark: Generated from `#/paths//preferences/auto_delete/preview/post(previewAutoDeletePolicy)`.
+    package func previewAutoDeletePolicy(
+        headers: Operations.PreviewAutoDeletePolicy.Input.Headers = .init(),
+        body: Operations.PreviewAutoDeletePolicy.Input.Body
+    ) async throws -> Operations.PreviewAutoDeletePolicy.Output {
+        try await previewAutoDeletePolicy(Operations.PreviewAutoDeletePolicy.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the badges that the authenticated user may show
+    ///
+    /// The roles that the user holds and that have a badge, highest position first, with whether
+    /// the user shows each badge on their profile. Every badge is hidden until the user
+    /// shows it.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/badges`.
+    /// - Remark: Generated from `#/paths//preferences/badges/get(listBadgeChoices)`.
+    package func listBadgeChoices(headers: Operations.ListBadgeChoices.Input.Headers = .init()) async throws -> Operations.ListBadgeChoices.Output {
+        try await listBadgeChoices(Operations.ListBadgeChoices.Input(headers: headers))
+    }
+    /// Show or hide the badge of a role on the authenticated user's profile
+    ///
+    /// Shows or hides the badge of a role that the user holds on their profile. The
+    /// badge appears in `Account.badges` of the user's own account endpoints only, never on
+    /// posts, in lists of accounts, or to other servers. A role that the user does not hold, or
+    /// that has no badge, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/badges/{role_id}`.
+    /// - Remark: Generated from `#/paths//preferences/badges/{role_id}/put(updateBadgeChoice)`.
+    package func updateBadgeChoice(
+        path: Operations.UpdateBadgeChoice.Input.Path,
+        headers: Operations.UpdateBadgeChoice.Input.Headers = .init(),
+        body: Operations.UpdateBadgeChoice.Input.Body
+    ) async throws -> Operations.UpdateBadgeChoice.Output {
+        try await updateBadgeChoice(Operations.UpdateBadgeChoice.Input(
+            path: path,
             headers: headers,
             body: body
         ))
@@ -1919,6 +3252,34 @@ extension APIProtocol {
         body: Operations.UpdateNotificationSettings.Input.Body
     ) async throws -> Operations.UpdateNotificationSettings.Output {
         try await updateNotificationSettings(Operations.UpdateNotificationSettings.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the authenticated user's notification policy
+    ///
+    /// What happens to the notifications of other accounts, by condition on their source: listed,
+    /// filtered into the request of their source, or dropped.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/notification_policy`.
+    /// - Remark: Generated from `#/paths//preferences/notification_policy/get(getNotificationPolicy)`.
+    package func getNotificationPolicy(headers: Operations.GetNotificationPolicy.Input.Headers = .init()) async throws -> Operations.GetNotificationPolicy.Output {
+        try await getNotificationPolicy(Operations.GetNotificationPolicy.Input(headers: headers))
+    }
+    /// Change the authenticated user's notification policy
+    ///
+    /// Changes the actions of the conditions in the body and keeps the others. The notifications
+    /// already created stay where they went.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /preferences/notification_policy`.
+    /// - Remark: Generated from `#/paths//preferences/notification_policy/patch(updateNotificationPolicy)`.
+    package func updateNotificationPolicy(
+        headers: Operations.UpdateNotificationPolicy.Input.Headers = .init(),
+        body: Operations.UpdateNotificationPolicy.Input.Body
+    ) async throws -> Operations.UpdateNotificationPolicy.Output {
+        try await updateNotificationPolicy(Operations.UpdateNotificationPolicy.Input(
             headers: headers,
             body: body
         ))
@@ -1953,6 +3314,144 @@ extension APIProtocol {
         try await updateEventReminders(Operations.UpdateEventReminders.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Get whether the authenticated user is on the supporter list
+    ///
+    /// Whether the user chose to be listed on the supporter list (`GET /instance/supporters`). Nobody is listed until they choose to be, and the choice ends with the
+    /// subscription. A 404 for a user who is not a member of a plan (an `active`, `canceling`,
+    /// or `past_due` subscription) and while the program is disabled.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/supporter_listing`.
+    /// - Remark: Generated from `#/paths//preferences/supporter_listing/get(getSupporterListing)`.
+    package func getSupporterListing(headers: Operations.GetSupporterListing.Input.Headers = .init()) async throws -> Operations.GetSupporterListing.Output {
+        try await getSupporterListing(Operations.GetSupporterListing.Input(headers: headers))
+    }
+    /// Choose whether the authenticated user is on the supporter list
+    ///
+    /// Lists the user on the supporter list or takes them off it. The choice is one per user,
+    /// whichever plan they are a member of; it stays when the plan changes and is deleted when
+    /// the subscription ends. A 404 for a user who is not a member of a plan and while the
+    /// program is disabled.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/supporter_listing`.
+    /// - Remark: Generated from `#/paths//preferences/supporter_listing/put(updateSupporterListing)`.
+    package func updateSupporterListing(
+        headers: Operations.UpdateSupporterListing.Input.Headers = .init(),
+        body: Operations.UpdateSupporterListing.Input.Body
+    ) async throws -> Operations.UpdateSupporterListing.Output {
+        try await updateSupporterListing(Operations.UpdateSupporterListing.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the browsers signed in to the authenticated user's account
+    ///
+    /// One entry per browser session that still works or from which a grant of the server's own web
+    /// client still works, the browser that asks first, then the most recently used first. The apps
+    /// the user authorized are not listed here (`/authorized_apps`). Only the server's own clients
+    /// may call it.
+    ///
+    ///
+    /// - Remark: HTTP `GET /sessions`.
+    /// - Remark: Generated from `#/paths//sessions/get(listSessions)`.
+    package func listSessions(headers: Operations.ListSessions.Input.Headers = .init()) async throws -> Operations.ListSessions.Output {
+        try await listSessions(Operations.ListSessions.Input(headers: headers))
+    }
+    /// Sign out every browser but the one that asks
+    ///
+    /// Does for every other browser of the list what `DELETE /sessions/{id}` does for one, and
+    /// succeeds when there is no other browser. Only the server's own clients may call it.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sessions/revoke_others`.
+    /// - Remark: Generated from `#/paths//sessions/revoke_others/post(revokeOtherSessions)`.
+    package func revokeOtherSessions(headers: Operations.RevokeOtherSessions.Input.Headers = .init()) async throws -> Operations.RevokeOtherSessions.Output {
+        try await revokeOtherSessions(Operations.RevokeOtherSessions.Input(headers: headers))
+    }
+    /// Sign out one of the browsers signed in to the account
+    ///
+    /// Ends the browser session and the web client's grants that started from it, so that their
+    /// access and refresh tokens stop working at once (the next request with one is a 401). The
+    /// password, two-factor authentication, and the apps the user authorized stay. An ID that is not
+    /// in the user's list is a 404, and the browser that asks is a 409 with the type
+    /// `/api/v1/problems/current-session`: signing out ends it. Only the server's own clients may
+    /// call it.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /sessions/{id}`.
+    /// - Remark: Generated from `#/paths//sessions/{id}/delete(revokeSession)`.
+    package func revokeSession(
+        path: Operations.RevokeSession.Input.Path,
+        headers: Operations.RevokeSession.Input.Headers = .init()
+    ) async throws -> Operations.RevokeSession.Output {
+        try await revokeSession(Operations.RevokeSession.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the apps the authenticated user authorized
+    ///
+    /// One entry per client for which the user holds a grant that still works, most recently used
+    /// first (an app without a recorded use after those with one, newest authorization first). A
+    /// revoked or expired grant is not listed. The server's own web client is listed too
+    /// (`first_party`). Only the server's own clients may call it.
+    ///
+    ///
+    /// - Remark: HTTP `GET /authorized_apps`.
+    /// - Remark: Generated from `#/paths//authorized_apps/get(listAuthorizedApps)`.
+    package func listAuthorizedApps(headers: Operations.ListAuthorizedApps.Input.Headers = .init()) async throws -> Operations.ListAuthorizedApps.Output {
+        try await listAuthorizedApps(Operations.ListAuthorizedApps.Input(headers: headers))
+    }
+    /// Revoke an authorized app
+    ///
+    /// Revokes every grant of the app that the user holds, so that its access and refresh tokens
+    /// stop working at once (the next request with one is a 401). Revoking the server's own web
+    /// client signs the user out of every browser, this one included. An app the user holds no
+    /// working grant of is a 404. Only the server's own clients may call it.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /authorized_apps/{id}`.
+    /// - Remark: Generated from `#/paths//authorized_apps/{id}/delete(revokeAuthorizedApp)`.
+    package func revokeAuthorizedApp(
+        path: Operations.RevokeAuthorizedApp.Input.Path,
+        headers: Operations.RevokeAuthorizedApp.Input.Headers = .init()
+    ) async throws -> Operations.RevokeAuthorizedApp.Output {
+        try await revokeAuthorizedApp(Operations.RevokeAuthorizedApp.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Look up or resolve an account by its handle or URL
+    ///
+    /// Finds `username` (a local account), `username@domain`, or the `https` or `http` URL of an actor
+    /// among the accounts that the instance knows: its `uri` always, and a profile page that serves
+    /// the actor only with `resolve`, which fetches it. A leading `@` of a handle is ignored. An account that blocks the viewer, is
+    /// deactivated, or is deleted is a 404, the same as an unknown one.
+    ///
+    /// With `resolve=true`, a remote account that the instance does not know yet is fetched
+    /// from its server: a handle through WebFinger, a URL directly. Only accounts
+    /// whose handle WebFinger confirms are returned; a handle or URL that does not lead to one
+    /// is a 404. Resolving needs an access token (anonymous requests get the 401 of
+    /// `/api/v1/problems/unauthenticated`) and is limited to 30 fetches per account every
+    /// 5 minutes (429 with `Retry-After`); finding a known account is not limited. While the
+    /// instance takes nothing in from other servers (`Instance.federation.mode` `off` or
+    /// `outbound`), only the known accounts are found: resolving one that the instance does
+    /// not know, or one that is a 404 as above, is a 403 `/api/v1/problems/federation-restricted`,
+    /// and nothing is fetched.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/lookup`.
+    /// - Remark: Generated from `#/paths//accounts/lookup/get(lookupAccount)`.
+    package func lookupAccount(
+        query: Operations.LookupAccount.Input.Query,
+        headers: Operations.LookupAccount.Input.Headers = .init()
+    ) async throws -> Operations.LookupAccount.Output {
+        try await lookupAccount(Operations.LookupAccount.Input(
+            query: query,
+            headers: headers
         ))
     }
     /// Get the viewer's relationships with accounts
@@ -2004,6 +3503,32 @@ extension APIProtocol {
         headers: Operations.SearchAccounts.Input.Headers = .init()
     ) async throws -> Operations.SearchAccounts.Output {
         try await searchAccounts(Operations.SearchAccounts.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Suggest accounts to follow
+    ///
+    /// Accounts of this server for the viewer to follow: first the accounts that the
+    /// administrators feature (the instance setting `featured_accounts`), in the order they gave,
+    /// then the accounts that published a public or local post in the last 30 days, the one that
+    /// posted last first. Each account comes once.
+    ///
+    /// Only accounts that are `discoverable` are suggested. The viewer itself, the accounts that
+    /// it follows, the accounts that it blocks, mutes, or is blocked by, and accounts that are
+    /// deactivated, deleted, or suspended are left out. There is no paging.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/suggestions`.
+    /// - Remark: Generated from `#/paths//accounts/suggestions/get(listAccountSuggestions)`.
+    package func listAccountSuggestions(
+        query: Operations.ListAccountSuggestions.Input.Query = .init(),
+        headers: Operations.ListAccountSuggestions.Input.Headers = .init()
+    ) async throws -> Operations.ListAccountSuggestions.Output {
+        try await listAccountSuggestions(Operations.ListAccountSuggestions.Input(
             query: query,
             headers: headers
         ))
@@ -2150,6 +3675,43 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// List the user's lists that have an account
+    ///
+    /// The user's lists that the account is in, oldest first.
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/lists`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/lists/get(listAccountLists)`.
+    package func listAccountLists(
+        path: Operations.ListAccountLists.Input.Path,
+        headers: Operations.ListAccountLists.Input.Headers = .init()
+    ) async throws -> Operations.ListAccountLists.Output {
+        try await listAccountLists(Operations.ListAccountLists.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the hashtags an account features
+    ///
+    /// The hashtags that the account features on its profile (at most 10), in the order it chose.
+    /// For a remote account they are those its server lists, as this server last fetched them
+    /// with the account. The counts read only the account's `public` and `unlisted` posts that
+    /// this server has, so a remote account's may be lower than on its server.
+    ///
+    /// An account that is not found by `getAccount` is a 404 here too: an unknown, suspended,
+    /// deactivated, or deleted account, the instance actor, and an account that blocks the viewer.
+    ///
+    ///
+    /// - Remark: HTTP `GET /accounts/{id}/featured_tags`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/featured_tags/get(listAccountFeaturedTags)`.
+    package func listAccountFeaturedTags(
+        path: Operations.ListAccountFeaturedTags.Input.Path,
+        headers: Operations.ListAccountFeaturedTags.Input.Headers = .init()
+    ) async throws -> Operations.ListAccountFeaturedTags.Output {
+        try await listAccountFeaturedTags(Operations.ListAccountFeaturedTags.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Mute an account
     ///
     /// Hides the account's posts, and unless `notifications` is false its notifications,
@@ -2182,6 +3744,115 @@ extension APIProtocol {
     ) async throws -> Operations.UnmuteAccount.Output {
         try await unmuteAccount(Operations.UnmuteAccount.Input(
             path: path,
+            headers: headers
+        ))
+    }
+    /// Write a private note on an account
+    ///
+    /// Replaces the viewer's private note on the account, a local or a remote one. Only the
+    /// viewer reads the note (`Relationship.note`); the account is not told, and the note does
+    /// not leave this server. An empty `note` removes the note. A note on the viewer's own
+    /// account is a 422.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /accounts/{id}/note`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/note/put(setAccountNote)`.
+    package func setAccountNote(
+        path: Operations.SetAccountNote.Input.Path,
+        headers: Operations.SetAccountNote.Input.Headers = .init(),
+        body: Operations.SetAccountNote.Input.Body
+    ) async throws -> Operations.SetAccountNote.Output {
+        try await setAccountNote(Operations.SetAccountNote.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove the private note on an account
+    ///
+    /// Without a note it changes nothing. It also works on an account that blocks the user.
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/note`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/note/delete(deleteAccountNote)`.
+    package func deleteAccountNote(
+        path: Operations.DeleteAccountNote.Input.Path,
+        headers: Operations.DeleteAccountNote.Input.Headers = .init()
+    ) async throws -> Operations.DeleteAccountNote.Output {
+        try await deleteAccountNote(Operations.DeleteAccountNote.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Remove an account from the viewer's followers
+    ///
+    /// Ends the account's active follow of the viewer. Without one it changes nothing; a
+    /// pending request is declined with `rejectFollowRequest` instead.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/follower`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/follower/delete(removeFollower)`.
+    package func removeFollower(
+        path: Operations.RemoveFollower.Input.Path,
+        headers: Operations.RemoveFollower.Input.Headers = .init()
+    ) async throws -> Operations.RemoveFollower.Output {
+        try await removeFollower(Operations.RemoveFollower.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Be notified of an account's new posts
+    ///
+    /// Subscribes the viewer to the account's new posts: each new post that the viewer may see
+    /// becomes a `status` notification, in the app and by Web Push, never by email. The account
+    /// is not told. An account on this server can be subscribed to with or without a follow; an
+    /// account on another server only while the viewer follows it (otherwise a 422). Subscribing to
+    /// the viewer's own account, to an account that the viewer blocks or that blocks the viewer, and
+    /// to more than 1,000 accounts is a 422. Subscribing again changes nothing. Unfollowing an
+    /// account on another server ends the subscription; a block ends it either way.
+    ///
+    ///
+    /// - Remark: HTTP `POST /accounts/{id}/subscribe`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/subscribe/post(subscribeAccount)`.
+    package func subscribeAccount(
+        path: Operations.SubscribeAccount.Input.Path,
+        headers: Operations.SubscribeAccount.Input.Headers = .init()
+    ) async throws -> Operations.SubscribeAccount.Output {
+        try await subscribeAccount(Operations.SubscribeAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Stop being notified of an account's new posts
+    ///
+    /// Ends the viewer's subscription to the account's new posts, and one asked for with a follow
+    /// request that awaits the account's server. Without a subscription it changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /accounts/{id}/subscribe`.
+    /// - Remark: Generated from `#/paths//accounts/{id}/subscribe/delete(unsubscribeAccount)`.
+    package func unsubscribeAccount(
+        path: Operations.UnsubscribeAccount.Input.Path,
+        headers: Operations.UnsubscribeAccount.Input.Headers = .init()
+    ) async throws -> Operations.UnsubscribeAccount.Output {
+        try await unsubscribeAccount(Operations.UnsubscribeAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the accounts whose new posts notify the viewer
+    ///
+    /// The viewer's subscriptions to new posts (`subscribeAccount`), newest first. Accounts that
+    /// the viewer may not see, deactivated, and deleted accounts are left out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /subscriptions`.
+    /// - Remark: Generated from `#/paths//subscriptions/get(listSubscriptions)`.
+    package func listSubscriptions(
+        query: Operations.ListSubscriptions.Input.Query = .init(),
+        headers: Operations.ListSubscriptions.Input.Headers = .init()
+    ) async throws -> Operations.ListSubscriptions.Output {
+        try await listSubscriptions(Operations.ListSubscriptions.Input(
+            query: query,
             headers: headers
         ))
     }
@@ -2321,6 +3992,58 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// List the domains that the viewer mutes
+    ///
+    /// In the order of the domains.
+    ///
+    /// - Remark: HTTP `GET /domain_mutes`.
+    /// - Remark: Generated from `#/paths//domain_mutes/get(listDomainMutes)`.
+    package func listDomainMutes(
+        query: Operations.ListDomainMutes.Input.Query = .init(),
+        headers: Operations.ListDomainMutes.Input.Headers = .init()
+    ) async throws -> Operations.ListDomainMutes.Output {
+        try await listDomainMutes(Operations.ListDomainMutes.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Mute a domain
+    ///
+    /// Hides the posts of a remote domain and of its subdomains from the viewer's timelines
+    /// other than home, their boosts from home, and their notifications. The accounts
+    /// of the domain that the viewer follows stay on the home timeline. Nothing is sent to the
+    /// domain. Muting a domain that the viewer already mutes changes nothing. The domain is
+    /// normalized (IDNA A-labels in lower case, without a trailing dot); one that is not a
+    /// valid remote domain, or this server's own, is a 422 naming `domain`. A viewer mutes at
+    /// most 1000 domains; one more is a 422 `/api/v1/problems/too-many-domain-mutes`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /domain_mutes`.
+    /// - Remark: Generated from `#/paths//domain_mutes/post(muteDomain)`.
+    package func muteDomain(
+        headers: Operations.MuteDomain.Input.Headers = .init(),
+        body: Operations.MuteDomain.Input.Body
+    ) async throws -> Operations.MuteDomain.Output {
+        try await muteDomain(Operations.MuteDomain.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Unmute a domain
+    ///
+    /// The domain is normalized as in `muteDomain`. Without a mute it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /domain_mutes/{domain}`.
+    /// - Remark: Generated from `#/paths//domain_mutes/{domain}/delete(unmuteDomain)`.
+    package func unmuteDomain(
+        path: Operations.UnmuteDomain.Input.Path,
+        headers: Operations.UnmuteDomain.Input.Headers = .init()
+    ) async throws -> Operations.UnmuteDomain.Output {
+        try await unmuteDomain(Operations.UnmuteDomain.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// List the user's lists
     ///
     /// Every list of the user (at most 50), oldest first. Nobody else sees them.
@@ -2346,6 +4069,21 @@ extension APIProtocol {
         try await createList(Operations.CreateList.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Get a list
+    ///
+    /// A list of the user. Another user's list is a 404, as if it did not exist.
+    ///
+    /// - Remark: HTTP `GET /lists/{id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/get(getList)`.
+    package func getList(
+        path: Operations.GetList.Input.Path,
+        headers: Operations.GetList.Input.Headers = .init()
+    ) async throws -> Operations.GetList.Output {
+        try await getList(Operations.GetList.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Rename a list
@@ -2456,6 +4194,121 @@ extension APIProtocol {
         try await getMedia(Operations.GetMedia.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Change the description or focal point of a media file
+    ///
+    /// Changes the description (alternative text) or the focal point of a media file of the
+    /// authenticated user that no post attaches yet; a property left out keeps its value. A
+    /// post copies the description when it attaches the file, so a file that a post attaches
+    /// is a 409 `media-attached`: edit the post instead. A file of another account is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /media/{id}`.
+    /// - Remark: Generated from `#/paths//media/{id}/patch(updateMedia)`.
+    package func updateMedia(
+        path: Operations.UpdateMedia.Input.Path,
+        headers: Operations.UpdateMedia.Input.Headers = .init(),
+        body: Operations.UpdateMedia.Input.Body
+    ) async throws -> Operations.UpdateMedia.Output {
+        try await updateMedia(Operations.UpdateMedia.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the moderation actions on the authenticated user's account
+    ///
+    /// The actions that moderators took on the user's own account, newest first,
+    /// lifted and expired ones included unless `active` is set, also those that the user was
+    /// not notified of. Each carries what the moderators chose to tell the user; never their
+    /// private note, the report the action follows from, or who filed it. `kind_label` and
+    /// `reason_category_label` are in the user's language.
+    ///
+    ///
+    /// - Remark: HTTP `GET /moderation/actions`.
+    /// - Remark: Generated from `#/paths//moderation/actions/get(listOwnModerationActions)`.
+    package func listOwnModerationActions(
+        query: Operations.ListOwnModerationActions.Input.Query = .init(),
+        headers: Operations.ListOwnModerationActions.Input.Headers = .init()
+    ) async throws -> Operations.ListOwnModerationActions.Output {
+        try await listOwnModerationActions(Operations.ListOwnModerationActions.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Appeal a moderation action on the authenticated user's account
+    ///
+    /// Asks the moderators to reconsider an action on the user's own account, once
+    /// per action and until its `appeal_deadline` (the instance's appeal window from the
+    /// action, 180 days by default; for a `ban`, also no later than the deletion of the
+    /// account 30 days after it). The moderators get an `admin_appeal` notification, and
+    /// the user an `appeal_decided` one when they decide. A second appeal of the action is a
+    /// 422 `/api/v1/problems/already-appealed`, an appeal after the deadline a 422
+    /// `/api/v1/problems/appeal-window-closed`, and an appeal of a `ban` whose account is
+    /// deleted a 422 `/api/v1/problems/not-appealable`. A `text` that is empty, too long, or
+    /// contains U+0000 is a 422 naming `text`. An action that is not on the user's account is a
+    /// 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /moderation/actions/{id}/appeal`.
+    /// - Remark: Generated from `#/paths//moderation/actions/{id}/appeal/post(appealModerationAction)`.
+    package func appealModerationAction(
+        path: Operations.AppealModerationAction.Input.Path,
+        headers: Operations.AppealModerationAction.Input.Headers = .init(),
+        body: Operations.AppealModerationAction.Input.Body
+    ) async throws -> Operations.AppealModerationAction.Output {
+        try await appealModerationAction(Operations.AppealModerationAction.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Show the user's appeal of a post that the automated review refused
+    ///
+    /// Where the user's appeal of a refused post stands: `pending` until a moderator reviews it,
+    /// then `upheld` (the refusal stays) or `overturned` (the user's posts are no longer reviewed,
+    /// and the user posts again). A `hook_appeal_decided` notification tells the user when it is
+    /// reviewed. A decision that the user has not appealed, or that is not about the user's post,
+    /// is a 404, as is an appeal no longer kept.
+    ///
+    ///
+    /// - Remark: HTTP `GET /hook_decisions/{id}/appeal`.
+    /// - Remark: Generated from `#/paths//hook_decisions/{id}/appeal/get(getOwnHookAppeal)`.
+    package func getOwnHookAppeal(
+        path: Operations.GetOwnHookAppeal.Input.Path,
+        headers: Operations.GetOwnHookAppeal.Input.Headers = .init()
+    ) async throws -> Operations.GetOwnHookAppeal.Output {
+        try await getOwnHookAppeal(Operations.GetOwnHookAppeal.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Appeal a post that the automated review refused
+    ///
+    /// Asks the moderators to let a refused post through (the 422
+    /// `/api/v1/problems/status-rejected` of `POST /statuses`), once per decision and until its
+    /// `appeal_deadline` (the instance's appeal window from the refusal, 180 days by default).
+    /// People review it; the refused post is not stored, so the appeal sends its text. When a
+    /// moderator overturns the decision, the user's posts are no longer reviewed and the user posts
+    /// again. A second appeal is a 422 `/api/v1/problems/already-appealed`, an appeal after the
+    /// deadline a 422 `/api/v1/problems/appeal-window-closed`, and an appeal of a decision that is
+    /// not such a refusal a 422 `/api/v1/problems/not-appealable`. A `status_text` that is blank or
+    /// too long, or a field that contains U+0000, is a 422 naming it. A decision that is not about
+    /// the user's post is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /hook_decisions/{id}/appeal`.
+    /// - Remark: Generated from `#/paths//hook_decisions/{id}/appeal/post(appealHookDecision)`.
+    package func appealHookDecision(
+        path: Operations.AppealHookDecision.Input.Path,
+        headers: Operations.AppealHookDecision.Input.Headers = .init(),
+        body: Operations.AppealHookDecision.Input.Body
+    ) async throws -> Operations.AppealHookDecision.Output {
+        try await appealHookDecision(Operations.AppealHookDecision.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// List the authenticated user's notifications
@@ -2583,6 +4436,50 @@ extension APIProtocol {
         headers: Operations.ListNotificationRequests.Input.Headers = .init()
     ) async throws -> Operations.ListNotificationRequests.Output {
         try await listNotificationRequests(Operations.ListNotificationRequests.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Count the notification requests
+    ///
+    /// The number of requests that the list of requests shows, and of their notifications.
+    ///
+    /// - Remark: HTTP `GET /notifications/requests/summary`.
+    /// - Remark: Generated from `#/paths//notifications/requests/summary/get(getNotificationRequestSummary)`.
+    package func getNotificationRequestSummary(headers: Operations.GetNotificationRequestSummary.Input.Headers = .init()) async throws -> Operations.GetNotificationRequestSummary.Output {
+        try await getNotificationRequestSummary(Operations.GetNotificationRequestSummary.Input(headers: headers))
+    }
+    /// Get a notification request
+    ///
+    /// The request of a source account; a 404 when the list of requests does not show one.
+    ///
+    /// - Remark: HTTP `GET /notifications/requests/{id}`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/get(getNotificationRequest)`.
+    package func getNotificationRequest(
+        path: Operations.GetNotificationRequest.Input.Path,
+        headers: Operations.GetNotificationRequest.Input.Headers = .init()
+    ) async throws -> Operations.GetNotificationRequest.Output {
+        try await getNotificationRequest(Operations.GetNotificationRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the notifications of a notification request
+    ///
+    /// The notifications waiting in the request of a source account, newest first, without the
+    /// dismissed ones and those about deleted posts; a 404 when the list of requests does not show
+    /// the request.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/requests/{id}/notifications`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/notifications/get(listNotificationRequestNotifications)`.
+    package func listNotificationRequestNotifications(
+        path: Operations.ListNotificationRequestNotifications.Input.Path,
+        query: Operations.ListNotificationRequestNotifications.Input.Query = .init(),
+        headers: Operations.ListNotificationRequestNotifications.Input.Headers = .init()
+    ) async throws -> Operations.ListNotificationRequestNotifications.Output {
+        try await listNotificationRequestNotifications(Operations.ListNotificationRequestNotifications.Input(
+            path: path,
             query: query,
             headers: headers
         ))
@@ -2834,6 +4731,23 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Get a draft
+    ///
+    /// A draft of the user, with its `ETag` for the next save. Another user's draft is a 404, and so
+    /// is a `direct` draft without `read:direct`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /drafts/{id}`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/get(getDraft)`.
+    package func getDraft(
+        path: Operations.GetDraft.Input.Path,
+        headers: Operations.GetDraft.Input.Headers = .init()
+    ) async throws -> Operations.GetDraft.Output {
+        try await getDraft(Operations.GetDraft.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Replace the content of a draft
     ///
     /// Replaces the whole content of a draft. `If-Match` must be the `ETag` of the draft as the client
@@ -2968,6 +4882,37 @@ extension APIProtocol {
         headers: Operations.SearchStatuses.Input.Headers = .init()
     ) async throws -> Operations.SearchStatuses.Output {
         try await searchStatuses(Operations.SearchStatuses.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Look up or resolve a status by its URL
+    ///
+    /// Finds the status whose ActivityPub id is `uri`, among the statuses the instance knows, or
+    /// else fetches it from its server, as a reply button of another server asks to (the page that
+    /// `Create` intents of WebFinger open). A page that serves the post, such as its `url`, is
+    /// followed to the post's id. The post's parent is fetched too, one level. Posts of this
+    /// instance are found by their id only.
+    ///
+    /// The answer is the status as `getStatus` gives it: a status that the viewer may not see is a
+    /// 404, the same as a URL that leads to no post, or to an account.
+    ///
+    /// Only signed-in users can look a status up (anonymous requests get the 401 of
+    /// `/api/v1/problems/unauthenticated`). Fetching an unknown status shares the limit of
+    /// `lookupAccount`'s `resolve`, 30 fetches per account every 5 minutes (429 with
+    /// `Retry-After`); finding a known one is not limited. While the instance takes nothing in from
+    /// other servers (`Instance.federation.mode` `off` or `outbound`), only the known statuses are
+    /// found: an unknown one is a 403 `/api/v1/problems/federation-restricted`, and nothing is
+    /// fetched.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/lookup`.
+    /// - Remark: Generated from `#/paths//statuses/lookup/get(lookupStatus)`.
+    package func lookupStatus(
+        query: Operations.LookupStatus.Input.Query,
+        headers: Operations.LookupStatus.Input.Headers = .init()
+    ) async throws -> Operations.LookupStatus.Output {
+        try await lookupStatus(Operations.LookupStatus.Input(
             query: query,
             headers: headers
         ))
@@ -3365,6 +5310,28 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Change who may reply to, boost, and quote the authenticated user's status
+    ///
+    /// Changes the `interaction_policy` of a status of the user for the kinds the request has;
+    /// the others stay. Interactions approved before stay, and an approval of a quote is revoked
+    /// on its own. Another account's status is a 403 when the user may see it and a 404
+    /// otherwise. A `direct` status is a 404 to a token without `read:direct`, the user's own
+    /// included.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}/interaction_policy`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/interaction_policy/put(setStatusInteractionPolicy)`.
+    package func setStatusInteractionPolicy(
+        path: Operations.SetStatusInteractionPolicy.Input.Path,
+        headers: Operations.SetStatusInteractionPolicy.Input.Headers = .init(),
+        body: Operations.SetStatusInteractionPolicy.Input.Body
+    ) async throws -> Operations.SetStatusInteractionPolicy.Output {
+        try await setStatusInteractionPolicy(Operations.SetStatusInteractionPolicy.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// List the statuses that quote the authenticated user's status
     ///
     /// The statuses that quote a status of the user, newest first, each with its `quote` and
@@ -3384,6 +5351,25 @@ extension APIProtocol {
         try await listStatusQuotes(Operations.ListStatusQuotes.Input(
             path: path,
             query: query,
+            headers: headers
+        ))
+    }
+    /// Revoke the approval of a quote of the authenticated user's status
+    ///
+    /// Withdraws this server's approval of the quote: the quote shows the quoted
+    /// status no more, and the quoting server is told. A quote without this server's approval
+    /// (from software without approvals, or of the user's own status) is a 404, as is one revoked
+    /// already.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/quotes/{quote_id}/approval`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/quotes/{quote_id}/approval/delete(revokeStatusQuoteApproval)`.
+    package func revokeStatusQuoteApproval(
+        path: Operations.RevokeStatusQuoteApproval.Input.Path,
+        headers: Operations.RevokeStatusQuoteApproval.Input.Headers = .init()
+    ) async throws -> Operations.RevokeStatusQuoteApproval.Output {
+        try await revokeStatusQuoteApproval(Operations.RevokeStatusQuoteApproval.Input(
+            path: path,
             headers: headers
         ))
     }
@@ -3465,6 +5451,23 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Get a hashtag
+    ///
+    /// The hashtag and whether the user follows it. A hashtag that no post has used yet is
+    /// answered too, so that it can be followed.
+    ///
+    ///
+    /// - Remark: HTTP `GET /tags/{hashtag}`.
+    /// - Remark: Generated from `#/paths//tags/{hashtag}/get(getTag)`.
+    package func getTag(
+        path: Operations.GetTag.Input.Path,
+        headers: Operations.GetTag.Input.Headers = .init()
+    ) async throws -> Operations.GetTag.Output {
+        try await getTag(Operations.GetTag.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Follow a hashtag
     ///
     /// The home timeline then also shows the `public` and `local` posts with the hashtag that the
@@ -3539,6 +5542,21 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Get a keyword filter
+    ///
+    /// A keyword filter of the user. Another user's filter is a 404, as if it did not exist.
+    ///
+    /// - Remark: HTTP `GET /filters/{id}`.
+    /// - Remark: Generated from `#/paths//filters/{id}/get(getKeywordFilter)`.
+    package func getKeywordFilter(
+        path: Operations.GetKeywordFilter.Input.Path,
+        headers: Operations.GetKeywordFilter.Input.Headers = .init()
+    ) async throws -> Operations.GetKeywordFilter.Output {
+        try await getKeywordFilter(Operations.GetKeywordFilter.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Change a keyword filter
     ///
     /// Replaces the title, action, contexts, words, and expiry of the filter, checked as in
@@ -3572,6 +5590,37 @@ extension APIProtocol {
         try await deleteKeywordFilter(Operations.DeleteKeywordFilter.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// List the hashtags the user features
+    ///
+    /// The hashtags that the user features on their profile (at most 10), in the order the user
+    /// chose, with how many of the user's `public` and `unlisted` posts carry each.
+    ///
+    ///
+    /// - Remark: HTTP `GET /featured_tags`.
+    /// - Remark: Generated from `#/paths//featured_tags/get(listFeaturedTags)`.
+    package func listFeaturedTags(headers: Operations.ListFeaturedTags.Input.Headers = .init()) async throws -> Operations.ListFeaturedTags.Output {
+        try await listFeaturedTags(Operations.ListFeaturedTags.Input(headers: headers))
+    }
+    /// Choose the hashtags the user features
+    ///
+    /// Replaces the hashtags that the user features on their profile with `names`, in their
+    /// order; a hashtag that no post has used yet can be featured. The other servers that follow
+    /// the user learn of the change as of a change of the profile. A name that is no hashtag is a
+    /// 422, and more than 10 hashtags a 422 `/api/v1/problems/too-many-featured-tags`; either
+    /// changes nothing.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /featured_tags`.
+    /// - Remark: Generated from `#/paths//featured_tags/put(setFeaturedTags)`.
+    package func setFeaturedTags(
+        headers: Operations.SetFeaturedTags.Input.Headers = .init(),
+        body: Operations.SetFeaturedTags.Input.Body
+    ) async throws -> Operations.SetFeaturedTags.Output {
+        try await setFeaturedTags(Operations.SetFeaturedTags.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// Get the home timeline
@@ -3814,6 +5863,24 @@ extension APIProtocol {
     package func listAnnouncements(headers: Operations.ListAnnouncements.Input.Headers = .init()) async throws -> Operations.ListAnnouncements.Output {
         try await listAnnouncements(Operations.ListAnnouncements.Input(headers: headers))
     }
+    /// Get an announcement
+    ///
+    /// One announcement of `listAnnouncementHistory`: a published one whose `published_at`
+    /// has passed, one whose window has ended included (`ended`), with whether the user has read
+    /// it. A draft, a withdrawn one, one that has not started to show, or an unknown ID is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /announcements/{id}`.
+    /// - Remark: Generated from `#/paths//announcements/{id}/get(getAnnouncement)`.
+    package func getAnnouncement(
+        path: Operations.GetAnnouncement.Input.Path,
+        headers: Operations.GetAnnouncement.Input.Headers = .init()
+    ) async throws -> Operations.GetAnnouncement.Output {
+        try await getAnnouncement(Operations.GetAnnouncement.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Mark an announcement read
     ///
     /// Records that the user read the announcement; marking it again changes nothing. An
@@ -3831,6 +5898,103 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// List the announcements, past ones included
+    ///
+    /// The server's announcements that have started to show to the local users: the
+    /// published ones whose `published_at` has passed, those whose window has ended included
+    /// (`ended`), and the withdrawn ones left out. The ones whose `published_at` is the latest come
+    /// first, each with whether the user has read it. Only the announcements that show now can be
+    /// marked read (`markAnnouncementRead`).
+    ///
+    ///
+    /// - Remark: HTTP `GET /announcements/history`.
+    /// - Remark: Generated from `#/paths//announcements/history/get(listAnnouncementHistory)`.
+    package func listAnnouncementHistory(
+        query: Operations.ListAnnouncementHistory.Input.Query = .init(),
+        headers: Operations.ListAnnouncementHistory.Input.Headers = .init()
+    ) async throws -> Operations.ListAnnouncementHistory.Output {
+        try await listAnnouncementHistory(Operations.ListAnnouncementHistory.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Total the costs by period for the finance viewers
+    ///
+    /// The totals of the instance's costs for the holders of `view_finance`. It
+    /// takes the query of `GET /admin/cost_totals` and always answers its totals, their breakdown
+    /// by provider, category, and currency, and the rules that cut the periods. Each period adds
+    /// `items`, the amount of each cost item and each service of the imported costs, only while
+    /// the instance setting `finance_viewer_item_names` or `finance_viewer_item_memos` is on: an
+    /// item line carries `name` while names are shown and `memo` while memos are shown, so with
+    /// memos only it has a memo and no name. A holder of `manage_finance` reads every item line
+    /// with its name and memo whatever the settings. `viewer` reports the three settings. No
+    /// answer carries who paid what, the revisions of the prices, or who recorded the items. More
+    /// than 104 weeks, 60 months, or 20 years, and `to` before `from`, are a 422 naming `to`.
+    /// Needs the `view_finance` or the `manage_finance` permission (a 403
+    /// `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /finance/cost_totals`.
+    /// - Remark: Generated from `#/paths//finance/cost_totals/get(getFinanceCostTotals)`.
+    package func getFinanceCostTotals(
+        query: Operations.GetFinanceCostTotals.Input.Query,
+        headers: Operations.GetFinanceCostTotals.Input.Headers = .init()
+    ) async throws -> Operations.GetFinanceCostTotals.Output {
+        try await getFinanceCostTotals(Operations.GetFinanceCostTotals.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Total the income by period for the finance viewers
+    ///
+    /// The income totals for the holders of `view_finance`. It takes
+    /// the query of `GET /admin/cost_totals` and always answers the net of each currency by
+    /// period with its `balance` against the costs, whatever `income_visibility` and
+    /// `finance_visibility` publish. `plans`, the number of members of each supporter plan now,
+    /// is present while the instance setting `finance_viewer_income` is `plans` or
+    /// `income_visibility` publishes the plans; a holder of `manage_finance` always reads it. No
+    /// answer carries individual payments, the subscribers, the amounts of each plan, or the
+    /// gross and the fees. More than 104 weeks, 60 months, or 20 years, and `to` before `from`,
+    /// are a 422 naming `to`. Needs the `view_finance` or the `manage_finance` permission (a 403
+    /// `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /finance/income_totals`.
+    /// - Remark: Generated from `#/paths//finance/income_totals/get(getFinanceIncomeTotals)`.
+    package func getFinanceIncomeTotals(
+        query: Operations.GetFinanceIncomeTotals.Input.Query,
+        headers: Operations.GetFinanceIncomeTotals.Input.Headers = .init()
+    ) async throws -> Operations.GetFinanceIncomeTotals.Output {
+        try await getFinanceIncomeTotals(Operations.GetFinanceIncomeTotals.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the exchange rates the totals use for the finance viewers
+    ///
+    /// The answer of `GET /instance/exchange_rates` for the holders of `view_finance`, whatever
+    /// `finance_visibility` and `income_visibility` publish. A 404 while the instance setting
+    /// `finance_base_currency` is empty. Needs the `view_finance` or the `manage_finance`
+    /// permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+    ///
+    ///
+    /// - Remark: HTTP `GET /finance/exchange_rates`.
+    /// - Remark: Generated from `#/paths//finance/exchange_rates/get(getFinanceExchangeRates)`.
+    package func getFinanceExchangeRates(headers: Operations.GetFinanceExchangeRates.Input.Headers = .init()) async throws -> Operations.GetFinanceExchangeRates.Output {
+        try await getFinanceExchangeRates(Operations.GetFinanceExchangeRates.Input(headers: headers))
+    }
+    /// Get the authenticated user's supporter subscription
+    ///
+    /// The user's subscription that goes on (any state but `expired`, `revoked`, and
+    /// `abandoned`), and why the user cannot subscribe when they cannot. A 404
+    /// while the supporter program is disabled (`Instance.supporters_enabled`).
+    ///
+    ///
+    /// - Remark: HTTP `GET /supporter/subscription`.
+    /// - Remark: Generated from `#/paths//supporter/subscription/get(getOwnSupporterSubscription)`.
+    package func getOwnSupporterSubscription(headers: Operations.GetOwnSupporterSubscription.Input.Headers = .init()) async throws -> Operations.GetOwnSupporterSubscription.Output {
+        try await getOwnSupporterSubscription(Operations.GetOwnSupporterSubscription.Input(headers: headers))
     }
     /// List the open voice chat rooms
     ///
@@ -4933,6 +7097,86 @@ extension APIProtocol {
         headers: Operations.ConfirmEventCandidate.Input.Headers = .init()
     ) async throws -> Operations.ConfirmEventCandidate.Output {
         try await confirmEventCandidate(Operations.ConfirmEventCandidate.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the user's own invites
+    ///
+    /// The invites that the user created as a member, newest first, with how they
+    /// have been used, and what the user may do: whether they may create an invite now
+    /// (`can_create`) and why not (`cannot_create_reason`), the caps of the instance settings,
+    /// and how many usable invites they hold.
+    /// A user who may no longer create invites still lists and revokes the ones they made; an
+    /// otherwise usable one is then `creator_ineligible`. Invites of the staff
+    /// (`/admin/invites`) are not listed.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /invites`.
+    /// - Remark: Generated from `#/paths//invites/get(listOwnInvites)`.
+    package func listOwnInvites(
+        query: Operations.ListOwnInvites.Input.Query = .init(),
+        headers: Operations.ListOwnInvites.Input.Headers = .init()
+    ) async throws -> Operations.ListOwnInvites.Output {
+        try await listOwnInvites(Operations.ListOwnInvites.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Create an invite of the user's own
+    ///
+    /// Creates an invite with a new random code that people use to sign up while the
+    /// registration mode is `open`, `approval`, or `invite`. In `approval` mode a
+    /// person who signs up with it is approved at once. The user may create one when the
+    /// instance setting `invite_creators` is `everyone` or their roles have `create_invites`,
+    /// their account is neither suspended nor limited, their registration is approved, and the
+    /// registration mode is not `closed`; otherwise a 403 `/api/v1/problems/invites-not-allowed`
+    /// whose `reason` says which.
+    /// `max_uses` defaults to 1 and `expires_in` to 7 days (or the caps when they are lower); a
+    /// value over the cap of the instance settings (`member_invite_max_uses`,
+    /// `member_invite_max_lifetime_seconds`) is a 422 naming it. A user who already holds
+    /// `member_invite_max_active` usable invites gets a 409
+    /// `/api/v1/problems/too-many-invites`. The creation is recorded in the audit log with the
+    /// user as the actor. Every sign-up with the invite checks again that the user may create
+    /// invites; while they may not, the invite does not work.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /invites`.
+    /// - Remark: Generated from `#/paths//invites/post(createOwnInvite)`.
+    package func createOwnInvite(
+        headers: Operations.CreateOwnInvite.Input.Headers = .init(),
+        body: Operations.CreateOwnInvite.Input.Body? = nil
+    ) async throws -> Operations.CreateOwnInvite.Output {
+        try await createOwnInvite(Operations.CreateOwnInvite.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Revoke an invite of the user's own
+    ///
+    /// The invite stops working at once; the people who signed up with it keep their accounts.
+    /// Revoking a revoked invite changes nothing. The revocation is recorded in the audit log
+    /// with the user as the actor. A user revokes their own invites even when they may no longer
+    /// create invites. An unknown ID, or an invite that the user did not create as a member, is
+    /// a 404.
+    ///
+    /// On a one-person server (`Instance.single_user`) it is a 404 of the type
+    /// `/api/v1/problems/single-user-mode`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /invites/{id}/revoke`.
+    /// - Remark: Generated from `#/paths//invites/{id}/revoke/post(revokeOwnInvite)`.
+    package func revokeOwnInvite(
+        path: Operations.RevokeOwnInvite.Input.Path,
+        headers: Operations.RevokeOwnInvite.Input.Headers = .init()
+    ) async throws -> Operations.RevokeOwnInvite.Output {
+        try await revokeOwnInvite(Operations.RevokeOwnInvite.Input(
             path: path,
             headers: headers
         ))

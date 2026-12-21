@@ -18,5 +18,9 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/headers/ETag`.
         package typealias ETag = Swift.String
+        /// The statement to search engines of a response that states more than the default `noindex`.
+        ///
+        /// - Remark: Generated from `#/components/headers/XRobotsTag`.
+        package typealias XRobotsTag = Swift.String
     }
 }

@@ -10,6 +10,55 @@ package import Foundation
 extension Components {
     /// Types generated from the `#/components/responses` section of the OpenAPI document.
     package enum Responses {
+        package struct AccountAliasList: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/AccountAliasList/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/AccountAliasList/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.AccountAliasList.Headers
+            /// - Remark: Generated from `#/components/responses/AccountAliasList/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/AccountAliasList/content/application\/json`.
+                case json(Components.Schemas.AccountAliasList)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.AccountAliasList {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.AccountAliasList.Body
+            /// Creates a new `AccountAliasList`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.AccountAliasList.Headers = .init(),
+                body: Components.Responses.AccountAliasList.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
         package struct AccountPage: Sendable, Hashable {
             /// - Remark: Generated from `#/components/responses/AccountPage/headers`.
             package struct Headers: Sendable, Hashable {
@@ -215,6 +264,55 @@ extension Components {
                 self.body = body
             }
         }
+        package struct OwnInvite: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/OwnInvite/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/OwnInvite/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.OwnInvite.Headers
+            /// - Remark: Generated from `#/components/responses/OwnInvite/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/OwnInvite/content/application\/json`.
+                case json(Components.Schemas.OwnInvite)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.OwnInvite {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.OwnInvite.Body
+            /// Creates a new `OwnInvite`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.OwnInvite.Headers = .init(),
+                body: Components.Responses.OwnInvite.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
         package struct Conversation: Sendable, Hashable {
             /// - Remark: Generated from `#/components/responses/Conversation/headers`.
             package struct Headers: Sendable, Hashable {
@@ -259,6 +357,278 @@ extension Components {
             package init(
                 headers: Components.Responses.Conversation.Headers = .init(),
                 body: Components.Responses.Conversation.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct CustomEmojiProblem: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CustomEmojiProblem/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The locale of `title` and `detail`.
+                ///
+                /// - Remark: Generated from `#/components/responses/CustomEmojiProblem/headers/Content-Language`.
+                package var contentLanguage: Swift.String?
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/CustomEmojiProblem/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - contentLanguage: The locale of `title` and `detail`.
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(
+                    contentLanguage: Swift.String? = nil,
+                    cacheControl: Components.Headers.CacheControl? = nil
+                ) {
+                    self.contentLanguage = contentLanguage
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.CustomEmojiProblem.Headers
+            /// - Remark: Generated from `#/components/responses/CustomEmojiProblem/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CustomEmojiProblem/content/application\/problem+json`.
+                case applicationProblemJson(Components.Schemas.CustomEmojiProblem)
+                /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                ///
+                /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                /// - SeeAlso: `.applicationProblemJson`.
+                package var applicationProblemJson: Components.Schemas.CustomEmojiProblem {
+                    get throws {
+                        switch self {
+                        case let .applicationProblemJson(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.CustomEmojiProblem.Body
+            /// Creates a new `CustomEmojiProblem`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.CustomEmojiProblem.Headers = .init(),
+                body: Components.Responses.CustomEmojiProblem.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct CustomEmojiRequest: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CustomEmojiRequest/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/CustomEmojiRequest/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.CustomEmojiRequest.Headers
+            /// - Remark: Generated from `#/components/responses/CustomEmojiRequest/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CustomEmojiRequest/content/application\/json`.
+                case json(Components.Schemas.CustomEmojiRequest)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.CustomEmojiRequest {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.CustomEmojiRequest.Body
+            /// Creates a new `CustomEmojiRequest`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.CustomEmojiRequest.Headers = .init(),
+                body: Components.Responses.CustomEmojiRequest.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct CustomEmojiRequestProblem: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CustomEmojiRequestProblem/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The locale of `title` and `detail`.
+                ///
+                /// - Remark: Generated from `#/components/responses/CustomEmojiRequestProblem/headers/Content-Language`.
+                package var contentLanguage: Swift.String?
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/CustomEmojiRequestProblem/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - contentLanguage: The locale of `title` and `detail`.
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(
+                    contentLanguage: Swift.String? = nil,
+                    cacheControl: Components.Headers.CacheControl? = nil
+                ) {
+                    self.contentLanguage = contentLanguage
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.CustomEmojiRequestProblem.Headers
+            /// - Remark: Generated from `#/components/responses/CustomEmojiRequestProblem/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CustomEmojiRequestProblem/content/application\/problem+json`.
+                case applicationProblemJson(Components.Schemas.CustomEmojiRequestProblem)
+                /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                ///
+                /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                /// - SeeAlso: `.applicationProblemJson`.
+                package var applicationProblemJson: Components.Schemas.CustomEmojiRequestProblem {
+                    get throws {
+                        switch self {
+                        case let .applicationProblemJson(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.CustomEmojiRequestProblem.Body
+            /// Creates a new `CustomEmojiRequestProblem`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.CustomEmojiRequestProblem.Headers = .init(),
+                body: Components.Responses.CustomEmojiRequestProblem.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct InvitesNotAllowedProblem: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvitesNotAllowedProblem/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The locale of `title` and `detail`.
+                ///
+                /// - Remark: Generated from `#/components/responses/InvitesNotAllowedProblem/headers/Content-Language`.
+                package var contentLanguage: Swift.String?
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/InvitesNotAllowedProblem/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - contentLanguage: The locale of `title` and `detail`.
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(
+                    contentLanguage: Swift.String? = nil,
+                    cacheControl: Components.Headers.CacheControl? = nil
+                ) {
+                    self.contentLanguage = contentLanguage
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.InvitesNotAllowedProblem.Headers
+            /// - Remark: Generated from `#/components/responses/InvitesNotAllowedProblem/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvitesNotAllowedProblem/content/application\/problem+json`.
+                case applicationProblemJson(Components.Schemas.InvitesNotAllowedProblem)
+                /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                ///
+                /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                /// - SeeAlso: `.applicationProblemJson`.
+                package var applicationProblemJson: Components.Schemas.InvitesNotAllowedProblem {
+                    get throws {
+                        switch self {
+                        case let .applicationProblemJson(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.InvitesNotAllowedProblem.Body
+            /// Creates a new `InvitesNotAllowedProblem`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.InvitesNotAllowedProblem.Headers = .init(),
+                body: Components.Responses.InvitesNotAllowedProblem.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct OwnCustomEmoji: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/OwnCustomEmoji/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/OwnCustomEmoji/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.OwnCustomEmoji.Headers
+            /// - Remark: Generated from `#/components/responses/OwnCustomEmoji/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/OwnCustomEmoji/content/application\/json`.
+                case json(Components.Schemas.OwnCustomEmoji)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.OwnCustomEmoji {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.OwnCustomEmoji.Body
+            /// Creates a new `OwnCustomEmoji`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.OwnCustomEmoji.Headers = .init(),
+                body: Components.Responses.OwnCustomEmoji.Body
             ) {
                 self.headers = headers
                 self.body = body
@@ -834,6 +1204,55 @@ extension Components {
             package init(
                 headers: Components.Responses.KeywordFilterCollection.Headers = .init(),
                 body: Components.Responses.KeywordFilterCollection.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        package struct FeaturedHashtagCollection: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/FeaturedHashtagCollection/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/FeaturedHashtagCollection/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(cacheControl: Components.Headers.CacheControl? = nil) {
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.FeaturedHashtagCollection.Headers
+            /// - Remark: Generated from `#/components/responses/FeaturedHashtagCollection/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/FeaturedHashtagCollection/content/application\/json`.
+                case json(Components.Schemas.FeaturedHashtagCollection)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                package var json: Components.Schemas.FeaturedHashtagCollection {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.FeaturedHashtagCollection.Body
+            /// Creates a new `FeaturedHashtagCollection`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.FeaturedHashtagCollection.Headers = .init(),
+                body: Components.Responses.FeaturedHashtagCollection.Body
             ) {
                 self.headers = headers
                 self.body = body
