@@ -1,5 +1,6 @@
 package dev.mycroblog.core.data.store
 
+import androidx.room3.AutoMigration
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -11,7 +12,11 @@ import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /** Drafts and unconfirmed writes cannot be recreated on a cache reset. Never migrate them destructively. */
-@Database(entities = [DraftEntity::class, OutboxEntity::class], version = 1)
+@Database(
+    entities = [DraftEntity::class, OutboxEntity::class, ActionEntity::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class OutboxDatabase : RoomDatabase() {
     abstract fun posts(): OutboxDao
 }
@@ -33,8 +38,44 @@ data class OutboxEntity(
     val reason: String? = null,
 )
 
+/** Only the latest desired state for a given post or account should be retried. */
+@Entity(tableName = "social_actions", primaryKeys = ["context", "target"])
+data class ActionEntity(
+    val context: String,
+    val target: String,
+    val id: String,
+    val action: String,
+    val createdAt: Long,
+    val retryAt: Long = 0,
+    val failure: String? = null,
+)
+
 @Dao
 abstract class OutboxDao {
+    @Query("SELECT * FROM social_actions WHERE context = :context ORDER BY createdAt DESC")
+    abstract fun actions(context: String): Flow<List<ActionEntity>>
+
+    @Query("SELECT * FROM social_actions WHERE id = :id")
+    abstract suspend fun action(id: String): ActionEntity?
+
+    @Query("SELECT * FROM social_actions WHERE failure IS NULL")
+    abstract suspend fun pendingActions(): List<ActionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun enqueueAction(row: ActionEntity)
+
+    @Query("UPDATE social_actions SET retryAt = :time WHERE id = :id")
+    abstract suspend fun delayAction(id: String, time: Long)
+
+    @Query("UPDATE social_actions SET failure = :reason WHERE id = :id AND failure IS NULL")
+    abstract suspend fun failAction(id: String, reason: String)
+
+    @Query("DELETE FROM social_actions WHERE context = :context AND id = :id")
+    abstract suspend fun removeAction(context: String, id: String)
+
+    @Query("DELETE FROM social_actions WHERE context = :context")
+    abstract suspend fun removeActions(context: String)
+
     @Query("SELECT * FROM drafts WHERE context = :context AND reply = :reply")
     abstract suspend fun draft(context: String, reply: String): DraftEntity?
 
@@ -99,5 +140,6 @@ abstract class OutboxDao {
     open suspend fun removeContext(context: String) {
         removeDrafts(context)
         removePosts(context)
+        removeActions(context)
     }
 }

@@ -1,0 +1,205 @@
+package dev.mycroblog.core.social
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.designsystem.AccountRequired
+import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.ContentRun
+import dev.mycroblog.core.model.EmojiRun
+import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.SocialFeed
+import dev.mycroblog.core.model.SocialMessage
+import dev.mycroblog.core.model.SocialPage
+import dev.mycroblog.core.model.SocialProfile
+import dev.mycroblog.core.model.TextRun
+import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.TimelinePost
+
+@Composable
+fun WithAccount(
+    title: String,
+    context: ReaderContext?,
+    access: () -> AccountAccess,
+    up: (() -> Unit)?,
+    content: @Composable (ReaderContext, SocialViewModel) -> Unit,
+) {
+    if (context == null) {
+        AccountRequired(title, access(), onUp = up)
+    } else {
+        content(context, hiltViewModel())
+    }
+}
+
+fun List<ContentRun>.plain(): String = joinToString("") {
+    when (it) {
+        is TextRun -> it.text
+        is EmojiRun -> ":${it.shortcode}:"
+    }
+}
+
+@Composable
+fun AccountRow(account: Account, select: (() -> Unit)? = null) {
+    ListItem(
+        modifier = if (select == null) Modifier else Modifier.clickable(onClick = select),
+        content = { Text(account.displayName.plain()) },
+        supportingContent = { account.handle?.let { Text(it) } },
+        leadingContent = {
+            account.avatar?.let { AsyncImage(it, null, Modifier.size(48.dp).clip(CircleShape)) }
+        },
+    )
+}
+
+@Composable
+fun SocialError(failure: TimelineFailure?) {
+    if (failure == null) return
+    val message = when (failure) {
+        is TimelineFailure.Problem -> failure.title
+        TimelineFailure.NoAnswer -> stringResource(R.string.social_network)
+        is TimelineFailure.RateLimited -> stringResource(R.string.social_limited)
+        TimelineFailure.NotOffered -> stringResource(R.string.social_gone)
+        TimelineFailure.Unexpected -> stringResource(R.string.social_failed)
+    }
+    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+}
+
+@Composable
+fun SocialPost(item: TimelinePost, open: (String) -> Unit, media: (String, Int) -> Unit) {
+    var content by rememberSaveable(item.id) { mutableStateOf(false) }
+    var sensitive by rememberSaveable(item.id) { mutableStateOf(false) }
+    PostItem(
+        item,
+        content,
+        { content = !content },
+        sensitive,
+        { sensitive = !sensitive },
+        onOpen = { open(item.post.id) },
+        onOpenMedia = { media(item.post.id, it) },
+    )
+    HorizontalDivider()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SocialList(
+    title: String,
+    context: ReaderContext,
+    feed: SocialFeed?,
+    model: SocialViewModel,
+    up: (() -> Unit)?,
+    header: @Composable () -> Unit = {},
+    profile: @Composable (SocialProfile) -> Unit = {},
+    message: @Composable (SocialMessage) -> Unit = {},
+    open: (String) -> Unit = {},
+    media: (String, Int) -> Unit = { _, _ -> },
+    person: (String) -> Unit = {},
+    hashtag: (String) -> Unit = {},
+) {
+    LaunchedEffect(context, feed) { model.load(context, feed) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = { if (up != null) NavigateUpButton(onClick = up) },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            header()
+            SocialError(model.writeFailure)
+            if (feed == null) return@Column
+            key(context, feed) {
+                val flow = remember { model.observe(context, feed) }
+                val page by flow.collectAsStateWithLifecycle(SocialPage())
+                if (model.loading && !page.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
+                PullToRefreshBox(
+                    isRefreshing = model.loading && page.loaded,
+                    onRefresh = { model.load(context, feed) },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        if (model.failure != null) {
+                            item {
+                                SocialError(model.failure)
+                                TextButton(onClick = { model.load(context, feed) }) {
+                                    Text(stringResource(R.string.social_retry))
+                                }
+                            }
+                        }
+                        page.profile?.let { item { profile(it) } }
+                        if (page.empty && page.loaded && model.failure == null) {
+                            item { Text(stringResource(R.string.social_empty), Modifier.padding(24.dp)) }
+                        }
+                        items(page.accounts, key = { it.id }) { item ->
+                            AccountRow(item) { person(item.id) }
+                        }
+                        items(page.tags, key = { it.name }) { tag ->
+                            ListItem(
+                                modifier = Modifier.clickable { hashtag(tag.name) },
+                                content = { Text("#${tag.name}") },
+                                supportingContent = {
+                                    Text(
+                                        pluralStringResource(
+                                            R.plurals.social_tag_count,
+                                            tag.count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                                            tag.count,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                        items(page.messages, key = { it.id }) { message(it) }
+                        items(page.posts, key = { it.id }) { SocialPost(it, open, media) }
+                        if (page.hasOlder) {
+                            item {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                    TextButton(
+                                        enabled = !model.loading,
+                                        onClick = { model.load(context, feed, older = true) },
+                                    ) { Text(stringResource(R.string.social_more)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

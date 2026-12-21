@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -198,9 +197,14 @@ private fun List<ContentRun>.plain(): String = joinToString("") {
 }
 
 @Composable
-internal fun NotificationAccount(context: ReaderContext, id: String, model: NotificationsViewModel, up: (() -> Unit)?) {
+internal fun NotificationAccount(
+    context: ReaderContext,
+    id: String,
+    model: NotificationsViewModel,
+    up: (() -> Unit)?,
+    profile: () -> Unit,
+) {
     val account by remember(context, id) { model.account(context, id) }.collectAsStateWithLifecycle(null)
-    val uriHandler = LocalUriHandler.current
     NotificationPane(stringResource(R.string.notifications_account), up) { modifier ->
         Column(
             modifier.verticalScroll(rememberScrollState()).padding(24.dp),
@@ -214,11 +218,7 @@ internal fun NotificationAccount(context: ReaderContext, id: String, model: Noti
                 actor.avatar?.let { AsyncImage(it, null, Modifier.size(88.dp).clip(CircleShape)) }
                 Text(actor.displayName.plain(), style = MaterialTheme.typography.headlineSmall)
                 actor.handle?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                actor.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { url ->
-                    TextButton(onClick = {
-                        uriHandler.openUri(url)
-                    }) { Text(stringResource(R.string.notifications_profile)) }
-                }
+                TextButton(onClick = profile) { Text(stringResource(R.string.notifications_profile)) }
             }
         }
     }

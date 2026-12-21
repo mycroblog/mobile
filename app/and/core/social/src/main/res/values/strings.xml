@@ -1,0 +1,13 @@
+<resources>
+    <string name="social_network">Could not reach the server. Check your connection.</string>
+    <string name="social_limited">Too many requests. Try again later.</string>
+    <string name="social_gone">This is no longer available.</string>
+    <string name="social_failed">Could not complete the request.</string>
+    <string name="social_retry">Retry</string>
+    <string name="social_more">Load more</string>
+    <string name="social_empty">Nothing here yet.</string>
+    <plurals name="social_tag_count">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
+    </plurals>
+</resources>

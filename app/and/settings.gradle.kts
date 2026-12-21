@@ -22,7 +22,7 @@ rootProject.name = "mycroblog"
 include(":app")
 
 // The common modules (ADR-0010 §6). They depend on no feature.
-include(":core:model", ":core:api", ":core:data", ":core:designsystem")
+include(":core:model", ":core:api", ":core:data", ":core:designsystem", ":core:social")
 
 // Each feature is a key module (api: only its destination keys) and an implementation module (impl), ADR-0010 §6.
 listOf("timeline", "notifications", "search", "messages", "profile", "bookmarks", "settings").forEach {

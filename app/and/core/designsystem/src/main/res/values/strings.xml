@@ -6,7 +6,6 @@
     <string name="placeholder_no_server">This needs an account. Choose a server to sign in to.</string>
     <string name="placeholder_choose_server">Choose a server</string>
     <!-- A destination this version does not show yet, for whoever reads it. -->
-    <string name="placeholder_not_yet">This app does not show this yet.</string>
     <string name="navigate_up">Navigate up</string>
 
     <!-- A post (#41). %1$s is the display name of the account that boosted it. -->

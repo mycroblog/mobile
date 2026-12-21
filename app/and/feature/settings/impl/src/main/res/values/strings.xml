@@ -14,7 +14,7 @@
     <string name="settings_sign_out">Sign out</string>
     <!-- %1$s is the account, such as @alice@example.social. -->
     <string name="settings_sign_out_title">Sign out of %1$s?</string>
-    <string name="settings_sign_out_message">Signing out removes this account’s drafts, unsent posts and saved posts from this device. Notifications stop too. You can sign in again later.</string>
+    <string name="settings_sign_out_message">Signing out removes this account’s drafts, unsent posts, pending actions and saved posts from this device. Notifications stop too. You can sign in again later.</string>
     <string name="settings_cancel">Cancel</string>
 
     <string name="choose_server_title">Choose a server</string>

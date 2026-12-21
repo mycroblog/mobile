@@ -20,7 +20,9 @@ import io.ktor.http.parameters
 import java.io.IOException
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -65,7 +67,13 @@ object HeadlessMy {
     }
 
     /** Simulate a second client while the app reads its Home stream. */
-    suspend fun changePost(token: String, id: String? = null, text: String? = null): String {
+    suspend fun changePost(
+        token: String,
+        id: String? = null,
+        text: String? = null,
+        visibility: String = "unlisted",
+        poll: List<String>? = null,
+    ): String {
         val path = if (id == null) "/statuses" else "/statuses/$id"
         val response = http.request("${LocalMy.url}/api/v1$path") {
             method = when {
@@ -79,7 +87,16 @@ object HeadlessMy {
                 setBody(
                     buildJsonObject {
                         put("text", text)
-                        if (id == null) put("visibility", "unlisted")
+                        if (id == null) put("visibility", visibility)
+                        if (poll != null) {
+                            put(
+                                "poll",
+                                buildJsonObject {
+                                    put("options", JsonArray(poll.map { JsonPrimitive(it) }))
+                                    put("expires_in", 600)
+                                },
+                            )
+                        }
                     }.toString(),
                 )
             }

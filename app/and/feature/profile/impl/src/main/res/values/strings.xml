@@ -1,4 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="profile_title">Profile</string>
+    <string name="profile_followers">Followers</string>
+    <string name="profile_following">Following</string>
+    <string name="profile_follow">Follow</string>
+    <string name="profile_unfollow">Unfollow</string>
+    <string name="profile_cancel_request">Cancel request</string>
+    <string name="profile_message">Message</string>
+    <string name="profile_block">Block</string>
+    <string name="profile_unblock">Unblock</string>
+    <string name="profile_confirm">Block %1$s?</string>
+    <string name="profile_mute">Mute</string>
+    <string name="profile_unmute">Unmute</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_name">Display name</string>
+    <string name="profile_bio">Bio</string>
 </resources>

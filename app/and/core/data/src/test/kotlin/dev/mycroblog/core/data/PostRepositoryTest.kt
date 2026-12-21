@@ -8,11 +8,14 @@ import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.OutboxDatabase
+import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostFailure
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.SocialAction
+import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -109,6 +112,69 @@ class PostRepositoryTest {
         queue.close()
         cache.close()
         engine.close()
+    }
+
+    private fun actions() = SocialActionRepository(engine, accounts, cache, storage, { _, _ -> }) { now }
+
+    @Test
+    fun aFavouriteSurvivesRestartAndRetriesWithTheOriginalKey() = runBlocking<Unit> {
+        val action = SocialAction(ActionKind.FAVOURITE, FakeMy.id(1))
+        val writer = actions()
+        assertEquals(TimelineLoad.Loaded, writer.act(context, action))
+        assertTrue(writer.pending(other.context).first().isEmpty())
+        val pending = writer.pending(context).first().single()
+        assertEquals(action, pending.action)
+        assertFalse(writer.send(pending.id))
+        posts.resume()
+        assertEquals(List(2) { context.key to "action:${pending.id}" }, scheduled)
+        status = HttpStatusCode.Created
+        val reopened = actions()
+        assertTrue(reopened.send(pending.id))
+        assertTrue(reopened.pending(context).first().isEmpty())
+        assertTrue(reopened.send(pending.id))
+        assertEquals(listOf(pending.id, pending.id), requests.map { it.first })
+    }
+
+    @Test
+    fun aReversedFollowSupersedesAnOfflineRequestAndExpiresWithoutSending() = runBlocking<Unit> {
+        val writer = actions()
+        val action = SocialAction(ActionKind.FOLLOW, FakeMy.id(1))
+        writer.act(context, action)
+        val first = writer.pending(context).first().single()
+        writer.act(context, action.copy(kind = ActionKind.UNFOLLOW))
+        assertTrue(writer.send(first.id))
+        now += 86_400_000
+        val expired = writer.pending(context).first().single()
+        assertTrue(expired.failed)
+        assertEquals(ActionKind.UNFOLLOW, expired.action.kind)
+        assertTrue(writer.send(expired.id))
+        assertTrue(requests.isEmpty())
+        writer.retry(other.context, expired.id)
+        writer.discard(other.context, expired.id)
+        assertEquals(expired, writer.pending(context).first().single())
+        writer.retry(context, expired.id)
+        val next = writer.pending(context).first().single()
+        assertFalse(next.failed)
+        assertNotEquals(expired.id, next.id)
+        accounts.signOut(account)
+        assertTrue(writer.pending(context).first().isEmpty())
+        val afterRevocation = requests.size
+        assertTrue(writer.send(next.id))
+        assertEquals(afterRevocation, requests.size)
+    }
+
+    @Test
+    fun refusalRollsBackTheOptimisticActionAndCanBeDiscarded() = runBlocking<Unit> {
+        val writer = actions()
+        writer.act(context, SocialAction(ActionKind.FAVOURITE, FakeMy.id(1)))
+        val id = writer.pending(context).first().single().id
+        status = HttpStatusCode.Forbidden
+        assertTrue(writer.send(id))
+        val failed = writer.pending(context).first().single()
+        assertTrue(failed.failed)
+        assertEquals("No permission", failed.reason)
+        writer.discard(context, id)
+        assertTrue(writer.pending(context).first().isEmpty())
     }
 
     @Test

@@ -86,6 +86,7 @@ class PostRepository(
     /** Recover any committed request whose process stopped before WorkManager persisted its request. */
     suspend fun resume() {
         for (post in dao.pending()) schedule(post)
+        for (action in dao.pendingActions()) storage.scheduleAction(action)
     }
 
     private suspend fun schedule(post: OutboxEntity) {

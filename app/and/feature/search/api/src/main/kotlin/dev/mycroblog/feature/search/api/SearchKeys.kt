@@ -6,3 +6,6 @@ import kotlinx.serialization.Serializable
 /** The search. */
 @Serializable
 data object SearchKey : NavKey
+
+@Serializable
+data class HashtagKey(val name: String) : NavKey

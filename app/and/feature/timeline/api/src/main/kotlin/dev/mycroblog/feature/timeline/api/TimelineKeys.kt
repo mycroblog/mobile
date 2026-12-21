@@ -50,6 +50,8 @@ data class ComposeKey(
     val accountId: String,
     val replyId: String? = null,
     val shareId: String? = null,
+    val direct: Boolean = false,
+    val directTo: String? = null,
 ) : NavKey {
     val context: ReaderContext get() = ReaderContext(origin, accountId)
 }

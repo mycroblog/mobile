@@ -202,7 +202,7 @@ class AccountRepository @Inject constructor(
         push?.signOut(context.key)
     }
 
-    private suspend fun update(context: ReaderContext, change: (SignedInAccount) -> SignedInAccount) {
+    internal suspend fun update(context: ReaderContext, change: (SignedInAccount) -> SignedInAccount) {
         preferences.edit { prefs ->
             prefs.setAccounts(prefs.accounts().map { if (it.context.key == context.key) change(it) else it })
         }

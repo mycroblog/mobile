@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_title">Search</string>
+    <string name="search_accounts">Accounts</string>
+    <string name="search_posts">Posts</string>
+    <string name="search_tags">Hashtags</string>
 </resources>

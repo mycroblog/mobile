@@ -1,0 +1,370 @@
+package dev.mycroblog.core.data
+
+import dev.mycroblog.core.api.RetryAfterRecorder
+import dev.mycroblog.core.api.client.AccountsClient
+import dev.mycroblog.core.api.client.ConversationsClient
+import dev.mycroblog.core.api.client.InstanceClient
+import dev.mycroblog.core.api.client.NetworkError
+import dev.mycroblog.core.api.client.NetworkResult
+import dev.mycroblog.core.api.client.StatusesClient
+import dev.mycroblog.core.api.client.TimelinesClient
+import dev.mycroblog.core.api.models.Account as ApiAccount
+import dev.mycroblog.core.api.models.Conversation
+import dev.mycroblog.core.api.models.Relationship
+import dev.mycroblog.core.api.models.Status
+import dev.mycroblog.core.api.models.StatusPage
+import dev.mycroblog.core.api.models.UpdateCredentialsRequest
+import dev.mycroblog.core.api.pathValue
+import dev.mycroblog.core.api.queryValue
+import dev.mycroblog.core.data.store.SocialEntity
+import dev.mycroblog.core.data.store.SocialRow
+import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.data.store.TimelineRow
+import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.ContentBlock
+import dev.mycroblog.core.model.PostContentParser
+import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.SocialFeed
+import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.SocialMessage
+import dev.mycroblog.core.model.SocialPage
+import dev.mycroblog.core.model.SocialProfile
+import dev.mycroblog.core.model.SocialRelation
+import dev.mycroblog.core.model.SocialTag
+import dev.mycroblog.core.model.Socials
+import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelinePost
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+
+/** Only page membership, profile-specific information and conversation details live outside the canonical records. */
+@Singleton
+class SocialRepository @Inject constructor(
+    private val engine: HttpClientEngine,
+    database: StoreDatabase,
+    private val accounts: AccountRepository,
+) : Socials {
+    private val dao = database.timelines()
+    private val loading = Mutex()
+    private val posts = DecodedCache(PostRecord.serializer())
+    private val authors = DecodedCache(Account.serializer())
+    private val json = storeJson()
+
+    @Serializable
+    private data class ProfileInfo(
+        val name: String,
+        val bio: List<ContentBlock>,
+        val followers: Int?,
+        val following: Int?,
+        val source: String?,
+    )
+
+    override fun observe(context: ReaderContext, feed: SocialFeed) = dao.socialRows(context.key, feed.key)
+        .map { rows -> page(feed, rows) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun TimelineRow.decode(): TimelinePost? {
+        val post = posts.decode(post) ?: return null
+        val author = authors.decode(account) ?: return null
+        val original = boostAccount?.let(authors::decode)
+        return timelinePost(post, author, boost?.let(posts::decode)) { original?.takeIf { a -> a.id == it } }
+    }
+
+    private fun page(feed: SocialFeed, rows: List<SocialRow>): SocialPage {
+        val header = rows.firstOrNull { it.entry.position == -1 } ?: return SocialPage()
+        val profile = header.person?.let(authors::decode)?.let {
+            val info = json.decodeFromString<ProfileInfo>(checkNotNull(header.entry.metadata))
+            SocialProfile(
+                it,
+                info.bio,
+                info.followers,
+                info.following,
+                header.entry.relation?.let { data ->
+                    json.decodeFromString<SocialRelation>(data)
+                },
+                info.name,
+                info.source,
+            )
+        }
+        val people = mutableListOf<Account>()
+        val statuses = mutableListOf<TimelinePost>()
+        val tags = mutableListOf<SocialTag>()
+        val messages = mutableListOf<SocialMessage>()
+        for (row in rows.drop(1)) {
+            val entry = row.entry
+            val post = row.status?.decode()
+            when (feed.kind) {
+                SocialKind.ACCOUNTS, SocialKind.FOLLOWERS, SocialKind.FOLLOWING ->
+                    row.person?.let(authors::decode)?.let(people::add)
+
+                SocialKind.TAGS -> tags += SocialTag(entry.id, entry.metadata?.toLongOrNull() ?: 0L)
+
+                SocialKind.MESSAGES -> if (post != null) {
+                    messages +=
+                        SocialMessage(entry.id, json.decodeFromString(checkNotNull(entry.metadata)), post, entry.unread)
+                }
+
+                SocialKind.BOOKMARKS -> if (post?.post?.bookmarked == true) statuses += post
+
+                SocialKind.FAVOURITES -> if (post?.post?.favourited == true) statuses += post
+
+                else -> if (post != null) statuses += post
+            }
+        }
+        return SocialPage(true, header.entry.cursor != null, people, statuses, tags, messages, profile)
+    }
+
+    /** The action writer already holds the account's write lock. */
+    internal suspend fun relationship(context: ReaderContext, value: Relationship) {
+        dao.relationship(context.key, value.id.toString(), value.encoded())
+    }
+
+    private fun Relationship.encoded() = json.encodeToString(
+        SocialRelation(following == true, requested == true, blocking == true, muting == true),
+    )
+
+    override suspend fun searchable(context: ReaderContext): Boolean {
+        var offered = false
+        request(context) { offered = InstanceClient(it).getInstance().result().fullTextSearch.available }
+        return offered
+    }
+
+    override suspend fun load(context: ReaderContext, feed: SocialFeed, older: Boolean): TimelineLoad =
+        request(context) { client ->
+            val stored = dao.social(context.key, feed.key)
+            val previous = stored.drop(1)
+            val header = if (older) {
+                stored.firstOrNull() ?: return@request
+            } else {
+                SocialEntity(
+                    context.key,
+                    feed.key,
+                    -1,
+                    "",
+                    loadedAt = System.currentTimeMillis(),
+                )
+            }
+            val incoming = Batch(client, context, feed, header)
+            if (feed.kind == SocialKind.PROFILE && !older) incoming.profile()
+            var cursor = if (older) header.cursor ?: return@request else null
+            val positions = previous.withIndex().associate { it.value.id to it.index }
+            var tail = emptyList<SocialEntity>()
+            for (number in 1..TimelineSync.MAX_PAGES) {
+                cursor = incoming.fetch(cursor?.let(::queryValue))
+                if (older || previous.isEmpty() || cursor == null) break
+                val overlap = incoming.rows.mapNotNull { positions[it.id] }.maxOrNull() ?: continue
+                tail = previous.drop(overlap + 1)
+                if (tail.isNotEmpty()) cursor = stored.first().cursor
+                break
+            }
+            val rows = if (older) previous + incoming.rows else incoming.rows + tail
+            accounts.writeIfSignedIn(context) {
+                dao.writeSocial(
+                    incoming.header.copy(cursor = cursor),
+                    rows.distinctBy { it.id },
+                    incoming.posts.distinctBy { it.id }.map { it.toEntity(context) },
+                    incoming.people.distinctBy { it.id }.map { it.toEntity(context) },
+                )
+            }
+        }
+
+    private inner class Batch(
+        client: HttpClient,
+        val context: ReaderContext,
+        val feed: SocialFeed,
+        var header: SocialEntity,
+    ) {
+        val users = AccountsClient(client)
+        val statuses = StatusesClient(client)
+        val timelines = TimelinesClient(client)
+        val conversations = ConversationsClient(client)
+        val rows = mutableListOf<SocialEntity>()
+        val posts = mutableListOf<PostRecord>()
+        val people = mutableListOf<Account>()
+
+        private fun row(id: String) = SocialEntity(context.key, feed.key, 0, id)
+
+        suspend fun profile() {
+            val id = UUID.fromString(feed.value)
+            val profile = users.getAccount(id).result()
+            val self = context.accountId == feed.value
+            val relation = if (self) null else users.getRelationships(listOf(id)).result().items.find { it.id == id }
+            val source = if (self) users.verifyAccountCredentials().result().source.note else null
+            val account = profile.toAccount()
+            people += account
+            val info = ProfileInfo(
+                profile.displayName,
+                PostContentParser.parseHtml(profile.note, account.emojis),
+                profile.followersCount,
+                profile.followingCount,
+                source,
+            )
+            header =
+                header.copy(
+                    accountId = feed.value,
+                    metadata = json.encodeToString(info),
+                    relation = relation?.encoded(),
+                )
+        }
+
+        private fun person(value: ApiAccount) {
+            val account = value.toAccount()
+            people += account
+            rows += row(account.id).copy(accountId = account.id)
+        }
+
+        private fun post(value: Status) {
+            store(value)
+            val id = value.id.toString()
+            rows += row(id).copy(postId = id)
+        }
+
+        private fun store(value: Status) {
+            val records = value.toRecords()
+            posts += records.posts
+            people += records.accounts
+        }
+
+        private fun statuses(page: StatusPage): String? {
+            page.items.forEach(::post)
+            return page.nextCursor
+        }
+
+        suspend fun fetch(cursor: String?): String? {
+            val value = feed.value
+            return when (feed.kind) {
+                SocialKind.ACCOUNTS -> {
+                    users.searchAccounts(queryValue(value.removePrefix("@"))).result().items.forEach(::person)
+                    null
+                }
+
+                SocialKind.POSTS -> statuses(statuses.searchStatuses(queryValue(value), cursor = cursor).result())
+
+                SocialKind.TAGS -> {
+                    for (tag in statuses.searchTags(queryValue(value.removePrefix("#"))).result().items) {
+                        rows += row(tag.name).copy(metadata = tag.statusesCount.toString())
+                    }
+                    null
+                }
+
+                SocialKind.HASHTAG -> statuses(timelines.getHashtagTimeline(pathValue(value), cursor = cursor).result())
+
+                SocialKind.BOOKMARKS -> statuses(statuses.listBookmarks(cursor = cursor).result())
+
+                SocialKind.FAVOURITES -> statuses(statuses.listFavourites(cursor = cursor).result())
+
+                SocialKind.PROFILE -> {
+                    val page = timelines.listAccountStatuses(UUID.fromString(value), cursor = cursor).result()
+                    page.items.forEach(::post)
+                    page.nextCursor
+                }
+
+                SocialKind.FOLLOWERS, SocialKind.FOLLOWING -> {
+                    val id = UUID.fromString(value)
+                    val page = if (feed.kind == SocialKind.FOLLOWERS) {
+                        users.listAccountFollowers(id, cursor = cursor)
+                    } else {
+                        users.listAccountFollowing(id, cursor = cursor)
+                    }
+                    page.result().also { it.items.forEach(::person) }.nextCursor
+                }
+
+                SocialKind.MESSAGES -> {
+                    val page = conversations.listConversations(cursor = cursor).result()
+                    page.items.forEach {
+                        store(it.lastStatus)
+                        rows += it.entry(row(it.id.toString()))
+                    }
+                    page.nextCursor
+                }
+            }
+        }
+    }
+
+    private fun Conversation.entry(row: SocialEntity) = row.copy(
+        postId = lastStatus.id.toString(),
+        metadata = json.encodeToString(accounts.map { "@${it.acct}" }),
+        unread = unread,
+    )
+
+    override suspend fun conversation(context: ReaderContext, id: String, hide: Boolean) = request(context) { client ->
+        val api = ConversationsClient(client)
+        val feed = SocialFeed(SocialKind.MESSAGES).key
+        val uuid = UUID.fromString(id)
+        val key = UUID.randomUUID().toString()
+        if (hide) {
+            api.hideConversation(uuid, key).result()
+            accounts.writeIfSignedIn(context) { dao.hideConversation(context.key, feed, id) }
+        } else {
+            val row = dao.social(context.key, feed).find { it.id == id } ?: return@request
+            val latest = if (row.unread) {
+                api.markConversationRead(
+                    uuid,
+                    key,
+                ).result()
+            } else {
+                api.getConversation(uuid).result()
+            }
+            val records = latest.lastStatus.toRecords()
+            accounts.writeIfSignedIn(context) {
+                dao.upsertAccounts(records.accounts.map { it.toEntity(context) })
+                dao.upsertPosts(records.posts.map { it.toEntity(context) })
+                dao.setSocial(listOf(latest.entry(row)))
+            }
+        }
+    }
+
+    override suspend fun updateProfile(context: ReaderContext, name: String, bio: String): TimelineLoad {
+        val result = request(context) { client ->
+            val request = UpdateCredentialsRequest(displayName = name, note = bio)
+            val own = AccountsClient(client).updateAccountCredentials(request, UUID.randomUUID().toString()).result()
+            accounts.update(context) { it.copy(displayName = own.displayName.ifEmpty { own.username }) }
+        }
+        if (result is TimelineLoad.Loaded) {
+            return load(
+                context,
+                SocialFeed(SocialKind.PROFILE, checkNotNull(context.accountId)),
+            )
+        }
+        return result
+    }
+
+    private suspend fun request(context: ReaderContext, block: suspend (HttpClient) -> Unit): TimelineLoad =
+        withContext(Dispatchers.Default) {
+            loading.withLock {
+                val retry = RetryAfterRecorder()
+                try {
+                    val session =
+                        accounts.session(context) ?: return@withLock TimelineLoad.Failed(TimelineFailure.Unexpected)
+                    authorizedClient(engine, session, retry).use { block(it) }
+                    TimelineLoad.Loaded
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Failed) {
+                    TimelineLoad.Failed(e.error.toFailure(retry.value))
+                } catch (_: Exception) {
+                    TimelineLoad.Failed(TimelineFailure.Unexpected)
+                }
+            }
+        }
+
+    private class Failed(val error: NetworkError) : Exception()
+
+    private fun <T> NetworkResult<T>.result(): T = when (this) {
+        is NetworkResult.Success -> data
+        is NetworkResult.Failure -> throw Failed(error)
+    }
+}

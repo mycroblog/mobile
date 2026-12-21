@@ -9,6 +9,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
@@ -76,6 +77,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(
                 creationCallback = { factory -> factory.create(key) },
             ),
+            onOpenProfile = { navigate(AccountProfileKey(it)) },
             onOpenPost = { postId -> navigate(ThreadKey(key.context, postId)) },
             onOpenMedia = { postId, index -> navigate(MediaViewerKey(key.context, postId, index)) },
             onBack = back,

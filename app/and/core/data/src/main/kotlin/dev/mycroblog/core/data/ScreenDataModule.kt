@@ -9,6 +9,7 @@ import dev.mycroblog.core.model.InstanceSource
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.SignInSource
+import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.ThreadLoader
 import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.core.model.TimelineLoader
@@ -18,6 +19,9 @@ import dev.mycroblog.core.model.TimelineStore
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScreenDataModule {
+    @Binds
+    abstract fun bindSocials(source: SocialRepository): Socials
+
     @Binds
     abstract fun bindNotifications(source: NotificationRepository): Notifications
 

@@ -9,6 +9,7 @@ import dev.mycroblog.core.data.auth.RefreshResult
 import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.OutboxDatabase
+import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.MediaType
 import dev.mycroblog.core.model.PostDraft
@@ -18,6 +19,10 @@ import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.SocialAction
+import dev.mycroblog.core.model.SocialFeed
+import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -115,6 +120,111 @@ class SignInIntegrationTest {
 
     private suspend fun status(accessToken: String, origin: String = LocalMy.url): Int =
         HeadlessMy.verifyCredentials(accessToken, origin).first
+
+    @Test
+    fun aPollVoteAndAccountChangesUpdateTheOpenProfile() = runBlocking<Unit> {
+        val (reader, _) = add(HeadlessMy.layla)
+        val other = tokensOf(HeadlessMy.ren)
+        val context = reader.context
+        val social = SocialRepository(engine, database, accounts)
+        val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val storage = OutboxStorage(queue, folder.newFolder(), PostScheduler { _, _ -> })
+        val actions = SocialActionRepository(engine, accounts, database, storage, social::relationship)
+        val id = HeadlessMy.changePost(other.accessToken, text = "Choose", poll = listOf("One", "Two"))
+        try {
+            val search = SocialFeed(SocialKind.ACCOUNTS, "ren")
+            assertEquals(TimelineLoad.Loaded, social.load(context, search))
+            val ren = social.observe(context, search).first().accounts.first { it.handle == "@ren" }
+            val profile = SocialFeed(SocialKind.PROFILE, ren.id)
+            assertEquals(TimelineLoad.Loaded, social.load(context, profile))
+            val page = social.observe(context, profile)
+            suspend fun poll() = checkNotNull(page.first().posts.single { it.id == id }.post.poll)
+            val before = poll()
+            assertFalse(before.voted)
+            val vote = SocialAction(ActionKind.VOTE, id, choices = listOf(1), pollId = before.id)
+            assertEquals(TimelineLoad.Loaded, actions.act(context, vote))
+            assertTrue(poll().voted)
+            assertEquals(listOf("Two"), poll().options.filter { it.chosen }.map { it.title })
+            suspend fun relationship(kind: ActionKind) {
+                assertEquals(TimelineLoad.Loaded, actions.act(context, SocialAction(kind, ren.id)))
+                for (row in actions.pending(context).first()) assertTrue(actions.send(row.id))
+                assertTrue(actions.pending(context).first().isEmpty())
+            }
+            suspend fun relation() = checkNotNull(page.first().profile?.relation)
+            if (!relation().following && !relation().requested) {
+                try {
+                    relationship(ActionKind.FOLLOW)
+                    assertTrue(relation().following || relation().requested)
+                } finally {
+                    relationship(ActionKind.UNFOLLOW)
+                }
+                assertFalse(relation().following)
+            }
+            if (!relation().muting) {
+                try {
+                    relationship(ActionKind.MUTE)
+                    assertTrue(relation().muting)
+                } finally {
+                    relationship(ActionKind.UNMUTE)
+                }
+                assertFalse(relation().muting)
+            }
+        } finally {
+            queue.close()
+            HeadlessMy.changePost(other.accessToken, id)
+        }
+    }
+
+    @Test
+    fun searchProfileSavedPostsAndDirectMessagesUseTheSignedInAccount() = runBlocking<Unit> {
+        val (reader, tokens) = add(HeadlessMy.layla)
+        val other = tokensOf(HeadlessMy.ren)
+        val context = reader.context
+        val social = SocialRepository(engine, database, accounts)
+        val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val storage = OutboxStorage(queue, folder.newFolder(), PostScheduler { _, _ -> })
+        val actions = SocialActionRepository(engine, accounts, database, storage, social::relationship)
+        suspend fun page(kind: SocialKind, value: String = ""): SocialPage {
+            val feed = SocialFeed(kind, value)
+            assertEquals(kind.name, TimelineLoad.Loaded, social.load(context, feed))
+            return social.observe(context, feed).first()
+        }
+        val id = HeadlessMy.changePost(tokens.accessToken, text = "A saved post")
+        try {
+            val ren = page(SocialKind.ACCOUNTS, "ren").accounts.first { it.handle == "@ren" }
+            assertEquals(ren.id, page(SocialKind.PROFILE, ren.id).profile?.account?.id)
+            assertTrue(page(SocialKind.PROFILE, reader.id).posts.any { it.id == id })
+            assertEquals("A saved post", actions.source(context, id))
+            suspend fun change(kind: ActionKind, text: String = "") {
+                assertEquals(kind.name, TimelineLoad.Loaded, actions.act(context, SocialAction(kind, id, text)))
+                for (pending in actions.pending(context).first()) assertTrue(actions.send(pending.id))
+                assertTrue(actions.pending(context).first().isEmpty())
+            }
+            change(ActionKind.EDIT, "Edited")
+            assertEquals("Edited", actions.source(context, id))
+            change(ActionKind.BOOKMARK)
+            assertTrue(page(SocialKind.BOOKMARKS).posts.any { it.id == id && it.post.bookmarked })
+            change(ActionKind.FAVOURITE)
+            assertTrue(page(SocialKind.FAVOURITES).posts.any { it.id == id && it.post.favourited })
+            change(ActionKind.UNFAVOURITE)
+            change(ActionKind.UNBOOKMARK)
+            assertTrue(page(SocialKind.BOOKMARKS).posts.none { it.id == id })
+            val dm = HeadlessMy.changePost(other.accessToken, text = "@layla A direct message", visibility = "direct")
+            try {
+                val message = page(SocialKind.MESSAGES).messages.single { it.post.id == dm }
+                assertTrue(message.unread)
+                assertEquals(TimelineLoad.Loaded, social.conversation(context, message.id, hide = false))
+                assertFalse(page(SocialKind.MESSAGES).messages.single { it.id == message.id }.unread)
+                assertEquals(TimelineLoad.Loaded, social.conversation(context, message.id, hide = true))
+                assertTrue(page(SocialKind.MESSAGES).messages.none { it.id == message.id })
+            } finally {
+                HeadlessMy.changePost(other.accessToken, dm)
+            }
+        } finally {
+            queue.close()
+            HeadlessMy.changePost(tokens.accessToken, id)
+        }
+    }
 
     @Test
     fun anOfflinePostSurvivesReopeningAndReceivesAReplyWithMedia() = runBlocking<Unit> {

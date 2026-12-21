@@ -271,10 +271,11 @@ private fun ContextRoot(
         notificationsEntries(state::navigateUp, {
             notificationAccess.value ?: access()
         }, reader, notifications, requestPush, state::openDetail)
-        searchEntries(state::navigateUp)
-        messagesEntries(state::navigateUp, access)
-        profileEntries(state::navigateUp, access)
-        bookmarksEntries(state::navigateUp, access)
+        val signedInAccess = { notificationAccess.value ?: access() }
+        searchEntries(state::navigateUp, signedInAccess, reader, state::navigate)
+        messagesEntries(state::navigateUp, signedInAccess, reader, state::navigate)
+        profileEntries(state::navigateUp, signedInAccess, reader, state::navigate)
+        bookmarksEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         settingsEntries(
             navigateUp = state::navigateUp,
             navigate = state::navigate,

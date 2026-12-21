@@ -4,6 +4,8 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:social"))
+    implementation(project(":feature:profile:api"))
     implementation(project(":core:model"))
     implementation(libs.androidx.activity.compose)
     // Home opens the server screen of the settings feature, by its key.

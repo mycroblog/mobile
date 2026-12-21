@@ -59,6 +59,7 @@ internal fun ThreadRoute(
     viewModel: ThreadViewModel,
     context: ReaderContext,
     onReply: (String) -> Unit,
+    onOpenProfile: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (postId: String, index: Int) -> Unit,
     onBack: () -> Unit,
@@ -68,8 +69,16 @@ internal fun ThreadRoute(
     ThreadScreen(
         uiState = uiState,
         compose = {
-            if (context.accountId != null && uiState.focusIndex >= 0 && !uiState.gone) {
+            if (context.accountId != null &&
+                uiState.posts.getOrNull(uiState.focusIndex)?.post?.post?.allowsReply == true &&
+                !uiState.gone
+            ) {
                 ComposeButton(reply = true) { onReply(uiState.postId) }
+            }
+        },
+        actions = { item ->
+            if (context.accountId != null) {
+                PostActions(context, item.post, item.id in uiState.openContent, onOpenProfile)
             }
         },
         pending = { if (context.accountId != null) Outbox(context, uiState.postId) },
@@ -101,6 +110,7 @@ fun ThreadScreen(
     modifier: Modifier = Modifier,
     compose: @Composable () -> Unit = {},
     pending: @Composable () -> Unit = {},
+    actions: @Composable (ThreadPost) -> Unit = {},
     onUp: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -141,7 +151,7 @@ fun ThreadScreen(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    ThreadPosts(uiState, onRefresh, onToggleContent, onToggleMedia, onOpenPost, onOpenMedia)
+                    ThreadPosts(uiState, onRefresh, onToggleContent, onToggleMedia, onOpenPost, onOpenMedia, actions)
                 }
             }
         }
@@ -156,6 +166,7 @@ private fun ThreadPosts(
     onToggleMedia: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
+    actions: @Composable (ThreadPost) -> Unit,
 ) {
     val listState = rememberLazyListState()
     // The list starts once at the post opened, once the thread above it is known; after that it keeps its scroll.
@@ -192,6 +203,7 @@ private fun ThreadPosts(
                         onOpenPost = onOpenPost,
                         onOpenMedia = onOpenMedia,
                     )
+                    if (item.role == ThreadRole.FOCUS) actions(item)
                     HorizontalDivider()
                 }
             }

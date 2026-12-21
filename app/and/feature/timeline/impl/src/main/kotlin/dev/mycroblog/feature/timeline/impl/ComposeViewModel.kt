@@ -11,6 +11,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.PostVisibility
@@ -29,6 +30,7 @@ class ComposeViewModel @AssistedInject constructor(
     private val outbox: PostOutbox,
     private val accounts: Accounts,
     private val threads: ThreadStore,
+    private val people: Notifications,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -37,7 +39,8 @@ class ComposeViewModel @AssistedInject constructor(
 
     private val writes = Mutex()
     private val context = key.context
-    private val draftId = key.shareId ?: key.replyId
+    val direct = key.direct || key.directTo != null
+    private val draftId = if (direct) "direct:${key.directTo.orEmpty()}" else key.shareId ?: key.replyId
     val replying = key.replyId != null
     var handle by mutableStateOf("")
         private set
@@ -62,12 +65,27 @@ class ComposeViewModel @AssistedInject constructor(
         val account = accounts.accounts.first().first { it.context == context && !it.needsSignIn }
         handle = account.handle
         val original = key.replyId?.let { threads.post(context, it).first() }
-        recipient = original?.author?.handle
-        val visibility = if (replying) original?.post?.visibility ?: PostVisibility.DIRECT else PostVisibility.PUBLIC
+        val visibility = when {
+            direct -> PostVisibility.DIRECT
+            replying -> original?.post?.visibility ?: PostVisibility.DIRECT
+            else -> PostVisibility.PUBLIC
+        }
         audiences = replyAudiences(visibility)
-        val mention = recipient?.takeIf {
-            visibility == PostVisibility.DIRECT && original?.author?.id != account.id
-        }?.let { "$it " }.orEmpty()
+        val recipients = buildList {
+            key.directTo?.let { add(checkNotNull(people.account(context, it).first()?.handle)) }
+            if (visibility == PostVisibility.DIRECT && original != null) {
+                addAll(
+                    directRecipients(
+                        account.id,
+                        original.author.id,
+                        original.author.handle,
+                        original.post.mentionedHandles,
+                    ),
+                )
+            }
+        }.distinct()
+        recipient = if (recipients.isEmpty()) original?.author?.handle else recipients.joinToString(" ")
+        val mention = recipients.joinToString("") { "$it " }
         val saved = outbox.load(context, draftId)
         if (key.shareId != null && saved == null) {
             // A previous process may have committed the share just before the activity was restored.
@@ -157,3 +175,14 @@ internal fun replyAudiences(original: PostVisibility): List<PostVisibility> = wh
     PostVisibility.PRIVATE -> listOf(PostVisibility.PRIVATE, PostVisibility.DIRECT)
     PostVisibility.LOCAL, PostVisibility.UNLISTED -> listOf(original, PostVisibility.PRIVATE, PostVisibility.DIRECT)
 }
+
+/** Include other recipients even when replying to your own direct post. */
+internal fun directRecipients(
+    self: String,
+    author: String,
+    handle: String?,
+    mentions: Map<String, String>,
+): List<String> = buildList {
+    if (author != self) handle?.let(::add)
+    addAll(mentions.filterKeys { it != self }.values)
+}.distinct()

@@ -6,6 +6,14 @@ import org.junit.Test
 
 class ReplyAudienceTest {
     @Test
+    fun directRepliesMentionOnlyOtherParticipantsOnceIncludingWhenReplyingToSelf() {
+        val mentions = mapOf("me" to "@alice", "other" to "@bob", "third" to "@cat@remote")
+        val expected = listOf("@bob", "@cat@remote")
+        assertEquals(expected, directRecipients("me", "me", "@alice", mentions))
+        assertEquals(expected, directRecipients("me", "other", "@bob", mentions))
+    }
+
+    @Test
     fun aReplyMayNarrowTheOriginalAudience() {
         val followers = listOf(PostVisibility.PRIVATE, PostVisibility.DIRECT)
         assertEquals(PostVisibility.entries, replyAudiences(PostVisibility.PUBLIC))

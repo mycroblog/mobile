@@ -1,18 +1,218 @@
 package dev.mycroblog.feature.profile.impl
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
-import dev.mycroblog.core.designsystem.PlaceholderScreen
+import dev.mycroblog.core.model.ActionKind
+import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.SocialAction
+import dev.mycroblog.core.model.SocialFeed
+import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.SocialProfile
+import dev.mycroblog.core.social.AccountRow
+import dev.mycroblog.core.social.SocialError
+import dev.mycroblog.core.social.SocialList
+import dev.mycroblog.core.social.SocialViewModel
+import dev.mycroblog.core.social.WithAccount
+import dev.mycroblog.core.social.plain
+import dev.mycroblog.feature.profile.api.AccountProfileKey
+import dev.mycroblog.feature.profile.api.ConnectionsKey
 import dev.mycroblog.feature.profile.api.ProfileKey
+import dev.mycroblog.feature.timeline.api.ComposeKey
+import dev.mycroblog.feature.timeline.api.MediaViewerKey
+import dev.mycroblog.feature.timeline.api.ThreadKey
 
-/**
- * The destinations of the profile feature, for the app's NavDisplay. [navigateUp] says what the Up button
- * of the screen of a key does, or null when it has none, and [access] how the shown context reaches them.
- */
-fun EntryProviderScope<NavKey>.profileEntries(navigateUp: (NavKey) -> (() -> Unit)?, access: () -> AccountAccess) {
-    entry<ProfileKey> { key ->
-        PlaceholderScreen(stringResource(R.string.profile_title), access(), onUp = navigateUp(key))
+fun EntryProviderScope<NavKey>.profileEntries(
+    navigateUp: (NavKey) -> (() -> Unit)?,
+    access: () -> AccountAccess,
+    context: ReaderContext?,
+    navigate: (NavKey) -> Unit,
+) {
+    entry<ProfileKey> { key -> Profile(context, context?.accountId, access, navigateUp(key), navigate) }
+    entry<AccountProfileKey> { key -> Profile(context, key.accountId, access, navigateUp(key), navigate) }
+    entry<ConnectionsKey> { key ->
+        val title = stringResource(if (key.followers) R.string.profile_followers else R.string.profile_following)
+        val up = navigateUp(key)
+        WithAccount(title, context, access, up) { reader, model ->
+            val kind = if (key.followers) SocialKind.FOLLOWERS else SocialKind.FOLLOWING
+            SocialList(title, reader, SocialFeed(kind, key.accountId), model, up, person = {
+                navigate(AccountProfileKey(it))
+            })
+        }
     }
+}
+
+@Composable
+private fun Profile(
+    context: ReaderContext?,
+    id: String?,
+    access: () -> AccountAccess,
+    up: (() -> Unit)?,
+    navigate: (NavKey) -> Unit,
+) {
+    val title = stringResource(R.string.profile_title)
+    WithAccount(title, context, access, up) { reader, model ->
+        val feed = SocialFeed(SocialKind.PROFILE, checkNotNull(id))
+        SocialList(
+            title,
+            reader,
+            feed,
+            model,
+            up,
+            profile = { profile -> ProfileHeader(reader, profile, model, navigate) },
+            open = { navigate(ThreadKey(reader, it)) },
+            media = { post, index -> navigate(MediaViewerKey(reader, post, index)) },
+        )
+    }
+}
+
+@Composable
+private fun ProfileHeader(
+    context: ReaderContext,
+    profile: SocialProfile,
+    model: SocialViewModel,
+    navigate: (NavKey) -> Unit,
+) {
+    val id = profile.account.id
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var blocking by rememberSaveable { mutableStateOf(false) }
+    val pending by remember(context) { model.pending(context) }.collectAsStateWithLifecycle(emptyList())
+    val change = pending.firstOrNull { it.action.id == id && !it.failed }
+    fun act(kind: ActionKind) = model.act(context, SocialAction(kind, id))
+    AccountRow(profile.account)
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        if (profile.bio.isNotEmpty()) Text(profile.bio.joinToString("\n") { it.runs.plain() })
+        FlowRow {
+            TextButton(onClick = { navigate(ConnectionsKey(id, true)) }) {
+                Text(listOfNotNull(profile.followers, stringResource(R.string.profile_followers)).joinToString(" "))
+            }
+            TextButton(onClick = { navigate(ConnectionsKey(id, false)) }) {
+                Text(listOfNotNull(profile.following, stringResource(R.string.profile_following)).joinToString(" "))
+            }
+        }
+        if (id == context.accountId) {
+            Button(onClick = { editing = true }) { Text(stringResource(R.string.profile_edit)) }
+        } else {
+            profile.relation?.let { relation ->
+                val following = when (change?.action?.kind) {
+                    ActionKind.FOLLOW -> true
+                    ActionKind.UNFOLLOW -> false
+                    else -> relation.following || relation.requested
+                }
+                FlowRow {
+                    if (!relation.blocking) {
+                        Button(
+                            onClick = { act(if (following) ActionKind.UNFOLLOW else ActionKind.FOLLOW) },
+                            enabled = !model.writing,
+                        ) {
+                            val label = when {
+                                !following -> R.string.profile_follow
+                                relation.requested -> R.string.profile_cancel_request
+                                else -> R.string.profile_unfollow
+                            }
+                            Text(stringResource(label))
+                        }
+                        TextButton(
+                            onClick = {
+                                navigate(ComposeKey(context.origin, checkNotNull(context.accountId), directTo = id))
+                            },
+                        ) { Text(stringResource(R.string.profile_message)) }
+                    }
+                    TextButton(
+                        enabled = !model.writing,
+                        onClick = { act(if (relation.muting) ActionKind.UNMUTE else ActionKind.MUTE) },
+                    ) { Text(stringResource(if (relation.muting) R.string.profile_unmute else R.string.profile_mute)) }
+                    TextButton(
+                        enabled = !model.writing,
+                        onClick = { if (relation.blocking) act(ActionKind.UNBLOCK) else blocking = true },
+                    ) {
+                        Text(
+                            stringResource(if (relation.blocking) R.string.profile_unblock else R.string.profile_block),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (blocking) {
+        AlertDialog(
+            onDismissRequest = { blocking = false },
+            title = { Text(stringResource(R.string.profile_confirm, profile.account.handle.orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    blocking = false
+                    act(ActionKind.BLOCK)
+                }) { Text(stringResource(R.string.profile_block)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { blocking = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+    if (editing) EditProfile(profile, context, model) { editing = false }
+}
+
+@Composable
+private fun EditProfile(profile: SocialProfile, context: ReaderContext, model: SocialViewModel, close: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(profile.name) }
+    var bio by rememberSaveable { mutableStateOf(profile.source.orEmpty()) }
+    var submitted by remember { mutableStateOf(false) }
+    LaunchedEffect(submitted, model.writing) {
+        if (submitted && !model.writing && model.writeFailure == null) close()
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.profile_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    name,
+                    { name = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.profile_name)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    bio,
+                    { bio = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.profile_bio)) },
+                    minLines = 3,
+                )
+                SocialError(model.writeFailure)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !model.writing,
+                onClick = {
+                    submitted = true
+                    model.update(context, name, bio)
+                },
+            ) { Text(stringResource(R.string.profile_save)) }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }

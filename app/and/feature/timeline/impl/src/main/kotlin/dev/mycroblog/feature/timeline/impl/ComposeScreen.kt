@@ -68,7 +68,15 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit) {
             TopAppBar(
                 navigationIcon = { NavigateUpButton(onClick = viewModel::close) },
                 title = {
-                    Text(stringResource(if (viewModel.replying) R.string.compose_reply else R.string.compose_new))
+                    Text(
+                        stringResource(
+                            when {
+                                viewModel.direct -> R.string.compose_direct_title
+                                viewModel.replying -> R.string.compose_reply
+                                else -> R.string.compose_new
+                            },
+                        ),
+                    )
                 },
                 actions = {
                     Button(onClick = viewModel::send, enabled = enabled && !draft?.text.isNullOrBlank()) {
@@ -92,6 +100,7 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit) {
                 }
                 if (draft != null) {
                     Text(viewModel.handle, style = MaterialTheme.typography.labelLarge)
+                    if (draft.visibility == PostVisibility.DIRECT) Text(stringResource(R.string.compose_direct_hint))
                     viewModel.recipient?.let { Text(stringResource(R.string.compose_reply_to, it)) }
                     Editor(draft, viewModel.audiences, enabled, viewModel::edit) {
                         picker.launch(arrayOf("image/*", "video/*", "audio/*"))

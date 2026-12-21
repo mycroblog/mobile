@@ -2,6 +2,7 @@ package dev.mycroblog.core.data
 
 import dev.mycroblog.core.api.models.Account as ApiAccount
 import dev.mycroblog.core.api.models.CustomEmoji as ApiCustomEmoji
+import dev.mycroblog.core.api.models.InteractionPermission
 import dev.mycroblog.core.api.models.MediaAttachment
 import dev.mycroblog.core.api.models.MediaAttachmentType
 import dev.mycroblog.core.api.models.Status
@@ -9,8 +10,10 @@ import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CustomEmoji
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
+import dev.mycroblog.core.model.PollChoice
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostCounts
+import dev.mycroblog.core.model.PostPoll
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.TimelinePost
@@ -82,7 +85,24 @@ private fun Status.toPostRecord(): PostRecord {
         edited = editedAt != null,
         counts = PostCounts(replies = repliesCount, boosts = boostsCount, favourites = favouritesCount),
         emojis = emojis,
-        hasUnshownContent = poll != null || quote != null || article != null || eventBoard != null,
+        allowsBoost = permissions?.announce != InteractionPermission.DENIED,
+        allowsReply = permissions?.reply != InteractionPermission.DENIED,
+        favourited = favourited == true,
+        boosted = this.boosted == true,
+        bookmarked = bookmarked == true,
+        mentionedHandles = mentions.associate { it.id.toString() to "@${it.acct}" },
+        poll = poll?.let { ballot ->
+            PostPoll(
+                ballot.id.toString(),
+                ballot.multiple,
+                ballot.expired,
+                ballot.voted == true,
+                ballot.options.mapIndexed { index, option ->
+                    PollChoice(option.title, option.votesCount, index in ballot.ownVotes.orEmpty())
+                },
+            )
+        },
+        hasUnshownContent = quote != null || article != null || eventBoard != null,
         visibility = PostVisibility.entries.firstOrNull { it.name == visibility.name },
     )
 }

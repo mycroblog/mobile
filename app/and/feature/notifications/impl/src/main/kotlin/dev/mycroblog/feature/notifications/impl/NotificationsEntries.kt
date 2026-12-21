@@ -7,11 +7,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
-import dev.mycroblog.core.designsystem.PlaceholderScreen
+import dev.mycroblog.core.designsystem.AccountRequired
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.feature.notifications.api.NotificationAccountKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
+import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -26,7 +27,7 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
     val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ChooseNotification() })
     entry<NotificationsKey>(metadata = if (context != null) list else emptyMap()) { key ->
         if (context == null) {
-            PlaceholderScreen(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
+            AccountRequired(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
             NotificationsScreen(context, model, navigateUp(key), requestPush) { item ->
                 model.open(context, item, openDetail)
@@ -37,9 +38,9 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         val besideList = LocalListDetailSceneScope.current != null
         val up = navigateUp(key).takeUnless { besideList }
         if (context == null) {
-            PlaceholderScreen(stringResource(R.string.notifications_account), access(), onUp = up)
+            AccountRequired(stringResource(R.string.notifications_account), access(), onUp = up)
         } else {
-            NotificationAccount(context, key.accountId, model, up)
+            NotificationAccount(context, key.accountId, model, up) { openDetail(AccountProfileKey(key.accountId)) }
         }
     }
 }

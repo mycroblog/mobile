@@ -2,3 +2,8 @@
 plugins {
     alias(libs.plugins.mycroblog.feature.impl)
 }
+
+dependencies {
+    implementation(project(":core:social"))
+    implementation(project(":feature:timeline:api"))
+}

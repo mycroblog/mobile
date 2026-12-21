@@ -22,7 +22,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.core.data.store.OutboxDatabase
+import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.PostOutbox
+import dev.mycroblog.core.model.SocialActions
 import io.ktor.client.engine.HttpClientEngine
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -49,11 +51,13 @@ class PostWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val posts: PostRepository,
+    private val actions: SocialActionRepository,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getString(POST_ID) ?: return Result.failure()
         return try {
-            if (posts.send(id)) Result.success() else Result.retry()
+            val done = if (id.startsWith("action:")) actions.send(id.removePrefix("action:")) else posts.send(id)
+            if (done) Result.success() else Result.retry()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -89,6 +93,19 @@ object OutboxModule {
         threads: ThreadSync,
         storage: OutboxStorage,
     ): PostRepository = PostRepository(engine, accounts, timelines, threads, storage)
+
+    @Provides
+    @Singleton
+    fun actions(
+        engine: HttpClientEngine,
+        accounts: AccountRepository,
+        database: StoreDatabase,
+        storage: OutboxStorage,
+        social: SocialRepository,
+    ): SocialActionRepository = SocialActionRepository(engine, accounts, database, storage, social::relationship)
+
+    @Provides
+    fun socialActions(actions: SocialActionRepository): SocialActions = actions
 
     @Provides
     fun postOutbox(posts: PostRepository): PostOutbox = posts

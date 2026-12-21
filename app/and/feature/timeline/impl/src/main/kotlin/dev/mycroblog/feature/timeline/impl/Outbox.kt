@@ -58,6 +58,7 @@ internal fun Outbox(context: ReaderContext, replyId: String? = null, viewModel: 
     val flow = remember(context, viewModel) { viewModel.observe(context) }
     val queue by flow.collectAsStateWithLifecycle(emptyList())
     val shown = if (replyId == null) queue else queue.filter { it.replyId == replyId }
+    if (replyId == null) PendingActions(context)
     if (shown.isEmpty()) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {

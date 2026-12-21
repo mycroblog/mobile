@@ -40,4 +40,6 @@
     <string name="media_position">%1$d of %2$d</string>
     <string name="media_not_loaded">This attachment could not be shown.</string>
     <string name="media_gone">This post is no longer available.</string>
+    <string name="compose_direct_title">New message</string>
+    <string name="compose_direct_hint">Include the @handle of everyone who should receive this message.</string>
 </resources>

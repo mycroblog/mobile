@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
  */
 @Database(
     entities = [
+        SocialEntity::class,
         PostEntity::class,
         AccountEntity::class,
         TimelineEntryEntity::class,
@@ -29,7 +30,7 @@ import kotlinx.coroutines.flow.Flow
         ThreadEntity::class,
         ThreadEntryEntity::class,
     ],
-    version = 4,
+    version = 5,
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -125,6 +126,63 @@ data class TimelineRow(
 
 @Dao
 abstract class TimelineDao {
+    @Query(
+        """
+        SELECT s.*, person.data AS person, p.data AS post, a.data AS account, b.data AS boost, ba.data AS boost_account
+        FROM social s
+        LEFT JOIN accounts person ON person.context = s.context AND person.id = s.account_id
+        LEFT JOIN posts p ON p.context = s.context AND p.id = s.post_id
+        LEFT JOIN accounts a ON a.context = p.context AND a.id = p.account_id
+        LEFT JOIN posts b ON b.context = p.context AND b.id = p.boost_id
+        LEFT JOIN accounts ba ON ba.context = b.context AND ba.id = b.account_id
+        WHERE s.context = :context AND s.feed = :feed ORDER BY s.position
+        """,
+    )
+    abstract fun socialRows(context: String, feed: String): Flow<List<SocialRow>>
+
+    @Query("SELECT * FROM social WHERE context = :context AND feed = :feed ORDER BY position")
+    abstract suspend fun social(context: String, feed: String): List<SocialEntity>
+
+    @Query("UPDATE social SET relation = :relation WHERE context = :context AND account_id = :id AND position = -1")
+    abstract suspend fun relationship(context: String, id: String, relation: String)
+
+    @Query("DELETE FROM social WHERE context = :context AND feed = :feed")
+    abstract suspend fun clearFeed(context: String, feed: String)
+
+    @Query("DELETE FROM social WHERE context = :context")
+    abstract suspend fun clearSocial(context: String)
+
+    @Query("DELETE FROM social WHERE context = :context AND post_id = :id")
+    abstract suspend fun deleteSocialPost(context: String, id: String)
+
+    @Query("DELETE FROM social WHERE context = :context AND feed = :feed AND id = :id")
+    abstract suspend fun hideConversation(context: String, feed: String, id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun setSocial(rows: List<SocialEntity>)
+
+    @Transaction
+    open suspend fun writeSocial(
+        header: SocialEntity,
+        rows: List<SocialEntity>,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+    ) {
+        upsertAccounts(accounts)
+        upsertPosts(posts)
+        clearFeed(header.context, header.feed)
+        setSocial(listOf(header) + rows.mapIndexed { index, entry -> entry.copy(position = index) })
+    }
+
+    @Query(
+        """
+        DELETE FROM social WHERE position >= :max OR (context, feed) NOT IN (
+            SELECT context, feed FROM social WHERE position = -1 ORDER BY loaded_at DESC LIMIT :feeds
+        )
+        """,
+    )
+    abstract suspend fun pruneSocial(max: Int, feeds: Int)
+
     @Query(
         """
         SELECT n.id, n.type, n.created_at, n.seen, actor.data AS actor,
@@ -343,6 +401,7 @@ abstract class TimelineDao {
     @Transaction
     open suspend fun removePost(context: String, id: String) {
         for (entry in boostsOf(context, id) + id) {
+            deleteSocialPost(context, entry)
             deletePostNotifications(context, entry)
             deleteTimelinePost(context, entry)
             deleteThreadPost(context, entry)
@@ -358,6 +417,7 @@ abstract class TimelineDao {
      */
     @Transaction
     open suspend fun prune(max: Int, maxThreads: Int) {
+        pruneSocial(max, maxThreads)
         pruneNotifications(max)
         deleteEntriesFrom(max)
         deleteOldThreads(maxThreads)
@@ -391,6 +451,9 @@ abstract class TimelineDao {
     @Query(
         """
         DELETE FROM posts WHERE NOT EXISTS (
+            SELECT 1 FROM social s JOIN posts p ON p.context = s.context AND p.id = s.post_id
+            WHERE s.context = posts.context AND (p.id = posts.id OR p.boost_id = posts.id)
+        ) AND NOT EXISTS (
             SELECT 1 FROM timeline_entries e WHERE e.context = posts.context AND e.post_id = posts.id
         ) AND NOT EXISTS (
             SELECT 1 FROM timeline_entries e JOIN posts w ON w.context = e.context AND w.id = e.post_id
@@ -485,6 +548,7 @@ abstract class TimelineDao {
     /** Drops every record of the context [context], as when its account signs out (ADR-0007 §6). */
     @Transaction
     open suspend fun deleteContext(context: String) {
+        clearSocial(context)
         clearNotifications(context)
         clearNotificationState(context)
         deleteEntryRows(context)
@@ -520,6 +584,8 @@ abstract class TimelineDao {
     @Query(
         """
         DELETE FROM accounts WHERE NOT EXISTS (
+            SELECT 1 FROM social s WHERE s.context = accounts.context AND s.account_id = accounts.id
+        ) AND NOT EXISTS (
             SELECT 1 FROM notifications n WHERE n.context = accounts.context AND n.actor_id = accounts.id
         ) AND NOT EXISTS (
             SELECT 1 FROM posts p WHERE p.context = accounts.context AND p.account_id = accounts.id

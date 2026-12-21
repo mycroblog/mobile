@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="messages_title">Messages</string>
+    <string name="messages_new">New message</string>
+    <string name="messages_unread">Unread</string>
+    <string name="messages_read">Mark as read</string>
+    <string name="messages_hide">Hide</string>
+    <string name="messages_confirm">Hide this conversation from your messages?</string>
 </resources>

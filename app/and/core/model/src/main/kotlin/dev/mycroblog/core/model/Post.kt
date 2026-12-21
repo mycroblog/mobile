@@ -90,9 +90,16 @@ data class PostRecord(
     val counts: PostCounts,
     /** The custom emoji of the content and the content warning. */
     val emojis: List<CustomEmoji>,
-    /** Whether the post has a part this app does not show yet: a poll, a quote, an article or an event board. */
+    /** Whether the post has a part this app does not show yet: a quote, an article or an event board. */
     val hasUnshownContent: Boolean = false,
     val visibility: PostVisibility? = null,
+    val allowsBoost: Boolean = true,
+    val allowsReply: Boolean = true,
+    val favourited: Boolean = false,
+    val boosted: Boolean = false,
+    val bookmarked: Boolean = false,
+    val poll: PostPoll? = null,
+    val mentionedHandles: Map<String, String> = emptyMap(),
 )
 
 /**
