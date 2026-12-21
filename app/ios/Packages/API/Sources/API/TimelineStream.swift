@@ -162,16 +162,13 @@ package enum TimelineStreamPolicy {
 }
 
 package struct TimelineStreamFrame {
-    package init(kind: String, data: Data) {
-        self.kind = kind
-        self.data = data
-    }
-
+    // The timeline classifies unfamiliar events as unknown. Voice needs the original SSE name.
+    fileprivate let eventName: String
     package let kind: String
     package let data: Data
 
     package func voiceEvent() throws -> VoiceEvent? {
-        switch kind {
+        switch eventName {
         case "state":
             return .state(RoomInfo(try makeDecoder().decode(Components.Schemas.VoiceRoom.self, from: data)))
         case "signal": return .signal(String(decoding: data, as: UTF8.self))
@@ -239,13 +236,13 @@ package struct TimelineStreamParser {
             let kind =
                 ["update", "status_update", "delete", "notification", "notifications_read"].contains(name)
                 ? name : "unknown"
-            return TimelineStreamFrame(kind: kind, data: data)
+            return TimelineStreamFrame(eventName: name, kind: kind, data: data)
         }
         let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
         var value = parts.count == 2 ? parts[1] : ""
         if value.first == " " { value.removeFirst() }
         switch parts[0] {
-        case "" where value == "heartbeat": return TimelineStreamFrame(kind: "heartbeat", data: Data())
+        case "" where value == "heartbeat": return TimelineStreamFrame(eventName: "", kind: "heartbeat", data: Data())
         case "event": name = String(value)
         case "data":
             guard data.count + value.utf8.count < Self.maximumSize else { throw StreamOverflow() }

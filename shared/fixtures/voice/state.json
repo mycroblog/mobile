@@ -1,0 +1,58 @@
+{
+  "id": "01890a5d-ac96-774b-bcce-b30209970004",
+  "name": "Book club",
+  "description": "",
+  "hashtags": [],
+  "visibility": "local",
+  "speakers": "everyone",
+  "max_participants": 5,
+  "host": {
+    "id": "01890a5d-ac96-774b-bcce-b302099a0003",
+    "username": "carol",
+    "acct": "carol",
+    "domain": "my.example",
+    "uri": "https://my.example/users/carol",
+    "display_name": "Carol",
+    "note": "",
+    "fields": [],
+    "emojis": [],
+    "badges": [],
+    "url": "https://my.example/@carol",
+    "locked": false,
+    "bot": false,
+    "created_at": "2026-01-02T03:04:05Z",
+    "followers_count": 0,
+    "following_count": 0
+  },
+  "opened_at": "2026-12-01T03:04:05Z",
+  "participants_count": 1,
+  "participants": [
+    {
+      "account": {
+        "id": "01890a5d-ac96-774b-bcce-b302099a0003",
+        "username": "carol",
+        "acct": "carol",
+        "domain": "my.example",
+        "uri": "https://my.example/users/carol",
+        "display_name": "Carol",
+        "note": "",
+        "fields": [],
+        "emojis": [],
+        "badges": [],
+        "url": "https://my.example/@carol",
+        "locked": false,
+        "bot": false,
+        "created_at": "2026-01-02T03:04:05Z",
+        "followers_count": 0,
+        "following_count": 0
+      },
+      "role": "speaker",
+      "hosting": true,
+      "cohosting": false,
+      "hand_raised": false,
+      "blocked": false,
+      "session": "room-session"
+    }
+  ],
+  "can_speak": true
+}

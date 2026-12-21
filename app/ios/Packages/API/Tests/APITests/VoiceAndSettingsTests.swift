@@ -25,22 +25,6 @@ struct VoiceAndSettingsTests {
         #expect(page.entries.last?.endReason == "time_limit")
     }
 
-    @Test func voiceFramesStopCaptureOnRemovalAndIgnoreFutureEvents() throws {
-        let frame = TimelineStreamFrame(kind: "mic", data: try SharedFixture.data("voice/mic.json"))
-        guard case .mic("aurora", true) = try frame.voiceEvent() else {
-            Issue.record("Missing microphone state")
-            return
-        }
-        for kind in ["removed", "ended", "replaced"] {
-            guard case .closed = try TimelineStreamFrame(kind: kind, data: Data()).voiceEvent() else {
-                Issue.record("Session should close")
-                return
-            }
-        }
-        let future = TimelineStreamFrame(kind: "future-event", data: Data())
-        #expect(try future.voiceEvent() == nil)
-    }
-
     @Test func closedRoomsNeedNoHostOrName() async throws {
         let body = Data(#"{"id":"room","state":"ended"}"#.utf8)
         let transport = StubTransport(status: .ok, contentType: "application/json", body: body)

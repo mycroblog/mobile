@@ -6,14 +6,33 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VoiceEventTest {
+    private val parser = StreamParser()
+
+    private fun receive(event: String, json: String = "{}"): RoomEvent? {
+        parser.line("event: $event")
+        json.trimEnd().lineSequence().forEach { parser.line("data: $it") }
+        return voiceEvent(checkNotNull(parser.line("")))
+    }
+
+    @Test
+    fun initialStateAndSignalingReachTheCall() {
+        parser.line(": connected")
+        parser.line("")
+        val room = (receive("state", Fixtures.read("voice/state.json")) as RoomEvent.State).room
+        assertEquals("room-session", room.people.single().session)
+        assertEquals(room.hostId, room.people.single().id)
+        assertEquals(true, room.people.single().speaker)
+        val signal = """{"kind":"restart","from":"other-session"}"""
+        assertEquals(RoomEvent.Signal(signal), receive("signal", signal))
+    }
+
     @Test
     fun microphoneAndSessionEndAreIndependentOfTimelineEvents() {
-        val mic = StreamEvent("mic", Fixtures.read("voice/mic.json"))
-        assertEquals(RoomEvent.Microphone("aurora", true), voiceEvent(mic))
-        assertEquals(RoomEvent.Muted, voiceEvent(StreamEvent("muted", "{}")))
+        assertEquals(RoomEvent.Microphone("aurora", true), receive("mic", Fixtures.read("voice/mic.json")))
+        assertEquals(RoomEvent.Muted, receive("muted"))
         for (reason in listOf("removed", "ended", "replaced")) {
-            assertEquals(RoomEvent.Closed, voiceEvent(StreamEvent(reason, "{}")))
+            assertEquals(RoomEvent.Closed, receive(reason))
         }
-        assertNull(voiceEvent(StreamEvent("future-event", "{}")))
+        assertNull(receive("future-event"))
     }
 }
