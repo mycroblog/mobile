@@ -13,12 +13,8 @@ struct TimelineScreen: View {
     /// Opens the thread of the post of the ID, or nil when posts do not open.
     var open: ((String) -> Void)?
 
-    /// The widest the posts run, so that lines stay readable in a wide window.
-    @ScaledMetric(relativeTo: .body) private var readableWidth: CGFloat = 640
-
     @Environment(\.displayOptions) private var display
     @Environment(\.socialModel) private var social
-    @Environment(\.openSocial) private var openSocial
     @State private var presented: String?
     @State private var jump = 0
 
@@ -89,50 +85,25 @@ struct TimelineScreen: View {
         let items = matches
         let waiting = items.firstIndex { $0.id == presented } ?? 0
         let visible = display.autoInsert ? items[...] : items.dropFirst(waiting)
-        return PostList(ids: visible.map(\.id), saved: model.savedPosition, jump: jump, save: model.save(position:)) {
+        return PostList(
+            ids: visible.map(\.id), saved: model.savedPosition, jump: jump,
+            onTop: { presented = matches.first?.id }, save: model.save(position:)
+        ) {
             geometry, remember in
             if case .failed(let error, let retryAt) = model.status {
                 FailureBanner(error: error, host: model.context.host, retryAt: retryAt, retry: retry)
             }
             suggestions
             ForEach(visible) { item in
-                VStack(spacing: 0) {
-                    if model.timeline == .home, item.post.filterLabel == nil, let openSocial {
-                        ForEach(item.post.followedTags ?? [], id: \.self) { tag in
-                            Button {
-                                openSocial.open(.hashtag(tag))
-                            } label: {
-                                Label("#" + tag, systemImage: "number")
-                            }.font(.subheadline)
-                        }
-                    }
-                    PostView(
-                        item: item,
-                        // Kept by post, the boosted one for a boost, so that the thread shows the same choice.
-                        isContentOpen: model.openedContentWarnings.contains(item.post.id),
-                        isMediaShown: model.shownMedia.contains(item.post.id),
-                        toggleContent: { model.toggleContentWarning(of: item.post.id) },
-                        toggleMedia: { model.toggleMedia(of: item.post.id) },
-                        open: open.map { open in
-                            {
-                                remember(item.id)
-                                open(item.post.id)
-                            }
-                        },
-                        openRelated: { id in
-                            remember(item.id)
-                            open?(id)
-                        },
-                        rowIdentifier: "timeline-entry-\(item.id)"
-                    )
-                    .environment(\.socialModel, social?.account.context == model.context ? social : nil)
-                    .accessibilityAddTraits(isSelected(item) ? .isSelected : [])
-                    .padding(.horizontal)
-                    .frame(maxWidth: readableWidth)
-                    .frame(maxWidth: .infinity)
-                    .background(isSelected(item) ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear))
-                    Divider()
-                }
+                FeedPostRow(
+                    item: item, selected: isSelected(item), showFollowedTags: model.timeline == .home,
+                    contentOpen: model.openedContentWarnings.contains(item.post.id),
+                    mediaShown: model.shownMedia.contains(item.post.id),
+                    toggleContent: { model.toggleContentWarning(of: item.post.id) },
+                    toggleMedia: { model.toggleMedia(of: item.post.id) },
+                    remember: remember, open: open
+                )
+                .environment(\.socialModel, social?.account.context == model.context ? social : nil)
                 .measuredPost(item.id, in: geometry)
             }
             if model.hasOlder {
@@ -149,8 +120,6 @@ struct TimelineScreen: View {
         .safeAreaInset(edge: .top) {
             if waiting > 0 {
                 Button("Show new posts (\(waiting))") {
-                    presented = items.first?.id
-                    model.save(position: nil)
                     jump += 1
                 }
                 .buttonStyle(.borderedProminent)

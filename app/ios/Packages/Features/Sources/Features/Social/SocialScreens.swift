@@ -19,28 +19,25 @@ struct SocialHome: View {
     let destination: TopLevelDestination
     let model: SocialModel
 
-    var body: some View {
-        Group {
-            switch destination {
-            case .search:
-                SearchScreen(model: model)
-            case .profile:
-                ProfileScreen(model: model, id: model.account.accountID)
-            case .directMessages:
-                MessagesScreen(model: model)
-            case .bookmarks:
-                SocialList(model: model, feed: .bookmarks) { EmptyView() }
-            case .favourites:
-                SocialList(model: model, feed: .favourites) { EmptyView() }
-            case .lists:
-                CommunityScreen(model: model, page: .lists)
-            case .announcements:
-                CommunityScreen(model: model, page: .announcements)
-            default:
-                EmptyView()
-            }
+    @ViewBuilder var body: some View {
+        switch destination {
+        case .search:
+            SearchScreen(model: model).navigationTitle(destination.title)
+        case .profile:
+            ProfileScreen(model: model, id: model.account.accountID)
+        case .directMessages:
+            MessagesScreen(model: model).navigationTitle(destination.title)
+        case .bookmarks:
+            SocialList(model: model, feed: .bookmarks) { EmptyView() }.navigationTitle(destination.title)
+        case .favourites:
+            SocialList(model: model, feed: .favourites) { EmptyView() }.navigationTitle(destination.title)
+        case .lists:
+            CommunityScreen(model: model, page: .lists).navigationTitle(destination.title)
+        case .announcements:
+            CommunityScreen(model: model, page: .announcements).navigationTitle(destination.title)
+        default:
+            EmptyView()
         }
-        .navigationTitle(destination.title)
     }
 }
 
@@ -59,7 +56,7 @@ struct SocialDetail: View {
                 ContentUnavailableView("Account Settings Unavailable", systemImage: "person.crop.circle")
             }
         case .profile(let id):
-            ProfileScreen(model: model, id: id).navigationTitle("Profile")
+            ProfileScreen(model: model, id: id)
         case .following(let id):
             SocialList(model: model, feed: .following(id)) { EmptyView() }.navigationTitle("Following")
         case .followers(let id):
@@ -249,25 +246,22 @@ struct SocialList<Header: View>: View {
     @State private var results = SocialResults()
     @State private var failure: String?
     @State private var updating = false
+    @State private var savedPosition: ReadingPosition?
 
     var body: some View {
-        List {
-            header()
-            ForEach(results.entries) { entry in row(entry) }
-            if let error = results.error {
-                SocialFailure(message: error) {
-                    Task { await results.load(feed, using: model, more: results.retryMore) }
+        Group {
+            if feed.displaysPosts {
+                posts
+            } else {
+                List {
+                    header()
+                    ForEach(results.entries) { entry in row(entry) }
+                    footer
                 }
-            } else if results.loading {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if results.cursor != nil {
-                Button("Load More") { Task { await results.load(feed, using: model, more: true) } }
-            } else if results.entries.isEmpty {
-                Text(emptyMessage).foregroundStyle(.secondary)
+                .listStyle(.plain)
             }
         }
-        .listStyle(.plain)
-        .task(id: model.revision) { await results.follow(feed, using: model) }
+        .task(id: model.revision) { await results.follow(feed, using: model, restoring: savedPosition) }
         .refreshable { await results.load(feed, using: model) }
         .alert(
             "Could Not Update Conversation",
@@ -276,6 +270,42 @@ struct SocialList<Header: View>: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(verbatim: failure ?? "")
+        }
+    }
+
+    private var posts: some View {
+        PostList(ids: results.entries.map(\.id), saved: savedPosition, save: { savedPosition = $0 }) {
+            geometry, remember in
+            if Header.self != EmptyView.self {
+                VStack(alignment: .leading, spacing: 12) {
+                    header()
+                }
+                .modifier(FeedWidth())
+                .padding(.vertical, 12)
+                Divider()
+            }
+            ForEach(results.entries) { entry in
+                if case .post(let item) = entry {
+                    SocialPost(item: item, pinned: results.pinnedIDs.contains(item.id), remember: remember)
+                        .measuredPost(item.id, in: geometry)
+                }
+            }
+            footer.frame(maxWidth: .infinity).padding()
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var footer: some View {
+        if let error = results.error {
+            SocialFailure(message: error) {
+                Task { await results.load(feed, using: model, more: results.retryMore) }
+            }
+        } else if results.loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if results.cursor != nil {
+            Button("Load More") { Task { await results.load(feed, using: model, more: true) } }
+        } else if results.entries.isEmpty {
+            Text(emptyMessage).foregroundStyle(.secondary)
         }
     }
 
@@ -308,10 +338,7 @@ struct SocialList<Header: View>: View {
                 }
             }
         case .post(let item):
-            VStack(alignment: .leading) {
-                if results.pinnedIDs.contains(item.id) { Label("Pinned", systemImage: "pin.fill").font(.caption) }
-                SocialPost(item: item)
-            }
+            SocialPost(item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
         case .conversation(let conversation):
             NavigationLink(value: SocialRoute.conversation(conversation.id)) {
                 ConversationSummary(conversation: conversation)
@@ -376,17 +403,18 @@ struct AccountLabel: View {
 
 private struct SocialPost: View {
     let item: TimelineItem
+    let pinned: Bool
+    let remember: (String) -> Void
     @State private var contentOpen = false
     @State private var mediaShown = false
     @Environment(\.openSocial) private var openSocial
 
     var body: some View {
-        PostView(
-            item: item, isContentOpen: contentOpen, isMediaShown: mediaShown,
+        FeedPostRow(
+            item: item, pinned: pinned, contentOpen: contentOpen, mediaShown: mediaShown,
             toggleContent: { contentOpen.toggle() }, toggleMedia: { mediaShown.toggle() },
-            open: { openSocial?.open(.thread(item.post.id)) }, openRelated: { openSocial?.open(.thread($0)) }
+            remember: remember, open: { openSocial?.open(.thread($0)) }
         )
-        .buttonStyle(.borderless)
     }
 }
 

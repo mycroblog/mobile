@@ -6,6 +6,16 @@ import Testing
 
 @MainActor
 struct SocialModelTests {
+    @Test func everyPostFeedUsesTheSameReaderWithoutChangingConversationRows() {
+        let posts: [SocialFeed] = [
+            .accountPosts("1"), .accountPosts("2", .media), .favourites, .bookmarks, .list("3"), .hashtag("tag"),
+            .posts("term"),
+        ]
+        let others: [SocialFeed] = [.conversations, .following("1"), .mutes, .accounts("term"), .tags("term")]
+        #expect(posts.allSatisfy { $0.displaysPosts })
+        #expect(others.allSatisfy { !$0.displaysPosts })
+    }
+
     @Test func reactionChipsSendTheServerNameOrRemoveOnlyMyReaction() throws {
         let unicode = PostReaction(name: "👍", count: 3)
         let image = try #require(URL(string: "https://example.org/cat.png"))

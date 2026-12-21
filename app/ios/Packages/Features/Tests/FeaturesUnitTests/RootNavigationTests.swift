@@ -9,6 +9,41 @@ struct RootNavigationTests {
     let compact = NavigationLayout(bar: [.home, .notifications], menu: [.profile, .bookmarks, .settings])
     let wide = NavigationLayout(bar: [.home, .notifications, .bookmarks], menu: [.profile, .settings])
 
+    @Test func composerTracksTheVisibleReaderAndNeverLeavesAnEmptyBar() {
+        let account = SignedInAccount(
+            origin: URL(string: "https://one.example")!, accountID: "1", username: "alice", displayName: "Alice")
+        let context = account.context
+        var navigation = RootNavigation()
+        func visible(_ context: ReaderContext, compact: Bool = true, stack: PostNavigation? = PostNavigation()) -> Bool
+        {
+            navigation.composerContext(context, compact: compact) { _, _ in stack } != nil
+        }
+        #expect(visible(context))
+        #expect(!visible(ReaderContext(origin: context.origin)))
+        #expect(!visible(context, stack: nil))
+        let thread = PostNavigation(selection: "post")
+        #expect(!visible(context, stack: thread))
+        #expect(visible(context, compact: false, stack: thread))
+        for destination in [TopLevelDestination.profile, .directMessages, .settings, .bookmarks, .favourites, .voice] {
+            navigation.openMenu(destination)
+            #expect(!visible(context))
+        }
+        navigation.openMenu(nil)
+        #expect(!visible(context))
+        navigation.openMenu(.localTimeline)
+        #expect(visible(context))
+    }
+
+    @Test func onlyTheActiveDirectTabRequestsScrollingToTheTop() {
+        var navigation = RootNavigation(selection: .destination(.home))
+        #expect(navigation.reselectedDestination(.destination(.home), in: compact) == .home)
+        #expect(navigation.reselectedDestination(.destination(.notifications), in: compact) == nil)
+        navigation.openMenu(.bookmarks)
+        #expect(navigation.reselectedDestination(.overflowList, in: compact) == nil)
+        #expect(navigation.reselectedDestination(.destination(.bookmarks), in: compact) == nil)
+        #expect(navigation.reselectedDestination(.destination(.bookmarks), in: wide) == .bookmarks)
+    }
+
     @Test func accountChoicesUseTheWholeContextAndRecheckCurrentCredentials() {
         let first = SignedInAccount(
             origin: URL(string: "https://one.example")!, accountID: "1", username: "alice", displayName: "Alice")

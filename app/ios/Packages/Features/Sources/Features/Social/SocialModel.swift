@@ -153,6 +153,15 @@ final class SocialModel {
     }
 }
 
+extension SocialFeed {
+    var displaysPosts: Bool {
+        switch self {
+        case .posts, .accountPosts, .hashtag, .bookmarks, .favourites, .list: true
+        case .accounts, .tags, .followers, .following, .conversations, .members, .blocks, .mutes, .followRequests: false
+        }
+    }
+}
+
 /// A new query or refresh supersedes every previous page request, including cancelled searches.
 @Observable
 final class SocialResults {
@@ -164,9 +173,17 @@ final class SocialResults {
     private(set) var error: String?
     private(set) var retryMore = false
     private var generation = 0
+    @ObservationIgnored private var lastLoad: (feed: SocialFeed, revision: Int)?
 
-    func follow(_ feed: SocialFeed, using model: SocialModel) async {
-        async let first: Void = load(feed, using: model)
+    func follow(_ feed: SocialFeed, using model: SocialModel, restoring position: ReadingPosition?) async {
+        // Fetching page one replaces all older pages. Reattach the observer without
+        // deleting the row the reader is returning to when the feed has not changed.
+        let returning =
+            position.map { position in
+                lastLoad?.feed == feed && lastLoad?.revision == model.revision
+                    && entries.contains { $0.id == position.anchorID }
+            } ?? false
+        async let first: Void = returning ? () : load(feed, using: model)
         if let feeds = model.feeds {
             do {
                 for try await page in feeds.observe(feed) {
@@ -187,6 +204,7 @@ final class SocialResults {
         if more, loading || cursor == nil { return }
         generation += 1
         let current = generation
+        let revision = model.revision
         error = nil
         loading = true
         retryMore = more
@@ -194,11 +212,13 @@ final class SocialResults {
         do {
             if let feeds = model.feeds {
                 try await feeds.load(feed, cursor: more ? cursor : nil)
+                if !more, current == generation, !Task.isCancelled { lastLoad = (feed, revision) }
                 return
             }
             let page = try await model.client.page(feed, cursor: more ? cursor : nil)
             guard current == generation, !Task.isCancelled else { return }
             if !more {
+                lastLoad = (feed, revision)
                 entries.removeAll()
                 pinnedIDs = page.pinnedIDs
             }

@@ -26,6 +26,7 @@ public struct RootView: View {
     /// When the set of tabs last changed: at the scene's start and when the width changes. Rebuilding the tabs makes the
     /// tab container select its first tab, which is not the reader's choice.
     @State private var tabsChangedAt = Date.now
+    @State private var scrollToTopRequests: [TopLevelDestination: Int] = [:]
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer: MediaViewerRequest?
     // The open notifications and posts for each account and the server read without one (ADR-0007 §3).
@@ -170,11 +171,18 @@ public struct RootView: View {
         }
     }
 
+    private func readerNavigation(_ destination: TopLevelDestination, in context: ReaderContext) -> PostNavigation? {
+        if destination == .notifications, notifications != nil { return notificationNavigations[context] }
+        guard let model = timelineModel(of: destination) else { return nil }
+        return postNavigation(of: model.timeline, in: context).wrappedValue
+    }
+
     private var tabs: some View {
         TabView(selection: tabSelection) {
             ForEach(layout.bar, id: \.self) { destination in
                 Tab(value: RootSelection.destination(destination)) {
                     tabContent(destination)
+                        .environment(\.tabReselection, scrollToTopRequests[destination, default: 0])
                 } label: {
                     TabLabel(
                         title: destination.title, systemImage: destination.systemImage,
@@ -194,14 +202,11 @@ public struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .sidebarOnTheInnerDisplay()
-        .tabViewBottomAccessory {
-            if case .destination(let destination) = navigation.selection,
-                destination == .notifications || timelineModel(of: destination) != nil,
-                let context = shownContext, context.isSignedIn
-            {
-                TimelineComposerEntry(context: context)
-            }
-        }
+        .modifier(
+            TimelineComposerBar(
+                context: navigation.composerContext(shownContext, compact: isCompact, reader: readerNavigation)
+            )
+        )
         .environment(
             \.openMedia,
             OpenMediaAction { item, index in
@@ -608,6 +613,15 @@ public struct RootView: View {
             if Date.now.timeIntervalSince(tabsChangedAt) < 1, tab == order.firstTab,
                 navigation.tab(in: order) != tab
             {
+                return
+            }
+            if let destination = navigation.reselectedDestination(tab, in: order), let context {
+                if let reader = readerNavigation(destination, in: context) {
+                    if isCompact && reader.isPostOnTop { return }
+                } else if !socialPaths[context, destination].isEmpty {
+                    return
+                }
+                scrollToTopRequests[destination, default: 0] += 1
                 return
             }
             navigation.select(tab: tab, in: order)

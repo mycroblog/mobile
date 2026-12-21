@@ -20,21 +20,16 @@ struct ProfileScreen: View {
     @State private var updating = false
     @State private var error: String?
 
+    @ScaledMetric(relativeTo: .body) private var linkTarget: CGFloat = 44
+
     private var own: Bool { id == model.account.accountID }
+    private var title: String {
+        if own { return model.account.address }
+        return profile?.account.handle ?? profile?.account.displayName.plainText ?? ""
+    }
 
     var body: some View {
         SocialList(model: model, feed: .accountPosts(id, scope)) {
-            if own {
-                NavigationLink(value: SocialRoute.accountSettings) {
-                    Label("Account Settings", systemImage: "person.crop.circle.badge.gearshape")
-                }
-                NavigationLink(value: SocialRoute.community(.tags)) {
-                    Label("Followed Hashtags", systemImage: "number")
-                }
-                ForEach(model.pending.filter(\.failed)) { item in
-                    PendingActionRow(model: model, item: item)
-                }
-            }
             if let profile {
                 VStack(alignment: .leading, spacing: 12) {
                     if let header = profile.details.header {
@@ -50,7 +45,6 @@ struct ProfileScreen: View {
                             .accessibilityHidden(true)
                     }
                     AccountLabel(account: profile.account)
-                    if let url = profile.account.url { ShareLink(item: url) }
                     if profile.account.remoteProfile {
                         Text("This server may have only some of this account’s posts.").font(.caption)
                         if let url = profile.account.url { Link("View Original Profile", destination: url) }
@@ -63,7 +57,7 @@ struct ProfileScreen: View {
                     }
                 }
                 .buttonStyle(.bordered)
-                .padding(.vertical)
+                connections(profile)
                 if let moved = profile.details.moved {
                     NavigationLink(value: SocialRoute.profile(moved.id)) {
                         VStack(alignment: .leading) {
@@ -105,21 +99,16 @@ struct ProfileScreen: View {
                         }
                     }
                 }
-                NavigationLink(value: SocialRoute.followers(id)) {
-                    LabeledContent("Followers") {
-                        if let count = profile.followers { Text(count, format: .number) }
-                    }
-                }
-                NavigationLink(value: SocialRoute.following(id)) {
-                    LabeledContent("Following") {
-                        if let count = profile.following { Text(count, format: .number) }
-                    }
-                }
             } else if error == nil {
                 ProgressView()
             }
             if let error {
                 SocialFailure(message: error) { Task { await load() } }
+            }
+            if own {
+                ForEach(model.pending.filter(\.failed)) { item in
+                    PendingActionRow(model: model, item: item)
+                }
             }
             Picker("Show", selection: $scope) {
                 Text("Posts").tag(ProfileScope.posts)
@@ -132,6 +121,18 @@ struct ProfileScreen: View {
             .pickerStyle(.menu)
         }
         .id(scope)
+        .navigationTitle(Text(verbatim: title))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let url = profile?.account.url { ShareLink(item: url) }
+                if own {
+                    NavigationLink(value: SocialRoute.accountSettings) {
+                        Label("Account Settings", systemImage: "gearshape")
+                    }
+                }
+            }
+        }
         .task(id: model.revision) { await load() }
         .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
         .confirmationDialog("Block this account?", isPresented: $blocking) {
@@ -154,6 +155,35 @@ struct ProfileScreen: View {
         }
         .sheet(isPresented: $reporting) {
             if let profile { ReportScreen(model: model, target: .person(profile.account)) }
+        }
+    }
+
+    private func connections(_ profile: AccountProfile) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { connectionLinks(profile) }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) { connectionLinks(profile) }
+        }
+        .font(.subheadline)
+    }
+
+    @ViewBuilder private func connectionLinks(_ profile: AccountProfile) -> some View {
+        NavigationLink(value: SocialRoute.followers(id)) {
+            HStack(spacing: 4) {
+                if let count = profile.followers { Text(count, format: .number).bold() }
+                Text("Followers")
+            }.frame(minHeight: 44)
+        }
+        NavigationLink(value: SocialRoute.following(id)) {
+            HStack(spacing: 4) {
+                if let count = profile.following { Text(count, format: .number).bold() }
+                Text("Following")
+            }.frame(minHeight: 44)
+        }
+        if own {
+            NavigationLink(value: SocialRoute.community(.tags)) {
+                Label("Followed Hashtags", systemImage: "number")
+                    .labelStyle(.iconOnly).frame(minWidth: linkTarget, minHeight: linkTarget)
+            }
         }
     }
 

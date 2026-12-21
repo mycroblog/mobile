@@ -22,6 +22,7 @@ struct ReaderSplitView: View {
     var returnToMenu: (() -> Void)?
     let switchAccounts: () -> Void
 
+    @Environment(\.posting) private var posting
     @Environment(\.scenePhase) private var scenePhase
     /// The width of the split view, which is compact when it shows one column.
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -32,6 +33,11 @@ struct ReaderSplitView: View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
             sidebar
                 .toolbar {
+                    if #unavailable(iOS 26.1), let posting, posting.account.context == source.context {
+                        ToolbarItem(placement: .bottomBar) {
+                            TimelineComposerEntry(posting: posting)
+                        }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         ServerInformationButton(session: session, context: source.context)
                     }

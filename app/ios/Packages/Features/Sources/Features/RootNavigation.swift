@@ -34,6 +34,25 @@ struct RootNavigation: Hashable, Sendable, RawRepresentable {
         return .overflowList
     }
 
+    /// The composer belongs to the visible reader, including a timeline opened through More.
+    func composerContext(
+        _ context: ReaderContext?, compact: Bool,
+        reader: (TopLevelDestination, ReaderContext) -> PostNavigation?
+    ) -> ReaderContext? {
+        guard let context, context.isSignedIn, case .destination(let destination) = selection,
+            destination == .home || destination == .notifications || destination.publicTimeline != nil,
+            let stack = reader(destination, context), !compact || !stack.isPostOnTop
+        else { return nil }
+        return context
+    }
+
+    /// More has its own stack. Only a second tap on a visible destination targets its list.
+    func reselectedDestination(_ tab: RootSelection, in layout: NavigationLayout) -> TopLevelDestination? {
+        guard case .destination(let destination) = tab, selection == tab, layout.bar.contains(destination)
+        else { return nil }
+        return destination
+    }
+
     mutating func select(tab: RootSelection, in layout: NavigationLayout) {
         self = resolved(in: layout)
         if tab == .overflowList {

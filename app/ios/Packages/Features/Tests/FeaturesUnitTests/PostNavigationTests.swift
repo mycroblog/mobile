@@ -72,6 +72,55 @@ struct PostNavigationTests {
         #expect(geometry.adjustment() == nil)
     }
 
+    @Test func nativeScrollToTopDoesNotRestoreThePreviousRowAfterReflow() {
+        let geometry = PostListGeometry()
+        geometry.appear(saved: ReadingPosition(anchorID: "older"), focus: nil, ids: ["latest", "older"])
+        geometry.viewport(top: 60, height: 500, offset: 900, contentHeight: 2000)
+        geometry.measure("older", frame: CGRect(x: 0, y: 60, width: 380, height: 100))
+        geometry.beginAnimation(from: 900)
+        geometry.measure("older", frame: nil)
+        geometry.measure("latest", frame: CGRect(x: 0, y: 60, width: 380, height: 240))
+        #expect(geometry.adjustment() == nil)
+        var cleared = false
+        var showedPending = false
+        geometry.endInteraction(
+            firstID: "latest", isThread: false, finalOffset: 0, onTop: { showedPending = true },
+            save: { cleared = $0 == nil }
+        )
+        #expect(cleared && showedPending)
+        geometry.viewport(top: 60, height: 500, offset: 0, contentHeight: 2200)
+        geometry.contentChanged(ids: ["new", "latest", "older"], focus: nil)
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func explicitReselectionCancelsAPendingSeekBeforeTheNextMeasurement() {
+        let geometry = PostListGeometry()
+        geometry.viewport(top: 50, height: 500, offset: 300, contentHeight: 2000)
+        geometry.appear(saved: ReadingPosition(anchorID: "old"), focus: nil, ids: ["new", "old"])
+        geometry.measure("new", frame: CGRect(x: 0, y: 0, width: 380, height: 100))
+        #expect(geometry.adjustment() == .locate("old"))
+        geometry.returnToTop()
+        geometry.measure("old", frame: CGRect(x: 0, y: 600, width: 380, height: 130))
+        #expect(geometry.adjustment() == nil)
+        geometry.disappear()
+        geometry.appear(saved: nil, focus: nil, ids: ["new", "old"])
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func threadAndNonTopAnimationsDoNotClearTheReadingPosition() {
+        for isThread in [true, false] {
+            let geometry = PostListGeometry()
+            geometry.viewport(top: 50, height: 500, offset: 400, contentHeight: 1900)
+            geometry.appear(saved: ReadingPosition(anchorID: "old"), focus: isThread ? "old" : nil, ids: ["old"])
+            geometry.beginAnimation(from: 400)
+            geometry.endInteraction(firstID: "old", isThread: isThread, finalOffset: isThread ? 0 : 180) { _ in
+                Issue.record("This scroll must preserve the saved row")
+            }
+            geometry.measure("old", frame: CGRect(x: 0, y: 200, width: 360, height: 120))
+            #expect(geometry.adjustment() == .offset(550))
+        }
+    }
+
     @Test func locatingAnUnmeasuredAnchorIsCancelledByTheNextGesture() {
         let geometry = PostListGeometry()
         let place = ReadingPosition(anchorID: "reply", offset: -45)

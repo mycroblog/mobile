@@ -1,38 +1,52 @@
 import Domain
 import SwiftUI
 
-/// The trailing part of the system tab accessory starts a post without changing tabs.
-struct TimelineComposerEntry: View {
-    let context: ReaderContext
+/// The tab accessory's container and its contents share the same availability.
+struct TimelineComposerBar: ViewModifier {
+    let context: ReaderContext?
     @Environment(\.posting) private var posting
 
-    var body: some View {
-        if let posting, posting.account.context == context {
-            HStack(spacing: 12) {
-                Button("Server Drafts", systemImage: "doc") { posting.browse() }
-                    .labelStyle(.iconOnly)
-                    .padding(.horizontal, 8)
-                Divider().padding(.vertical, 10)
-                Button {
-                    posting.open(nil, false)
-                } label: {
-                    HStack {
-                        Text("New Post").font(.headline)
-                        Spacer(minLength: 4)
-                        HandleText(address: posting.account.address)
-                            .font(.caption).lineLimit(1).truncationMode(.middle)
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "square.and.pencil").font(.title3)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityLabel("New Post")
-                .accessibilityValue(Text(verbatim: posting.account.address))
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            let writer = posting.flatMap { $0.account.context == context ? $0 : nil }
+            content.tabViewBottomAccessory(isEnabled: writer != nil) {
+                if let writer { TimelineComposerEntry(posting: writer) }
             }
-            .padding(.horizontal)
-            .buttonStyle(.borderless)
+        } else {
+            content
         }
+    }
+}
+
+/// The trailing part of the system tab accessory starts a post without changing tabs.
+struct TimelineComposerEntry: View {
+    let posting: Posting
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button("Server Drafts", systemImage: "doc") { posting.browse() }
+                .labelStyle(.iconOnly)
+                .padding(.horizontal, 8)
+            Divider().padding(.vertical, 10)
+            Button {
+                posting.open(nil, false)
+            } label: {
+                HStack {
+                    Text("New Post").font(.headline)
+                    Spacer(minLength: 4)
+                    HandleText(address: posting.account.address)
+                        .font(.caption).lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "square.and.pencil").font(.title3)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("New Post")
+            .accessibilityValue(Text(verbatim: posting.account.address))
+        }
+        .padding(.horizontal)
+        .buttonStyle(.borderless)
     }
 }
 

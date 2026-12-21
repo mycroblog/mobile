@@ -20,6 +20,7 @@ final class PostListGeometry {
     @ObservationIgnored private var initialized = false
     @ObservationIgnored private var interacting = false
     @ObservationIgnored private var scrolled = false
+    @ObservationIgnored private var animatingFrom: CGFloat?
     @ObservationIgnored private var anchor: ReadingPosition?
     @ObservationIgnored private var locating = false
     @ObservationIgnored private var lastOffset: CGFloat?
@@ -65,6 +66,7 @@ final class PostListGeometry {
 
     func disappear() {
         active = false
+        animatingFrom = nil
         interacting = false
         scrolled = false
     }
@@ -119,16 +121,40 @@ final class PostListGeometry {
         scrolled = false
     }
 
+    /// A tab or status-bar scroll can be initiated by the system without a selection change.
+    /// Reading-position corrections are performed without animation.
+    func beginAnimation(from offset: CGFloat) {
+        animatingFrom = offset
+        interacting = true
+    }
+
+    func returnToTop() {
+        remember(nil)
+        animatingFrom = nil
+        revision += 1
+    }
+
     func beginInteraction(moved: Bool) {
+        animatingFrom = nil
         interacting = true
         scrolled = scrolled || moved
     }
 
     /// Tracking includes a simple tap. It must never replace the row just opened
     /// with the first visible row or turn a partially visible post into a scroll request.
-    func endInteraction(firstID: String?, isThread: Bool, save: (ReadingPosition?) -> Void) {
+    func endInteraction(
+        firstID: String?, isThread: Bool, finalOffset: CGFloat? = nil, onTop: () -> Void = {},
+        save: (ReadingPosition?) -> Void
+    ) {
         interacting = false
+        defer { animatingFrom = nil }
         guard active else { return }
+        if !isThread, let start = animatingFrom, start > 1, (finalOffset ?? offset) <= 1 {
+            returnToTop()
+            save(nil)
+            onTop()
+            return
+        }
         guard scrolled else {
             invalidate()
             return
@@ -152,6 +178,10 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var tabReselection = 0
+}
+
 /// The live anchor belongs to this scroll view, even when another window reads
 /// the same timeline. The persisted position seeds only a newly created list.
 struct PostList<Rows: View>: View {
@@ -159,9 +189,11 @@ struct PostList<Rows: View>: View {
     let saved: ReadingPosition?
     var focus: String?
     var jump = 0
+    var onTop: () -> Void = {}
     let save: (ReadingPosition?) -> Void
     @ViewBuilder let rows: (PostListGeometry, @escaping (String) -> Void) -> Rows
 
+    @Environment(\.tabReselection) private var tabReselection
     @State private var geometry = PostListGeometry()
     @State private var position = ScrollPosition(idType: String.self)
     @State private var visibleHeight: CGFloat = .infinity
@@ -186,20 +218,24 @@ struct PostList<Rows: View>: View {
             geometry.viewport(top: new.inset, height: height, offset: new.offset, contentHeight: new.contentHeight)
             if visibleHeight != height { visibleHeight = height }
         }
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { _, phase, context in
+            let offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
             switch phase {
-            case .tracking, .animating: geometry.beginInteraction(moved: false)
+            case .animating: geometry.beginAnimation(from: offset)
+            case .tracking: geometry.beginInteraction(moved: false)
             case .interacting, .decelerating: geometry.beginInteraction(moved: true)
-            case .idle: geometry.endInteraction(firstID: ids.first, isThread: focus != nil, save: save)
+            case .idle:
+                geometry.endInteraction(
+                    firstID: ids.first, isThread: focus != nil, finalOffset: offset, onTop: onTop, save: save)
             @unknown default: break
             }
         }
         .onAppear { geometry.appear(saved: saved, focus: focus, ids: ids) }
         .onDisappear { geometry.disappear() }
         .onChange(of: ids) { geometry.contentChanged(ids: ids, focus: focus) }
-        .onChange(of: jump) {
-            geometry.remember(nil)
-            position.scrollTo(edge: .top)
+        .onChange(of: jump) { showTop() }
+        .onChange(of: tabReselection) {
+            if focus == nil { showTop() }
         }
         .task(id: geometry.revision) {
             // Coalesce row and viewport measurements from the same layout pass.
@@ -214,6 +250,15 @@ struct PostList<Rows: View>: View {
                 }
             }
         }
+    }
+
+    private func showTop() {
+        geometry.returnToTop()
+        save(nil)
+        onTop()
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { position.scrollTo(edge: .top) }
     }
 
     private func remember(_ id: String) {
