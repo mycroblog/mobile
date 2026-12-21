@@ -80,4 +80,15 @@ public data class UpdateCredentialsRequest(
    */
   @SerialName("follows_visibility")
   public val followsVisibility: FollowsVisibility? = null,
+  /**
+   * The websites whose pages may credit the account as their author with `fediverse:creator`,
+   * replacing the current ones; at most 100, and empty removes them. A domain covers its
+   * subdomains. The server keeps the host of each entry: it drops surrounding spaces,
+   * `http://` or `https://`, a leading `*.`, and what follows the host, writes it in lower case
+   * and as its A-label, and lists a domain once. An entry that is an IP address, a single
+   * label, or not a domain name is refused with a 422 whose `field` is its place
+   * (`attribution_domains[2]`) and whose `detail` quotes it.
+   */
+  @SerialName("attribution_domains")
+  public val attributionDomains: List<String>? = null,
 )

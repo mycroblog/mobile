@@ -14,5 +14,9 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/headers/CacheControl`.
         package typealias CacheControl = Swift.String
+        /// The version of the draft, for the `If-Match` of its next save.
+        ///
+        /// - Remark: Generated from `#/components/headers/ETag`.
+        package typealias ETag = Swift.String
     }
 }

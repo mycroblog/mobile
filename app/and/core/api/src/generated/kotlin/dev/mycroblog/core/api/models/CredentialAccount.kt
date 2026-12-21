@@ -193,6 +193,14 @@ public data class CredentialAccount(
   @SerialName("follows_visibility")
   public val followsVisibility: FollowsVisibility,
   /**
+   * The websites whose pages may credit the account as their author with
+   * `fediverse:creator`, each with its subdomains: domains in lower case, an
+   * internationalized one as its A-label (`xn--...`); empty by default. The account's
+   * actor carries them to other servers as `attributionDomains`.
+   */
+  @SerialName("attribution_domains")
+  public val attributionDomains: List<String>,
+  /**
    * The profile as the user typed it, for editing.
    */
   @SerialName("source")

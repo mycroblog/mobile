@@ -260,9 +260,25 @@ public data class Status(
    * Clients show the card as one link to `url` and, under a content warning, only once the
    * warning is opened. When the status is `sensitive`, the image is hidden until the viewer
    * shows it. A rule of the crawler can leave the card without its image.
+   *
+   * When the status's text ends with a link to `link_url`, clients that show the card may
+   * leave that link out of the text, since the card stands for it.
    */
   @SerialName("card")
   public val card: LinkCard? = null,
+  /**
+   * The voice chat room of the first link in a status's text to a room of this server
+   * (`/voice/{id}` on the server's domain), as the user sees it when the status is read: a room
+   * that a start post announces, or one whose link a status shares. Present only for a signed-in
+   * user of this server who sees the room; for anyone else it is omitted and the link stays a
+   * plain link. It does not change while the status is shown: the streams send no update of it.
+   *
+   * Clients show it in place of a link card, with its join opening the room's page, and may then
+   * leave the trailing link to the room out of the text, as for `card`. `host`, `speakers`, and
+   * `participants_count` are present only while the room is open.
+   */
+  @SerialName("voice_room")
+  public val voiceRoom: StatusVoiceRoom? = null,
   /**
    * The status that this status quotes; omitted when it quotes none, and in a
    * `quoted_status`.

@@ -2,7 +2,9 @@ package dev.mycroblog.core.api.client
 
 import dev.mycroblog.core.api.models.Notification
 import dev.mycroblog.core.api.models.NotificationMarker
+import dev.mycroblog.core.api.models.NotificationMarkerUpdate
 import dev.mycroblog.core.api.models.NotificationPage
+import dev.mycroblog.core.api.models.NotificationRequestPage
 import dev.mycroblog.core.api.models.NotificationType
 import io.ktor.client.HttpClient
 import io.ktor.client.call.NoTransformationFoundException
@@ -12,6 +14,8 @@ import io.ktor.client.request.`get`
 import io.ktor.client.request.`header`
 import io.ktor.client.request.headers
 import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import io.ktor.serialization.ContentConvertException
@@ -147,6 +151,79 @@ public class NotificationsClient(
   }
 
   /**
+   * Mark notifications read
+   * Marks the notifications up to and including `last_read_id` as read. The marker only
+   * moves forward: a `last_read_id` older than the current marker changes nothing, so
+   * clients that report their positions concurrently never move it back. A
+   * `last_read_id` that is not one of the user's notifications is a 404.
+   *
+   * The user has one marker, shared by all clients. Moving it marks everything up to
+   * `last_read_id` as read for every client, including notifications that this client does
+   * not list, such as the moderator notifications that reach first-party clients only.
+   *
+   *
+   * Parameters:
+   * 	 @param notificationMarkerUpdate 
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.NotificationMarker] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun updateNotificationMarker(
+    notificationMarkerUpdate: NotificationMarkerUpdate,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<NotificationMarker> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/marker"""
+
+    return try {
+      val response = httpClient.put(url) {
+        `header`("Accept", "application/json")
+        `header`("Content-Type", "application/json")
+        setBody(notificationMarkerUpdate)
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
    * Get a notification
    * One of the user's notifications, as the list shows it. A notification that is not the
    * user's, is dismissed, or that the list leaves out is a 404.
@@ -166,6 +243,72 @@ public class NotificationsClient(
     return try {
       val response = httpClient.`get`(url) {
         `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Dismiss a notification
+   * Removes the notification from the list and the unread count. Dismissing it again
+   * changes nothing; a notification that is not the user's is a 404, and so is a moderator
+   * notification to another client than the server's own.
+   *
+   *
+   * Parameters:
+   * 	 @param id The ID of the notification.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [kotlin.Unit] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun dismissNotification(
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Unit> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/${id}/dismiss"""
+
+    return try {
+      val response = httpClient.post(url) {
+        `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
         headers {
           apiConfiguration.customHeaders.forEach { (name, value) ->
             remove(name)
@@ -229,6 +372,205 @@ public class NotificationsClient(
   ): NetworkResult<Unit> {
     val basePath = apiConfiguration.basePath.trimEnd('/')
     val url = basePath + """/notifications/${id}/read"""
+
+    return try {
+      val response = httpClient.post(url) {
+        `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * List the notification requests
+   * The sources whose notifications the user's notification policy filtered, one request per
+   * source, the one with the newest notification first. The sources that the user blocks, is
+   * blocked by, or mutes with notifications hidden, those of a domain the user mutes, and those
+   * deactivated, suspended, or whose profile moderation hides are left out, so a page may hold
+   * fewer than `limit` requests before the last.
+   *
+   *
+   * Parameters:
+   * 	 @param limit The maximum number of items in the page.
+   * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.NotificationRequestPage] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun listNotificationRequests(
+    limit: Int? = null,
+    cursor: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<NotificationRequestPage> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/notifications/requests""")
+      val params = buildList {
+        limit?.let { add("limit=${it}") }
+        cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Accept a notification request
+   * Moves the notifications of the request into the list, unread when they are newer than the
+   * read marker, without delivering them, and accepts the later notifications of the source
+   * whatever the policy says. A 404 when the source has no request.
+   *
+   *
+   * Parameters:
+   * 	 @param id The account ID.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [kotlin.Unit] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun acceptNotificationRequest(
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Unit> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/requests/${id}/accept"""
+
+    return try {
+      val response = httpClient.post(url) {
+        `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Dismiss a notification request
+   * Removes the notifications of the request, which are never listed. The source is not
+   * accepted: a later notification that the policy filters opens a new request. A 404 when the
+   * source has no request.
+   *
+   *
+   * Parameters:
+   * 	 @param id The account ID.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [kotlin.Unit] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun dismissNotificationRequest(
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Unit> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/notifications/requests/${id}/dismiss"""
 
     return try {
       val response = httpClient.post(url) {

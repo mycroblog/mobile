@@ -32,6 +32,62 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /accounts/update_credentials`.
     /// - Remark: Generated from `#/paths//accounts/update_credentials/patch(updateAccountCredentials)`.
     func updateAccountCredentials(_ input: Operations.UpdateAccountCredentials.Input) async throws -> Operations.UpdateAccountCredentials.Output
+    /// Get the authenticated user's preferences
+    ///
+    /// - Remark: HTTP `GET /preferences`.
+    /// - Remark: Generated from `#/paths//preferences/get(getPreferences)`.
+    func getPreferences(_ input: Operations.GetPreferences.Input) async throws -> Operations.GetPreferences.Output
+    /// Change the authenticated user's preferences
+    ///
+    /// Properties left out of the request keep their current values. Language tags are
+    /// canonicalized (`ja-jp` becomes `ja-JP`). A 422 problem names the property that is
+    /// invalid in `detail`. On a one-person server (`Instance.single_user`) `default_visibility`
+    /// cannot be `local`, and a stored `local` reads as `private`.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /preferences`.
+    /// - Remark: Generated from `#/paths//preferences/patch(updatePreferences)`.
+    func updatePreferences(_ input: Operations.UpdatePreferences.Input) async throws -> Operations.UpdatePreferences.Output
+    /// Get the authenticated user's notification settings
+    ///
+    /// Whether the user gets each kind of notification in the app and by email, for the kinds
+    /// the user gets.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/notifications`.
+    /// - Remark: Generated from `#/paths//preferences/notifications/get(getNotificationSettings)`.
+    func getNotificationSettings(_ input: Operations.GetNotificationSettings.Input) async throws -> Operations.GetNotificationSettings.Output
+    /// Change the authenticated user's notification settings
+    ///
+    /// Changes the cells of `changes` and keeps the others. A 422 problem when a change names a
+    /// row the user does not get or a channel that is fixed; nothing is changed then.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /preferences/notifications`.
+    /// - Remark: Generated from `#/paths//preferences/notifications/patch(updateNotificationSettings)`.
+    func updateNotificationSettings(_ input: Operations.UpdateNotificationSettings.Input) async throws -> Operations.UpdateNotificationSettings.Output
+    /// Get the authenticated user's reminders of events
+    ///
+    /// How long before the start of an event that the user answered going or maybe an
+    /// `event_reminder` reminds the user: one day and one hour before until the user chooses.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/event_reminders`.
+    /// - Remark: Generated from `#/paths//preferences/event_reminders/get(getEventReminders)`.
+    func getEventReminders(_ input: Operations.GetEventReminders.Input) async throws -> Operations.GetEventReminders.Output
+    /// Change the authenticated user's reminders of events
+    ///
+    /// Replaces the reminders with `minutes_before`, or restores the defaults with `defaults`. The
+    /// reminders of the upcoming events that the user answered going or maybe follow the change. A
+    /// 422 problem when `minutes_before` has more than 3 reminders, one shorter than 5 minutes or
+    /// longer than 7 days, or the same one twice, and when the request has neither `minutes_before`
+    /// nor `defaults` true; nothing is changed then. An empty `minutes_before` turns the reminders
+    /// off.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/event_reminders`.
+    /// - Remark: Generated from `#/paths//preferences/event_reminders/put(updateEventReminders)`.
+    func updateEventReminders(_ input: Operations.UpdateEventReminders.Input) async throws -> Operations.UpdateEventReminders.Output
     /// Get the viewer's relationships with accounts
     ///
     /// Returns one relationship per requested account, in the order of the request. Accounts
@@ -166,6 +222,144 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /accounts/{id}/mute`.
     /// - Remark: Generated from `#/paths//accounts/{id}/mute/delete(unmuteAccount)`.
     func unmuteAccount(_ input: Operations.UnmuteAccount.Input) async throws -> Operations.UnmuteAccount.Output
+    /// List the accounts that the viewer blocks
+    ///
+    /// Newest block first. Deactivated and deleted accounts are left out.
+    ///
+    /// - Remark: HTTP `GET /blocks`.
+    /// - Remark: Generated from `#/paths//blocks/get(listBlocks)`.
+    func listBlocks(_ input: Operations.ListBlocks.Input) async throws -> Operations.ListBlocks.Output
+    /// List the follow requests to the viewer
+    ///
+    /// The accounts whose follow requests await the viewer's approval, newest first.
+    /// Deactivated and deleted accounts are left out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /follow_requests`.
+    /// - Remark: Generated from `#/paths//follow_requests/get(listFollowRequests)`.
+    func listFollowRequests(_ input: Operations.ListFollowRequests.Input) async throws -> Operations.ListFollowRequests.Output
+    /// Accept a follow request
+    ///
+    /// Makes the account's pending follow of the viewer active. Accepting a follow
+    /// that is already active changes nothing; without a follow it is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /follow_requests/{id}/accept`.
+    /// - Remark: Generated from `#/paths//follow_requests/{id}/accept/post(acceptFollowRequest)`.
+    func acceptFollowRequest(_ input: Operations.AcceptFollowRequest.Input) async throws -> Operations.AcceptFollowRequest.Output
+    /// Reject a follow request
+    ///
+    /// Declines the account's pending follow request; without one it is a 404.
+    ///
+    /// - Remark: HTTP `POST /follow_requests/{id}/reject`.
+    /// - Remark: Generated from `#/paths//follow_requests/{id}/reject/post(rejectFollowRequest)`.
+    func rejectFollowRequest(_ input: Operations.RejectFollowRequest.Input) async throws -> Operations.RejectFollowRequest.Output
+    /// List the interaction requests to the authenticated user
+    ///
+    /// The replies, boosts, and quotes of the user's statuses that wait for the user's approval,
+    /// newest first, of one kind when `kind` is given. A request whose status the user deleted, or
+    /// whose account the user may not see, is left out, so a page may hold fewer than `limit`
+    /// requests before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /interaction_requests`.
+    /// - Remark: Generated from `#/paths//interaction_requests/get(listInteractionRequests)`.
+    func listInteractionRequests(_ input: Operations.ListInteractionRequests.Input) async throws -> Operations.ListInteractionRequests.Output
+    /// Approve an interaction request
+    ///
+    /// Approves the reply, boost, or quote: a reply joins the thread of the status, a boost is counted, and a quote shows the status. The account is told, and its server gets the approval (an `Accept` with the authorization).
+    /// A request that is answered already is a 409; one of another user's status, or of a deleted
+    /// status, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /interaction_requests/{id}/accept`.
+    /// - Remark: Generated from `#/paths//interaction_requests/{id}/accept/post(acceptInteractionRequest)`.
+    func acceptInteractionRequest(_ input: Operations.AcceptInteractionRequest.Input) async throws -> Operations.AcceptInteractionRequest.Output
+    /// Refuse an interaction request
+    ///
+    /// Refuses the reply, boost, or quote: it stays out of the thread and the counts. The account is told, and its server gets a `Reject`.
+    /// A request that is answered already is a 409; one of another user's status, or of a deleted
+    /// status, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /interaction_requests/{id}/reject`.
+    /// - Remark: Generated from `#/paths//interaction_requests/{id}/reject/post(rejectInteractionRequest)`.
+    func rejectInteractionRequest(_ input: Operations.RejectInteractionRequest.Input) async throws -> Operations.RejectInteractionRequest.Output
+    /// List the accounts that the viewer mutes
+    ///
+    /// Mutes that have not expired, newest first. Deactivated and deleted accounts are left
+    /// out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /mutes`.
+    /// - Remark: Generated from `#/paths//mutes/get(listMutes)`.
+    func listMutes(_ input: Operations.ListMutes.Input) async throws -> Operations.ListMutes.Output
+    /// List the user's lists
+    ///
+    /// Every list of the user (at most 50), oldest first. Nobody else sees them.
+    ///
+    /// - Remark: HTTP `GET /lists`.
+    /// - Remark: Generated from `#/paths//lists/get(listLists)`.
+    func listLists(_ input: Operations.ListLists.Input) async throws -> Operations.ListLists.Output
+    /// Create a list
+    ///
+    /// Creates an empty list with the name. A name that is not one (blank, too long, or with
+    /// control characters) is a 422 naming `name`. A user has at most 50 lists; one more is a 422
+    /// `/api/v1/problems/too-many-lists`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /lists`.
+    /// - Remark: Generated from `#/paths//lists/post(createList)`.
+    func createList(_ input: Operations.CreateList.Input) async throws -> Operations.CreateList.Output
+    /// Rename a list
+    ///
+    /// Gives the list a new name, checked as in `createList`. Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /lists/{id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/patch(updateList)`.
+    func updateList(_ input: Operations.UpdateList.Input) async throws -> Operations.UpdateList.Output
+    /// Delete a list
+    ///
+    /// Deletes the list and its members; the members' accounts and follows do not change.
+    /// Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /lists/{id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/delete(deleteList)`.
+    func deleteList(_ input: Operations.DeleteList.Input) async throws -> Operations.DeleteList.Output
+    /// List the members of a list
+    ///
+    /// The accounts in the list, in the order of their IDs. Members that are deactivated or
+    /// deleted are left out, so a page may hold fewer than `limit` accounts before the last.
+    /// Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /lists/{id}/accounts`.
+    /// - Remark: Generated from `#/paths//lists/{id}/accounts/get(listListAccounts)`.
+    func listListAccounts(_ input: Operations.ListListAccounts.Input) async throws -> Operations.ListListAccounts.Output
+    /// Add an account to a list
+    ///
+    /// Adds an account that the user follows to the list. Adding a member again changes
+    /// nothing. An account that the user does not follow, or whose follow request is still
+    /// pending, is a 422 `/api/v1/problems/not-followed`. A list has at most 1000 members; one
+    /// more is a 422 `/api/v1/problems/too-many-list-members`. When the user stops following an
+    /// account, for any reason, it leaves every list of the user, and following it again does not
+    /// bring it back. The account is not told. Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /lists/{id}/accounts/{account_id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/accounts/{account_id}/post(addListAccount)`.
+    func addListAccount(_ input: Operations.AddListAccount.Input) async throws -> Operations.AddListAccount.Output
+    /// Remove an account from a list
+    ///
+    /// Takes the account out of the list. An account that is not in it changes nothing.
+    /// Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /lists/{id}/accounts/{account_id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/accounts/{account_id}/delete(removeListAccount)`.
+    func removeListAccount(_ input: Operations.RemoveListAccount.Input) async throws -> Operations.RemoveListAccount.Output
     /// Get a media file that the user uploaded
     ///
     /// Returns a media file of the authenticated user with its processing state. A file of
@@ -196,6 +390,21 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /notifications/marker`.
     /// - Remark: Generated from `#/paths//notifications/marker/get(getNotificationMarker)`.
     func getNotificationMarker(_ input: Operations.GetNotificationMarker.Input) async throws -> Operations.GetNotificationMarker.Output
+    /// Mark notifications read
+    ///
+    /// Marks the notifications up to and including `last_read_id` as read. The marker only
+    /// moves forward: a `last_read_id` older than the current marker changes nothing, so
+    /// clients that report their positions concurrently never move it back. A
+    /// `last_read_id` that is not one of the user's notifications is a 404.
+    ///
+    /// The user has one marker, shared by all clients. Moving it marks everything up to
+    /// `last_read_id` as read for every client, including notifications that this client does
+    /// not list, such as the moderator notifications that reach first-party clients only.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/put(updateNotificationMarker)`.
+    func updateNotificationMarker(_ input: Operations.UpdateNotificationMarker.Input) async throws -> Operations.UpdateNotificationMarker.Output
     /// Get a notification
     ///
     /// One of the user's notifications, as the list shows it. A notification that is not the
@@ -205,6 +414,16 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /notifications/{id}`.
     /// - Remark: Generated from `#/paths//notifications/{id}/get(getNotification)`.
     func getNotification(_ input: Operations.GetNotification.Input) async throws -> Operations.GetNotification.Output
+    /// Dismiss a notification
+    ///
+    /// Removes the notification from the list and the unread count. Dismissing it again
+    /// changes nothing; a notification that is not the user's is a 404, and so is a moderator
+    /// notification to another client than the server's own.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/dismiss/post(dismissNotification)`.
+    func dismissNotification(_ input: Operations.DismissNotification.Input) async throws -> Operations.DismissNotification.Output
     /// Mark one notification read
     ///
     /// Marks one notification read, wherever it is in the list, for every client of the user. A
@@ -217,6 +436,38 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /notifications/{id}/read`.
     /// - Remark: Generated from `#/paths//notifications/{id}/read/post(readNotification)`.
     func readNotification(_ input: Operations.ReadNotification.Input) async throws -> Operations.ReadNotification.Output
+    /// List the notification requests
+    ///
+    /// The sources whose notifications the user's notification policy filtered, one request per
+    /// source, the one with the newest notification first. The sources that the user blocks, is
+    /// blocked by, or mutes with notifications hidden, those of a domain the user mutes, and those
+    /// deactivated, suspended, or whose profile moderation hides are left out, so a page may hold
+    /// fewer than `limit` requests before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/requests`.
+    /// - Remark: Generated from `#/paths//notifications/requests/get(listNotificationRequests)`.
+    func listNotificationRequests(_ input: Operations.ListNotificationRequests.Input) async throws -> Operations.ListNotificationRequests.Output
+    /// Accept a notification request
+    ///
+    /// Moves the notifications of the request into the list, unread when they are newer than the
+    /// read marker, without delivering them, and accepts the later notifications of the source
+    /// whatever the policy says. A 404 when the source has no request.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/requests/{id}/accept`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/accept/post(acceptNotificationRequest)`.
+    func acceptNotificationRequest(_ input: Operations.AcceptNotificationRequest.Input) async throws -> Operations.AcceptNotificationRequest.Output
+    /// Dismiss a notification request
+    ///
+    /// Removes the notifications of the request, which are never listed. The source is not
+    /// accepted: a later notification that the policy filters opens a new request. A 404 when the
+    /// source has no request.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/requests/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/dismiss/post(dismissNotificationRequest)`.
+    func dismissNotificationRequest(_ input: Operations.DismissNotificationRequest.Input) async throws -> Operations.DismissNotificationRequest.Output
     /// Get the Web Push subscription of the grant
     ///
     /// The subscription that this grant (the access token and the tokens that refreshing it
@@ -274,6 +525,135 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /statuses`.
     /// - Remark: Generated from `#/paths//statuses/post(createStatus)`.
     func createStatus(_ input: Operations.CreateStatus.Input) async throws -> Operations.CreateStatus.Output
+    /// Post an article
+    ///
+    /// Posts an article as the authenticated user (201): a long post with a title, a summary, and
+    /// a cover, whose body is Markdown. The server renders the body once, now, and the article is
+    /// a `Status` with `article` from then on: its visibility, edits, interactions, reports, and
+    /// deletion (`deleteStatus`) are those of a post. The answer carries the body in `content`, as
+    /// `getStatus` does.
+    ///
+    /// The body is CommonMark with the tables, strikethrough, and autolinks of GitHub Flavored
+    /// Markdown; raw HTML is not rendered, a line break in a paragraph is kept, and `#` is the
+    /// second level of heading (the title is the first). An image whose destination is
+    /// `media:` followed by the ID of one of the user's own uploads that finished processing
+    /// (`![alt text](media:ID)`) shows that image; any other image is a link with its alt text,
+    /// so that readers never load an image from elsewhere. Mentions link to the accounts but notify
+    /// nobody, and `#name` in the body stays text: the hashtags are those of `tags`.
+    ///
+    /// A body whose HTML is over `Instance.limits.articles.max_bytes` bytes, or with more images
+    /// than `Instance.limits.articles.max_images`, is a 422; `previewArticle` tells both before
+    /// posting. An article is never `direct` (422). While the instance lets only some users write
+    /// articles (`Instance.article_authoring` is `permission`), a user without the permission
+    /// `create_articles` gets a 403; that user may still edit their earlier articles. Retrying
+    /// with the same `Idempotency-Key` returns the article posted with it, as `createStatus`
+    /// does. A user whose account moved gets a 403 `/api/v1/problems/account-moved`. When the
+    /// server's automated review refuses the article, nothing is posted and the answer is a 422
+    /// `/api/v1/problems/status-rejected`, as for a post.
+    ///
+    ///
+    /// - Remark: HTTP `POST /articles`.
+    /// - Remark: Generated from `#/paths//articles/post(createArticle)`.
+    func createArticle(_ input: Operations.CreateArticle.Input) async throws -> Operations.CreateArticle.Output
+    /// Preview the body of an article
+    ///
+    /// Renders the Markdown body of an article of the authenticated user as `createArticle` would
+    /// store it, without storing anything: the same HTML that the published article has, the
+    /// summary it would get, and the size and images of the body with their limits. A body over
+    /// the limits still renders, so that the editor can say by how much.
+    ///
+    ///
+    /// - Remark: HTTP `POST /articles/preview`.
+    /// - Remark: Generated from `#/paths//articles/preview/post(previewArticle)`.
+    func previewArticle(_ input: Operations.PreviewArticle.Input) async throws -> Operations.PreviewArticle.Output
+    /// Edit the authenticated user's article
+    ///
+    /// Replaces the title, summary, cover, body, hashtags, language, and sensitivity of an
+    /// article, checked and rendered as `createArticle` does; the previous revision stays in the
+    /// edit history. The visibility never changes, and who may reply to, boost, and quote it
+    /// changes with `setStatusInteractionPolicy`. A status that is a post is a 422 (it is edited
+    /// with `editStatus`), and so is a body over the limits. When the server's automated review
+    /// refuses the edit, the answer is a 422 `/api/v1/problems/status-rejected` with no decision
+    /// to appeal, and the article stays as it was. Another account's status is a 403 when the user
+    /// may see it and a 404 otherwise.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /articles/{id}`.
+    /// - Remark: Generated from `#/paths//articles/{id}/put(editArticle)`.
+    func editArticle(_ input: Operations.EditArticle.Input) async throws -> Operations.EditArticle.Output
+    /// List the user's drafts, newest first
+    ///
+    /// The drafts the user saved on the server, scheduled or not. `scheduled` keeps the scheduled
+    /// ones (`true`) or the others (`false`). Without `read:direct` the `direct` drafts are left
+    /// out, and a page may be shorter than `limit`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /drafts`.
+    /// - Remark: Generated from `#/paths//drafts/get(listDrafts)`.
+    func listDrafts(_ input: Operations.ListDrafts.Input) async throws -> Operations.ListDrafts.Output
+    /// Save a new draft
+    ///
+    /// Saves a new draft of the user (201). A user with `max_drafts` drafts that are not scheduled
+    /// (`limits` of `GET /instance`) gets a 422 that names the limit. Media must be the user's own
+    /// uploads (422 otherwise), processed or not.
+    ///
+    ///
+    /// - Remark: HTTP `POST /drafts`.
+    /// - Remark: Generated from `#/paths//drafts/post(createDraft)`.
+    func createDraft(_ input: Operations.CreateDraft.Input) async throws -> Operations.CreateDraft.Output
+    /// Replace the content of a draft
+    ///
+    /// Replaces the whole content of a draft. `If-Match` must be the `ETag` of the draft as the client
+    /// last read it: a draft that another save changed since is a 412, and a request without
+    /// `If-Match` a 428. A scheduled draft stays scheduled and is published with the content it has
+    /// then.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /drafts/{id}`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/put(updateDraft)`.
+    func updateDraft(_ input: Operations.UpdateDraft.Input) async throws -> Operations.UpdateDraft.Output
+    /// Delete a draft
+    ///
+    /// Deletes a draft with its schedule (204). The media it attaches, when no post attaches them,
+    /// are deleted with the next cleanup of unattached uploads.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /drafts/{id}`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/delete(deleteDraft)`.
+    func deleteDraft(_ input: Operations.DeleteDraft.Input) async throws -> Operations.DeleteDraft.Output
+    /// Schedule a draft, or move its schedule
+    ///
+    /// Schedules the draft to be published at `publish_at`, replacing its schedule if it has one.
+    /// The draft is checked now as a new post (422 with the problem of `createStatus`; media still
+    /// being processed pass), and again when it is published, by the user's state and the posts it
+    /// replies to and quotes at that time: a post that cannot be published then leaves the draft, ends
+    /// the schedule as `failed` (`last_schedule` of the draft), and notifies the user
+    /// (`scheduled_status_failed`). A time sooner than `scheduled_post_min_lead_minutes` or further
+    /// than `scheduled_post_max_lead_days`, and a user at `max_scheduled_posts` or at
+    /// `max_scheduled_posts_per_day` for the UTC day of the time, get a 422 that names the limit.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /drafts/{id}/schedule`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/schedule/put(scheduleDraft)`.
+    func scheduleDraft(_ input: Operations.ScheduleDraft.Input) async throws -> Operations.ScheduleDraft.Output
+    /// Cancel the schedule of a draft
+    ///
+    /// The draft stays, without a schedule. A draft that is not scheduled is a 409.
+    ///
+    /// - Remark: HTTP `DELETE /drafts/{id}/schedule`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/schedule/delete(unscheduleDraft)`.
+    func unscheduleDraft(_ input: Operations.UnscheduleDraft.Input) async throws -> Operations.UnscheduleDraft.Output
+    /// Publish a draft now
+    ///
+    /// Publishes the draft as a new post (201), with the checks and the answers of `createStatus`,
+    /// and deletes the draft with its schedule; the draft of an article (`article`) is published with
+    /// those of `createArticle`, and the status has its `content`. A draft that cannot be published
+    /// stays as it was.
+    ///
+    ///
+    /// - Remark: HTTP `POST /drafts/{id}/publish`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/publish/post(publishDraft)`.
+    func publishDraft(_ input: Operations.PublishDraft.Input) async throws -> Operations.PublishDraft.Output
     /// Search the text of posts
     ///
     /// The posts that contain every word of `q`, newest first, as `Status` objects like those of a
@@ -361,6 +741,30 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /statuses/{id}/bookmark`.
     /// - Remark: Generated from `#/paths//statuses/{id}/bookmark/delete(unbookmarkStatus)`.
     func unbookmarkStatus(_ input: Operations.UnbookmarkStatus.Input) async throws -> Operations.UnbookmarkStatus.Output
+    /// Mute the thread of a status
+    ///
+    /// Mutes the thread (conversation) that the status belongs to: from then on, replies and
+    /// mentions in it, boosts, favourites, reactions, and quotes of its posts, and new posts
+    /// in it by accounts the user is notified of no longer notify the user, the user's own
+    /// posts in the thread included. Notifications that came before stay, and the posts still
+    /// appear in timelines. The mute has no expiry and follows the thread when it is joined
+    /// with another. Muting a thread that is already muted changes nothing; the status's
+    /// `muted` tells the state.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/mute`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/mute/post(muteStatusThread)`.
+    func muteStatusThread(_ input: Operations.MuteStatusThread.Input) async throws -> Operations.MuteStatusThread.Output
+    /// Unmute the thread of a status
+    ///
+    /// Ends the mute of the thread that the status belongs to. What happened in the thread
+    /// while it was muted does not notify the user afterwards. Without a mute it changes
+    /// nothing.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/mute`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/mute/delete(unmuteStatusThread)`.
+    func unmuteStatusThread(_ input: Operations.UnmuteStatusThread.Input) async throws -> Operations.UnmuteStatusThread.Output
     /// Boost a status
     ///
     /// Boosting a status that is already boosted changes nothing. A status whose visibility
@@ -407,6 +811,31 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /statuses/{id}/favourite`.
     /// - Remark: Generated from `#/paths//statuses/{id}/favourite/delete(unfavouriteStatus)`.
     func unfavouriteStatus(_ input: Operations.UnfavouriteStatus.Input) async throws -> Operations.UnfavouriteStatus.Output
+    /// Get the edit history of a status
+    ///
+    /// Every revision of a status, oldest first; the last one is the current content. A
+    /// status that the viewer may not see is a 404, the same as a missing one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/history`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/history/get(getStatusHistory)`.
+    func getStatusHistory(_ input: Operations.GetStatusHistory.Input) async throws -> Operations.GetStatusHistory.Output
+    /// Pin the authenticated user's status to the profile
+    ///
+    /// Pinning a status that is already pinned changes nothing. Another account's status is a
+    /// 403, as for editing it, and a direct status or a pin beyond the limit a 422.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/pin`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/pin/post(pinStatus)`.
+    func pinStatus(_ input: Operations.PinStatus.Input) async throws -> Operations.PinStatus.Output
+    /// Unpin a status
+    ///
+    /// Without a pin it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/pin`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/pin/delete(unpinStatus)`.
+    func unpinStatus(_ input: Operations.UnpinStatus.Input) async throws -> Operations.UnpinStatus.Output
     /// Vote in the poll of a status
     ///
     /// Votes for one or more choices of the poll of a status. `poll_id` names the poll
@@ -421,6 +850,78 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /statuses/{id}/poll/votes`.
     /// - Remark: Generated from `#/paths//statuses/{id}/poll/votes/post(voteInPoll)`.
     func voteInPoll(_ input: Operations.VoteInPoll.Input) async throws -> Operations.VoteInPoll.Output
+    /// React to a status with an emoji
+    ///
+    /// Sets the authenticated user's emoji reaction to a status: a Unicode emoji, or a custom
+    /// emoji of this server that is enabled. A user has one favourite or one reaction on a
+    /// status, so reacting takes back the favourite and the reaction with another emoji;
+    /// reacting again with the same emoji changes nothing. A custom emoji of another server,
+    /// or anything else that is not one emoji, is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}/reaction`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/reaction/put(reactToStatus)`.
+    func reactToStatus(_ input: Operations.ReactToStatus.Input) async throws -> Operations.ReactToStatus.Output
+    /// Take back the emoji reaction to a status
+    ///
+    /// Without a reaction it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/reaction`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/reaction/delete(unreactToStatus)`.
+    func unreactToStatus(_ input: Operations.UnreactToStatus.Input) async throws -> Operations.UnreactToStatus.Output
+    /// List the emoji reactions to a status
+    ///
+    /// The emoji reactions to a status that the viewer may see, newest first, each with the
+    /// account that reacted, only those with one emoji when `emoji` is given. Accounts that
+    /// block the viewer, are deactivated, or are deleted are left out, so a page may hold fewer
+    /// than `limit` reactions before the last. A status that the viewer may not see is a 404,
+    /// the same as a missing one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/reactions`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/reactions/get(listStatusReactions)`.
+    func listStatusReactions(_ input: Operations.ListStatusReactions.Input) async throws -> Operations.ListStatusReactions.Output
+    /// Translate a post into a language
+    ///
+    /// Returns the current version of a post in `target_language`: its text, content warning, the
+    /// alt text of its media, and its poll options. A post that the viewer cannot see is a 404, as
+    /// for `GET /statuses/{id}`, so a token without `read:direct` gets a 404 for a direct post.
+    ///
+    /// `provider` is omitted when no machine translated the answer: the post already has a body in
+    /// the language, whose author wrote it, or it has no words to translate. Otherwise the server
+    /// answers with a translation that it keeps, or asks the providers that its operator enabled.
+    /// Only the text is sent to a provider, with no address, author, viewer, mention, or link.
+    /// Characters sent count against monthly limits of the user and of the server, whichever app
+    /// asks. `read:statuses` is enough on purpose: a translation is a way to read a post and changes
+    /// nothing of the user's, so any app that shows posts may offer it, and the user's monthly limit
+    /// bounds what one app can spend.
+    ///
+    /// A 422 `/api/v1/problems/translation-unavailable` when no provider may receive this post: none
+    /// is enabled, or none is allowed its visibility. A 422
+    /// `/api/v1/problems/translation-unsupported-language` when the providers do not translate the
+    /// language, and a 422 without a type for a `target_language` that is not a language tag. A 429
+    /// `/api/v1/problems/translation-limit` over a monthly limit, until the next month in UTC, with
+    /// `Retry-After` the seconds until then. A 503
+    /// `/api/v1/problems/translation-failed` when no provider returned a usable translation, which
+    /// may pass.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/translation`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/translation/post(translateStatus)`.
+    func translateStatus(_ input: Operations.TranslateStatus.Input) async throws -> Operations.TranslateStatus.Output
+    /// List the statuses that quote the authenticated user's status
+    ///
+    /// The statuses that quote a status of the user, newest first, each with its `quote` and
+    /// its state. Statuses the user may not see, and quotes taken away, are left
+    /// out, so a page may hold fewer than `limit` statuses before the last. Another account's
+    /// status is a 404, and so is the user's own `direct` status without `read:direct`, which
+    /// also leaves out the `direct` statuses that quote one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/quotes`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/quotes/get(listStatusQuotes)`.
+    func listStatusQuotes(_ input: Operations.ListStatusQuotes.Input) async throws -> Operations.ListStatusQuotes.Output
     /// Get the source of the authenticated user's status, for editing it
     ///
     /// Another account's status is a 404, the same as a missing one, and so is a `direct` status
@@ -441,7 +942,9 @@ package protocol APIProtocol: Sendable {
     /// `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
     /// with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
     /// `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
-    /// `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+    /// `tagged`. `only_media` and `only_links` narrow the list and the posts with a hashtag, together
+    /// when both are given; a boost counts by the post it boosts. A reply whose parent the viewer may
+    /// not see has no `in_reply_to_id`.
     ///
     /// The page lists only the posts this server has received. For a remote account, the first
     /// page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
@@ -471,6 +974,69 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /tags/search`.
     /// - Remark: Generated from `#/paths//tags/search/get(searchTags)`.
     func searchTags(_ input: Operations.SearchTags.Input) async throws -> Operations.SearchTags.Output
+    /// Follow a hashtag
+    ///
+    /// The home timeline then also shows the `public` and `local` posts with the hashtag that the
+    /// server has, from accounts the user does not follow, as the hashtag's timeline shows them:
+    /// without boosts, and without the posts of accounts and servers kept from public timelines
+    /// or that the user blocks or mutes. Such a post carries `followed_tags`. Following a
+    /// hashtag that the user follows changes nothing, and a hashtag that no post has used yet
+    /// can be followed. A user follows at most 100 hashtags; one more is a 422
+    /// `/api/v1/problems/too-many-followed-tags`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /tags/{hashtag}/follow`.
+    /// - Remark: Generated from `#/paths//tags/{hashtag}/follow/post(followTag)`.
+    func followTag(_ input: Operations.FollowTag.Input) async throws -> Operations.FollowTag.Output
+    /// Unfollow a hashtag
+    ///
+    /// Without a follow it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /tags/{hashtag}/follow`.
+    /// - Remark: Generated from `#/paths//tags/{hashtag}/follow/delete(unfollowTag)`.
+    func unfollowTag(_ input: Operations.UnfollowTag.Input) async throws -> Operations.UnfollowTag.Output
+    /// List the hashtags the user follows
+    ///
+    /// Every hashtag that the user follows (at most 100), the latest followed first.
+    ///
+    /// - Remark: HTTP `GET /followed_tags`.
+    /// - Remark: Generated from `#/paths//followed_tags/get(listFollowedTags)`.
+    func listFollowedTags(_ input: Operations.ListFollowedTags.Input) async throws -> Operations.ListFollowedTags.Output
+    /// List the user's keyword filters
+    ///
+    /// Every keyword filter of the user (at most 100), oldest first, the expired ones too. Nobody else sees them.
+    ///
+    /// - Remark: HTTP `GET /filters`.
+    /// - Remark: Generated from `#/paths//filters/get(listKeywordFilters)`.
+    func listKeywordFilters(_ input: Operations.ListKeywordFilters.Input) async throws -> Operations.ListKeywordFilters.Output
+    /// Create a keyword filter
+    ///
+    /// Creates a keyword filter, which applies at once to every post the contexts show, old ones
+    /// too. A field that is not one is a 422 naming it. A user has at most 100 filters; one more is
+    /// a 422 `/api/v1/problems/too-many-keyword-filters`. Words beyond 100 in the filter or 1,000
+    /// in all the user's filters are a 422 `/api/v1/problems/too-many-filter-keywords`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /filters`.
+    /// - Remark: Generated from `#/paths//filters/post(createKeywordFilter)`.
+    func createKeywordFilter(_ input: Operations.CreateKeywordFilter.Input) async throws -> Operations.CreateKeywordFilter.Output
+    /// Change a keyword filter
+    ///
+    /// Replaces the title, action, contexts, words, and expiry of the filter, checked as in
+    /// `createKeywordFilter`; an `expires_at` left out makes the filter apply always. Another
+    /// user's filter is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /filters/{id}`.
+    /// - Remark: Generated from `#/paths//filters/{id}/put(updateKeywordFilter)`.
+    func updateKeywordFilter(_ input: Operations.UpdateKeywordFilter.Input) async throws -> Operations.UpdateKeywordFilter.Output
+    /// Delete a keyword filter
+    ///
+    /// Deletes the filter with its words. Another user's filter is a 404.
+    ///
+    /// - Remark: HTTP `DELETE /filters/{id}`.
+    /// - Remark: Generated from `#/paths//filters/{id}/delete(deleteKeywordFilter)`.
+    func deleteKeywordFilter(_ input: Operations.DeleteKeywordFilter.Input) async throws -> Operations.DeleteKeywordFilter.Output
     /// Get the home timeline
     ///
     /// The viewer's own posts and boosts and those of the accounts the viewer follows, and the
@@ -520,6 +1086,16 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /timelines/tag/{hashtag}`.
     /// - Remark: Generated from `#/paths//timelines/tag/{hashtag}/get(getHashtagTimeline)`.
     func getHashtagTimeline(_ input: Operations.GetHashtagTimeline.Input) async throws -> Operations.GetHashtagTimeline.Output
+    /// Get the timeline of a list
+    ///
+    /// The posts and boosts of the list's members, newest first, as the home timeline shows them
+    /// (the viewer's timeline languages, blocks, mutes, domain mutes, and each follow's choice of
+    /// showing boosts apply). The user's own posts are not in it. Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /timelines/list/{id}`.
+    /// - Remark: Generated from `#/paths//timelines/list/{id}/get(getListTimeline)`.
+    func getListTimeline(_ input: Operations.GetListTimeline.Input) async throws -> Operations.GetListTimeline.Output
     /// List the direct messages by conversation
     ///
     /// Every conversation with a `direct` post that the user sent or received, whether or not the
@@ -568,6 +1144,20 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /conversations/{id}/hide`.
     /// - Remark: Generated from `#/paths//conversations/{id}/hide/post(hideConversation)`.
     func hideConversation(_ input: Operations.HideConversation.Input) async throws -> Operations.HideConversation.Output
+    /// List the reports that the authenticated user filed
+    ///
+    /// The reports that the user filed, newest first, each with whether it is still open or
+    /// resolved. A report reopened by the moderators is open again. It never tells how
+    /// a report was resolved, which actions it led to, the reasons given to the account, or
+    /// who handles it. A report stays listed when the user may no longer see its target (the
+    /// account is suspended, deactivated, deleted, or blocks the user), without `target_account`. A report
+    /// whose target no longer exists at all is left out, so a page may hold fewer
+    /// reports than `limit` and still have a `next_cursor`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /reports`.
+    /// - Remark: Generated from `#/paths//reports/get(listOwnReports)`.
+    func listOwnReports(_ input: Operations.ListOwnReports.Input) async throws -> Operations.ListOwnReports.Output
     /// Report an account
     ///
     /// Reports an account, and optionally some of its posts, to the moderators. The
@@ -582,6 +1172,664 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /reports`.
     /// - Remark: Generated from `#/paths//reports/post(createReport)`.
     func createReport(_ input: Operations.CreateReport.Input) async throws -> Operations.CreateReport.Output
+    /// List the announcements
+    ///
+    /// The server's announcements that every local user sees now: published, and
+    /// within their window. The ones whose `published_at` is the latest come first, each with
+    /// whether the user has read it. The list is not paginated; `listAnnouncementHistory` pages
+    /// through the past ones too.
+    ///
+    ///
+    /// - Remark: HTTP `GET /announcements`.
+    /// - Remark: Generated from `#/paths//announcements/get(listAnnouncements)`.
+    func listAnnouncements(_ input: Operations.ListAnnouncements.Input) async throws -> Operations.ListAnnouncements.Output
+    /// Mark an announcement read
+    ///
+    /// Records that the user read the announcement; marking it again changes nothing. An
+    /// announcement that the users do not see now (a draft, a withdrawn one, one outside its
+    /// window, an unknown ID) is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /announcements/{id}/read`.
+    /// - Remark: Generated from `#/paths//announcements/{id}/read/post(markAnnouncementRead)`.
+    func markAnnouncementRead(_ input: Operations.MarkAnnouncementRead.Input) async throws -> Operations.MarkAnnouncementRead.Output
+    /// List the open voice chat rooms
+    ///
+    /// The open voice chat rooms that the user sees: the rooms where the user follows the host or
+    /// a speaker first, then by the most participants. With `tag`, only the rooms with that
+    /// hashtag.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms`.
+    /// - Remark: Generated from `#/paths//voice/rooms/get(listVoiceRooms)`.
+    func listVoiceRooms(_ input: Operations.ListVoiceRooms.Input) async throws -> Operations.ListVoiceRooms.Output
+    /// Open a voice chat room
+    ///
+    /// Opens a room that the user hosts and joins the user to it as a speaker, with a new session.
+    /// The user must be a local, unrestricted user who may start rooms (the instance setting
+    /// `voice_room_starters`, or the `start_voice_rooms` permission): a 403
+    /// `/api/v1/problems/voice-not-eligible` otherwise. A 409 `/api/v1/problems/voice-too-many-rooms`
+    /// while as many rooms are open as the server allows, and a 409
+    /// `/api/v1/problems/voice-hosting-elsewhere` while the user hosts another open room. Joining
+    /// leaves the room the user was in. Invalid settings are a 422.
+    /// With `post`, the user's start post, which links the room, is posted with it: a 422 for a
+    /// room of the `following`, `mutuals`, or `invited` visibility, which has none, and the errors of posting a
+    /// status for a post that cannot be posted. The local followers of the user who see the room
+    /// get a `voice_room_started` notification.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms`.
+    /// - Remark: Generated from `#/paths//voice/rooms/post(openVoiceRoom)`.
+    func openVoiceRoom(_ input: Operations.OpenVoiceRoom.Input) async throws -> Operations.OpenVoiceRoom.Output
+    /// Get a voice chat room
+    ///
+    /// An open room that the user sees. A room that ended or that the user does not see is a
+    /// 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/get(getVoiceRoom)`.
+    func getVoiceRoom(_ input: Operations.GetVoiceRoom.Input) async throws -> Operations.GetVoiceRoom.Output
+    /// Change the settings of a voice chat room
+    ///
+    /// Changes the settings of a room that the user hosts. The participants stay whatever the new
+    /// settings. A 403 `/api/v1/problems/voice-not-host` for a user who is not the host, and a 422
+    /// for invalid settings.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /voice/rooms/{id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/patch(updateVoiceRoom)`.
+    func updateVoiceRoom(_ input: Operations.UpdateVoiceRoom.Input) async throws -> Operations.UpdateVoiceRoom.Output
+    /// End a voice chat room
+    ///
+    /// Ends a room that the user hosts, for every participant. A 403
+    /// `/api/v1/problems/voice-not-host` for a user who is not the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/delete(endVoiceRoom)`.
+    func endVoiceRoom(_ input: Operations.EndVoiceRoom.Input) async throws -> Operations.EndVoiceRoom.Output
+    /// Join a voice chat room
+    ///
+    /// Joins a room that the user sees, as a listener, with a new session. A user who is in the
+    /// room already, from another device, keeps the place with a new session, and the previous
+    /// session is disconnected. Joining leaves the room the user was in; the host of an open room
+    /// leaves it first (a 409 `/api/v1/problems/voice-hosting-elsewhere`). A 409
+    /// `/api/v1/problems/voice-room-full` for a room that holds as many people as its
+    /// `max_participants` allows, also after the host lowered it below the people in the room.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participation`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participation/post(joinVoiceRoom)`.
+    func joinVoiceRoom(_ input: Operations.JoinVoiceRoom.Input) async throws -> Operations.JoinVoiceRoom.Output
+    /// Leave a voice chat room
+    ///
+    /// Leaves a room that the user is in. The host of a room with other participants chooses the
+    /// next host (`next_host_id`, a participant who may host rooms) or ends the room (`end`): a
+    /// 409 `/api/v1/problems/voice-host-must-choose` without either, and a 422
+    /// `/api/v1/problems/voice-invalid-next-host` for a next host who may not take over. The room
+    /// ends when nobody is left in it. With `session`, only that session leaves: a session that no
+    /// longer holds the user's place in the room (another device joined since) changes nothing,
+    /// and the answer is a 204.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participation`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participation/delete(leaveVoiceRoom)`.
+    func leaveVoiceRoom(_ input: Operations.LeaveVoiceRoom.Input) async throws -> Operations.LeaveVoiceRoom.Output
+    /// Keep a session of a voice chat room alive
+    ///
+    /// Tells the server that the session is alive; the client sends it every 15 seconds. A session
+    /// without a heartbeat for 45 seconds leaves the room; the host keeps the room for 2 more
+    /// minutes, and then the earliest co-host who may host rooms takes over, or the room ends. A
+    /// session that is not the user's current session in the room is a 404: the client joins
+    /// again.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/heartbeat`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/heartbeat/post(sendVoiceHeartbeat)`.
+    func sendVoiceHeartbeat(_ input: Operations.SendVoiceHeartbeat.Input) async throws -> Operations.SendVoiceHeartbeat.Output
+    /// Hand a voice chat room over to another host
+    ///
+    /// Makes a participant who may host rooms the host of a room that the user hosts; the user
+    /// stays in the room. A 403 `/api/v1/problems/voice-not-host` for a user who is not the host,
+    /// and a 422 `/api/v1/problems/voice-invalid-next-host` for a participant who may not take
+    /// over.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/host`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/host/post(handOverVoiceRoom)`.
+    func handOverVoiceRoom(_ input: Operations.HandOverVoiceRoom.Input) async throws -> Operations.HandOverVoiceRoom.Output
+    /// Become a speaker in a voice chat room
+    ///
+    /// Makes the user, a listener in the room, a speaker. The host, the co-hosts, the users whom
+    /// the room's speakers setting covers, and the users with a permission to speak (a granted
+    /// raised hand, a grant, or an invitation as a speaker) may; a user whom a moderator limited
+    /// needs a permission. A 403 `/api/v1/problems/voice-cannot-speak` for anyone else, who raises a
+    /// hand instead. A raised hand goes down. A speaker stays one.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/speaker`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/speaker/post(becomeVoiceSpeaker)`.
+    func becomeVoiceSpeaker(_ input: Operations.BecomeVoiceSpeaker.Input) async throws -> Operations.BecomeVoiceSpeaker.Output
+    /// Go back to listening in a voice chat room
+    ///
+    /// Makes the user, a speaker in the room, a listener again. A permission to speak stays, so
+    /// the user may speak again. A listener stays one.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/speaker`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/speaker/delete(becomeVoiceListener)`.
+    func becomeVoiceListener(_ input: Operations.BecomeVoiceListener.Input) async throws -> Operations.BecomeVoiceListener.Output
+    /// Raise a hand in a voice chat room
+    ///
+    /// Asks the host and the co-hosts for a permission to speak. A raised hand stays up, and a
+    /// speaker raises none.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/hand`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/hand/post(raiseVoiceHand)`.
+    func raiseVoiceHand(_ input: Operations.RaiseVoiceHand.Input) async throws -> Operations.RaiseVoiceHand.Output
+    /// Lower a hand in a voice chat room
+    ///
+    /// Withdraws the user's request to speak. A hand that is down stays down.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/hand`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/hand/delete(lowerVoiceHand)`.
+    func lowerVoiceHand(_ input: Operations.LowerVoiceHand.Input) async throws -> Operations.LowerVoiceHand.Output
+    /// Remove a participant from a voice chat room
+    ///
+    /// Takes a participant out of the room, by the host or a co-host, and bans the account from
+    /// the room: it neither sees nor joins the room again. The host and the co-hosts do not remove
+    /// each other. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host, or a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/delete(removeVoiceParticipant)`.
+    func removeVoiceParticipant(_ input: Operations.RemoveVoiceParticipant.Input) async throws -> Operations.RemoveVoiceParticipant.Output
+    /// Let a participant of a voice chat room speak
+    ///
+    /// Gives a participant a permission to speak, by the host or a co-host, with or without a
+    /// raised hand: a raised hand is granted, and the participant then becomes a speaker. The
+    /// permission lasts while the room is open, until it is revoked. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participants/{account_id}/speaking_permission`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/speaking_permission/post(grantVoiceSpeaking)`.
+    func grantVoiceSpeaking(_ input: Operations.GrantVoiceSpeaking.Input) async throws -> Operations.GrantVoiceSpeaking.Output
+    /// Stop a participant of a voice chat room from speaking
+    ///
+    /// Makes a speaker a listener again, by the host or a co-host, and takes back the
+    /// participant's permission to speak. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}/speaking_permission`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/speaking_permission/delete(revokeVoiceSpeaking)`.
+    func revokeVoiceSpeaking(_ input: Operations.RevokeVoiceSpeaking.Input) async throws -> Operations.RevokeVoiceSpeaking.Output
+    /// Dismiss the raised hand of a participant of a voice chat room
+    ///
+    /// Turns down a participant's request to speak, by the host or a co-host. A hand that is down
+    /// stays down. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}/hand`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/hand/delete(dismissVoiceHand)`.
+    func dismissVoiceHand(_ input: Operations.DismissVoiceHand.Input) async throws -> Operations.DismissVoiceHand.Output
+    /// Mute a participant of a voice chat room
+    ///
+    /// Turns the microphone of a participant off, by the host or a co-host. The participant may
+    /// turn it on again. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participants/{account_id}/mute`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/mute/post(muteVoiceParticipant)`.
+    func muteVoiceParticipant(_ input: Operations.MuteVoiceParticipant.Input) async throws -> Operations.MuteVoiceParticipant.Output
+    /// Make a participant of a voice chat room a co-host
+    ///
+    /// Makes a participant a co-host, by the host; a room has at most 3 co-hosts (a 409
+    /// `/api/v1/problems/voice-too-many-cohosts`). The participants in a block relation, either
+    /// way, with the new co-host leave the room. A co-host stays a co-host while the participation
+    /// lasts: one who leaves and joins again is a participant until the host makes them a co-host
+    /// again. A 403 `/api/v1/problems/voice-not-host` for anyone but the host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host, or one
+    /// in a block relation with the host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participants/{account_id}/cohost`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/cohost/post(assignVoiceCohost)`.
+    func assignVoiceCohost(_ input: Operations.AssignVoiceCohost.Input) async throws -> Operations.AssignVoiceCohost.Output
+    /// Stop a participant of a voice chat room being a co-host
+    ///
+    /// Makes a co-host a participant without the role of a co-host, by the host. A 403
+    /// `/api/v1/problems/voice-not-host` for anyone but the host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}/cohost`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/cohost/delete(removeVoiceCohost)`.
+    func removeVoiceCohost(_ input: Operations.RemoveVoiceCohost.Input) async throws -> Operations.RemoveVoiceCohost.Output
+    /// List the invitations of a voice chat room
+    ///
+    /// Lists the invitations of the room that were not revoked, oldest first, for the host and
+    /// the co-hosts. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/invitations/get(listVoiceInvitations)`.
+    func listVoiceInvitations(_ input: Operations.ListVoiceInvitations.Input) async throws -> Operations.ListVoiceInvitations.Output
+    /// Invite a user to a voice chat room
+    ///
+    /// Invites a local user to the room as a listener or as a speaker, by the host or a co-host:
+    /// the user sees the room from now on, and an invitation as a speaker lets the user speak
+    /// without asking. A user is invited to a room once (a 409 `/api/v1/problems/voice-already-invited`,
+    /// also after a revocation). A 422 `/api/v1/problems/voice-invalid-invitee` for a user who is not
+    /// a local, active user, is the host or the user, is in a block relation with the host or a
+    /// co-host, or was removed from the room. A room sends at most 100 invitations an hour (a 429
+    /// with `Retry-After`). A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/invitations/post(inviteToVoiceRoom)`.
+    func inviteToVoiceRoom(_ input: Operations.InviteToVoiceRoom.Input) async throws -> Operations.InviteToVoiceRoom.Output
+    /// Revoke an invitation to a voice chat room
+    ///
+    /// Revokes the invitation of a user, by the host or a co-host: the user no longer sees the
+    /// room unless in it, and the permission to speak of an invitation as a speaker goes too; a
+    /// participant stays in the room as a speaker or a listener. A 404 for a user without an
+    /// invitation that was not revoked. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/invitations/{account_id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/invitations/{account_id}/delete(revokeVoiceInvitation)`.
+    func revokeVoiceInvitation(_ input: Operations.RevokeVoiceInvitation.Input) async throws -> Operations.RevokeVoiceInvitation.Output
+    /// Stream the events of a voice chat room
+    ///
+    /// A Server-Sent Events stream (`text/event-stream`) of a voice chat room for one session of
+    /// the user in it. Read it with `fetch` and send the access token in `Authorization`, like
+    /// every other operation (`EventSource` cannot send it). Only the user's current session in
+    /// the room, while it sends heartbeats, opens a stream; any other is a 404. A session holds
+    /// one stream: opening it again ends the one opened before.
+    ///
+    /// The stream starts with a comment line (`: connected`) and a `state` event, and a comment
+    /// line (`: heartbeat`) arrives every 15 seconds. Opening the stream does not keep the session
+    /// alive: keep sending its heartbeats. Events:
+    ///
+    /// - `state`: the room and its participants changed. `data` is a `VoiceRoom`; each
+    ///   participant has its `session` while it is alive, `blocked` marks the participants in a
+    ///   block relation with the user, and `can_speak` is the user's. At most one `state` arrives
+    ///   each second, with the newest room.
+    /// - `mic`: a participant turned the microphone on or off. `data` is a `VoiceStreamMic`.
+    /// - `reaction`: a participant reacted. `data` is a `VoiceStreamReaction`. The reactions of the
+    ///   participants in a block relation with the user do not arrive.
+    /// - `signal`: a signal from another session of the room (`POST /voice/rooms/{id}/signals`).
+    ///   `data` is a `VoiceStreamSignal`.
+    /// - `muted`: the host or a co-host muted the session; turn the microphone off. `data` is a
+    ///   `VoiceStreamMuted`.
+    /// - `removed`, `replaced`, `ended`: the session left the room, the user joined from another
+    ///   device, or the room ended. `data` is a `VoiceStreamEnd`, and the stream ends after it.
+    ///
+    /// When the stream ends otherwise, open it again with the same session; the first `state`
+    /// brings the room up to date, and nothing is replayed. While the server cannot receive the
+    /// events (it is shutting down) the answer is 503 with `Retry-After`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}/stream`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/stream/get(streamVoiceRoom)`.
+    func streamVoiceRoom(_ input: Operations.StreamVoiceRoom.Input) async throws -> Operations.StreamVoiceRoom.Output
+    /// Send a signal to another session of a voice chat room
+    ///
+    /// Relays a WebRTC signal of a room whose method is `p2p` from the user's session to another
+    /// live session of the room, which receives it as a `signal` event of its stream. Two sessions
+    /// connect when at least one of them is a speaker; of the two, the session with the greater ID
+    /// sends the first offer. The server relays only audio: the `sdp` of an offer or an answer
+    /// has `m=audio` sections only, and a participant who may not speak only receives
+    /// (`recvonly` or `inactive`). A signal it does not relay is a 422 with the field that is
+    /// wrong (`kind`, `to`, `sdp`, `candidate`, or `candidates`): a `to` that is not a live session
+    /// of the room that the user's session connects to, or an `sdp` and candidates of more than
+    /// 16 KiB. The receiver gets the candidates in the form they were sent. A session sends at
+    /// most 40 signals each second; past it the answer is 429 with `Retry-After`, after which the
+    /// client sends the signal again. A signal that its receiver's stream does not take within 30 seconds is
+    /// lost; restart ICE. A session that is not the user's current session in the room is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/signals`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/signals/post(sendVoiceSignal)`.
+    func sendVoiceSignal(_ input: Operations.SendVoiceSignal.Input) async throws -> Operations.SendVoiceSignal.Output
+    /// Turn the microphone on or off in a voice chat room
+    ///
+    /// Tells the participants that the user's microphone is on or off, as a `mic` event of their
+    /// streams; the server records nothing. Only a speaker turns it on (403
+    /// `/api/v1/problems/voice-cannot-speak`). After the host or a co-host muted the session,
+    /// turning it on lifts the mute. A session that is not the user's current session in the room
+    /// is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/mic`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/mic/post(setVoiceMic)`.
+    func setVoiceMic(_ input: Operations.SetVoiceMic.Input) async throws -> Operations.SetVoiceMic.Output
+    /// Get a new grant for a session of a voice chat room
+    ///
+    /// Returns a new grant for the user's session, with new credentials of the STUN and TURN
+    /// servers; the client asks for it 10 minutes before its grant expires, sets the new ICE
+    /// servers on its connections, and restarts ICE. A session that is not the user's current
+    /// session in the room is a 404, and a 503 `/api/v1/problems/voice-unavailable` when the
+    /// server cannot give a grant now.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/grant`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/grant/post(refreshVoiceGrant)`.
+    func refreshVoiceGrant(_ input: Operations.RefreshVoiceGrant.Input) async throws -> Operations.RefreshVoiceGrant.Output
+    /// React in a voice chat room
+    ///
+    /// Sends a reaction of the user, a participant of the room, to the participants, as a
+    /// `reaction` event of their streams; the server records nothing, and the participants in a
+    /// block relation with the user do not receive it. The emoji is a Unicode emoji or the
+    /// `:shortcode:` of an enabled custom emoji of this server; any other is a 422. A participant
+    /// sends at most 10 reactions in 10 seconds; past it the answer is 429 with `Retry-After`. A
+    /// 404 for a room the user is not in, and while the voice chat is off on the server.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/reactions`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/reactions/post(reactInVoiceRoom)`.
+    func reactInVoiceRoom(_ input: Operations.ReactInVoiceRoom.Input) async throws -> Operations.ReactInVoiceRoom.Output
+    /// Get the summary of a voice chat room
+    ///
+    /// What the page of a room shows to a visitor who does not see the room: whether it is open or
+    /// ended, and its name, description, and host only when the server shows the summaries of its
+    /// rooms and the room is for every local user. It needs no sign-in and is the same for every
+    /// visitor. An unknown room is a 404, and so is every room while the voice chat is off on the
+    /// server.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}/summary`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/summary/get(getVoiceRoomSummary)`.
+    func getVoiceRoomSummary(_ input: Operations.GetVoiceRoomSummary.Input) async throws -> Operations.GetVoiceRoomSummary.Output
+    /// List the voice chat rooms the user hosted
+    ///
+    /// The rooms that the user hosted at some time, from opening them or from taking them over,
+    /// newest first, with when each opened and ended and why it ended.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/history`.
+    /// - Remark: Generated from `#/paths//voice/history/get(listVoiceHistory)`.
+    func listVoiceHistory(_ input: Operations.ListVoiceHistory.Input) async throws -> Operations.ListVoiceHistory.Output
+    /// List the upcoming events
+    ///
+    /// The events that the user sees and that have not ended, the nearest start first; with
+    /// `organizer_id`, only those that the account organizes. A page may hold fewer events than
+    /// `limit` and still have a `next_cursor`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events`.
+    /// - Remark: Generated from `#/paths//events/get(listEvents)`.
+    func listEvents(_ input: Operations.ListEvents.Input) async throws -> Operations.ListEvents.Output
+    /// Create an event
+    ///
+    /// Creates an event that the user organizes, with a fixed date or with the candidate dates of a
+    /// date poll (`candidates`; the event is `unscheduled` until the organizers confirm one). Both,
+    /// or neither, are a 422. The user must be a local,
+    /// unrestricted user who may create events (the instance setting `event_creators`, or the
+    /// `create_events` permission): a 403 `/api/v1/problems/event-not-eligible` otherwise. A `voice`
+    /// place needs the voice chat on and a user who may host its rooms: a 422
+    /// `/api/v1/problems/event-voice-unavailable` otherwise. A user creates at most 10 events an hour
+    /// (a 429 with `Retry-After`). Invalid settings, a URL other than `http` or `https`, and a date in
+    /// the past are a 422.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events`.
+    /// - Remark: Generated from `#/paths//events/post(createEvent)`.
+    func createEvent(_ input: Operations.CreateEvent.Input) async throws -> Operations.CreateEvent.Output
+    /// Get an event
+    ///
+    /// The event, as the user sees it: the places that the user does not see are left out. A 404
+    /// for an event that the user does not see.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/get(getEvent)`.
+    func getEvent(_ input: Operations.GetEvent.Input) async throws -> Operations.GetEvent.Output
+    /// Change an event
+    ///
+    /// Changes the settings or the date of the event, by its organizer or a co-organizer; a date
+    /// on an `unscheduled` event ends its date poll, as a confirmation does. Only the
+    /// organizer changes the visibility and `board_writers` (a 403 `/api/v1/problems/event-organizer-only`). Adding a
+    /// `voice` place needs the organizer to be able to host rooms (a 422
+    /// `/api/v1/problems/event-voice-unavailable`). A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event. Invalid settings are a 422.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /events/{id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/patch(updateEvent)`.
+    func updateEvent(_ input: Operations.UpdateEvent.Input) async throws -> Operations.UpdateEvent.Output
+    /// Get an event as an iCalendar file
+    ///
+    /// The event as an iCalendar (RFC 5545) file of one `VEVENT` with `METHOD:PUBLISH`, to add to
+    /// the user's own calendar. `UID` is `<event id>@<host>`, so that importing the file again
+    /// updates the same entry; `DTSTART` and `DTEND` are in UTC, the same instants in every time
+    /// zone; `SEQUENCE` is the number of revisions of the settings; a canceled event has
+    /// `STATUS:CANCELLED`; and `URL` is the event's page. `LOCATION` names only the places that the
+    /// user sees: a hidden place never appears in the file. A 404 for an event that the user does
+    /// not see, and a 409 `/api/v1/problems/event-unscheduled` for an event without a date yet.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/calendar.ics`.
+    /// - Remark: Generated from `#/paths//events/{id}/calendar.ics/get(getEventCalendar)`.
+    func getEventCalendar(_ input: Operations.GetEventCalendar.Input) async throws -> Operations.GetEventCalendar.Output
+    /// Cancel an event
+    ///
+    /// Cancels the event, by its organizer: it stays readable with its cancellation, and takes no
+    /// more answers or changes. A 403 `/api/v1/problems/event-organizer-only` for a co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event.
+    /// A 409 `/api/v1/problems/event-closed` for an event canceled already.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/cancel`.
+    /// - Remark: Generated from `#/paths//events/{id}/cancel/post(cancelEvent)`.
+    func cancelEvent(_ input: Operations.CancelEvent.Input) async throws -> Operations.CancelEvent.Output
+    /// Answer an event
+    ///
+    /// Answers the event `going`, `maybe`, or `declined`, as often as the user likes until it
+    /// starts; the answer puts the user's name in the attendee list, which everyone who sees the event
+    /// reads, and keeps the event visible to the user. A new `going` to an event whose attendees who
+    /// answer `going` reached its capacity is a 409 `/api/v1/problems/event-full`; `maybe` and
+    /// `declined` are never refused. `declined` ends an approval. A 409
+    /// `/api/v1/problems/event-closed` for an event that started or was canceled, and a 409
+    /// `/api/v1/problems/event-unscheduled` for an event whose date poll was not confirmed yet.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/rsvp`.
+    /// - Remark: Generated from `#/paths//events/{id}/rsvp/put(answerEvent)`.
+    func answerEvent(_ input: Operations.AnswerEvent.Input) async throws -> Operations.AnswerEvent.Output
+    /// List the attendees of an event
+    ///
+    /// The attendees who answer `going` or `maybe`, in the order of their answers, for everyone who
+    /// sees the event. Accounts that
+    /// block the user, are deactivated or suspended, or whose profile moderation hides are left
+    /// out, so a page may hold fewer than `limit` items before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/attendees`.
+    /// - Remark: Generated from `#/paths//events/{id}/attendees/get(listEventAttendees)`.
+    func listEventAttendees(_ input: Operations.ListEventAttendees.Input) async throws -> Operations.ListEventAttendees.Output
+    /// List the posts of the board of an event
+    ///
+    /// The posts of the event's board, newest first, for the users who read it: the organizer, the
+    /// co-organizers, and the users who see the event and answer `going` or `maybe`. A 403
+    /// `/api/v1/problems/event-board-not-reader` for a user who sees the event but does not read its
+    /// board. A post is a status that never leaves its event: it is not federated, and no timeline,
+    /// search, profile, list, or conversation shows it. Its readers fetch, favourite, react to, and
+    /// vote in it by its ID with the operations of statuses, and its author edits and deletes it
+    /// there too; it is not boosted, quoted, bookmarked, or pinned (a 404, as a status the user does
+    /// not see). A post whose author and the user block each other is left out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/board`.
+    /// - Remark: Generated from `#/paths//events/{id}/board/get(listEventBoard)`.
+    func listEventBoard(_ input: Operations.ListEventBoard.Input) async throws -> Operations.ListEventBoard.Output
+    /// Post on the board of an event
+    ///
+    /// Posts a status on the event's board (201), by a user whom the event's `board_writers` let
+    /// post, while the board is not read-only. A 403 `/api/v1/problems/event-board-not-reader` for a
+    /// user who sees the event but does not read its board, a 403
+    /// `/api/v1/problems/event-board-not-writer` for a reader whom `board_writers` leave out, and a
+    /// 409 `/api/v1/problems/event-board-closed` once the event is canceled, and from 7 days
+    /// after its end. The post is checked as `createStatus` checks a new status, and retrying with
+    /// the same `Idempotency-Key` returns the status posted with it. A reply replies to a post of the
+    /// same board (a 422 otherwise). A mention notifies only the mentioned users who read the board.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/board`.
+    /// - Remark: Generated from `#/paths//events/{id}/board/post(postToEventBoard)`.
+    func postToEventBoard(_ input: Operations.PostToEventBoard.Input) async throws -> Operations.PostToEventBoard.Output
+    /// Approve an attendee of an event
+    ///
+    /// Approves the answer of an attendee who answers `going` or `maybe`, by the organizer or a
+    /// co-organizer: the attendee sees the `physical` and `url` places of an event that shows them to
+    /// the approved. An approval ends when the attendee answers `declined`. A 422
+    /// `/api/v1/problems/event-not-attending` for a user who does not answer `going` or `maybe`. A
+    /// 422 `/api/v1/problems/event-attendee-organizes` for the organizer or a co-organizer, who
+    /// always sees the places. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/attendees/{account_id}/approval`.
+    /// - Remark: Generated from `#/paths//events/{id}/attendees/{account_id}/approval/put(approveEventAttendee)`.
+    func approveEventAttendee(_ input: Operations.ApproveEventAttendee.Input) async throws -> Operations.ApproveEventAttendee.Output
+    /// Revoke the approval of an attendee of an event
+    ///
+    /// Revokes the approval of an attendee, by the organizer or a co-organizer. A 404 for a user who
+    /// did not answer. A 422 `/api/v1/problems/event-attendee-organizes` for the organizer or a
+    /// co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/attendees/{account_id}/approval`.
+    /// - Remark: Generated from `#/paths//events/{id}/attendees/{account_id}/approval/delete(revokeEventAttendeeApproval)`.
+    func revokeEventAttendeeApproval(_ input: Operations.RevokeEventAttendeeApproval.Input) async throws -> Operations.RevokeEventAttendeeApproval.Output
+    /// List the invitations of an event
+    ///
+    /// The invitations of the event that were not revoked, oldest first, for the organizer and the
+    /// co-organizers. Accounts that
+    /// block the user, are deactivated or suspended, or whose profile moderation hides are left
+    /// out, so a page may hold fewer than `limit` items before the last. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//events/{id}/invitations/get(listEventInvitations)`.
+    func listEventInvitations(_ input: Operations.ListEventInvitations.Input) async throws -> Operations.ListEventInvitations.Output
+    /// Invite a user to an event
+    ///
+    /// Invites a local user to the event, by the organizer or a co-organizer: the user sees the event
+    /// from now on, whatever its visibility. A user is invited to an event once (a 409
+    /// `/api/v1/problems/event-already-invited`, also after a revocation). A 422
+    /// `/api/v1/problems/event-invalid-invitee` for a user who is not a local, active user, organizes
+    /// the event, is in a block relation with the organizer or a co-organizer, or whom the user may
+    /// not see (moderation hides the profile); nothing is stored then. An event sends at
+    /// most 100 invitations an hour (a 429 with `Retry-After`). A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//events/{id}/invitations/post(inviteToEvent)`.
+    func inviteToEvent(_ input: Operations.InviteToEvent.Input) async throws -> Operations.InviteToEvent.Output
+    /// Revoke an invitation to an event
+    ///
+    /// Revokes the invitation of a user, by the organizer or a co-organizer: the user sees the event
+    /// only as its visibility allows, or while the user's answer stands. A 404 for a user who was not
+    /// invited. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/invitations/{account_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/invitations/{account_id}/delete(revokeEventInvitation)`.
+    func revokeEventInvitation(_ input: Operations.RevokeEventInvitation.Input) async throws -> Operations.RevokeEventInvitation.Output
+    /// Name a co-organizer of an event
+    ///
+    /// Names a local user a co-organizer of the event, by its organizer: a co-organizer changes the
+    /// event, invites, and approves attendees, and sees every place. An event has at most 3
+    /// co-organizers (a 409 `/api/v1/problems/event-too-many-coorganizers`). A 422
+    /// `/api/v1/problems/event-invalid-coorganizer` for a user who is not a local, active user, is the
+    /// organizer, or is in a block relation with the organizer or a co-organizer. A 403
+    /// `/api/v1/problems/event-organizer-only` for a co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/coorganizers/{account_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/coorganizers/{account_id}/put(assignEventCoorganizer)`.
+    func assignEventCoorganizer(_ input: Operations.AssignEventCoorganizer.Input) async throws -> Operations.AssignEventCoorganizer.Output
+    /// Remove a co-organizer of an event
+    ///
+    /// Removes a co-organizer of the event, by its organizer. A 403
+    /// `/api/v1/problems/event-organizer-only` for a co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/coorganizers/{account_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/coorganizers/{account_id}/delete(removeEventCoorganizer)`.
+    func removeEventCoorganizer(_ input: Operations.RemoveEventCoorganizer.Input) async throws -> Operations.RemoveEventCoorganizer.Output
+    /// List the candidate dates of an event
+    ///
+    /// The candidate dates of the event's date poll that were not withdrawn, the earliest start
+    /// first, with how many users answered each `yes`, `maybe`, or `no` and the user's own answer,
+    /// for everyone who sees the event. An event created with a date has none.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/candidates`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/get(listEventCandidates)`.
+    func listEventCandidates(_ input: Operations.ListEventCandidates.Input) async throws -> Operations.ListEventCandidates.Output
+    /// Add a candidate date to an event
+    ///
+    /// Adds a candidate date to the date poll of an event that has no date yet, by the organizer or
+    /// a co-organizer. A poll has up to 20 candidates; one more, the same date twice, and a date in
+    /// the past are a 422.
+    /// A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes
+    /// the event. A 409 `/api/v1/problems/event-closed` for a canceled event, and a 409
+    /// `/api/v1/problems/event-scheduled` for an event whose date was confirmed.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/candidates`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/post(addEventCandidate)`.
+    func addEventCandidate(_ input: Operations.AddEventCandidate.Input) async throws -> Operations.AddEventCandidate.Output
+    /// Withdraw a candidate date of an event
+    ///
+    /// Withdraws a candidate date of the event's date poll, by the organizer or a co-organizer. The
+    /// users who answered it still see the event. A 404 for a candidate withdrawn already. A 409
+    /// `/api/v1/problems/event-last-candidate` for the last candidate of the poll.
+    /// A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes
+    /// the event. A 409 `/api/v1/problems/event-closed` for a canceled event, and a 409
+    /// `/api/v1/problems/event-scheduled` for an event whose date was confirmed.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/candidates/{candidate_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/delete(withdrawEventCandidate)`.
+    func withdrawEventCandidate(_ input: Operations.WithdrawEventCandidate.Input) async throws -> Operations.WithdrawEventCandidate.Output
+    /// Answer a candidate date of an event
+    ///
+    /// Answers a candidate date `yes`, `maybe`, or `no`, as often as the user likes until the
+    /// organizers confirm a date. Everyone who sees the event may answer; the answer shows the user's
+    /// name to everyone who sees the event and keeps the event visible to the user. A 409
+    /// `/api/v1/problems/event-scheduled` once the date was confirmed, and a 409
+    /// `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/candidates/{candidate_id}/vote`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/vote/put(voteEventCandidate)`.
+    func voteEventCandidate(_ input: Operations.VoteEventCandidate.Input) async throws -> Operations.VoteEventCandidate.Output
+    /// List the answers to a candidate date of an event
+    ///
+    /// Who answered a candidate date and how, in the order of the users' IDs, for everyone who sees
+    /// the event. Accounts that
+    /// block the user, are deactivated or suspended, or whose profile moderation hides are left
+    /// out, so a page may hold fewer than `limit` items before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/candidates/{candidate_id}/votes`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/votes/get(listEventCandidateVotes)`.
+    func listEventCandidateVotes(_ input: Operations.ListEventCandidateVotes.Input) async throws -> Operations.ListEventCandidateVotes.Output
+    /// Confirm a candidate date of an event
+    ///
+    /// Fixes the date of the event to a candidate, by the organizer or a co-organizer: the event is
+    /// `scheduled`, its poll takes no more answers, the reminders follow the date, and the users who
+    /// answered the poll and the invited users are notified (`event_schedule_confirmed`). A later
+    /// change of the date is a `PATCH` of the event. A candidate that has started is a 422.
+    /// A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes
+    /// the event. A 409 `/api/v1/problems/event-closed` for a canceled event, and a 409
+    /// `/api/v1/problems/event-scheduled` for an event whose date was confirmed.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/candidates/{candidate_id}/confirm`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/confirm/post(confirmEventCandidate)`.
+    func confirmEventCandidate(_ input: Operations.ConfirmEventCandidate.Input) async throws -> Operations.ConfirmEventCandidate.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -617,6 +1865,92 @@ extension APIProtocol {
         body: Operations.UpdateAccountCredentials.Input.Body
     ) async throws -> Operations.UpdateAccountCredentials.Output {
         try await updateAccountCredentials(Operations.UpdateAccountCredentials.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the authenticated user's preferences
+    ///
+    /// - Remark: HTTP `GET /preferences`.
+    /// - Remark: Generated from `#/paths//preferences/get(getPreferences)`.
+    package func getPreferences(headers: Operations.GetPreferences.Input.Headers = .init()) async throws -> Operations.GetPreferences.Output {
+        try await getPreferences(Operations.GetPreferences.Input(headers: headers))
+    }
+    /// Change the authenticated user's preferences
+    ///
+    /// Properties left out of the request keep their current values. Language tags are
+    /// canonicalized (`ja-jp` becomes `ja-JP`). A 422 problem names the property that is
+    /// invalid in `detail`. On a one-person server (`Instance.single_user`) `default_visibility`
+    /// cannot be `local`, and a stored `local` reads as `private`.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /preferences`.
+    /// - Remark: Generated from `#/paths//preferences/patch(updatePreferences)`.
+    package func updatePreferences(
+        headers: Operations.UpdatePreferences.Input.Headers = .init(),
+        body: Operations.UpdatePreferences.Input.Body
+    ) async throws -> Operations.UpdatePreferences.Output {
+        try await updatePreferences(Operations.UpdatePreferences.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the authenticated user's notification settings
+    ///
+    /// Whether the user gets each kind of notification in the app and by email, for the kinds
+    /// the user gets.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/notifications`.
+    /// - Remark: Generated from `#/paths//preferences/notifications/get(getNotificationSettings)`.
+    package func getNotificationSettings(headers: Operations.GetNotificationSettings.Input.Headers = .init()) async throws -> Operations.GetNotificationSettings.Output {
+        try await getNotificationSettings(Operations.GetNotificationSettings.Input(headers: headers))
+    }
+    /// Change the authenticated user's notification settings
+    ///
+    /// Changes the cells of `changes` and keeps the others. A 422 problem when a change names a
+    /// row the user does not get or a channel that is fixed; nothing is changed then.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /preferences/notifications`.
+    /// - Remark: Generated from `#/paths//preferences/notifications/patch(updateNotificationSettings)`.
+    package func updateNotificationSettings(
+        headers: Operations.UpdateNotificationSettings.Input.Headers = .init(),
+        body: Operations.UpdateNotificationSettings.Input.Body
+    ) async throws -> Operations.UpdateNotificationSettings.Output {
+        try await updateNotificationSettings(Operations.UpdateNotificationSettings.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the authenticated user's reminders of events
+    ///
+    /// How long before the start of an event that the user answered going or maybe an
+    /// `event_reminder` reminds the user: one day and one hour before until the user chooses.
+    ///
+    ///
+    /// - Remark: HTTP `GET /preferences/event_reminders`.
+    /// - Remark: Generated from `#/paths//preferences/event_reminders/get(getEventReminders)`.
+    package func getEventReminders(headers: Operations.GetEventReminders.Input.Headers = .init()) async throws -> Operations.GetEventReminders.Output {
+        try await getEventReminders(Operations.GetEventReminders.Input(headers: headers))
+    }
+    /// Change the authenticated user's reminders of events
+    ///
+    /// Replaces the reminders with `minutes_before`, or restores the defaults with `defaults`. The
+    /// reminders of the upcoming events that the user answered going or maybe follow the change. A
+    /// 422 problem when `minutes_before` has more than 3 reminders, one shorter than 5 minutes or
+    /// longer than 7 days, or the same one twice, and when the request has neither `minutes_before`
+    /// nor `defaults` true; nothing is changed then. An empty `minutes_before` turns the reminders
+    /// off.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /preferences/event_reminders`.
+    /// - Remark: Generated from `#/paths//preferences/event_reminders/put(updateEventReminders)`.
+    package func updateEventReminders(
+        headers: Operations.UpdateEventReminders.Input.Headers = .init(),
+        body: Operations.UpdateEventReminders.Input.Body
+    ) async throws -> Operations.UpdateEventReminders.Output {
+        try await updateEventReminders(Operations.UpdateEventReminders.Input(
             headers: headers,
             body: body
         ))
@@ -851,6 +2185,262 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// List the accounts that the viewer blocks
+    ///
+    /// Newest block first. Deactivated and deleted accounts are left out.
+    ///
+    /// - Remark: HTTP `GET /blocks`.
+    /// - Remark: Generated from `#/paths//blocks/get(listBlocks)`.
+    package func listBlocks(
+        query: Operations.ListBlocks.Input.Query = .init(),
+        headers: Operations.ListBlocks.Input.Headers = .init()
+    ) async throws -> Operations.ListBlocks.Output {
+        try await listBlocks(Operations.ListBlocks.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the follow requests to the viewer
+    ///
+    /// The accounts whose follow requests await the viewer's approval, newest first.
+    /// Deactivated and deleted accounts are left out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /follow_requests`.
+    /// - Remark: Generated from `#/paths//follow_requests/get(listFollowRequests)`.
+    package func listFollowRequests(
+        query: Operations.ListFollowRequests.Input.Query = .init(),
+        headers: Operations.ListFollowRequests.Input.Headers = .init()
+    ) async throws -> Operations.ListFollowRequests.Output {
+        try await listFollowRequests(Operations.ListFollowRequests.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Accept a follow request
+    ///
+    /// Makes the account's pending follow of the viewer active. Accepting a follow
+    /// that is already active changes nothing; without a follow it is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /follow_requests/{id}/accept`.
+    /// - Remark: Generated from `#/paths//follow_requests/{id}/accept/post(acceptFollowRequest)`.
+    package func acceptFollowRequest(
+        path: Operations.AcceptFollowRequest.Input.Path,
+        headers: Operations.AcceptFollowRequest.Input.Headers = .init()
+    ) async throws -> Operations.AcceptFollowRequest.Output {
+        try await acceptFollowRequest(Operations.AcceptFollowRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Reject a follow request
+    ///
+    /// Declines the account's pending follow request; without one it is a 404.
+    ///
+    /// - Remark: HTTP `POST /follow_requests/{id}/reject`.
+    /// - Remark: Generated from `#/paths//follow_requests/{id}/reject/post(rejectFollowRequest)`.
+    package func rejectFollowRequest(
+        path: Operations.RejectFollowRequest.Input.Path,
+        headers: Operations.RejectFollowRequest.Input.Headers = .init()
+    ) async throws -> Operations.RejectFollowRequest.Output {
+        try await rejectFollowRequest(Operations.RejectFollowRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the interaction requests to the authenticated user
+    ///
+    /// The replies, boosts, and quotes of the user's statuses that wait for the user's approval,
+    /// newest first, of one kind when `kind` is given. A request whose status the user deleted, or
+    /// whose account the user may not see, is left out, so a page may hold fewer than `limit`
+    /// requests before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /interaction_requests`.
+    /// - Remark: Generated from `#/paths//interaction_requests/get(listInteractionRequests)`.
+    package func listInteractionRequests(
+        query: Operations.ListInteractionRequests.Input.Query = .init(),
+        headers: Operations.ListInteractionRequests.Input.Headers = .init()
+    ) async throws -> Operations.ListInteractionRequests.Output {
+        try await listInteractionRequests(Operations.ListInteractionRequests.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Approve an interaction request
+    ///
+    /// Approves the reply, boost, or quote: a reply joins the thread of the status, a boost is counted, and a quote shows the status. The account is told, and its server gets the approval (an `Accept` with the authorization).
+    /// A request that is answered already is a 409; one of another user's status, or of a deleted
+    /// status, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /interaction_requests/{id}/accept`.
+    /// - Remark: Generated from `#/paths//interaction_requests/{id}/accept/post(acceptInteractionRequest)`.
+    package func acceptInteractionRequest(
+        path: Operations.AcceptInteractionRequest.Input.Path,
+        headers: Operations.AcceptInteractionRequest.Input.Headers = .init()
+    ) async throws -> Operations.AcceptInteractionRequest.Output {
+        try await acceptInteractionRequest(Operations.AcceptInteractionRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Refuse an interaction request
+    ///
+    /// Refuses the reply, boost, or quote: it stays out of the thread and the counts. The account is told, and its server gets a `Reject`.
+    /// A request that is answered already is a 409; one of another user's status, or of a deleted
+    /// status, is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /interaction_requests/{id}/reject`.
+    /// - Remark: Generated from `#/paths//interaction_requests/{id}/reject/post(rejectInteractionRequest)`.
+    package func rejectInteractionRequest(
+        path: Operations.RejectInteractionRequest.Input.Path,
+        headers: Operations.RejectInteractionRequest.Input.Headers = .init()
+    ) async throws -> Operations.RejectInteractionRequest.Output {
+        try await rejectInteractionRequest(Operations.RejectInteractionRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the accounts that the viewer mutes
+    ///
+    /// Mutes that have not expired, newest first. Deactivated and deleted accounts are left
+    /// out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /mutes`.
+    /// - Remark: Generated from `#/paths//mutes/get(listMutes)`.
+    package func listMutes(
+        query: Operations.ListMutes.Input.Query = .init(),
+        headers: Operations.ListMutes.Input.Headers = .init()
+    ) async throws -> Operations.ListMutes.Output {
+        try await listMutes(Operations.ListMutes.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the user's lists
+    ///
+    /// Every list of the user (at most 50), oldest first. Nobody else sees them.
+    ///
+    /// - Remark: HTTP `GET /lists`.
+    /// - Remark: Generated from `#/paths//lists/get(listLists)`.
+    package func listLists(headers: Operations.ListLists.Input.Headers = .init()) async throws -> Operations.ListLists.Output {
+        try await listLists(Operations.ListLists.Input(headers: headers))
+    }
+    /// Create a list
+    ///
+    /// Creates an empty list with the name. A name that is not one (blank, too long, or with
+    /// control characters) is a 422 naming `name`. A user has at most 50 lists; one more is a 422
+    /// `/api/v1/problems/too-many-lists`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /lists`.
+    /// - Remark: Generated from `#/paths//lists/post(createList)`.
+    package func createList(
+        headers: Operations.CreateList.Input.Headers = .init(),
+        body: Operations.CreateList.Input.Body
+    ) async throws -> Operations.CreateList.Output {
+        try await createList(Operations.CreateList.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Rename a list
+    ///
+    /// Gives the list a new name, checked as in `createList`. Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /lists/{id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/patch(updateList)`.
+    package func updateList(
+        path: Operations.UpdateList.Input.Path,
+        headers: Operations.UpdateList.Input.Headers = .init(),
+        body: Operations.UpdateList.Input.Body
+    ) async throws -> Operations.UpdateList.Output {
+        try await updateList(Operations.UpdateList.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a list
+    ///
+    /// Deletes the list and its members; the members' accounts and follows do not change.
+    /// Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /lists/{id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/delete(deleteList)`.
+    package func deleteList(
+        path: Operations.DeleteList.Input.Path,
+        headers: Operations.DeleteList.Input.Headers = .init()
+    ) async throws -> Operations.DeleteList.Output {
+        try await deleteList(Operations.DeleteList.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the members of a list
+    ///
+    /// The accounts in the list, in the order of their IDs. Members that are deactivated or
+    /// deleted are left out, so a page may hold fewer than `limit` accounts before the last.
+    /// Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /lists/{id}/accounts`.
+    /// - Remark: Generated from `#/paths//lists/{id}/accounts/get(listListAccounts)`.
+    package func listListAccounts(
+        path: Operations.ListListAccounts.Input.Path,
+        query: Operations.ListListAccounts.Input.Query = .init(),
+        headers: Operations.ListListAccounts.Input.Headers = .init()
+    ) async throws -> Operations.ListListAccounts.Output {
+        try await listListAccounts(Operations.ListListAccounts.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Add an account to a list
+    ///
+    /// Adds an account that the user follows to the list. Adding a member again changes
+    /// nothing. An account that the user does not follow, or whose follow request is still
+    /// pending, is a 422 `/api/v1/problems/not-followed`. A list has at most 1000 members; one
+    /// more is a 422 `/api/v1/problems/too-many-list-members`. When the user stops following an
+    /// account, for any reason, it leaves every list of the user, and following it again does not
+    /// bring it back. The account is not told. Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /lists/{id}/accounts/{account_id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/accounts/{account_id}/post(addListAccount)`.
+    package func addListAccount(
+        path: Operations.AddListAccount.Input.Path,
+        headers: Operations.AddListAccount.Input.Headers = .init()
+    ) async throws -> Operations.AddListAccount.Output {
+        try await addListAccount(Operations.AddListAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Remove an account from a list
+    ///
+    /// Takes the account out of the list. An account that is not in it changes nothing.
+    /// Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /lists/{id}/accounts/{account_id}`.
+    /// - Remark: Generated from `#/paths//lists/{id}/accounts/{account_id}/delete(removeListAccount)`.
+    package func removeListAccount(
+        path: Operations.RemoveListAccount.Input.Path,
+        headers: Operations.RemoveListAccount.Input.Headers = .init()
+    ) async throws -> Operations.RemoveListAccount.Output {
+        try await removeListAccount(Operations.RemoveListAccount.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Get a media file that the user uploaded
     ///
     /// Returns a media file of the authenticated user with its processing state. A file of
@@ -899,6 +2489,29 @@ extension APIProtocol {
     package func getNotificationMarker(headers: Operations.GetNotificationMarker.Input.Headers = .init()) async throws -> Operations.GetNotificationMarker.Output {
         try await getNotificationMarker(Operations.GetNotificationMarker.Input(headers: headers))
     }
+    /// Mark notifications read
+    ///
+    /// Marks the notifications up to and including `last_read_id` as read. The marker only
+    /// moves forward: a `last_read_id` older than the current marker changes nothing, so
+    /// clients that report their positions concurrently never move it back. A
+    /// `last_read_id` that is not one of the user's notifications is a 404.
+    ///
+    /// The user has one marker, shared by all clients. Moving it marks everything up to
+    /// `last_read_id` as read for every client, including notifications that this client does
+    /// not list, such as the moderator notifications that reach first-party clients only.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /notifications/marker`.
+    /// - Remark: Generated from `#/paths//notifications/marker/put(updateNotificationMarker)`.
+    package func updateNotificationMarker(
+        headers: Operations.UpdateNotificationMarker.Input.Headers = .init(),
+        body: Operations.UpdateNotificationMarker.Input.Body
+    ) async throws -> Operations.UpdateNotificationMarker.Output {
+        try await updateNotificationMarker(Operations.UpdateNotificationMarker.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// Get a notification
     ///
     /// One of the user's notifications, as the list shows it. A notification that is not the
@@ -912,6 +2525,24 @@ extension APIProtocol {
         headers: Operations.GetNotification.Input.Headers = .init()
     ) async throws -> Operations.GetNotification.Output {
         try await getNotification(Operations.GetNotification.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Dismiss a notification
+    ///
+    /// Removes the notification from the list and the unread count. Dismissing it again
+    /// changes nothing; a notification that is not the user's is a 404, and so is a moderator
+    /// notification to another client than the server's own.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//notifications/{id}/dismiss/post(dismissNotification)`.
+    package func dismissNotification(
+        path: Operations.DismissNotification.Input.Path,
+        headers: Operations.DismissNotification.Input.Headers = .init()
+    ) async throws -> Operations.DismissNotification.Output {
+        try await dismissNotification(Operations.DismissNotification.Input(
             path: path,
             headers: headers
         ))
@@ -932,6 +2563,62 @@ extension APIProtocol {
         headers: Operations.ReadNotification.Input.Headers = .init()
     ) async throws -> Operations.ReadNotification.Output {
         try await readNotification(Operations.ReadNotification.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the notification requests
+    ///
+    /// The sources whose notifications the user's notification policy filtered, one request per
+    /// source, the one with the newest notification first. The sources that the user blocks, is
+    /// blocked by, or mutes with notifications hidden, those of a domain the user mutes, and those
+    /// deactivated, suspended, or whose profile moderation hides are left out, so a page may hold
+    /// fewer than `limit` requests before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /notifications/requests`.
+    /// - Remark: Generated from `#/paths//notifications/requests/get(listNotificationRequests)`.
+    package func listNotificationRequests(
+        query: Operations.ListNotificationRequests.Input.Query = .init(),
+        headers: Operations.ListNotificationRequests.Input.Headers = .init()
+    ) async throws -> Operations.ListNotificationRequests.Output {
+        try await listNotificationRequests(Operations.ListNotificationRequests.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Accept a notification request
+    ///
+    /// Moves the notifications of the request into the list, unread when they are newer than the
+    /// read marker, without delivering them, and accepts the later notifications of the source
+    /// whatever the policy says. A 404 when the source has no request.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/requests/{id}/accept`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/accept/post(acceptNotificationRequest)`.
+    package func acceptNotificationRequest(
+        path: Operations.AcceptNotificationRequest.Input.Path,
+        headers: Operations.AcceptNotificationRequest.Input.Headers = .init()
+    ) async throws -> Operations.AcceptNotificationRequest.Output {
+        try await acceptNotificationRequest(Operations.AcceptNotificationRequest.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Dismiss a notification request
+    ///
+    /// Removes the notifications of the request, which are never listed. The source is not
+    /// accepted: a later notification that the policy filters opens a new request. A 404 when the
+    /// source has no request.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/requests/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//notifications/requests/{id}/dismiss/post(dismissNotificationRequest)`.
+    package func dismissNotificationRequest(
+        path: Operations.DismissNotificationRequest.Input.Path,
+        headers: Operations.DismissNotificationRequest.Input.Headers = .init()
+    ) async throws -> Operations.DismissNotificationRequest.Output {
+        try await dismissNotificationRequest(Operations.DismissNotificationRequest.Input(
             path: path,
             headers: headers
         ))
@@ -1027,6 +2714,221 @@ extension APIProtocol {
         try await createStatus(Operations.CreateStatus.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Post an article
+    ///
+    /// Posts an article as the authenticated user (201): a long post with a title, a summary, and
+    /// a cover, whose body is Markdown. The server renders the body once, now, and the article is
+    /// a `Status` with `article` from then on: its visibility, edits, interactions, reports, and
+    /// deletion (`deleteStatus`) are those of a post. The answer carries the body in `content`, as
+    /// `getStatus` does.
+    ///
+    /// The body is CommonMark with the tables, strikethrough, and autolinks of GitHub Flavored
+    /// Markdown; raw HTML is not rendered, a line break in a paragraph is kept, and `#` is the
+    /// second level of heading (the title is the first). An image whose destination is
+    /// `media:` followed by the ID of one of the user's own uploads that finished processing
+    /// (`![alt text](media:ID)`) shows that image; any other image is a link with its alt text,
+    /// so that readers never load an image from elsewhere. Mentions link to the accounts but notify
+    /// nobody, and `#name` in the body stays text: the hashtags are those of `tags`.
+    ///
+    /// A body whose HTML is over `Instance.limits.articles.max_bytes` bytes, or with more images
+    /// than `Instance.limits.articles.max_images`, is a 422; `previewArticle` tells both before
+    /// posting. An article is never `direct` (422). While the instance lets only some users write
+    /// articles (`Instance.article_authoring` is `permission`), a user without the permission
+    /// `create_articles` gets a 403; that user may still edit their earlier articles. Retrying
+    /// with the same `Idempotency-Key` returns the article posted with it, as `createStatus`
+    /// does. A user whose account moved gets a 403 `/api/v1/problems/account-moved`. When the
+    /// server's automated review refuses the article, nothing is posted and the answer is a 422
+    /// `/api/v1/problems/status-rejected`, as for a post.
+    ///
+    ///
+    /// - Remark: HTTP `POST /articles`.
+    /// - Remark: Generated from `#/paths//articles/post(createArticle)`.
+    package func createArticle(
+        headers: Operations.CreateArticle.Input.Headers = .init(),
+        body: Operations.CreateArticle.Input.Body
+    ) async throws -> Operations.CreateArticle.Output {
+        try await createArticle(Operations.CreateArticle.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Preview the body of an article
+    ///
+    /// Renders the Markdown body of an article of the authenticated user as `createArticle` would
+    /// store it, without storing anything: the same HTML that the published article has, the
+    /// summary it would get, and the size and images of the body with their limits. A body over
+    /// the limits still renders, so that the editor can say by how much.
+    ///
+    ///
+    /// - Remark: HTTP `POST /articles/preview`.
+    /// - Remark: Generated from `#/paths//articles/preview/post(previewArticle)`.
+    package func previewArticle(
+        headers: Operations.PreviewArticle.Input.Headers = .init(),
+        body: Operations.PreviewArticle.Input.Body
+    ) async throws -> Operations.PreviewArticle.Output {
+        try await previewArticle(Operations.PreviewArticle.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Edit the authenticated user's article
+    ///
+    /// Replaces the title, summary, cover, body, hashtags, language, and sensitivity of an
+    /// article, checked and rendered as `createArticle` does; the previous revision stays in the
+    /// edit history. The visibility never changes, and who may reply to, boost, and quote it
+    /// changes with `setStatusInteractionPolicy`. A status that is a post is a 422 (it is edited
+    /// with `editStatus`), and so is a body over the limits. When the server's automated review
+    /// refuses the edit, the answer is a 422 `/api/v1/problems/status-rejected` with no decision
+    /// to appeal, and the article stays as it was. Another account's status is a 403 when the user
+    /// may see it and a 404 otherwise.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /articles/{id}`.
+    /// - Remark: Generated from `#/paths//articles/{id}/put(editArticle)`.
+    package func editArticle(
+        path: Operations.EditArticle.Input.Path,
+        headers: Operations.EditArticle.Input.Headers = .init(),
+        body: Operations.EditArticle.Input.Body
+    ) async throws -> Operations.EditArticle.Output {
+        try await editArticle(Operations.EditArticle.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the user's drafts, newest first
+    ///
+    /// The drafts the user saved on the server, scheduled or not. `scheduled` keeps the scheduled
+    /// ones (`true`) or the others (`false`). Without `read:direct` the `direct` drafts are left
+    /// out, and a page may be shorter than `limit`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /drafts`.
+    /// - Remark: Generated from `#/paths//drafts/get(listDrafts)`.
+    package func listDrafts(
+        query: Operations.ListDrafts.Input.Query = .init(),
+        headers: Operations.ListDrafts.Input.Headers = .init()
+    ) async throws -> Operations.ListDrafts.Output {
+        try await listDrafts(Operations.ListDrafts.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Save a new draft
+    ///
+    /// Saves a new draft of the user (201). A user with `max_drafts` drafts that are not scheduled
+    /// (`limits` of `GET /instance`) gets a 422 that names the limit. Media must be the user's own
+    /// uploads (422 otherwise), processed or not.
+    ///
+    ///
+    /// - Remark: HTTP `POST /drafts`.
+    /// - Remark: Generated from `#/paths//drafts/post(createDraft)`.
+    package func createDraft(
+        headers: Operations.CreateDraft.Input.Headers = .init(),
+        body: Operations.CreateDraft.Input.Body
+    ) async throws -> Operations.CreateDraft.Output {
+        try await createDraft(Operations.CreateDraft.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Replace the content of a draft
+    ///
+    /// Replaces the whole content of a draft. `If-Match` must be the `ETag` of the draft as the client
+    /// last read it: a draft that another save changed since is a 412, and a request without
+    /// `If-Match` a 428. A scheduled draft stays scheduled and is published with the content it has
+    /// then.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /drafts/{id}`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/put(updateDraft)`.
+    package func updateDraft(
+        path: Operations.UpdateDraft.Input.Path,
+        headers: Operations.UpdateDraft.Input.Headers = .init(),
+        body: Operations.UpdateDraft.Input.Body
+    ) async throws -> Operations.UpdateDraft.Output {
+        try await updateDraft(Operations.UpdateDraft.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a draft
+    ///
+    /// Deletes a draft with its schedule (204). The media it attaches, when no post attaches them,
+    /// are deleted with the next cleanup of unattached uploads.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /drafts/{id}`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/delete(deleteDraft)`.
+    package func deleteDraft(
+        path: Operations.DeleteDraft.Input.Path,
+        headers: Operations.DeleteDraft.Input.Headers = .init()
+    ) async throws -> Operations.DeleteDraft.Output {
+        try await deleteDraft(Operations.DeleteDraft.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Schedule a draft, or move its schedule
+    ///
+    /// Schedules the draft to be published at `publish_at`, replacing its schedule if it has one.
+    /// The draft is checked now as a new post (422 with the problem of `createStatus`; media still
+    /// being processed pass), and again when it is published, by the user's state and the posts it
+    /// replies to and quotes at that time: a post that cannot be published then leaves the draft, ends
+    /// the schedule as `failed` (`last_schedule` of the draft), and notifies the user
+    /// (`scheduled_status_failed`). A time sooner than `scheduled_post_min_lead_minutes` or further
+    /// than `scheduled_post_max_lead_days`, and a user at `max_scheduled_posts` or at
+    /// `max_scheduled_posts_per_day` for the UTC day of the time, get a 422 that names the limit.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /drafts/{id}/schedule`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/schedule/put(scheduleDraft)`.
+    package func scheduleDraft(
+        path: Operations.ScheduleDraft.Input.Path,
+        headers: Operations.ScheduleDraft.Input.Headers = .init(),
+        body: Operations.ScheduleDraft.Input.Body
+    ) async throws -> Operations.ScheduleDraft.Output {
+        try await scheduleDraft(Operations.ScheduleDraft.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Cancel the schedule of a draft
+    ///
+    /// The draft stays, without a schedule. A draft that is not scheduled is a 409.
+    ///
+    /// - Remark: HTTP `DELETE /drafts/{id}/schedule`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/schedule/delete(unscheduleDraft)`.
+    package func unscheduleDraft(
+        path: Operations.UnscheduleDraft.Input.Path,
+        headers: Operations.UnscheduleDraft.Input.Headers = .init()
+    ) async throws -> Operations.UnscheduleDraft.Output {
+        try await unscheduleDraft(Operations.UnscheduleDraft.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Publish a draft now
+    ///
+    /// Publishes the draft as a new post (201), with the checks and the answers of `createStatus`,
+    /// and deletes the draft with its schedule; the draft of an article (`article`) is published with
+    /// those of `createArticle`, and the status has its `content`. A draft that cannot be published
+    /// stays as it was.
+    ///
+    ///
+    /// - Remark: HTTP `POST /drafts/{id}/publish`.
+    /// - Remark: Generated from `#/paths//drafts/{id}/publish/post(publishDraft)`.
+    package func publishDraft(
+        path: Operations.PublishDraft.Input.Path,
+        headers: Operations.PublishDraft.Input.Headers = .init()
+    ) async throws -> Operations.PublishDraft.Output {
+        try await publishDraft(Operations.PublishDraft.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Search the text of posts
@@ -1166,6 +3068,46 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Mute the thread of a status
+    ///
+    /// Mutes the thread (conversation) that the status belongs to: from then on, replies and
+    /// mentions in it, boosts, favourites, reactions, and quotes of its posts, and new posts
+    /// in it by accounts the user is notified of no longer notify the user, the user's own
+    /// posts in the thread included. Notifications that came before stay, and the posts still
+    /// appear in timelines. The mute has no expiry and follows the thread when it is joined
+    /// with another. Muting a thread that is already muted changes nothing; the status's
+    /// `muted` tells the state.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/mute`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/mute/post(muteStatusThread)`.
+    package func muteStatusThread(
+        path: Operations.MuteStatusThread.Input.Path,
+        headers: Operations.MuteStatusThread.Input.Headers = .init()
+    ) async throws -> Operations.MuteStatusThread.Output {
+        try await muteStatusThread(Operations.MuteStatusThread.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Unmute the thread of a status
+    ///
+    /// Ends the mute of the thread that the status belongs to. What happened in the thread
+    /// while it was muted does not notify the user afterwards. Without a mute it changes
+    /// nothing.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/mute`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/mute/delete(unmuteStatusThread)`.
+    package func unmuteStatusThread(
+        path: Operations.UnmuteStatusThread.Input.Path,
+        headers: Operations.UnmuteStatusThread.Input.Headers = .init()
+    ) async throws -> Operations.UnmuteStatusThread.Output {
+        try await unmuteStatusThread(Operations.UnmuteStatusThread.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Boost a status
     ///
     /// Boosting a status that is already boosted changes nothing. A status whose visibility
@@ -1252,6 +3194,55 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Get the edit history of a status
+    ///
+    /// Every revision of a status, oldest first; the last one is the current content. A
+    /// status that the viewer may not see is a 404, the same as a missing one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/history`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/history/get(getStatusHistory)`.
+    package func getStatusHistory(
+        path: Operations.GetStatusHistory.Input.Path,
+        headers: Operations.GetStatusHistory.Input.Headers = .init()
+    ) async throws -> Operations.GetStatusHistory.Output {
+        try await getStatusHistory(Operations.GetStatusHistory.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Pin the authenticated user's status to the profile
+    ///
+    /// Pinning a status that is already pinned changes nothing. Another account's status is a
+    /// 403, as for editing it, and a direct status or a pin beyond the limit a 422.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/pin`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/pin/post(pinStatus)`.
+    package func pinStatus(
+        path: Operations.PinStatus.Input.Path,
+        headers: Operations.PinStatus.Input.Headers = .init()
+    ) async throws -> Operations.PinStatus.Output {
+        try await pinStatus(Operations.PinStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Unpin a status
+    ///
+    /// Without a pin it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/pin`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/pin/delete(unpinStatus)`.
+    package func unpinStatus(
+        path: Operations.UnpinStatus.Input.Path,
+        headers: Operations.UnpinStatus.Input.Headers = .init()
+    ) async throws -> Operations.UnpinStatus.Output {
+        try await unpinStatus(Operations.UnpinStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Vote in the poll of a status
     ///
     /// Votes for one or more choices of the poll of a status. `poll_id` names the poll
@@ -1274,6 +3265,126 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// React to a status with an emoji
+    ///
+    /// Sets the authenticated user's emoji reaction to a status: a Unicode emoji, or a custom
+    /// emoji of this server that is enabled. A user has one favourite or one reaction on a
+    /// status, so reacting takes back the favourite and the reaction with another emoji;
+    /// reacting again with the same emoji changes nothing. A custom emoji of another server,
+    /// or anything else that is not one emoji, is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /statuses/{id}/reaction`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/reaction/put(reactToStatus)`.
+    package func reactToStatus(
+        path: Operations.ReactToStatus.Input.Path,
+        headers: Operations.ReactToStatus.Input.Headers = .init(),
+        body: Operations.ReactToStatus.Input.Body
+    ) async throws -> Operations.ReactToStatus.Output {
+        try await reactToStatus(Operations.ReactToStatus.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Take back the emoji reaction to a status
+    ///
+    /// Without a reaction it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /statuses/{id}/reaction`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/reaction/delete(unreactToStatus)`.
+    package func unreactToStatus(
+        path: Operations.UnreactToStatus.Input.Path,
+        headers: Operations.UnreactToStatus.Input.Headers = .init()
+    ) async throws -> Operations.UnreactToStatus.Output {
+        try await unreactToStatus(Operations.UnreactToStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the emoji reactions to a status
+    ///
+    /// The emoji reactions to a status that the viewer may see, newest first, each with the
+    /// account that reacted, only those with one emoji when `emoji` is given. Accounts that
+    /// block the viewer, are deactivated, or are deleted are left out, so a page may hold fewer
+    /// than `limit` reactions before the last. A status that the viewer may not see is a 404,
+    /// the same as a missing one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/reactions`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/reactions/get(listStatusReactions)`.
+    package func listStatusReactions(
+        path: Operations.ListStatusReactions.Input.Path,
+        query: Operations.ListStatusReactions.Input.Query = .init(),
+        headers: Operations.ListStatusReactions.Input.Headers = .init()
+    ) async throws -> Operations.ListStatusReactions.Output {
+        try await listStatusReactions(Operations.ListStatusReactions.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Translate a post into a language
+    ///
+    /// Returns the current version of a post in `target_language`: its text, content warning, the
+    /// alt text of its media, and its poll options. A post that the viewer cannot see is a 404, as
+    /// for `GET /statuses/{id}`, so a token without `read:direct` gets a 404 for a direct post.
+    ///
+    /// `provider` is omitted when no machine translated the answer: the post already has a body in
+    /// the language, whose author wrote it, or it has no words to translate. Otherwise the server
+    /// answers with a translation that it keeps, or asks the providers that its operator enabled.
+    /// Only the text is sent to a provider, with no address, author, viewer, mention, or link.
+    /// Characters sent count against monthly limits of the user and of the server, whichever app
+    /// asks. `read:statuses` is enough on purpose: a translation is a way to read a post and changes
+    /// nothing of the user's, so any app that shows posts may offer it, and the user's monthly limit
+    /// bounds what one app can spend.
+    ///
+    /// A 422 `/api/v1/problems/translation-unavailable` when no provider may receive this post: none
+    /// is enabled, or none is allowed its visibility. A 422
+    /// `/api/v1/problems/translation-unsupported-language` when the providers do not translate the
+    /// language, and a 422 without a type for a `target_language` that is not a language tag. A 429
+    /// `/api/v1/problems/translation-limit` over a monthly limit, until the next month in UTC, with
+    /// `Retry-After` the seconds until then. A 503
+    /// `/api/v1/problems/translation-failed` when no provider returned a usable translation, which
+    /// may pass.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses/{id}/translation`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/translation/post(translateStatus)`.
+    package func translateStatus(
+        path: Operations.TranslateStatus.Input.Path,
+        headers: Operations.TranslateStatus.Input.Headers = .init(),
+        body: Operations.TranslateStatus.Input.Body
+    ) async throws -> Operations.TranslateStatus.Output {
+        try await translateStatus(Operations.TranslateStatus.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the statuses that quote the authenticated user's status
+    ///
+    /// The statuses that quote a status of the user, newest first, each with its `quote` and
+    /// its state. Statuses the user may not see, and quotes taken away, are left
+    /// out, so a page may hold fewer than `limit` statuses before the last. Another account's
+    /// status is a 404, and so is the user's own `direct` status without `read:direct`, which
+    /// also leaves out the `direct` statuses that quote one.
+    ///
+    ///
+    /// - Remark: HTTP `GET /statuses/{id}/quotes`.
+    /// - Remark: Generated from `#/paths//statuses/{id}/quotes/get(listStatusQuotes)`.
+    package func listStatusQuotes(
+        path: Operations.ListStatusQuotes.Input.Path,
+        query: Operations.ListStatusQuotes.Input.Query = .init(),
+        headers: Operations.ListStatusQuotes.Input.Headers = .init()
+    ) async throws -> Operations.ListStatusQuotes.Output {
+        try await listStatusQuotes(Operations.ListStatusQuotes.Input(
+            path: path,
+            query: query,
+            headers: headers
         ))
     }
     /// Get the source of the authenticated user's status, for editing it
@@ -1304,7 +3415,9 @@ extension APIProtocol {
     /// `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
     /// with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
     /// `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
-    /// `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+    /// `tagged`. `only_media` and `only_links` narrow the list and the posts with a hashtag, together
+    /// when both are given; a boost counts by the post it boosts. A reply whose parent the viewer may
+    /// not see has no `in_reply_to_id`.
     ///
     /// The page lists only the posts this server has received. For a remote account, the first
     /// page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
@@ -1349,6 +3462,115 @@ extension APIProtocol {
     ) async throws -> Operations.SearchTags.Output {
         try await searchTags(Operations.SearchTags.Input(
             query: query,
+            headers: headers
+        ))
+    }
+    /// Follow a hashtag
+    ///
+    /// The home timeline then also shows the `public` and `local` posts with the hashtag that the
+    /// server has, from accounts the user does not follow, as the hashtag's timeline shows them:
+    /// without boosts, and without the posts of accounts and servers kept from public timelines
+    /// or that the user blocks or mutes. Such a post carries `followed_tags`. Following a
+    /// hashtag that the user follows changes nothing, and a hashtag that no post has used yet
+    /// can be followed. A user follows at most 100 hashtags; one more is a 422
+    /// `/api/v1/problems/too-many-followed-tags`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /tags/{hashtag}/follow`.
+    /// - Remark: Generated from `#/paths//tags/{hashtag}/follow/post(followTag)`.
+    package func followTag(
+        path: Operations.FollowTag.Input.Path,
+        headers: Operations.FollowTag.Input.Headers = .init()
+    ) async throws -> Operations.FollowTag.Output {
+        try await followTag(Operations.FollowTag.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Unfollow a hashtag
+    ///
+    /// Without a follow it changes nothing.
+    ///
+    /// - Remark: HTTP `DELETE /tags/{hashtag}/follow`.
+    /// - Remark: Generated from `#/paths//tags/{hashtag}/follow/delete(unfollowTag)`.
+    package func unfollowTag(
+        path: Operations.UnfollowTag.Input.Path,
+        headers: Operations.UnfollowTag.Input.Headers = .init()
+    ) async throws -> Operations.UnfollowTag.Output {
+        try await unfollowTag(Operations.UnfollowTag.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the hashtags the user follows
+    ///
+    /// Every hashtag that the user follows (at most 100), the latest followed first.
+    ///
+    /// - Remark: HTTP `GET /followed_tags`.
+    /// - Remark: Generated from `#/paths//followed_tags/get(listFollowedTags)`.
+    package func listFollowedTags(headers: Operations.ListFollowedTags.Input.Headers = .init()) async throws -> Operations.ListFollowedTags.Output {
+        try await listFollowedTags(Operations.ListFollowedTags.Input(headers: headers))
+    }
+    /// List the user's keyword filters
+    ///
+    /// Every keyword filter of the user (at most 100), oldest first, the expired ones too. Nobody else sees them.
+    ///
+    /// - Remark: HTTP `GET /filters`.
+    /// - Remark: Generated from `#/paths//filters/get(listKeywordFilters)`.
+    package func listKeywordFilters(headers: Operations.ListKeywordFilters.Input.Headers = .init()) async throws -> Operations.ListKeywordFilters.Output {
+        try await listKeywordFilters(Operations.ListKeywordFilters.Input(headers: headers))
+    }
+    /// Create a keyword filter
+    ///
+    /// Creates a keyword filter, which applies at once to every post the contexts show, old ones
+    /// too. A field that is not one is a 422 naming it. A user has at most 100 filters; one more is
+    /// a 422 `/api/v1/problems/too-many-keyword-filters`. Words beyond 100 in the filter or 1,000
+    /// in all the user's filters are a 422 `/api/v1/problems/too-many-filter-keywords`.
+    ///
+    ///
+    /// - Remark: HTTP `POST /filters`.
+    /// - Remark: Generated from `#/paths//filters/post(createKeywordFilter)`.
+    package func createKeywordFilter(
+        headers: Operations.CreateKeywordFilter.Input.Headers = .init(),
+        body: Operations.CreateKeywordFilter.Input.Body
+    ) async throws -> Operations.CreateKeywordFilter.Output {
+        try await createKeywordFilter(Operations.CreateKeywordFilter.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Change a keyword filter
+    ///
+    /// Replaces the title, action, contexts, words, and expiry of the filter, checked as in
+    /// `createKeywordFilter`; an `expires_at` left out makes the filter apply always. Another
+    /// user's filter is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /filters/{id}`.
+    /// - Remark: Generated from `#/paths//filters/{id}/put(updateKeywordFilter)`.
+    package func updateKeywordFilter(
+        path: Operations.UpdateKeywordFilter.Input.Path,
+        headers: Operations.UpdateKeywordFilter.Input.Headers = .init(),
+        body: Operations.UpdateKeywordFilter.Input.Body
+    ) async throws -> Operations.UpdateKeywordFilter.Output {
+        try await updateKeywordFilter(Operations.UpdateKeywordFilter.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a keyword filter
+    ///
+    /// Deletes the filter with its words. Another user's filter is a 404.
+    ///
+    /// - Remark: HTTP `DELETE /filters/{id}`.
+    /// - Remark: Generated from `#/paths//filters/{id}/delete(deleteKeywordFilter)`.
+    package func deleteKeywordFilter(
+        path: Operations.DeleteKeywordFilter.Input.Path,
+        headers: Operations.DeleteKeywordFilter.Input.Headers = .init()
+    ) async throws -> Operations.DeleteKeywordFilter.Output {
+        try await deleteKeywordFilter(Operations.DeleteKeywordFilter.Input(
+            path: path,
             headers: headers
         ))
     }
@@ -1435,6 +3657,26 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Get the timeline of a list
+    ///
+    /// The posts and boosts of the list's members, newest first, as the home timeline shows them
+    /// (the viewer's timeline languages, blocks, mutes, domain mutes, and each follow's choice of
+    /// showing boosts apply). The user's own posts are not in it. Another user's list is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /timelines/list/{id}`.
+    /// - Remark: Generated from `#/paths//timelines/list/{id}/get(getListTimeline)`.
+    package func getListTimeline(
+        path: Operations.GetListTimeline.Input.Path,
+        query: Operations.GetListTimeline.Input.Query = .init(),
+        headers: Operations.GetListTimeline.Input.Headers = .init()
+    ) async throws -> Operations.GetListTimeline.Output {
+        try await getListTimeline(Operations.GetListTimeline.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
     /// List the direct messages by conversation
     ///
     /// Every conversation with a `direct` post that the user sent or received, whether or not the
@@ -1515,6 +3757,28 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// List the reports that the authenticated user filed
+    ///
+    /// The reports that the user filed, newest first, each with whether it is still open or
+    /// resolved. A report reopened by the moderators is open again. It never tells how
+    /// a report was resolved, which actions it led to, the reasons given to the account, or
+    /// who handles it. A report stays listed when the user may no longer see its target (the
+    /// account is suspended, deactivated, deleted, or blocks the user), without `target_account`. A report
+    /// whose target no longer exists at all is left out, so a page may hold fewer
+    /// reports than `limit` and still have a `next_cursor`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /reports`.
+    /// - Remark: Generated from `#/paths//reports/get(listOwnReports)`.
+    package func listOwnReports(
+        query: Operations.ListOwnReports.Input.Query = .init(),
+        headers: Operations.ListOwnReports.Input.Headers = .init()
+    ) async throws -> Operations.ListOwnReports.Output {
+        try await listOwnReports(Operations.ListOwnReports.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// Report an account
     ///
     /// Reports an account, and optionally some of its posts, to the moderators. The
@@ -1535,6 +3799,1142 @@ extension APIProtocol {
         try await createReport(Operations.CreateReport.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// List the announcements
+    ///
+    /// The server's announcements that every local user sees now: published, and
+    /// within their window. The ones whose `published_at` is the latest come first, each with
+    /// whether the user has read it. The list is not paginated; `listAnnouncementHistory` pages
+    /// through the past ones too.
+    ///
+    ///
+    /// - Remark: HTTP `GET /announcements`.
+    /// - Remark: Generated from `#/paths//announcements/get(listAnnouncements)`.
+    package func listAnnouncements(headers: Operations.ListAnnouncements.Input.Headers = .init()) async throws -> Operations.ListAnnouncements.Output {
+        try await listAnnouncements(Operations.ListAnnouncements.Input(headers: headers))
+    }
+    /// Mark an announcement read
+    ///
+    /// Records that the user read the announcement; marking it again changes nothing. An
+    /// announcement that the users do not see now (a draft, a withdrawn one, one outside its
+    /// window, an unknown ID) is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /announcements/{id}/read`.
+    /// - Remark: Generated from `#/paths//announcements/{id}/read/post(markAnnouncementRead)`.
+    package func markAnnouncementRead(
+        path: Operations.MarkAnnouncementRead.Input.Path,
+        headers: Operations.MarkAnnouncementRead.Input.Headers = .init()
+    ) async throws -> Operations.MarkAnnouncementRead.Output {
+        try await markAnnouncementRead(Operations.MarkAnnouncementRead.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the open voice chat rooms
+    ///
+    /// The open voice chat rooms that the user sees: the rooms where the user follows the host or
+    /// a speaker first, then by the most participants. With `tag`, only the rooms with that
+    /// hashtag.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms`.
+    /// - Remark: Generated from `#/paths//voice/rooms/get(listVoiceRooms)`.
+    package func listVoiceRooms(
+        query: Operations.ListVoiceRooms.Input.Query = .init(),
+        headers: Operations.ListVoiceRooms.Input.Headers = .init()
+    ) async throws -> Operations.ListVoiceRooms.Output {
+        try await listVoiceRooms(Operations.ListVoiceRooms.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Open a voice chat room
+    ///
+    /// Opens a room that the user hosts and joins the user to it as a speaker, with a new session.
+    /// The user must be a local, unrestricted user who may start rooms (the instance setting
+    /// `voice_room_starters`, or the `start_voice_rooms` permission): a 403
+    /// `/api/v1/problems/voice-not-eligible` otherwise. A 409 `/api/v1/problems/voice-too-many-rooms`
+    /// while as many rooms are open as the server allows, and a 409
+    /// `/api/v1/problems/voice-hosting-elsewhere` while the user hosts another open room. Joining
+    /// leaves the room the user was in. Invalid settings are a 422.
+    /// With `post`, the user's start post, which links the room, is posted with it: a 422 for a
+    /// room of the `following`, `mutuals`, or `invited` visibility, which has none, and the errors of posting a
+    /// status for a post that cannot be posted. The local followers of the user who see the room
+    /// get a `voice_room_started` notification.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms`.
+    /// - Remark: Generated from `#/paths//voice/rooms/post(openVoiceRoom)`.
+    package func openVoiceRoom(
+        headers: Operations.OpenVoiceRoom.Input.Headers = .init(),
+        body: Operations.OpenVoiceRoom.Input.Body
+    ) async throws -> Operations.OpenVoiceRoom.Output {
+        try await openVoiceRoom(Operations.OpenVoiceRoom.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get a voice chat room
+    ///
+    /// An open room that the user sees. A room that ended or that the user does not see is a
+    /// 404.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/get(getVoiceRoom)`.
+    package func getVoiceRoom(
+        path: Operations.GetVoiceRoom.Input.Path,
+        headers: Operations.GetVoiceRoom.Input.Headers = .init()
+    ) async throws -> Operations.GetVoiceRoom.Output {
+        try await getVoiceRoom(Operations.GetVoiceRoom.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change the settings of a voice chat room
+    ///
+    /// Changes the settings of a room that the user hosts. The participants stay whatever the new
+    /// settings. A 403 `/api/v1/problems/voice-not-host` for a user who is not the host, and a 422
+    /// for invalid settings.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /voice/rooms/{id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/patch(updateVoiceRoom)`.
+    package func updateVoiceRoom(
+        path: Operations.UpdateVoiceRoom.Input.Path,
+        headers: Operations.UpdateVoiceRoom.Input.Headers = .init(),
+        body: Operations.UpdateVoiceRoom.Input.Body
+    ) async throws -> Operations.UpdateVoiceRoom.Output {
+        try await updateVoiceRoom(Operations.UpdateVoiceRoom.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// End a voice chat room
+    ///
+    /// Ends a room that the user hosts, for every participant. A 403
+    /// `/api/v1/problems/voice-not-host` for a user who is not the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/delete(endVoiceRoom)`.
+    package func endVoiceRoom(
+        path: Operations.EndVoiceRoom.Input.Path,
+        headers: Operations.EndVoiceRoom.Input.Headers = .init()
+    ) async throws -> Operations.EndVoiceRoom.Output {
+        try await endVoiceRoom(Operations.EndVoiceRoom.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Join a voice chat room
+    ///
+    /// Joins a room that the user sees, as a listener, with a new session. A user who is in the
+    /// room already, from another device, keeps the place with a new session, and the previous
+    /// session is disconnected. Joining leaves the room the user was in; the host of an open room
+    /// leaves it first (a 409 `/api/v1/problems/voice-hosting-elsewhere`). A 409
+    /// `/api/v1/problems/voice-room-full` for a room that holds as many people as its
+    /// `max_participants` allows, also after the host lowered it below the people in the room.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participation`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participation/post(joinVoiceRoom)`.
+    package func joinVoiceRoom(
+        path: Operations.JoinVoiceRoom.Input.Path,
+        headers: Operations.JoinVoiceRoom.Input.Headers = .init()
+    ) async throws -> Operations.JoinVoiceRoom.Output {
+        try await joinVoiceRoom(Operations.JoinVoiceRoom.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Leave a voice chat room
+    ///
+    /// Leaves a room that the user is in. The host of a room with other participants chooses the
+    /// next host (`next_host_id`, a participant who may host rooms) or ends the room (`end`): a
+    /// 409 `/api/v1/problems/voice-host-must-choose` without either, and a 422
+    /// `/api/v1/problems/voice-invalid-next-host` for a next host who may not take over. The room
+    /// ends when nobody is left in it. With `session`, only that session leaves: a session that no
+    /// longer holds the user's place in the room (another device joined since) changes nothing,
+    /// and the answer is a 204.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participation`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participation/delete(leaveVoiceRoom)`.
+    package func leaveVoiceRoom(
+        path: Operations.LeaveVoiceRoom.Input.Path,
+        query: Operations.LeaveVoiceRoom.Input.Query = .init(),
+        headers: Operations.LeaveVoiceRoom.Input.Headers = .init()
+    ) async throws -> Operations.LeaveVoiceRoom.Output {
+        try await leaveVoiceRoom(Operations.LeaveVoiceRoom.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Keep a session of a voice chat room alive
+    ///
+    /// Tells the server that the session is alive; the client sends it every 15 seconds. A session
+    /// without a heartbeat for 45 seconds leaves the room; the host keeps the room for 2 more
+    /// minutes, and then the earliest co-host who may host rooms takes over, or the room ends. A
+    /// session that is not the user's current session in the room is a 404: the client joins
+    /// again.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/heartbeat`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/heartbeat/post(sendVoiceHeartbeat)`.
+    package func sendVoiceHeartbeat(
+        path: Operations.SendVoiceHeartbeat.Input.Path,
+        headers: Operations.SendVoiceHeartbeat.Input.Headers = .init(),
+        body: Operations.SendVoiceHeartbeat.Input.Body
+    ) async throws -> Operations.SendVoiceHeartbeat.Output {
+        try await sendVoiceHeartbeat(Operations.SendVoiceHeartbeat.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Hand a voice chat room over to another host
+    ///
+    /// Makes a participant who may host rooms the host of a room that the user hosts; the user
+    /// stays in the room. A 403 `/api/v1/problems/voice-not-host` for a user who is not the host,
+    /// and a 422 `/api/v1/problems/voice-invalid-next-host` for a participant who may not take
+    /// over.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/host`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/host/post(handOverVoiceRoom)`.
+    package func handOverVoiceRoom(
+        path: Operations.HandOverVoiceRoom.Input.Path,
+        headers: Operations.HandOverVoiceRoom.Input.Headers = .init(),
+        body: Operations.HandOverVoiceRoom.Input.Body
+    ) async throws -> Operations.HandOverVoiceRoom.Output {
+        try await handOverVoiceRoom(Operations.HandOverVoiceRoom.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Become a speaker in a voice chat room
+    ///
+    /// Makes the user, a listener in the room, a speaker. The host, the co-hosts, the users whom
+    /// the room's speakers setting covers, and the users with a permission to speak (a granted
+    /// raised hand, a grant, or an invitation as a speaker) may; a user whom a moderator limited
+    /// needs a permission. A 403 `/api/v1/problems/voice-cannot-speak` for anyone else, who raises a
+    /// hand instead. A raised hand goes down. A speaker stays one.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/speaker`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/speaker/post(becomeVoiceSpeaker)`.
+    package func becomeVoiceSpeaker(
+        path: Operations.BecomeVoiceSpeaker.Input.Path,
+        headers: Operations.BecomeVoiceSpeaker.Input.Headers = .init()
+    ) async throws -> Operations.BecomeVoiceSpeaker.Output {
+        try await becomeVoiceSpeaker(Operations.BecomeVoiceSpeaker.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Go back to listening in a voice chat room
+    ///
+    /// Makes the user, a speaker in the room, a listener again. A permission to speak stays, so
+    /// the user may speak again. A listener stays one.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/speaker`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/speaker/delete(becomeVoiceListener)`.
+    package func becomeVoiceListener(
+        path: Operations.BecomeVoiceListener.Input.Path,
+        headers: Operations.BecomeVoiceListener.Input.Headers = .init()
+    ) async throws -> Operations.BecomeVoiceListener.Output {
+        try await becomeVoiceListener(Operations.BecomeVoiceListener.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Raise a hand in a voice chat room
+    ///
+    /// Asks the host and the co-hosts for a permission to speak. A raised hand stays up, and a
+    /// speaker raises none.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/hand`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/hand/post(raiseVoiceHand)`.
+    package func raiseVoiceHand(
+        path: Operations.RaiseVoiceHand.Input.Path,
+        headers: Operations.RaiseVoiceHand.Input.Headers = .init()
+    ) async throws -> Operations.RaiseVoiceHand.Output {
+        try await raiseVoiceHand(Operations.RaiseVoiceHand.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Lower a hand in a voice chat room
+    ///
+    /// Withdraws the user's request to speak. A hand that is down stays down.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/hand`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/hand/delete(lowerVoiceHand)`.
+    package func lowerVoiceHand(
+        path: Operations.LowerVoiceHand.Input.Path,
+        headers: Operations.LowerVoiceHand.Input.Headers = .init()
+    ) async throws -> Operations.LowerVoiceHand.Output {
+        try await lowerVoiceHand(Operations.LowerVoiceHand.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Remove a participant from a voice chat room
+    ///
+    /// Takes a participant out of the room, by the host or a co-host, and bans the account from
+    /// the room: it neither sees nor joins the room again. The host and the co-hosts do not remove
+    /// each other. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host, or a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/delete(removeVoiceParticipant)`.
+    package func removeVoiceParticipant(
+        path: Operations.RemoveVoiceParticipant.Input.Path,
+        headers: Operations.RemoveVoiceParticipant.Input.Headers = .init()
+    ) async throws -> Operations.RemoveVoiceParticipant.Output {
+        try await removeVoiceParticipant(Operations.RemoveVoiceParticipant.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Let a participant of a voice chat room speak
+    ///
+    /// Gives a participant a permission to speak, by the host or a co-host, with or without a
+    /// raised hand: a raised hand is granted, and the participant then becomes a speaker. The
+    /// permission lasts while the room is open, until it is revoked. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participants/{account_id}/speaking_permission`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/speaking_permission/post(grantVoiceSpeaking)`.
+    package func grantVoiceSpeaking(
+        path: Operations.GrantVoiceSpeaking.Input.Path,
+        headers: Operations.GrantVoiceSpeaking.Input.Headers = .init()
+    ) async throws -> Operations.GrantVoiceSpeaking.Output {
+        try await grantVoiceSpeaking(Operations.GrantVoiceSpeaking.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Stop a participant of a voice chat room from speaking
+    ///
+    /// Makes a speaker a listener again, by the host or a co-host, and takes back the
+    /// participant's permission to speak. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}/speaking_permission`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/speaking_permission/delete(revokeVoiceSpeaking)`.
+    package func revokeVoiceSpeaking(
+        path: Operations.RevokeVoiceSpeaking.Input.Path,
+        headers: Operations.RevokeVoiceSpeaking.Input.Headers = .init()
+    ) async throws -> Operations.RevokeVoiceSpeaking.Output {
+        try await revokeVoiceSpeaking(Operations.RevokeVoiceSpeaking.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Dismiss the raised hand of a participant of a voice chat room
+    ///
+    /// Turns down a participant's request to speak, by the host or a co-host. A hand that is down
+    /// stays down. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}/hand`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/hand/delete(dismissVoiceHand)`.
+    package func dismissVoiceHand(
+        path: Operations.DismissVoiceHand.Input.Path,
+        headers: Operations.DismissVoiceHand.Input.Headers = .init()
+    ) async throws -> Operations.DismissVoiceHand.Output {
+        try await dismissVoiceHand(Operations.DismissVoiceHand.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Mute a participant of a voice chat room
+    ///
+    /// Turns the microphone of a participant off, by the host or a co-host. The participant may
+    /// turn it on again. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participants/{account_id}/mute`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/mute/post(muteVoiceParticipant)`.
+    package func muteVoiceParticipant(
+        path: Operations.MuteVoiceParticipant.Input.Path,
+        headers: Operations.MuteVoiceParticipant.Input.Headers = .init()
+    ) async throws -> Operations.MuteVoiceParticipant.Output {
+        try await muteVoiceParticipant(Operations.MuteVoiceParticipant.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Make a participant of a voice chat room a co-host
+    ///
+    /// Makes a participant a co-host, by the host; a room has at most 3 co-hosts (a 409
+    /// `/api/v1/problems/voice-too-many-cohosts`). The participants in a block relation, either
+    /// way, with the new co-host leave the room. A co-host stays a co-host while the participation
+    /// lasts: one who leaves and joins again is a participant until the host makes them a co-host
+    /// again. A 403 `/api/v1/problems/voice-not-host` for anyone but the host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host, or one
+    /// in a block relation with the host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/participants/{account_id}/cohost`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/cohost/post(assignVoiceCohost)`.
+    package func assignVoiceCohost(
+        path: Operations.AssignVoiceCohost.Input.Path,
+        headers: Operations.AssignVoiceCohost.Input.Headers = .init()
+    ) async throws -> Operations.AssignVoiceCohost.Output {
+        try await assignVoiceCohost(Operations.AssignVoiceCohost.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Stop a participant of a voice chat room being a co-host
+    ///
+    /// Makes a co-host a participant without the role of a co-host, by the host. A 403
+    /// `/api/v1/problems/voice-not-host` for anyone but the host, and a 422 `/api/v1/problems/voice-invalid-participant` for an account that is not in the room, the user, or the host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/participants/{account_id}/cohost`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/participants/{account_id}/cohost/delete(removeVoiceCohost)`.
+    package func removeVoiceCohost(
+        path: Operations.RemoveVoiceCohost.Input.Path,
+        headers: Operations.RemoveVoiceCohost.Input.Headers = .init()
+    ) async throws -> Operations.RemoveVoiceCohost.Output {
+        try await removeVoiceCohost(Operations.RemoveVoiceCohost.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the invitations of a voice chat room
+    ///
+    /// Lists the invitations of the room that were not revoked, oldest first, for the host and
+    /// the co-hosts. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/invitations/get(listVoiceInvitations)`.
+    package func listVoiceInvitations(
+        path: Operations.ListVoiceInvitations.Input.Path,
+        query: Operations.ListVoiceInvitations.Input.Query = .init(),
+        headers: Operations.ListVoiceInvitations.Input.Headers = .init()
+    ) async throws -> Operations.ListVoiceInvitations.Output {
+        try await listVoiceInvitations(Operations.ListVoiceInvitations.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Invite a user to a voice chat room
+    ///
+    /// Invites a local user to the room as a listener or as a speaker, by the host or a co-host:
+    /// the user sees the room from now on, and an invitation as a speaker lets the user speak
+    /// without asking. A user is invited to a room once (a 409 `/api/v1/problems/voice-already-invited`,
+    /// also after a revocation). A 422 `/api/v1/problems/voice-invalid-invitee` for a user who is not
+    /// a local, active user, is the host or the user, is in a block relation with the host or a
+    /// co-host, or was removed from the room. A room sends at most 100 invitations an hour (a 429
+    /// with `Retry-After`). A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/invitations/post(inviteToVoiceRoom)`.
+    package func inviteToVoiceRoom(
+        path: Operations.InviteToVoiceRoom.Input.Path,
+        headers: Operations.InviteToVoiceRoom.Input.Headers = .init(),
+        body: Operations.InviteToVoiceRoom.Input.Body
+    ) async throws -> Operations.InviteToVoiceRoom.Output {
+        try await inviteToVoiceRoom(Operations.InviteToVoiceRoom.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Revoke an invitation to a voice chat room
+    ///
+    /// Revokes the invitation of a user, by the host or a co-host: the user no longer sees the
+    /// room unless in it, and the permission to speak of an invitation as a speaker goes too; a
+    /// participant stays in the room as a speaker or a listener. A 404 for a user without an
+    /// invitation that was not revoked. A 403 `/api/v1/problems/voice-not-host-or-cohost` for a participant who is neither the host nor a co-host.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /voice/rooms/{id}/invitations/{account_id}`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/invitations/{account_id}/delete(revokeVoiceInvitation)`.
+    package func revokeVoiceInvitation(
+        path: Operations.RevokeVoiceInvitation.Input.Path,
+        headers: Operations.RevokeVoiceInvitation.Input.Headers = .init()
+    ) async throws -> Operations.RevokeVoiceInvitation.Output {
+        try await revokeVoiceInvitation(Operations.RevokeVoiceInvitation.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Stream the events of a voice chat room
+    ///
+    /// A Server-Sent Events stream (`text/event-stream`) of a voice chat room for one session of
+    /// the user in it. Read it with `fetch` and send the access token in `Authorization`, like
+    /// every other operation (`EventSource` cannot send it). Only the user's current session in
+    /// the room, while it sends heartbeats, opens a stream; any other is a 404. A session holds
+    /// one stream: opening it again ends the one opened before.
+    ///
+    /// The stream starts with a comment line (`: connected`) and a `state` event, and a comment
+    /// line (`: heartbeat`) arrives every 15 seconds. Opening the stream does not keep the session
+    /// alive: keep sending its heartbeats. Events:
+    ///
+    /// - `state`: the room and its participants changed. `data` is a `VoiceRoom`; each
+    ///   participant has its `session` while it is alive, `blocked` marks the participants in a
+    ///   block relation with the user, and `can_speak` is the user's. At most one `state` arrives
+    ///   each second, with the newest room.
+    /// - `mic`: a participant turned the microphone on or off. `data` is a `VoiceStreamMic`.
+    /// - `reaction`: a participant reacted. `data` is a `VoiceStreamReaction`. The reactions of the
+    ///   participants in a block relation with the user do not arrive.
+    /// - `signal`: a signal from another session of the room (`POST /voice/rooms/{id}/signals`).
+    ///   `data` is a `VoiceStreamSignal`.
+    /// - `muted`: the host or a co-host muted the session; turn the microphone off. `data` is a
+    ///   `VoiceStreamMuted`.
+    /// - `removed`, `replaced`, `ended`: the session left the room, the user joined from another
+    ///   device, or the room ended. `data` is a `VoiceStreamEnd`, and the stream ends after it.
+    ///
+    /// When the stream ends otherwise, open it again with the same session; the first `state`
+    /// brings the room up to date, and nothing is replayed. While the server cannot receive the
+    /// events (it is shutting down) the answer is 503 with `Retry-After`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}/stream`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/stream/get(streamVoiceRoom)`.
+    package func streamVoiceRoom(
+        path: Operations.StreamVoiceRoom.Input.Path,
+        query: Operations.StreamVoiceRoom.Input.Query,
+        headers: Operations.StreamVoiceRoom.Input.Headers = .init()
+    ) async throws -> Operations.StreamVoiceRoom.Output {
+        try await streamVoiceRoom(Operations.StreamVoiceRoom.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Send a signal to another session of a voice chat room
+    ///
+    /// Relays a WebRTC signal of a room whose method is `p2p` from the user's session to another
+    /// live session of the room, which receives it as a `signal` event of its stream. Two sessions
+    /// connect when at least one of them is a speaker; of the two, the session with the greater ID
+    /// sends the first offer. The server relays only audio: the `sdp` of an offer or an answer
+    /// has `m=audio` sections only, and a participant who may not speak only receives
+    /// (`recvonly` or `inactive`). A signal it does not relay is a 422 with the field that is
+    /// wrong (`kind`, `to`, `sdp`, `candidate`, or `candidates`): a `to` that is not a live session
+    /// of the room that the user's session connects to, or an `sdp` and candidates of more than
+    /// 16 KiB. The receiver gets the candidates in the form they were sent. A session sends at
+    /// most 40 signals each second; past it the answer is 429 with `Retry-After`, after which the
+    /// client sends the signal again. A signal that its receiver's stream does not take within 30 seconds is
+    /// lost; restart ICE. A session that is not the user's current session in the room is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/signals`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/signals/post(sendVoiceSignal)`.
+    package func sendVoiceSignal(
+        path: Operations.SendVoiceSignal.Input.Path,
+        headers: Operations.SendVoiceSignal.Input.Headers = .init(),
+        body: Operations.SendVoiceSignal.Input.Body
+    ) async throws -> Operations.SendVoiceSignal.Output {
+        try await sendVoiceSignal(Operations.SendVoiceSignal.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Turn the microphone on or off in a voice chat room
+    ///
+    /// Tells the participants that the user's microphone is on or off, as a `mic` event of their
+    /// streams; the server records nothing. Only a speaker turns it on (403
+    /// `/api/v1/problems/voice-cannot-speak`). After the host or a co-host muted the session,
+    /// turning it on lifts the mute. A session that is not the user's current session in the room
+    /// is a 404.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/mic`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/mic/post(setVoiceMic)`.
+    package func setVoiceMic(
+        path: Operations.SetVoiceMic.Input.Path,
+        headers: Operations.SetVoiceMic.Input.Headers = .init(),
+        body: Operations.SetVoiceMic.Input.Body
+    ) async throws -> Operations.SetVoiceMic.Output {
+        try await setVoiceMic(Operations.SetVoiceMic.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get a new grant for a session of a voice chat room
+    ///
+    /// Returns a new grant for the user's session, with new credentials of the STUN and TURN
+    /// servers; the client asks for it 10 minutes before its grant expires, sets the new ICE
+    /// servers on its connections, and restarts ICE. A session that is not the user's current
+    /// session in the room is a 404, and a 503 `/api/v1/problems/voice-unavailable` when the
+    /// server cannot give a grant now.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/grant`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/grant/post(refreshVoiceGrant)`.
+    package func refreshVoiceGrant(
+        path: Operations.RefreshVoiceGrant.Input.Path,
+        headers: Operations.RefreshVoiceGrant.Input.Headers = .init(),
+        body: Operations.RefreshVoiceGrant.Input.Body
+    ) async throws -> Operations.RefreshVoiceGrant.Output {
+        try await refreshVoiceGrant(Operations.RefreshVoiceGrant.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// React in a voice chat room
+    ///
+    /// Sends a reaction of the user, a participant of the room, to the participants, as a
+    /// `reaction` event of their streams; the server records nothing, and the participants in a
+    /// block relation with the user do not receive it. The emoji is a Unicode emoji or the
+    /// `:shortcode:` of an enabled custom emoji of this server; any other is a 422. A participant
+    /// sends at most 10 reactions in 10 seconds; past it the answer is 429 with `Retry-After`. A
+    /// 404 for a room the user is not in, and while the voice chat is off on the server.
+    ///
+    ///
+    /// - Remark: HTTP `POST /voice/rooms/{id}/reactions`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/reactions/post(reactInVoiceRoom)`.
+    package func reactInVoiceRoom(
+        path: Operations.ReactInVoiceRoom.Input.Path,
+        headers: Operations.ReactInVoiceRoom.Input.Headers = .init(),
+        body: Operations.ReactInVoiceRoom.Input.Body
+    ) async throws -> Operations.ReactInVoiceRoom.Output {
+        try await reactInVoiceRoom(Operations.ReactInVoiceRoom.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get the summary of a voice chat room
+    ///
+    /// What the page of a room shows to a visitor who does not see the room: whether it is open or
+    /// ended, and its name, description, and host only when the server shows the summaries of its
+    /// rooms and the room is for every local user. It needs no sign-in and is the same for every
+    /// visitor. An unknown room is a 404, and so is every room while the voice chat is off on the
+    /// server.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/rooms/{id}/summary`.
+    /// - Remark: Generated from `#/paths//voice/rooms/{id}/summary/get(getVoiceRoomSummary)`.
+    package func getVoiceRoomSummary(
+        path: Operations.GetVoiceRoomSummary.Input.Path,
+        headers: Operations.GetVoiceRoomSummary.Input.Headers = .init()
+    ) async throws -> Operations.GetVoiceRoomSummary.Output {
+        try await getVoiceRoomSummary(Operations.GetVoiceRoomSummary.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the voice chat rooms the user hosted
+    ///
+    /// The rooms that the user hosted at some time, from opening them or from taking them over,
+    /// newest first, with when each opened and ended and why it ended.
+    ///
+    ///
+    /// - Remark: HTTP `GET /voice/history`.
+    /// - Remark: Generated from `#/paths//voice/history/get(listVoiceHistory)`.
+    package func listVoiceHistory(
+        query: Operations.ListVoiceHistory.Input.Query = .init(),
+        headers: Operations.ListVoiceHistory.Input.Headers = .init()
+    ) async throws -> Operations.ListVoiceHistory.Output {
+        try await listVoiceHistory(Operations.ListVoiceHistory.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the upcoming events
+    ///
+    /// The events that the user sees and that have not ended, the nearest start first; with
+    /// `organizer_id`, only those that the account organizes. A page may hold fewer events than
+    /// `limit` and still have a `next_cursor`.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events`.
+    /// - Remark: Generated from `#/paths//events/get(listEvents)`.
+    package func listEvents(
+        query: Operations.ListEvents.Input.Query = .init(),
+        headers: Operations.ListEvents.Input.Headers = .init()
+    ) async throws -> Operations.ListEvents.Output {
+        try await listEvents(Operations.ListEvents.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Create an event
+    ///
+    /// Creates an event that the user organizes, with a fixed date or with the candidate dates of a
+    /// date poll (`candidates`; the event is `unscheduled` until the organizers confirm one). Both,
+    /// or neither, are a 422. The user must be a local,
+    /// unrestricted user who may create events (the instance setting `event_creators`, or the
+    /// `create_events` permission): a 403 `/api/v1/problems/event-not-eligible` otherwise. A `voice`
+    /// place needs the voice chat on and a user who may host its rooms: a 422
+    /// `/api/v1/problems/event-voice-unavailable` otherwise. A user creates at most 10 events an hour
+    /// (a 429 with `Retry-After`). Invalid settings, a URL other than `http` or `https`, and a date in
+    /// the past are a 422.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events`.
+    /// - Remark: Generated from `#/paths//events/post(createEvent)`.
+    package func createEvent(
+        headers: Operations.CreateEvent.Input.Headers = .init(),
+        body: Operations.CreateEvent.Input.Body
+    ) async throws -> Operations.CreateEvent.Output {
+        try await createEvent(Operations.CreateEvent.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get an event
+    ///
+    /// The event, as the user sees it: the places that the user does not see are left out. A 404
+    /// for an event that the user does not see.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/get(getEvent)`.
+    package func getEvent(
+        path: Operations.GetEvent.Input.Path,
+        headers: Operations.GetEvent.Input.Headers = .init()
+    ) async throws -> Operations.GetEvent.Output {
+        try await getEvent(Operations.GetEvent.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change an event
+    ///
+    /// Changes the settings or the date of the event, by its organizer or a co-organizer; a date
+    /// on an `unscheduled` event ends its date poll, as a confirmation does. Only the
+    /// organizer changes the visibility and `board_writers` (a 403 `/api/v1/problems/event-organizer-only`). Adding a
+    /// `voice` place needs the organizer to be able to host rooms (a 422
+    /// `/api/v1/problems/event-voice-unavailable`). A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event. Invalid settings are a 422.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /events/{id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/patch(updateEvent)`.
+    package func updateEvent(
+        path: Operations.UpdateEvent.Input.Path,
+        headers: Operations.UpdateEvent.Input.Headers = .init(),
+        body: Operations.UpdateEvent.Input.Body
+    ) async throws -> Operations.UpdateEvent.Output {
+        try await updateEvent(Operations.UpdateEvent.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get an event as an iCalendar file
+    ///
+    /// The event as an iCalendar (RFC 5545) file of one `VEVENT` with `METHOD:PUBLISH`, to add to
+    /// the user's own calendar. `UID` is `<event id>@<host>`, so that importing the file again
+    /// updates the same entry; `DTSTART` and `DTEND` are in UTC, the same instants in every time
+    /// zone; `SEQUENCE` is the number of revisions of the settings; a canceled event has
+    /// `STATUS:CANCELLED`; and `URL` is the event's page. `LOCATION` names only the places that the
+    /// user sees: a hidden place never appears in the file. A 404 for an event that the user does
+    /// not see, and a 409 `/api/v1/problems/event-unscheduled` for an event without a date yet.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/calendar.ics`.
+    /// - Remark: Generated from `#/paths//events/{id}/calendar.ics/get(getEventCalendar)`.
+    package func getEventCalendar(
+        path: Operations.GetEventCalendar.Input.Path,
+        headers: Operations.GetEventCalendar.Input.Headers = .init()
+    ) async throws -> Operations.GetEventCalendar.Output {
+        try await getEventCalendar(Operations.GetEventCalendar.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Cancel an event
+    ///
+    /// Cancels the event, by its organizer: it stays readable with its cancellation, and takes no
+    /// more answers or changes. A 403 `/api/v1/problems/event-organizer-only` for a co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event.
+    /// A 409 `/api/v1/problems/event-closed` for an event canceled already.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/cancel`.
+    /// - Remark: Generated from `#/paths//events/{id}/cancel/post(cancelEvent)`.
+    package func cancelEvent(
+        path: Operations.CancelEvent.Input.Path,
+        headers: Operations.CancelEvent.Input.Headers = .init(),
+        body: Operations.CancelEvent.Input.Body? = nil
+    ) async throws -> Operations.CancelEvent.Output {
+        try await cancelEvent(Operations.CancelEvent.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Answer an event
+    ///
+    /// Answers the event `going`, `maybe`, or `declined`, as often as the user likes until it
+    /// starts; the answer puts the user's name in the attendee list, which everyone who sees the event
+    /// reads, and keeps the event visible to the user. A new `going` to an event whose attendees who
+    /// answer `going` reached its capacity is a 409 `/api/v1/problems/event-full`; `maybe` and
+    /// `declined` are never refused. `declined` ends an approval. A 409
+    /// `/api/v1/problems/event-closed` for an event that started or was canceled, and a 409
+    /// `/api/v1/problems/event-unscheduled` for an event whose date poll was not confirmed yet.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/rsvp`.
+    /// - Remark: Generated from `#/paths//events/{id}/rsvp/put(answerEvent)`.
+    package func answerEvent(
+        path: Operations.AnswerEvent.Input.Path,
+        headers: Operations.AnswerEvent.Input.Headers = .init(),
+        body: Operations.AnswerEvent.Input.Body
+    ) async throws -> Operations.AnswerEvent.Output {
+        try await answerEvent(Operations.AnswerEvent.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the attendees of an event
+    ///
+    /// The attendees who answer `going` or `maybe`, in the order of their answers, for everyone who
+    /// sees the event. Accounts that
+    /// block the user, are deactivated or suspended, or whose profile moderation hides are left
+    /// out, so a page may hold fewer than `limit` items before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/attendees`.
+    /// - Remark: Generated from `#/paths//events/{id}/attendees/get(listEventAttendees)`.
+    package func listEventAttendees(
+        path: Operations.ListEventAttendees.Input.Path,
+        query: Operations.ListEventAttendees.Input.Query = .init(),
+        headers: Operations.ListEventAttendees.Input.Headers = .init()
+    ) async throws -> Operations.ListEventAttendees.Output {
+        try await listEventAttendees(Operations.ListEventAttendees.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// List the posts of the board of an event
+    ///
+    /// The posts of the event's board, newest first, for the users who read it: the organizer, the
+    /// co-organizers, and the users who see the event and answer `going` or `maybe`. A 403
+    /// `/api/v1/problems/event-board-not-reader` for a user who sees the event but does not read its
+    /// board. A post is a status that never leaves its event: it is not federated, and no timeline,
+    /// search, profile, list, or conversation shows it. Its readers fetch, favourite, react to, and
+    /// vote in it by its ID with the operations of statuses, and its author edits and deletes it
+    /// there too; it is not boosted, quoted, bookmarked, or pinned (a 404, as a status the user does
+    /// not see). A post whose author and the user block each other is left out.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/board`.
+    /// - Remark: Generated from `#/paths//events/{id}/board/get(listEventBoard)`.
+    package func listEventBoard(
+        path: Operations.ListEventBoard.Input.Path,
+        query: Operations.ListEventBoard.Input.Query = .init(),
+        headers: Operations.ListEventBoard.Input.Headers = .init()
+    ) async throws -> Operations.ListEventBoard.Output {
+        try await listEventBoard(Operations.ListEventBoard.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Post on the board of an event
+    ///
+    /// Posts a status on the event's board (201), by a user whom the event's `board_writers` let
+    /// post, while the board is not read-only. A 403 `/api/v1/problems/event-board-not-reader` for a
+    /// user who sees the event but does not read its board, a 403
+    /// `/api/v1/problems/event-board-not-writer` for a reader whom `board_writers` leave out, and a
+    /// 409 `/api/v1/problems/event-board-closed` once the event is canceled, and from 7 days
+    /// after its end. The post is checked as `createStatus` checks a new status, and retrying with
+    /// the same `Idempotency-Key` returns the status posted with it. A reply replies to a post of the
+    /// same board (a 422 otherwise). A mention notifies only the mentioned users who read the board.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/board`.
+    /// - Remark: Generated from `#/paths//events/{id}/board/post(postToEventBoard)`.
+    package func postToEventBoard(
+        path: Operations.PostToEventBoard.Input.Path,
+        headers: Operations.PostToEventBoard.Input.Headers = .init(),
+        body: Operations.PostToEventBoard.Input.Body
+    ) async throws -> Operations.PostToEventBoard.Output {
+        try await postToEventBoard(Operations.PostToEventBoard.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Approve an attendee of an event
+    ///
+    /// Approves the answer of an attendee who answers `going` or `maybe`, by the organizer or a
+    /// co-organizer: the attendee sees the `physical` and `url` places of an event that shows them to
+    /// the approved. An approval ends when the attendee answers `declined`. A 422
+    /// `/api/v1/problems/event-not-attending` for a user who does not answer `going` or `maybe`. A
+    /// 422 `/api/v1/problems/event-attendee-organizes` for the organizer or a co-organizer, who
+    /// always sees the places. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/attendees/{account_id}/approval`.
+    /// - Remark: Generated from `#/paths//events/{id}/attendees/{account_id}/approval/put(approveEventAttendee)`.
+    package func approveEventAttendee(
+        path: Operations.ApproveEventAttendee.Input.Path,
+        headers: Operations.ApproveEventAttendee.Input.Headers = .init()
+    ) async throws -> Operations.ApproveEventAttendee.Output {
+        try await approveEventAttendee(Operations.ApproveEventAttendee.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Revoke the approval of an attendee of an event
+    ///
+    /// Revokes the approval of an attendee, by the organizer or a co-organizer. A 404 for a user who
+    /// did not answer. A 422 `/api/v1/problems/event-attendee-organizes` for the organizer or a
+    /// co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/attendees/{account_id}/approval`.
+    /// - Remark: Generated from `#/paths//events/{id}/attendees/{account_id}/approval/delete(revokeEventAttendeeApproval)`.
+    package func revokeEventAttendeeApproval(
+        path: Operations.RevokeEventAttendeeApproval.Input.Path,
+        headers: Operations.RevokeEventAttendeeApproval.Input.Headers = .init()
+    ) async throws -> Operations.RevokeEventAttendeeApproval.Output {
+        try await revokeEventAttendeeApproval(Operations.RevokeEventAttendeeApproval.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the invitations of an event
+    ///
+    /// The invitations of the event that were not revoked, oldest first, for the organizer and the
+    /// co-organizers. Accounts that
+    /// block the user, are deactivated or suspended, or whose profile moderation hides are left
+    /// out, so a page may hold fewer than `limit` items before the last. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//events/{id}/invitations/get(listEventInvitations)`.
+    package func listEventInvitations(
+        path: Operations.ListEventInvitations.Input.Path,
+        query: Operations.ListEventInvitations.Input.Query = .init(),
+        headers: Operations.ListEventInvitations.Input.Headers = .init()
+    ) async throws -> Operations.ListEventInvitations.Output {
+        try await listEventInvitations(Operations.ListEventInvitations.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Invite a user to an event
+    ///
+    /// Invites a local user to the event, by the organizer or a co-organizer: the user sees the event
+    /// from now on, whatever its visibility. A user is invited to an event once (a 409
+    /// `/api/v1/problems/event-already-invited`, also after a revocation). A 422
+    /// `/api/v1/problems/event-invalid-invitee` for a user who is not a local, active user, organizes
+    /// the event, is in a block relation with the organizer or a co-organizer, or whom the user may
+    /// not see (moderation hides the profile); nothing is stored then. An event sends at
+    /// most 100 invitations an hour (a 429 with `Retry-After`). A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/invitations`.
+    /// - Remark: Generated from `#/paths//events/{id}/invitations/post(inviteToEvent)`.
+    package func inviteToEvent(
+        path: Operations.InviteToEvent.Input.Path,
+        headers: Operations.InviteToEvent.Input.Headers = .init(),
+        body: Operations.InviteToEvent.Input.Body
+    ) async throws -> Operations.InviteToEvent.Output {
+        try await inviteToEvent(Operations.InviteToEvent.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Revoke an invitation to an event
+    ///
+    /// Revokes the invitation of a user, by the organizer or a co-organizer: the user sees the event
+    /// only as its visibility allows, or while the user's answer stands. A 404 for a user who was not
+    /// invited. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/invitations/{account_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/invitations/{account_id}/delete(revokeEventInvitation)`.
+    package func revokeEventInvitation(
+        path: Operations.RevokeEventInvitation.Input.Path,
+        headers: Operations.RevokeEventInvitation.Input.Headers = .init()
+    ) async throws -> Operations.RevokeEventInvitation.Output {
+        try await revokeEventInvitation(Operations.RevokeEventInvitation.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Name a co-organizer of an event
+    ///
+    /// Names a local user a co-organizer of the event, by its organizer: a co-organizer changes the
+    /// event, invites, and approves attendees, and sees every place. An event has at most 3
+    /// co-organizers (a 409 `/api/v1/problems/event-too-many-coorganizers`). A 422
+    /// `/api/v1/problems/event-invalid-coorganizer` for a user who is not a local, active user, is the
+    /// organizer, or is in a block relation with the organizer or a co-organizer. A 403
+    /// `/api/v1/problems/event-organizer-only` for a co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/coorganizers/{account_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/coorganizers/{account_id}/put(assignEventCoorganizer)`.
+    package func assignEventCoorganizer(
+        path: Operations.AssignEventCoorganizer.Input.Path,
+        headers: Operations.AssignEventCoorganizer.Input.Headers = .init()
+    ) async throws -> Operations.AssignEventCoorganizer.Output {
+        try await assignEventCoorganizer(Operations.AssignEventCoorganizer.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Remove a co-organizer of an event
+    ///
+    /// Removes a co-organizer of the event, by its organizer. A 403
+    /// `/api/v1/problems/event-organizer-only` for a co-organizer. A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes the event. A 409 `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/coorganizers/{account_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/coorganizers/{account_id}/delete(removeEventCoorganizer)`.
+    package func removeEventCoorganizer(
+        path: Operations.RemoveEventCoorganizer.Input.Path,
+        headers: Operations.RemoveEventCoorganizer.Input.Headers = .init()
+    ) async throws -> Operations.RemoveEventCoorganizer.Output {
+        try await removeEventCoorganizer(Operations.RemoveEventCoorganizer.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List the candidate dates of an event
+    ///
+    /// The candidate dates of the event's date poll that were not withdrawn, the earliest start
+    /// first, with how many users answered each `yes`, `maybe`, or `no` and the user's own answer,
+    /// for everyone who sees the event. An event created with a date has none.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/candidates`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/get(listEventCandidates)`.
+    package func listEventCandidates(
+        path: Operations.ListEventCandidates.Input.Path,
+        headers: Operations.ListEventCandidates.Input.Headers = .init()
+    ) async throws -> Operations.ListEventCandidates.Output {
+        try await listEventCandidates(Operations.ListEventCandidates.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Add a candidate date to an event
+    ///
+    /// Adds a candidate date to the date poll of an event that has no date yet, by the organizer or
+    /// a co-organizer. A poll has up to 20 candidates; one more, the same date twice, and a date in
+    /// the past are a 422.
+    /// A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes
+    /// the event. A 409 `/api/v1/problems/event-closed` for a canceled event, and a 409
+    /// `/api/v1/problems/event-scheduled` for an event whose date was confirmed.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/candidates`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/post(addEventCandidate)`.
+    package func addEventCandidate(
+        path: Operations.AddEventCandidate.Input.Path,
+        headers: Operations.AddEventCandidate.Input.Headers = .init(),
+        body: Operations.AddEventCandidate.Input.Body
+    ) async throws -> Operations.AddEventCandidate.Output {
+        try await addEventCandidate(Operations.AddEventCandidate.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Withdraw a candidate date of an event
+    ///
+    /// Withdraws a candidate date of the event's date poll, by the organizer or a co-organizer. The
+    /// users who answered it still see the event. A 404 for a candidate withdrawn already. A 409
+    /// `/api/v1/problems/event-last-candidate` for the last candidate of the poll.
+    /// A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes
+    /// the event. A 409 `/api/v1/problems/event-closed` for a canceled event, and a 409
+    /// `/api/v1/problems/event-scheduled` for an event whose date was confirmed.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /events/{id}/candidates/{candidate_id}`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/delete(withdrawEventCandidate)`.
+    package func withdrawEventCandidate(
+        path: Operations.WithdrawEventCandidate.Input.Path,
+        headers: Operations.WithdrawEventCandidate.Input.Headers = .init()
+    ) async throws -> Operations.WithdrawEventCandidate.Output {
+        try await withdrawEventCandidate(Operations.WithdrawEventCandidate.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Answer a candidate date of an event
+    ///
+    /// Answers a candidate date `yes`, `maybe`, or `no`, as often as the user likes until the
+    /// organizers confirm a date. Everyone who sees the event may answer; the answer shows the user's
+    /// name to everyone who sees the event and keeps the event visible to the user. A 409
+    /// `/api/v1/problems/event-scheduled` once the date was confirmed, and a 409
+    /// `/api/v1/problems/event-closed` for a canceled event.
+    ///
+    ///
+    /// - Remark: HTTP `PUT /events/{id}/candidates/{candidate_id}/vote`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/vote/put(voteEventCandidate)`.
+    package func voteEventCandidate(
+        path: Operations.VoteEventCandidate.Input.Path,
+        headers: Operations.VoteEventCandidate.Input.Headers = .init(),
+        body: Operations.VoteEventCandidate.Input.Body
+    ) async throws -> Operations.VoteEventCandidate.Output {
+        try await voteEventCandidate(Operations.VoteEventCandidate.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List the answers to a candidate date of an event
+    ///
+    /// Who answered a candidate date and how, in the order of the users' IDs, for everyone who sees
+    /// the event. Accounts that
+    /// block the user, are deactivated or suspended, or whose profile moderation hides are left
+    /// out, so a page may hold fewer than `limit` items before the last.
+    ///
+    ///
+    /// - Remark: HTTP `GET /events/{id}/candidates/{candidate_id}/votes`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/votes/get(listEventCandidateVotes)`.
+    package func listEventCandidateVotes(
+        path: Operations.ListEventCandidateVotes.Input.Path,
+        query: Operations.ListEventCandidateVotes.Input.Query = .init(),
+        headers: Operations.ListEventCandidateVotes.Input.Headers = .init()
+    ) async throws -> Operations.ListEventCandidateVotes.Output {
+        try await listEventCandidateVotes(Operations.ListEventCandidateVotes.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Confirm a candidate date of an event
+    ///
+    /// Fixes the date of the event to a candidate, by the organizer or a co-organizer: the event is
+    /// `scheduled`, its poll takes no more answers, the reminders follow the date, and the users who
+    /// answered the poll and the invited users are notified (`event_schedule_confirmed`). A later
+    /// change of the date is a `PATCH` of the event. A candidate that has started is a 422.
+    /// A 403 `/api/v1/problems/event-not-organizer` for a user who neither organizes nor co-organizes
+    /// the event. A 409 `/api/v1/problems/event-closed` for a canceled event, and a 409
+    /// `/api/v1/problems/event-scheduled` for an event whose date was confirmed.
+    ///
+    ///
+    /// - Remark: HTTP `POST /events/{id}/candidates/{candidate_id}/confirm`.
+    /// - Remark: Generated from `#/paths//events/{id}/candidates/{candidate_id}/confirm/post(confirmEventCandidate)`.
+    package func confirmEventCandidate(
+        path: Operations.ConfirmEventCandidate.Input.Path,
+        headers: Operations.ConfirmEventCandidate.Input.Headers = .init()
+    ) async throws -> Operations.ConfirmEventCandidate.Output {
+        try await confirmEventCandidate(Operations.ConfirmEventCandidate.Input(
+            path: path,
+            headers: headers
         ))
     }
 }

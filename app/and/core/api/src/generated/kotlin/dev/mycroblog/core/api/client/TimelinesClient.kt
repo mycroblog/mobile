@@ -33,7 +33,9 @@ public class TimelinesClient(
    * `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
    * with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
    * `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
-   * `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+   * `tagged`. `only_media` and `only_links` narrow the list and the posts with a hashtag, together
+   * when both are given; a boost counts by the post it boosts. A reply whose parent the viewer may
+   * not see has no `in_reply_to_id`.
    *
    * The page lists only the posts this server has received. For a remote account, the first
    * page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
@@ -49,6 +51,11 @@ public class TimelinesClient(
    * 	 @param id The account.
    * 	 @param excludeReplies Leave out the account's replies.
    * 	 @param excludeBoosts Leave out the account's boosts.
+   * 	 @param onlyMedia List only the posts that attach media (images, video, or audio) in their current version.
+   * `pinned` and `articles` ignore it.
+   * 	 @param onlyLinks List only the posts whose text, in its current version, links to an http or https URL that
+   * is not a mention, a hashtag, or a URL of this server, whatever their media or poll.
+   * `pinned` and `articles` ignore it.
    * 	 @param pinned List only the account's pinned posts.
    * 	 @param articles List only the account's articles; `pinned` takes precedence.
    * 	 @param limit The maximum number of items in the page.
@@ -64,6 +71,8 @@ public class TimelinesClient(
     id: UUID,
     excludeReplies: Boolean? = null,
     excludeBoosts: Boolean? = null,
+    onlyMedia: Boolean? = null,
+    onlyLinks: Boolean? = null,
     pinned: Boolean? = null,
     articles: Boolean? = null,
     limit: Int? = null,
@@ -78,6 +87,8 @@ public class TimelinesClient(
       val params = buildList {
         excludeReplies?.let { add("exclude_replies=${it}") }
         excludeBoosts?.let { add("exclude_boosts=${it}") }
+        onlyMedia?.let { add("only_media=${it}") }
+        onlyLinks?.let { add("only_links=${it}") }
         pinned?.let { add("pinned=${it}") }
         articles?.let { add("articles=${it}") }
         limit?.let { add("limit=${it}") }
@@ -351,6 +362,73 @@ public class TimelinesClient(
     val url = buildString {
       append(basePath)
       append("""/timelines/tag/${hashtag}""")
+      val params = buildList {
+        limit?.let { add("limit=${it}") }
+        cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Get the timeline of a list
+   * The posts and boosts of the list's members, newest first, as the home timeline shows them
+   * (the viewer's timeline languages, blocks, mutes, domain mutes, and each follow's choice of
+   * showing boosts apply). The user's own posts are not in it. Another user's list is a 404.
+   *
+   *
+   * Parameters:
+   * 	 @param id The ID of the list.
+   * 	 @param limit The maximum number of items in the page.
+   * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.StatusPage] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun getListTimeline(
+    id: UUID,
+    limit: Int? = null,
+    cursor: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<StatusPage> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/timelines/list/${id}""")
       val params = buildList {
         limit?.let { add("limit=${it}") }
         cursor?.let { add("cursor=${it}") }

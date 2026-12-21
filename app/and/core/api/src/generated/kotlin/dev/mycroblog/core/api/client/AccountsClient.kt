@@ -6,6 +6,7 @@ import dev.mycroblog.core.api.models.AccountPage
 import dev.mycroblog.core.api.models.CredentialAccount
 import dev.mycroblog.core.api.models.FollowAccountRequest
 import dev.mycroblog.core.api.models.MuteAccountRequest
+import dev.mycroblog.core.api.models.MutePage
 import dev.mycroblog.core.api.models.Relationship
 import dev.mycroblog.core.api.models.RelationshipList
 import dev.mycroblog.core.api.models.UpdateCredentialsRequest
@@ -859,6 +860,324 @@ public class AccountsClient(
       val response = httpClient.delete(url) {
         `header`("Accept", "application/json")
         `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * List the accounts that the viewer blocks
+   * Newest block first. Deactivated and deleted accounts are left out.
+   *
+   * Parameters:
+   * 	 @param limit The maximum number of items in the page.
+   * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.AccountPage] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun listBlocks(
+    limit: Int? = null,
+    cursor: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<AccountPage> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/blocks""")
+      val params = buildList {
+        limit?.let { add("limit=${it}") }
+        cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * List the follow requests to the viewer
+   * The accounts whose follow requests await the viewer's approval, newest first.
+   * Deactivated and deleted accounts are left out.
+   *
+   *
+   * Parameters:
+   * 	 @param limit The maximum number of items in the page.
+   * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.AccountPage] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun listFollowRequests(
+    limit: Int? = null,
+    cursor: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<AccountPage> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/follow_requests""")
+      val params = buildList {
+        limit?.let { add("limit=${it}") }
+        cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Accept a follow request
+   * Makes the account's pending follow of the viewer active. Accepting a follow
+   * that is already active changes nothing; without a follow it is a 404.
+   *
+   *
+   * Parameters:
+   * 	 @param id The account ID.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Relationship] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun acceptFollowRequest(
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Relationship> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/follow_requests/${id}/accept"""
+
+    return try {
+      val response = httpClient.post(url) {
+        `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * Reject a follow request
+   * Declines the account's pending follow request; without one it is a 404.
+   *
+   * Parameters:
+   * 	 @param id The account ID.
+   * 	 @param idempotencyKey A key the client chooses per request, which makes the request safe to send again. Within
+   * 24 hours, a request with a key that the same sign-in of the user in the same client (an
+   * anonymous client: the same address) already sent to the operation gets the first answer
+   * again instead of being carried out again. The same key with another request (another
+   * path, query, or body) is a 422 `/api/v1/problems/idempotency-key-reused`, and a repeat
+   * while the first request is still being carried out is a 409
+   * `/api/v1/problems/idempotency-key-in-use` with a `Retry-After` of a second. Only an answer below 400 is kept: after a 4xx
+   * or 5xx the key is free, so a request sent again with it is carried out. A key longer than
+   * 256 characters, or one that is not UTF-8 without U+0000, is a 422.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.Relationship] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun rejectFollowRequest(
+    id: UUID,
+    idempotencyKey: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<Relationship> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = basePath + """/follow_requests/${id}/reject"""
+
+    return try {
+      val response = httpClient.post(url) {
+        `header`("Accept", "application/json")
+        `header`("Idempotency-Key", idempotencyKey)
+        headers {
+          apiConfiguration.customHeaders.forEach { (name, value) ->
+            remove(name)
+            append(name, value)
+          }
+        }
+      }
+
+      if (response.status.isSuccess()) {
+        NetworkResult.Success(response.body())
+      } else {
+        val errorBody = response.bodyAsText().ifBlank { null }
+        NetworkResult.Failure(NetworkError.Http(statusCode = response.status.value, statusDescription = response.status.description, body = errorBody))
+      }
+    } catch (e: ResponseException) {
+      val status = e.response.status
+      val body = runCatching { e.response.bodyAsText() }.getOrNull()?.ifBlank { null }
+      NetworkResult.Failure(NetworkError.Http(status.value, status.description, body))
+    } catch (e: IOException) {
+      NetworkResult.Failure(NetworkError.Network(e))
+    } catch (e: ContentConvertException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: NoTransformationFoundException) {
+      NetworkResult.Failure(NetworkError.Serialization(e))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      NetworkResult.Failure(NetworkError.Unknown(e))
+    }
+  }
+
+  /**
+   * List the accounts that the viewer mutes
+   * Mutes that have not expired, newest first. Deactivated and deleted accounts are left
+   * out.
+   *
+   *
+   * Parameters:
+   * 	 @param limit The maximum number of items in the page.
+   * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
+   *
+   * Returns:
+   * 	[NetworkResult.Success] with [dev.mycroblog.core.api.models.MutePage] if the request was successful.
+   * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
+   */
+  public suspend fun listMutes(
+    limit: Int? = null,
+    cursor: String? = null,
+    apiConfiguration: ApiConfiguration = ApiConfiguration(),
+  ): NetworkResult<MutePage> {
+    val basePath = apiConfiguration.basePath.trimEnd('/')
+    val url = buildString {
+      append(basePath)
+      append("""/mutes""")
+      val params = buildList {
+        limit?.let { add("limit=${it}") }
+        cursor?.let { add("cursor=${it}") }
+      }
+      if (params.isNotEmpty()) append("?").append(params.joinToString("&"))
+    }
+
+    return try {
+      val response = httpClient.`get`(url) {
+        `header`("Accept", "application/json")
         headers {
           apiConfiguration.customHeaders.forEach { (name, value) ->
             remove(name)

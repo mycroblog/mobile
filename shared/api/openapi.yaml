@@ -602,6 +602,30 @@ paths:
                 $ref: '#/components/schemas/IncomeTotals'
         default:
           $ref: '#/components/responses/Problem'
+  /instance/exchange_rates:
+    get:
+      operationId: getInstanceExchangeRates
+      summary: List the exchange rates the public totals use
+      description: |
+        The exchange rates that convert the public totals to the base currency today (UTC), with
+        their effective dates and where they came from. It answers while the instance setting
+        `finance_base_currency` is set and `finance_visibility` or `income_visibility` is not
+        `private`; otherwise it is a 404.
+      tags:
+        - instance
+      security: []
+      responses:
+        '200':
+          description: The exchange rates in use.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRatesInUse'
+        default:
+          $ref: '#/components/responses/Problem'
   /instance/supporter_plans:
     get:
       operationId: listSupporterPlans
@@ -3678,9 +3702,11 @@ paths:
         and audio files are set by the operator (`media_max_av_bytes`,
         `media_max_video_duration`, `media_max_audio_duration` in the server configuration).
 
-        A body larger than the size limit is refused with a 413 before it is read. Uploads
-        count against a limit per account besides the API-wide one. Only the uploader can
-        read and change the file.
+        A body larger than the size limit is refused with a 413 before it is read. An upload
+        that arrives while the server is receiving as many bytes of uploads as it allows
+        (`media_upload_budget_bytes`) is refused with a 503 and `Retry-After` before it is
+        read. Uploads count against a limit per account besides the API-wide one. Only the
+        uploader can read and change the file.
       tags:
         - media
       security:
@@ -5504,7 +5530,9 @@ paths:
         `tagged`, the page lists only the account's posts that carry that hashtag now, newest first,
         with the visibility of the profile: no boosts, so `exclude_boosts` changes nothing, while
         `exclude_replies` still applies. `pinned` takes precedence over `articles`, and `articles` over
-        `tagged`. A reply whose parent the viewer may not see has no `in_reply_to_id`.
+        `tagged`. `only_media` and `only_links` narrow the list and the posts with a hashtag, together
+        when both are given; a boost counts by the post it boosts. A reply whose parent the viewer may
+        not see has no `in_reply_to_id`.
 
         The page lists only the posts this server has received. For a remote account, the first
         page (no `cursor`, no `pinned`, no `articles`, no `tagged`) of a logged-in viewer may start fetching the account's
@@ -5538,6 +5566,25 @@ paths:
           in: query
           required: false
           description: Leave out the account's boosts.
+          schema:
+            type: boolean
+            default: false
+        - name: only_media
+          in: query
+          required: false
+          description: |
+            List only the posts that attach media (images, video, or audio) in their current version.
+            `pinned` and `articles` ignore it.
+          schema:
+            type: boolean
+            default: false
+        - name: only_links
+          in: query
+          required: false
+          description: |
+            List only the posts whose text, in its current version, links to an http or https URL that
+            is not a mention, a hashtag, or a URL of this server, whatever their media or poll.
+            `pinned` and `articles` ignore it.
           schema:
             type: boolean
             default: false
@@ -6283,7 +6330,9 @@ paths:
           the status now (its visibility, their follows, the accounts it mentions, and blocks
           apply), not without the `read:direct` scope for a `direct` post. The keyword filters of
           the home timeline apply as for `update`: a status that a warning filter matches arrives
-          with `filtered`, and one that a hiding filter matches sends a `delete` instead.
+          with `filtered`, and one that a hiding filter matches sends a `delete` instead. It is also
+          sent when the reactions, the favourite or boost counts, or the link card of the status
+          change, at most once every 2 seconds per status; then a hiding filter sends nothing.
         - `delete`: remove a status that the user may have seen: it was deleted by its author, a
           moderator, or its remote server, or it was edited and a hiding keyword filter of the
           home timeline now matches it. `data` is `{"id": "<status id>"}`; remove the status, and
@@ -6357,7 +6406,8 @@ paths:
           their `local` posts; the federated timeline has the public posts of local and remote
           accounts, never `local` posts, and neither has boosts. A remote post arrives when the
           server stores it.
-        - `status_update`: a status that the timeline may list for the user was edited, as
+        - `status_update`: a status that the timeline may list for the user was edited, or its
+          reactions, counts, or link card changed, as
           `GET /api/v1/streaming` sends it, with the keyword filters of the public timelines.
           `data` is a `Status`.
         - `delete`: a status that the timeline may have listed for the user was deleted, or was
@@ -6512,6 +6562,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IncomeTotals'
+        default:
+          $ref: '#/components/responses/Problem'
+  /finance/exchange_rates:
+    get:
+      operationId: getFinanceExchangeRates
+      summary: List the exchange rates the totals use for the finance viewers
+      description: |
+        The answer of `GET /instance/exchange_rates` for the holders of `view_finance`, whatever
+        `finance_visibility` and `income_visibility` publish. A 404 while the instance setting
+        `finance_base_currency` is empty. Needs the `view_finance` or the `manage_finance`
+        permission (a 403 `/api/v1/problems/missing-permission` otherwise).
+      tags:
+        - finance
+      security:
+        - oauth2:
+            - read:finance
+      responses:
+        '200':
+          description: The exchange rates in use.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRatesInUse'
         default:
           $ref: '#/components/responses/Problem'
   /supporter/subscription:
@@ -7584,10 +7660,11 @@ paths:
         sends the first offer. The server relays only audio: the `sdp` of an offer or an answer
         has `m=audio` sections only, and a participant who may not speak only receives
         (`recvonly` or `inactive`). A signal it does not relay is a 422 with the field that is
-        wrong (`kind`, `to`, `sdp`, or `candidate`): a `to` that is not a live session of the room
-        that the user's session connects to, or an `sdp` and a `candidate` of more than 16 KiB.
-        A session sends at most 20 signals each second; past it the answer is 429 with
-        `Retry-After`. A signal that its receiver's stream does not take within 30 seconds is
+        wrong (`kind`, `to`, `sdp`, `candidate`, or `candidates`): a `to` that is not a live session
+        of the room that the user's session connects to, or an `sdp` and candidates of more than
+        16 KiB. The receiver gets the candidates in the form they were sent. A session sends at
+        most 40 signals each second; past it the answer is 429 with `Retry-After`, after which the
+        client sends the signal again. A signal that its receiver's stream does not take within 30 seconds is
         lost; restart ICE. A session that is not the user's current session in the room is a 404.
       tags:
         - voice
@@ -8608,6 +8685,56 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
   /admin/jobs:
+    delete:
+      operationId: clearAdminJobs
+      x-permission: manage_jobs
+      summary: Clear the dead jobs
+      description: |
+        Removes the dead jobs, or those of one type, that failed before `failed_before`, without
+        running them; jobs that are queued, running or waiting to retry are never touched. One
+        request removes a bounded number of them, the oldest first: while `more` is `true`, send the
+        request again with the `failed_before` of the answer. Needs the `manage_jobs` permission.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:write
+      parameters:
+        - name: state
+          in: query
+          required: true
+          description: The state of the jobs to remove; only dead jobs can be cleared.
+          schema:
+            type: string
+            enum:
+              - dead
+        - name: type
+          in: query
+          required: false
+          description: Remove only the jobs of this type, such as `federation.deliver`.
+          schema:
+            type: string
+            maxLength: 200
+        - name: failed_before
+          in: query
+          required: false
+          description: Remove only the jobs that failed before this time; the time of the request when omitted or later than it.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: What was removed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminJobsCleared'
+        default:
+          $ref: '#/components/responses/Problem'
     get:
       operationId: listAdminJobs
       x-permission: manage_jobs
@@ -8652,6 +8779,31 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
   /admin/jobs/{id}:
+    delete:
+      operationId: deleteAdminJob
+      x-permission: manage_jobs
+      summary: Delete a dead job
+      description: |
+        Removes the dead job without running it. An unknown ID, one that is not a dead job, or one
+        already retried or deleted, is a 404. Needs the `manage_jobs` permission.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:write
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The ID of the dead job.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The job is deleted.
+        default:
+          $ref: '#/components/responses/Problem'
     get:
       operationId: getAdminJob
       x-permission: manage_jobs
@@ -9405,6 +9557,112 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IncomeMovementPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /admin/exchange_rates:
+    get:
+      operationId: listExchangeRates
+      x-permission: manage_finance
+      summary: List the exchange rates in effect
+      description: |
+        The exchange rate of each pair that is in effect today (UTC), with its effective date
+        and where it came from, the base currency, and whether the rates are entered by hand or
+        come from a plugin. Needs the `manage_finance` permission.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:read
+      responses:
+        '200':
+          description: The exchange rates in effect.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRateList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createExchangeRate
+      x-permission: manage_finance
+      summary: Record an exchange rate
+      description: |
+        Records a rate entered by hand, effective from `effective_on` (today in UTC when it is
+        omitted) until a rate of the two currencies of a later date. A recorded rate never
+        changes: a new one of the same date applies in its place. While the rates come from a
+        plugin, the request is a 409 of the type `/api/v1/problems/exchange-rates-from-plugin`.
+        An unknown currency (`from`, `to`), a pair of one currency (`to`), a rate that is not
+        above zero or has too many digits (`rate`), and a date after today (`effective_on`) are
+        a 422 naming the property. Recorded in the audit log. Needs the `manage_finance`
+        permission.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:write
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRateCreateRequest'
+      responses:
+        '201':
+          description: The recorded exchange rate.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRate'
+        default:
+          $ref: '#/components/responses/Problem'
+  /admin/exchange_rates/{from}/{to}:
+    get:
+      operationId: listExchangeRateHistory
+      x-permission: manage_finance
+      summary: List the exchange rates of a pair
+      description: |
+        Every recorded rate of one unit of `from` in `to`, the last recorded first, each with
+        its effective date and where it came from; the rates recorded the other way round are
+        the history of the inverse pair. A code that is not an ISO 4217 currency is a 400. Needs
+        the `manage_finance` permission.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:read
+      parameters:
+        - name: from
+          in: path
+          required: true
+          description: The currency that the rates convert from.
+          schema:
+            $ref: '#/components/schemas/CurrencyCode'
+        - name: to
+          in: path
+          required: true
+          description: The currency that the rates convert to.
+          schema:
+            $ref: '#/components/schemas/CurrencyCode'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of the rates of the pair.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRatePage'
         default:
           $ref: '#/components/responses/Problem'
   /admin/domain_actions:
@@ -12913,8 +13171,8 @@ paths:
         while neither is, judged after the whole change, so another value is a 422; a change of
         either visibility that leaves the stored value invalid turns it `off` with a revision of its
         own. `funding_meter_target_amount` is above zero, with no more digits than
-        `funding_meter_target_currency` has, which is an ISO 4217 code. Needs the `manage_settings`
-        permission.
+        `funding_meter_target_currency` has, which is an ISO 4217 code, and so is
+        `finance_base_currency`. Needs the `manage_settings` permission.
       tags:
         - admin-server
       security:
@@ -14088,6 +14346,80 @@ paths:
           $ref: '#/components/responses/AdminWebhookDelivery'
         default:
           $ref: '#/components/responses/Problem'
+  /admin/link_cards:
+    get:
+      operationId: getLinkCard
+      x-permission: manage_domains
+      summary: Read the link card of a URL
+      description: |
+        The link card that the server keeps of a URL, and where the last refetch asked of it
+        (`POST /admin/link_cards/refetch`) is. The URL is normalized as the links of posts are. One that
+        is the link of the card of no stored post is a 404. Needs the `manage_domains` permission.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:read
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: The URL, as a post links it.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+      responses:
+        '200':
+          description: The card and its refetch.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkCard'
+        default:
+          $ref: '#/components/responses/Problem'
+  /admin/link_cards/refetch:
+    post:
+      operationId: refetchLinkCard
+      x-permission: manage_domains
+      summary: Fetch the link card of a URL again
+      description: |
+        Queues a fetch of the page of a URL, whatever the age of its card and whether it failed before.
+        It obeys `robots.txt`, the rules of the link card crawler, the suspended domains, and the limits
+        per host. A fetch that succeeds replaces the card of every post that links the URL; one that
+        fails leaves it as it is, except that a page that its `robots.txt` refuses loses its card. The URL is
+        normalized as the links of posts are; one that is the link of the card of no stored post is a 404, and the server requests nothing.
+        While link cards are off in the instance settings, it is a 422. A refetch of the URL that still
+        waits is answered as it is, without another. Needs the `manage_domains` permission; the request
+        is recorded in the audit log.
+      tags:
+        - admin-server
+      security:
+        - oauth2:
+            - admin:write
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefetchLinkCardRequest'
+      responses:
+        '202':
+          description: The refetch is queued; its state is read with `GET /admin/link_cards`.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkCard'
+        default:
+          $ref: '#/components/responses/Problem'
   /admin/link_card_domains:
     get:
       operationId: listLinkCardDomainRules
@@ -14095,7 +14427,7 @@ paths:
       summary: List the rules of the link card crawler
       description: |
         Every rule by which the crawler of link cards fetches nothing, or no images, from a domain
-        and its subdomains, by domain. The list is not paginated; a server keeps at most 1,000
+        and its subdomains, or ignores their `robots.txt`, by domain. The list is not paginated; a server keeps at most 1,000
         rules. Needs the `manage_settings` permission.
       tags:
         - admin-server
@@ -16441,6 +16773,25 @@ components:
         - suspend
         - limit
         - ignore
+    ConvertedMoney:
+      description: |
+        An amount converted to the instance's base currency (the instance setting
+        `finance_base_currency`), present only while one is set. It is an estimate: each day's
+        amount is converted at the exchange rate in effect that day, the days are summed exactly, and
+        the sum is rounded once to the minor unit of the base currency, half to even. `amount` is in
+        the base currency; `unconverted` holds the amounts of the currencies with no rate to the base
+        currency, which `amount` leaves out, sorted by currency code.
+      type: object
+      required:
+        - amount
+        - unconverted
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+        unconverted:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
     CreateDomainListSubscriptionRequest:
       description: |
         A new subscription to a domain block list. The settings that are omitted take their
@@ -16475,6 +16826,10 @@ components:
           type: boolean
         public_comment_from_list:
           type: boolean
+    CurrencyCode:
+      description: An ISO 4217 alphabetic currency code, such as `JPY` or `USD`.
+      type: string
+      pattern: ^[A-Z]{3}$
     DomainListDraftsRequest:
       description: The drafts to accept or reject, by key; omitted or empty for every draft.
       type: object
@@ -16752,6 +17107,182 @@ components:
             published at that time or soon after.
           type: string
           format: date-time
+    ExchangeRate:
+      description: |
+        A recorded exchange rate: one unit of `from` is worth `rate` units of `to` from
+        `effective_on` on, until a rate of the two currencies (in either direction) of a later
+        date. A new rate never changes a recorded one.
+      type: object
+      required:
+        - id
+        - from
+        - to
+        - rate
+        - effective_on
+        - source
+        - recorded_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        from:
+          $ref: '#/components/schemas/CurrencyCode'
+        to:
+          $ref: '#/components/schemas/CurrencyCode'
+        rate:
+          $ref: '#/components/schemas/ExchangeRateValue'
+        effective_on:
+          $ref: '#/components/schemas/CalendarDate'
+        source:
+          $ref: '#/components/schemas/ExchangeRateSource'
+        provider_name:
+          description: The provider that the plugin named for a `plugin` rate; omitted for `native`.
+          type: string
+        provider_url:
+          description: |
+            The `https` URL of the provider of a `plugin` rate; omitted when it gave none and for
+            `native`. The server never fetches it.
+          type: string
+          format: uri
+        recorded_at:
+          type: string
+          format: date-time
+    ExchangeRateCreateRequest:
+      description: |
+        An exchange rate to record: one unit of `from` is worth `rate` units of `to` from
+        `effective_on` on, today (UTC) when it is omitted. An earlier date revises the rate of the
+        past from that date; a later one is refused.
+      type: object
+      required:
+        - from
+        - to
+        - rate
+      properties:
+        from:
+          $ref: '#/components/schemas/CurrencyCode'
+        to:
+          $ref: '#/components/schemas/CurrencyCode'
+        rate:
+          $ref: '#/components/schemas/ExchangeRateValue'
+        effective_on:
+          $ref: '#/components/schemas/CalendarDate'
+    ExchangeRateInUse:
+      description: |
+        The exchange rate that converts a currency to the base currency, in the direction it was
+        recorded: one unit of `from` is worth `rate` units of `to`, and one of the two is the base
+        currency. Where `to` is the other currency, the totals apply its inverse.
+      type: object
+      required:
+        - from
+        - to
+        - rate
+        - effective_on
+        - source
+      properties:
+        from:
+          $ref: '#/components/schemas/CurrencyCode'
+        to:
+          $ref: '#/components/schemas/CurrencyCode'
+        rate:
+          $ref: '#/components/schemas/ExchangeRateValue'
+        effective_on:
+          description: The date the rate is in effect from.
+          allOf:
+            - $ref: '#/components/schemas/CalendarDate'
+        source:
+          description: |
+            `native` for a rate the operator entered; `plugin` for one that a plugin gave, from
+            `provider_name`.
+          allOf:
+            - $ref: '#/components/schemas/ExchangeRateSource'
+        provider_name:
+          description: The provider that the plugin named for a `plugin` rate; omitted for `native`.
+          type: string
+        provider_url:
+          description: |
+            The `https` URL of the provider of a `plugin` rate; omitted when it gave none and for
+            `native`. The server never fetches it.
+          type: string
+          format: uri
+    ExchangeRateList:
+      description: |
+        The exchange rates in effect today (UTC), one for each pair that has a rate, ordered by
+        `from` and then `to`: of each pair, the rate of the latest effective date not after today,
+        and of one date the last recorded. With the base currency and where the rates come from.
+      type: object
+      required:
+        - source
+        - rates
+      properties:
+        base_currency:
+          description: |
+            The instance setting `finance_base_currency` that the totals are converted to;
+            omitted while it is empty, which converts nothing.
+          allOf:
+            - $ref: '#/components/schemas/CurrencyCode'
+        source:
+          $ref: '#/components/schemas/ExchangeRateSource'
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExchangeRate'
+    ExchangeRatePage:
+      description: A page of the exchange rates of a pair, the last recorded first.
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ExchangeRate'
+    ExchangeRatePair:
+      description: Two currencies of an exchange rate, one unit of `from` in units of `to`.
+      type: object
+      required:
+        - from
+        - to
+      properties:
+        from:
+          $ref: '#/components/schemas/CurrencyCode'
+        to:
+          $ref: '#/components/schemas/CurrencyCode'
+    ExchangeRateSource:
+      description: |
+        Where exchange rates come from: `native` (entered by the holders of the
+        `manage_finance` permission) or `plugin` (given by a plugin of the operator's). The
+        server's configuration chooses it, never an API.
+      type: string
+      enum:
+        - native
+        - plugin
+    ExchangeRateValue:
+      description: |
+        An exchange rate as a decimal string above zero, never a JSON number: at most 12
+        digits before the point and 12 after it, such as `150` or `0.0067`. The server answers it
+        without leading or trailing zeros.
+      type: string
+      pattern: ^[0-9]+(\.[0-9]+)?$
+    ExchangeRatesInUse:
+      description: |
+        The exchange rates that convert the totals to the base currency today (UTC): for each
+        currency that has a rate with the base currency, the one rate that applies, ordered by
+        that currency. Rates of pairs without the base currency convert nothing and are left out,
+        and a currency with no rate with the base currency has no entry. No history.
+      type: object
+      required:
+        - base_currency
+        - rates
+      properties:
+        base_currency:
+          description: The instance setting `finance_base_currency` that the totals are converted to.
+          allOf:
+            - $ref: '#/components/schemas/CurrencyCode'
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExchangeRateInUse'
     NotificationScheduledStatusFailure:
       description: |
         The scheduled post that a `scheduled_status_failed` tells of: its draft, why it was not
@@ -17862,8 +18393,10 @@ components:
         `registration_approved`, `registration_rejected`. On a `setting`: `setting_changed`
         (an instance setting), `text_changed` (an instance text). On a `rule`:
         `rule_added`, `rule_revised`, `rule_moved`, `rule_retired`. On a `link_card_domain`:
-        `link_card_domain_fetch_stopped`, `link_card_domain_images_stopped` (the rule of the link
-        card crawler set on the domain), `link_card_domain_rule_removed`. On a `domain_allow`:
+        `link_card_domain_fetch_stopped`, `link_card_domain_images_stopped`,
+        `link_card_domain_robots_ignored` (the rule of the link card crawler set on the domain),
+        `link_card_domain_rule_removed`. On a `link_card`: `link_card_refetch_queued`; the ID and
+        the label are the URL. On a `domain_allow`:
         `domain_allow_added`, `domain_allow_removed` (a domain added to and removed from the allowlist
         of federation). On a `role`: `role_granted`,
         `role_revoked` (a role of a user; the label is the key and the handle), `role_created`,
@@ -17896,7 +18429,8 @@ components:
         the ID is the source (`aws`, `gcp`, `cloudflare`, `plugin`) and the label the provider's name. On a `cost_item`:
         `cost_item_created`, `cost_item_relabeled` (its name, provider, category, or memo),
         `cost_item_price_revised`, `cost_item_end_changed`, and `cost_item_deleted`; the label is
-        the item's name. On the `supporter_program`: `supporter_program_enabled`,
+        the item's name. On an `exchange_rate`: `exchange_rate_added`, a rate entered by hand; the
+        label is its pair, such as `USD:JPY`. On the `supporter_program`: `supporter_program_enabled`,
         `supporter_program_disabled`, where the label is the payment provider's name, and
         `supporter_tips_enabled`, `supporter_tips_revised` (their amounts), and
         `supporter_tips_disabled`, where the label is the currency and the amounts in minor units. On a
@@ -18032,7 +18566,9 @@ components:
         - login_provider_secret_rotated
         - link_card_domain_fetch_stopped
         - link_card_domain_images_stopped
+        - link_card_domain_robots_ignored
         - link_card_domain_rule_removed
+        - link_card_refetch_queued
         - instance_marked_available
         - delivery_revealed
         - account_deliveries_viewed
@@ -18045,6 +18581,7 @@ components:
         - domain_list_draft_rejected
         - domain_list_fetch_queued
         - event_canceled
+        - exchange_rate_added
     AdminAuditActorKind:
       description: |
         Who performed the operation. `user`: a signed-in moderator or administrator.
@@ -18161,10 +18698,12 @@ components:
         - voice_room
         - login_provider
         - link_card_domain
+        - link_card
         - hook_decision
         - domain_allow
         - domain_list_subscription
         - event
+        - exchange_rate
     AdminAvailabilityEvent:
       description: The time a remote server was marked unavailable or available again, and why.
       type: object
@@ -18604,6 +19143,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/IncomeSourceNet'
+        gross_converted:
+          description: The `gross` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
+        fee_converted:
+          description: The `fee` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
+        net_converted:
+          description: The `net` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
+        balance_converted:
+          description: The `balance` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     AdminIncomeTotals:
       description: |
         The income totals as the administrators see them over the periods from the one that holds
@@ -18634,6 +19185,14 @@ components:
           type: boolean
         rules:
           $ref: '#/components/schemas/IncomeTotalsRules'
+        missing_rates:
+          description: |
+            The pairs of a currency of the answer and the base currency that have no exchange rate,
+            so that the amounts of the currency stay unconverted, sorted by `from`; only while a base
+            currency is set.
+          type: array
+          items:
+            $ref: '#/components/schemas/ExchangeRatePair'
     AdminInstanceHealth:
       description: A remote server, whether deliveries go to it, and what it runs.
       type: object
@@ -18944,19 +19503,115 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BrandFile'
+    AdminLinkCard:
+      description: The link card that the server keeps of a URL that a post links.
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          description: The URL, normalized.
+          type: string
+          format: uri
+        card:
+          description: The card, as a post shows it; omitted when there is none.
+          allOf:
+            - $ref: '#/components/schemas/LinkCard'
+        fetched_at:
+          description: When the card was fetched; omitted without a card.
+          type: string
+          format: date-time
+        refetch:
+          $ref: '#/components/schemas/LinkCardRefetch'
+    LinkCardRefetch:
+      description: |
+        The last refetch that an administrator asked of a link card. It is kept for 24 hours, and omitted
+        after them or when there was none.
+      type: object
+      required:
+        - state
+        - requested_at
+      properties:
+        state:
+          $ref: '#/components/schemas/LinkCardRefetchState'
+        requested_at:
+          description: When it was asked for.
+          type: string
+          format: date-time
+        finished_at:
+          description: When it ended; omitted while it waits.
+          type: string
+          format: date-time
+        retry_at:
+          description: |
+            While it waits, when the server tries again after a limit of the host or a `robots.txt` that
+            could not be read held it back; omitted otherwise.
+          type: string
+          format: date-time
+        failure:
+          $ref: '#/components/schemas/LinkCardRefetchFailure'
+        http_status:
+          description: The status that the page answered with, for the failure `http_status`.
+          type: integer
+          format: int32
+    LinkCardRefetchState:
+      description: |
+        Where a refetch is. `waiting`: queued, running, or held back until `retry_at`. `succeeded`: the card
+        is the new one. `failed`: it ended for the reason in `failure`.
+      type: string
+      enum:
+        - waiting
+        - succeeded
+        - failed
+    LinkCardRefetchFailure:
+      description: |
+        Why a refetch of a link card failed; given only then. `unreachable`: the site could not be reached,
+        or its address is not one the server connects to. `http_status`: the page answered with another
+        status than 200. `unreadable`: the answer is not an HTML page, or is one that cannot be read.
+        `no_title`: neither the page nor its oEmbed answer gives a title. `robots_txt`: the `robots.txt` of
+        a site on the way refuses the page. `robots_txt_unreadable`: that file could not be read.
+        `domain_rule`: a rule of the link card crawler stops fetching. `domain_suspended`: the domain is
+        suspended. `held_back`: the limits of the host held it back until the server gave up.
+        `internal`: the server could not finish it.
+      type: string
+      enum:
+        - unreachable
+        - http_status
+        - unreadable
+        - no_title
+        - robots_txt
+        - robots_txt_unreadable
+        - domain_rule
+        - domain_suspended
+        - held_back
+        - internal
+    RefetchLinkCardRequest:
+      description: The URL whose link card is fetched again.
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          description: The URL, as a post links it.
+          type: string
+          minLength: 1
+          maxLength: 2048
     LinkCardDomainMode:
       description: |
-        What the crawler of link cards does not do on the domain of a rule. `no_fetch`: it fetches
-        neither pages nor images, and the cards of its pages are hidden. `no_images`: it fetches pages
-        but no images, and its cards show without their images.
+        How the crawler of link cards treats the domain of a rule. `no_fetch`: it fetches neither pages
+        nor images, and the cards of its pages are hidden. `no_images`: it fetches pages but no images,
+        and its cards show without their images. `ignore_robots_txt`: it fetches pages and images
+        without reading or obeying the `robots.txt` of the domain.
       type: string
       enum:
         - no_fetch
         - no_images
+        - ignore_robots_txt
     LinkCardDomainRule:
       description: |
         The rule of the crawler of link cards for a domain and its subdomains. A rule on a subdomain
-        never loosens a rule on its parent: every rule that covers a host applies.
+        never loosens a rule on its parent: every rule that covers a host applies, so `no_fetch` and
+        `no_images` hold also where `ignore_robots_txt` does.
       type: object
       required:
         - domain
@@ -19466,6 +20121,26 @@ components:
         - running
         - retrying
         - dead
+    AdminJobsCleared:
+      description: What one request to clear the dead jobs removed.
+      type: object
+      required:
+        - deleted
+        - more
+        - failed_before
+      properties:
+        deleted:
+          description: How many jobs this request removed.
+          type: integer
+          format: int64
+          minimum: 0
+        more:
+          description: Whether jobs to remove are left.
+          type: boolean
+        failed_before:
+          description: The time that the request used; send it with the next one while `more` is `true`.
+          type: string
+          format: date-time
     AdminPasswordResetLink:
       description: |
         A password reset link that an administrator issued for a local account. It is
@@ -20907,6 +21582,10 @@ components:
           type: integer
         visibility:
           $ref: '#/components/schemas/SupporterPlanVisibility'
+        role_badge:
+          description: |
+            The badge of the role, which replaces the one it has. Omitted, the role keeps its badge.
+          $ref: '#/components/schemas/RoleBadge'
     AdminSupporterPlanList:
       description: Every supporter plan, retired ones too, by rank.
       type: object
@@ -20936,13 +21615,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Permission'
+        badge:
+          description: The role's badge, absent when it has none.
+          $ref: '#/components/schemas/RoleBadge'
     AdminSupporterPlanUpdateRequest:
       description: |
         A change of a supporter plan; an omitted property keeps its value. A new monthly price,
         in the plan's currency, or discount makes new prices for the new subscriptions and the
         changes of plan; the subscriptions on the old ones keep them. `role_position` and
         `role_permissions` change the plan's role, kept to member permissions below every staff
-        role.
+        role. `role_badge` and `remove_role_badge` change the role's badge as `badge` and
+        `remove_badge` of a role's change do.
       type: object
       properties:
         name:
@@ -20965,6 +21648,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Permission'
+        role_badge:
+          description: The new badge of the role. Its holders keep their choice to show it.
+          $ref: '#/components/schemas/RoleBadge'
+        remove_role_badge:
+          description: |
+            `true` removes the badge of the role, and every holder's choice to show it. Sending it
+            with `role_badge` is a 422 whose reason is `badge_label`.
+          type: boolean
     AdminSupporterProgram:
       description: |
         The supporter program. It is disabled by default; enabling it needs a
@@ -22255,6 +22946,9 @@ components:
           $ref: '#/components/schemas/CostCategory'
         amount:
           $ref: '#/components/schemas/Money'
+        converted:
+          description: The `amount` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     CostCategory:
       description: The fixed category of a cost; clients translate its name.
       type: string
@@ -22401,8 +23095,8 @@ components:
     CostPeriodTotal:
       description: |
         A week, month, or year of the totals (`label`: `2026-W17`, `2026-04`, or `2026`): the total
-        of each currency, never converted, sorted by currency code, and the breakdown
-        by provider, category, and currency. A currency appears when a cost meets the period, even
+        of each currency, sorted by currency code, and the breakdown by provider, category, and
+        currency, each also converted to the base currency while one is set (`converted`). A currency appears when a cost meets the period, even
         with a zero amount. `estimated` reports that an imported usage charge of a billing month
         that its provider has not closed meets the period: its amount may still
         change.
@@ -22431,6 +23125,9 @@ components:
             $ref: '#/components/schemas/CostBreakdownLine'
         estimated:
           type: boolean
+        converted:
+          description: The `totals` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     CostPriceRevision:
       description: |
         A price of a cost item for its payments on or after `effective_on`, until a later
@@ -22510,6 +23207,14 @@ components:
             $ref: '#/components/schemas/CostPeriodTotal'
         rules:
           $ref: '#/components/schemas/CostTotalsRules'
+        missing_rates:
+          description: |
+            The pairs of a currency of the answer and the base currency that have no exchange rate,
+            so that the amounts of the currency stay unconverted, sorted by `from`; only while a base
+            currency is set, and only in the answer of `GET /admin/cost_totals`.
+          type: array
+          items:
+            $ref: '#/components/schemas/ExchangeRatePair'
     CostTotalsRules:
       description: |
         How the totals cut the periods, to show next to them: by calendar date
@@ -22945,6 +23650,7 @@ components:
             - feed_enabled
             - feed_follows_indexable
             - follows_visibility
+            - attribution_domains
             - source
             - posting
             - permissions
@@ -22983,6 +23689,15 @@ components:
               type: boolean
             follows_visibility:
               $ref: '#/components/schemas/FollowsVisibility'
+            attribution_domains:
+              description: |
+                The websites whose pages may credit the account as their author with
+                `fediverse:creator`, each with its subdomains: domains in lower case, an
+                internationalized one as its A-label (`xn--...`); empty by default. The account's
+                actor carries them to other servers as `attributionDomains`.
+              type: array
+              items:
+                type: string
             source:
               $ref: '#/components/schemas/AccountSource'
             posting:
@@ -23447,7 +24162,10 @@ components:
             - last_administrator
             - recently_reactivated
         available_at:
-          description: When the account can be deactivated again, for `recently_reactivated`.
+          description: |
+            When the account can be deactivated: for `recently_reactivated`, and for `paid_subscription`
+            when the subscription was cancelled and ends at the end of its period. Absent for a
+            subscription that renews.
           type: string
           format: date-time
     DeactivateOwnAccountRequest:
@@ -23984,6 +24702,7 @@ components:
         - place_disclosure
         - capacity
         - board_writers
+        - attendee_approval
         - places
         - hidden_places
         - starts_at
@@ -24027,6 +24746,8 @@ components:
           type: integer
         board_writers:
           $ref: '#/components/schemas/EventBoardWriters'
+        attendee_approval:
+          $ref: '#/components/schemas/EventAttendeeApproval'
         places:
           type: array
           items:
@@ -24089,13 +24810,25 @@ components:
         approved:
           description: |
             Whether the attendee sees the places shown to the approved: the organizer or a co-organizer
-            approved the answer, or the attendee organizes the event (`organizes`).
+            approved the answer, the event approved it automatically (`attendee_approval`), or the
+            attendee organizes the event (`organizes`).
           type: boolean
         organizes:
           description: |
             Whether the attendee is the organizer or a co-organizer of the event now. Such an attendee
             is always `approved`, and their approval cannot be changed.
           type: boolean
+    EventAttendeeApproval:
+      description: |
+        How the attendees of an event are approved: `manual` the organizer or a co-organizer approves
+        each, and `automatic` an answer of `going` or `maybe` is approved when it is given (or carried
+        from the date poll), unless the organizers revoked that attendee's approval last. Turning it to
+        `automatic` approves the attendees who answer `going` or `maybe` and were not revoked; turning
+        it back to `manual` keeps every approval.
+      type: string
+      enum:
+        - manual
+        - automatic
     EventAttendeePage:
       description: A page of the attendees of an event, in the order of their answers.
       allOf:
@@ -24322,6 +25055,10 @@ components:
           description: Who posts on the event's board; `coorganizers` when omitted.
           allOf:
             - $ref: '#/components/schemas/EventBoardWriters'
+        attendee_approval:
+          description: How the attendees are approved; `manual` when omitted.
+          allOf:
+            - $ref: '#/components/schemas/EventAttendeeApproval'
         places:
           description: Up to 3 places, one of each kind.
           type: array
@@ -24542,6 +25279,8 @@ components:
           description: Who posts on the event's board; only the organizer changes it.
           allOf:
             - $ref: '#/components/schemas/EventBoardWriters'
+        attendee_approval:
+          $ref: '#/components/schemas/EventAttendeeApproval'
         places:
           type: array
           items:
@@ -24712,6 +25451,9 @@ components:
           type: string
         memo:
           type: string
+        converted:
+          description: The `amount` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     FinanceCostPeriodTotal:
       description: |
         A week, month, or year of the totals, as in `CostPeriodTotal`, with the item lines of the
@@ -24748,6 +25490,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FinanceCostItemLine'
+        converted:
+          description: The `totals` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     FinanceCostTotals:
       description: |
         The totals of the instance's costs as the holders of `view_finance` read them over the
@@ -24856,8 +25601,11 @@ components:
         How far this month's net income goes toward the instance's monthly target (the instance
         setting `funding_meter_visibility`): the income and the target are prorated as the totals
         under the basis `amortized` are, and the month is the calendar month that holds today in UTC.
-        Only the income in the target's currency counts; no amount is converted. The target is the
-        one the operators set, or this month's costs while they are in one currency. `percent` alone
+        Without a base currency (the instance setting `finance_base_currency`), only the income in
+        the target's currency counts, and the target is the one the operators set, or this month's
+        costs while they are in one currency. With one, the target and the income are in the base
+        currency: the income of every currency with a rate counts, converted, and the target is the
+        one the operators set, or this month's costs converted while above zero. `percent` alone
         is published while the costs and the income are both private, so that no public amount turns
         it into a private one; `income` and `target` are added only while both are public.
       type: object
@@ -24907,7 +25655,9 @@ components:
             instance setting `funding_meter_rail`).
           type: boolean
         income:
-          description: This month's net income in the target's currency; only with `amounts`.
+          description: |
+            This month's net income in the target's currency, converted while a base currency is
+            set; only with `amounts`.
           $ref: '#/components/schemas/Money'
         target:
           description: The monthly target; only with `amounts`.
@@ -25001,6 +25751,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Money'
+        net_converted:
+          description: The `net` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     IncomeMovement:
       description: |
         A money movement of the payment provider as the income records keep it:
@@ -25080,7 +25833,7 @@ components:
       description: |
         A week, month, or year of the income totals (`label`: `2026-W17`, `2026-04`, or `2026`):
         the net income of each currency (what the payments brought less the provider's fees and the
-        refunds), never converted, sorted by currency code. `balance` is the net less the costs of
+        refunds), sorted by currency code, also converted to the base currency while one is set. `balance` is the net less the costs of
         each currency under the same basis, present only where the balance is shown: a currency of
         one side alone shows that side's amount.
       type: object
@@ -25104,6 +25857,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Money'
+        net_converted:
+          description: The `net` converted to the base currency; only while one is set.
+          $ref: '#/components/schemas/ConvertedMoney'
+        balance_converted:
+          description: |
+            The `balance` converted to the base currency; only with `balance` and while a base
+            currency is set.
+          $ref: '#/components/schemas/ConvertedMoney'
     IncomePlanCount:
       description: |
         The number of members of a supporter plan now: the subscriptions that hold
@@ -25239,6 +26000,7 @@ components:
         - landing_fediverse_explanation
         - landing_features
         - features
+        - navigation
       properties:
         domain:
           description: The domain that serves the instance.
@@ -25292,6 +26054,8 @@ components:
           $ref: '#/components/schemas/InstanceLimits'
         timelines:
           $ref: '#/components/schemas/InstanceTimelines'
+        navigation:
+          $ref: '#/components/schemas/InstanceNavigation'
         federation:
           $ref: '#/components/schemas/InstanceFederation'
         closure:
@@ -25829,6 +26593,51 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Visibility'
+    InstanceNavigation:
+      description: |
+        The server's default order of the navigation, the instance setting `navigation_order`, for
+        readers whose device holds no order of their own and for visitors. Every place
+        is in one of the two lists, once: a place the setting leaves out joins the end of `menu`. The
+        lists include the places this server does not offer now (a timeline that is off, voice rooms
+        while off, no funding meter); clients leave those out.
+      type: object
+      required:
+        - bar
+        - menu
+      properties:
+        bar:
+          description: The places before the divider, in order.
+          type: array
+          items:
+            $ref: '#/components/schemas/NavigationPlace'
+        menu:
+          description: The places after the divider ("from here, in the menu"), in order.
+          type: array
+          items:
+            $ref: '#/components/schemas/NavigationPlace'
+    NavigationPlace:
+      description: |
+        A place of the navigation that readers may sort. The places of the reader's
+        rights (moderation, admin, finance) and "about this server" are not among them. New places may
+        be added; clients leave out the ones they do not know.
+      type: string
+      enum:
+        - home
+        - local
+        - federated
+        - notifications
+        - direct_messages
+        - search
+        - profile
+        - bookmarks
+        - favourites
+        - settings
+        - lists
+        - announcements
+        - voice_rooms
+        - events
+        - supporters
+        - funding
     InstanceSettingKey:
       description: |
         The key of an instance setting. New keys may be
@@ -25956,8 +26765,10 @@ components:
         - funding_meter_target_amount
         - funding_meter_target_currency
         - funding_meter_rail
+        - finance_base_currency
         - ux_measurement
         - ux_measurement_share
+        - navigation_order
     InstanceSettingKind:
       description: |
         The type of a setting's value. `bool`: `true` or `false`. `int`: a decimal integer from
@@ -25972,6 +26783,9 @@ components:
         comma-separated `provider=visibility|visibility` pairs, or empty for none. `decimal`: a
         decimal number that is not negative in the major unit of a currency (`1650`, `12.34`), or
         empty for none. `currency`: an ISO 4217 code such as `JPY`, or empty for none.
+        `navigation_order`: comma-separated places of the navigation (`NavigationPlace`), each at most
+        once, with `menu` once as the divider after which the places go into the menu; a place left
+        out joins the end of the menu.
       type: string
       enum:
         - bool
@@ -25988,6 +26802,7 @@ components:
         - provider_visibilities
         - decimal
         - currency
+        - navigation_order
     InstanceTextKey:
       description: |
         The key of an instance text: the name (one line), the short and full descriptions,
@@ -26130,15 +26945,27 @@ components:
         Clients show the card as one link to `url` and, under a content warning, only once the
         warning is opened. When the status is `sensitive`, the image is hidden until the viewer
         shows it. A rule of the crawler can leave the card without its image.
+
+        When the status's text ends with a link to `link_url`, clients that show the card may
+        leave that link out of the text, since the card stands for it.
       type: object
       required:
         - url
+        - link_url
         - title
         - description
         - site_name
       properties:
         url:
           description: The page that the card links to, after redirects.
+          type: string
+          format: uri
+        link_url:
+          description: |
+            The link in the status that the card was made from, normalized: the scheme and host
+            in lower case, without the default port, the user information, and the fragment, with
+            the path `/` when it has none. It differs from `url` when the link redirects or the
+            page names another URL of its own.
           type: string
           format: uri
         title:
@@ -26586,9 +27413,11 @@ components:
         attachment has none.
 
         A file of a remote status is always `ready`: the instance does not process it, so it has
-        no `variants`; `url` and `preview_url` are its media proxy URLs,
-        `remote_url` its URL on the remote server, and `meta`, `blurhash`, and `type` what the
-        remote server declared.
+        no `variants`; `url` and `preview_url` are its media proxy URLs (a video's or audio
+        file's `preview_url` is the poster it declared), `remote_url` its URL on the remote server,
+        and `meta`, `blurhash`, and `type` what the remote server declared. An image declared
+        without a blurhash gets one, and its undeclared width and height, once the instance has
+        read it in the background.
       type: object
       required:
         - id
@@ -28616,6 +29445,8 @@ components:
           the plan (`PATCH /admin/supporter_plans/{id}`). Its badge changes as any role's.
         - `/api/v1/problems/breaks-supporter-roles` (409): the change would put a staff role (one
           with a moderation or server permission) at or below the role of a supporter plan.
+        - `/api/v1/problems/exchange-rates-from-plugin` (409): the exchange rates come from a
+          plugin in the deployment's configuration, so none is entered by hand.
         - `/api/v1/problems/supporters-unavailable` (409): the supporter program needs a payment
           provider in the deployment's configuration and a server that sends email.
         - `/api/v1/problems/live-subscriptions` (409): subscriptions to the supporter plans go on;
@@ -30069,6 +30900,8 @@ components:
           $ref: '#/components/schemas/Poll'
         card:
           $ref: '#/components/schemas/LinkCard'
+        voice_room:
+          $ref: '#/components/schemas/StatusVoiceRoom'
         quote:
           description: |
             The status that this status quotes; omitted when it quotes none, and in a
@@ -30370,9 +31203,52 @@ components:
           type: string
           format: uri
     StatusText:
-      description: The plain text; the server links mentions, hashtags, and URLs.
+      description: |
+        The plain text; the server links mentions, hashtags, and URLs. It may be empty or blank only when
+        the status has media, and is then stored empty; without media, an empty text is a 422.
       type: string
-      minLength: 1
+    StatusVoiceRoom:
+      description: |
+        The voice chat room of the first link in a status's text to a room of this server
+        (`/voice/{id}` on the server's domain), as the user sees it when the status is read: a room
+        that a start post announces, or one whose link a status shares. Present only for a signed-in
+        user of this server who sees the room; for anyone else it is omitted and the link stays a
+        plain link. It does not change while the status is shown: the streams send no update of it.
+
+        Clients show it in place of a link card, with its join opening the room's page, and may then
+        leave the trailing link to the room out of the text, as for `card`. `host`, `speakers`, and
+        `participants_count` are present only while the room is open.
+      type: object
+      required:
+        - id
+        - state
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        state:
+          description: Whether the room is open or ended.
+          type: string
+          enum:
+            - open
+            - ended
+        name:
+          description: The name of the room.
+          type: string
+        icon:
+          description: The icon of the room; omitted when it has none.
+          $ref: '#/components/schemas/VoiceRoomIcon'
+        host:
+          $ref: '#/components/schemas/Account'
+        speakers:
+          description: Up to three of the room's speakers other than its host, in the order they joined.
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Account'
+        participants_count:
+          description: How many people are in the room, the host included.
+          type: integer
     SupporterCheckout:
       description: The payment provider's hosted checkout of a subscription.
       type: object
@@ -30540,7 +31416,9 @@ components:
         `role_position`: the role is not below every staff role, or its position is outside 0 to
         999. `order_rank`: another plan has the rank. `order_position`, `order_permissions`,
         `order_emoji_limit`: a higher plan's role must be above the lower plan's, have all its
-        permissions, and let its members create at least as many custom emoji.
+        permissions, and let its members create at least as many custom emoji. `badge_label`: the
+        badge's label is not 1 to 32 characters on one line. `badge_color`: the badge's color is
+        not one of the badge colors.
       type: string
       enum:
         - name
@@ -30560,6 +31438,8 @@ components:
         - order_position
         - order_permissions
         - order_emoji_limit
+        - badge_label
+        - badge_color
     SupporterPlanVisibility:
       description: |
         Whether a supporter plan takes new subscriptions. `public`: offered. `hidden`: not offered;
@@ -30713,6 +31593,7 @@ components:
         - plan_id
         - plan_name
         - plan_rank
+        - role_id
         - interval
         - price
         - started_at
@@ -30730,6 +31611,11 @@ components:
             The plan's `rank`, given also for a hidden plan, which the plan list leaves out: a change
             to a plan of a higher rank applies at once, to a lower one at the end of the period.
           type: integer
+        role_id:
+          description: |
+            The role the plan grants, the `role_id` of its badge in `GET /preferences/badges` while
+            the subscription holds the role and the role has a badge.
+          $ref: '#/components/schemas/Id'
         interval:
           $ref: '#/components/schemas/SupporterInterval'
         price:
@@ -31028,6 +31914,18 @@ components:
           type: boolean
         follows_visibility:
           $ref: '#/components/schemas/FollowsVisibility'
+        attribution_domains:
+          description: |
+            The websites whose pages may credit the account as their author with `fediverse:creator`,
+            replacing the current ones; at most 100, and empty removes them. A domain covers its
+            subdomains. The server keeps the host of each entry: it drops surrounding spaces,
+            `http://` or `https://`, a leading `*.`, and what follows the host, writes it in lower case
+            and as its A-label, and lists a domain once. An entry that is an IP address, a single
+            label, or not a domain name is refused with a 422 whose `field` is its place
+            (`attribution_domains[2]`) and whose `detail` quotes it.
+          type: array
+          items:
+            type: string
     UpdateCustomEmojiRequest:
       description: The settings of a custom emoji to change; absent ones stay.
       type: object
@@ -32088,8 +32986,9 @@ components:
     VoiceSignal:
       description: |
         A WebRTC signal from a session of the user to another session of a voice chat room. An
-        `offer` and an `answer` carry `sdp` and no `candidate`, a `candidate` carries `candidate` and
-        no `sdp`, and a `restart`, which asks the other session to restart ICE, carries neither.
+        `offer` and an `answer` carry `sdp` and no candidate, a `candidate` carries exactly one of
+        `candidate` and `candidates` and no `sdp`, and a `restart`, which asks the other session to
+        restart ICE, carries neither.
       type: object
       required:
         - session
@@ -32115,6 +33014,16 @@ components:
             `candidate:` attribute on one line.
           type: string
           maxLength: 16384
+        candidates:
+          description: |
+            Up to 32 ICE candidates gathered together, in order, each as `candidate` is; they and
+            `sdp` take at most 16 KiB together.
+          type: array
+          minItems: 1
+          maxItems: 32
+          items:
+            type: string
+            maxLength: 16384
     VoiceSignalKind:
       description: The kind of a WebRTC signal.
       type: string
@@ -32211,8 +33120,13 @@ components:
           description: The session description of an offer or an answer.
           type: string
         candidate:
-          description: The ICE candidate of a `candidate`.
+          description: The ICE candidate of a `candidate` that was sent with `candidate`.
           type: string
+        candidates:
+          description: The ICE candidates, in order, of a `candidate` that was sent with `candidates`.
+          type: array
+          items:
+            type: string
     VoteInPollRequest:
       description: A vote in the poll of a status.
       type: object

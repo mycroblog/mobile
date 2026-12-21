@@ -14,6 +14,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/AccountId`.
         package typealias AccountId = Components.Schemas.Id
+        /// The ID of the announcement.
+        ///
+        /// - Remark: Generated from `#/components/parameters/AnnouncementId`.
+        package typealias AnnouncementId = Components.Schemas.Id
         /// The ID of the conversation. The ID of a conversation that was merged into another, once a
         /// reply showed both to be one thread, names the conversation it was merged into.
         ///
@@ -24,6 +28,26 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/Cursor`.
         package typealias Cursor = Components.Schemas.Cursor
+        /// The ID of the draft.
+        ///
+        /// - Remark: Generated from `#/components/parameters/DraftId`.
+        package typealias DraftId = Components.Schemas.Id
+        /// The ID of the account.
+        ///
+        /// - Remark: Generated from `#/components/parameters/EventAccountId`.
+        package typealias EventAccountId = Components.Schemas.Id
+        /// The ID of the candidate date.
+        ///
+        /// - Remark: Generated from `#/components/parameters/EventCandidateId`.
+        package typealias EventCandidateId = Components.Schemas.Id
+        /// The ID of the event.
+        ///
+        /// - Remark: Generated from `#/components/parameters/EventId`.
+        package typealias EventId = Components.Schemas.Id
+        /// Only the answers of this kind; every answer when omitted.
+        ///
+        /// - Remark: Generated from `#/components/parameters/EventVoteFilter`.
+        package typealias EventVoteFilter = Components.Schemas.EventVote
         /// A key the client chooses per request, which makes the request safe to send again. Within
         /// 24 hours, a request with a key that the same sign-in of the user in the same client (an
         /// anonymous client: the same address) already sent to the operation gets the first answer
@@ -37,10 +61,41 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/IdempotencyKey`.
         package typealias IdempotencyKey = Swift.String
+        /// The `ETag` of the draft as the client last read it. When another save changed the draft
+        /// since, the answer is a 412 and nothing is saved, so that a save on one device never silently
+        /// overwrites one made on another; read the draft again and merge. Without it, the save is a 428.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/parameters/IfMatch`.
+        package typealias IfMatch = Swift.String
+        /// The ID of the interaction request.
+        ///
+        /// - Remark: Generated from `#/components/parameters/InteractionRequestId`.
+        package typealias InteractionRequestId = Components.Schemas.Id
         /// The maximum number of items in the page.
         ///
         /// - Remark: Generated from `#/components/parameters/Limit`.
         package typealias Limit = Swift.Int
+        /// The ID of the account.
+        ///
+        /// - Remark: Generated from `#/components/parameters/ListAccountId`.
+        package typealias ListAccountId = Components.Schemas.Id
+        /// The ID of the list.
+        ///
+        /// - Remark: Generated from `#/components/parameters/ListId`.
+        package typealias ListId = Components.Schemas.Id
+        /// The ID of the keyword filter.
+        ///
+        /// - Remark: Generated from `#/components/parameters/KeywordFilterId`.
+        package typealias KeywordFilterId = Components.Schemas.Id
+        /// The hashtag, with or without a leading `#` (`%23`), matched under NFKC and lowercase: letters,
+        /// marks, digits, and underscores with at least one letter or mark. Anything else is a 422
+        /// naming `hashtag`. The hashtag `search` is written `%23search`, since `/tags/search` is the
+        /// search of hashtags.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/parameters/HashtagName`.
+        package typealias HashtagName = Swift.String
         /// The maximum number of results of a prefix search for the autocomplete.
         ///
         /// - Remark: Generated from `#/components/parameters/SearchLimit`.
@@ -49,5 +104,13 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/parameters/StatusId`.
         package typealias StatusId = Components.Schemas.Id
+        /// The ID of the account in the voice chat room.
+        ///
+        /// - Remark: Generated from `#/components/parameters/VoiceAccountId`.
+        package typealias VoiceAccountId = Components.Schemas.Id
+        /// The ID of the voice chat room.
+        ///
+        /// - Remark: Generated from `#/components/parameters/VoiceRoomId`.
+        package typealias VoiceRoomId = Components.Schemas.Id
     }
 }

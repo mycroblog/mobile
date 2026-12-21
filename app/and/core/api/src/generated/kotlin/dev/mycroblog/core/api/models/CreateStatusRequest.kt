@@ -14,7 +14,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 public data class CreateStatusRequest(
   /**
-   * The plain text; the server links mentions, hashtags, and URLs.
+   * The plain text; the server links mentions, hashtags, and URLs. It may be empty or blank only when
+   * the status has media, and is then stored empty; without media, an empty text is a 422.
    */
   @SerialName("text")
   public val text: String,

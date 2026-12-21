@@ -561,6 +561,341 @@ extension Components {
                 case items
             }
         }
+        /// A draft of a post or of an article (`article`), saved on the server so that the user goes on
+        /// writing it on another device, and publishes it at once or at a chosen time. Only the user reads
+        /// it; it is never federated.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/Draft`.
+        package struct Draft: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Draft/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/Draft/created_at`.
+            package var createdAt: Foundation.Date
+            /// When the draft was last saved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/updated_at`.
+            package var updatedAt: Foundation.Date
+            /// The plain text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/text`.
+            package var text: Swift.String
+            /// The content warning; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/spoiler_text`.
+            package var spoilerText: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Draft/sensitive`.
+            package var sensitive: Swift.Bool
+            /// A BCP 47 language tag; left out for the user's default post language.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/language`.
+            package var language: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Draft/visibility`.
+            package var visibility: Components.Schemas.Visibility
+            /// - Remark: Generated from `#/components/schemas/Draft/in_reply_to_id`.
+            package var inReplyToId: Components.Schemas.Id?
+            /// - Remark: Generated from `#/components/schemas/Draft/quoted_status_id`.
+            package var quotedStatusId: Components.Schemas.Id?
+            /// Who may reply to, boost, and quote the post, of the kinds the user chose.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/interaction_policy`.
+            package struct InteractionPolicyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Draft/interaction_policy/value1`.
+                package var value1: Components.Schemas.InteractionPolicyChange
+                /// Creates a new `InteractionPolicyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionPolicyChange) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Who may reply to, boost, and quote the post, of the kinds the user chose.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/interaction_policy`.
+            package var interactionPolicy: Components.Schemas.Draft.InteractionPolicyPayload?
+            /// The media to attach, in order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/media`.
+            package var media: [Components.Schemas.StatusMediaItem]
+            /// - Remark: Generated from `#/components/schemas/Draft/poll`.
+            package var poll: Components.Schemas.DraftPoll?
+            /// What makes the draft that of an article; left out for the draft of a post.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/article`.
+            package struct ArticlePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Draft/article/value1`.
+                package var value1: Components.Schemas.DraftArticle
+                /// Creates a new `ArticlePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.DraftArticle) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// What makes the draft that of an article; left out for the draft of a post.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/article`.
+            package var article: Components.Schemas.Draft.ArticlePayload?
+            /// When the draft is scheduled to be published; left out while it is not scheduled.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/scheduled_at`.
+            package var scheduledAt: Foundation.Date?
+            /// How the newest schedule that is over ended; left out when none ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/last_schedule`.
+            package struct LastSchedulePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Draft/last_schedule/value1`.
+                package var value1: Components.Schemas.DraftScheduleOutcome
+                /// Creates a new `LastSchedulePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.DraftScheduleOutcome) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// How the newest schedule that is over ended; left out when none ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Draft/last_schedule`.
+            package var lastSchedule: Components.Schemas.Draft.LastSchedulePayload?
+            /// Creates a new `Draft`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - createdAt:
+            ///   - updatedAt: When the draft was last saved.
+            ///   - text: The plain text.
+            ///   - spoilerText: The content warning; empty for none.
+            ///   - sensitive:
+            ///   - language: A BCP 47 language tag; left out for the user's default post language.
+            ///   - visibility:
+            ///   - inReplyToId:
+            ///   - quotedStatusId:
+            ///   - interactionPolicy: Who may reply to, boost, and quote the post, of the kinds the user chose.
+            ///   - media: The media to attach, in order.
+            ///   - poll:
+            ///   - article: What makes the draft that of an article; left out for the draft of a post.
+            ///   - scheduledAt: When the draft is scheduled to be published; left out while it is not scheduled.
+            ///   - lastSchedule: How the newest schedule that is over ended; left out when none ended.
+            package init(
+                id: Components.Schemas.Id,
+                createdAt: Foundation.Date,
+                updatedAt: Foundation.Date,
+                text: Swift.String,
+                spoilerText: Swift.String,
+                sensitive: Swift.Bool,
+                language: Swift.String? = nil,
+                visibility: Components.Schemas.Visibility,
+                inReplyToId: Components.Schemas.Id? = nil,
+                quotedStatusId: Components.Schemas.Id? = nil,
+                interactionPolicy: Components.Schemas.Draft.InteractionPolicyPayload? = nil,
+                media: [Components.Schemas.StatusMediaItem],
+                poll: Components.Schemas.DraftPoll? = nil,
+                article: Components.Schemas.Draft.ArticlePayload? = nil,
+                scheduledAt: Foundation.Date? = nil,
+                lastSchedule: Components.Schemas.Draft.LastSchedulePayload? = nil
+            ) {
+                self.id = id
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+                self.text = text
+                self.spoilerText = spoilerText
+                self.sensitive = sensitive
+                self.language = language
+                self.visibility = visibility
+                self.inReplyToId = inReplyToId
+                self.quotedStatusId = quotedStatusId
+                self.interactionPolicy = interactionPolicy
+                self.media = media
+                self.poll = poll
+                self.article = article
+                self.scheduledAt = scheduledAt
+                self.lastSchedule = lastSchedule
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case createdAt = "created_at"
+                case updatedAt = "updated_at"
+                case text
+                case spoilerText = "spoiler_text"
+                case sensitive
+                case language
+                case visibility
+                case inReplyToId = "in_reply_to_id"
+                case quotedStatusId = "quoted_status_id"
+                case interactionPolicy = "interaction_policy"
+                case media
+                case poll
+                case article
+                case scheduledAt = "scheduled_at"
+                case lastSchedule = "last_schedule"
+            }
+        }
+        /// What makes a draft that of an article: the draft's `text` is the body in Markdown. The title
+        /// and the summary may be empty while the user writes; publishing the draft checks them as
+        /// `createArticle` does.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftArticle`.
+        package struct DraftArticle: Codable, Hashable, Sendable {
+            /// The title, as plain text; empty while there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticle/title`.
+            package var title: Swift.String
+            /// The summary, as plain text; empty makes one from the body when the draft is published.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticle/summary`.
+            package var summary: Swift.String
+            /// The cover image; omitted when there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticle/cover`.
+            package struct CoverPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DraftArticle/cover/value1`.
+                package var value1: Components.Schemas.StatusMediaItem
+                /// Creates a new `CoverPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.StatusMediaItem) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The cover image; omitted when there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticle/cover`.
+            package var cover: Components.Schemas.DraftArticle.CoverPayload?
+            /// The hashtags, as the user gave them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticle/tags`.
+            package var tags: [Swift.String]
+            /// The IDs of the user's own uploads that the body shows as images (`![alt](media:ID)`),
+            /// each once, ordered by ID; the server finds them in the body at each save, and keeps the
+            /// uploads while the draft names them.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticle/images`.
+            package var images: [Components.Schemas.Id]
+            /// Creates a new `DraftArticle`.
+            ///
+            /// - Parameters:
+            ///   - title: The title, as plain text; empty while there is none.
+            ///   - summary: The summary, as plain text; empty makes one from the body when the draft is published.
+            ///   - cover: The cover image; omitted when there is none.
+            ///   - tags: The hashtags, as the user gave them.
+            ///   - images: The IDs of the user's own uploads that the body shows as images (`![alt](media:ID)`),
+            package init(
+                title: Swift.String,
+                summary: Swift.String,
+                cover: Components.Schemas.DraftArticle.CoverPayload? = nil,
+                tags: [Swift.String],
+                images: [Components.Schemas.Id]
+            ) {
+                self.title = title
+                self.summary = summary
+                self.cover = cover
+                self.tags = tags
+                self.images = images
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case summary
+                case cover
+                case tags
+                case images
+            }
+        }
+        /// Makes the draft that of an article, whose `text` is the body in Markdown. A draft of an article
+        /// has no `spoiler_text`, `media`, `poll`, `in_reply_to_id`, or `quoted_status_id`, and is never
+        /// `direct` (422). It keeps an empty title; publishing it checks it as `createArticle` does.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftArticleInput`.
+        package struct DraftArticleInput: Codable, Hashable, Sendable {
+            /// The title, as plain text; omitted or empty while there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticleInput/title`.
+            package var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DraftArticleInput/summary`.
+            package var summary: Components.Schemas.ArticleSummary?
+            /// The cover image, one of the user's own uploads, processed or not.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticleInput/cover`.
+            package struct CoverPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DraftArticleInput/cover/value1`.
+                package var value1: Components.Schemas.StatusMediaItem
+                /// Creates a new `CoverPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.StatusMediaItem) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The cover image, one of the user's own uploads, processed or not.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticleInput/cover`.
+            package var cover: Components.Schemas.DraftArticleInput.CoverPayload?
+            /// The hashtags, with or without `#`; checked when the draft is published.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftArticleInput/tags`.
+            package var tags: [Swift.String]?
+            /// Creates a new `DraftArticleInput`.
+            ///
+            /// - Parameters:
+            ///   - title: The title, as plain text; omitted or empty while there is none.
+            ///   - summary:
+            ///   - cover: The cover image, one of the user's own uploads, processed or not.
+            ///   - tags: The hashtags, with or without `#`; checked when the draft is published.
+            package init(
+                title: Swift.String? = nil,
+                summary: Components.Schemas.ArticleSummary? = nil,
+                cover: Components.Schemas.DraftArticleInput.CoverPayload? = nil,
+                tags: [Swift.String]? = nil
+            ) {
+                self.title = title
+                self.summary = summary
+                self.cover = cover
+                self.tags = tags
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case summary
+                case cover
+                case tags
+            }
+        }
         /// Why a scheduled post was not published at its time; the draft stays, to fix and schedule
         /// again. `restricted`: the account may not post (a moderation action, a suspension, or an
         /// account that is not active). `reply_unavailable`: the post it replies to is gone, hidden from
@@ -578,6 +913,358 @@ extension Components {
             case mediaUnavailable = "media_unavailable"
             case invalid = "invalid"
             case rejected = "rejected"
+        }
+        /// A page of drafts, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftPage`.
+        package struct DraftPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DraftPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/DraftPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// The drafts of the page.
+                ///
+                /// - Remark: Generated from `#/components/schemas/DraftPage/value2/items`.
+                package var items: [Components.Schemas.Draft]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items: The drafts of the page.
+                package init(items: [Components.Schemas.Draft]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/DraftPage/value2`.
+            package var value2: Components.Schemas.DraftPage.Value2Payload
+            /// Creates a new `DraftPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.DraftPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// The poll of a draft. A draft keeps a poll still being written (fewer than two options, or
+        /// blank ones); publishing it checks the limits of `PollInput`. It ends `expires_in` seconds after
+        /// the draft is published.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftPoll`.
+        package struct DraftPoll: Codable, Hashable, Sendable {
+            /// The options, in order, as plain text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftPoll/options`.
+            package var options: [Swift.String]
+            /// How long the poll takes votes, in seconds (5 minutes to 30 days).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftPoll/expires_in`.
+            package var expiresIn: Swift.Int
+            /// Whether a vote may choose several options.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftPoll/multiple`.
+            package var multiple: Swift.Bool?
+            /// Whether the votes of each option are hidden until the poll ends.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftPoll/hide_totals`.
+            package var hideTotals: Swift.Bool?
+            /// Creates a new `DraftPoll`.
+            ///
+            /// - Parameters:
+            ///   - options: The options, in order, as plain text.
+            ///   - expiresIn: How long the poll takes votes, in seconds (5 minutes to 30 days).
+            ///   - multiple: Whether a vote may choose several options.
+            ///   - hideTotals: Whether the votes of each option are hidden until the poll ends.
+            package init(
+                options: [Swift.String],
+                expiresIn: Swift.Int,
+                multiple: Swift.Bool? = nil,
+                hideTotals: Swift.Bool? = nil
+            ) {
+                self.options = options
+                self.expiresIn = expiresIn
+                self.multiple = multiple
+                self.hideTotals = hideTotals
+            }
+            package enum CodingKeys: String, CodingKey {
+                case options
+                case expiresIn = "expires_in"
+                case multiple
+                case hideTotals = "hide_totals"
+            }
+        }
+        /// The whole content of a draft; a save replaces what the draft had. A draft keeps text that a
+        /// post would refuse (empty, or longer than `max_post_characters`), up to 100,000 characters, and
+        /// media that are still being processed; publishing it checks it as a new post.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftRequest`.
+        package struct DraftRequest: Codable, Hashable, Sendable {
+            /// The plain text; omitted or empty while there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/text`.
+            package var text: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/spoiler_text`.
+            package var spoilerText: Components.Schemas.SpoilerText?
+            /// Whether the media are sensitive.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/sensitive`.
+            package var sensitive: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/language`.
+            package var language: Components.Schemas.StatusLanguageInput?
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/visibility`.
+            package var visibility: Components.Schemas.Visibility
+            /// The post to reply to, checked when the draft is scheduled and published.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/in_reply_to_id`.
+            package struct InReplyToIdPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DraftRequest/in_reply_to_id/value1`.
+                package var value1: Components.Schemas.Id
+                /// Creates a new `InReplyToIdPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Id) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The post to reply to, checked when the draft is scheduled and published.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/in_reply_to_id`.
+            package var inReplyToId: Components.Schemas.DraftRequest.InReplyToIdPayload?
+            /// The post to quote, checked when the draft is scheduled and published.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/quoted_status_id`.
+            package struct QuotedStatusIdPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DraftRequest/quoted_status_id/value1`.
+                package var value1: Components.Schemas.Id
+                /// Creates a new `QuotedStatusIdPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Id) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The post to quote, checked when the draft is scheduled and published.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/quoted_status_id`.
+            package var quotedStatusId: Components.Schemas.DraftRequest.QuotedStatusIdPayload?
+            /// Who may reply to, boost, and quote the post; the kinds left out take the user's
+            /// `default_interaction_policy` when the draft is published.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/interaction_policy`.
+            package struct InteractionPolicyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DraftRequest/interaction_policy/value1`.
+                package var value1: Components.Schemas.InteractionPolicyChange
+                /// Creates a new `InteractionPolicyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionPolicyChange) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Who may reply to, boost, and quote the post; the kinds left out take the user's
+            /// `default_interaction_policy` when the draft is published.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/interaction_policy`.
+            package var interactionPolicy: Components.Schemas.DraftRequest.InteractionPolicyPayload?
+            /// The media to attach, in order: the user's own uploads, processed or not. A draft with a
+            /// `poll` attaches none.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/media`.
+            package struct MediaPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DraftRequest/media/value1`.
+                package var value1: Components.Schemas.StatusMediaInput
+                /// Creates a new `MediaPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.StatusMediaInput) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The media to attach, in order: the user's own uploads, processed or not. A draft with a
+            /// `poll` attaches none.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/media`.
+            package var media: Components.Schemas.DraftRequest.MediaPayload?
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/poll`.
+            package var poll: Components.Schemas.DraftPoll?
+            /// - Remark: Generated from `#/components/schemas/DraftRequest/article`.
+            package var article: Components.Schemas.DraftArticleInput?
+            /// Creates a new `DraftRequest`.
+            ///
+            /// - Parameters:
+            ///   - text: The plain text; omitted or empty while there is none.
+            ///   - spoilerText:
+            ///   - sensitive: Whether the media are sensitive.
+            ///   - language:
+            ///   - visibility:
+            ///   - inReplyToId: The post to reply to, checked when the draft is scheduled and published.
+            ///   - quotedStatusId: The post to quote, checked when the draft is scheduled and published.
+            ///   - interactionPolicy: Who may reply to, boost, and quote the post; the kinds left out take the user's
+            ///   - media: The media to attach, in order: the user's own uploads, processed or not. A draft with a
+            ///   - poll:
+            ///   - article:
+            package init(
+                text: Swift.String? = nil,
+                spoilerText: Components.Schemas.SpoilerText? = nil,
+                sensitive: Swift.Bool? = nil,
+                language: Components.Schemas.StatusLanguageInput? = nil,
+                visibility: Components.Schemas.Visibility,
+                inReplyToId: Components.Schemas.DraftRequest.InReplyToIdPayload? = nil,
+                quotedStatusId: Components.Schemas.DraftRequest.QuotedStatusIdPayload? = nil,
+                interactionPolicy: Components.Schemas.DraftRequest.InteractionPolicyPayload? = nil,
+                media: Components.Schemas.DraftRequest.MediaPayload? = nil,
+                poll: Components.Schemas.DraftPoll? = nil,
+                article: Components.Schemas.DraftArticleInput? = nil
+            ) {
+                self.text = text
+                self.spoilerText = spoilerText
+                self.sensitive = sensitive
+                self.language = language
+                self.visibility = visibility
+                self.inReplyToId = inReplyToId
+                self.quotedStatusId = quotedStatusId
+                self.interactionPolicy = interactionPolicy
+                self.media = media
+                self.poll = poll
+                self.article = article
+            }
+            package enum CodingKeys: String, CodingKey {
+                case text
+                case spoilerText = "spoiler_text"
+                case sensitive
+                case language
+                case visibility
+                case inReplyToId = "in_reply_to_id"
+                case quotedStatusId = "quoted_status_id"
+                case interactionPolicy = "interaction_policy"
+                case media
+                case poll
+                case article
+            }
+        }
+        /// How the newest schedule of a draft that is over ended.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftScheduleOutcome`.
+        package struct DraftScheduleOutcome: Codable, Hashable, Sendable {
+            /// The time the post was scheduled for.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftScheduleOutcome/publish_at`.
+            package var publishAt: Foundation.Date
+            /// `canceled`: the user canceled the schedule or scheduled another time. `failed`: the post
+            /// could not be published at its time, for `reason`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftScheduleOutcome/outcome`.
+            @frozen package enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case canceled = "canceled"
+                case failed = "failed"
+            }
+            /// `canceled`: the user canceled the schedule or scheduled another time. `failed`: the post
+            /// could not be published at its time, for `reason`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftScheduleOutcome/outcome`.
+            package var outcome: Components.Schemas.DraftScheduleOutcome.OutcomePayload
+            /// - Remark: Generated from `#/components/schemas/DraftScheduleOutcome/reason`.
+            package var reason: Components.Schemas.DraftFailureReason?
+            /// When the schedule ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftScheduleOutcome/occurred_at`.
+            package var occurredAt: Foundation.Date
+            /// Creates a new `DraftScheduleOutcome`.
+            ///
+            /// - Parameters:
+            ///   - publishAt: The time the post was scheduled for.
+            ///   - outcome: `canceled`: the user canceled the schedule or scheduled another time. `failed`: the post
+            ///   - reason:
+            ///   - occurredAt: When the schedule ended.
+            package init(
+                publishAt: Foundation.Date,
+                outcome: Components.Schemas.DraftScheduleOutcome.OutcomePayload,
+                reason: Components.Schemas.DraftFailureReason? = nil,
+                occurredAt: Foundation.Date
+            ) {
+                self.publishAt = publishAt
+                self.outcome = outcome
+                self.reason = reason
+                self.occurredAt = occurredAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case publishAt = "publish_at"
+                case outcome
+                case reason
+                case occurredAt = "occurred_at"
+            }
+        }
+        /// When to publish a draft.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DraftScheduleRequest`.
+        package struct DraftScheduleRequest: Codable, Hashable, Sendable {
+            /// The time to publish the draft: at least `scheduled_post_min_lead_minutes` and at most
+            /// `scheduled_post_max_lead_days` from now (`limits` of `GET /instance`). The post is
+            /// published at that time or soon after.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/DraftScheduleRequest/publish_at`.
+            package var publishAt: Foundation.Date
+            /// Creates a new `DraftScheduleRequest`.
+            ///
+            /// - Parameters:
+            ///   - publishAt: The time to publish the draft: at least `scheduled_post_min_lead_minutes` and at most
+            package init(publishAt: Foundation.Date) {
+                self.publishAt = publishAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case publishAt = "publish_at"
+            }
         }
         /// The scheduled post that a `scheduled_status_failed` tells of: its draft, why it was not
         /// published, and when it was to be published.
@@ -1055,6 +1742,43 @@ extension Components {
             case logoDarkMail = "logo-dark-mail"
             case preview1200x630 = "preview-1200x630"
         }
+        /// The suppression of the primary email address: the server stops sending to it
+        /// after a hard bounce or a complaint. A `hard_bounce` (the address does not exist or refuses
+        /// email) stops every email but the verification email that the user asks for; verifying the
+        /// address again lifts it. A `complaint` (the recipient marked an email as spam) stops the
+        /// notification and announcement emails only.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EmailSuppression`.
+        package struct EmailSuppression: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EmailSuppression/kind`.
+            @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case hardBounce = "hard_bounce"
+                case complaint = "complaint"
+            }
+            /// - Remark: Generated from `#/components/schemas/EmailSuppression/kind`.
+            package var kind: Components.Schemas.EmailSuppression.KindPayload
+            /// When the failure that started the suppression happened.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EmailSuppression/state_changed_at`.
+            package var stateChangedAt: Foundation.Date
+            /// Creates a new `EmailSuppression`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - stateChangedAt: When the failure that started the suppression happened.
+            package init(
+                kind: Components.Schemas.EmailSuppression.KindPayload,
+                stateChangedAt: Foundation.Date
+            ) {
+                self.kind = kind
+                self.stateChangedAt = stateChangedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case kind
+                case stateChangedAt = "state_changed_at"
+            }
+        }
         /// A brand image that the administrators set: the sanitized SVG and its PNG renditions, at URLs
         /// under `/brand/` on the server that name the revision, so their content never changes and
         /// they may be cached for good. Show the SVG only as an image (`<img>` or a CSS background),
@@ -1524,6 +2248,23 @@ extension Components {
                 case revisedAt = "revised_at"
                 case read
                 case ended
+            }
+        }
+        /// The announcements.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AnnouncementList`.
+        package struct AnnouncementList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AnnouncementList/items`.
+            package var items: [Components.Schemas.Announcement]
+            /// Creates a new `AnnouncementList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.Announcement]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
             }
         }
         /// The server maximum of the automatic deletion of old posts: while it is on, the automatic
@@ -2099,6 +2840,14 @@ extension Components {
                 package var feedFollowsIndexable: Swift.Bool
                 /// - Remark: Generated from `#/components/schemas/CredentialAccount/value2/follows_visibility`.
                 package var followsVisibility: Components.Schemas.FollowsVisibility
+                /// The websites whose pages may credit the account as their author with
+                /// `fediverse:creator`, each with its subdomains: domains in lower case, an
+                /// internationalized one as its A-label (`xn--...`); empty by default. The account's
+                /// actor carries them to other servers as `attributionDomains`.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/CredentialAccount/value2/attribution_domains`.
+                package var attributionDomains: [Swift.String]
                 /// - Remark: Generated from `#/components/schemas/CredentialAccount/value2/source`.
                 package var source: Components.Schemas.AccountSource
                 /// - Remark: Generated from `#/components/schemas/CredentialAccount/value2/posting`.
@@ -2146,6 +2895,7 @@ extension Components {
                 ///   - feedEnabled: Whether the owner lets the Atom feed of the account's public posts be served at the
                 ///   - feedFollowsIndexable: Whether the owner has not chosen about the feed yet, so that `feed_enabled` follows
                 ///   - followsVisibility:
+                ///   - attributionDomains: The websites whose pages may credit the account as their author with
                 ///   - source:
                 ///   - posting:
                 ///   - statusesCount: The number of the account's own posts that are not deleted, of every visibility.
@@ -2160,6 +2910,7 @@ extension Components {
                     feedEnabled: Swift.Bool,
                     feedFollowsIndexable: Swift.Bool,
                     followsVisibility: Components.Schemas.FollowsVisibility,
+                    attributionDomains: [Swift.String],
                     source: Components.Schemas.AccountSource,
                     posting: Components.Schemas.PostingLimits,
                     statusesCount: Swift.Int64,
@@ -2174,6 +2925,7 @@ extension Components {
                     self.feedEnabled = feedEnabled
                     self.feedFollowsIndexable = feedFollowsIndexable
                     self.followsVisibility = followsVisibility
+                    self.attributionDomains = attributionDomains
                     self.source = source
                     self.posting = posting
                     self.statusesCount = statusesCount
@@ -2189,6 +2941,7 @@ extension Components {
                     case feedEnabled = "feed_enabled"
                     case feedFollowsIndexable = "feed_follows_indexable"
                     case followsVisibility = "follows_visibility"
+                    case attributionDomains = "attribution_domains"
                     case source
                     case posting
                     case statusesCount = "statuses_count"
@@ -2528,6 +3281,8 @@ extension Components {
             package var capacity: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Event/board_writers`.
             package var boardWriters: Components.Schemas.EventBoardWriters
+            /// - Remark: Generated from `#/components/schemas/Event/attendee_approval`.
+            package var attendeeApproval: Components.Schemas.EventAttendeeApproval
             /// - Remark: Generated from `#/components/schemas/Event/places`.
             package var places: [Components.Schemas.EventPlace]
             /// The kinds of the places that the user does not see.
@@ -2578,6 +3333,7 @@ extension Components {
             ///   - placeDisclosure:
             ///   - capacity: How many attendees may answer `going`; 0 for no limit.
             ///   - boardWriters:
+            ///   - attendeeApproval:
             ///   - places:
             ///   - hiddenPlaces: The kinds of the places that the user does not see.
             ///   - startsAt: The start of the event; for an `unscheduled` event, the earliest start of its candidate
@@ -2600,6 +3356,7 @@ extension Components {
                 placeDisclosure: Components.Schemas.EventPlaceDisclosure,
                 capacity: Swift.Int,
                 boardWriters: Components.Schemas.EventBoardWriters,
+                attendeeApproval: Components.Schemas.EventAttendeeApproval,
                 places: [Components.Schemas.EventPlace],
                 hiddenPlaces: [Components.Schemas.EventPlaceKind],
                 startsAt: Foundation.Date,
@@ -2622,6 +3379,7 @@ extension Components {
                 self.placeDisclosure = placeDisclosure
                 self.capacity = capacity
                 self.boardWriters = boardWriters
+                self.attendeeApproval = attendeeApproval
                 self.places = places
                 self.hiddenPlaces = hiddenPlaces
                 self.startsAt = startsAt
@@ -2645,6 +3403,7 @@ extension Components {
                 case placeDisclosure = "place_disclosure"
                 case capacity
                 case boardWriters = "board_writers"
+                case attendeeApproval = "attendee_approval"
                 case places
                 case hiddenPlaces = "hidden_places"
                 case startsAt = "starts_at"
@@ -2665,6 +3424,133 @@ extension Components {
             case going = "going"
             case maybe = "maybe"
             case declined = "declined"
+        }
+        /// An attendee of an event, who answered `going` or `maybe`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventAttendee`.
+        package struct EventAttendee: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventAttendee/account`.
+            package var account: Components.Schemas.Account
+            /// - Remark: Generated from `#/components/schemas/EventAttendee/answer`.
+            package var answer: Components.Schemas.EventAnswer
+            /// Whether the attendee sees the places shown to the approved: the organizer or a co-organizer
+            /// approved the answer, the event approved it automatically (`attendee_approval`), or the
+            /// attendee organizes the event (`organizes`).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventAttendee/approved`.
+            package var approved: Swift.Bool
+            /// Whether the attendee is the organizer or a co-organizer of the event now. Such an attendee
+            /// is always `approved`, and their approval cannot be changed.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventAttendee/organizes`.
+            package var organizes: Swift.Bool
+            /// Creates a new `EventAttendee`.
+            ///
+            /// - Parameters:
+            ///   - account:
+            ///   - answer:
+            ///   - approved: Whether the attendee sees the places shown to the approved: the organizer or a co-organizer
+            ///   - organizes: Whether the attendee is the organizer or a co-organizer of the event now. Such an attendee
+            package init(
+                account: Components.Schemas.Account,
+                answer: Components.Schemas.EventAnswer,
+                approved: Swift.Bool,
+                organizes: Swift.Bool
+            ) {
+                self.account = account
+                self.answer = answer
+                self.approved = approved
+                self.organizes = organizes
+            }
+            package enum CodingKeys: String, CodingKey {
+                case account
+                case answer
+                case approved
+                case organizes
+            }
+        }
+        /// How the attendees of an event are approved: `manual` the organizer or a co-organizer approves
+        /// each, and `automatic` an answer of `going` or `maybe` is approved when it is given (or carried
+        /// from the date poll), unless the organizers revoked that attendee's approval last. Turning it to
+        /// `automatic` approves the attendees who answer `going` or `maybe` and were not revoked; turning
+        /// it back to `manual` keeps every approval.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventAttendeeApproval`.
+        @frozen package enum EventAttendeeApproval: String, Codable, Hashable, Sendable, CaseIterable {
+            case manual = "manual"
+            case automatic = "automatic"
+        }
+        /// A page of the attendees of an event, in the order of their answers.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventAttendeePage`.
+        package struct EventAttendeePage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventAttendeePage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/EventAttendeePage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventAttendeePage/value2/items`.
+                package var items: [Components.Schemas.EventAttendee]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.EventAttendee]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/EventAttendeePage/value2`.
+            package var value2: Components.Schemas.EventAttendeePage.Value2Payload
+            /// Creates a new `EventAttendeePage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.EventAttendeePage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// The answer of a user to a candidate date.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventBallot`.
+        package struct EventBallot: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventBallot/account`.
+            package var account: Components.Schemas.Account
+            /// - Remark: Generated from `#/components/schemas/EventBallot/vote`.
+            package var vote: Components.Schemas.EventVote
+            /// Creates a new `EventBallot`.
+            ///
+            /// - Parameters:
+            ///   - account:
+            ///   - vote:
+            package init(
+                account: Components.Schemas.Account,
+                vote: Components.Schemas.EventVote
+            ) {
+                self.account = account
+                self.vote = vote
+            }
+            package enum CodingKeys: String, CodingKey {
+                case account
+                case vote
+            }
         }
         /// What the user may do with the board of an event.
         ///
@@ -2701,6 +3587,131 @@ extension Components {
                 case writable
             }
         }
+        /// A page of the posts of the board of an event, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventBoardPage`.
+        package struct EventBoardPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventBoardPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/EventBoardPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventBoardPage/value2/items`.
+                package var items: [Components.Schemas.Status]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.Status]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/EventBoardPage/value2`.
+            package var value2: Components.Schemas.EventBoardPage.Value2Payload
+            /// Creates a new `EventBoardPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.EventBoardPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// A new post on the board of an event. It has what a new status has but a visibility, which the
+        /// board decides, and a quote, which a board post never has.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate`.
+        package struct EventBoardPostCreate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/text`.
+            package var text: Components.Schemas.StatusText
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/spoiler_text`.
+            package var spoilerText: Components.Schemas.SpoilerText?
+            /// Whether the media are sensitive.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/sensitive`.
+            package var sensitive: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/language`.
+            package var language: Components.Schemas.StatusLanguageInput?
+            /// A post of the same board to reply to; any other status is a 422.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/in_reply_to_id`.
+            package struct InReplyToIdPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/in_reply_to_id/value1`.
+                package var value1: Components.Schemas.Id
+                /// Creates a new `InReplyToIdPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Id) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// A post of the same board to reply to; any other status is a 422.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/in_reply_to_id`.
+            package var inReplyToId: Components.Schemas.EventBoardPostCreate.InReplyToIdPayload?
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/media`.
+            package var media: Components.Schemas.StatusMediaInput?
+            /// - Remark: Generated from `#/components/schemas/EventBoardPostCreate/poll`.
+            package var poll: Components.Schemas.PollInput?
+            /// Creates a new `EventBoardPostCreate`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            ///   - spoilerText:
+            ///   - sensitive: Whether the media are sensitive.
+            ///   - language:
+            ///   - inReplyToId: A post of the same board to reply to; any other status is a 422.
+            ///   - media:
+            ///   - poll:
+            package init(
+                text: Components.Schemas.StatusText,
+                spoilerText: Components.Schemas.SpoilerText? = nil,
+                sensitive: Swift.Bool? = nil,
+                language: Components.Schemas.StatusLanguageInput? = nil,
+                inReplyToId: Components.Schemas.EventBoardPostCreate.InReplyToIdPayload? = nil,
+                media: Components.Schemas.StatusMediaInput? = nil,
+                poll: Components.Schemas.PollInput? = nil
+            ) {
+                self.text = text
+                self.spoilerText = spoilerText
+                self.sensitive = sensitive
+                self.language = language
+                self.inReplyToId = inReplyToId
+                self.media = media
+                self.poll = poll
+            }
+            package enum CodingKeys: String, CodingKey {
+                case text
+                case spoilerText = "spoiler_text"
+                case sensitive
+                case language
+                case inReplyToId = "in_reply_to_id"
+                case media
+                case poll
+            }
+        }
         /// Who posts on the board of an event, among those who read it: `organizer` the organizer alone,
         /// `coorganizers` the organizer and the co-organizers, and `readers` everyone who reads the board.
         /// The board is read by the organizer, the co-organizers, and the users who see the event and
@@ -2713,6 +3724,50 @@ extension Components {
             case coorganizers = "coorganizers"
             case readers = "readers"
         }
+        /// A page of the answers to a candidate date, in the order of the users' IDs.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventBallotPage`.
+        package struct EventBallotPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventBallotPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/EventBallotPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventBallotPage/value2/items`.
+                package var items: [Components.Schemas.EventBallot]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.EventBallot]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/EventBallotPage/value2`.
+            package var value2: Components.Schemas.EventBallotPage.Value2Payload
+            /// Creates a new `EventBallotPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.EventBallotPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// Why an event was canceled: by its `organizer`, by a `moderator`, or because the organizer was
         /// suspended (`organizer_suspended`) or deleted (`organizer_deleted`) before it started.
         ///
@@ -2723,6 +3778,25 @@ extension Components {
             case moderator = "moderator"
             case organizerSuspended = "organizer_suspended"
             case organizerDeleted = "organizer_deleted"
+        }
+        /// The cancellation of an event by its organizer.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventCancelRequest`.
+        package struct EventCancelRequest: Codable, Hashable, Sendable {
+            /// The reason, up to 500 characters, shown with the event; omitted for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCancelRequest/note`.
+            package var note: Swift.String?
+            /// Creates a new `EventCancelRequest`.
+            ///
+            /// - Parameters:
+            ///   - note: The reason, up to 500 characters, shown with the event; omitted for none.
+            package init(note: Swift.String? = nil) {
+                self.note = note
+            }
+            package enum CodingKeys: String, CodingKey {
+                case note
+            }
         }
         /// The cancellation of an event.
         ///
@@ -2755,6 +3829,476 @@ extension Components {
                 case reason
                 case note
                 case canceledAt = "canceled_at"
+            }
+        }
+        /// A candidate date of an event's date poll, with how many users answered it each way. Times are
+        /// in UTC.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventCandidate`.
+        package struct EventCandidate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/starts_at`.
+            package var startsAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/ends_at`.
+            package var endsAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/yes_count`.
+            package var yesCount: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/maybe_count`.
+            package var maybeCount: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/no_count`.
+            package var noCount: Swift.Int
+            /// The user's own answer; absent before the user answers.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/vote`.
+            package struct VotePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventCandidate/vote/value1`.
+                package var value1: Components.Schemas.EventVote
+                /// Creates a new `VotePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EventVote) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The user's own answer; absent before the user answers.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/vote`.
+            package var vote: Components.Schemas.EventCandidate.VotePayload?
+            /// Whether the organizers fixed the event's date to this candidate.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCandidate/confirmed`.
+            package var confirmed: Swift.Bool
+            /// Creates a new `EventCandidate`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - startsAt:
+            ///   - endsAt:
+            ///   - yesCount:
+            ///   - maybeCount:
+            ///   - noCount:
+            ///   - vote: The user's own answer; absent before the user answers.
+            ///   - confirmed: Whether the organizers fixed the event's date to this candidate.
+            package init(
+                id: Components.Schemas.Id,
+                startsAt: Foundation.Date,
+                endsAt: Foundation.Date,
+                yesCount: Swift.Int,
+                maybeCount: Swift.Int,
+                noCount: Swift.Int,
+                vote: Components.Schemas.EventCandidate.VotePayload? = nil,
+                confirmed: Swift.Bool
+            ) {
+                self.id = id
+                self.startsAt = startsAt
+                self.endsAt = endsAt
+                self.yesCount = yesCount
+                self.maybeCount = maybeCount
+                self.noCount = noCount
+                self.vote = vote
+                self.confirmed = confirmed
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case startsAt = "starts_at"
+                case endsAt = "ends_at"
+                case yesCount = "yes_count"
+                case maybeCount = "maybe_count"
+                case noCount = "no_count"
+                case vote
+                case confirmed
+            }
+        }
+        /// A candidate date of an event's date poll, in UTC.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventCandidateCreate`.
+        package struct EventCandidateCreate: Codable, Hashable, Sendable {
+            /// After now and at most a year ahead.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCandidateCreate/starts_at`.
+            package var startsAt: Foundation.Date
+            /// After `starts_at` and at most 7 days later.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCandidateCreate/ends_at`.
+            package var endsAt: Foundation.Date
+            /// Creates a new `EventCandidateCreate`.
+            ///
+            /// - Parameters:
+            ///   - startsAt: After now and at most a year ahead.
+            ///   - endsAt: After `starts_at` and at most 7 days later.
+            package init(
+                startsAt: Foundation.Date,
+                endsAt: Foundation.Date
+            ) {
+                self.startsAt = startsAt
+                self.endsAt = endsAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case startsAt = "starts_at"
+                case endsAt = "ends_at"
+            }
+        }
+        /// The candidate dates of an event's date poll, the earliest start first; up to 20.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventCandidateList`.
+        package struct EventCandidateList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventCandidateList/items`.
+            package var items: [Components.Schemas.EventCandidate]
+            /// Creates a new `EventCandidateList`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.EventCandidate]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// A new event, either with a fixed date (`starts_at` and `ends_at`) or with the candidate dates
+        /// of a date poll (`candidates`), not both.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventCreate`.
+        package struct EventCreate: Codable, Hashable, Sendable {
+            /// 1 to 100 characters on one line.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/title`.
+            package var title: Swift.String
+            /// Up to 3,000 characters of plain text; line breaks are kept.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/description`.
+            package var description: Swift.String?
+            /// Who sees the event; `public` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/visibility`.
+            package struct VisibilityPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventCreate/visibility/value1`.
+                package var value1: Components.Schemas.EventVisibility
+                /// Creates a new `VisibilityPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EventVisibility) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Who sees the event; `public` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/visibility`.
+            package var visibility: Components.Schemas.EventCreate.VisibilityPayload?
+            /// The IANA name of the event's time zone; the user's time zone when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/time_zone`.
+            package var timeZone: Swift.String?
+            /// Who sees the `physical` and `url` places; `approved` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/place_disclosure`.
+            package struct PlaceDisclosurePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventCreate/place_disclosure/value1`.
+                package var value1: Components.Schemas.EventPlaceDisclosure
+                /// Creates a new `PlaceDisclosurePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EventPlaceDisclosure) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Who sees the `physical` and `url` places; `approved` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/place_disclosure`.
+            package var placeDisclosure: Components.Schemas.EventCreate.PlaceDisclosurePayload?
+            /// How many attendees may answer `going`, up to 10,000; 0 (the default) for no limit.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/capacity`.
+            package var capacity: Swift.Int?
+            /// Who posts on the event's board; `coorganizers` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/board_writers`.
+            package struct BoardWritersPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventCreate/board_writers/value1`.
+                package var value1: Components.Schemas.EventBoardWriters
+                /// Creates a new `BoardWritersPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EventBoardWriters) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Who posts on the event's board; `coorganizers` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/board_writers`.
+            package var boardWriters: Components.Schemas.EventCreate.BoardWritersPayload?
+            /// How the attendees are approved; `manual` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/attendee_approval`.
+            package struct AttendeeApprovalPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventCreate/attendee_approval/value1`.
+                package var value1: Components.Schemas.EventAttendeeApproval
+                /// Creates a new `AttendeeApprovalPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EventAttendeeApproval) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// How the attendees are approved; `manual` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/attendee_approval`.
+            package var attendeeApproval: Components.Schemas.EventCreate.AttendeeApprovalPayload?
+            /// Up to 3 places, one of each kind.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/places`.
+            package var places: [Components.Schemas.EventPlace]?
+            /// After now and at most a year ahead.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/starts_at`.
+            package var startsAt: Foundation.Date?
+            /// After `starts_at` and at most 7 days later.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/ends_at`.
+            package var endsAt: Foundation.Date?
+            /// 1 to 20 different candidate dates, each checked as a fixed date: the event is
+            /// `unscheduled` until the organizers confirm one of them.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventCreate/candidates`.
+            package var candidates: [Components.Schemas.EventCandidateCreate]?
+            /// Creates a new `EventCreate`.
+            ///
+            /// - Parameters:
+            ///   - title: 1 to 100 characters on one line.
+            ///   - description: Up to 3,000 characters of plain text; line breaks are kept.
+            ///   - visibility: Who sees the event; `public` when omitted.
+            ///   - timeZone: The IANA name of the event's time zone; the user's time zone when omitted.
+            ///   - placeDisclosure: Who sees the `physical` and `url` places; `approved` when omitted.
+            ///   - capacity: How many attendees may answer `going`, up to 10,000; 0 (the default) for no limit.
+            ///   - boardWriters: Who posts on the event's board; `coorganizers` when omitted.
+            ///   - attendeeApproval: How the attendees are approved; `manual` when omitted.
+            ///   - places: Up to 3 places, one of each kind.
+            ///   - startsAt: After now and at most a year ahead.
+            ///   - endsAt: After `starts_at` and at most 7 days later.
+            ///   - candidates: 1 to 20 different candidate dates, each checked as a fixed date: the event is
+            package init(
+                title: Swift.String,
+                description: Swift.String? = nil,
+                visibility: Components.Schemas.EventCreate.VisibilityPayload? = nil,
+                timeZone: Swift.String? = nil,
+                placeDisclosure: Components.Schemas.EventCreate.PlaceDisclosurePayload? = nil,
+                capacity: Swift.Int? = nil,
+                boardWriters: Components.Schemas.EventCreate.BoardWritersPayload? = nil,
+                attendeeApproval: Components.Schemas.EventCreate.AttendeeApprovalPayload? = nil,
+                places: [Components.Schemas.EventPlace]? = nil,
+                startsAt: Foundation.Date? = nil,
+                endsAt: Foundation.Date? = nil,
+                candidates: [Components.Schemas.EventCandidateCreate]? = nil
+            ) {
+                self.title = title
+                self.description = description
+                self.visibility = visibility
+                self.timeZone = timeZone
+                self.placeDisclosure = placeDisclosure
+                self.capacity = capacity
+                self.boardWriters = boardWriters
+                self.attendeeApproval = attendeeApproval
+                self.places = places
+                self.startsAt = startsAt
+                self.endsAt = endsAt
+                self.candidates = candidates
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case description
+                case visibility
+                case timeZone = "time_zone"
+                case placeDisclosure = "place_disclosure"
+                case capacity
+                case boardWriters = "board_writers"
+                case attendeeApproval = "attendee_approval"
+                case places
+                case startsAt = "starts_at"
+                case endsAt = "ends_at"
+                case candidates
+            }
+        }
+        /// An invitation to an event. The invited user sees the event until the invitation is revoked,
+        /// whatever its visibility.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventInvitation`.
+        package struct EventInvitation: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventInvitation/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/EventInvitation/account`.
+            package var account: Components.Schemas.Account
+            /// - Remark: Generated from `#/components/schemas/EventInvitation/invited_by_id`.
+            package var invitedById: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/EventInvitation/invited_at`.
+            package var invitedAt: Foundation.Date
+            /// Creates a new `EventInvitation`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - account:
+            ///   - invitedById:
+            ///   - invitedAt:
+            package init(
+                id: Components.Schemas.Id,
+                account: Components.Schemas.Account,
+                invitedById: Components.Schemas.Id,
+                invitedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.account = account
+                self.invitedById = invitedById
+                self.invitedAt = invitedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case account
+                case invitedById = "invited_by_id"
+                case invitedAt = "invited_at"
+            }
+        }
+        /// An invitation of a user to an event.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventInvitationCreate`.
+        package struct EventInvitationCreate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventInvitationCreate/account_id`.
+            package var accountId: Components.Schemas.Id
+            /// Creates a new `EventInvitationCreate`.
+            ///
+            /// - Parameters:
+            ///   - accountId:
+            package init(accountId: Components.Schemas.Id) {
+                self.accountId = accountId
+            }
+            package enum CodingKeys: String, CodingKey {
+                case accountId = "account_id"
+            }
+        }
+        /// A page of the invitations of an event that were not revoked, oldest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventInvitationPage`.
+        package struct EventInvitationPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventInvitationPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/EventInvitationPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventInvitationPage/value2/items`.
+                package var items: [Components.Schemas.EventInvitation]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.EventInvitation]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/EventInvitationPage/value2`.
+            package var value2: Components.Schemas.EventInvitationPage.Value2Payload
+            /// Creates a new `EventInvitationPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.EventInvitationPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// A page of the events that the user sees and that have not ended, the nearest start first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventPage`.
+        package struct EventPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/EventPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventPage/value2/items`.
+                package var items: [Components.Schemas.Event]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.Event]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/EventPage/value2`.
+            package var value2: Components.Schemas.EventPage.Value2Payload
+            /// Creates a new `EventPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.EventPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
             }
         }
         /// A place of an event. A `physical` place has a `name`, an `address`, and an optional map link in
@@ -2918,6 +4462,68 @@ extension Components {
             case physical = "physical"
             case url = "url"
         }
+        /// The reminders of events of the authenticated user.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventReminders`.
+        package struct EventReminders: Codable, Hashable, Sendable {
+            /// How many minutes before the start of an event each reminder is, from the earliest; empty
+            /// for no reminders.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventReminders/minutes_before`.
+            package var minutesBefore: [Swift.Int]
+            /// Whether these are the defaults (one day and one hour before), as the user has not chosen.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventReminders/defaults`.
+            package var defaults: Swift.Bool
+            /// Creates a new `EventReminders`.
+            ///
+            /// - Parameters:
+            ///   - minutesBefore: How many minutes before the start of an event each reminder is, from the earliest; empty
+            ///   - defaults: Whether these are the defaults (one day and one hour before), as the user has not chosen.
+            package init(
+                minutesBefore: [Swift.Int],
+                defaults: Swift.Bool
+            ) {
+                self.minutesBefore = minutesBefore
+                self.defaults = defaults
+            }
+            package enum CodingKeys: String, CodingKey {
+                case minutesBefore = "minutes_before"
+                case defaults
+            }
+        }
+        /// A change of the reminders of events of the authenticated user.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventRemindersUpdate`.
+        package struct EventRemindersUpdate: Codable, Hashable, Sendable {
+            /// The reminders, in minutes before the start: at most 3, each from 5 minutes to 7 days
+            /// (10080), none twice. Empty turns the reminders off. Ignored with `defaults`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventRemindersUpdate/minutes_before`.
+            package var minutesBefore: [Swift.Int]?
+            /// Restores the defaults (one day and one hour before) instead.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventRemindersUpdate/defaults`.
+            package var defaults: Swift.Bool?
+            /// Creates a new `EventRemindersUpdate`.
+            ///
+            /// - Parameters:
+            ///   - minutesBefore: The reminders, in minutes before the start: at most 3, each from 5 minutes to 7 days
+            ///   - defaults: Restores the defaults (one day and one hour before) instead.
+            package init(
+                minutesBefore: [Swift.Int]? = nil,
+                defaults: Swift.Bool? = nil
+            ) {
+                self.minutesBefore = minutesBefore
+                self.defaults = defaults
+            }
+            package enum CodingKeys: String, CodingKey {
+                case minutesBefore = "minutes_before"
+                case defaults
+            }
+        }
         /// Why the voice chat room of an event could not open at its start: `disabled` the voice chat is
         /// off on this server, `not_eligible` the organizer may not host voice chat rooms, `too_many_rooms`
         /// as many rooms were open as the server allows, and `hosting_elsewhere` the organizer was hosting
@@ -2931,6 +4537,23 @@ extension Components {
             case tooManyRooms = "too_many_rooms"
             case hostingElsewhere = "hosting_elsewhere"
         }
+        /// An answer to an event.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventRSVP`.
+        package struct EventRSVP: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventRSVP/answer`.
+            package var answer: Components.Schemas.EventAnswer
+            /// Creates a new `EventRSVP`.
+            ///
+            /// - Parameters:
+            ///   - answer:
+            package init(answer: Components.Schemas.EventAnswer) {
+                self.answer = answer
+            }
+            package enum CodingKeys: String, CodingKey {
+                case answer
+            }
+        }
         /// Whether an event is `unscheduled` (it polls its date and no candidate was confirmed yet),
         /// `scheduled`, or `canceled`. An event that ended is still `scheduled`: its `ends_at` is in the
         /// past.
@@ -2941,6 +4564,110 @@ extension Components {
             case unscheduled = "unscheduled"
             case scheduled = "scheduled"
             case canceled = "canceled"
+        }
+        /// Changes to an event; an omitted field keeps its value, and `places` replaces every place. A new
+        /// date (`starts_at` and `ends_at` together) is checked as a new event's; on an `unscheduled`
+        /// event, it fixes the date without a candidate and ends the date poll.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventUpdate`.
+        package struct EventUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/title`.
+            package var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/description`.
+            package var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/visibility`.
+            package var visibility: Components.Schemas.EventVisibility?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/time_zone`.
+            package var timeZone: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/place_disclosure`.
+            package var placeDisclosure: Components.Schemas.EventPlaceDisclosure?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/capacity`.
+            package var capacity: Swift.Int?
+            /// Who posts on the event's board; only the organizer changes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/board_writers`.
+            package struct BoardWritersPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/EventUpdate/board_writers/value1`.
+                package var value1: Components.Schemas.EventBoardWriters
+                /// Creates a new `BoardWritersPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EventBoardWriters) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Who posts on the event's board; only the organizer changes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/board_writers`.
+            package var boardWriters: Components.Schemas.EventUpdate.BoardWritersPayload?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/attendee_approval`.
+            package var attendeeApproval: Components.Schemas.EventAttendeeApproval?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/places`.
+            package var places: [Components.Schemas.EventPlace]?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/starts_at`.
+            package var startsAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/EventUpdate/ends_at`.
+            package var endsAt: Foundation.Date?
+            /// Creates a new `EventUpdate`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - description:
+            ///   - visibility:
+            ///   - timeZone:
+            ///   - placeDisclosure:
+            ///   - capacity:
+            ///   - boardWriters: Who posts on the event's board; only the organizer changes it.
+            ///   - attendeeApproval:
+            ///   - places:
+            ///   - startsAt:
+            ///   - endsAt:
+            package init(
+                title: Swift.String? = nil,
+                description: Swift.String? = nil,
+                visibility: Components.Schemas.EventVisibility? = nil,
+                timeZone: Swift.String? = nil,
+                placeDisclosure: Components.Schemas.EventPlaceDisclosure? = nil,
+                capacity: Swift.Int? = nil,
+                boardWriters: Components.Schemas.EventUpdate.BoardWritersPayload? = nil,
+                attendeeApproval: Components.Schemas.EventAttendeeApproval? = nil,
+                places: [Components.Schemas.EventPlace]? = nil,
+                startsAt: Foundation.Date? = nil,
+                endsAt: Foundation.Date? = nil
+            ) {
+                self.title = title
+                self.description = description
+                self.visibility = visibility
+                self.timeZone = timeZone
+                self.placeDisclosure = placeDisclosure
+                self.capacity = capacity
+                self.boardWriters = boardWriters
+                self.attendeeApproval = attendeeApproval
+                self.places = places
+                self.startsAt = startsAt
+                self.endsAt = endsAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case description
+                case visibility
+                case timeZone = "time_zone"
+                case placeDisclosure = "place_disclosure"
+                case capacity
+                case boardWriters = "board_writers"
+                case attendeeApproval = "attendee_approval"
+                case places
+                case startsAt = "starts_at"
+                case endsAt = "ends_at"
+            }
         }
         /// What an event says of the user who reads it.
         ///
@@ -3037,6 +4764,31 @@ extension Components {
             case following = "following"
             case mutuals = "mutuals"
             case invited = "invited"
+        }
+        /// An answer to a candidate date of an event's date poll.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventVote`.
+        @frozen package enum EventVote: String, Codable, Hashable, Sendable, CaseIterable {
+            case yes = "yes"
+            case maybe = "maybe"
+            case no = "no"
+        }
+        /// An answer to a candidate date.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EventVoteUpdate`.
+        package struct EventVoteUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventVoteUpdate/vote`.
+            package var vote: Components.Schemas.EventVote
+            /// Creates a new `EventVoteUpdate`.
+            ///
+            /// - Parameters:
+            ///   - vote:
+            package init(vote: Components.Schemas.EventVote) {
+                self.vote = vote
+            }
+            package enum CodingKeys: String, CodingKey {
+                case vote
+            }
         }
         /// The notice that the server maximum of the automatic deletion of old posts binds the user: the
         /// maximum it told of and when the user's posts start to go by it. The settings of the automatic
@@ -3196,8 +4948,11 @@ extension Components {
         /// How far this month's net income goes toward the instance's monthly target (the instance
         /// setting `funding_meter_visibility`): the income and the target are prorated as the totals
         /// under the basis `amortized` are, and the month is the calendar month that holds today in UTC.
-        /// Only the income in the target's currency counts; no amount is converted. The target is the
-        /// one the operators set, or this month's costs while they are in one currency. `percent` alone
+        /// Without a base currency (the instance setting `finance_base_currency`), only the income in
+        /// the target's currency counts, and the target is the one the operators set, or this month's
+        /// costs while they are in one currency. With one, the target and the income are in the base
+        /// currency: the income of every currency with a rate counts, converted, and the target is the
+        /// one the operators set, or this month's costs converted while above zero. `percent` alone
         /// is published while the costs and the income are both private, so that no public amount turns
         /// it into a private one; `income` and `target` are added only while both are public.
         ///
@@ -3248,7 +5003,9 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/FundingMeter/rail`.
             package var rail: Swift.Bool
-            /// This month's net income in the target's currency; only with `amounts`.
+            /// This month's net income in the target's currency, converted while a base currency is
+            /// set; only with `amounts`.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/FundingMeter/income`.
             package var income: Components.Schemas.Money?
@@ -3271,7 +5028,7 @@ extension Components {
             ///   - covered: Whether the net income reaches the target, that is, this month is covered.
             ///   - estimated: Whether the target is this month's costs and an imported usage charge of a billing month
             ///   - rail: Whether the web client shows the meter in its right rail as well as on the about page (the
-            ///   - income: This month's net income in the target's currency; only with `amounts`.
+            ///   - income: This month's net income in the target's currency, converted while a base currency is
             ///   - target: The monthly target; only with `amounts`.
             ///   - targetIsCosts: Whether the target is this month's costs; only with `amounts`.
             package init(
@@ -3391,6 +5148,8 @@ extension Components {
             package var limits: Components.Schemas.InstanceLimits
             /// - Remark: Generated from `#/components/schemas/Instance/timelines`.
             package var timelines: Components.Schemas.InstanceTimelines
+            /// - Remark: Generated from `#/components/schemas/Instance/navigation`.
+            package var navigation: Components.Schemas.InstanceNavigation
             /// - Remark: Generated from `#/components/schemas/Instance/federation`.
             package var federation: Components.Schemas.InstanceFederation
             /// - Remark: Generated from `#/components/schemas/Instance/closure`.
@@ -3651,6 +5410,7 @@ extension Components {
             ///   - statusPageUrl: The https address of the instance's status page, on a service apart from the server. Absent when the operator has not set one.
             ///   - limits:
             ///   - timelines:
+            ///   - navigation:
             ///   - federation:
             ///   - closure:
             ///   - sendsEmail: Whether the instance sends email (the server setting `mail` is not `none`). Without
@@ -3705,6 +5465,7 @@ extension Components {
                 statusPageUrl: Swift.String? = nil,
                 limits: Components.Schemas.InstanceLimits,
                 timelines: Components.Schemas.InstanceTimelines,
+                navigation: Components.Schemas.InstanceNavigation,
                 federation: Components.Schemas.InstanceFederation,
                 closure: Components.Schemas.InstanceClosure? = nil,
                 sendsEmail: Swift.Bool,
@@ -3759,6 +5520,7 @@ extension Components {
                 self.statusPageUrl = statusPageUrl
                 self.limits = limits
                 self.timelines = timelines
+                self.navigation = navigation
                 self.federation = federation
                 self.closure = closure
                 self.sendsEmail = sendsEmail
@@ -3814,6 +5576,7 @@ extension Components {
                 case statusPageUrl = "status_page_url"
                 case limits
                 case timelines
+                case navigation
                 case federation
                 case closure
                 case sendsEmail = "sends_email"
@@ -4283,6 +6046,64 @@ extension Components {
                 case visibilities
             }
         }
+        /// The server's default order of the navigation, the instance setting `navigation_order`, for
+        /// readers whose device holds no order of their own and for visitors. Every place
+        /// is in one of the two lists, once: a place the setting leaves out joins the end of `menu`. The
+        /// lists include the places this server does not offer now (a timeline that is off, voice rooms
+        /// while off, no funding meter); clients leave those out.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InstanceNavigation`.
+        package struct InstanceNavigation: Codable, Hashable, Sendable {
+            /// The places before the divider, in order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceNavigation/bar`.
+            package var bar: [Components.Schemas.NavigationPlace]
+            /// The places after the divider ("from here, in the menu"), in order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceNavigation/menu`.
+            package var menu: [Components.Schemas.NavigationPlace]
+            /// Creates a new `InstanceNavigation`.
+            ///
+            /// - Parameters:
+            ///   - bar: The places before the divider, in order.
+            ///   - menu: The places after the divider ("from here, in the menu"), in order.
+            package init(
+                bar: [Components.Schemas.NavigationPlace],
+                menu: [Components.Schemas.NavigationPlace]
+            ) {
+                self.bar = bar
+                self.menu = menu
+            }
+            package enum CodingKeys: String, CodingKey {
+                case bar
+                case menu
+            }
+        }
+        /// A place of the navigation that readers may sort. The places of the reader's
+        /// rights (moderation, admin, finance) and "about this server" are not among them. New places may
+        /// be added; clients leave out the ones they do not know.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NavigationPlace`.
+        @frozen package enum NavigationPlace: String, Codable, Hashable, Sendable, CaseIterable {
+            case home = "home"
+            case local = "local"
+            case federated = "federated"
+            case notifications = "notifications"
+            case directMessages = "direct_messages"
+            case search = "search"
+            case profile = "profile"
+            case bookmarks = "bookmarks"
+            case favourites = "favourites"
+            case settings = "settings"
+            case lists = "lists"
+            case announcements = "announcements"
+            case voiceRooms = "voice_rooms"
+            case events = "events"
+            case supporters = "supporters"
+            case funding = "funding"
+        }
         /// The instance's theme, for clients that do not load the server's HTML shell: the
         /// stylesheet to apply and the overridden tokens. `Instance.theme` omits it when the
         /// instance has no theme.
@@ -4401,6 +6222,9 @@ extension Components {
         /// warning is opened. When the status is `sensitive`, the image is hidden until the viewer
         /// shows it. A rule of the crawler can leave the card without its image.
         ///
+        /// When the status's text ends with a link to `link_url`, clients that show the card may
+        /// leave that link out of the text, since the card stands for it.
+        ///
         ///
         /// - Remark: Generated from `#/components/schemas/LinkCard`.
         package struct LinkCard: Codable, Hashable, Sendable {
@@ -4408,6 +6232,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/LinkCard/url`.
             package var url: Swift.String
+            /// The link in the status that the card was made from, normalized: the scheme and host
+            /// in lower case, without the default port, the user information, and the fragment, with
+            /// the path `/` when it has none. It differs from `url` when the link redirects or the
+            /// page names another URL of its own.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/LinkCard/link_url`.
+            package var linkUrl: Swift.String
             /// The title of the page, as plain text.
             ///
             /// - Remark: Generated from `#/components/schemas/LinkCard/title`.
@@ -4444,6 +6276,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - url: The page that the card links to, after redirects.
+            ///   - linkUrl: The link in the status that the card was made from, normalized: the scheme and host
             ///   - title: The title of the page, as plain text.
             ///   - description: The description of the page, as plain text; empty when it has none.
             ///   - siteName: The name of the site, as plain text; the host of `url` when the page names none.
@@ -4454,6 +6287,7 @@ extension Components {
             ///   - author: The account that the page names as its creator (`fediverse:creator`), given only when
             package init(
                 url: Swift.String,
+                linkUrl: Swift.String,
                 title: Swift.String,
                 description: Swift.String,
                 siteName: Swift.String,
@@ -4464,6 +6298,7 @@ extension Components {
                 author: Components.Schemas.Account? = nil
             ) {
                 self.url = url
+                self.linkUrl = linkUrl
                 self.title = title
                 self.description = description
                 self.siteName = siteName
@@ -4475,6 +6310,7 @@ extension Components {
             }
             package enum CodingKeys: String, CodingKey {
                 case url
+                case linkUrl = "link_url"
                 case title
                 case description
                 case siteName = "site_name"
@@ -4540,6 +6376,375 @@ extension Components {
                 case description
             }
         }
+        /// A list of accounts that the user follows, which only the user sees. Its timeline shows the
+        /// posts and boosts of its members.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/List`.
+        package struct List: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/List/id`.
+            package var id: Components.Schemas.Id
+            /// The name of the list, 1 to 50 characters.
+            ///
+            /// - Remark: Generated from `#/components/schemas/List/name`.
+            package var name: Swift.String
+            /// How many accounts are in the list.
+            ///
+            /// - Remark: Generated from `#/components/schemas/List/members_count`.
+            package var membersCount: Swift.Int
+            /// When the user created the list.
+            ///
+            /// - Remark: Generated from `#/components/schemas/List/created_at`.
+            package var createdAt: Foundation.Date
+            /// Creates a new `List`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name: The name of the list, 1 to 50 characters.
+            ///   - membersCount: How many accounts are in the list.
+            ///   - createdAt: When the user created the list.
+            package init(
+                id: Components.Schemas.Id,
+                name: Swift.String,
+                membersCount: Swift.Int,
+                createdAt: Foundation.Date
+            ) {
+                self.id = id
+                self.name = name
+                self.membersCount = membersCount
+                self.createdAt = createdAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case membersCount = "members_count"
+                case createdAt = "created_at"
+            }
+        }
+        /// The user's lists, oldest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ListCollection`.
+        package struct ListCollection: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ListCollection/items`.
+            package var items: [Components.Schemas.List]
+            /// Creates a new `ListCollection`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.List]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// A hashtag and whether the user follows it. The posts of the hashtags the user follows appear
+        /// on the home timeline.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/Hashtag`.
+        package struct Hashtag: Codable, Hashable, Sendable {
+            /// The hashtag without `#`, as first written on the server, or as the request wrote it when
+            /// no post has used it and nobody follows it.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Hashtag/name`.
+            package var name: Swift.String
+            /// The hashtag's page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Hashtag/url`.
+            package var url: Swift.String
+            /// Whether the user follows the hashtag; false for a visitor who is not logged in.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Hashtag/following`.
+            package var following: Swift.Bool
+            /// Creates a new `Hashtag`.
+            ///
+            /// - Parameters:
+            ///   - name: The hashtag without `#`, as first written on the server, or as the request wrote it when
+            ///   - url: The hashtag's page.
+            ///   - following: Whether the user follows the hashtag; false for a visitor who is not logged in.
+            package init(
+                name: Swift.String,
+                url: Swift.String,
+                following: Swift.Bool
+            ) {
+                self.name = name
+                self.url = url
+                self.following = following
+            }
+            package enum CodingKeys: String, CodingKey {
+                case name
+                case url
+                case following
+            }
+        }
+        /// A hashtag that the user follows.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FollowedHashtag`.
+        package struct FollowedHashtag: Codable, Hashable, Sendable {
+            /// The hashtag without `#`, as first written on the server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FollowedHashtag/name`.
+            package var name: Swift.String
+            /// The hashtag's page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FollowedHashtag/url`.
+            package var url: Swift.String
+            /// When the user followed the hashtag.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FollowedHashtag/followed_at`.
+            package var followedAt: Foundation.Date
+            /// Creates a new `FollowedHashtag`.
+            ///
+            /// - Parameters:
+            ///   - name: The hashtag without `#`, as first written on the server.
+            ///   - url: The hashtag's page.
+            ///   - followedAt: When the user followed the hashtag.
+            package init(
+                name: Swift.String,
+                url: Swift.String,
+                followedAt: Foundation.Date
+            ) {
+                self.name = name
+                self.url = url
+                self.followedAt = followedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case name
+                case url
+                case followedAt = "followed_at"
+            }
+        }
+        /// The hashtags that the user follows, at most 100, the latest followed first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FollowedHashtagCollection`.
+        package struct FollowedHashtagCollection: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FollowedHashtagCollection/items`.
+            package var items: [Components.Schemas.FollowedHashtag]
+            /// Creates a new `FollowedHashtagCollection`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.FollowedHashtag]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// A keyword filter of the user, which only the user sees. The server matches the posts it
+        /// returns against the filters of their contexts, so every client gets the same result; the
+        /// user's own posts and boosts are never matched.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeywordFilter`.
+        package struct KeywordFilter: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/id`.
+            package var id: Components.Schemas.Id
+            /// The name of the filter, 1 to 50 characters, which a folded post shows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/title`.
+            package var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/action`.
+            package var action: Components.Schemas.KeywordFilterAction
+            /// Where the filter applies, at least one.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/contexts`.
+            package var contexts: [Components.Schemas.KeywordFilterContext]
+            /// The words of the filter, in the order given; a post matches the filter when it matches any of them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/keywords`.
+            package var keywords: [Components.Schemas.KeywordFilterKeyword]
+            /// When the filter stops applying; omitted for a filter that never does. An expired filter
+            /// stays, applying nowhere, and applies again when its expiry moves later.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/expires_at`.
+            package var expiresAt: Foundation.Date?
+            /// Whether the filter has expired and applies nowhere.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/expired`.
+            package var expired: Swift.Bool
+            /// When the user created the filter.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilter/created_at`.
+            package var createdAt: Foundation.Date
+            /// Creates a new `KeywordFilter`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - title: The name of the filter, 1 to 50 characters, which a folded post shows.
+            ///   - action:
+            ///   - contexts: Where the filter applies, at least one.
+            ///   - keywords: The words of the filter, in the order given; a post matches the filter when it matches any of them.
+            ///   - expiresAt: When the filter stops applying; omitted for a filter that never does. An expired filter
+            ///   - expired: Whether the filter has expired and applies nowhere.
+            ///   - createdAt: When the user created the filter.
+            package init(
+                id: Components.Schemas.Id,
+                title: Swift.String,
+                action: Components.Schemas.KeywordFilterAction,
+                contexts: [Components.Schemas.KeywordFilterContext],
+                keywords: [Components.Schemas.KeywordFilterKeyword],
+                expiresAt: Foundation.Date? = nil,
+                expired: Swift.Bool,
+                createdAt: Foundation.Date
+            ) {
+                self.id = id
+                self.title = title
+                self.action = action
+                self.contexts = contexts
+                self.keywords = keywords
+                self.expiresAt = expiresAt
+                self.expired = expired
+                self.createdAt = createdAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case title
+                case action
+                case contexts
+                case keywords
+                case expiresAt = "expires_at"
+                case expired
+                case createdAt = "created_at"
+            }
+        }
+        /// What a keyword filter does to a post that matches it: `warn` returns the post with the filter
+        /// in its `filtered`, and clients fold it behind the filter's title; `hide` leaves the post out,
+        /// as if the user could not see it.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeywordFilterAction`.
+        @frozen package enum KeywordFilterAction: String, Codable, Hashable, Sendable, CaseIterable {
+            case warn = "warn"
+            case hide = "hide"
+        }
+        /// The user's keyword filters, oldest first, the expired ones too.
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeywordFilterCollection`.
+        package struct KeywordFilterCollection: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterCollection/items`.
+            package var items: [Components.Schemas.KeywordFilter]
+            /// Creates a new `KeywordFilterCollection`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            package init(items: [Components.Schemas.KeywordFilter]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// Where a keyword filter applies: `home` (the home timeline and the timelines of lists),
+        /// `notifications` (the notifications, their stream, Web Push, and email), `public` (the local,
+        /// federated, and hashtag timelines and their streams), `thread` (the posts before and after a
+        /// post), and `account` (the posts and pinned posts of a profile).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeywordFilterContext`.
+        @frozen package enum KeywordFilterContext: String, Codable, Hashable, Sendable, CaseIterable {
+            case home = "home"
+            case notifications = "notifications"
+            case _public = "public"
+            case thread = "thread"
+            case account = "account"
+        }
+        /// A word of a keyword filter.
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeywordFilterKeyword`.
+        package struct KeywordFilterKeyword: Codable, Hashable, Sendable {
+            /// The word or phrase, as the user typed it. It matches the text, the content warning, the
+            /// poll's choices, and the alt text of a post, each on its own, regardless of case, of
+            /// half-width and full-width forms, and of katakana and hiragana; runs of white space match
+            /// one space. Up to 100 characters once normalized.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterKeyword/keyword`.
+            package var keyword: Swift.String
+            /// Whether the word matches only where no letter, digit, or `_` touches it. Characters of
+            /// scripts that do not separate words with spaces (Chinese, Japanese, Thai, and the like)
+            /// never count as touching, so there the word matches anywhere.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterKeyword/whole_word`.
+            package var wholeWord: Swift.Bool
+            /// Creates a new `KeywordFilterKeyword`.
+            ///
+            /// - Parameters:
+            ///   - keyword: The word or phrase, as the user typed it. It matches the text, the content warning, the
+            ///   - wholeWord: Whether the word matches only where no letter, digit, or `_` touches it. Characters of
+            package init(
+                keyword: Swift.String,
+                wholeWord: Swift.Bool
+            ) {
+                self.keyword = keyword
+                self.wholeWord = wholeWord
+            }
+            package enum CodingKeys: String, CodingKey {
+                case keyword
+                case wholeWord = "whole_word"
+            }
+        }
+        /// A keyword filter as the user writes it. A field that is not one is a 422 naming it; the
+        /// same word twice (once normalized) is kept once.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeywordFilterRequest`.
+        package struct KeywordFilterRequest: Codable, Hashable, Sendable {
+            /// 1 to 50 characters (grapheme clusters) on one line, without control characters. White
+            /// space around it is removed.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterRequest/title`.
+            package var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterRequest/action`.
+            package var action: Components.Schemas.KeywordFilterAction
+            /// Where the filter applies, at least one.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterRequest/contexts`.
+            package var contexts: [Components.Schemas.KeywordFilterContext]
+            /// 1 to 100 words. White space around each is removed. The user's filters have at most
+            /// 1,000 words in all.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterRequest/keywords`.
+            package var keywords: [Components.Schemas.KeywordFilterKeyword]
+            /// When the filter stops applying; omit it for a filter that never does.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeywordFilterRequest/expires_at`.
+            package var expiresAt: Foundation.Date?
+            /// Creates a new `KeywordFilterRequest`.
+            ///
+            /// - Parameters:
+            ///   - title: 1 to 50 characters (grapheme clusters) on one line, without control characters. White
+            ///   - action:
+            ///   - contexts: Where the filter applies, at least one.
+            ///   - keywords: 1 to 100 words. White space around each is removed. The user's filters have at most
+            ///   - expiresAt: When the filter stops applying; omit it for a filter that never does.
+            package init(
+                title: Swift.String,
+                action: Components.Schemas.KeywordFilterAction,
+                contexts: [Components.Schemas.KeywordFilterContext],
+                keywords: [Components.Schemas.KeywordFilterKeyword],
+                expiresAt: Foundation.Date? = nil
+            ) {
+                self.title = title
+                self.action = action
+                self.contexts = contexts
+                self.keywords = keywords
+                self.expiresAt = expiresAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case action
+                case contexts
+                case keywords
+                case expiresAt = "expires_at"
+            }
+        }
         /// A keyword filter of the user with the action `warn` that a post matched, and the words it matched.
         ///
         /// - Remark: Generated from `#/components/schemas/FilterResult`.
@@ -4594,6 +6799,27 @@ extension Components {
                 case title
             }
         }
+        /// The name of a list.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ListRequest`.
+        package struct ListRequest: Codable, Hashable, Sendable {
+            /// 1 to 50 characters (grapheme clusters) on one line, without control characters. White
+            /// space around it is removed.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ListRequest/name`.
+            package var name: Swift.String
+            /// Creates a new `ListRequest`.
+            ///
+            /// - Parameters:
+            ///   - name: 1 to 50 characters (grapheme clusters) on one line, without control characters. White
+            package init(name: Swift.String) {
+                self.name = name
+            }
+            package enum CodingKeys: String, CodingKey {
+                case name
+            }
+        }
         /// The moving renditions of an animation, absent for a still image: animated WebP for
         /// `small` and `medium`, and a GIF for `large`.
         ///
@@ -4634,9 +6860,11 @@ extension Components {
         /// attachment has none.
         ///
         /// A file of a remote status is always `ready`: the instance does not process it, so it has
-        /// no `variants`; `url` and `preview_url` are its media proxy URLs,
-        /// `remote_url` its URL on the remote server, and `meta`, `blurhash`, and `type` what the
-        /// remote server declared.
+        /// no `variants`; `url` and `preview_url` are its media proxy URLs (a video's or audio
+        /// file's `preview_url` is the poster it declared), `remote_url` its URL on the remote server,
+        /// and `meta`, `blurhash`, and `type` what the remote server declared. An image declared
+        /// without a blurhash gets one, and its undeclared width and height, once the instance has
+        /// read it in the background.
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/MediaAttachment`.
@@ -5181,6 +7409,85 @@ extension Components {
                 case duration
             }
         }
+        /// A page of mutes.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MutePage`.
+        package struct MutePage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MutePage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/MutePage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/MutePage/value2/items`.
+                package var items: [Components.Schemas.MutedAccount]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.MutedAccount]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/MutePage/value2`.
+            package var value2: Components.Schemas.MutePage.Value2Payload
+            /// Creates a new `MutePage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.MutePage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// An account that the viewer mutes, with the mute's settings.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MutedAccount`.
+        package struct MutedAccount: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MutedAccount/account`.
+            package var account: Components.Schemas.Account
+            /// Whether the mute also hides the account's notifications.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MutedAccount/hide_notifications`.
+            package var hideNotifications: Swift.Bool
+            /// When the mute ends; left out for a mute until unmuted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MutedAccount/expires_at`.
+            package var expiresAt: Foundation.Date?
+            /// Creates a new `MutedAccount`.
+            ///
+            /// - Parameters:
+            ///   - account:
+            ///   - hideNotifications: Whether the mute also hides the account's notifications.
+            ///   - expiresAt: When the mute ends; left out for a mute until unmuted.
+            package init(
+                account: Components.Schemas.Account,
+                hideNotifications: Swift.Bool,
+                expiresAt: Foundation.Date? = nil
+            ) {
+                self.account = account
+                self.hideNotifications = hideNotifications
+                self.expiresAt = expiresAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case account
+                case hideNotifications = "hide_notifications"
+                case expiresAt = "expires_at"
+            }
+        }
         /// A notification of something that happened to the authenticated user.
         ///
         /// - Remark: Generated from `#/components/schemas/Notification`.
@@ -5547,6 +7854,61 @@ extension Components {
                 case scheduledStatusFailure = "scheduled_status_failure"
             }
         }
+        /// A row of the notification settings: one or more notification types that the user turns on
+        /// and off together. The ordinary notifications are one row per type (`mention`, `follow`,
+        /// `follow_request`, `follow_accepted`, `boost`, `favourite`, `reaction`, `quote`,
+        /// `poll_closed`, `account_moved`, `status`), except `voice`, which is `voice_room_started` and
+        /// `voice_room_invited`, `event`, which is the `event_*` types (the email of an `event_reminder`
+        /// is sent at once, not after the notification stays unread), and `interaction_request`, which is `reply_request`, `boost_request`,
+        /// `quote_request`, `interaction_accepted`, and `interaction_rejected`. `status` and
+        /// `interaction_request` have no `email` channel. The moderator notifications are one row per type (`admin_report`,
+        /// `admin_sign_up`, `admin_appeal`, `admin_webhook_disabled`, `admin_custom_emoji_request`,
+        /// `admin_account_moved`, `admin_service_closure_due`, `admin_error_group`, `admin_hook_failing`, `admin_hook_appeal`,
+        /// `admin_domain_list_failing`). The instance's
+        /// notices to the user are `moderation` (`moderation_notice`, `report_resolved`,
+        /// `appeal_decided`, `relationships_severed`, `custom_emoji_request_decided`,
+        /// `hook_appeal_decided`),
+        /// `service_closure`, `supporter` (the `supporter_*` types), `announcement`, which the user
+        /// turns off in the app (on by default) and which has no `email` channel, and
+        /// `auto_delete_limit`, whose app and email channels the user chooses, both on by default, and
+        /// `scheduled_status_failed`, which the user turns off in the app (on by default) and which has
+        /// no `email` channel.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationGroup`.
+        @frozen package enum NotificationGroup: String, Codable, Hashable, Sendable, CaseIterable {
+            case mention = "mention"
+            case follow = "follow"
+            case followRequest = "follow_request"
+            case followAccepted = "follow_accepted"
+            case boost = "boost"
+            case favourite = "favourite"
+            case reaction = "reaction"
+            case quote = "quote"
+            case interactionRequest = "interaction_request"
+            case pollClosed = "poll_closed"
+            case accountMoved = "account_moved"
+            case voice = "voice"
+            case event = "event"
+            case status = "status"
+            case adminReport = "admin_report"
+            case adminSignUp = "admin_sign_up"
+            case adminAppeal = "admin_appeal"
+            case adminWebhookDisabled = "admin_webhook_disabled"
+            case adminHookFailing = "admin_hook_failing"
+            case adminHookAppeal = "admin_hook_appeal"
+            case adminDomainListFailing = "admin_domain_list_failing"
+            case adminCustomEmojiRequest = "admin_custom_emoji_request"
+            case adminAccountMoved = "admin_account_moved"
+            case adminServiceClosureDue = "admin_service_closure_due"
+            case adminErrorGroup = "admin_error_group"
+            case moderation = "moderation"
+            case serviceClosure = "service_closure"
+            case supporter = "supporter"
+            case announcement = "announcement"
+            case autoDeleteLimit = "auto_delete_limit"
+            case scheduledStatusFailed = "scheduled_status_failed"
+        }
         /// How far the authenticated user has read the notifications, across all clients.
         ///
         /// - Remark: Generated from `#/components/schemas/NotificationMarker`.
@@ -5574,6 +7936,23 @@ extension Components {
             package enum CodingKeys: String, CodingKey {
                 case lastReadId = "last_read_id"
                 case unreadCount = "unread_count"
+            }
+        }
+        /// The new position of the read marker.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationMarkerUpdate`.
+        package struct NotificationMarkerUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NotificationMarkerUpdate/last_read_id`.
+            package var lastReadId: Components.Schemas.Id
+            /// Creates a new `NotificationMarkerUpdate`.
+            ///
+            /// - Parameters:
+            ///   - lastReadId:
+            package init(lastReadId: Components.Schemas.Id) {
+                self.lastReadId = lastReadId
+            }
+            package enum CodingKeys: String, CodingKey {
+                case lastReadId = "last_read_id"
             }
         }
         /// A page of notifications, newest first.
@@ -5618,6 +7997,288 @@ extension Components {
             package func encode(to encoder: any Swift.Encoder) throws {
                 try self.value1.encode(to: encoder)
                 try self.value2.encode(to: encoder)
+            }
+        }
+        /// The filtered notifications of one source that wait for the authenticated user to accept or
+        /// dismiss them. The request is named by the ID of its source account.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationRequest`.
+        package struct NotificationRequest: Codable, Hashable, Sendable {
+            /// The ID of the source account, which names the request.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationRequest/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/NotificationRequest/account`.
+            package var account: Components.Schemas.Account
+            /// The number of notifications waiting in the request.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationRequest/notifications_count`.
+            package var notificationsCount: Swift.Int64
+            /// The newest notification of the request; omitted when it can no longer be shown, or a hide
+            /// keyword filter of the notifications leaves it out.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationRequest/last_notification`.
+            package var lastNotification: Components.Schemas.Notification?
+            /// Creates a new `NotificationRequest`.
+            ///
+            /// - Parameters:
+            ///   - id: The ID of the source account, which names the request.
+            ///   - account:
+            ///   - notificationsCount: The number of notifications waiting in the request.
+            ///   - lastNotification: The newest notification of the request; omitted when it can no longer be shown, or a hide
+            package init(
+                id: Components.Schemas.Id,
+                account: Components.Schemas.Account,
+                notificationsCount: Swift.Int64,
+                lastNotification: Components.Schemas.Notification? = nil
+            ) {
+                self.id = id
+                self.account = account
+                self.notificationsCount = notificationsCount
+                self.lastNotification = lastNotification
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case account
+                case notificationsCount = "notifications_count"
+                case lastNotification = "last_notification"
+            }
+        }
+        /// A page of notification requests, the one with the newest notification first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationRequestPage`.
+        package struct NotificationRequestPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NotificationRequestPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/NotificationRequestPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NotificationRequestPage/value2/items`.
+                package var items: [Components.Schemas.NotificationRequest]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.NotificationRequest]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NotificationRequestPage/value2`.
+            package var value2: Components.Schemas.NotificationRequestPage.Value2Payload
+            /// Creates a new `NotificationRequestPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.NotificationRequestPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// One channel of one row of the notification settings.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationSettingCell`.
+        package struct NotificationSettingCell: Codable, Hashable, Sendable {
+            /// Whether the user gets the row's notifications through the channel.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingCell/enabled`.
+            package var enabled: Swift.Bool
+            /// Whether the channel is always on and cannot be changed: clients show it on and
+            /// disabled.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingCell/fixed`.
+            package var fixed: Swift.Bool
+            /// Creates a new `NotificationSettingCell`.
+            ///
+            /// - Parameters:
+            ///   - enabled: Whether the user gets the row's notifications through the channel.
+            ///   - fixed: Whether the channel is always on and cannot be changed: clients show it on and
+            package init(
+                enabled: Swift.Bool,
+                fixed: Swift.Bool
+            ) {
+                self.enabled = enabled
+                self.fixed = fixed
+            }
+            package enum CodingKeys: String, CodingKey {
+                case enabled
+                case fixed
+            }
+        }
+        /// One row of the notification settings with its channels. `in_app` creates the notifications:
+        /// turned off, the row's notifications are not created, so neither Web Push nor email delivers
+        /// them, and clients show the row's other channels disabled; the notifications from before stay.
+        /// `email` sends each notification to the primary address once it is confirmed and while emails
+        /// reach it (`Preferences.email_suppression`). The ordinary notifications, `moderation`, and
+        /// `auto_delete_limit` are emailed one by one 15 minutes after they arrive, and only while they stay unread (newer than
+        /// the read marker and not dismissed); the moderator notifications are emailed at once. Clients
+        /// offer the email column only when `Instance.sends_email` is true. A row without `email` (`status`,
+        /// `interaction_request`, `announcement`, `scheduled_status_failed`) is never emailed, and clients show no email cell for it. Web Push stays the choice of each
+        /// subscription (`putPushSubscription`).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationSettingRow`.
+        package struct NotificationSettingRow: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingRow/group`.
+            package var group: Components.Schemas.NotificationGroup
+            /// The kind of the row: `ordinary` (what other users did; in the app on and email off by
+            /// default), `moderator` (to the holders of the permission it needs; both on by default),
+            /// or `instance` (the instance's notices to the user; always in the app, but for
+            /// `announcement`, `auto_delete_limit`, and `scheduled_status_failed`, which are on by default).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingRow/section`.
+            @frozen package enum SectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ordinary = "ordinary"
+                case moderator = "moderator"
+                case instance = "instance"
+            }
+            /// The kind of the row: `ordinary` (what other users did; in the app on and email off by
+            /// default), `moderator` (to the holders of the permission it needs; both on by default),
+            /// or `instance` (the instance's notices to the user; always in the app, but for
+            /// `announcement`, `auto_delete_limit`, and `scheduled_status_failed`, which are on by default).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingRow/section`.
+            package var section: Components.Schemas.NotificationSettingRow.SectionPayload
+            /// The notification types of the row.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingRow/types`.
+            package var types: [Components.Schemas.NotificationType]
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingRow/in_app`.
+            package var inApp: Components.Schemas.NotificationSettingCell
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingRow/email`.
+            package var email: Components.Schemas.NotificationSettingCell?
+            /// Creates a new `NotificationSettingRow`.
+            ///
+            /// - Parameters:
+            ///   - group:
+            ///   - section: The kind of the row: `ordinary` (what other users did; in the app on and email off by
+            ///   - types: The notification types of the row.
+            ///   - inApp:
+            ///   - email:
+            package init(
+                group: Components.Schemas.NotificationGroup,
+                section: Components.Schemas.NotificationSettingRow.SectionPayload,
+                types: [Components.Schemas.NotificationType],
+                inApp: Components.Schemas.NotificationSettingCell,
+                email: Components.Schemas.NotificationSettingCell? = nil
+            ) {
+                self.group = group
+                self.section = section
+                self.types = types
+                self.inApp = inApp
+                self.email = email
+            }
+            package enum CodingKeys: String, CodingKey {
+                case group
+                case section
+                case types
+                case inApp = "in_app"
+                case email
+            }
+        }
+        /// The authenticated user's notification settings: the rows the user gets, in the order to
+        /// show them. The moderator rows are only those whose permission the user's roles grant, and
+        /// `supporter` is there only while the supporter program is enabled (`Instance.supporters_enabled`).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationSettings`.
+        package struct NotificationSettings: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NotificationSettings/rows`.
+            package var rows: [Components.Schemas.NotificationSettingRow]
+            /// Creates a new `NotificationSettings`.
+            ///
+            /// - Parameters:
+            ///   - rows:
+            package init(rows: [Components.Schemas.NotificationSettingRow]) {
+                self.rows = rows
+            }
+            package enum CodingKeys: String, CodingKey {
+                case rows
+            }
+        }
+        /// Changes of the authenticated user's notification settings.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate`.
+        package struct NotificationSettingsUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/ChangesPayload`.
+            package struct ChangesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/ChangesPayload/group`.
+                package var group: Components.Schemas.NotificationGroup
+                /// The channel to change.
+                ///
+                /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/ChangesPayload/channel`.
+                @frozen package enum ChannelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case inApp = "in_app"
+                    case email = "email"
+                }
+                /// The channel to change.
+                ///
+                /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/ChangesPayload/channel`.
+                package var channel: Components.Schemas.NotificationSettingsUpdate.ChangesPayloadPayload.ChannelPayload
+                /// Whether the user gets the row's notifications through the channel.
+                ///
+                /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/ChangesPayload/enabled`.
+                package var enabled: Swift.Bool
+                /// Creates a new `ChangesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - group:
+                ///   - channel: The channel to change.
+                ///   - enabled: Whether the user gets the row's notifications through the channel.
+                package init(
+                    group: Components.Schemas.NotificationGroup,
+                    channel: Components.Schemas.NotificationSettingsUpdate.ChangesPayloadPayload.ChannelPayload,
+                    enabled: Swift.Bool
+                ) {
+                    self.group = group
+                    self.channel = channel
+                    self.enabled = enabled
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case group
+                    case channel
+                    case enabled
+                }
+            }
+            /// The cells to change; the others keep their values. Each names a row the user gets and a
+            /// channel that is not fixed.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/changes`.
+            package typealias ChangesPayload = [Components.Schemas.NotificationSettingsUpdate.ChangesPayloadPayload]
+            /// The cells to change; the others keep their values. Each names a row the user gets and a
+            /// channel that is not fixed.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/changes`.
+            package var changes: Components.Schemas.NotificationSettingsUpdate.ChangesPayload
+            /// Creates a new `NotificationSettingsUpdate`.
+            ///
+            /// - Parameters:
+            ///   - changes: The cells to change; the others keep their values. Each names a row the user gets and a
+            package init(changes: Components.Schemas.NotificationSettingsUpdate.ChangesPayload) {
+                self.changes = changes
+            }
+            package enum CodingKeys: String, CodingKey {
+                case changes
             }
         }
         /// The kind of a notification. `account` is the account that acted: the follower
@@ -6063,6 +8724,204 @@ extension Components {
                 case visibilities
             }
         }
+        /// The authenticated user's preferences.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Preferences`.
+        package struct Preferences: Codable, Hashable, Sendable {
+            /// The UI locale, a BCP 47 language tag.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/locale`.
+            package var locale: Swift.String
+            /// Whether clients with a browser show its language instead of `locale`, or the server's default
+            /// language when the browser names none they have. They keep `locale` at what they last detected,
+            /// for what has no browser (email, push). True for a new user.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/locale_follows_browser`.
+            package var localeFollowsBrowser: Swift.Bool
+            /// The time zone, an IANA name such as `Asia/Tokyo`; `UTC` until one is chosen.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/time_zone`.
+            package var timeZone: Swift.String
+            /// Whether a time zone has been chosen: false for a new user until a request sets
+            /// `time_zone`. Clients may then set it to the device's time zone.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/time_zone_chosen`.
+            package var timeZoneChosen: Swift.Bool
+            /// Whether clients with a browser show dates in its time zone instead of `time_zone`. They keep
+            /// `time_zone` at what they last detected, for what has no browser. True for a new user.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/time_zone_follows_browser`.
+            package var timeZoneFollowsBrowser: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Preferences/default_visibility`.
+            package var defaultVisibility: Components.Schemas.Visibility
+            /// Who may reply to, boost, and quote the user's new statuses, for the kinds their
+            /// `interaction_policy` leaves out. Everyone at once for a new user.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/default_interaction_policy`.
+            package struct DefaultInteractionPolicyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Preferences/default_interaction_policy/value1`.
+                package var value1: Components.Schemas.InteractionPolicy
+                /// Creates a new `DefaultInteractionPolicyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionPolicy) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Who may reply to, boost, and quote the user's new statuses, for the kinds their
+            /// `interaction_policy` leaves out. Everyone at once for a new user.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/default_interaction_policy`.
+            package var defaultInteractionPolicy: Components.Schemas.Preferences.DefaultInteractionPolicyPayload
+            /// The language of new posts that name none, a BCP 47 language tag; `und` when undetermined.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/default_post_language`.
+            package var defaultPostLanguage: Swift.String
+            /// Whether clients ask for a description before posting media without one.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/require_media_description`.
+            package var requireMediaDescription: Swift.Bool
+            /// Whether emails no longer reach the primary address, read-only; omitted when they do.
+            /// After a `hard_bounce`, the user asks for the verification email again
+            /// (`POST /accounts/email/verification`) to show that the address works.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/email_suppression`.
+            package struct EmailSuppressionPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Preferences/email_suppression/value1`.
+                package var value1: Components.Schemas.EmailSuppression
+                /// Creates a new `EmailSuppressionPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.EmailSuppression) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Whether emails no longer reach the primary address, read-only; omitted when they do.
+            /// After a `hard_bounce`, the user asks for the verification email again
+            /// (`POST /accounts/email/verification`) to show that the address works.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/email_suppression`.
+            package var emailSuppression: Components.Schemas.Preferences.EmailSuppressionPayload?
+            /// Whether the web client inserts new timeline posts without asking, instead of offering them
+            /// behind a "show new posts" button. On for a new user; the same on every device.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/timeline_auto_insert`.
+            package var timelineAutoInsert: Swift.Bool
+            /// How the web client shows link cards: `large`, with the image above the text, or `small`, with
+            /// a square image beside it. `large` for a new user; the same on every device.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/link_card_size`.
+            package struct LinkCardSizePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Preferences/link_card_size/value1`.
+                package var value1: Components.Schemas.LinkCardSize
+                /// Creates a new `LinkCardSizePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.LinkCardSize) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// How the web client shows link cards: `large`, with the image above the text, or `small`, with
+            /// a square image beside it. `large` for a new user; the same on every device.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/link_card_size`.
+            package var linkCardSize: Components.Schemas.Preferences.LinkCardSizePayload
+            /// The languages that timelines show, sorted; empty shows every language.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Preferences/timeline_languages`.
+            package var timelineLanguages: [Swift.String]
+            /// Creates a new `Preferences`.
+            ///
+            /// - Parameters:
+            ///   - locale: The UI locale, a BCP 47 language tag.
+            ///   - localeFollowsBrowser: Whether clients with a browser show its language instead of `locale`, or the server's default
+            ///   - timeZone: The time zone, an IANA name such as `Asia/Tokyo`; `UTC` until one is chosen.
+            ///   - timeZoneChosen: Whether a time zone has been chosen: false for a new user until a request sets
+            ///   - timeZoneFollowsBrowser: Whether clients with a browser show dates in its time zone instead of `time_zone`. They keep
+            ///   - defaultVisibility:
+            ///   - defaultInteractionPolicy: Who may reply to, boost, and quote the user's new statuses, for the kinds their
+            ///   - defaultPostLanguage: The language of new posts that name none, a BCP 47 language tag; `und` when undetermined.
+            ///   - requireMediaDescription: Whether clients ask for a description before posting media without one.
+            ///   - emailSuppression: Whether emails no longer reach the primary address, read-only; omitted when they do.
+            ///   - timelineAutoInsert: Whether the web client inserts new timeline posts without asking, instead of offering them
+            ///   - linkCardSize: How the web client shows link cards: `large`, with the image above the text, or `small`, with
+            ///   - timelineLanguages: The languages that timelines show, sorted; empty shows every language.
+            package init(
+                locale: Swift.String,
+                localeFollowsBrowser: Swift.Bool,
+                timeZone: Swift.String,
+                timeZoneChosen: Swift.Bool,
+                timeZoneFollowsBrowser: Swift.Bool,
+                defaultVisibility: Components.Schemas.Visibility,
+                defaultInteractionPolicy: Components.Schemas.Preferences.DefaultInteractionPolicyPayload,
+                defaultPostLanguage: Swift.String,
+                requireMediaDescription: Swift.Bool,
+                emailSuppression: Components.Schemas.Preferences.EmailSuppressionPayload? = nil,
+                timelineAutoInsert: Swift.Bool,
+                linkCardSize: Components.Schemas.Preferences.LinkCardSizePayload,
+                timelineLanguages: [Swift.String]
+            ) {
+                self.locale = locale
+                self.localeFollowsBrowser = localeFollowsBrowser
+                self.timeZone = timeZone
+                self.timeZoneChosen = timeZoneChosen
+                self.timeZoneFollowsBrowser = timeZoneFollowsBrowser
+                self.defaultVisibility = defaultVisibility
+                self.defaultInteractionPolicy = defaultInteractionPolicy
+                self.defaultPostLanguage = defaultPostLanguage
+                self.requireMediaDescription = requireMediaDescription
+                self.emailSuppression = emailSuppression
+                self.timelineAutoInsert = timelineAutoInsert
+                self.linkCardSize = linkCardSize
+                self.timelineLanguages = timelineLanguages
+            }
+            package enum CodingKeys: String, CodingKey {
+                case locale
+                case localeFollowsBrowser = "locale_follows_browser"
+                case timeZone = "time_zone"
+                case timeZoneChosen = "time_zone_chosen"
+                case timeZoneFollowsBrowser = "time_zone_follows_browser"
+                case defaultVisibility = "default_visibility"
+                case defaultInteractionPolicy = "default_interaction_policy"
+                case defaultPostLanguage = "default_post_language"
+                case requireMediaDescription = "require_media_description"
+                case emailSuppression = "email_suppression"
+                case timelineAutoInsert = "timeline_auto_insert"
+                case linkCardSize = "link_card_size"
+                case timelineLanguages = "timeline_languages"
+            }
+        }
         /// An RFC 9457 problem document. Besides `about:blank`, `type` is one of
         ///
         /// - `/api/v1/problems/unauthenticated` (401): the operation needs an access token and
@@ -6214,6 +9073,8 @@ extension Components {
         ///   the plan (`PATCH /admin/supporter_plans/{id}`). Its badge changes as any role's.
         /// - `/api/v1/problems/breaks-supporter-roles` (409): the change would put a staff role (one
         ///   with a moderation or server permission) at or below the role of a supporter plan.
+        /// - `/api/v1/problems/exchange-rates-from-plugin` (409): the exchange rates come from a
+        ///   plugin in the deployment's configuration, so none is entered by hand.
         /// - `/api/v1/problems/supporters-unavailable` (409): the supporter program needs a payment
         ///   provider in the deployment's configuration and a server that sends email.
         /// - `/api/v1/problems/live-subscriptions` (409): subscriptions to the supporter plans go on;
@@ -6585,6 +9446,13 @@ extension Components {
                 case alerts
             }
         }
+        /// How a client shows link cards.
+        ///
+        /// - Remark: Generated from `#/components/schemas/LinkCardSize`.
+        @frozen package enum LinkCardSize: String, Codable, Hashable, Sendable, CaseIterable {
+            case large = "large"
+            case small = "small"
+        }
         /// Whom an interaction policy admits, narrowest first: `nobody` the author alone, `mentioned`
         /// the accounts the status mentions, `followers` the author's followers and the accounts the
         /// status mentions, `everyone` anyone who may see the status. The author always may interact.
@@ -6609,6 +9477,14 @@ extension Components {
         @frozen package enum InteractionApprovalState: String, Codable, Hashable, Sendable, CaseIterable {
             case pending = "pending"
             case rejected = "rejected"
+        }
+        /// An interaction that an interaction policy governs (a reply, a boost, or a quote).
+        ///
+        /// - Remark: Generated from `#/components/schemas/InteractionKind`.
+        @frozen package enum InteractionKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case reply = "reply"
+            case announce = "announce"
+            case quote = "quote"
         }
         /// Who may reply to, boost, and quote a status. Whatever the policy, a followers-only status is
         /// boosted and quoted only by its author, a direct one is neither boosted nor quoted, and a reply
@@ -6664,6 +9540,190 @@ extension Components {
                 case reply
                 case announce
                 case quote
+            }
+        }
+        /// A reply to, a boost of, or a quote of a status of the authenticated user that waits for the
+        /// user's approval, because only the manual rule of the status's interaction policy admits the
+        /// account that interacts.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InteractionRequest`.
+        package struct InteractionRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/kind`.
+            package var kind: Components.Schemas.InteractionKind
+            /// `pending` until the user answers; then `accepted` or `rejected`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/state`.
+            @frozen package enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case pending = "pending"
+                case accepted = "accepted"
+                case rejected = "rejected"
+            }
+            /// `pending` until the user answers; then `accepted` or `rejected`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/state`.
+            package var state: Components.Schemas.InteractionRequest.StatePayload
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/created_at`.
+            package var createdAt: Foundation.Date
+            /// The account that interacts.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/account`.
+            package struct AccountPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InteractionRequest/account/value1`.
+                package var value1: Components.Schemas.Account
+                /// Creates a new `AccountPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Account) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The account that interacts.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/account`.
+            package var account: Components.Schemas.InteractionRequest.AccountPayload
+            /// The status of the user that the account interacts with.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/status`.
+            package struct StatusPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InteractionRequest/status/value1`.
+                package var value1: Components.Schemas.Status
+                /// Creates a new `StatusPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Status) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The status of the user that the account interacts with.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/status`.
+            package var status: Components.Schemas.InteractionRequest.StatusPayload
+            /// The reply or the quoting status, when the server has it and the user may see it; omitted
+            /// for a boost, and for a reply that a remote server sends only once it is approved.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/interacting_status`.
+            package struct InteractingStatusPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InteractionRequest/interacting_status/value1`.
+                package var value1: Components.Schemas.Status
+                /// Creates a new `InteractingStatusPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Status) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The reply or the quoting status, when the server has it and the user may see it; omitted
+            /// for a boost, and for a reply that a remote server sends only once it is approved.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionRequest/interacting_status`.
+            package var interactingStatus: Components.Schemas.InteractionRequest.InteractingStatusPayload?
+            /// Creates a new `InteractionRequest`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - kind:
+            ///   - state: `pending` until the user answers; then `accepted` or `rejected`.
+            ///   - createdAt:
+            ///   - account: The account that interacts.
+            ///   - status: The status of the user that the account interacts with.
+            ///   - interactingStatus: The reply or the quoting status, when the server has it and the user may see it; omitted
+            package init(
+                id: Components.Schemas.Id,
+                kind: Components.Schemas.InteractionKind,
+                state: Components.Schemas.InteractionRequest.StatePayload,
+                createdAt: Foundation.Date,
+                account: Components.Schemas.InteractionRequest.AccountPayload,
+                status: Components.Schemas.InteractionRequest.StatusPayload,
+                interactingStatus: Components.Schemas.InteractionRequest.InteractingStatusPayload? = nil
+            ) {
+                self.id = id
+                self.kind = kind
+                self.state = state
+                self.createdAt = createdAt
+                self.account = account
+                self.status = status
+                self.interactingStatus = interactingStatus
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case state
+                case createdAt = "created_at"
+                case account
+                case status
+                case interactingStatus = "interacting_status"
+            }
+        }
+        /// A page of interaction requests.
+        ///
+        /// - Remark: Generated from `#/components/schemas/InteractionRequestPage`.
+        package struct InteractionRequestPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InteractionRequestPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/InteractionRequestPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InteractionRequestPage/value2/items`.
+                package var items: [Components.Schemas.InteractionRequest]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.InteractionRequest]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/InteractionRequestPage/value2`.
+            package var value2: Components.Schemas.InteractionRequestPage.Value2Payload
+            /// Creates a new `InteractionRequestPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.InteractionRequestPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
             }
         }
         /// A change of an interaction policy: the kinds left out keep their rules. Interactions approved
@@ -6908,6 +9968,27 @@ extension Components {
             case blockedAccount = "blocked_account"
             case blockedDomain = "blocked_domain"
             case mutedAccount = "muted_account"
+        }
+        /// The emoji to react with.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ReactToStatusRequest`.
+        package struct ReactToStatusRequest: Codable, Hashable, Sendable {
+            /// A Unicode emoji, or the shortcode of a custom emoji of this server (the `name` of
+            /// its `ReactionEmoji`; colons around it are accepted).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReactToStatusRequest/emoji`.
+            package var emoji: Swift.String
+            /// Creates a new `ReactToStatusRequest`.
+            ///
+            /// - Parameters:
+            ///   - emoji: A Unicode emoji, or the shortcode of a custom emoji of this server (the `name` of
+            package init(emoji: Swift.String) {
+                self.emoji = emoji
+            }
+            package enum CodingKeys: String, CodingKey {
+                case emoji
+            }
         }
         /// The emoji of a reaction: a Unicode emoji, or a custom emoji with its image. A custom
         /// emoji of another server is shown as it is and cannot be used to react from here.
@@ -7308,6 +10389,50 @@ extension Components {
             case violation = "violation"
             case other = "other"
         }
+        /// A page of the user's reports, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ReportPage`.
+        package struct ReportPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ReportPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/ReportPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ReportPage/value2/items`.
+                package var items: [Components.Schemas.Report]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.Report]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ReportPage/value2`.
+            package var value2: Components.Schemas.ReportPage.Value2Payload
+            /// Creates a new `ReportPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.ReportPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// `open`: the report awaits the moderators. `resolved`: the moderators handled it.
         ///
         ///
@@ -7331,6 +10456,124 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/SpoilerText`.
         package typealias SpoilerText = Swift.String
+        /// The cover image of an article: one of the user's own uploads that finished processing (422
+        /// otherwise), with its alternative text; omitted for none.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticleCoverInput`.
+        package struct ArticleCoverInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ArticleCoverInput/value1`.
+            package var value1: Components.Schemas.StatusMediaItem
+            /// Creates a new `ArticleCoverInput`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            package init(value1: Components.Schemas.StatusMediaItem) {
+                self.value1 = value1
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+            }
+        }
+        /// The body of an article as publishing it would store it.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticlePreview`.
+        package struct ArticlePreview: Codable, Hashable, Sendable {
+            /// The body as sanitized HTML, the same as the published article's `content`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/content`.
+            package var content: Swift.String
+            /// The summary the article would get.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/summary`.
+            package var summary: Swift.String
+            /// Whether `summary` is made from the body, because the one sent was blank.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/summary_from_body`.
+            package var summaryFromBody: Swift.Bool
+            /// The UTF-8 bytes of `content`; over `max_bytes`, publishing is a 422.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/bytes`.
+            package var bytes: Swift.Int
+            /// The most bytes of `content` (`Instance.limits.articles.max_bytes`).
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/max_bytes`.
+            package var maxBytes: Swift.Int
+            /// The number of the user's own uploads that the body shows as images; over `max_images`, publishing is a 422.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/images`.
+            package var images: Swift.Int
+            /// The most images of the body (`Instance.limits.articles.max_images`).
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreview/max_images`.
+            package var maxImages: Swift.Int
+            /// Creates a new `ArticlePreview`.
+            ///
+            /// - Parameters:
+            ///   - content: The body as sanitized HTML, the same as the published article's `content`.
+            ///   - summary: The summary the article would get.
+            ///   - summaryFromBody: Whether `summary` is made from the body, because the one sent was blank.
+            ///   - bytes: The UTF-8 bytes of `content`; over `max_bytes`, publishing is a 422.
+            ///   - maxBytes: The most bytes of `content` (`Instance.limits.articles.max_bytes`).
+            ///   - images: The number of the user's own uploads that the body shows as images; over `max_images`, publishing is a 422.
+            ///   - maxImages: The most images of the body (`Instance.limits.articles.max_images`).
+            package init(
+                content: Swift.String,
+                summary: Swift.String,
+                summaryFromBody: Swift.Bool,
+                bytes: Swift.Int,
+                maxBytes: Swift.Int,
+                images: Swift.Int,
+                maxImages: Swift.Int
+            ) {
+                self.content = content
+                self.summary = summary
+                self.summaryFromBody = summaryFromBody
+                self.bytes = bytes
+                self.maxBytes = maxBytes
+                self.images = images
+                self.maxImages = maxImages
+            }
+            package enum CodingKeys: String, CodingKey {
+                case content
+                case summary
+                case summaryFromBody = "summary_from_body"
+                case bytes
+                case maxBytes = "max_bytes"
+                case images
+                case maxImages = "max_images"
+            }
+        }
+        /// The body of an article to preview.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticlePreviewRequest`.
+        package struct ArticlePreviewRequest: Codable, Hashable, Sendable {
+            /// The body in Markdown, as `createArticle` takes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArticlePreviewRequest/text`.
+            package var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ArticlePreviewRequest/summary`.
+            package var summary: Components.Schemas.ArticleSummary?
+            /// Creates a new `ArticlePreviewRequest`.
+            ///
+            /// - Parameters:
+            ///   - text: The body in Markdown, as `createArticle` takes it.
+            ///   - summary:
+            package init(
+                text: Swift.String,
+                summary: Components.Schemas.ArticleSummary? = nil
+            ) {
+                self.text = text
+                self.summary = summary
+            }
+            package enum CodingKeys: String, CodingKey {
+                case text
+                case summary
+            }
+        }
         /// What the author wrote of an article besides its Markdown body, for editing it.
         ///
         /// - Remark: Generated from `#/components/schemas/ArticleSource`.
@@ -7394,6 +10637,203 @@ extension Components {
                 case summary
                 case cover
                 case tags
+            }
+        }
+        /// The summary of an article, as plain text. Omitted or blank, the server makes one from the
+        /// start of the body (about 200 characters, cut at the end of a sentence or word). It is a
+        /// summary, never a content warning.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticleSummary`.
+        package typealias ArticleSummary = Swift.String
+        /// The hashtags of an article, with or without `#`; the hashtag timelines and search show the
+        /// article under them. A name that is no hashtag is a 422. The `#name` in the body are text.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticleTagsInput`.
+        package typealias ArticleTagsInput = [Swift.String]
+        /// The body of an article in Markdown, as `createArticle` describes it. Its HTML may be at most
+        /// `Instance.limits.articles.max_bytes` bytes.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticleText`.
+        package typealias ArticleText = Swift.String
+        /// The title of an article, as plain text; surrounding spaces are dropped, and a blank title is a 422.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ArticleTitle`.
+        package typealias ArticleTitle = Swift.String
+        /// A new article.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CreateArticleRequest`.
+        package struct CreateArticleRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/title`.
+            package var title: Components.Schemas.ArticleTitle
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/summary`.
+            package var summary: Components.Schemas.ArticleSummary?
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/cover`.
+            package var cover: Components.Schemas.ArticleCoverInput?
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/text`.
+            package var text: Components.Schemas.ArticleText
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/tags`.
+            package var tags: Components.Schemas.ArticleTagsInput?
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/language`.
+            package var language: Components.Schemas.StatusLanguageInput?
+            /// The visibility; an article is never `direct` (422).
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/visibility`.
+            package struct VisibilityPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/visibility/value1`.
+                package var value1: Components.Schemas.Visibility
+                /// Creates a new `VisibilityPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Visibility) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The visibility; an article is never `direct` (422).
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/visibility`.
+            package var visibility: Components.Schemas.CreateArticleRequest.VisibilityPayload
+            /// Whether the body and the cover are folded behind the title and the summary.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/sensitive`.
+            package var sensitive: Swift.Bool?
+            /// Who may reply to, boost, and quote the new article; the kinds left out take the user's
+            /// `default_interaction_policy`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/interaction_policy`.
+            package struct InteractionPolicyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/interaction_policy/value1`.
+                package var value1: Components.Schemas.InteractionPolicyChange
+                /// Creates a new `InteractionPolicyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionPolicyChange) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Who may reply to, boost, and quote the new article; the kinds left out take the user's
+            /// `default_interaction_policy`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateArticleRequest/interaction_policy`.
+            package var interactionPolicy: Components.Schemas.CreateArticleRequest.InteractionPolicyPayload?
+            /// Creates a new `CreateArticleRequest`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - summary:
+            ///   - cover:
+            ///   - text:
+            ///   - tags:
+            ///   - language:
+            ///   - visibility: The visibility; an article is never `direct` (422).
+            ///   - sensitive: Whether the body and the cover are folded behind the title and the summary.
+            ///   - interactionPolicy: Who may reply to, boost, and quote the new article; the kinds left out take the user's
+            package init(
+                title: Components.Schemas.ArticleTitle,
+                summary: Components.Schemas.ArticleSummary? = nil,
+                cover: Components.Schemas.ArticleCoverInput? = nil,
+                text: Components.Schemas.ArticleText,
+                tags: Components.Schemas.ArticleTagsInput? = nil,
+                language: Components.Schemas.StatusLanguageInput? = nil,
+                visibility: Components.Schemas.CreateArticleRequest.VisibilityPayload,
+                sensitive: Swift.Bool? = nil,
+                interactionPolicy: Components.Schemas.CreateArticleRequest.InteractionPolicyPayload? = nil
+            ) {
+                self.title = title
+                self.summary = summary
+                self.cover = cover
+                self.text = text
+                self.tags = tags
+                self.language = language
+                self.visibility = visibility
+                self.sensitive = sensitive
+                self.interactionPolicy = interactionPolicy
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case summary
+                case cover
+                case text
+                case tags
+                case language
+                case visibility
+                case sensitive
+                case interactionPolicy = "interaction_policy"
+            }
+        }
+        /// The new content of an article.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EditArticleRequest`.
+        package struct EditArticleRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/title`.
+            package var title: Components.Schemas.ArticleTitle
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/summary`.
+            package var summary: Components.Schemas.ArticleSummary?
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/cover`.
+            package var cover: Components.Schemas.ArticleCoverInput?
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/text`.
+            package var text: Components.Schemas.ArticleText
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/tags`.
+            package var tags: Components.Schemas.ArticleTagsInput?
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/language`.
+            package var language: Components.Schemas.StatusLanguageInput?
+            /// Whether the body and the cover are folded behind the title and the summary.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EditArticleRequest/sensitive`.
+            package var sensitive: Swift.Bool?
+            /// Creates a new `EditArticleRequest`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - summary:
+            ///   - cover:
+            ///   - text:
+            ///   - tags:
+            ///   - language:
+            ///   - sensitive: Whether the body and the cover are folded behind the title and the summary.
+            package init(
+                title: Components.Schemas.ArticleTitle,
+                summary: Components.Schemas.ArticleSummary? = nil,
+                cover: Components.Schemas.ArticleCoverInput? = nil,
+                text: Components.Schemas.ArticleText,
+                tags: Components.Schemas.ArticleTagsInput? = nil,
+                language: Components.Schemas.StatusLanguageInput? = nil,
+                sensitive: Swift.Bool? = nil
+            ) {
+                self.title = title
+                self.summary = summary
+                self.cover = cover
+                self.text = text
+                self.tags = tags
+                self.language = language
+                self.sensitive = sensitive
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case summary
+                case cover
+                case text
+                case tags
+                case language
+                case sensitive
             }
         }
         /// The limits of the body of an article (the instance settings `max_article_bytes` and
@@ -7485,6 +10925,35 @@ extension Components {
                 case title
                 case summary
                 case cover
+            }
+        }
+        /// The title and summary of one revision of an article.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusEditArticle`.
+        package struct StatusEditArticle: Codable, Hashable, Sendable {
+            /// The title of the revision.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEditArticle/title`.
+            package var title: Swift.String
+            /// The summary of the revision.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEditArticle/summary`.
+            package var summary: Swift.String
+            /// Creates a new `StatusEditArticle`.
+            ///
+            /// - Parameters:
+            ///   - title: The title of the revision.
+            ///   - summary: The summary of the revision.
+            package init(
+                title: Swift.String,
+                summary: Swift.String
+            ) {
+                self.title = title
+                self.summary = summary
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case summary
             }
         }
         /// The board of an event that a status is posted on (`listEventBoard`). A board post is seen only
@@ -7971,6 +11440,15 @@ extension Components {
                     yield &self.storage.value.card
                 }
             }
+            /// - Remark: Generated from `#/components/schemas/Status/voice_room`.
+            package var voiceRoom: Components.Schemas.StatusVoiceRoom? {
+                get  {
+                    self.storage.value.voiceRoom
+                }
+                _modify {
+                    yield &self.storage.value.voiceRoom
+                }
+            }
             /// The status that this status quotes; omitted when it quotes none, and in a
             /// `quoted_status`.
             ///
@@ -8143,6 +11621,7 @@ extension Components {
             ///   - boostApproval: The approval of the authenticated user's boost of the status by its author, while it is
             ///   - poll:
             ///   - card:
+            ///   - voiceRoom:
             ///   - quote: The status that this status quotes; omitted when it quotes none, and in a
             ///   - eventBoard: The board of an event that the status is posted on; omitted for any other status.
             ///   - permissions: What the authenticated user may do with the status: reply to it, boost it, and quote it.
@@ -8183,6 +11662,7 @@ extension Components {
                 boostApproval: Components.Schemas.Status.BoostApprovalPayload? = nil,
                 poll: Components.Schemas.Poll? = nil,
                 card: Components.Schemas.LinkCard? = nil,
+                voiceRoom: Components.Schemas.StatusVoiceRoom? = nil,
                 quote: Components.Schemas.Status.QuotePayload? = nil,
                 eventBoard: Components.Schemas.Status.EventBoardPayload? = nil,
                 permissions: Components.Schemas.Status.PermissionsPayload? = nil,
@@ -8224,6 +11704,7 @@ extension Components {
                     boostApproval: boostApproval,
                     poll: poll,
                     card: card,
+                    voiceRoom: voiceRoom,
                     quote: quote,
                     eventBoard: eventBoard,
                     permissions: permissions,
@@ -8266,6 +11747,7 @@ extension Components {
                 case boostApproval = "boost_approval"
                 case poll
                 case card
+                case voiceRoom = "voice_room"
                 case quote
                 case eventBoard = "event_board"
                 case permissions
@@ -8481,6 +11963,8 @@ extension Components {
                 var poll: Components.Schemas.Poll?
                 /// - Remark: Generated from `#/components/schemas/Status/card`.
                 var card: Components.Schemas.LinkCard?
+                /// - Remark: Generated from `#/components/schemas/Status/voice_room`.
+                var voiceRoom: Components.Schemas.StatusVoiceRoom?
                 /// The status that this status quotes; omitted when it quotes none, and in a
                 /// `quoted_status`.
                 ///
@@ -8623,6 +12107,7 @@ extension Components {
                     boostApproval: Components.Schemas.Status.BoostApprovalPayload? = nil,
                     poll: Components.Schemas.Poll? = nil,
                     card: Components.Schemas.LinkCard? = nil,
+                    voiceRoom: Components.Schemas.StatusVoiceRoom? = nil,
                     quote: Components.Schemas.Status.QuotePayload? = nil,
                     eventBoard: Components.Schemas.Status.EventBoardPayload? = nil,
                     permissions: Components.Schemas.Status.PermissionsPayload? = nil,
@@ -8663,6 +12148,7 @@ extension Components {
                     self.boostApproval = boostApproval
                     self.poll = poll
                     self.card = card
+                    self.voiceRoom = voiceRoom
                     self.quote = quote
                     self.eventBoard = eventBoard
                     self.permissions = permissions
@@ -8698,6 +12184,114 @@ extension Components {
             package enum CodingKeys: String, CodingKey {
                 case ancestors
                 case descendants
+            }
+        }
+        /// One revision of a status.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusEdit`.
+        package struct StatusEdit: Codable, Hashable, Sendable {
+            /// The text of the revision as sanitized HTML; for an article, its body.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/content`.
+            package var content: Swift.String
+            /// The title and summary of the revision of an article; omitted for a post.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/article`.
+            package struct ArticlePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/StatusEdit/article/value1`.
+                package var value1: Components.Schemas.StatusEditArticle
+                /// Creates a new `ArticlePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.StatusEditArticle) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The title and summary of the revision of an article; omitted for a post.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/article`.
+            package var article: Components.Schemas.StatusEdit.ArticlePayload?
+            /// The content warning of the revision; empty when there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/spoiler_text`.
+            package var spoilerText: Swift.String
+            /// Whether the media of the revision are sensitive.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/sensitive`.
+            package var sensitive: Swift.Bool
+            /// When the revision was made; the first one is when the status was posted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/created_at`.
+            package var createdAt: Foundation.Date
+            /// The media the revision attaches, in order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/media_attachments`.
+            package var mediaAttachments: [Components.Schemas.MediaAttachment]
+            /// The custom emoji of the revision's text and content warning, as `Status.emojis`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusEdit/emojis`.
+            package var emojis: [Components.Schemas.CustomEmoji]
+            /// Creates a new `StatusEdit`.
+            ///
+            /// - Parameters:
+            ///   - content: The text of the revision as sanitized HTML; for an article, its body.
+            ///   - article: The title and summary of the revision of an article; omitted for a post.
+            ///   - spoilerText: The content warning of the revision; empty when there is none.
+            ///   - sensitive: Whether the media of the revision are sensitive.
+            ///   - createdAt: When the revision was made; the first one is when the status was posted.
+            ///   - mediaAttachments: The media the revision attaches, in order.
+            ///   - emojis: The custom emoji of the revision's text and content warning, as `Status.emojis`.
+            package init(
+                content: Swift.String,
+                article: Components.Schemas.StatusEdit.ArticlePayload? = nil,
+                spoilerText: Swift.String,
+                sensitive: Swift.Bool,
+                createdAt: Foundation.Date,
+                mediaAttachments: [Components.Schemas.MediaAttachment],
+                emojis: [Components.Schemas.CustomEmoji]
+            ) {
+                self.content = content
+                self.article = article
+                self.spoilerText = spoilerText
+                self.sensitive = sensitive
+                self.createdAt = createdAt
+                self.mediaAttachments = mediaAttachments
+                self.emojis = emojis
+            }
+            package enum CodingKeys: String, CodingKey {
+                case content
+                case article
+                case spoilerText = "spoiler_text"
+                case sensitive
+                case createdAt = "created_at"
+                case mediaAttachments = "media_attachments"
+                case emojis
+            }
+        }
+        /// The revisions of a status.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusHistory`.
+        package struct StatusHistory: Codable, Hashable, Sendable {
+            /// The revisions, oldest first.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusHistory/items`.
+            package var items: [Components.Schemas.StatusEdit]
+            /// Creates a new `StatusHistory`.
+            ///
+            /// - Parameters:
+            ///   - items: The revisions, oldest first.
+            package init(items: [Components.Schemas.StatusEdit]) {
+                self.items = items
+            }
+            package enum CodingKeys: String, CodingKey {
+                case items
             }
         }
         /// A BCP 47 language tag; omitted means the user's default post language.
@@ -8912,6 +12506,83 @@ extension Components {
                 try self.value2.encode(to: encoder)
             }
         }
+        /// A page of the emoji reactions to a status, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusReactionPage`.
+        package struct StatusReactionPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StatusReactionPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/StatusReactionPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/StatusReactionPage/value2/items`.
+                package var items: [Components.Schemas.StatusReactor]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.StatusReactor]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/StatusReactionPage/value2`.
+            package var value2: Components.Schemas.StatusReactionPage.Value2Payload
+            /// Creates a new `StatusReactionPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.StatusReactionPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// One emoji reaction to a status, with the account that reacted.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusReactor`.
+        package struct StatusReactor: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StatusReactor/account`.
+            package var account: Components.Schemas.Account
+            /// - Remark: Generated from `#/components/schemas/StatusReactor/emoji`.
+            package var emoji: Components.Schemas.ReactionEmoji
+            /// When the account reacted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusReactor/created_at`.
+            package var createdAt: Foundation.Date
+            /// Creates a new `StatusReactor`.
+            ///
+            /// - Parameters:
+            ///   - account:
+            ///   - emoji:
+            ///   - createdAt: When the account reacted.
+            package init(
+                account: Components.Schemas.Account,
+                emoji: Components.Schemas.ReactionEmoji,
+                createdAt: Foundation.Date
+            ) {
+                self.account = account
+                self.emoji = emoji
+                self.createdAt = createdAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case account
+                case emoji
+                case createdAt = "created_at"
+            }
+        }
         /// What the author typed, for editing a status.
         ///
         /// - Remark: Generated from `#/components/schemas/StatusSource`.
@@ -8983,6 +12654,119 @@ extension Components {
                 case article
             }
         }
+        /// A post in another language. It belongs to the version of the post that was current when it was asked for.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusTranslation`.
+        package struct StatusTranslation: Codable, Hashable, Sendable {
+            /// The language of this answer, as a BCP 47 tag.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/language`.
+            package var language: Swift.String
+            /// The language translated from, which a provider may have detected; `und` when it is not known.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/source_language`.
+            package var sourceLanguage: Swift.String
+            /// The text as sanitized HTML, with the mentions, hashtags, links, custom emoji, and code of the post unchanged.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/content`.
+            package var content: Swift.String
+            /// The content warning, as plain text; empty when the post has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/spoiler_text`.
+            package var spoilerText: Swift.String
+            /// The alt text of the media that has any, in order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/media_attachments`.
+            package var mediaAttachments: [Components.Schemas.StatusTranslationAttachment]
+            /// The titles of the poll's options, in the order of the options; empty when the post has no poll.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/poll_options`.
+            package var pollOptions: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/StatusTranslation/provider`.
+            package var provider: Components.Schemas.TranslationProvider?
+            /// Creates a new `StatusTranslation`.
+            ///
+            /// - Parameters:
+            ///   - language: The language of this answer, as a BCP 47 tag.
+            ///   - sourceLanguage: The language translated from, which a provider may have detected; `und` when it is not known.
+            ///   - content: The text as sanitized HTML, with the mentions, hashtags, links, custom emoji, and code of the post unchanged.
+            ///   - spoilerText: The content warning, as plain text; empty when the post has none.
+            ///   - mediaAttachments: The alt text of the media that has any, in order.
+            ///   - pollOptions: The titles of the poll's options, in the order of the options; empty when the post has no poll.
+            ///   - provider:
+            package init(
+                language: Swift.String,
+                sourceLanguage: Swift.String,
+                content: Swift.String,
+                spoilerText: Swift.String,
+                mediaAttachments: [Components.Schemas.StatusTranslationAttachment],
+                pollOptions: [Swift.String],
+                provider: Components.Schemas.TranslationProvider? = nil
+            ) {
+                self.language = language
+                self.sourceLanguage = sourceLanguage
+                self.content = content
+                self.spoilerText = spoilerText
+                self.mediaAttachments = mediaAttachments
+                self.pollOptions = pollOptions
+                self.provider = provider
+            }
+            package enum CodingKeys: String, CodingKey {
+                case language
+                case sourceLanguage = "source_language"
+                case content
+                case spoilerText = "spoiler_text"
+                case mediaAttachments = "media_attachments"
+                case pollOptions = "poll_options"
+                case provider
+            }
+        }
+        /// The alt text of an attached media file in the language of the translation.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusTranslationAttachment`.
+        package struct StatusTranslationAttachment: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StatusTranslationAttachment/id`.
+            package var id: Components.Schemas.Id
+            /// The alt text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslationAttachment/description`.
+            package var description: Swift.String
+            /// Creates a new `StatusTranslationAttachment`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - description: The alt text.
+            package init(
+                id: Components.Schemas.Id,
+                description: Swift.String
+            ) {
+                self.id = id
+                self.description = description
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case description
+            }
+        }
+        /// What to translate a post into.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusTranslationRequest`.
+        package struct StatusTranslationRequest: Codable, Hashable, Sendable {
+            /// The language to translate into, as a BCP 47 tag.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTranslationRequest/target_language`.
+            package var targetLanguage: Swift.String
+            /// Creates a new `StatusTranslationRequest`.
+            ///
+            /// - Parameters:
+            ///   - targetLanguage: The language to translate into, as a BCP 47 tag.
+            package init(targetLanguage: Swift.String) {
+                self.targetLanguage = targetLanguage
+            }
+            package enum CodingKeys: String, CodingKey {
+                case targetLanguage = "target_language"
+            }
+        }
         /// A hashtag of a status.
         ///
         /// - Remark: Generated from `#/components/schemas/StatusTag`.
@@ -9012,10 +12796,93 @@ extension Components {
                 case url
             }
         }
-        /// The plain text; the server links mentions, hashtags, and URLs.
+        /// The plain text; the server links mentions, hashtags, and URLs. It may be empty or blank only when
+        /// the status has media, and is then stored empty; without media, an empty text is a 422.
+        ///
         ///
         /// - Remark: Generated from `#/components/schemas/StatusText`.
         package typealias StatusText = Swift.String
+        /// The voice chat room of the first link in a status's text to a room of this server
+        /// (`/voice/{id}` on the server's domain), as the user sees it when the status is read: a room
+        /// that a start post announces, or one whose link a status shares. Present only for a signed-in
+        /// user of this server who sees the room; for anyone else it is omitted and the link stays a
+        /// plain link. It does not change while the status is shown: the streams send no update of it.
+        ///
+        /// Clients show it in place of a link card, with its join opening the room's page, and may then
+        /// leave the trailing link to the room out of the text, as for `card`. `host`, `speakers`, and
+        /// `participants_count` are present only while the room is open.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom`.
+        package struct StatusVoiceRoom: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/id`.
+            package var id: Components.Schemas.Id
+            /// Whether the room is open or ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/state`.
+            @frozen package enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case open = "open"
+                case ended = "ended"
+            }
+            /// Whether the room is open or ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/state`.
+            package var state: Components.Schemas.StatusVoiceRoom.StatePayload
+            /// The name of the room.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/name`.
+            package var name: Swift.String
+            /// The icon of the room; omitted when it has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/icon`.
+            package var icon: Components.Schemas.VoiceRoomIcon?
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/host`.
+            package var host: Components.Schemas.Account?
+            /// Up to three of the room's speakers other than its host, in the order they joined.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/speakers`.
+            package var speakers: [Components.Schemas.Account]?
+            /// How many people are in the room, the host included.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusVoiceRoom/participants_count`.
+            package var participantsCount: Swift.Int?
+            /// Creates a new `StatusVoiceRoom`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - state: Whether the room is open or ended.
+            ///   - name: The name of the room.
+            ///   - icon: The icon of the room; omitted when it has none.
+            ///   - host:
+            ///   - speakers: Up to three of the room's speakers other than its host, in the order they joined.
+            ///   - participantsCount: How many people are in the room, the host included.
+            package init(
+                id: Components.Schemas.Id,
+                state: Components.Schemas.StatusVoiceRoom.StatePayload,
+                name: Swift.String,
+                icon: Components.Schemas.VoiceRoomIcon? = nil,
+                host: Components.Schemas.Account? = nil,
+                speakers: [Components.Schemas.Account]? = nil,
+                participantsCount: Swift.Int? = nil
+            ) {
+                self.id = id
+                self.state = state
+                self.name = name
+                self.icon = icon
+                self.host = host
+                self.speakers = speakers
+                self.participantsCount = participantsCount
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case state
+                case name
+                case icon
+                case host
+                case speakers
+                case participantsCount = "participants_count"
+            }
+        }
         /// Why a `lapsed`, `expired`, or `revoked` subscription lost the plan's role; omitted in the
         /// other states. `lapsed`: no payment succeeded within 7 days after a payment failed, or the
         /// subscription is paused. `reversed`: a payment was refunded in full or charged back.
@@ -9106,6 +12973,12 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/SupporterSubscription/plan_rank`.
             package var planRank: Swift.Int
+            /// The role the plan grants, the `role_id` of its badge in `GET /preferences/badges` while
+            /// the subscription holds the role and the role has a badge.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/SupporterSubscription/role_id`.
+            package var roleId: Components.Schemas.Id
             /// - Remark: Generated from `#/components/schemas/SupporterSubscription/interval`.
             package var interval: Components.Schemas.SupporterInterval
             /// - Remark: Generated from `#/components/schemas/SupporterSubscription/price`.
@@ -9134,6 +13007,7 @@ extension Components {
             ///   - planId:
             ///   - planName:
             ///   - planRank: The plan's `rank`, given also for a hidden plan, which the plan list leaves out: a change
+            ///   - roleId: The role the plan grants, the `role_id` of its badge in `GET /preferences/badges` while
             ///   - interval:
             ///   - price:
             ///   - periodEndsAt: The end of the current period: when it renews, or, while `canceling`, when it ends;
@@ -9147,6 +13021,7 @@ extension Components {
                 planId: Components.Schemas.Id,
                 planName: Swift.String,
                 planRank: Swift.Int,
+                roleId: Components.Schemas.Id,
                 interval: Components.Schemas.SupporterInterval,
                 price: Components.Schemas.Money,
                 periodEndsAt: Foundation.Date? = nil,
@@ -9160,6 +13035,7 @@ extension Components {
                 self.planId = planId
                 self.planName = planName
                 self.planRank = planRank
+                self.roleId = roleId
                 self.interval = interval
                 self.price = price
                 self.periodEndsAt = periodEndsAt
@@ -9174,6 +13050,7 @@ extension Components {
                 case planId = "plan_id"
                 case planName = "plan_name"
                 case planRank = "plan_rank"
+                case roleId = "role_id"
                 case interval
                 case price
                 case periodEndsAt = "period_ends_at"
@@ -9269,6 +13146,51 @@ extension Components {
                 case value
             }
         }
+        /// The service that translated a post, for the attribution next to the translation.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TranslationProvider`.
+        package struct TranslationProvider: Codable, Hashable, Sendable {
+            /// The identifier of the provider on this server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TranslationProvider/id`.
+            package var id: Swift.String
+            /// The name to show.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TranslationProvider/name`.
+            package var name: Swift.String
+            /// The address of the provider; omitted when there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TranslationProvider/url`.
+            package var url: Swift.String?
+            /// The address of the logo to show, for a provider that asks for one; omitted when there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TranslationProvider/logo_url`.
+            package var logoUrl: Swift.String?
+            /// Creates a new `TranslationProvider`.
+            ///
+            /// - Parameters:
+            ///   - id: The identifier of the provider on this server.
+            ///   - name: The name to show.
+            ///   - url: The address of the provider; omitted when there is none.
+            ///   - logoUrl: The address of the logo to show, for a provider that asks for one; omitted when there is none.
+            package init(
+                id: Swift.String,
+                name: Swift.String,
+                url: Swift.String? = nil,
+                logoUrl: Swift.String? = nil
+            ) {
+                self.id = id
+                self.name = name
+                self.url = url
+                self.logoUrl = logoUrl
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case url
+                case logoUrl = "logo_url"
+            }
+        }
         /// A change of the profile; properties left out keep their current values.
         ///
         /// - Remark: Generated from `#/components/schemas/UpdateCredentialsRequest`.
@@ -9328,6 +13250,17 @@ extension Components {
             package var feedEnabled: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/UpdateCredentialsRequest/follows_visibility`.
             package var followsVisibility: Components.Schemas.FollowsVisibility?
+            /// The websites whose pages may credit the account as their author with `fediverse:creator`,
+            /// replacing the current ones; at most 100, and empty removes them. A domain covers its
+            /// subdomains. The server keeps the host of each entry: it drops surrounding spaces,
+            /// `http://` or `https://`, a leading `*.`, and what follows the host, writes it in lower case
+            /// and as its A-label, and lists a domain once. An entry that is an IP address, a single
+            /// label, or not a domain name is refused with a 422 whose `field` is its place
+            /// (`attribution_domains[2]`) and whose `detail` quotes it.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateCredentialsRequest/attribution_domains`.
+            package var attributionDomains: [Swift.String]?
             /// Creates a new `UpdateCredentialsRequest`.
             ///
             /// - Parameters:
@@ -9343,6 +13276,7 @@ extension Components {
             ///   - aiOptOut: Whether the account's pages state that AI may neither train on nor use them.
             ///   - feedEnabled: Whether the Atom feed of the account's public posts may be served. Setting it makes the
             ///   - followsVisibility:
+            ///   - attributionDomains: The websites whose pages may credit the account as their author with `fediverse:creator`,
             package init(
                 displayName: Swift.String? = nil,
                 note: Swift.String? = nil,
@@ -9355,7 +13289,8 @@ extension Components {
                 indexable: Swift.Bool? = nil,
                 aiOptOut: Swift.Bool? = nil,
                 feedEnabled: Swift.Bool? = nil,
-                followsVisibility: Components.Schemas.FollowsVisibility? = nil
+                followsVisibility: Components.Schemas.FollowsVisibility? = nil,
+                attributionDomains: [Swift.String]? = nil
             ) {
                 self.displayName = displayName
                 self.note = note
@@ -9369,6 +13304,7 @@ extension Components {
                 self.aiOptOut = aiOptOut
                 self.feedEnabled = feedEnabled
                 self.followsVisibility = followsVisibility
+                self.attributionDomains = attributionDomains
             }
             package enum CodingKeys: String, CodingKey {
                 case displayName = "display_name"
@@ -9383,6 +13319,124 @@ extension Components {
                 case aiOptOut = "ai_opt_out"
                 case feedEnabled = "feed_enabled"
                 case followsVisibility = "follows_visibility"
+                case attributionDomains = "attribution_domains"
+            }
+        }
+        /// A change of the preferences; properties left out keep their current values.
+        ///
+        /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest`.
+        package struct UpdatePreferencesRequest: Codable, Hashable, Sendable {
+            /// The UI locale, a BCP 47 language tag. Without `locale_follows_browser`, it stops following the browser.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/locale`.
+            package var locale: Swift.String?
+            /// Whether clients with a browser show its language instead of `locale`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/locale_follows_browser`.
+            package var localeFollowsBrowser: Swift.Bool?
+            /// The time zone, an IANA name. Without `time_zone_follows_browser`, it stops following the browser.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/time_zone`.
+            package var timeZone: Swift.String?
+            /// Whether clients with a browser show dates in its time zone instead of `time_zone`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/time_zone_follows_browser`.
+            package var timeZoneFollowsBrowser: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/default_visibility`.
+            package var defaultVisibility: Components.Schemas.Visibility?
+            /// The defaults of the kinds it has; the others stay.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/default_interaction_policy`.
+            package struct DefaultInteractionPolicyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/default_interaction_policy/value1`.
+                package var value1: Components.Schemas.InteractionPolicyChange
+                /// Creates a new `DefaultInteractionPolicyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionPolicyChange) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The defaults of the kinds it has; the others stay.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/default_interaction_policy`.
+            package var defaultInteractionPolicy: Components.Schemas.UpdatePreferencesRequest.DefaultInteractionPolicyPayload?
+            /// The language of new posts that name none; `und` for undetermined.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/default_post_language`.
+            package var defaultPostLanguage: Swift.String?
+            /// Whether clients ask for a description before posting media without one.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/require_media_description`.
+            package var requireMediaDescription: Swift.Bool?
+            /// Whether the web client inserts new timeline posts without asking.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/timeline_auto_insert`.
+            package var timelineAutoInsert: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/link_card_size`.
+            package var linkCardSize: Components.Schemas.LinkCardSize?
+            /// The languages that timelines show, at most 64; empty shows every language.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePreferencesRequest/timeline_languages`.
+            package var timelineLanguages: [Swift.String]?
+            /// Creates a new `UpdatePreferencesRequest`.
+            ///
+            /// - Parameters:
+            ///   - locale: The UI locale, a BCP 47 language tag. Without `locale_follows_browser`, it stops following the browser.
+            ///   - localeFollowsBrowser: Whether clients with a browser show its language instead of `locale`.
+            ///   - timeZone: The time zone, an IANA name. Without `time_zone_follows_browser`, it stops following the browser.
+            ///   - timeZoneFollowsBrowser: Whether clients with a browser show dates in its time zone instead of `time_zone`.
+            ///   - defaultVisibility:
+            ///   - defaultInteractionPolicy: The defaults of the kinds it has; the others stay.
+            ///   - defaultPostLanguage: The language of new posts that name none; `und` for undetermined.
+            ///   - requireMediaDescription: Whether clients ask for a description before posting media without one.
+            ///   - timelineAutoInsert: Whether the web client inserts new timeline posts without asking.
+            ///   - linkCardSize:
+            ///   - timelineLanguages: The languages that timelines show, at most 64; empty shows every language.
+            package init(
+                locale: Swift.String? = nil,
+                localeFollowsBrowser: Swift.Bool? = nil,
+                timeZone: Swift.String? = nil,
+                timeZoneFollowsBrowser: Swift.Bool? = nil,
+                defaultVisibility: Components.Schemas.Visibility? = nil,
+                defaultInteractionPolicy: Components.Schemas.UpdatePreferencesRequest.DefaultInteractionPolicyPayload? = nil,
+                defaultPostLanguage: Swift.String? = nil,
+                requireMediaDescription: Swift.Bool? = nil,
+                timelineAutoInsert: Swift.Bool? = nil,
+                linkCardSize: Components.Schemas.LinkCardSize? = nil,
+                timelineLanguages: [Swift.String]? = nil
+            ) {
+                self.locale = locale
+                self.localeFollowsBrowser = localeFollowsBrowser
+                self.timeZone = timeZone
+                self.timeZoneFollowsBrowser = timeZoneFollowsBrowser
+                self.defaultVisibility = defaultVisibility
+                self.defaultInteractionPolicy = defaultInteractionPolicy
+                self.defaultPostLanguage = defaultPostLanguage
+                self.requireMediaDescription = requireMediaDescription
+                self.timelineAutoInsert = timelineAutoInsert
+                self.linkCardSize = linkCardSize
+                self.timelineLanguages = timelineLanguages
+            }
+            package enum CodingKeys: String, CodingKey {
+                case locale
+                case localeFollowsBrowser = "locale_follows_browser"
+                case timeZone = "time_zone"
+                case timeZoneFollowsBrowser = "time_zone_follows_browser"
+                case defaultVisibility = "default_visibility"
+                case defaultInteractionPolicy = "default_interaction_policy"
+                case defaultPostLanguage = "default_post_language"
+                case requireMediaDescription = "require_media_description"
+                case timelineAutoInsert = "timeline_auto_insert"
+                case linkCardSize = "link_card_size"
+                case timelineLanguages = "timeline_languages"
             }
         }
         /// Who may see a status: `public` everyone, listed on public timelines;
@@ -9398,6 +13452,200 @@ extension Components {
             case unlisted = "unlisted"
             case _private = "private"
             case direct = "direct"
+        }
+        /// Why a voice chat room ended: `host` the host ended it, `empty` nobody was left in it,
+        /// `host_disconnected` the host lost the connection and nobody took over, `host_ineligible` the
+        /// host may no longer host, `moderator` a moderator ended it, `time_limit` it reached the limit
+        /// of its duration, `disabled` the voice chat was turned off, `host_absent` the host of a room
+        /// opened for a scheduled time did not come by the end of its wait and nobody took over, and
+        /// `unattended` nobody came to such a room by the end of its wait.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceEndReason`.
+        @frozen package enum VoiceEndReason: String, Codable, Hashable, Sendable, CaseIterable {
+            case host = "host"
+            case empty = "empty"
+            case hostDisconnected = "host_disconnected"
+            case hostIneligible = "host_ineligible"
+            case moderator = "moderator"
+            case timeLimit = "time_limit"
+            case disabled = "disabled"
+            case hostAbsent = "host_absent"
+            case unattended = "unattended"
+        }
+        /// What the client of a session needs to connect to the audio of a room. `kind` is the method
+        /// of the server (`p2p` or `sfu`); the client asks for a new grant before `expires_at`.
+        ///
+        /// With `sfu`, `url` is the `wss:` URL of the server's media node that holds the room and `token`
+        /// a ticket for it, which connects once and only within 30 seconds. The client opens a
+        /// WebSocket to `url` with the query parameter `ticket` set to `token`
+        /// (`GET <url>?ticket=<token>`, an upgrade to the WebSocket protocol; browsers cannot send
+        /// headers on a WebSocket, so the ticket travels in the URL). An expired or used ticket, or
+        /// one for another node, is refused. Each message is a JSON text frame with a version `v` (1)
+        /// and a `type`: the client sends a `VoiceSFUClientMessage` and receives a
+        /// `VoiceSFUNodeMessage`. The node always makes the offer, on one `RTCPeerConnection` for the
+        /// session: its first `offer` has one transceiver that receives the user's microphone and one
+        /// that sends the audio of each speaker, and it offers again only when the speakers change. A
+        /// client that changes network sends `restart` and gets an offer that restarts ICE. When the
+        /// WebSocket closes while the connection lives, or on `migrate`, the client asks for a new
+        /// grant (`POST /voice/rooms/{id}/grant`) and connects to its `url` with the same session.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceGrant`.
+        package struct VoiceGrant: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/kind`.
+            @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case p2p = "p2p"
+                case sfu = "sfu"
+            }
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/kind`.
+            package var kind: Components.Schemas.VoiceGrant.KindPayload
+            /// The `wss:` URL of the media node for `sfu`; omitted for `p2p`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/url`.
+            package var url: Swift.String?
+            /// The single-use ticket of the media node for `sfu`; omitted for `p2p`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/token`.
+            package var token: Swift.String?
+            /// The STUN and TURN servers of the connections.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/ice_servers`.
+            package var iceServers: [Components.Schemas.VoiceIceServer]
+            /// Whether the client connects through TURN only (`iceTransportPolicy` `relay`).
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/relay_only`.
+            package var relayOnly: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/VoiceGrant/expires_at`.
+            package var expiresAt: Foundation.Date
+            /// Creates a new `VoiceGrant`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - url: The `wss:` URL of the media node for `sfu`; omitted for `p2p`.
+            ///   - token: The single-use ticket of the media node for `sfu`; omitted for `p2p`.
+            ///   - iceServers: The STUN and TURN servers of the connections.
+            ///   - relayOnly: Whether the client connects through TURN only (`iceTransportPolicy` `relay`).
+            ///   - expiresAt:
+            package init(
+                kind: Components.Schemas.VoiceGrant.KindPayload,
+                url: Swift.String? = nil,
+                token: Swift.String? = nil,
+                iceServers: [Components.Schemas.VoiceIceServer],
+                relayOnly: Swift.Bool,
+                expiresAt: Foundation.Date
+            ) {
+                self.kind = kind
+                self.url = url
+                self.token = token
+                self.iceServers = iceServers
+                self.relayOnly = relayOnly
+                self.expiresAt = expiresAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case kind
+                case url
+                case token
+                case iceServers = "ice_servers"
+                case relayOnly = "relay_only"
+                case expiresAt = "expires_at"
+            }
+        }
+        /// The participant who becomes the host.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceHostChoice`.
+        package struct VoiceHostChoice: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceHostChoice/account_id`.
+            package var accountId: Components.Schemas.Id
+            /// Creates a new `VoiceHostChoice`.
+            ///
+            /// - Parameters:
+            ///   - accountId:
+            package init(accountId: Components.Schemas.Id) {
+                self.accountId = accountId
+            }
+            package enum CodingKeys: String, CodingKey {
+                case accountId = "account_id"
+            }
+        }
+        /// A STUN or TURN server, the `RTCIceServer` of the browser.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceIceServer`.
+        package struct VoiceIceServer: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceIceServer/urls`.
+            package var urls: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/VoiceIceServer/username`.
+            package var username: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/VoiceIceServer/credential`.
+            package var credential: Swift.String?
+            /// Creates a new `VoiceIceServer`.
+            ///
+            /// - Parameters:
+            ///   - urls:
+            ///   - username:
+            ///   - credential:
+            package init(
+                urls: [Swift.String],
+                username: Swift.String? = nil,
+                credential: Swift.String? = nil
+            ) {
+                self.urls = urls
+                self.username = username
+                self.credential = credential
+            }
+            package enum CodingKeys: String, CodingKey {
+                case urls
+                case username
+                case credential
+            }
+        }
+        /// The microphone of a session of the user in a voice chat room.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceMic`.
+        package struct VoiceMic: Codable, Hashable, Sendable {
+            /// The `session` of the join.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceMic/session`.
+            package var session: Swift.String
+            /// Whether the microphone is on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceMic/on`.
+            package var on: Swift.Bool
+            /// Creates a new `VoiceMic`.
+            ///
+            /// - Parameters:
+            ///   - session: The `session` of the join.
+            ///   - on: Whether the microphone is on.
+            package init(
+                session: Swift.String,
+                on: Swift.Bool
+            ) {
+                self.session = session
+                self.on = on
+            }
+            package enum CodingKeys: String, CodingKey {
+                case session
+                case on
+            }
+        }
+        /// A reaction in a voice chat room.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceReaction`.
+        package struct VoiceReaction: Codable, Hashable, Sendable {
+            /// A Unicode emoji, or the `:shortcode:` of an enabled custom emoji of this server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceReaction/emoji`.
+            package var emoji: Swift.String
+            /// Creates a new `VoiceReaction`.
+            ///
+            /// - Parameters:
+            ///   - emoji: A Unicode emoji, or the `:shortcode:` of an enabled custom emoji of this server.
+            package init(emoji: Swift.String) {
+                self.emoji = emoji
+            }
+            package enum CodingKeys: String, CodingKey {
+                case emoji
+            }
         }
         /// Whether a participant speaks or listens.
         ///
@@ -9522,6 +13770,122 @@ extension Components {
                 case canSpeak = "can_speak"
             }
         }
+        /// An invitation to a voice chat room. The invited user sees the room until the invitation is
+        /// revoked; an invitation as a speaker also lets the user speak without asking.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitation`.
+        package struct VoiceRoomInvitation: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitation/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitation/account`.
+            package var account: Components.Schemas.Account
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitation/role`.
+            package var role: Components.Schemas.VoiceRole
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitation/invited_by_id`.
+            package var invitedById: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitation/invited_at`.
+            package var invitedAt: Foundation.Date
+            /// Creates a new `VoiceRoomInvitation`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - account:
+            ///   - role:
+            ///   - invitedById:
+            ///   - invitedAt:
+            package init(
+                id: Components.Schemas.Id,
+                account: Components.Schemas.Account,
+                role: Components.Schemas.VoiceRole,
+                invitedById: Components.Schemas.Id,
+                invitedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.account = account
+                self.role = role
+                self.invitedById = invitedById
+                self.invitedAt = invitedAt
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case account
+                case role
+                case invitedById = "invited_by_id"
+                case invitedAt = "invited_at"
+            }
+        }
+        /// The user to invite to a voice chat room, and as what: a listener (the default), or a speaker,
+        /// who may speak without asking.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationCreate`.
+        package struct VoiceRoomInvitationCreate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationCreate/account_id`.
+            package var accountId: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationCreate/role`.
+            package var role: Components.Schemas.VoiceRole?
+            /// Creates a new `VoiceRoomInvitationCreate`.
+            ///
+            /// - Parameters:
+            ///   - accountId:
+            ///   - role:
+            package init(
+                accountId: Components.Schemas.Id,
+                role: Components.Schemas.VoiceRole? = nil
+            ) {
+                self.accountId = accountId
+                self.role = role
+            }
+            package enum CodingKeys: String, CodingKey {
+                case accountId = "account_id"
+                case role
+            }
+        }
+        /// A page of the invitations of a voice chat room that were not revoked, oldest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationPage`.
+        package struct VoiceRoomInvitationPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationPage/value2/items`.
+                package var items: [Components.Schemas.VoiceRoomInvitation]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.VoiceRoomInvitation]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomInvitationPage/value2`.
+            package var value2: Components.Schemas.VoiceRoomInvitationPage.Value2Payload
+            /// Creates a new `VoiceRoomInvitationPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.VoiceRoomInvitationPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// The open voice chat room where an account is the host or a speaker, on its profile. Only a
         /// user who sees the room gets it; a listener's profile shows no room.
         ///
@@ -9580,6 +13944,121 @@ extension Components {
                 case participantsCount = "participants_count"
             }
         }
+        /// A voice chat room that the user hosted, as its settings stand last.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry`.
+        package struct VoiceRoomHistoryEntry: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/id`.
+            package var id: Components.Schemas.Id
+            /// The name of the room.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/name`.
+            package var name: Swift.String
+            /// When the room opened.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/opened_at`.
+            package var openedAt: Foundation.Date
+            /// When the room ended; omitted while it is open.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/ended_at`.
+            package var endedAt: Foundation.Date?
+            /// Why the room ended; omitted while it is open.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/end_reason`.
+            package struct EndReasonPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/end_reason/value1`.
+                package var value1: Components.Schemas.VoiceEndReason
+                /// Creates a new `EndReasonPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.VoiceEndReason) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Why the room ended; omitted while it is open.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryEntry/end_reason`.
+            package var endReason: Components.Schemas.VoiceRoomHistoryEntry.EndReasonPayload?
+            /// Creates a new `VoiceRoomHistoryEntry`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name: The name of the room.
+            ///   - openedAt: When the room opened.
+            ///   - endedAt: When the room ended; omitted while it is open.
+            ///   - endReason: Why the room ended; omitted while it is open.
+            package init(
+                id: Components.Schemas.Id,
+                name: Swift.String,
+                openedAt: Foundation.Date,
+                endedAt: Foundation.Date? = nil,
+                endReason: Components.Schemas.VoiceRoomHistoryEntry.EndReasonPayload? = nil
+            ) {
+                self.id = id
+                self.name = name
+                self.openedAt = openedAt
+                self.endedAt = endedAt
+                self.endReason = endReason
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case openedAt = "opened_at"
+                case endedAt = "ended_at"
+                case endReason = "end_reason"
+            }
+        }
+        /// A page of the voice chat rooms that the user hosted, newest first.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryPage`.
+        package struct VoiceRoomHistoryPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryPage/value2/items`.
+                package var items: [Components.Schemas.VoiceRoomHistoryEntry]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.VoiceRoomHistoryEntry]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomHistoryPage/value2`.
+            package var value2: Components.Schemas.VoiceRoomHistoryPage.Value2Payload
+            /// Creates a new `VoiceRoomHistoryPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.VoiceRoomHistoryPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// The emoji that a voice chat room shows before its name: a Unicode emoji, or a custom emoji
         /// of this server with its image. A room whose custom emoji is later disabled or deleted shows
         /// no icon.
@@ -9612,6 +14091,87 @@ extension Components {
             package enum CodingKeys: String, CodingKey {
                 case name
                 case emoji
+            }
+        }
+        /// A session of the user in a voice chat room: the room, the new session, and its grant. The
+        /// client sends the session's heartbeats every 15 seconds.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomJoin`.
+        package struct VoiceRoomJoin: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomJoin/room`.
+            package var room: Components.Schemas.VoiceRoom
+            /// The ID of the session, which replaces the previous session of the user in the room.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomJoin/session`.
+            package var session: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomJoin/grant`.
+            package var grant: Components.Schemas.VoiceGrant
+            /// Creates a new `VoiceRoomJoin`.
+            ///
+            /// - Parameters:
+            ///   - room:
+            ///   - session: The ID of the session, which replaces the previous session of the user in the room.
+            ///   - grant:
+            package init(
+                room: Components.Schemas.VoiceRoom,
+                session: Swift.String,
+                grant: Components.Schemas.VoiceGrant
+            ) {
+                self.room = room
+                self.session = session
+                self.grant = grant
+            }
+            package enum CodingKeys: String, CodingKey {
+                case room
+                case session
+                case grant
+            }
+        }
+        /// A page of the open voice chat rooms that the user sees: the rooms where the user follows the
+        /// host or a speaker first, then by the most participants.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomPage`.
+        package struct VoiceRoomPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomPage/value1`.
+            package var value1: Components.Schemas.PageInfo
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomPage/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/VoiceRoomPage/value2/items`.
+                package var items: [Components.Schemas.VoiceRoom]
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - items:
+                package init(items: [Components.Schemas.VoiceRoom]) {
+                    self.items = items
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case items
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomPage/value2`.
+            package var value2: Components.Schemas.VoiceRoomPage.Value2Payload
+            /// Creates a new `VoiceRoomPage`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.PageInfo,
+                value2: Components.Schemas.VoiceRoomPage.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
             }
         }
         /// A participant of a voice chat room.
@@ -9681,6 +14241,127 @@ extension Components {
                 case session
             }
         }
+        /// The settings of a new voice chat room.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings`.
+        package struct VoiceRoomSettings: Codable, Hashable, Sendable {
+            /// 1 to 100 characters on one line.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/name`.
+            package var name: Swift.String
+            /// The emoji shown before the name: one Unicode emoji, or the shortcode of an enabled custom
+            /// emoji of this server, with or without colons. Omitted or empty for none. Any other value,
+            /// such as a custom emoji of another server, is refused with `422`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/icon`.
+            package var icon: Swift.String?
+            /// Up to 500 characters; line breaks are kept.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/description`.
+            package var description: Swift.String?
+            /// Up to 5 hashtags, with or without the `#`, each one a hashtag as in a post.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/hashtags`.
+            package var hashtags: [Swift.String]?
+            /// Who sees the room; `local` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/visibility`.
+            package struct VisibilityPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/visibility/value1`.
+                package var value1: Components.Schemas.VoiceRoomVisibility
+                /// Creates a new `VisibilityPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.VoiceRoomVisibility) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Who sees the room; `local` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/visibility`.
+            package var visibility: Components.Schemas.VoiceRoomSettings.VisibilityPayload?
+            /// Who may become a speaker without asking; `manual` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/speakers`.
+            package struct SpeakersPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/speakers/value1`.
+                package var value1: Components.Schemas.VoiceRoomSpeakers
+                /// Creates a new `SpeakersPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.VoiceRoomSpeakers) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// Who may become a speaker without asking; `manual` when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/speakers`.
+            package var speakers: Components.Schemas.VoiceRoomSettings.SpeakersPayload?
+            /// How many people the room holds, the host included, from 2 to the server's maximum
+            /// (`voice_max_participants` of `Instance`); the server's maximum when omitted. Any other
+            /// number is a 422.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/max_participants`.
+            package var maxParticipants: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSettings/post`.
+            package var post: Components.Schemas.VoiceStartPost?
+            /// Creates a new `VoiceRoomSettings`.
+            ///
+            /// - Parameters:
+            ///   - name: 1 to 100 characters on one line.
+            ///   - icon: The emoji shown before the name: one Unicode emoji, or the shortcode of an enabled custom
+            ///   - description: Up to 500 characters; line breaks are kept.
+            ///   - hashtags: Up to 5 hashtags, with or without the `#`, each one a hashtag as in a post.
+            ///   - visibility: Who sees the room; `local` when omitted.
+            ///   - speakers: Who may become a speaker without asking; `manual` when omitted.
+            ///   - maxParticipants: How many people the room holds, the host included, from 2 to the server's maximum
+            ///   - post:
+            package init(
+                name: Swift.String,
+                icon: Swift.String? = nil,
+                description: Swift.String? = nil,
+                hashtags: [Swift.String]? = nil,
+                visibility: Components.Schemas.VoiceRoomSettings.VisibilityPayload? = nil,
+                speakers: Components.Schemas.VoiceRoomSettings.SpeakersPayload? = nil,
+                maxParticipants: Swift.Int? = nil,
+                post: Components.Schemas.VoiceStartPost? = nil
+            ) {
+                self.name = name
+                self.icon = icon
+                self.description = description
+                self.hashtags = hashtags
+                self.visibility = visibility
+                self.speakers = speakers
+                self.maxParticipants = maxParticipants
+                self.post = post
+            }
+            package enum CodingKeys: String, CodingKey {
+                case name
+                case icon
+                case description
+                case hashtags
+                case visibility
+                case speakers
+                case maxParticipants = "max_participants"
+                case post
+            }
+        }
         /// Who may become a speaker without asking: `everyone`, `followers` of the current host,
         /// `following` (those whom the host follows), `mutuals` with the host, or `manual` (nobody: the host and the co-hosts let them speak).
         ///
@@ -9692,6 +14373,144 @@ extension Components {
             case following = "following"
             case mutuals = "mutuals"
             case manual = "manual"
+        }
+        /// What the page of a voice chat room shows to a visitor who does not see the room, such as a
+        /// visitor who is not signed in or a user of another server: only the users of this server
+        /// join its rooms. `name` is present only when the server shows the summaries of its rooms (the
+        /// instance setting `voice_public_summary`) and the room is for every local user (the `local`
+        /// visibility); `description` and `host` then come too while the room is open. The
+        /// participants are never shown.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary`.
+        package struct VoiceRoomSummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/id`.
+            package var id: Components.Schemas.Id
+            /// Whether the room is open or ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/state`.
+            @frozen package enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case open = "open"
+                case ended = "ended"
+            }
+            /// Whether the room is open or ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/state`.
+            package var state: Components.Schemas.VoiceRoomSummary.StatePayload
+            /// The name of the room.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/name`.
+            package var name: Swift.String?
+            /// The icon of the room; present only with `name`, and omitted when the room has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/icon`.
+            package var icon: Components.Schemas.VoiceRoomIcon?
+            /// The description of the room, empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/description`.
+            package var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomSummary/host`.
+            package var host: Components.Schemas.Account?
+            /// Creates a new `VoiceRoomSummary`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - state: Whether the room is open or ended.
+            ///   - name: The name of the room.
+            ///   - icon: The icon of the room; present only with `name`, and omitted when the room has none.
+            ///   - description: The description of the room, empty for none.
+            ///   - host:
+            package init(
+                id: Components.Schemas.Id,
+                state: Components.Schemas.VoiceRoomSummary.StatePayload,
+                name: Swift.String? = nil,
+                icon: Components.Schemas.VoiceRoomIcon? = nil,
+                description: Swift.String? = nil,
+                host: Components.Schemas.Account? = nil
+            ) {
+                self.id = id
+                self.state = state
+                self.name = name
+                self.icon = icon
+                self.description = description
+                self.host = host
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case state
+                case name
+                case icon
+                case description
+                case host
+            }
+        }
+        /// A change of the settings of a voice chat room; an omitted property keeps its value.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate`.
+        package struct VoiceRoomUpdate: Codable, Hashable, Sendable {
+            /// 1 to 100 characters on one line.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/name`.
+            package var name: Swift.String?
+            /// The emoji shown before the name, as in `VoiceRoomSettings`; empty removes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/icon`.
+            package var icon: Swift.String?
+            /// Up to 500 characters; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/description`.
+            package var description: Swift.String?
+            /// Up to 5 hashtags, which replace the room's; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/hashtags`.
+            package var hashtags: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/visibility`.
+            package var visibility: Components.Schemas.VoiceRoomVisibility?
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/speakers`.
+            package var speakers: Components.Schemas.VoiceRoomSpeakers?
+            /// How many people the room holds, from 2 to the server's maximum, as in
+            /// `VoiceRoomSettings`. A maximum below the people in the room is accepted: nobody leaves,
+            /// and joins are refused until fewer people are in it.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomUpdate/max_participants`.
+            package var maxParticipants: Swift.Int?
+            /// Creates a new `VoiceRoomUpdate`.
+            ///
+            /// - Parameters:
+            ///   - name: 1 to 100 characters on one line.
+            ///   - icon: The emoji shown before the name, as in `VoiceRoomSettings`; empty removes it.
+            ///   - description: Up to 500 characters; empty for none.
+            ///   - hashtags: Up to 5 hashtags, which replace the room's; empty for none.
+            ///   - visibility:
+            ///   - speakers:
+            ///   - maxParticipants: How many people the room holds, from 2 to the server's maximum, as in
+            package init(
+                name: Swift.String? = nil,
+                icon: Swift.String? = nil,
+                description: Swift.String? = nil,
+                hashtags: [Swift.String]? = nil,
+                visibility: Components.Schemas.VoiceRoomVisibility? = nil,
+                speakers: Components.Schemas.VoiceRoomSpeakers? = nil,
+                maxParticipants: Swift.Int? = nil
+            ) {
+                self.name = name
+                self.icon = icon
+                self.description = description
+                self.hashtags = hashtags
+                self.visibility = visibility
+                self.speakers = speakers
+                self.maxParticipants = maxParticipants
+            }
+            package enum CodingKeys: String, CodingKey {
+                case name
+                case icon
+                case description
+                case hashtags
+                case visibility
+                case speakers
+                case maxParticipants = "max_participants"
+            }
         }
         /// Who sees a voice chat room and may join it: `local` every local user, `followers` the
         /// followers of the current host, `following` those whom the host follows, `mutuals` those who
@@ -9706,6 +14525,310 @@ extension Components {
             case following = "following"
             case mutuals = "mutuals"
             case invited = "invited"
+        }
+        /// A session of the user in a voice chat room.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceSession`.
+        package struct VoiceSession: Codable, Hashable, Sendable {
+            /// The `session` of the join.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSession/session`.
+            package var session: Swift.String
+            /// Creates a new `VoiceSession`.
+            ///
+            /// - Parameters:
+            ///   - session: The `session` of the join.
+            package init(session: Swift.String) {
+                self.session = session
+            }
+            package enum CodingKeys: String, CodingKey {
+                case session
+            }
+        }
+        /// The post that the host writes when opening a voice chat room. Asking for one needs the
+        /// `write:statuses` scope besides `write:voice`, or the request is a 403
+        /// `/api/v1/problems/insufficient-scope`. The link of the room is appended to the text on a line of its own. The post is the host's own: `local` for a room of
+        /// the `local` visibility and `private` for a room of the `followers` visibility, federated like
+        /// any other post, and the host deletes it like any other. A room of the `following`, `mutuals`,
+        /// or `invited` visibility has no start post.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceStartPost`.
+        package struct VoiceStartPost: Codable, Hashable, Sendable {
+            /// The text of the post, which may be empty for a post of the link only. The link counts
+            /// toward the length of a post.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStartPost/text`.
+            package var text: Swift.String?
+            /// A BCP 47 language tag; the user's default post language when omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStartPost/language`.
+            package var language: Swift.String?
+            /// Creates a new `VoiceStartPost`.
+            ///
+            /// - Parameters:
+            ///   - text: The text of the post, which may be empty for a post of the link only. The link counts
+            ///   - language: A BCP 47 language tag; the user's default post language when omitted.
+            package init(
+                text: Swift.String? = nil,
+                language: Swift.String? = nil
+            ) {
+                self.text = text
+                self.language = language
+            }
+            package enum CodingKeys: String, CodingKey {
+                case text
+                case language
+            }
+        }
+        /// A WebRTC signal from a session of the user to another session of a voice chat room. An
+        /// `offer` and an `answer` carry `sdp` and no candidate, a `candidate` carries exactly one of
+        /// `candidate` and `candidates` and no `sdp`, and a `restart`, which asks the other session to
+        /// restart ICE, carries neither.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceSignal`.
+        package struct VoiceSignal: Codable, Hashable, Sendable {
+            /// The `session` of the user's join.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSignal/session`.
+            package var session: Swift.String
+            /// The session that receives the signal.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSignal/to`.
+            package var to: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VoiceSignal/kind`.
+            package var kind: Components.Schemas.VoiceSignalKind
+            /// The session description of an offer or an answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSignal/sdp`.
+            package var sdp: Swift.String?
+            /// An ICE candidate, as the JSON of an `RTCIceCandidateInit` with only `candidate`, `sdpMid`,
+            /// `sdpMLineIndex`, and `usernameFragment`; `candidate` is empty (no more candidates) or a
+            /// `candidate:` attribute on one line.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSignal/candidate`.
+            package var candidate: Swift.String?
+            /// Up to 32 ICE candidates gathered together, in order, each as `candidate` is; they and
+            /// `sdp` take at most 16 KiB together.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSignal/candidates`.
+            package var candidates: [Swift.String]?
+            /// Creates a new `VoiceSignal`.
+            ///
+            /// - Parameters:
+            ///   - session: The `session` of the user's join.
+            ///   - to: The session that receives the signal.
+            ///   - kind:
+            ///   - sdp: The session description of an offer or an answer.
+            ///   - candidate: An ICE candidate, as the JSON of an `RTCIceCandidateInit` with only `candidate`, `sdpMid`,
+            ///   - candidates: Up to 32 ICE candidates gathered together, in order, each as `candidate` is; they and
+            package init(
+                session: Swift.String,
+                to: Swift.String,
+                kind: Components.Schemas.VoiceSignalKind,
+                sdp: Swift.String? = nil,
+                candidate: Swift.String? = nil,
+                candidates: [Swift.String]? = nil
+            ) {
+                self.session = session
+                self.to = to
+                self.kind = kind
+                self.sdp = sdp
+                self.candidate = candidate
+                self.candidates = candidates
+            }
+            package enum CodingKeys: String, CodingKey {
+                case session
+                case to
+                case kind
+                case sdp
+                case candidate
+                case candidates
+            }
+        }
+        /// The kind of a WebRTC signal.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceSignalKind`.
+        @frozen package enum VoiceSignalKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case offer = "offer"
+            case answer = "answer"
+            case candidate = "candidate"
+            case restart = "restart"
+        }
+        /// The data of the `removed`, `replaced`, and `ended` events of a voice chat room stream, after
+        /// which the stream ends. The `reason` of `removed` is why the session left the room (`left`,
+        /// `moved`, `disconnected`, `removed`, `blocked`, `suspended`, `room_ended`), the one of `replaced` is
+        /// `replaced`, and the one of `ended` is why the room ended (`host`, `empty`,
+        /// `host_disconnected`, `host_ineligible`, `moderator`, `time_limit`, `disabled`, `host_absent`,
+        /// `unattended`).
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceStreamEnd`.
+        package struct VoiceStreamEnd: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamEnd/reason`.
+            @frozen package enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case left = "left"
+                case moved = "moved"
+                case disconnected = "disconnected"
+                case removed = "removed"
+                case blocked = "blocked"
+                case suspended = "suspended"
+                case roomEnded = "room_ended"
+                case replaced = "replaced"
+                case host = "host"
+                case empty = "empty"
+                case hostDisconnected = "host_disconnected"
+                case hostIneligible = "host_ineligible"
+                case moderator = "moderator"
+                case timeLimit = "time_limit"
+                case disabled = "disabled"
+                case hostAbsent = "host_absent"
+                case unattended = "unattended"
+            }
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamEnd/reason`.
+            package var reason: Components.Schemas.VoiceStreamEnd.ReasonPayload
+            /// Creates a new `VoiceStreamEnd`.
+            ///
+            /// - Parameters:
+            ///   - reason:
+            package init(reason: Components.Schemas.VoiceStreamEnd.ReasonPayload) {
+                self.reason = reason
+            }
+            package enum CodingKeys: String, CodingKey {
+                case reason
+            }
+        }
+        /// The data of a `mic` event of a voice chat room stream.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceStreamMic`.
+        package struct VoiceStreamMic: Codable, Hashable, Sendable {
+            /// The account ID of the participant.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamMic/participant`.
+            package var participant: Swift.String
+            /// Whether the microphone is on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamMic/on`.
+            package var on: Swift.Bool
+            /// Creates a new `VoiceStreamMic`.
+            ///
+            /// - Parameters:
+            ///   - participant: The account ID of the participant.
+            ///   - on: Whether the microphone is on.
+            package init(
+                participant: Swift.String,
+                on: Swift.Bool
+            ) {
+                self.participant = participant
+                self.on = on
+            }
+            package enum CodingKeys: String, CodingKey {
+                case participant
+                case on
+            }
+        }
+        /// The data of a `muted` event of a voice chat room stream.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceStreamMuted`.
+        package struct VoiceStreamMuted: Codable, Hashable, Sendable {
+            /// The account ID of the host or co-host who muted the session.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamMuted/by`.
+            package var by: Swift.String
+            /// Creates a new `VoiceStreamMuted`.
+            ///
+            /// - Parameters:
+            ///   - by: The account ID of the host or co-host who muted the session.
+            package init(by: Swift.String) {
+                self.by = by
+            }
+            package enum CodingKeys: String, CodingKey {
+                case by
+            }
+        }
+        /// The data of a `reaction` event of a voice chat room stream.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceStreamReaction`.
+        package struct VoiceStreamReaction: Codable, Hashable, Sendable {
+            /// The account ID of the participant who reacted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamReaction/participant`.
+            package var participant: Swift.String
+            /// A Unicode emoji, or the `:shortcode:` of a custom emoji of this server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamReaction/emoji`.
+            package var emoji: Swift.String
+            /// Creates a new `VoiceStreamReaction`.
+            ///
+            /// - Parameters:
+            ///   - participant: The account ID of the participant who reacted.
+            ///   - emoji: A Unicode emoji, or the `:shortcode:` of a custom emoji of this server.
+            package init(
+                participant: Swift.String,
+                emoji: Swift.String
+            ) {
+                self.participant = participant
+                self.emoji = emoji
+            }
+            package enum CodingKeys: String, CodingKey {
+                case participant
+                case emoji
+            }
+        }
+        /// The data of a `signal` event of a voice chat room stream.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceStreamSignal`.
+        package struct VoiceStreamSignal: Codable, Hashable, Sendable {
+            /// The session that sent the signal.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamSignal/from`.
+            package var from: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamSignal/kind`.
+            package var kind: Components.Schemas.VoiceSignalKind
+            /// The session description of an offer or an answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamSignal/sdp`.
+            package var sdp: Swift.String?
+            /// The ICE candidate of a `candidate` that was sent with `candidate`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamSignal/candidate`.
+            package var candidate: Swift.String?
+            /// The ICE candidates, in order, of a `candidate` that was sent with `candidates`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamSignal/candidates`.
+            package var candidates: [Swift.String]?
+            /// Creates a new `VoiceStreamSignal`.
+            ///
+            /// - Parameters:
+            ///   - from: The session that sent the signal.
+            ///   - kind:
+            ///   - sdp: The session description of an offer or an answer.
+            ///   - candidate: The ICE candidate of a `candidate` that was sent with `candidate`.
+            ///   - candidates: The ICE candidates, in order, of a `candidate` that was sent with `candidates`.
+            package init(
+                from: Swift.String,
+                kind: Components.Schemas.VoiceSignalKind,
+                sdp: Swift.String? = nil,
+                candidate: Swift.String? = nil,
+                candidates: [Swift.String]? = nil
+            ) {
+                self.from = from
+                self.kind = kind
+                self.sdp = sdp
+                self.candidate = candidate
+                self.candidates = candidates
+            }
+            package enum CodingKeys: String, CodingKey {
+                case from
+                case kind
+                case sdp
+                case candidate
+                case candidates
+            }
         }
         /// A vote in the poll of a status.
         ///

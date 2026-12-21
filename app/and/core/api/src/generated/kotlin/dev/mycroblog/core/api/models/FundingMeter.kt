@@ -10,8 +10,11 @@ import kotlinx.serialization.Serializable
  * How far this month's net income goes toward the instance's monthly target (the instance
  * setting `funding_meter_visibility`): the income and the target are prorated as the totals
  * under the basis `amortized` are, and the month is the calendar month that holds today in UTC.
- * Only the income in the target's currency counts; no amount is converted. The target is the
- * one the operators set, or this month's costs while they are in one currency. `percent` alone
+ * Without a base currency (the instance setting `finance_base_currency`), only the income in
+ * the target's currency counts, and the target is the one the operators set, or this month's
+ * costs while they are in one currency. With one, the target and the income are in the base
+ * currency: the income of every currency with a rate counts, converted, and the target is the
+ * one the operators set, or this month's costs converted while above zero. `percent` alone
  * is published while the costs and the income are both private, so that no public amount turns
  * it into a private one; `income` and `target` are added only while both are public.
  */

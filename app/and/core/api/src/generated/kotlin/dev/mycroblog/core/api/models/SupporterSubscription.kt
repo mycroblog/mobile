@@ -46,6 +46,12 @@ public data class SupporterSubscription(
   @SerialName("plan_rank")
   public val planRank: Int,
   /**
+   * The ID of a resource, a UUIDv7 in its canonical string form.
+   */
+  @Contextual
+  @SerialName("role_id")
+  public val roleId: UUID,
+  /**
    * How often a subscription renews.
    */
   @SerialName("interval")

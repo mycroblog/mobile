@@ -77,6 +77,15 @@ public data class Event(
    */
   @SerialName("board_writers")
   public val boardWriters: EventBoardWriters,
+  /**
+   * How the attendees of an event are approved: `manual` the organizer or a co-organizer approves
+   * each, and `automatic` an answer of `going` or `maybe` is approved when it is given (or carried
+   * from the date poll), unless the organizers revoked that attendee's approval last. Turning it to
+   * `automatic` approves the attendees who answer `going` or `maybe` and were not revoked; turning
+   * it back to `manual` keeps every approval.
+   */
+  @SerialName("attendee_approval")
+  public val attendeeApproval: EventAttendeeApproval,
   @SerialName("places")
   public val places: List<EventPlace>,
   /**
