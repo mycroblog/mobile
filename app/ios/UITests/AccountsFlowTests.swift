@@ -159,14 +159,37 @@ final class AccountsFlowTests: XCTestCase {
             button.tap()
             XCTAssertTrue(editor.waitForExistence(timeout: 10))
         }
-        func publish(_ body: String) -> XCUIElement {
+        func publish() {
             let send = app.buttons["Post"]
             XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
             send.tap()
             XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
-            let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", body)).firstMatch
-            XCTAssertTrue(post.waitForExistence(timeout: 45))
-            return post
+        }
+        // Query the server before asking accessibility for the new row. Traversing the whole
+        // hierarchy while the sheet and the pending row disappear can stall a snapshot.
+        func delivered(_ body: String, parent: String? = nil) async throws -> String {
+            struct Status: Decodable {
+                let id: String
+                let content: String
+            }
+            struct Page: Decodable {
+                let items: [Status]?
+                let descendants: [Status]?
+            }
+            let path = parent.map { "statuses/\($0)/context" } ?? "timelines/home"
+            var request = URLRequest(url: reader.origin.appending(path: "api/v1/" + path))
+            request.setValue("Bearer \(reader.tokens.accessToken)", forHTTPHeaderField: "Authorization")
+            for _ in 0..<40 {
+                let (data, _) = try await LocalMySignIn.session.data(for: request)
+                let page = try JSONDecoder().decode(Page.self, from: data)
+                let matches = (page.items ?? page.descendants ?? []).filter { $0.content.contains(body) }
+                if let result = matches.first {
+                    XCTAssertEqual(matches.count, 1)
+                    return result.id
+                }
+                try await Task.sleep(for: .seconds(1))
+            }
+            throw LocalMySignIn.Failure("The server did not receive the post in the expected conversation")
         }
         open("New Post")
         editor.tap()
@@ -175,13 +198,20 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
         open("New Post")
         XCTAssertEqual(editor.value as? String, text)
-        let post = publish(text)
+        publish()
+        let parent = try await delivered(text)
+        let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 45))
         post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
         XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 10))
         open("Reply")
         editor.tap()
         editor.typeText(reply)
-        _ = publish(reply)
+        publish()
+        let child = try await delivered(reply, parent: parent)
+        let row = app.otherElements["thread-post-\(child)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 45))
+        XCTAssertTrue(row.label.contains(reply))
     }
 
     func testHomeUpdatesWithoutPullingToRefresh() async throws {
