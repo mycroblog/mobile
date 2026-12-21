@@ -119,6 +119,70 @@ final class AccountIntegrationTests: XCTestCase {
         XCTAssertEqual(status, 200)
     }
 
+    /// Real background uploads run in the hosted process, with a session isolated from the app's own outbox.
+    func testPostingAndReplyingWithMedia() async throws {
+        let manager = manager()
+        let (account, tokens) = try await signedIn(to: manager)
+        let context = account.context
+        let queue = try PostingQueue(
+            directory: directory.appending(path: "Outbox"), accounts: manager,
+            sessionIdentifier: "dev.mycroblog.tests.posting.\(UUID().uuidString)")
+        queue.start()
+
+        func send(_ draft: PostDraft) async throws {
+            try queue.save(draft, in: context)
+            XCTAssertEqual(try queue.draft(replyTo: draft.replyTo, in: context), draft)
+            try queue.send(draft, in: context)
+            XCTAssertNil(try queue.draft(replyTo: draft.replyTo, in: context))
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    for try await posts in queue.observe(in: context) {
+                        if let failure = posts.first(where: \.isUnsent) {
+                            throw LocalMySignIn.Failure(failure.reason ?? "Post was not delivered")
+                        }
+                        if posts.isEmpty { return }
+                    }
+                    throw LocalMySignIn.Failure("Outbox observation ended")
+                }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(120))
+                    throw LocalMySignIn.Failure("Timed out waiting for the post")
+                }
+                defer { group.cancelAll() }
+                _ = try await group.next()
+            }
+        }
+
+        var draft = PostDraft()
+        draft.text = "A post from iOS"
+        draft.visibility = .unlisted
+        draft.language = "en"
+        try await send(draft)
+        let home = try await store.snapshot(of: .home, in: context)
+        let parent = try XCTUnwrap(home.items.first)
+        var reply = PostDraft(replyTo: parent.id)
+        reply.text = "A reply with media"
+        reply.spoilerText = "Test patterns"
+        reply.visibility = .unlisted
+        let fixtures = [("sky.png", "image/png"), ("pattern.mp4", "video/mp4"), ("tone.mp3", "audio/mpeg")]
+        for (file, type) in fixtures {
+            let source = try XCTUnwrap(
+                Bundle(for: AccountIntegrationTests.self).url(
+                    forResource: file, withExtension: nil, subdirectory: "posting"))
+            var media = try await queue.stage(source, mimeType: type, in: context)
+            media.description = file
+            reply.media.append(media)
+        }
+        try await send(reply)
+        let thread = try await store.thread(of: parent.id, in: context)
+        let child = try XCTUnwrap(thread.items.first { $0.post.inReplyToID == parent.id })
+        XCTAssertEqual(child.post.media.map(\.kind), [.image, .video, .audio])
+        XCTAssertEqual(child.post.media.compactMap(\.description), fixtures.map { $0.0 })
+        XCTAssertFalse(try queue.hasWork(in: context))
+        _ = try await LocalMySignIn.changePost(token: tokens.accessToken, id: child.id)
+        _ = try await LocalMySignIn.changePost(token: tokens.accessToken, id: parent.id)
+    }
+
     /// Observe the stored Home through insert, edit and removal, with no refresh by the reader.
     func testHomeFollowsChangesMadeByAnotherClient() async throws {
         let manager = manager()

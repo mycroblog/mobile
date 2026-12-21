@@ -35,12 +35,13 @@ public final class AccountManager: ReaderAccounts {
     private let lease: RefreshLease
     private let configuration: OAuthConfiguration
     private let session: URLSession
-    private let backgroundTime: BackgroundTime
+    let backgroundTime: BackgroundTime
     private let sync: TimelineSync?
     private let pendingSignIn: PendingSignInStore
     private let state = Mutex(State())
 
     private struct State {
+        weak var outbox: PostingQueue?
         var refreshers: [String: TokenRefresher] = [:]
         var syncs: [String: TimelineSync] = [:]
         var observers: [UUID: AsyncStream<[SignedInAccount]>.Continuation] = [:]
@@ -69,6 +70,14 @@ public final class AccountManager: ReaderAccounts {
         self.backgroundTime = backgroundTime
         self.sync = sync
         pendingSignIn = PendingSignInStore(suiteName: defaultsSuite)
+    }
+
+    func attach(_ outbox: PostingQueue) {
+        state.withLock { $0.outbox = outbox }
+    }
+
+    func postingClient(for account: SignedInAccount) -> APIClient {
+        APIClient(origin: account.origin, session: session, tokens: tokens(of: account))
     }
 
     // MARK: The accounts
@@ -260,6 +269,8 @@ public final class AccountManager: ReaderAccounts {
             state.refreshers[account.id] = nil
             return state.syncs.removeValue(forKey: account.id)
         }
+        let outbox = state.withLock { $0.outbox }
+        await outbox?.forget(account.context)
         await removed?.updates.stop()
     }
 

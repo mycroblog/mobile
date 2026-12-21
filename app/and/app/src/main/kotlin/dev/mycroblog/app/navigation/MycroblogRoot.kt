@@ -88,6 +88,7 @@ import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.settings.impl.settingsEntries
+import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
 
@@ -254,8 +255,9 @@ private fun ContextRoot(key: String, onSignIn: (ServerAddress) -> Unit, viewMode
             NavDisplay(shown, sceneStrategies = listOf(listDetail), onBack = state::back)
         }
     }
-    // The media viewer takes the whole window, without the navigation.
-    val immersive = state.shownStacks.last().lastOrNull() is MediaViewerKey
+    // The editor and media viewer take the whole window, without the navigation.
+    val top = state.shownStacks.last().lastOrNull()
+    val immersive = top is MediaViewerKey || top is ComposeKey
     Box(Modifier.fillMaxSize()) {
         RootLayout(state, immersive) { display(shownEntries) }
         SnackbarHost(

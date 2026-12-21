@@ -6,19 +6,24 @@ import UIKit
 /// The app's one place of assembly (ADR-0009 §6).
 @main
 struct MycroblogApp: App {
+    @UIApplicationDelegateAdaptor(TransferDelegate.self) private var delegate
     private let session: ReaderSession
 
     init() {
         // The store is a cache of what the servers hold (ADR-0008 §1); without it, no timeline is read.
         let sync = (try? TimelineStore.app()).map { TimelineSync(store: $0, source: RemoteTimelineSource()) }
         let accounts = AccountManager(backgroundTime: Self.backgroundTask, sync: sync)
+        let outbox = try? PostingQueue(
+            directory: URL.applicationSupportDirectory.appending(path: "Outbox"), accounts: accounts)
         session = ReaderSession(
             instanceLookup: RemoteInstanceLookup(), sync: sync, serverStore: ChosenServerStore(),
-            accountManager: accounts)
+            accountManager: accounts, outbox: outbox)
+        delegate.outbox = outbox
         Task { [session] in
             #if DEBUG
-                await TestSeam.apply(to: session, accounts: accounts)
+                await TestSeam.apply(to: session, accounts: accounts, outbox: outbox)
             #endif
+            outbox?.start()
             await session.prune()
             await session.refreshAccounts()
         }
@@ -53,5 +58,21 @@ private final class BackgroundTask {
         guard identifier != .invalid else { return }
         UIApplication.shared.endBackgroundTask(identifier)
         identifier = .invalid
+    }
+}
+
+/// SwiftUI owns the delegate for the lifetime of the app, including a launch to finish a transfer.
+private final class TransferDelegate: NSObject, UIApplicationDelegate {
+    var outbox: PostingQueue?
+
+    func application(
+        _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        guard let outbox else {
+            completionHandler()
+            return
+        }
+        outbox.handleEvents(identifier: identifier, completion: completionHandler)
     }
 }

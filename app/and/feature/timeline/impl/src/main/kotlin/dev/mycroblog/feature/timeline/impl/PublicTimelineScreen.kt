@@ -53,6 +53,7 @@ import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import kotlinx.coroutines.FlowPreview
@@ -67,6 +68,7 @@ internal fun PublicTimelineRoute(
     viewModel: PublicTimelineViewModel,
     onUp: (() -> Unit)?,
     onOpenThread: (ThreadKey) -> Unit,
+    onCompose: (ComposeKey) -> Unit,
     onOpenMedia: (MediaViewerKey) -> Unit,
     subtitle: String? = null,
 ) {
@@ -78,6 +80,12 @@ internal fun PublicTimelineRoute(
     val context = uiState.context
     PublicTimelineScreen(
         title = title,
+        compose = {
+            context?.accountId?.let { id ->
+                ComposeButton { onCompose(ComposeKey(context.origin, id)) }
+            }
+        },
+        pending = { if (context?.accountId != null) Outbox(context) },
         subtitle = subtitle,
         uiState = uiState,
         onRefresh = viewModel::refresh,
@@ -113,6 +121,8 @@ fun PublicTimelineScreen(
     onToggleContent: (String) -> Unit,
     onToggleMedia: (String) -> Unit,
     modifier: Modifier = Modifier,
+    compose: @Composable () -> Unit = {},
+    pending: @Composable () -> Unit = {},
     onUp: (() -> Unit)? = null,
     onOpenPost: (TimelinePost) -> Unit = {},
     onOpenMedia: (TimelinePost, Int) -> Unit = { _, _ -> },
@@ -120,22 +130,26 @@ fun PublicTimelineScreen(
 ) {
     Scaffold(
         modifier = modifier,
+        floatingActionButton = compose,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title)
-                        (subtitle ?: uiState.server?.host)?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(title)
+                            (subtitle ?: uiState.server?.host)?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                },
-                navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
-            )
+                    },
+                    navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
+                )
+                pending()
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

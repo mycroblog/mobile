@@ -12,6 +12,7 @@ import dev.mycroblog.core.model.MediaType
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostCounts
 import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.TimelinePost
 
 /** The records the store keeps of a status: its own and, for a boost, the boosted one's, with their accounts. */
@@ -82,6 +83,7 @@ private fun Status.toPostRecord(): PostRecord {
         counts = PostCounts(replies = repliesCount, boosts = boostsCount, favourites = favouritesCount),
         emojis = emojis,
         hasUnshownContent = poll != null || quote != null || article != null || eventBoard != null,
+        visibility = PostVisibility.entries.firstOrNull { it.name == visibility.name },
     )
 }
 

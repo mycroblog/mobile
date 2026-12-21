@@ -11,12 +11,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
@@ -24,6 +27,8 @@ import dev.mycroblog.app.debug.DebugSignIn
 import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.data.auth.KeystoreTokenVault
 import dev.mycroblog.core.designsystem.R as DesignR
+import dev.mycroblog.core.model.PostDraft
+import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.feature.settings.impl.R as SettingsR
@@ -32,6 +37,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -194,6 +200,75 @@ class SignInFlowTest {
             }
         }
 
+    /** Save an edit, publish it from the editor, then reply to the actual post in its thread. */
+    private fun publishAndReply(marker: String) {
+        val body = "My new post $marker"
+        val reply = "My reply $marker"
+        fun click(@StringRes id: Int) {
+            val button = hasText(string(id)) and hasClickAction()
+            waitFor(button, string(id))
+            compose.onAllNodes(button).onFirst().performClick()
+        }
+        fun write(text: String) {
+            waitFor(hasSetTextAction(), "the editor")
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(text)
+        }
+
+        click(TimelineR.string.compose_new)
+        write(body)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForNone(hasSetTextAction(), "the closed editor")
+        click(TimelineR.string.compose_new)
+        waitFor(hasText(body) and hasSetTextAction(), "the saved draft")
+        click(TimelineR.string.compose_send)
+        val posted = openThread and showing(body, substring = true)
+        waitFor(posted, "the published post", 60_000)
+        compose.onAllNodes(posted).onFirst().performClick()
+        click(TimelineR.string.compose_reply)
+        write(reply)
+        click(TimelineR.string.compose_send)
+        waitForNone(hasSetTextAction(), "the reply editor")
+        waitFor(showing(reply, substring = true), "the reply in the thread", 60_000)
+        waitForNone(hasText(string(TimelineR.string.compose_sending)), "the pending reply", 60_000)
+        waitFor(showing(reply, substring = true), "the delivered reply")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor(hasText(string(TimelineR.string.compose_new)), "Home after replying")
+    }
+
+    /** The user leaves the editor's activity while WorkManager is delivering a post with two attachments. */
+    private fun publishMedia(account: SignedInAccount, marker: String) {
+        val text = "Media post $marker"
+        val posts = EntryPointAccessors.fromApplication(context, DebugSignIn.Accounts::class.java).posts()
+        val files = InstrumentationRegistry.getInstrumentation().context.assets
+        runBlocking {
+            val attachments = listOf("sky.png" to "image/png", "pattern.mp4" to "video/mp4").map { (file, type) ->
+                posts.importMedia(account.context, type, files.open(file)).copy(description = file)
+            }
+            posts.save(
+                account.context,
+                null,
+                PostDraft(text = text, visibility = PostVisibility.UNLISTED, media = attachments),
+            )
+        }
+        compose.onNode(hasText(string(TimelineR.string.compose_new)) and hasClickAction()).performClick()
+        waitFor(hasText(text) and hasSetTextAction(), "the draft with attachments")
+        compose.onNode(hasText(string(TimelineR.string.compose_send)) and hasClickAction()).performClick()
+        waitForNone(hasSetTextAction(), "the media editor")
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        try {
+            val queue = runBlocking {
+                withTimeout(120_000) {
+                    posts.observe(account.context).first { rows -> rows.none { it.failure == null } }
+                }
+            }
+            assertTrue("Media post failed: ${queue.firstOrNull()?.reason}", queue.isEmpty())
+        } finally {
+            scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+        waitFor(openThread and showing(text, substring = true), "the media post after returning")
+    }
+
     @Test
     fun twoAccountsOnTwoServersAreAddedSwitchedAndSignedOutAndAnEndedSignInAsksToSignInAgain() {
         // The system's dialog of the local network permission is not part of the app's flow: the person grants it.
@@ -226,6 +301,8 @@ class SignInFlowTest {
         waitForNone(showing(edited, substring = true), "the deleted post", 30_000)
         waitFor(showing(initial, substring = true), "the previous post after deletion")
         my.changePost(token, first)
+        publishAndReply(marker)
+        publishMedia(layla, marker)
 
         val ren = signIn(myUrl, renTokens)
         waitFor(signedInAs(ren), "Home of ${ren.handle} once signed in")

@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.feature.settings.api.ChooseServerKey
+import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.HomeTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
@@ -40,6 +41,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onChooseServer = { navigate(ChooseServerKey) },
             onOpenTimeline = openDestination,
             onOpenThread = openDetail,
+            onCompose = navigate,
             onOpenMedia = navigate,
             onSignIn = signIn,
             onUp = navigateUp(key),
@@ -51,6 +53,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<LocalTimelineViewModel>(),
             onUp = navigateUp(key),
             onOpenThread = openDetail,
+            onCompose = navigate,
             onOpenMedia = navigate,
         )
     }
@@ -60,6 +63,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<FederatedTimelineViewModel>(),
             onUp = navigateUp(key),
             onOpenThread = openDetail,
+            onCompose = navigate,
             onOpenMedia = navigate,
         )
     }
@@ -74,7 +78,17 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onOpenPost = { postId -> navigate(ThreadKey(key.context, postId)) },
             onOpenMedia = { postId, index -> navigate(MediaViewerKey(key.context, postId, index)) },
             onBack = back,
+            context = key.context,
+            onReply = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, id)) } },
             onUp = navigateUp(key).takeUnless { besideList },
+        )
+    }
+    entry<ComposeKey> { key ->
+        ComposeRoute(
+            viewModel = hiltViewModel<ComposeViewModel, ComposeViewModel.Factory>(
+                creationCallback = { factory -> factory.create(key) },
+            ),
+            onClose = navigateUp(key) ?: {},
         )
     }
     entry<MediaViewerKey> { key ->

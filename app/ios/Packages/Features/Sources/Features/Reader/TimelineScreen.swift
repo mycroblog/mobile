@@ -24,6 +24,7 @@ struct TimelineScreen: View {
 
     var body: some View {
         content
+            .modifier(PostingControls(context: model.context))
             .navigationTitle(title)
             // An inline title keeps the top of the list in one place, so that the reading position and the scroll
             // to the top that a tap on the tab asks for both land below the bar.

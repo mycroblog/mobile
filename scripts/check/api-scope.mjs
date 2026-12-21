@@ -4,6 +4,8 @@ const operations = [
   'getInstance',
   'verifyAccountCredentials',
   'getStatus',
+  'createStatus',
+  'getMedia',
   'getStatusContext',
   'getHomeTimeline',
   'getLocalTimeline',

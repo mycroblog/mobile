@@ -72,7 +72,7 @@ final class AccountsFlowTests: XCTestCase {
 
     /// The row of `account` in the Accounts section of Settings.
     func row(of account: Account, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", account.address)).firstMatch
+        app.buttons["settings-account-\(account.address)"]
     }
 
     /// Opens Settings and shows `account` from its row, which is checked then.
@@ -98,6 +98,120 @@ final class AccountsFlowTests: XCTestCase {
         let thread = app.navigationBars["Post"]
         XCTAssertTrue(thread.waitForExistence(timeout: 10), "tapping the post did not open its thread")
         return thread
+    }
+
+    func testMediaPostSurvivesLeavingTheAppDuringUpload() async throws {
+        let reader = try await account("yuki")
+        let app = XCUIApplication()
+        app.launchArguments = ["-accountsForTesting", reader.seamEntry]
+        for (name, key) in [("sky.png", "TEST_PNG"), ("pattern.mp4", "TEST_MP4")] {
+            let file = try XCTUnwrap(
+                Bundle(for: AccountsFlowTests.self).url(
+                    forResource: name, withExtension: nil, subdirectory: "posting"))
+            app.launchEnvironment[key] = try Data(contentsOf: file).base64EncodedString()
+        }
+        app.launch()
+        openDestination("Home", in: app)
+        let button = app.buttons["New Post"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        button.tap()
+        let editor = app.textViews["post-text"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        let marker = "Media post \(UUID().uuidString.prefix(8))"
+        editor.tap()
+        editor.typeText(marker)
+        app.buttons["Post"].tap()
+        XCUIDevice.shared.press(.home)
+        _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
+        app.activate()
+        let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 120))
+        let request = try LocalMySignIn.origin().appending(path: "api/v1/timelines/home")
+        var home = URLRequest(url: request)
+        home.setValue("Bearer \(reader.tokens.accessToken)", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await LocalMySignIn.session.data(for: home)
+        struct Page: Decodable {
+            struct Status: Decodable {
+                struct Media: Decodable { let description: String? }
+                let content: String
+                let mediaAttachments: [Media]
+            }
+            let items: [Status]
+        }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let posts = try decoder.decode(Page.self, from: data).items.filter { $0.content.contains(marker) }
+        XCTAssertEqual(posts.count, 1)
+        XCTAssertEqual(posts.first?.mediaAttachments.compactMap(\.description), ["sky.png", "pattern.mp4"])
+    }
+
+    func testSavedDraftPostsToHomeAndAcceptsAReply() async throws {
+        let reader = try await account("yuki")
+        let app = launch(signedInAs: [reader])
+        openDestination("Home", in: app)
+        let marker = String(UUID().uuidString.prefix(8))
+        let text = "My new post \(marker)"
+        let reply = "My reply \(marker)"
+        let editor = app.textViews["post-text"]
+        func open(_ title: String) {
+            let button = app.buttons[title]
+            XCTAssertTrue(button.waitForExistence(timeout: 20))
+            button.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        }
+        func publish() {
+            let send = app.buttons["Post"]
+            XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+            send.tap()
+            XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
+        }
+        // Query the server before asking accessibility for the new row. Traversing the whole
+        // hierarchy while the sheet and the pending row disappear can stall a snapshot.
+        func delivered(_ body: String, parent: String? = nil) async throws -> String {
+            struct Status: Decodable {
+                let id: String
+                let content: String
+            }
+            struct Page: Decodable {
+                let items: [Status]?
+                let descendants: [Status]?
+            }
+            let path = parent.map { "statuses/\($0)/context" } ?? "timelines/home"
+            var request = URLRequest(url: reader.origin.appending(path: "api/v1/" + path))
+            request.setValue("Bearer \(reader.tokens.accessToken)", forHTTPHeaderField: "Authorization")
+            for _ in 0..<40 {
+                let (data, _) = try await LocalMySignIn.session.data(for: request)
+                let page = try JSONDecoder().decode(Page.self, from: data)
+                let matches = (page.items ?? page.descendants ?? []).filter { $0.content.contains(body) }
+                if let result = matches.first {
+                    XCTAssertEqual(matches.count, 1)
+                    return result.id
+                }
+                try await Task.sleep(for: .seconds(1))
+            }
+            throw LocalMySignIn.Failure("The server did not receive the post in the expected conversation")
+        }
+        open("New Post")
+        editor.tap()
+        editor.typeText(text)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
+        open("New Post")
+        XCTAssertEqual(editor.value as? String, text)
+        publish()
+        let parent = try await delivered(text)
+        let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 45))
+        post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        XCTAssertTrue(app.navigationBars["Post"].waitForExistence(timeout: 10))
+        open("Reply")
+        editor.tap()
+        editor.typeText(reply)
+        publish()
+        let child = try await delivered(reply, parent: parent)
+        let row = app.otherElements["thread-post-\(child)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 45))
+        XCTAssertTrue(row.label.contains(reply))
     }
 
     func testHomeUpdatesWithoutPullingToRefresh() async throws {

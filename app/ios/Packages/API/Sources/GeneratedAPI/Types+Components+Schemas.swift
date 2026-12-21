@@ -904,6 +904,87 @@ extension Components {
                 case visibilities
             }
         }
+        /// The problem of a post that the server's automated review refused (422,
+        /// `/api/v1/problems/status-rejected`). Nothing was posted. `title` and `detail` are fixed text
+        /// that holds nothing of the review's answer. The author may appeal the decision with
+        /// `POST /hook_decisions/{hook_decision_id}/appeal` until `appeal_deadline`, sending the text
+        /// of the post. Another 422 (a malformed request) has neither member.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem`.
+        package struct StatusRejectedProblem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value1`.
+            package var value1: Components.Schemas.Problem
+            /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value2`.
+            package struct Value2Payload: Codable, Hashable, Sendable {
+                /// The decision to appeal.
+                ///
+                /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value2/hook_decision_id`.
+                package struct HookDecisionIdPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value2/hook_decision_id/value1`.
+                    package var value1: Components.Schemas.Id
+                    /// Creates a new `HookDecisionIdPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    package init(value1: Components.Schemas.Id) {
+                        self.value1 = value1
+                    }
+                    package init(from decoder: any Swift.Decoder) throws {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    }
+                    package func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeToSingleValueContainer(self.value1)
+                    }
+                }
+                /// The decision to appeal.
+                ///
+                /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value2/hook_decision_id`.
+                package var hookDecisionId: Components.Schemas.StatusRejectedProblem.Value2Payload.HookDecisionIdPayload?
+                /// The last moment the author can appeal the decision.
+                ///
+                /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value2/appeal_deadline`.
+                package var appealDeadline: Foundation.Date?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - hookDecisionId: The decision to appeal.
+                ///   - appealDeadline: The last moment the author can appeal the decision.
+                package init(
+                    hookDecisionId: Components.Schemas.StatusRejectedProblem.Value2Payload.HookDecisionIdPayload? = nil,
+                    appealDeadline: Foundation.Date? = nil
+                ) {
+                    self.hookDecisionId = hookDecisionId
+                    self.appealDeadline = appealDeadline
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case hookDecisionId = "hook_decision_id"
+                    case appealDeadline = "appeal_deadline"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/StatusRejectedProblem/value2`.
+            package var value2: Components.Schemas.StatusRejectedProblem.Value2Payload
+            /// Creates a new `StatusRejectedProblem`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            package init(
+                value1: Components.Schemas.Problem,
+                value2: Components.Schemas.StatusRejectedProblem.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
         /// A decision hook, where the server asks an external review before it accepts something:
         /// `inbound.status` (posts from other servers), `inbound.follow` (follows from other servers),
         /// `signup.check` (sign-ups), `media.check` (uploaded media), `local.status` (local posts),
@@ -1059,6 +1140,141 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/CalendarDate`.
         package typealias CalendarDate = Swift.String
+        /// A new status.
+        ///
+        /// - Remark: Generated from `#/components/schemas/CreateStatusRequest`.
+        package struct CreateStatusRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/text`.
+            package var text: Components.Schemas.StatusText
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/spoiler_text`.
+            package var spoilerText: Components.Schemas.SpoilerText?
+            /// Whether the media are sensitive.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/sensitive`.
+            package var sensitive: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/language`.
+            package var language: Components.Schemas.StatusLanguageInput?
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/visibility`.
+            package var visibility: Components.Schemas.Visibility
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/in_reply_to_id`.
+            package var inReplyToId: Components.Schemas.Id?
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/media`.
+            package var media: Components.Schemas.StatusMediaInput?
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/poll`.
+            package var poll: Components.Schemas.PollInput?
+            /// The status to quote. It must be one the user may see and may quote
+            /// (`quote` of `Status.permissions` is not `denied`); a quote of a boost is a quote of the boosted status. A `local`,
+            /// `private`, or `direct` status may not quote a remote status: that is a 422, and nothing
+            /// is created. Quoting a
+            /// remote status while the instance does not send posts out (`Instance.federation.mode`
+            /// `off` or `inbound`) is the 403 `/api/v1/problems/federation-restricted`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/quoted_status_id`.
+            package struct QuotedStatusIdPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/quoted_status_id/value1`.
+                package var value1: Components.Schemas.Id
+                /// Creates a new `QuotedStatusIdPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.Id) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// The status to quote. It must be one the user may see and may quote
+            /// (`quote` of `Status.permissions` is not `denied`); a quote of a boost is a quote of the boosted status. A `local`,
+            /// `private`, or `direct` status may not quote a remote status: that is a 422, and nothing
+            /// is created. Quoting a
+            /// remote status while the instance does not send posts out (`Instance.federation.mode`
+            /// `off` or `inbound`) is the 403 `/api/v1/problems/federation-restricted`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/quoted_status_id`.
+            package var quotedStatusId: Components.Schemas.CreateStatusRequest.QuotedStatusIdPayload?
+            /// Who may reply to, boost, and quote the new status; the kinds left out take the user's
+            /// `default_interaction_policy`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/interaction_policy`.
+            package struct InteractionPolicyPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/interaction_policy/value1`.
+                package var value1: Components.Schemas.InteractionPolicyChange
+                /// Creates a new `InteractionPolicyPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionPolicyChange) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Who may reply to, boost, and quote the new status; the kinds left out take the user's
+            /// `default_interaction_policy`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateStatusRequest/interaction_policy`.
+            package var interactionPolicy: Components.Schemas.CreateStatusRequest.InteractionPolicyPayload?
+            /// Creates a new `CreateStatusRequest`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            ///   - spoilerText:
+            ///   - sensitive: Whether the media are sensitive.
+            ///   - language:
+            ///   - visibility:
+            ///   - inReplyToId:
+            ///   - media:
+            ///   - poll:
+            ///   - quotedStatusId: The status to quote. It must be one the user may see and may quote
+            ///   - interactionPolicy: Who may reply to, boost, and quote the new status; the kinds left out take the user's
+            package init(
+                text: Components.Schemas.StatusText,
+                spoilerText: Components.Schemas.SpoilerText? = nil,
+                sensitive: Swift.Bool? = nil,
+                language: Components.Schemas.StatusLanguageInput? = nil,
+                visibility: Components.Schemas.Visibility,
+                inReplyToId: Components.Schemas.Id? = nil,
+                media: Components.Schemas.StatusMediaInput? = nil,
+                poll: Components.Schemas.PollInput? = nil,
+                quotedStatusId: Components.Schemas.CreateStatusRequest.QuotedStatusIdPayload? = nil,
+                interactionPolicy: Components.Schemas.CreateStatusRequest.InteractionPolicyPayload? = nil
+            ) {
+                self.text = text
+                self.spoilerText = spoilerText
+                self.sensitive = sensitive
+                self.language = language
+                self.visibility = visibility
+                self.inReplyToId = inReplyToId
+                self.media = media
+                self.poll = poll
+                self.quotedStatusId = quotedStatusId
+                self.interactionPolicy = interactionPolicy
+            }
+            package enum CodingKeys: String, CodingKey {
+                case text
+                case spoilerText = "spoiler_text"
+                case sensitive
+                case language
+                case visibility
+                case inReplyToId = "in_reply_to_id"
+                case media
+                case poll
+                case quotedStatusId = "quoted_status_id"
+                case interactionPolicy = "interaction_policy"
+            }
+        }
         /// The authenticated user's own account, with what only its owner sees.
         ///
         /// - Remark: Generated from `#/components/schemas/CredentialAccount`.
@@ -3239,6 +3455,53 @@ extension Components {
                 case ownVotes = "own_votes"
             }
         }
+        /// A poll of a new status. It ends `expires_in` seconds after the status is
+        /// posted; the author and the users who voted are notified then.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/PollInput`.
+        package struct PollInput: Codable, Hashable, Sendable {
+            /// The options, in order, as plain text; each one different from the others.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PollInput/options`.
+            package var options: [Swift.String]
+            /// How long the poll takes votes, in seconds (5 minutes to 30 days).
+            ///
+            /// - Remark: Generated from `#/components/schemas/PollInput/expires_in`.
+            package var expiresIn: Swift.Int
+            /// Whether a vote may choose several options.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PollInput/multiple`.
+            package var multiple: Swift.Bool?
+            /// Whether the votes of each option are hidden until the poll ends.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PollInput/hide_totals`.
+            package var hideTotals: Swift.Bool?
+            /// Creates a new `PollInput`.
+            ///
+            /// - Parameters:
+            ///   - options: The options, in order, as plain text; each one different from the others.
+            ///   - expiresIn: How long the poll takes votes, in seconds (5 minutes to 30 days).
+            ///   - multiple: Whether a vote may choose several options.
+            ///   - hideTotals: Whether the votes of each option are hidden until the poll ends.
+            package init(
+                options: [Swift.String],
+                expiresIn: Swift.Int,
+                multiple: Swift.Bool? = nil,
+                hideTotals: Swift.Bool? = nil
+            ) {
+                self.options = options
+                self.expiresIn = expiresIn
+                self.multiple = multiple
+                self.hideTotals = hideTotals
+            }
+            package enum CodingKeys: String, CodingKey {
+                case options
+                case expiresIn = "expires_in"
+                case multiple
+                case hideTotals = "hide_totals"
+            }
+        }
         /// One option of a poll.
         ///
         /// - Remark: Generated from `#/components/schemas/PollOption`.
@@ -3795,6 +4058,61 @@ extension Components {
                 case quote
             }
         }
+        /// A change of an interaction policy: the kinds left out keep their rules. Interactions approved
+        /// before stay.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/InteractionPolicyChange`.
+        package struct InteractionPolicyChange: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InteractionPolicyChange/reply`.
+            package var reply: Components.Schemas.InteractionRule?
+            /// Who may boost the status.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionPolicyChange/announce`.
+            package struct AnnouncePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/InteractionPolicyChange/announce/value1`.
+                package var value1: Components.Schemas.InteractionRule
+                /// Creates a new `AnnouncePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                package init(value1: Components.Schemas.InteractionRule) {
+                    self.value1 = value1
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Who may boost the status.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InteractionPolicyChange/announce`.
+            package var announce: Components.Schemas.InteractionPolicyChange.AnnouncePayload?
+            /// - Remark: Generated from `#/components/schemas/InteractionPolicyChange/quote`.
+            package var quote: Components.Schemas.InteractionRule?
+            /// Creates a new `InteractionPolicyChange`.
+            ///
+            /// - Parameters:
+            ///   - reply:
+            ///   - announce: Who may boost the status.
+            ///   - quote:
+            package init(
+                reply: Components.Schemas.InteractionRule? = nil,
+                announce: Components.Schemas.InteractionPolicyChange.AnnouncePayload? = nil,
+                quote: Components.Schemas.InteractionRule? = nil
+            ) {
+                self.reply = reply
+                self.announce = announce
+                self.quote = quote
+            }
+            package enum CodingKeys: String, CodingKey {
+                case reply
+                case announce
+                case quote
+            }
+        }
         /// Whether the authenticated user may interact with a status in one way, by its interaction
         /// policy, its visibility, and how the user stands with its author: `allowed` at once,
         /// `pending` once its author approves it (the interaction waits for the approval), or `denied`.
@@ -4046,6 +4364,10 @@ extension Components {
             case allow = "allow"
             case deny = "deny"
         }
+        /// The content warning; omitted or empty for none. It counts toward `max_post_characters`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SpoilerText`.
+        package typealias SpoilerText = Swift.String
         /// The limits of the body of an article (the instance settings `max_article_bytes` and
         /// `max_article_images`). An article over one is a 422; `previewArticle` reports both.
         ///
@@ -5350,6 +5672,44 @@ extension Components {
                 case descendants
             }
         }
+        /// A BCP 47 language tag; omitted means the user's default post language.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusLanguageInput`.
+        package typealias StatusLanguageInput = Swift.String
+        /// The media to attach, in order.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusMediaInput`.
+        package typealias StatusMediaInput = [Components.Schemas.StatusMediaItem]
+        /// A media file to attach, with its alternative text.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusMediaItem`.
+        package struct StatusMediaItem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StatusMediaItem/id`.
+            package var id: Components.Schemas.Id
+            /// The alternative text; omitted or empty for none. While the instance requires alt
+            /// text (`limits.require_media_description` of `GET /instance`), a post or an edit
+            /// whose media file has none, or only spaces, is a 422.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusMediaItem/description`.
+            package var description: Swift.String?
+            /// Creates a new `StatusMediaItem`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - description: The alternative text; omitted or empty for none. While the instance requires alt
+            package init(
+                id: Components.Schemas.Id,
+                description: Swift.String? = nil
+            ) {
+                self.id = id
+                self.description = description
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case description
+            }
+        }
         /// An account that a status mentions.
         ///
         /// - Remark: Generated from `#/components/schemas/StatusMention`.
@@ -5553,6 +5913,10 @@ extension Components {
                 case url
             }
         }
+        /// The plain text; the server links mentions, hashtags, and URLs.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StatusText`.
+        package typealias StatusText = Swift.String
         /// The override of one design token, named without `--` (`color-accent`, `radius-control`): `light`
         /// and `dark` for a color token, `value` for the others.
         ///

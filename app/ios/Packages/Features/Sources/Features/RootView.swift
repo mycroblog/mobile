@@ -73,6 +73,10 @@ public struct RootView: View {
             open: show,
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
+            hasUnsentWork: { account in
+                guard let outbox = session.outbox else { return false }
+                return (try? outbox.hasWork(in: account.context)) ?? true
+            },
             signOut: { account in Task { await session.signOut(account) } }
         )
     }
@@ -150,6 +154,7 @@ public struct RootView: View {
 
     public var body: some View {
         accountPrompts(tabs)
+            .modifier(PostingPresentation(session: session, account: session.account(of: shownContext)))
             .task { await session.refreshInstance() }
             .onChange(of: serverLookup?.address) { _, address in
                 serverAddress = address ?? ""

@@ -12,6 +12,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.app.MainActivity
 import dev.mycroblog.core.data.AccountRepository
+import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.model.SignInResult
 import kotlinx.coroutines.launch
@@ -62,6 +63,8 @@ object DebugSignIn {
     @InstallIn(SingletonComponent::class)
     interface Accounts {
         fun accounts(): AccountRepository
+
+        fun posts(): PostRepository
     }
 }
 

@@ -12,6 +12,8 @@ struct RootActions {
     let show: (String) -> Void
     /// Signs in to the server at an origin.
     let signIn: (URL) -> Void
+    /// Whether signing this account out would discard work on this device.
+    let hasUnsentWork: (SignedInAccount) -> Bool
     /// Signs an account out, once the control that offered it had it confirmed.
     let signOut: (SignedInAccount) -> Void
 }

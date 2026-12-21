@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.data.AccountRepository
+import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.data.TimelineSync
@@ -34,6 +35,7 @@ class RootViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val signIn: SignInRepository,
     sync: TimelineSync,
+    outbox: PostRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /**
@@ -81,6 +83,7 @@ class RootViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     init {
+        viewModelScope.launch { outbox.resume() }
         viewModelScope.launch {
             sync.prune()
             readers.refreshInstance()

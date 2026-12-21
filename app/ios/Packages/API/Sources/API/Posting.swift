@@ -1,0 +1,105 @@
+import Domain
+import Foundation
+import GeneratedAPI
+
+extension APIClient {
+    /// Posts the immutable payload of an outbox item. A repeated request uses the same key and media order.
+    public func createStatus(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> PostPage {
+        guard let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue),
+            draft.media.count == mediaIDs.count
+        else { throw TimelineLoadError.invalidAnswer }
+        let media = zip(draft.media, mediaIDs).map { attachment, id in
+            Components.Schemas.StatusMediaItem(id: id, description: attachment.description)
+        }
+        let request = Components.Schemas.CreateStatusRequest(
+            text: draft.text, spoilerText: draft.spoilerText, sensitive: draft.sensitive,
+            language: draft.language.isEmpty ? nil : draft.language, visibility: visibility,
+            inReplyToId: draft.replyTo, media: media.isEmpty ? nil : media)
+        do {
+            switch try await generated.createStatus(headers: .init(idempotencyKey: key), body: .json(request)) {
+            case .created(let response):
+                return PostPage(status: try response.body.json)
+            case .unprocessableContent(let response):
+                let problem = try response.body.applicationProblemJson.value1
+                throw TimelineLoadError.problem(title: problem.detail ?? problem.title, status: 422)
+            case .default(let status, let response):
+                if status == 409, let delay = response.headers.retryAfter {
+                    throw TimelineLoadError.rateLimited(retryAfter: delay)
+                }
+                throw Self.timelineError(status: status, response)
+            }
+        } catch let error as TimelineLoadError {
+            throw error
+        } catch {
+            throw try Self.timelineError(error)
+        }
+    }
+
+    public func mediaIsReady(_ id: String) async throws -> Bool {
+        do {
+            switch try await generated.getMedia(path: .init(id: id)) {
+            case .ok(let response):
+                switch try response.body.json.state {
+                case .ready: return true
+                case .processing: return false
+                case .failed: throw TimelineLoadError.invalidAnswer
+                }
+            case .default(let status, let response):
+                throw Self.timelineError(status: status, response)
+            }
+        } catch let error as TimelineLoadError {
+            throw error
+        } catch {
+            throw try Self.timelineError(error)
+        }
+    }
+
+    /// Background sessions require a file upload. Stage the complete request once, using an opaque file name.
+    /// The editable description travels with createStatus. Keep memory bounded even for long videos.
+    public static func stageUpload(_ media: DraftMedia, from source: URL, to file: URL) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        guard media.mimeType.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "/.+-".contains($0)) }),
+            UUID(uuidString: media.id) != nil
+        else { throw TimelineLoadError.invalidAnswer }
+        let header =
+            "--\(media.id)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"media\"\r\n"
+            + "Content-Type: \(media.mimeType)\r\n\r\n"
+        try Data(header.utf8).write(to: file, options: .withoutOverwriting)
+        let output = try FileHandle(forWritingTo: file)
+        defer { try? output.close() }
+        try output.seekToEnd()
+        while let data = try input.read(upToCount: 256 * 1024), !data.isEmpty {
+            try Task.checkCancellation()
+            try output.write(contentsOf: data)
+        }
+        try output.write(contentsOf: Data("\r\n--\(media.id)--\r\n".utf8))
+        try output.synchronize()
+    }
+
+    public func uploadRequest(for media: DraftMedia, key: String) async throws -> URLRequest {
+        guard let tokens else { throw AuthenticationError.signedOut }
+        let token = try await tokens.accessToken()
+        var request = URLRequest(url: Self.baseURL(of: origin).appending(path: "media"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=" + media.id, forHTTPHeaderField: "Content-Type")
+        request.setValue(key, forHTTPHeaderField: "Idempotency-Key")
+        return request
+    }
+
+    public static func uploadedMediaID(response: HTTPURLResponse, data: Data) throws -> String {
+        let status = response.statusCode
+        let delay = response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+        if status == 429 || (status == 409 && delay != nil) {
+            throw TimelineLoadError.rateLimited(retryAfter: delay)
+        }
+        guard status == 202 else {
+            let problem = try? JSONDecoder().decode(Components.Schemas.Problem.self, from: data)
+            let title = problem?.detail ?? problem?.title ?? HTTPURLResponse.localizedString(forStatusCode: status)
+            throw TimelineLoadError.problem(title: title, status: status)
+        }
+        let media = try JSONDecoder().decode(Components.Schemas.MediaAttachment.self, from: data)
+        return media.id
+    }
+}

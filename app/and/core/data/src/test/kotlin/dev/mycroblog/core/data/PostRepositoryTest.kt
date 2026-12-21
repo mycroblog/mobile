@@ -1,0 +1,180 @@
+package dev.mycroblog.core.data
+
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import dev.mycroblog.core.data.auth.OAuthClient
+import dev.mycroblog.core.data.auth.OAuthConfig
+import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.data.store.OutboxDatabase
+import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.PostDraft
+import dev.mycroblog.core.model.PostFailure
+import dev.mycroblog.core.model.PostVisibility
+import dev.mycroblog.core.model.SignedInAccount
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class PostRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val account = SignedInAccount("https://example.social", "user", "alice", "Alice")
+    private val context = account.context
+    private val other = account.copy(id = "other")
+    private val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+    private val cache = inMemoryStore()
+    private val scheduled = mutableListOf<Pair<String, String>>()
+    private val cancelled = mutableListOf<String>()
+    private val requests = mutableListOf<Pair<String?, String>>()
+    private var now = 1L
+    private var status = HttpStatusCode.ServiceUnavailable
+    private val engine = MockEngine { request ->
+        requests += request.headers["Idempotency-Key"] to request.body.toByteArray().decodeToString()
+        val response = if (status == HttpStatusCode.Created) {
+            FakeMy().answered(1).toString()
+        } else {
+            """{"type":"about:blank","title":"No permission","status":${status.value}}"""
+        }
+        respond(response, status, headersOf(HttpHeaders.ContentType, "application/json"))
+    }
+
+    private lateinit var preferences: ReaderPreferences
+    private lateinit var storage: OutboxStorage
+    private lateinit var accounts: AccountRepository
+    private lateinit var posts: PostRepository
+
+    @Before
+    fun open() = runBlocking<Unit> {
+        val scheduler = object : PostScheduler {
+            override suspend fun schedule(context: String, id: String) {
+                scheduled += context to id
+            }
+
+            override suspend fun cancel(context: String) {
+                cancelled += context
+            }
+        }
+        storage = OutboxStorage(queue, folder.newFolder(), scheduler)
+        preferences = ReaderPreferences(folder.newFolder())
+        preferences.store.edit {
+            it[stringPreferencesKey("accounts")] =
+                storeJson().encodeToString(listOf(account, other))
+        }
+        val vault = MemoryVault()
+        vault.write(context.key, Tokens("access", "refresh", Long.MAX_VALUE))
+        val readers = ReaderRepository(engine, preferences.store)
+        accounts = AccountRepository(
+            engine,
+            preferences.store,
+            vault,
+            OAuthClient(engine, OAuthConfig.Default),
+            cache,
+            readers,
+            CountingRevocations(),
+            storage,
+        )
+        posts = PostRepository(
+            engine,
+            accounts,
+            TimelineSync(engine, cache, readers, accounts),
+            ThreadSync(engine, cache, accounts),
+            storage,
+        ) { now }
+    }
+
+    @After
+    fun close() {
+        runBlocking { preferences.close() }
+        queue.close()
+        cache.close()
+        engine.close()
+    }
+
+    @Test
+    fun lostAnswerAndRecoveryKeepTheSameStatusRequest() = runBlocking<Unit> {
+        val draft = PostDraft("hi", "warning", "en", PostVisibility.PRIVATE)
+        posts.save(context, null, draft)
+        val id = posts.enqueue(context, null, draft)
+        assertNull(posts.load(context, null))
+        assertTrue(posts.observe(other.context).first().isEmpty())
+        assertFalse(posts.send(id))
+        posts.resume()
+        assertEquals(listOf(context.key to id, context.key to id), scheduled)
+        status = HttpStatusCode.Created
+        assertTrue(posts.send(id))
+        assertTrue(posts.send(id))
+        assertEquals(2, requests.size)
+        assertEquals(id, requests.first().first)
+        assertEquals(requests.first(), requests.last())
+        assertTrue(requests.first().second.contains("\"visibility\":\"private\""))
+        assertTrue(posts.observe(context).first().isEmpty())
+        assertEquals(FakeMy.id(1), TimelineRepository(cache).posts(context, HomeTimeline).first().single().id)
+    }
+
+    @Test
+    fun expiryDoesNotRequireConnectivityAndOnlyExplicitRetryStartsOver() = runBlocking<Unit> {
+        val draft = PostDraft("offline")
+        val id = posts.enqueue(context, null, draft)
+        now += 24 * 60 * 60 * 1000L
+        assertEquals(PostFailure.EXPIRED, posts.observe(context).first().single().failure)
+        assertTrue(posts.send(id))
+        assertTrue(requests.isEmpty())
+        posts.retry(context, id)
+        val retry = posts.observe(context).first().single()
+        assertNotEquals(id, retry.id)
+        assertEquals(draft, retry.draft)
+        assertNull(retry.failure)
+        status = HttpStatusCode.Forbidden
+        assertTrue(posts.send(retry.id))
+        val failure = posts.observe(context).first().single()
+        assertEquals(PostFailure.REJECTED, failure.failure)
+        assertEquals("No permission", failure.reason)
+        posts.discard(context, failure.id)
+        assertTrue(posts.observe(context).first().isEmpty())
+    }
+
+    @Test
+    fun multipartRetriesAreIdenticalAndSignOutRemovesOnlyThisAccountsFilesAndJobs() = runBlocking<Unit> {
+        val media = posts.importMedia(context, "audio/mpeg", "a track".byteInputStream())
+        val file = storage.file(context.key, media.id)
+        val draft = PostDraft("music", media = listOf(media.copy(description = "song")))
+        posts.save(context, "reply", draft)
+        assertEquals(draft, posts.load(context, "reply"))
+        assertNull(posts.load(context, null))
+        assertNull(posts.load(other.context, "reply"))
+        posts.save(context, "reply", PostDraft("no more music"))
+        assertFalse(file.exists())
+        val image = posts.importMedia(context, "image/png", "an image".byteInputStream())
+        val id = posts.enqueue(context, null, PostDraft("photo", media = listOf(image)))
+        posts.enqueue(other.context, null, PostDraft("still here"))
+        assertFalse(posts.send(id))
+        assertFalse(posts.send(id))
+        assertEquals(2, requests.size)
+        assertEquals(requests.first(), requests.last())
+        assertNotEquals(id, requests.first().first)
+        assertTrue(requests.first().second.contains("an image"))
+        accounts.signOut(account)
+        assertEquals(listOf(context.key), cancelled)
+        assertNull(posts.load(context, "reply"))
+        assertTrue(posts.observe(context).first().isEmpty())
+        assertFalse(storage.file(context.key, image.id).exists())
+        assertEquals("still here", posts.observe(other.context).first().single().draft.text)
+    }
+}

@@ -31,6 +31,11 @@ struct ThreadScreen: View {
 
     var body: some View {
         content
+            .modifier(
+                PostingControls(
+                    context: model.context, threadID: model.postID,
+                    reply: model.isGone ? nil : model.focus?.timelineItem)
+            )
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.run() }
@@ -167,6 +172,7 @@ struct ThreadScreen: View {
             open: isFocus ? nil : { open(item.id) },
             isFocused: isFocus
         )
+        .accessibilityIdentifier("thread-post-\(item.id)")
         .accessibilityValue(item.entry.depth > 0 ? Text("Reply, level \(item.entry.depth)") : Text(verbatim: ""))
         .accessibilityAddTraits(isFocus ? .isHeader : [])
         .padding(.leading, indent)

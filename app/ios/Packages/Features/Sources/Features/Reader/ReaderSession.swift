@@ -20,6 +20,8 @@ public final class ReaderSession {
 
     @ObservationIgnored public let instanceLookup: any InstanceLookup
     @ObservationIgnored public let accountManager: (any ReaderAccounts)?
+    @ObservationIgnored let outbox: (any PostOutbox)?
+    @ObservationIgnored private var composers: [String: PostComposer] = [:]
     @ObservationIgnored private let sync: (any ReaderSync)?
     @ObservationIgnored private let serverStore: any ServerSelection
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
@@ -43,12 +45,14 @@ public final class ReaderSession {
         instanceLookup: any InstanceLookup,
         sync: (any ReaderSync)?,
         serverStore: any ServerSelection,
-        accountManager: (any ReaderAccounts)? = nil
+        accountManager: (any ReaderAccounts)? = nil,
+        outbox: (any PostOutbox)? = nil
     ) {
         self.instanceLookup = instanceLookup
         self.sync = sync
         self.serverStore = serverStore
         self.accountManager = accountManager
+        self.outbox = outbox
         server = serverStore.load()
         if let accountManager {
             accounts = accountManager.accounts()
@@ -165,6 +169,7 @@ public final class ReaderSession {
 
     /// Signs `account` out and leaves nothing of it (ADR-0007 §6).
     public func signOut(_ account: SignedInAccount) async {
+        composers = composers.filter { $0.value.account.id != account.id }
         forgetModels(of: account.context)
         await accountManager?.signOut(account)
         accounts = accountManager?.accounts() ?? []
@@ -196,6 +201,17 @@ public final class ReaderSession {
     }
 
     // MARK: Models
+
+    /// Windows editing the same draft share its changes and close together when it is sent.
+    func composer(for account: SignedInAccount, draft: PostDraft) -> PostComposer? {
+        guard let outbox, !account.needsSignIn, self.account(of: account.context) == account else { return nil }
+        if let composer = composers[draft.id], composer.account.id == account.id { return composer }
+        let composer = PostComposer(account: account, outbox: outbox, draft: draft) { [weak self] in
+            self?.composers[draft.id] = nil
+        }
+        composers[draft.id] = composer
+        return composer
+    }
 
     private func sync(of context: ReaderContext) -> (any ReaderSync)? {
         if context.isSignedIn {

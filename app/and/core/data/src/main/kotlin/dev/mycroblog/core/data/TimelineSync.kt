@@ -182,24 +182,31 @@ class TimelineSync @Inject constructor(
                 }
 
                 "update", "status_update" -> {
-                    val records = ApiJson.decodeFromString(Status.serializer(), event.data).toRecords()
-                    val posts = records.posts.map { it.toEntity(context) }
-                    val authors = records.accounts.map { it.toEntity(context) }
-                    writing.withLock {
-                        accounts.writeForContext(context) {
-                            dao.applyStatus(
-                                context.key,
-                                timeline.apiName,
-                                posts,
-                                authors,
-                                prepend =
-                                    event.kind == "update",
-                            )
-                        }
-                    }
+                    applyStatus(
+                        context,
+                        timeline,
+                        ApiJson.decodeFromString(Status.serializer(), event.data),
+                        event.kind == "update",
+                    )
                 }
 
                 else -> Unit
+            }
+        }
+    }
+
+    /** Apply the server's confirmation even when Home is hidden. Stream echoes deduplicate by post id. */
+    internal suspend fun published(context: ReaderContext, status: Status) {
+        applyStatus(context, HomeTimeline, status, prepend = true)
+    }
+
+    private suspend fun applyStatus(context: ReaderContext, timeline: Timeline, status: Status, prepend: Boolean) {
+        val records = status.toRecords()
+        val posts = records.posts.map { it.toEntity(context) }
+        val authors = records.accounts.map { it.toEntity(context) }
+        writing.withLock {
+            accounts.writeForContext(context) {
+                dao.applyStatus(context.key, timeline.apiName, posts, authors, prepend)
             }
         }
     }

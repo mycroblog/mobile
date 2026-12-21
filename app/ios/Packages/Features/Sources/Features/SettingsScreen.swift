@@ -110,6 +110,7 @@ private struct AccountRow: View {
             }
         }
         .foregroundStyle(.primary)
+        .accessibilityIdentifier("settings-account-\(account.address)")
         .accessibilityAddTraits(isShown ? .isSelected : [])
         // Not the destructive role, which removes the row at once: the sign-out waits for its confirmation.
         .swipeActions {
@@ -139,7 +140,11 @@ extension View {
         ) {
             Button("Sign Out", role: .destructive) { actions.signOut(account) }
         } message: {
-            Text("The app forgets this account and everything it kept of it.")
+            if actions.hasUnsentWork(account) {
+                Text("Signing out deletes your drafts and unsent posts for this account and cancels its uploads.")
+            } else {
+                Text("The app forgets this account and everything it kept of it.")
+            }
         }
     }
 }
