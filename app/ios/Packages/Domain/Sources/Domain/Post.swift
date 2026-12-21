@@ -146,6 +146,29 @@ public struct PostLinkCard: Sendable, Hashable, Codable {
         self.image = image
         self.alt = alt
     }
+
+    public struct Preview: Sendable {
+        public let title: String
+        public let summary: String?
+        public let site: String?
+        public let thumbnail: URL?
+        public let banner: URL?
+    }
+
+    /// Page metadata can contain indentation and hard breaks. Let the reading width determine wrapping.
+    public func preview(small: Bool, hideImage: Bool) -> Preview {
+        func line(_ value: String) -> String? {
+            let text = value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return text.isEmpty ? nil : text
+        }
+        let visible = !hideImage && ["http", "https"].contains(image?.scheme?.lowercased() ?? "")
+        return Preview(
+            title: line(title) ?? url.absoluteString,
+            summary: small ? nil : line(description),
+            site: line(site),
+            thumbnail: visible && small ? image : nil,
+            banner: visible && !small ? image : nil)
+    }
 }
 
 /// A post, with its content parsed. A boost is a post of its own whose `boostOf` names the boosted post.

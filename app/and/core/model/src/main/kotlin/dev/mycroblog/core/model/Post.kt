@@ -169,7 +169,33 @@ data class PostLinkCard(
     val site: String,
     val image: String?,
     val alt: String?,
-)
+) {
+    data class Preview(
+        val title: String,
+        val summary: String?,
+        val site: String?,
+        val thumbnail: String?,
+        val banner: String?,
+    )
+
+    /** Wrap page metadata at the available width, independent of the source's indentation and line breaks. */
+    fun preview(small: Boolean, hideImage: Boolean): Preview {
+        fun line(value: String) = value.replace(cardWhitespace, " ").trim().ifEmpty { null }
+
+        val visible = image?.takeIf {
+            !hideImage && (it.startsWith("https://", true) || it.startsWith("http://", true))
+        }
+        return Preview(
+            title = line(title) ?: url,
+            summary = if (small) null else line(description),
+            site = line(site),
+            thumbnail = if (small) visible else null,
+            banner = if (small) null else visible,
+        )
+    }
+}
+
+private val cardWhitespace = Regex("[\\s\\p{Z}\\u0085]+")
 
 fun shouldPlayImages(systemReduced: Boolean, appReduced: Boolean, held: Boolean): Boolean =
     held || !(systemReduced || appReduced)

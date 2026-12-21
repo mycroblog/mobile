@@ -441,22 +441,41 @@ private struct PostLinkPreview: View {
     @Environment(\.displayOptions) private var options
 
     var body: some View {
+        let preview = card.preview(small: options.smallCards, hideImage: hidden)
         Link(destination: card.url) {
-            VStack(alignment: .leading, spacing: 4) {
-                if !hidden, let image = card.image, ["https", "http"].contains(image.scheme?.lowercased() ?? "") {
+            VStack(alignment: .leading, spacing: 8) {
+                if let image = preview.banner {
                     MotionImage(url: image, pixels: 800, mode: .fit) { Color.clear.frame(height: 1) }
-                        .frame(maxHeight: options.smallCards ? 72 : 260)
+                        .frame(maxWidth: .infinity, maxHeight: 260)
                         .accessibilityLabel(Text(verbatim: card.alt ?? ""))
                 }
-                Text(verbatim: card.title.isEmpty ? card.url.absoluteString : card.title).font(.headline)
-                if !options.smallCards && !card.description.isEmpty {
-                    Text(verbatim: card.description).lineLimit(4)
+                HStack(alignment: .top, spacing: 10) {
+                    if let image = preview.thumbnail {
+                        MotionImage(url: image, pixels: 216) { Color.clear }
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .accessibilityLabel(Text(verbatim: card.alt ?? ""))
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: preview.title).font(.headline).lineLimit(2)
+                        if let summary = preview.summary {
+                            Text(verbatim: summary).font(.subheadline).lineLimit(4)
+                        }
+                        if let site = preview.site {
+                            Text(verbatim: site).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(verbatim: card.site).font(.caption).foregroundStyle(.secondary)
             }
-            .padding(8)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }

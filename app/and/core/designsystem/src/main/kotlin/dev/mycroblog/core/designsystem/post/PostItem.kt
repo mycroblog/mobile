@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.filled.AccountCircle
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -50,7 +52,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.R
@@ -426,21 +430,51 @@ private fun PostLinkPreview(
 ) {
     val handler = LocalUriHandler.current
     val small = dev.mycroblog.core.designsystem.LocalReaderOptions.current.smallCards
-    androidx.compose.material3.OutlinedCard(onClick = { handler.openUri(card.url) }) {
-        Column(Modifier.padding(12.dp)) {
-            val image = card.image
-            if (image != null && (!sensitive || shown) &&
-                (image.startsWith("https://") || image.startsWith("http://"))
-            ) {
-                MotionImage(
-                    model = image,
-                    contentDescription = card.alt,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = if (small) 72.dp else 260.dp),
-                )
+    val hidden = sensitive && !shown
+    val preview = remember(card, small, hidden) { card.preview(small, hidden) }
+    OutlinedCard(onClick = { handler.openUri(card.url) }, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            preview.banner?.let {
+                MotionImage(it, card.alt, Modifier.fillMaxWidth().heightIn(max = 260.dp))
             }
-            Text(card.title.ifEmpty { card.url }, style = MaterialTheme.typography.titleSmall)
-            if (!small && card.description.isNotEmpty()) Text(card.description, maxLines = 4)
-            Text(card.site, style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                preview.thumbnail?.let {
+                    MotionImage(
+                        it,
+                        card.alt,
+                        Modifier.size(72.dp).clip(RoundedCornerShape(6.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        preview.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Start,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    preview.summary?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Start,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    preview.site?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
     if (sensitive && card.image != null) {
