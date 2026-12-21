@@ -66,6 +66,8 @@ module Beta
           settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = "$(inherited) BETA_WITHOUT_PUSH"
         end
         settings["CODE_SIGN_ENTITLEMENTS"] = "MycroblogBeta.entitlements"
+        # Internal testing only. Reassess if encryption or distribution territories change.
+        settings["INFOPLIST_KEY_ITSAppUsesNonExemptEncryption"] = "NO"
       end
       settings["CURRENT_PROJECT_VERSION"] = build
       settings["CODE_SIGN_STYLE"] = "Manual"

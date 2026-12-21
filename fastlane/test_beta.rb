@@ -39,6 +39,12 @@ ids.each do |target, id|
   raise unless settings["CURRENT_PROJECT_VERSION"] == "42"
   raise unless settings["PROVISIONING_PROFILE_SPECIFIER"] == "fixture-#{id}"
   raise unless export.fetch(:provisioningProfiles).fetch(id) == "fixture-#{id}"
+  declaration = settings["INFOPLIST_KEY_ITSAppUsesNonExemptEncryption"]
+  if target == "Mycroblog"
+    raise unless settings["GENERATE_INFOPLIST_FILE"] == true && declaration == "NO"
+  else
+    raise unless declaration.nil?
+  end
 end
 raise unless spec.dig("targets", "Mycroblog", "settings", "base", "SWIFT_ACTIVE_COMPILATION_CONDITIONS").include?("BETA_WITHOUT_PUSH")
 rights = Beta.ios_entitlements(push: false)

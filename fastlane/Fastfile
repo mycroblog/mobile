@@ -71,6 +71,10 @@ platform :ios do
         configuration: "Release", export_method: "app-store-connect", export_options: options,
         skip_profile_detection: true, output_directory: Beta::OUTPUT, output_name: "Mycroblog-#{number}.ipa"
       )
+      info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
+      unless info && info["ITSAppUsesNonExemptEncryption"] == false
+        UI.user_error!("Check the internal TestFlight export declaration in the signed app's Info.plist")
+      end
     ensure
       installed.each { |path| FileUtils.rm_f(path) }
       delete_keychain(name: keychain) if created
@@ -87,7 +91,7 @@ platform :ios do
     key = app_store_connect_api_key(key_id: key_id, issuer_id: issuer, key_filepath: file)
     upload_to_testflight(api_key: key, app_identifier: Beta::APP_ID, ipa: ipa,
                          distribute_external: false, skip_waiting_for_build_processing: true)
-    # Observe the uploaded build without changing tester groups or making an export declaration.
+    # Observe processing without changing tester groups or overriding the signed declaration.
     require "fastlane_core/build_watcher"
     app = Spaceship::ConnectAPI::App.find(Beta::APP_ID)
     build = FastlaneCore::BuildWatcher.wait_for_build_processing_to_be_complete(
