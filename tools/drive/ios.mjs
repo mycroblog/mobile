@@ -1,7 +1,7 @@
 // The iOS Simulator side of the app-driving tool: simctl and devicectl for the device, the XCUITest runner of
 // tools/drive/ios for the screen, and idb for the iPhone Duo hinge, which no public Apple tool can set (ADR-0011 §3).
 import path from 'node:path';
-import { StepError, need, oneOf, parseData, parseSize, runnerOf, target } from './common.mjs';
+import { StepError, need, oneOf, parseData, parseSize, runnerOf, scroll, target } from './common.mjs';
 
 const DEVICES = { phone: 'iPhone 18 Pro', duo: 'iPhone Duo', ipad: 'iPad Air 11-inch (M4)' };
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right', 'upside-down'];
@@ -32,13 +32,27 @@ function context(deps) {
     return pid && pid !== '-' ? Number(pid) : null;
   }
 
-  async function requireRunning(step) {
+  async function background(step) {
     const app = runner.app();
-    if (pidOf(app) === null) {
+    const pid = pidOf(app);
+    if (!Number.isSafeInteger(pid) || pid <= 1) {
       const reply = await runner.call('look', {}, { withApp: false });
       throw new StepError(`${step}: ${app} is not running`, reply);
     }
-    return app;
+    const killing = step === 'kill';
+    const reply = await runner.call('home', killing ? { suspend: true } : {});
+    if (reply.appState !== 'suspended' && (killing || reply.appState !== 'background')) {
+      const fix = runner.state().kind === 'ipad'
+        ? 'run "scripts/drive ios foreground", then "scripts/drive ios resize reset" and retry'
+        : 'unlock the simulator, dismiss any overlay and swipe Home before retrying';
+      throw new StepError(`${step}: ${app} is ${reply.appState ?? 'unconfirmed'}; expected ${killing ? 'suspension' : 'background'}. ${fix}`, reply);
+    }
+    if (killing) {
+      if (pidOf(app) !== pid) throw new StepError(`kill: ${app} changed process; check "scripts/drive ios look"`, reply);
+      deps.sh('kill', ['-9', String(pid)]);
+      return runner.call('look', {}, { withApp: false });
+    }
+    return reply;
   }
 
   function device(kind) {
@@ -77,7 +91,7 @@ function context(deps) {
     if (ca) simctl('keychain', id, 'add-root-cert', ca);
   }
 
-  return { deps, runner, port, simctl, udid, look, pidOf, requireRunning, device, trustLocalMy };
+  return { deps, runner, port, simctl, udid, look, background, device, trustLocalMy };
 }
 
 const steps = {
@@ -180,8 +194,12 @@ const steps = {
 
   async launch(ctx, [app]) {
     need(app, 'a bundle id', 'launch');
-    ctx.deps.writeState('ios', { ...ctx.runner.state(), app });
-    return ctx.runner.call('launch', { args: [] });
+    const previous = ctx.runner.state();
+    ctx.deps.writeState('ios', { ...previous, app });
+    const reply = await ctx.runner.call('launch', { args: [] });
+    // No app has a window at start. Normalize the window iPadOS remembered as soon as the session opens it.
+    if (previous.kind === 'ipad' && previous.app !== app) return steps.resize(ctx, ['reset']);
+    return reply;
   },
 
   look: (ctx) => ctx.runner.call('look', {}, { withApp: Boolean(ctx.runner.state().app) }),
@@ -197,10 +215,7 @@ const steps = {
     return ctx.runner.call('type', { text, ...(target([], flags, 'type', { labelFlag: 'into', idFlag: 'into-id', atFlag: null }) ?? {}) });
   },
 
-  async scroll(ctx, [direction], flags) {
-    oneOf(direction, ['up', 'down', 'left', 'right'], 'scroll');
-    return ctx.runner.call('scroll', { direction, ...(target([], flags, 'scroll', { labelFlag: 'in', atFlag: null }) ?? {}) });
-  },
+  scroll,
 
   back: (ctx) => ctx.runner.call('back'),
 
@@ -240,14 +255,18 @@ const steps = {
   'half-open': (ctx) => hinge(ctx, 'half-open'),
 
   async rotate(ctx, [value]) {
-    return ctx.runner.call('orientation', { value: oneOf(value, ORIENTATIONS, 'rotate') });
+    const reply = await ctx.runner.call('orientation', { value: oneOf(value, ORIENTATIONS, 'rotate') });
+    if (reply.orientation !== value || reply.landscape !== value.startsWith('landscape')) {
+      throw new StepError(`rotate: the screen did not reach ${value}; check rotation lock and the app's supported orientations`, reply);
+    }
+    return reply;
   },
 
   async resize(ctx, [value]) {
     if (ctx.runner.state().kind !== 'ipad') {
       throw new StepError('resize works on an iPad window: run "scripts/drive ios start --device ipad"');
     }
-    if (value === 'reset') throw new StepError('resize on iOS takes <width>x<height> in points; an iPad window has no reset');
+    if (value === 'reset') return ctx.runner.call('resize', { reset: true });
     return ctx.runner.call('resize', parseSize(value, 'resize'));
   },
 
@@ -266,21 +285,11 @@ const steps = {
     return ctx.runner.call('launch', { args: mode === 'on' ? RTL_ARGS : [] });
   },
 
-  async background(ctx) {
-    await ctx.requireRunning('background');
-    return ctx.runner.call('home');
-  },
+  background: (ctx) => ctx.background('background'),
 
   foreground: (ctx) => ctx.runner.call('activate'),
 
-  async kill(ctx) {
-    const app = await ctx.requireRunning('kill');
-    await ctx.runner.call('home');
-    const pid = ctx.pidOf(app);
-    // Simulator apps are processes of the Mac: SIGKILL is what the system sends under memory pressure.
-    if (pid !== null) ctx.deps.sh('kill', ['-9', String(pid)]);
-    return ctx.runner.call('look', {}, { withApp: false });
-  },
+  kill: (ctx) => ctx.background('kill'),
 };
 
 async function hinge(ctx, posture) {

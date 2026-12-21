@@ -165,7 +165,7 @@ test('bad arguments are refused with the fix', async () => {
 const IOS_CASES = [
   [['tap', '--at', '12,34'], IOS, [], [{ op: 'tap', x: 12, y: 34 }]],
   [['type', 'two words', '--into', 'Title'], IOS, [], [{ op: 'type', text: 'two words', label: 'Title' }]],
-  [['scroll', 'down', '--in', 'Timeline'], IOS, [], [{ op: 'scroll', direction: 'down', label: 'Timeline' }]],
+  [['scroll', 'down'], IOS, [], [{ op: 'scroll', direction: 'down' }]],
   [['back'], IOS, [], [{ op: 'back' }]],
   [['open', 'demo://post/1'], IOS, [], [{ op: 'open', url: 'demo://post/1' }]],
   [['share', 'https://example.com/', '--to', 'Demo'], IOS, [], [{ op: 'share', url: 'https://example.com/', target: 'Demo' }]],
@@ -175,13 +175,14 @@ const IOS_CASES = [
   [['half-open'], IOS_DUO, ['idb hinge 120 --udid UDID', 'idb hinge --udid UDID', 'sleep 1.5'], [{ op: 'look' }]],
   [['rotate', 'landscape-left'], IOS, [], [{ op: 'orientation', value: 'landscape-left' }]],
   [['resize', '600x500'], IOS_IPAD, [], [{ op: 'resize', width: 600, height: 500 }]],
+  [['resize', 'reset'], IOS_IPAD, [], [{ op: 'resize', reset: true }]],
   [['appearance', 'dark'], IOS, ['xcrun simctl ui UDID appearance dark'], [{ op: 'look' }]],
   [['text-size', 'accessibility'], IOS, ['xcrun simctl ui UDID content_size accessibility-extra-extra-extra-large'], [{ op: 'look' }]],
   [['rtl', 'on'], IOS, [], [{ op: 'launch', args: ['-AppleTextDirection', 'YES', '-NSForceRightToLeftWritingDirection', 'YES'] }]],
   [['background'], IOS, ['xcrun simctl spawn UDID launchctl list'], [{ op: 'home' }]],
   [['foreground'], IOS, [], [{ op: 'activate' }]],
   [['kill'], IOS, ['xcrun simctl spawn UDID launchctl list', 'xcrun simctl spawn UDID launchctl list', 'kill -9 123'],
-    [{ op: 'home' }, { op: 'look', noApp: true }]],
+    [{ op: 'home', suspend: true }, { op: 'look', noApp: true }]],
 ];
 
 const ANDROID_CASES = [
@@ -229,7 +230,10 @@ test('each change on iOS runs its simctl, idb or runner step', async () => {
       if (args.length === 4) hinge = args[1];
       return hinge; // reading the hinge gives the angle last set
     };
-    const f = await run(['ios', ...argv], { state, sh });
+    const send = (r) => ({
+      ok: true, tree: SCREEN, screenshot: PNG, appState: 'suspended', orientation: r.value, landscape: true,
+    });
+    const f = await run(['ios', ...argv], { state, sh, send });
     assert.equal(f.code, 0, `${argv.join(' ')}: ${f.err}`);
     assert.deepEqual(f.calls.sh, commands, argv.join(' '));
     expectRequests(f.calls.send, requests);
@@ -341,4 +345,77 @@ test('a step marks the device seat as used, and stop gives it back', async () =>
   assert.deepEqual(f.calls.slot, ['touch device']);
   const s = await run(['ios', 'stop'], { state: IOS });
   assert.deepEqual(s.calls.slot, ['release device 1']);
+});
+
+test('scroll --in uses the nearest scrollable container, including a named container itself', async () => {
+  for (const [os, state, role] of [['android', AND, 'ScrollView'], ['ios', IOS_IPAD, 'CollectionView']]) {
+    const frame = [24, 120, 220, 580];
+    const label = { role: 'Text', label: 'Messages', frame: [50, 250, 70, 12] };
+    const rail = { role, label: 'Rail', frame, states: ['scrollable'], children: [{ role: 'Button', children: [label] }] };
+    const tree = { role: 'Screen', states: ['scrollable'], frame: [0, 0, 1200, 800], children: [rail] };
+    const send = () => ({ ok: true, tree, screenshot: PNG });
+    for (const target of ['Messages', 'Rail']) {
+      const f = await run([os, 'scroll', 'down', '--in', target], { state, send });
+      assert.equal(f.code, 0, f.err);
+      expectRequests(f.calls.send, [{ op: 'look' }, { op: 'scroll', direction: 'down', frame }]);
+    }
+    const f = await run([os, 'scroll', 'down', '--in', 'Compose'], { state });
+    assert.equal(f.code, 1);
+    assert.match(f.err, /no visible scrollable container/);
+    expectRequests(f.calls.send, [{ op: 'look' }]);
+  }
+});
+
+test('a Duo or windowed iPad still in the foreground cannot pass background or be killed', async () => {
+  for (const state of [IOS_IPAD, IOS_DUO]) {
+    for (const action of ['background', 'kill']) {
+      for (const appState of ['foreground', undefined]) {
+        const send = () => ({ ok: true, tree: SCREEN, screenshot: PNG, appState });
+        const f = await run(['ios', action], { state, sh: () => LAUNCHCTL, send });
+        assert.equal(f.code, 1);
+        assert.match(f.err, state === IOS_IPAD ? /resize reset/ : /swipe Home/);
+        assert.match(f.err, /On the screen instead/);
+        assert.ok(!f.calls.sh.some((line) => line.startsWith('kill ')));
+      }
+    }
+  }
+});
+
+test('the iPad can background, then only the original suspended process can be killed', async () => {
+  for (const [action, appState, code] of [['background', 'background', 0], ['kill', 'background', 1], ['kill', 'suspended', 0]]) {
+    const send = () => ({ ok: true, appState });
+    const f = await run(['ios', action], { state: IOS_IPAD, sh: () => LAUNCHCTL, send });
+    assert.equal(f.code, code, f.err);
+    assert.equal(f.calls.sh.includes('kill -9 123'), action === 'kill' && code === 0);
+  }
+  const pids = [LAUNCHCTL, LAUNCHCTL.replace('123', '456')];
+  const f = await run(['ios', 'kill'], {
+    state: IOS_DUO, sh: () => pids.shift(), send: () => ({ ok: true, appState: 'suspended' }),
+  });
+  assert.equal(f.code, 1);
+  assert.match(f.err, /changed process/);
+  assert.ok(!f.calls.sh.some((line) => line.startsWith('kill ')));
+});
+
+test('a new iPad session resets the remembered window when launching the app', async () => {
+  const f = fakeDeps({
+    sh: (cmd, args) => {
+      if (args.join(' ').includes('list devices')) return JSON.stringify({ devices: { r: [{ name: 'drive-ipad', udid: 'UDID' }] } });
+      if (cmd === 'find') return '/state/ios-build/Build/Products/x.xctestrun\n';
+      return '';
+    },
+  });
+  assert.equal(await main(['ios', 'start', '--device', 'ipad'], f.deps), 0, f.calls.err);
+  assert.equal(await main(['ios', 'launch', 'dev.demo'], f.deps), 0, f.calls.err);
+  expectRequests(f.calls.send, [{ op: 'look', noApp: true }, { op: 'launch', args: [] }, { op: 'resize', reset: true }]);
+});
+
+test('a rotation ignored by the Duo or its display reports a failed step', async () => {
+  for (const [orientation, landscape] of [['portrait', false], ['landscape-left', false]]) {
+    const f = await run(['ios', 'rotate', 'landscape-left'], {
+      state: IOS_DUO, send: () => ({ ok: true, orientation, landscape, tree: SCREEN, screenshot: PNG }),
+    });
+    assert.equal(f.code, 1);
+    assert.match(f.err, /did not reach landscape-left/);
+  }
 });

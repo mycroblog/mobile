@@ -1,7 +1,7 @@
 // The Android Emulator side of the app-driving tool: adb and the emulator console for the device, the UI Automator
 // runner of tools/drive/android for the screen (ADR-0011 §3).
 import path from 'node:path';
-import { StepError, need, oneOf, parseSize, runnerOf, target } from './common.mjs';
+import { StepError, need, oneOf, parseSize, runnerOf, scroll, target } from './common.mjs';
 
 const DEVICES = { phone: 'pixel_9', fold: 'pixel_9_pro_fold', resizable: 'resizable', tablet: 'pixel_tablet' };
 const ROTATIONS = { portrait: 0, 'landscape-left': 1, 'upside-down': 2, 'landscape-right': 3 };
@@ -226,10 +226,7 @@ const steps = {
     return ctx.runner.call('type', { text, ...(target([], flags, 'type', { labelFlag: 'into', idFlag: 'into-id', atFlag: null }) ?? {}) });
   },
 
-  async scroll(ctx, [direction], flags) {
-    oneOf(direction, ['up', 'down', 'left', 'right'], 'scroll');
-    return ctx.runner.call('scroll', { direction, ...(target([], flags, 'scroll', { labelFlag: 'in', atFlag: null }) ?? {}) });
-  },
+  scroll,
 
   back: (ctx) => ctx.runner.call('back'),
 

@@ -24,15 +24,15 @@ request. A request is `{"op": "<op>", "app": "<bundle id or package of the app u
 | `look` | | nothing; the screen |
 | `tap` | `label`, `id`, or `x` + `y` | tap the element (searched in the app, then in the system UI over it) or the point |
 | `type` | `text`; optional `label` or `id` of a field | type into the named or the focused field, spaces kept |
-| `scroll` | `direction`: `up` `down` `left` `right`; optional `label` or `id` of a container | bring the content in that direction into view |
+| `scroll` | `direction`: `up` `down` `left` `right`; optional `frame` of a container | swipe inside the nearest scrollable ancestor of the item named by `--in` |
 | `back` | | Android: the system back. iOS: the navigation bar's back button, else a swipe from the left edge |
-| `home` | | press home |
+| `home` | `suspend` on iOS for `kill` | press home and report `appState` on iOS, waiting for suspension before a kill |
 | `launch` (iOS) | `args`: launch arguments | (re)launch the app |
 | `activate` (iOS) | | bring the app to the foreground |
-| `orientation` (iOS) | `value`: `portrait` `landscape-left` `landscape-right` `upside-down` | |
+| `orientation` (iOS) | `value`: `portrait` `landscape-left` `landscape-right` `upside-down` | report the device orientation and whether the display is landscape |
 | `open` (iOS) | `url` | open it as the system does, without a confirmation alert |
 | `share` (iOS) | `url` (or text), `target`: an app's name in the share sheet | the runner's host app opens the system share sheet for it; pick `target` |
-| `resize` (iOS) | `width`, `height` in points | drag an iPadOS window's resize grabber until the window is that size, as near as it goes |
+| `resize` (iOS) | `width`, `height` in points, or `reset: true` | drag the iPad window grabber or restore full screen, as on first launch in a session |
 
 A reply is `{"ok": true|false, "error": "<one sentence>", "tree": <node>, "screenshot": "<base64 PNG>"}`.
 
@@ -44,7 +44,7 @@ A reply is `{"ok": true|false, "error": "<one sentence>", "tree": <node>, "scree
   new screen had drawn.
 - A node is `{"role", "label", "id", "value", "frame": [x, y, w, h], "states": [...], "children": [...]}`, empty fields
   left out. `role` is the platform's type name (iOS: the `XCUIElement.ElementType` name; Android: the role
-  description, else the class name). `states` holds `selected`, `disabled`, `focused`, `checked` and, on Android,
+  description, else the class name). `states` holds `selected`, `disabled`, `focused`, `checked`, `scrollable` and, on Android,
   `heading`: XCUITest has no public API for traits. A node with no label, id, value or state is folded into its parent.
 - The root is `Screen`. On iOS its children are the apps in front, with springboard when it shows an alert, a banner,
   or the home screen. On Android they are the windows, each a `Window` node titled by its window, top-most first.

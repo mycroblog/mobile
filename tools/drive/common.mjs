@@ -79,3 +79,31 @@ export function runnerOf(deps, name) {
     },
   };
 }
+
+// The target may be a tiny label inside a row. Only its nearest scrollable ancestor can supply swipe bounds.
+// Resolve it on the settled accessibility tree on both platforms, including the container itself if named.
+export async function scroll(ctx, [direction], flags) {
+  oneOf(direction, ['up', 'down', 'left', 'right'], 'scroll');
+  if (flags.in !== undefined) need(flags.in, 'a label after --in', 'scroll');
+  const match = target([], flags, 'scroll', { labelFlag: 'in', atFlag: null });
+  if (!match) return ctx.runner.call('scroll', { direction });
+  const screen = await ctx.runner.call('look');
+  function find(node, frame) {
+    if (node.states?.includes('scrollable')) frame = node.frame;
+    if (match.label ? node.label === match.label : node.id === match.id || node.id?.endsWith(':id/' + match.id)) {
+      return { frame };
+    }
+    for (const child of node.children ?? []) {
+      const found = find(child, frame);
+      if (found) return found;
+    }
+  }
+  const found = find(screen.tree);
+  const name = match.label ?? match.id;
+  if (!found) throw new StepError(`scroll: no element named "${name}"`, screen);
+  const frame = found.frame;
+  if (!frame || frame.length !== 4 || !frame.every(Number.isFinite) || frame[2] <= 0 || frame[3] <= 0) {
+    throw new StepError(`scroll: no visible scrollable container for "${name}"`, screen);
+  }
+  return ctx.runner.call('scroll', { direction, frame });
+}

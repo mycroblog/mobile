@@ -100,7 +100,10 @@ final class Screen {
         if bare && Self.foldable.contains(snapshot.elementType) { return children }
         if snapshot.frame.isEmpty && children.isEmpty && snapshot.elementType != .application { return [] }
         if snapshot.elementType != .application {
-            node["frame"] = [frame.minX, frame.minY, frame.width, frame.height].map { Int($0.rounded()) }
+            let visible = states.contains("scrollable") && !bounds.isEmpty ? frame.intersection(bounds) : frame
+            if !visible.isNull {
+                node["frame"] = [visible.minX, visible.minY, visible.width, visible.height].map { Int($0.rounded()) }
+            }
         }
         if !children.isEmpty { node["children"] = children }
         return [node]
@@ -119,6 +122,9 @@ final class Screen {
 
     private static func states(_ snapshot: XCUIElementSnapshot, value: String?) -> [String] {
         var states: [String] = []
+        if [.scrollView, .table, .collectionView, .outline, .webView].contains(snapshot.elementType) {
+            states.append("scrollable")
+        }
         if snapshot.isSelected { states.append("selected") }
         if !snapshot.isEnabled { states.append("disabled") }
         // Web content reports focus on every element; only a field's focus says where typing goes.

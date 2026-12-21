@@ -8,6 +8,11 @@ final class Driver {
         init(_ message: String) { self.message = message }
     }
 
+    private static let orientations: [String: UIDeviceOrientation] = [
+        "portrait": .portrait, "landscape-left": .landscapeLeft,
+        "landscape-right": .landscapeRight, "upside-down": .portraitUpsideDown,
+    ]
+
     static let springboardID = "com.apple.springboard"
     static let safariID = "com.apple.mobilesafari"
     static let hostID = "dev.mycroblog.drive.host"
@@ -64,6 +69,20 @@ final class Driver {
             reply["error"] = "\(error)"
         }
         let (tree, screenshot) = screen.settled(appID)
+        if op == "home", let appID {
+            switch application(appID).state {
+            case .runningBackground: reply["appState"] = "background"
+            case .runningBackgroundSuspended: reply["appState"] = "suspended"
+            case .runningForeground: reply["appState"] = "foreground"
+            case .notRunning: reply["appState"] = "not running"
+            default: reply["appState"] = "unknown"
+            }
+        }
+        if op == "orientation" {
+            reply["orientation"] = Self.orientations.first { $0.value == XCUIDevice.shared.orientation }?.key
+            let size = XCUIScreen.main.screenshot().image.size
+            reply["landscape"] = size.width > size.height
+        }
         reply["tree"] = tree
         reply["screenshot"] = screenshot
         return (reply, false)
@@ -102,20 +121,45 @@ final class Driver {
             }
         case "scroll":
             let app = try running()
-            let container = request["label"] != nil || request["id"] != nil ? try element(request, in: app) : app
-            switch request["direction"] as? String {
-            case "down": container.swipeUp()
-            case "up": container.swipeDown()
-            case "right": container.swipeLeft()
-            case "left": container.swipeRight()
-            default: throw Failure("scroll needs a direction: up, down, left or right")
+            guard let direction = request["direction"] as? String,
+                ["down", "up", "right", "left"].contains(direction)
+            else { throw Failure("scroll needs a direction: up, down, left or right") }
+            if let frame = request["frame"] as? [NSNumber], frame.count == 4 {
+                let area = CGRect(
+                    x: frame[0].doubleValue, y: frame[1].doubleValue,
+                    width: frame[2].doubleValue, height: frame[3].doubleValue
+                ).intersection(CGRect(origin: .zero, size: XCUIScreen.main.screenshot().image.size))
+                let vertical = direction == "down" || direction == "up"
+                let distance = (vertical ? area.height : area.width) / 2
+                guard !area.isEmpty, distance > 32 else {
+                    throw Failure("scroll: the visible container is too small to swipe safely")
+                }
+                let delta = (direction == "down" || direction == "right" ? 1.0 : -1.0) * distance / 2
+                let dx = vertical ? 0 : delta
+                let dy = vertical ? delta : 0
+                let start = screen.point(x: area.midX + dx, y: area.midY + dy, appID)
+                let end = screen.point(x: area.midX - dx, y: area.midY - dy, appID)
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+                return
+            }
+            switch direction {
+            case "down": app.swipeUp()
+            case "up": app.swipeDown()
+            case "right": app.swipeLeft()
+            default: app.swipeRight()
             }
         case "back":
             try back(running())
         case "home":
-            let before = appID.map(application)?.state
-            XCUIDevice.shared.press(.home)
-            if let appID { awaitChange(of: application(appID), from: before) }
+            let current = try running()
+            if current.state == .runningForeground {
+                XCUIDevice.shared.press(.home)
+                awaitChange(of: current, from: .runningForeground)
+            }
+            // A windowed scene can stay interactive after Home. Only suspension confirms it finished saving.
+            if request["suspend"] as? Bool == true, current.state == .runningBackground {
+                _ = current.wait(for: .runningBackgroundSuspended, timeout: 10)
+            }
         case "launch":
             let app = try app()
             app.launchArguments = (request["args"] as? [String]) ?? []
@@ -123,14 +167,18 @@ final class Driver {
         case "activate":
             try app().activate()
         case "orientation":
-            let orientations: [String: UIDeviceOrientation] = [
-                "portrait": .portrait, "landscape-left": .landscapeLeft,
-                "landscape-right": .landscapeRight, "upside-down": .portraitUpsideDown,
-            ]
-            guard let value = request["value"] as? String, let orientation = orientations[value] else {
+            guard let value = request["value"] as? String, let orientation = Self.orientations[value] else {
                 throw Failure("orientation needs a value: portrait, landscape-left, landscape-right or upside-down")
             }
             XCUIDevice.shared.orientation = orientation
+            let deadline = Date().addingTimeInterval(3)
+            repeat {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+                let size = XCUIScreen.main.screenshot().image.size
+                if XCUIDevice.shared.orientation == orientation, (size.width > size.height) == orientation.isLandscape {
+                    break
+                }
+            } while Date() < deadline
         case "open":
             guard let text = request["url"] as? String, let url = URL(string: text) else {
                 throw Failure("open needs a url")
@@ -141,11 +189,17 @@ final class Driver {
         case "share":
             try share(request)
         case "resize":
+            let current = try running()
+            guard current.state == .runningForeground else { throw Failure("resize needs the app in the foreground") }
+            let windows = Windows(driver: self)
+            if request["reset"] as? Bool == true {
+                try windows.reset(appID!)
+                return
+            }
             guard let width = number(request["width"]), let height = number(request["height"]) else {
                 throw Failure("resize needs width and height")
             }
-            _ = try running()
-            try Windows(driver: self).resize(appID!, to: CGSize(width: width, height: height))
+            try windows.resize(appID!, to: CGSize(width: width, height: height))
         default:
             throw Failure("unknown op \"\(op)\"")
         }

@@ -115,6 +115,7 @@ class Tree(private val automation: UiAutomation) {
 
         @Suppress("DEPRECATION") // isChecked is the only checked state below API 36.
         private fun states(node: AccessibilityNodeInfo): List<String> = buildList {
+            if (node.isScrollable) add("scrollable")
             if (node.isSelected) add("selected")
             if (!node.isEnabled) add("disabled")
             if (node.isFocused) add("focused")

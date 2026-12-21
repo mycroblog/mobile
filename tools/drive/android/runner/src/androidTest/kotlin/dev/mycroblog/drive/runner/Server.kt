@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.Base64
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.Configurator
@@ -144,9 +145,13 @@ class Server {
     private fun scroll(request: JSONObject, app: String) {
         val direction = request.optString("direction")
         if (direction !in listOf("up", "down", "left", "right")) fail("scroll needs a direction: up, down, left, or right")
-        val area = find(request, app)
-            ?: tree.largestScrollable(app)
-            ?: Rect(0, 0, device.displayWidth, device.displayHeight)
+        val display = Rect(0, 0, device.displayWidth, device.displayHeight)
+        val area = request.optJSONArray("frame")?.let { frame ->
+            val x = frame.getInt(0)
+            val y = frame.getInt(1)
+            Rect(x, y, x + frame.getInt(2), y + frame.getInt(3))
+        } ?: tree.largestScrollable(app) ?: Rect(display)
+        if (!area.intersect(display)) fail("scroll: the container is outside the display")
         val x = area.exactCenterX().roundToInt()
         val y = area.exactCenterY().roundToInt()
         val near = { start: Int, length: Int -> start + (length * 0.25).roundToInt() }
@@ -155,12 +160,17 @@ class Server {
         val bottom = far(area.top, area.height())
         val left = near(area.left, area.width())
         val right = far(area.left, area.width())
-        when (direction) {
+        val distance = if (direction == "up" || direction == "down") bottom - top else right - left
+        if (distance <= ViewConfiguration.get(instrumentation.context).scaledTouchSlop) {
+            fail("scroll: the visible container is too small to swipe safely")
+        }
+        val moved = when (direction) {
             "down" -> device.swipe(x, bottom, x, top, SWIPE_STEPS)
             "up" -> device.swipe(x, top, x, bottom, SWIPE_STEPS)
             "right" -> device.swipe(right, y, left, y, SWIPE_STEPS)
-            "left" -> device.swipe(left, y, right, y, SWIPE_STEPS)
+            else -> device.swipe(left, y, right, y, SWIPE_STEPS)
         }
+        if (!moved) fail("scroll: the device rejected the swipe")
     }
 
     /** The bounds of the element that `label` or `id` names, searched in [app] first; null when neither is given. */
