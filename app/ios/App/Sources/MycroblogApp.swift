@@ -7,14 +7,14 @@ import UIKit
 @main
 struct MycroblogApp: App {
     @UIApplicationDelegateAdaptor(TransferDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var scenePhase
     private let session: ReaderSession
 
     init() {
         // The store is a cache of what the servers hold (ADR-0008 §1); without it, no timeline is read.
         let sync = (try? TimelineStore.app()).map { TimelineSync(store: $0, source: RemoteTimelineSource()) }
         let accounts = AccountManager(backgroundTime: Self.backgroundTask, sync: sync)
-        let outbox = try? PostingQueue(
-            directory: URL.applicationSupportDirectory.appending(path: "Outbox"), accounts: accounts)
+        let outbox = try? PostingQueue.app(accounts: accounts)
         session = ReaderSession(
             instanceLookup: RemoteInstanceLookup(), sync: sync, serverStore: ChosenServerStore(),
             accountManager: accounts, outbox: outbox)
@@ -32,6 +32,10 @@ struct MycroblogApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(session: session)
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    await delegate.outbox?.resumeShares()
+                }
         }
     }
 

@@ -8,6 +8,7 @@ struct StoredPost: Sendable, Codable, Equatable {
     let context: ReaderContext
     let draft: PostDraft
     var key: String?
+    var fromShare: Bool?
     var deadline: Date?
     var nextAttempt: Date?
     var failures = 0
@@ -136,7 +137,7 @@ final class PostingStore: Sendable {
     }
 
     func remove(in context: ReaderContext, id: String? = nil, matching key: String? = nil) throws -> [String] {
-        let (keys, files) = try writer.write { db -> ([String], [String]) in
+        let (keys, files, notices) = try writer.write { db -> ([String], [String], [String]) in
             let records = try StoredPost.read(db, where: "context = ?", [context.key])
                 .filter { (id == nil || $0.draft.id == id) && (key == nil || $0.key == key) }
             var files = [String]()
@@ -150,8 +151,9 @@ final class PostingStore: Sendable {
                     db, sql: "SELECT id FROM attachment WHERE context = ?", arguments: [context.key])
                 try db.execute(sql: "DELETE FROM attachment WHERE context = ?", arguments: [context.key])
             }
-            return (records.compactMap(\.key), files)
+            return (records.compactMap(\.key), files, records.filter { $0.fromShare == true }.map { $0.draft.id })
         }
+        ShareNotice.clear(notices)
         for id in files { try? FileManager.default.removeItem(at: file(id)) }
         return keys
     }

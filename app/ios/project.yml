@@ -36,6 +36,8 @@ targets:
       # The privacy manifest: the app reads and writes its own user defaults (the chosen server).
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
+      - target: MycroblogShare
+        embed: true
       - package: Features
       - package: Domain
       - package: AppData
@@ -59,6 +61,32 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+  # Shares have a separate process. Only the app opens the SQLite stores.
+  MycroblogShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share/Sources
+      - path: App/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: API
+      - package: Domain
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app.share
+        CODE_SIGN_ENTITLEMENTS: Share/Share.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+        SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES: YES
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Share/Info.plist
 
   # The UI-flow tests (ADR-0006 §1): XCUITest drives the app on the simulator (`task ios:test-flow`).
   MycroblogUITests:
@@ -85,6 +113,8 @@ targets:
     platform: iOS
     sources:
       - path: ReaderTests
+      - path: Share/Sources/ShareInput.swift
+      - path: Share/Tests
       - path: Packages/Features/Tests/FeaturesUnitTests/StubLookup.swift
     dependencies:
       - package: Features

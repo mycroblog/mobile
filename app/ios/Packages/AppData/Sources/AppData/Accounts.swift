@@ -128,8 +128,8 @@ public final class AccountManager: ReaderAccounts {
     private func tokens(ofKey key: String, in state: inout State) -> TokenRefresher {
         if let refresher = state.refreshers[key] { return refresher }
         let refresher = TokenRefresher(
-            key: key, store: credentials, lease: lease, session: session, backgroundTime: backgroundTime
-        ) { [weak self] in self?.needsSignIn(key) }
+            key: key, store: credentials, lease: lease, session: session, backgroundTime: backgroundTime,
+            invalidGrant: { [weak self] in self?.needsSignIn(key) })
         state.refreshers[key] = refresher
         return refresher
     }
@@ -239,7 +239,8 @@ public final class AccountManager: ReaderAccounts {
                 change { accounts in
                     for index in accounts.indices where accounts[index].id == account.id { accounts[index] = updated }
                 }
-            } catch AuthenticationError.signInAgain {
+            } catch AuthenticationError.signInAgain, AuthenticationError.signedOut {
+                // The extension may have already removed an invalid credential. Only the app edits the directory.
                 needsSignIn(account.id)
             } catch {
                 continue
