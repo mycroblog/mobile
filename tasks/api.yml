@@ -10,7 +10,7 @@ tasks:
       - scripts/api-import.sh "{{.MY | default "../my"}}" "{{.REF | default "HEAD"}}"
 
   generate:
-    desc: Regenerate the Swift and the Kotlin client from shared/api/openapi.yaml into the apps
+    desc: Regenerate both clients for the mobile operations of shared/api/openapi.yaml listed in scripts/check/api-scope.mjs
     dir: "{{.ROOT_DIR}}"
     cmds:
       - task: :ios:api-generate
