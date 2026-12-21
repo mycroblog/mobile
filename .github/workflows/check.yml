@@ -1,19 +1,18 @@
-# The gate of main (ADR-0006 §3): the merge queue merges a pull request only when every job here passes. Each job runs
-# the same tasks a developer runs (Taskfile.yml); together they run what `task check` and `task check:flow` run, every
-# area (ADR-0012 §3).
-#
-# The jobs of the apps run only in the merge queue: there they check the very commit that main gets, and before it the
-# author's `scripts/kit check` checked what the branch changes. Run on every push of a pull request, and again on main,
-# they would spend an hour of macOS runner on the same tree each time (ADR-0012 §1). On a pull request they are
-# skipped, which a required check counts as passed; only the documents and the harness are checked there.
-# In the merge queue, a job of an app runs only when the queued commits reach its area, as `scripts/kit areas` decides
-# it for `scripts/kit check`; a change of the documents alone runs no job of an app. When the areas job fails, every
-# job of an app runs.
+# The merge queue verifies the affected areas on the candidate commit (ADR-0006 §3).
+# PRs run docs and harness checks. Main warms caches only when pinned dependencies change.
+# If area detection fails, run all app jobs including both regeneration checks.
 name: check
 
 on:
   pull_request:
   merge_group:
+  push:
+    branches: [main]
+    paths:
+      - shared/api/my-commit
+      - .github/actions/setup/action.yml
+      - .xcode-version
+      - app/ios/Tools/APIGenerator/**
 
 permissions:
   contents: read
@@ -23,7 +22,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Populate default-branch caches for future merge groups. A miss is always safe.
+  prepare:
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mobile
+      - name: Select the Xcode of .xcode-version
+        if: runner.os == 'macOS'
+        run: sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < mobile/.xcode-version).app"
+      - uses: ./mobile/.github/actions/setup
+        with:
+          tools: task
+          my: "true"
+          swift: "true"
+      - working-directory: mobile
+        run: scripts/my.sh prepare
+      - if: runner.os == 'macOS'
+        working-directory: mobile/app/ios/Tools/APIGenerator
+        run: swift build -c release --product swift-openapi-generator
+
   docs:
+    if: github.event_name != 'push'
     name: docs
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -76,14 +102,16 @@ jobs:
         run: sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < mobile/.xcode-version).app"
       - uses: ./mobile/.github/actions/setup
         with:
+          swift: ${{ (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'swift-client')) && 'true' || 'false' }}
           tools: bun nodejs shellcheck java task xcodegen
           my: "true"
-      - name: task toolchain:check api:check ios:check
+      - name: Check the committed Swift client
+        if: needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'swift-client')
         working-directory: mobile
-        run: task toolchain:check api:check ios:check
-      - name: task ios:test
+        run: task ios:api-check
+      - name: Check the toolchain and test the isolated packages
         working-directory: mobile
-        run: task ios:test
+        run: task toolchain:check ios:package-tests
       - name: Keep the test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -92,8 +120,8 @@ jobs:
           path: mobile/app/ios/build/test/
           if-no-files-found: ignore
 
-  ios-flow:
-    name: ios-flow
+  ios-app:
+    name: ios-app
     needs: areas
     if: >-
       !cancelled() && github.event_name == 'merge_group' &&
@@ -109,17 +137,63 @@ jobs:
       - uses: ./mobile/.github/actions/setup
         with:
           tools: task xcodegen
-          my: "true"
-      - name: task ios:test-flow
+      - name: Build the app and tests once
         working-directory: mobile
-        run: task ios:test-flow
+        run: task ios:app-products
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-products
+          path: mobile/app/ios/build/tests.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  ios-suite:
+    needs: ios-app
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [hosted, accounts, reader]
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mobile
+      - name: Select the Xcode of .xcode-version
+        run: sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < mobile/.xcode-version).app"
+      - uses: ./mobile/.github/actions/setup
+        with:
+          tools: task
+          my: "true"
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: ios-products
+          path: mobile/app/ios/build
+      - name: Run the suite on its own simulator and demo server
+        working-directory: mobile
+        run: |
+          mkdir -p app/ios/build/app/Build/Products
+          tar -xf app/ios/build/tests.tar -C app/ios/build/app/Build/Products
+          task ios:run-products SUITE=${{ matrix.suite }}
       - name: Keep the test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-flow-results
+          name: ios-${{ matrix.suite }}-results
           path: mobile/app/ios/build/test/
           if-no-files-found: ignore
+
+  # Keep the required check name and fail closed even if the builder fails and the matrix is skipped.
+  ios-flow:
+    name: ios-flow
+    needs: [areas, ios-app, ios-suite]
+    if: >-
+      always() && github.event_name == 'merge_group' &&
+      (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'ios'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.ios-app.result }}" = success && test "${{ needs.ios-suite.result }}" = success
 
   android:
     name: android
@@ -129,8 +203,6 @@ jobs:
       (needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'android'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      ANDROID_EMULATOR_GPU: swiftshader_indirect
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,11 +221,17 @@ jobs:
         with:
           # Every run, a pull request's too, keeps what it downloaded for the next.
           cache-read-only: false
-      - name: Install the Android SDK packages and enable the emulator's KVM
+      - name: Install the build SDK
         uses: ./mobile/.github/actions/android
-      - name: task toolchain:check api:check android:check android:test
+        with:
+          emulator: "false"
+      - name: Check the committed Kotlin client
+        if: needs.areas.result != 'success' || contains(needs.areas.outputs.reached, 'kotlin-client')
         working-directory: mobile
-        run: task toolchain:check api:check android:check android:test
+        run: task android:api-check
+      - name: Build, lint and run the JVM tests
+        working-directory: mobile
+        run: task toolchain:check android:verify
       - name: Keep the test reports and screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
