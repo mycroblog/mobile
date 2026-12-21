@@ -7,17 +7,24 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.Url
+import io.ktor.http.contentType
 import io.ktor.http.parameters
 import java.io.IOException
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 /**
  * The local my as a person reaches it in a browser, without one: its HTML sign-in and consent screens, driven over
@@ -55,6 +62,38 @@ object HeadlessMy {
         val response = http.get("$origin/api/v1/accounts/verify_credentials") { bearerAuth(accessToken) }
         val body = response.bodyAsText()
         return response.status.value to if (response.status.value == 200) json(body) else null
+    }
+
+    /** Simulate a second client while the app reads its Home stream. */
+    suspend fun changePost(token: String, id: String? = null, text: String? = null): String {
+        val path = if (id == null) "/statuses" else "/statuses/$id"
+        val response = http.request("${LocalMy.url}/api/v1$path") {
+            method = when {
+                id == null -> HttpMethod.Post
+                text == null -> HttpMethod.Delete
+                else -> HttpMethod.Put
+            }
+            bearerAuth(token)
+            if (text != null) {
+                contentType(ContentType.Application.Json)
+                setBody(
+                    buildJsonObject {
+                        put("text", text)
+                        if (id == null) put("visibility", "unlisted")
+                    }.toString(),
+                )
+            }
+        }
+        val expected = when {
+            id == null -> 201
+            text == null -> 204
+            else -> 200
+        }
+        val body = response.bodyAsText()
+        check(response.status.value == expected) {
+            "Changing a test post returned ${response.status}, expected $expected"
+        }
+        return id ?: json(body).getValue("id").jsonPrimitive.content
     }
 
     /** Revokes [token] of the client [clientId] at my's revocation endpoint, as another device of the person may. */

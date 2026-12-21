@@ -143,6 +143,13 @@ class AccountRepository @Inject constructor(
         background.async { finishSignOut(account.context.key) }.await()
     }
 
+    /** Finish an in-flight write before sign-out clears the context. Later events must not recreate it. */
+    internal suspend fun writeIfSignedIn(context: ReaderContext, write: suspend () -> Unit) {
+        sessionsLock.withLock {
+            if (accounts.first().any { it.context == context && !it.needsSignIn }) write()
+        }
+    }
+
     private suspend fun finishSignOut(key: String) {
         val tokens = vault.read(key)
         if (tokens != null) {
@@ -252,4 +259,8 @@ private fun NetworkError.toSignInFailure(): SignInFailure = when (this) {
     is NetworkError.Http -> SignInFailure.Refused(problem()?.title)
     is NetworkError.Serialization -> SignInFailure.Refused(null)
     is NetworkError.Network, is NetworkError.Unknown -> SignInFailure.NoAnswer
+}
+
+internal suspend fun AccountRepository?.writeForContext(context: ReaderContext, write: suspend () -> Unit) {
+    if (this == null || context.accountId == null) write() else writeIfSignedIn(context, write)
 }

@@ -6,6 +6,7 @@ import dev.mycroblog.core.data.auth.Pkce
 import dev.mycroblog.core.data.auth.RefreshResult
 import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -19,8 +20,11 @@ import io.ktor.client.statement.bodyAsText
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
@@ -104,6 +108,30 @@ class SignInIntegrationTest {
 
     private suspend fun status(accessToken: String, origin: String = LocalMy.url): Int =
         HeadlessMy.verifyCredentials(accessToken, origin).first
+
+    @Test
+    fun homeFollowsChangesFromAnotherClient() = runBlocking<Unit> {
+        val (account, tokens) = add(HeadlessMy.layla)
+        val sync = TimelineSync(engine, database, readers, accounts)
+        val store = TimelineRepository(database)
+        val stream = launch { sync.stream(account.context, HomeTimeline) }
+        val posts = store.posts(account.context, HomeTimeline)
+        val token = tokens.accessToken
+        try {
+            withTimeout(30_000) { store.state(account.context, HomeTimeline).first { it.loaded } }
+            val id = HeadlessMy.changePost(token, text = "First edition")
+            try {
+                withTimeout(20_000) { posts.first { it.firstOrNull()?.id == id } }
+                HeadlessMy.changePost(token, id, "Second edition")
+                withTimeout(20_000) { posts.first { items -> items.any { it.id == id && it.edited } } }
+            } finally {
+                HeadlessMy.changePost(token, id)
+            }
+            withTimeout(20_000) { posts.first { items -> items.none { it.id == id } } }
+        } finally {
+            stream.cancelAndJoin()
+        }
+    }
 
     @Test
     fun theCodeOfTheAppsAuthorizeUrlExchangesForTokensOfThePerson() = runBlocking {

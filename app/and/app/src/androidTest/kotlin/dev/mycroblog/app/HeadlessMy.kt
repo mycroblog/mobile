@@ -160,6 +160,42 @@ class HeadlessMy(private val origin: String) {
         return Tokens(tokens.getString("access_token"), tokens.getString("refresh_token"), tokens.getLong("expires_in"))
     }
 
+    /** Change a post independently of the running app, through the local server. */
+    fun changePost(token: String, id: String? = null, text: String? = null): String {
+        val path = if (id == null) "/statuses" else "/statuses/$id"
+        val connection = URL("$origin/api/v1$path").openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("Authorization", "Bearer $token")
+        connection.setRequestProperty("X-Forwarded-For", clientIp)
+        try {
+            connection.requestMethod = when {
+                id == null -> "POST"
+                text == null -> "DELETE"
+                else -> "PUT"
+            }
+            if (text != null) {
+                val body = JSONObject().put("text", text)
+                if (id == null) body.put("visibility", "unlisted")
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            val expected = when {
+                id == null -> 201
+                text == null -> 204
+                else -> 200
+            }
+            check(connection.responseCode == expected) {
+                "Changing a test post returned ${connection.responseCode}, expected $expected"
+            }
+            return id ?: JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).getString("id")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Revokes [token] of the app's client, as when the person ends the app's sign-in on another device. */
     fun revoke(token: String) {
         val answer = request("/oauth/revoke", form = mapOf("token" to token, "client_id" to client.clientId))

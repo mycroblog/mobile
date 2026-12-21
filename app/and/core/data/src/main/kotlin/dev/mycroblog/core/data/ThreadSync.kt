@@ -87,7 +87,9 @@ class ThreadSync @Inject constructor(
             }
             Triple(posts, accounts, entries)
         }
-        dao.writeThread(posts, accounts, ThreadEntity(context.key, postId, now()), entries)
+        this.accounts.writeForContext(context) {
+            dao.writeThread(posts, accounts, ThreadEntity(context.key, postId, now()), entries)
+        }
     }
 
     private suspend fun failed(

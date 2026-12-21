@@ -1,5 +1,6 @@
 package dev.mycroblog.core.data
 
+import dev.mycroblog.core.api.ApiJson
 import dev.mycroblog.core.api.RetryAfterRecorder
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
@@ -12,9 +13,11 @@ import dev.mycroblog.core.data.store.AccountEntity
 import dev.mycroblog.core.data.store.PostEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.Timeline
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelineLoader
@@ -29,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The one component that writes the timelines of a reader context into the store (ADR-0008 §1). Screens read what it
@@ -49,54 +54,39 @@ class TimelineSync @Inject constructor(
      * posts go on top of the stored ones. If it does not meet them, the stored order is replaced (ADR-0008 §3). With
      * nothing stored, it reads the newest page only.
      */
-    override suspend fun refresh(context: ReaderContext, timeline: PublicTimeline): TimelineLoad = writing.withLock {
+    override suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad = writing.withLock {
         guarded { refreshLocked(context, timeline) }
     }
 
-    private suspend fun refreshLocked(context: ReaderContext, timeline: PublicTimeline): TimelineLoad {
+    private suspend fun refreshLocked(context: ReaderContext, timeline: Timeline): TimelineLoad {
         val stored = dao.ids(context.key, timeline.apiName)
         // With nothing stored there is nothing to meet: the newest page is the timeline, and older ones load as the
         // reader scrolls, so that opening a timeline costs one request of the server's rate limit.
         if (stored.isEmpty()) return loadNewestPage(context, timeline)
-        val storedIds = stored.toHashSet()
+        val positions = stored.withIndex().associate { it.value to it.index }
         val statuses = mutableListOf<Status>()
         var cursor: String? = null
-        var pages = 0
-        var met = -1
-        var end = false
-        while (pages < MAX_PAGES) {
+        var tail = emptyList<String>()
+        for (number in 1..MAX_PAGES) {
             val page = when (val result = fetch(context, timeline, cursor)) {
                 is Fetched.Page -> result.page
                 is Fetched.Failure -> return fail(context, timeline, result.failure)
             }
-            pages++
-            val meets = page.items.indexOfFirst { it.id.toString() in storedIds }
-            if (meets >= 0) {
-                statuses += page.items.subList(0, meets)
-                met = stored.indexOf(page.items[meets].id.toString())
-                break
-            }
+            // Keep the whole overlap: edits and deletions may have happened while disconnected.
             statuses += page.items
             cursor = page.nextCursor
-            if (cursor == null) {
-                end = true
-                break
-            }
+            if (cursor == null) break
+            val last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull() ?: continue
+            tail = stored.drop(last + 1)
+            if (tail.isNotEmpty()) cursor = dao.timeline(context.key, timeline.apiName)?.nextCursor
+            break
         }
-        val newIds = statuses.map { it.id.toString() }
-        val (ids, next) = when {
-            met >= 0 -> (newIds + stored.subList(met, stored.size)).distinct() to
-                dao.timeline(context.key, timeline.apiName)?.nextCursor
-
-            end -> newIds.distinct() to null
-
-            else -> newIds.distinct() to cursor
-        }
-        write(context, timeline, statuses, ids, next)
+        val ids = (statuses.map { it.id.toString() } + tail).distinct()
+        write(context, timeline, statuses, ids, cursor)
         return TimelineLoad.Loaded
     }
 
-    private suspend fun loadNewestPage(context: ReaderContext, timeline: PublicTimeline): TimelineLoad {
+    private suspend fun loadNewestPage(context: ReaderContext, timeline: Timeline): TimelineLoad {
         val page = when (val result = fetch(context, timeline, cursor = null)) {
             is Fetched.Page -> result.page
             is Fetched.Failure -> return fail(context, timeline, result.failure)
@@ -106,11 +96,11 @@ class TimelineSync @Inject constructor(
     }
 
     /** Appends the next older page to the stored order; at the end of the timeline it does nothing. */
-    override suspend fun loadOlder(context: ReaderContext, timeline: PublicTimeline): TimelineLoad = writing.withLock {
+    override suspend fun loadOlder(context: ReaderContext, timeline: Timeline): TimelineLoad = writing.withLock {
         guarded { loadOlderLocked(context, timeline) }
     }
 
-    private suspend fun loadOlderLocked(context: ReaderContext, timeline: PublicTimeline): TimelineLoad {
+    private suspend fun loadOlderLocked(context: ReaderContext, timeline: Timeline): TimelineLoad {
         val state = dao.timeline(context.key, timeline.apiName)
         if (state == null || !state.loaded) return refreshLocked(context, timeline)
         val cursor = state.nextCursor ?: return TimelineLoad.Loaded
@@ -144,8 +134,8 @@ class TimelineSync @Inject constructor(
         TimelineLoad.Failed(TimelineFailure.Unexpected)
     }
 
-    private suspend fun fail(context: ReaderContext, timeline: PublicTimeline, failure: TimelineFailure): TimelineLoad {
-        if (failure == TimelineFailure.NotOffered) {
+    private suspend fun fail(context: ReaderContext, timeline: Timeline, failure: TimelineFailure): TimelineLoad {
+        if (failure == TimelineFailure.NotOffered && timeline is PublicTimeline) {
             if (context.accountId == null) readers.hide(context, timeline) else accounts?.hide(context, timeline)
         }
         return TimelineLoad.Failed(failure)
@@ -153,7 +143,7 @@ class TimelineSync @Inject constructor(
 
     private suspend fun write(
         context: ReaderContext,
-        timeline: PublicTimeline,
+        timeline: Timeline,
         statuses: List<Status>,
         ids: List<String>,
         nextCursor: String?,
@@ -164,15 +154,63 @@ class TimelineSync @Inject constructor(
             val accounts = records.flatMap { it.accounts }.distinctBy { it.id }.map { it.toEntity(context) }
             posts to accounts
         }
-        dao.write(posts, accounts, context.key, timeline.apiName, ids, nextCursor)
+        this.accounts.writeForContext(context) {
+            dao.write(posts, accounts, context.key, timeline.apiName, ids, nextCursor)
+        }
     }
 
-    private suspend fun fetch(context: ReaderContext, timeline: PublicTimeline, cursor: String?): Fetched {
+    /** The server starts at the instant of subscription. Read the gap while the stream buffers new events. */
+    override suspend fun stream(context: ReaderContext, timeline: Timeline, onRefresh: (TimelineLoad) -> Unit) {
+        if (context.accountId == null) return
+        readTimelineStream(
+            client = { contextClient(engine, accounts, context) },
+            timeline = timeline,
+            onOpen = { onRefresh(refresh(context, timeline)) },
+            onNotOffered = { onRefresh(fail(context, timeline, TimelineFailure.NotOffered)) },
+            onEvent = { applyEvent(context, timeline, it) },
+        )
+    }
+
+    /** Edits affect every timeline and thread of this context. Only a new entry changes the order. */
+    internal suspend fun applyEvent(context: ReaderContext, timeline: Timeline, event: StreamEvent) {
+        withContext(Dispatchers.Default) {
+            when (event.kind) {
+                "delete" -> {
+                    val id = ApiJson.parseToJsonElement(event.data).jsonObject["id"]?.jsonPrimitive?.content
+                        ?: return@withContext
+                    writing.withLock { dao.removePost(context.key, id) }
+                }
+
+                "update", "status_update" -> {
+                    val records = ApiJson.decodeFromString(Status.serializer(), event.data).toRecords()
+                    val posts = records.posts.map { it.toEntity(context) }
+                    val authors = records.accounts.map { it.toEntity(context) }
+                    writing.withLock {
+                        accounts.writeForContext(context) {
+                            dao.applyStatus(
+                                context.key,
+                                timeline.apiName,
+                                posts,
+                                authors,
+                                prepend =
+                                    event.kind == "update",
+                            )
+                        }
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+    }
+
+    private suspend fun fetch(context: ReaderContext, timeline: Timeline, cursor: String?): Fetched {
         val retryAfter = RetryAfterRecorder()
         val result = contextClient(engine, accounts, context, retryAfter).use { client ->
             val api = TimelinesClient(client)
             val encoded = cursor?.let(::queryValue)
             when (timeline) {
+                HomeTimeline -> api.getHomeTimeline(cursor = encoded)
                 PublicTimeline.LOCAL -> api.getLocalTimeline(cursor = encoded)
                 PublicTimeline.FEDERATED -> api.getFederatedTimeline(cursor = encoded)
             }

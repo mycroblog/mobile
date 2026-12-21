@@ -6,9 +6,9 @@ import dev.mycroblog.core.data.store.TimelineRow
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostState
-import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.StoredTimeline
+import dev.mycroblog.core.model.Timeline
 import dev.mycroblog.core.model.TimelinePosition
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.model.TimelineStore
@@ -31,25 +31,25 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
     private val accounts = DecodedCache(Account.serializer())
 
     /** The posts of [timeline] in [context], newest first, as the store holds them now and whenever it changes. */
-    override fun posts(context: ReaderContext, timeline: PublicTimeline): Flow<List<TimelinePost>> =
+    override fun posts(context: ReaderContext, timeline: Timeline): Flow<List<TimelinePost>> =
         dao.rows(context.key, timeline.apiName)
             .map { rows -> rows.mapNotNull { it.toPost() } }
             .flowOn(Dispatchers.Default)
 
     /** Whether [timeline] in [context] was loaded, and whether it has older posts to load. */
-    override fun state(context: ReaderContext, timeline: PublicTimeline): Flow<StoredTimeline> =
+    override fun state(context: ReaderContext, timeline: Timeline): Flow<StoredTimeline> =
         dao.observeTimeline(context.key, timeline.apiName)
             .map { StoredTimeline(loaded = it?.loaded == true, hasOlder = it?.nextCursor != null) }
             .distinctUntilChanged()
 
     /** The saved reading position of [timeline] in [context], or null when none was saved. */
-    override suspend fun position(context: ReaderContext, timeline: PublicTimeline): TimelinePosition? {
+    override suspend fun position(context: ReaderContext, timeline: Timeline): TimelinePosition? {
         val state = dao.timeline(context.key, timeline.apiName) ?: return null
         return state.anchorId?.let { TimelinePosition(it, state.anchorOffset) }
     }
 
     /** Saves the reading position of [timeline] in [context], once it was loaded; null forgets it. */
-    override suspend fun savePosition(context: ReaderContext, timeline: PublicTimeline, position: TimelinePosition?) {
+    override suspend fun savePosition(context: ReaderContext, timeline: Timeline, position: TimelinePosition?) {
         dao.updatePosition(context.key, timeline.apiName, position?.anchorId, position?.offset ?: 0)
     }
 

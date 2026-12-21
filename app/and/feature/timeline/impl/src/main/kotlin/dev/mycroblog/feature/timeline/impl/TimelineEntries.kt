@@ -32,16 +32,19 @@ fun EntryProviderScope<NavKey>.timelineEntries(
     openDestination: (NavKey) -> Unit = navigate,
     openDetail: (NavKey) -> Unit = navigate,
     signIn: (ServerAddress) -> Unit = {},
+    homeIsTimeline: Boolean = false,
 ) {
-    entry<HomeTimelineKey> { key ->
+    val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ThreadPlaceholder() })
+    entry<HomeTimelineKey>(metadata = if (homeIsTimeline) list else emptyMap()) { key ->
         HomeRoute(
             onChooseServer = { navigate(ChooseServerKey) },
             onOpenTimeline = openDestination,
+            onOpenThread = openDetail,
+            onOpenMedia = navigate,
             onSignIn = signIn,
             onUp = navigateUp(key),
         )
     }
-    val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ThreadPlaceholder() })
     entry<LocalTimelineKey>(metadata = list) { key ->
         PublicTimelineRoute(
             title = stringResource(R.string.local_timeline_title),

@@ -27,10 +27,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +45,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.model.TimelineFailure
@@ -62,11 +68,17 @@ internal fun PublicTimelineRoute(
     onUp: (() -> Unit)?,
     onOpenThread: (ThreadKey) -> Unit,
     onOpenMedia: (MediaViewerKey) -> Unit,
+    subtitle: String? = null,
 ) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, viewModel) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.observe() }
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = uiState.context
     PublicTimelineScreen(
         title = title,
+        subtitle = subtitle,
         uiState = uiState,
         onRefresh = viewModel::refresh,
         onLoadOlder = viewModel::loadOlder,
@@ -104,6 +116,7 @@ fun PublicTimelineScreen(
     onUp: (() -> Unit)? = null,
     onOpenPost: (TimelinePost) -> Unit = {},
     onOpenMedia: (TimelinePost, Int) -> Unit = { _, _ -> },
+    subtitle: String? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -112,9 +125,9 @@ fun PublicTimelineScreen(
                 title = {
                     Column {
                         Text(title)
-                        uiState.server?.let {
+                        (subtitle ?: uiState.server?.host)?.let {
                             Text(
-                                it.host,
+                                it,
                                 style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -178,6 +191,18 @@ private fun Posts(
     onOpenMedia: (TimelinePost, Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    // Keep following live posts only at the very top. Else the stable item key keeps the visible row in place.
+    val first = uiState.posts.firstOrNull()?.id
+    var previous by remember { mutableStateOf(first) }
+    SideEffect {
+        if (previous != first && previous != null && uiState.positionReady &&
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 &&
+            !listState.isScrollInProgress && uiState.posts.any { it.id == previous }
+        ) {
+            listState.requestScrollToItem(0)
+        }
+        previous = first
+    }
     val posts by rememberUpdatedState(uiState.posts)
     RestorePosition(uiState, listState, onPositionRestored)
     // The position is saved as the post at the top and the offset from it, once the list stops moving.

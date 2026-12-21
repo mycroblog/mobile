@@ -4,10 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.Timeline
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelineLoader
@@ -15,6 +18,7 @@ import dev.mycroblog.core.model.TimelinePosition
 import dev.mycroblog.core.model.TimelineStore
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,8 +35,8 @@ import kotlinx.coroutines.launch
  * list. Choosing another server, or showing another account, switches it to that context's timeline. [now] is the clock, for the rate limit.
  */
 abstract class PublicTimelineViewModel(
-    private val timeline: PublicTimeline,
-    accounts: Accounts,
+    private val timeline: Timeline,
+    private val accounts: Accounts,
     private val repository: TimelineStore,
     private val sync: TimelineLoader,
     private val now: () -> Long = System::currentTimeMillis,
@@ -45,36 +49,62 @@ abstract class PublicTimelineViewModel(
     private var refreshJob: Job? = null
     private var olderJob: Job? = null
 
-    init {
-        viewModelScope.launch {
-            accounts.shown.map { it.context }.distinctUntilChanged().collectLatest { shown ->
-                refreshJob?.cancel()
-                olderJob?.cancel()
+    /** The route owns the subscription. A retained back stack keeps the state but no open stream. */
+    suspend fun observe() {
+        accounts.shown.map { shown ->
+            when {
+                shown is ShownContext.SignedIn && shown.account.needsSignIn -> null
+                timeline == HomeTimeline && shown !is ShownContext.SignedIn -> null
+                timeline is PublicTimeline && timeline !in shown.timelines -> null
+                else -> shown.context
+            }
+        }.distinctUntilChanged().collectLatest { shown ->
+            if (context != shown) {
                 blockedUntil = 0L
                 state.value = PublicTimelineUiState(server = shown?.origin?.let(ServerAddress::parse), context = shown)
                 context = shown
-                val current = context ?: return@collectLatest
-                launch {
-                    repository.posts(current, timeline).collect { posts -> state.update { it.copy(posts = posts) } }
+            }
+            if (shown != null) {
+                try {
+                    read(shown)
+                } finally {
+                    refreshJob?.cancel()
+                    olderJob?.cancel()
+                    state.update { it.copy(refreshing = false, loadingOlder = false) }
                 }
-                launch {
-                    repository.postStates(current).collect { states ->
-                        state.update {
-                            it.copy(
-                                openContent = states.filterValues { s -> s.contentOpen }.keys,
-                                shownMedia = states.filterValues { s -> s.mediaShown }.keys,
-                            )
-                        }
-                    }
+            }
+        }
+    }
+
+    private suspend fun read(current: ReaderContext) = coroutineScope {
+        launch {
+            repository.posts(current, timeline).collect { posts -> state.update { it.copy(posts = posts) } }
+        }
+        launch {
+            repository.postStates(current).collect { states ->
+                state.update {
+                    it.copy(
+                        openContent = states.filterValues { s -> s.contentOpen }.keys,
+                        shownMedia = states.filterValues { s -> s.mediaShown }.keys,
+                    )
                 }
-                launch {
-                    repository.state(current, timeline).collect { stored ->
-                        state.update { it.copy(loaded = stored.loaded, hasOlder = stored.hasOlder) }
-                    }
-                }
-                val position = repository.position(current, timeline)
-                state.update { it.copy(restore = position, positionReady = position == null) }
-                refresh()
+            }
+        }
+        launch {
+            repository.state(current, timeline).collect { stored ->
+                state.update { it.copy(loaded = stored.loaded, hasOlder = stored.hasOlder) }
+            }
+        }
+        if (!state.value.positionReady) {
+            val position = repository.position(current, timeline)
+            state.update { it.copy(restore = position, positionReady = position == null) }
+        }
+        if (current.accountId == null) {
+            refresh()
+        } else {
+            sync.stream(current, timeline) { load ->
+                val failure = load.failure()
+                state.update { it.copy(refreshFailure = failure) }
             }
         }
     }
@@ -165,6 +195,11 @@ abstract class PublicTimelineViewModel(
 }
 
 private fun Set<String>.with(id: String, present: Boolean): Set<String> = if (present) this + id else this - id
+
+/** The home timeline of the signed-in account. */
+@HiltViewModel
+class HomeTimelineViewModel @Inject constructor(accounts: Accounts, repository: TimelineStore, sync: TimelineLoader) :
+    PublicTimelineViewModel(HomeTimeline, accounts, repository, sync)
 
 /** The local timeline's screen state. */
 @HiltViewModel
