@@ -507,6 +507,7 @@ class AccountToolRepository @Inject constructor(
 
                 AccountSection.DOMAINS -> if (action == AccountButton.MUTE) {
                     people.muteDomain(MuteDomainRequest(input), key).result()
+                    accounts.expireQuotes(context)
                 } else {
                     people.unmuteDomain(pathValue(target), key).result()
                 }

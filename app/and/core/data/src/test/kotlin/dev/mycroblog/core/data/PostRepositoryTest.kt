@@ -22,10 +22,12 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,6 +55,24 @@ class PostRepositoryTest {
     private var status = HttpStatusCode.ServiceUnavailable
     private val engine = MockEngine { request ->
         requests += request.headers["Idempotency-Key"] to request.body.toByteArray().decodeToString()
+        if (request.url.encodedPath == "/api/v1/statuses/${FakeMy.id(1)}/reaction") {
+            val summary = when (request.method) {
+                HttpMethod.Put -> {
+                    assertTrue(requests.last().second.contains("👍"))
+                    """[{"name":"👍","count":4,"me":true}]"""
+                }
+
+                HttpMethod.Delete -> """[{"name":"👍","count":3,"me":false}]"""
+
+                else -> error("Unexpected reaction request")
+            }
+            val reaction = "reactions" to storeJson().parseToJsonElement(summary)
+            val result = JsonObject(FakeMy.status(1) + reaction)
+            return@MockEngine respond(
+                result.toString(),
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
         if (request.url.encodedPath.endsWith("/media/${FakeMy.id(99)}")) {
             return@MockEngine respond(
                 """{"id":"${FakeMy.id(99)}","type":"image","state":"ready","meta":{"focus":{"x":0.0,"y":0.0}}}""",
@@ -125,6 +145,23 @@ class PostRepositoryTest {
     }
 
     private fun actions() = SocialActionRepository(engine, accounts, cache, storage, { _, _ -> }) { now }
+
+    @Test
+    fun reactingAndUndoingUseTheReturnedCountsInTheSharedCache() = runBlocking {
+        val writer = actions()
+        val id = FakeMy.id(1)
+        val thread = ThreadRepository(cache)
+        assertEquals(TimelineLoad.Loaded, writer.act(context, SocialAction(ActionKind.REACT, id, "👍")))
+        val added = checkNotNull(thread.post(context, id).first()).post
+        assertEquals(4, added.reactions.single().count)
+        assertEquals("👍", added.reaction)
+        val undo = checkNotNull(added.reactions.single().action(id))
+        assertEquals(TimelineLoad.Loaded, writer.act(context, undo))
+        val remaining = checkNotNull(thread.post(context, id).first()).post
+        assertEquals(3, remaining.reactions.single().count)
+        assertNull(remaining.reaction)
+        assertNull(thread.post(other.context, id).first())
+    }
 
     @Test
     fun aFavouriteSurvivesRestartAndRetriesWithTheOriginalKey() = runBlocking<Unit> {

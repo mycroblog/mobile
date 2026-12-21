@@ -76,7 +76,16 @@ internal suspend fun StatusesClient.details(request: PostDetailRequest, retry: R
             PostDetailPage(
                 page.items.map {
                     PostDetailEntry(
-                        title = "${it.emoji.name}  @${it.account.acct}",
+                        title = "@${it.account.acct}",
+                        reaction = it.emoji.let { emoji ->
+                            dev.mycroblog.core.model.PostReaction(
+                                emoji.name,
+                                1,
+                                shortcode = emoji.shortcode,
+                                domain = emoji.domain,
+                                emoji = emoji.emoji?.toModel(),
+                            )
+                        },
                         profileId = it.account.id.toString(),
                         date = it.createdAt.toEpochMilliseconds(),
                     )

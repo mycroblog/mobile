@@ -16,7 +16,7 @@
     <string name="destination_messages">Messages</string>
     <string name="destination_profile">Profile</string>
     <string name="destination_bookmarks">Bookmarks</string>
-    <string name="destination_settings">Settings</string>
+    <string name="destination_settings">App settings</string>
     <string name="destination_more">More</string>
 
     <!-- Why a sign-in did not finish. -->

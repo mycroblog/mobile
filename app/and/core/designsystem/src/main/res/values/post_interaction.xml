@@ -1,0 +1,16 @@
+<resources>
+    <string name="reaction_add">React with %1$s</string>
+    <string name="reaction_undo">Remove reaction %1$s</string>
+    <string name="quote_waiting">Waiting for quote approval</string>
+    <string name="quote_denied">Quote not approved</string>
+    <string name="quote_deleted">Quoted post deleted</string>
+    <string name="quote_unavailable">Quoted post unavailable</string>
+    <string name="quote_muted">Show quote from muted account</string>
+    <string name="quote_domain">Show quote from muted server</string>
+    <string name="quote_filtered">Show filtered quote · %1$s</string>
+    <string name="quote_warning">Show quote · %1$s</string>
+    <string name="quote_sensitive">Show sensitive quote</string>
+    <string name="quote_media">Attachments: %1$d</string>
+    <string name="quote_open">Open quoted post</string>
+    <string name="post_open_profile">Open profile</string>
+</resources>

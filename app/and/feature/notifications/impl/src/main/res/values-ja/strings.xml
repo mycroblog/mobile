@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_title">通知</string>
+    <string name="notifications_account">アカウント</string>
+    <string name="notifications_choose">通知を選択してください</string>
+    <string name="notifications_none">通知はまだありません</string>
+    <string name="notifications_retry">再試行</string>
+    <string name="notifications_failed">通知を更新できませんでした</string>
+    <string name="notifications_mark_failed">通知を既読にできませんでした</string>
+    <string name="notifications_older">過去の通知を読み込む</string>
+    <string name="notifications_unread">未読</string>
+    <string name="notifications_profile">プロフィールを表示</string>
+    <string name="notifications_gone">このアカウントは利用できません</string>
+    <string name="notifications_unknown">誰か</string>
+    <string name="notifications_mention">%1$sさんがあなたにメンションしました</string>
+    <string name="notifications_favourite">%1$sさんがあなたの投稿をお気に入りに登録しました</string>
+    <string name="notifications_boost">%1$sさんがあなたの投稿をブーストしました</string>
+    <string name="notifications_follow">%1$sさんにフォローされました</string>
+    <string name="notifications_follow_request">%1$sさんからフォローリクエストが届きました</string>
+    <string name="notifications_follow_accepted">%1$sさんがフォローリクエストを承認しました</string>
+    <string name="notifications_quote">%1$sさんがあなたの投稿を引用しました</string>
+    <string name="notifications_reaction">%1$sさんがあなたの投稿にリアクションしました</string>
+    <string name="notifications_status">%1$sさんが投稿しました</string>
+    <string name="notifications_other">%1$s・%2$s</string>
+    <string name="notifications_enable">新着通知のアラートをオンにする</string>
+    <string name="notifications_requests">リクエスト</string>
+    <string name="notifications_mark_all">すべて既読にする</string>
+    <string name="notifications_confirm_all">すべての端末で、最新の通知までを既読にしますか？</string>
+    <string name="notifications_dismiss">通知を消す</string>
+    <string name="notifications_confirm_dismiss">すべての端末からこの通知を消しますか？</string>
+    <string name="notifications_filtered">フィルターに一致：%1$s</string>
+    <string name="notifications_all">すべて</string>
+    <string name="notifications_mentions">メンション</string>
+    <plurals name="notifications_held">
+        <item quantity="other">保留中の通知%1$d件（%2$dアカウントから）</item>
+    </plurals>
+    <string name="notifications_follows">フォローリクエスト（%1$s）</string>
+    <string name="notifications_interactions">承認待ち（%1$s）</string>
+    <string name="notifications_done">承認済み</string>
+    <string name="notifications_declined">拒否済み</string>
+    <string name="notifications_follow_back">フォローバック</string>
+    <string name="notifications_approve">承認</string>
+    <string name="notifications_decline">拒否</string>
+    <string name="notifications_confirm_group">すべての端末からこのグループの通知をすべて消しますか？</string>
+    <plurals name="notifications_group">
+        <item quantity="other">%1$sさんとほか%2$d人</item>
+    </plurals>
+    <string name="notifications_follow_queued">フォローの送信待ち</string>
+    <string name="notifications_notice_unavailable">この通知は利用できなくなりました。</string>
+    <string name="notifications_retention">投稿の保存期間の設定</string>
+</resources>

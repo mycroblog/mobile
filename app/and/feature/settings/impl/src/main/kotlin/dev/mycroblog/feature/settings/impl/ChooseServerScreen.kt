@@ -90,7 +90,6 @@ internal fun ChooseServerRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val signingIn by signIn.signingIn.collectAsStateWithLifecycle()
-    val canRead by signIn.canRead.collectAsStateWithLifecycle()
     val address = rememberTextFieldState()
     LaunchedEffect(address) {
         snapshotFlow { address.text.toString() }.collect(viewModel::onAddressChange)
@@ -129,7 +128,7 @@ internal fun ChooseServerRoute(
         onRead = { ServerAddress.parse(uiState.address)?.let(onRead) },
         onSignIn = { ServerAddress.parse(uiState.address)?.let(onSignIn) },
         signingIn = signingIn,
-        canRead = canRead,
+        canRead = !signingIn,
         onUp = onUp,
         localNetworkDenied = localNetworkDenied,
         onOpenAppSettings = { context.openAppSettings() },

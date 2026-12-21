@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_title">メッセージ</string>
+    <string name="messages_new">新規メッセージ</string>
+    <string name="messages_unread">未読</string>
+    <string name="messages_read">既読にする</string>
+    <string name="messages_hide">非表示</string>
+    <string name="messages_confirm">メッセージ一覧からこの会話を隠しますか？</string>
+</resources>

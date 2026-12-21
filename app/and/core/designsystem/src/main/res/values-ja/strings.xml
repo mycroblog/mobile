@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="placeholder_signed_out">この機能を使うには、このサーバーにログインしてください。</string>
+    <string name="placeholder_sign_in">ログイン</string>
+    <string name="placeholder_no_server">利用にはアカウントが必要です。ログインするサーバーを選択してください。</string>
+    <string name="placeholder_choose_server">サーバーを選択</string>
+    <string name="navigate_up">上の階層に戻る</string>
+    <string name="post_boosted_by">%1$sさんがブースト</string>
+    <string name="post_edited">編集済み</string>
+    <string name="post_show_more">投稿を表示</string>
+    <string name="post_show_less">投稿を隠す</string>
+    <string name="post_show_media">センシティブなメディアを表示</string>
+    <string name="post_hide_media">センシティブなメディアを隠す</string>
+    <string name="post_content_warning">閲覧注意</string>
+    <string name="post_unshown_content">この投稿には、アプリがまだ表示できない内容が含まれています。</string>
+    <string name="post_open_on_server">投稿を開く</string>
+    <string name="post_open_thread">投稿を開く</string>
+    <string name="post_open_media">全画面で表示</string>
+    <string name="post_reply_level">返信、階層%d</string>
+    <plurals name="post_media_hidden">
+        <item quantity="other">センシティブな添付ファイル%d件を非表示にしています</item>
+    </plurals>
+    <string name="post_media_image">画像</string>
+    <string name="post_media_gifv">アニメーション画像</string>
+    <string name="post_media_video">動画</string>
+    <string name="post_media_audio">音声</string>
+    <string name="post_media_unknown">添付ファイル</string>
+    <string name="post_media_described">%1$s：%2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="other">ほかに%d件の添付ファイルが表示されていません</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="other">返信%d件</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="other">ブースト%d件</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="other">お気に入り%d件</item>
+    </plurals>
+    <string name="post_filtered">フィルターに一致：%1$s</string>
+</resources>

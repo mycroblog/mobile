@@ -55,6 +55,7 @@ internal class PostSender(
     private val uploads = json.decodeFromString<Map<String, String>>(post.uploads).toMutableMap()
 
     suspend fun publish(draft: PostDraft, active: suspend () -> Boolean): Status {
+        if (!draft.validQuote) throw PostRefused(PostFailure.DRAFT)
         val uploader = MediaUploader(client, storage, post.context, post.id)
         val media = draft.media.map { item ->
             check(active())

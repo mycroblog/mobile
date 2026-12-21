@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -155,11 +156,17 @@ class SignInFlowTest {
     private fun signedInAs(account: SignedInAccount) =
         showing(string(TimelineR.string.home_signed_in_message, account.handle))
 
-    /** In Settings, shows [account]. */
-    private fun switchTo(account: SignedInAccount) {
-        open(R.string.destination_settings)
+    private fun openSwitcher() {
+        open(R.string.destination_home)
+        val avatar = hasTestTag("switch-account")
+        waitFor(avatar, "the account switcher on Home")
+        compose.onNode(avatar).performClick()
+    }
+
+    private fun switchTo(account: SignedInAccount, alreadyOpen: Boolean = false) {
+        if (!alreadyOpen) openSwitcher()
         val row = hasText(account.handle, substring = true) and hasClickAction()
-        waitFor(row, "the account ${account.handle} in Settings")
+        waitFor(row, "the account ${account.handle} in the account switcher")
         compose.onAllNodes(row).onFirst().performClick()
         open(R.string.destination_home)
         waitFor(signedInAs(account), "Home of ${account.handle}")
@@ -438,20 +445,20 @@ class SignInFlowTest {
         )
         val needsSignIn = runBlocking { accounts.accounts.first() }.associate { it.context to it.needsSignIn }
         assertEquals(mapOf(layla.context to true, ren.context to false), needsSignIn)
-        open(R.string.destination_settings)
+        openSwitcher()
         waitFor(
             showing(string(SettingsR.string.settings_account_needs_sign_in, layla.handle), substring = true),
-            "${layla.handle} in Settings, needing sign-in",
+            "${layla.handle} in the account switcher, needing sign-in",
         )
 
-        switchTo(ren)
+        switchTo(ren, alreadyOpen = true)
         open(R.string.destination_local)
         waitFor(threadTitle, "the thread ren opened, after switching to layla and back")
 
         // Signing out of ren, with its confirmation.
-        open(R.string.destination_settings)
+        openSwitcher()
         val options = showing(string(SettingsR.string.settings_account_options, ren.handle))
-        waitFor(options, "the options of ${ren.handle} in Settings")
+        waitFor(options, "the options of ${ren.handle} in the account switcher")
         compose.onNode(options).performClick()
         val signOut = hasText(string(SettingsR.string.settings_sign_out)) and hasClickAction()
         waitFor(signOut, "Sign out in the options of ${ren.handle}")
@@ -461,7 +468,7 @@ class SignInFlowTest {
             "the confirmation of the sign-out",
         )
         compose.onAllNodes(signOut).onFirst().performClick()
-        waitForNone(hasText(ren.handle, substring = true), "${ren.handle} in Settings after the sign-out")
+        waitForNone(hasText(ren.handle, substring = true), "${ren.handle} in the account switcher after the sign-out")
 
         // Nothing of ren is left: not the account, its tokens on the device or on my, nor anything naming it.
         assertEquals(listOf(layla.context), runBlocking { accounts.accounts.first() }.map { it.context })

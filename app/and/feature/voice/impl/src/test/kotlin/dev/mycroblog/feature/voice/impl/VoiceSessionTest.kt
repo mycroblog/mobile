@@ -49,6 +49,7 @@ class VoiceSessionTest {
             accounts.value = emptyList()
         }
         override suspend fun show(account: SignedInAccount) = Unit
+        override suspend fun showGuest(context: ReaderContext) = Unit
     }
     private val active = ActiveVoice(api, { media }, signedIn, foreground)
 

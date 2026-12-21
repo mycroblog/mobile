@@ -44,7 +44,24 @@ data class PostDraft(
     val sharedReply: String? = null,
     val sharedAudience: PostVisibility? = null,
     val missingTarget: Boolean = false,
-)
+    val quoteVisibility: PostVisibility? = null,
+    val quoteRemote: Boolean? = null,
+) {
+    val quoteAudiences: List<PostVisibility>
+        get() {
+            if (quotedStatusId == null) return PostVisibility.entries
+            val ceiling = quoteVisibility ?: return emptyList()
+            if (eventId != null || article != null || ceiling == PostVisibility.DIRECT || quoteRemote == null) {
+                return emptyList()
+            }
+            return ceiling.audiences().filter {
+                !quoteRemote || it == PostVisibility.PUBLIC ||
+                    it == PostVisibility.UNLISTED
+            }
+        }
+
+    val validQuote: Boolean get() = visibility in quoteAudiences
+}
 
 enum class PostFailure { EXPIRED, REJECTED, MEDIA, SIGN_IN, DRAFT }
 

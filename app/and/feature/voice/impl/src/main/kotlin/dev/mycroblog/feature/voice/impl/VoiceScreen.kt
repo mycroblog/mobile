@@ -46,6 +46,7 @@ import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.RoomAction
@@ -171,7 +172,7 @@ private fun VoiceScreen(
                     model.load(context, history, tag)
                 }) { Text(stringResource(R.string.voice_refresh)) }
                 if (model.page.entries.isEmpty() && !model.busy) Text(stringResource(R.string.voice_no_rooms))
-                LazyColumn {
+                LazyColumn(state = rememberTabListState()) {
                     items(model.page.entries, key = { it.id }) { entry ->
                         ListItem(
                             headlineContent = { Text(entry.name) },
@@ -238,7 +239,7 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
         if (granted && model.connected && permissionSession == model.session) model.microphone(true)
         permissionSession = null
     }
-    LazyColumn {
+    LazyColumn(state = rememberTabListState()) {
         item {
             Text(
                 listOf(
@@ -597,7 +598,22 @@ private fun Options(options: List<String>, selection: String, choose: (String) -
         options.forEach { value ->
             FilterChip(selected = value == selection, onClick = {
                 choose(value)
-            }, label = { Text(value.replaceFirstChar { it.titlecase() }) })
+            }, label = {
+                Text(
+                    stringResource(
+                        when (value) {
+                            "local" -> R.string.voice_scope_local
+                            "followers" -> R.string.voice_scope_followers
+                            "following" -> R.string.voice_scope_following
+                            "mutuals" -> R.string.voice_scope_mutuals
+                            "invited" -> R.string.voice_scope_invited
+                            "everyone" -> R.string.voice_scope_everyone
+                            "manual" -> R.string.voice_scope_manual
+                            else -> error("Unknown voice setting")
+                        },
+                    ),
+                )
+            })
         }
     }
 }

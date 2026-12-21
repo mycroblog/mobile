@@ -1,0 +1,15 @@
+<resources>
+    <string name="inline_emoji">絵文字</string>
+    <string name="inline_emoji_search">名前やカテゴリーで絵文字を検索</string>
+    <string name="inline_emoji_failed">サーバーの絵文字を再読み込み</string>
+    <string name="inline_emoji_use">%1$s を使う</string>
+    <string name="inline_reply">返信</string>
+    <string name="inline_react">リアクション</string>
+    <string name="inline_quote">引用</string>
+    <string name="inline_favourite">お気に入りに追加</string>
+    <string name="inline_unfavourite">お気に入りを解除</string>
+    <string name="inline_boost">ブースト</string>
+    <string name="inline_unboost">ブーストを取り消す</string>
+    <string name="inline_bookmark">ブックマークに追加</string>
+    <string name="inline_unbookmark">ブックマークを解除</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">プロフィール</string>
+    <string name="profile_followers">フォロワー</string>
+    <string name="profile_following">フォロー中</string>
+    <string name="profile_follow">フォロー</string>
+    <string name="profile_unfollow">フォローを解除</string>
+    <string name="profile_cancel_request">リクエストを取り消す</string>
+    <string name="profile_message">メッセージ</string>
+    <string name="profile_block">ブロック</string>
+    <string name="profile_unblock">ブロックを解除</string>
+    <string name="profile_confirm">%1$sをブロックしますか？</string>
+    <string name="profile_mute">ミュート</string>
+    <string name="profile_unmute">ミュートを解除</string>
+    <string name="profile_edit">プロフィールを編集</string>
+    <string name="profile_save">保存</string>
+    <string name="profile_name">表示名</string>
+    <string name="profile_bio">自己紹介</string>
+    <string name="profile_posts">投稿</string>
+    <string name="profile_replies">返信を含める</string>
+    <string name="profile_media">メディア</string>
+    <string name="profile_links">リンク</string>
+    <string name="profile_articles">記事</string>
+</resources>

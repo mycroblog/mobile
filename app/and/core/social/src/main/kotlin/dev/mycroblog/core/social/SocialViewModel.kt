@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ReaderContext
@@ -20,6 +21,9 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Scoped to one navigation entry. A changed search or tab cancels only the obsolete page request. */
@@ -47,11 +51,29 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
     }
 
     fun observe(context: ReaderContext, feed: SocialFeed) = repository.observe(context, feed)
-    fun pending(context: ReaderContext) = actions.pending(context)
+
+    // All rows on a screen share a single observer of pending favourites for this account.
+    private val queues = mutableMapOf<ReaderContext, StateFlow<List<PendingAction>>>()
+    internal var lastTarget by mutableStateOf<Pair<ReaderContext, String>?>(null)
+        private set
+
+    fun pending(context: ReaderContext) = queues.getOrPut(context) {
+        actions.pending(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000, 0), emptyList())
+    }
     suspend fun search(context: ReaderContext, feed: SocialFeed) = repository.load(context, feed)
 
     fun checkSearch(context: ReaderContext) {
         viewModelScope.launch { options = repository.searchOptions(context) }
+    }
+
+    private var openedProfile: Pair<ReaderContext, SocialFeed>? = null
+
+    fun open(context: ReaderContext, feed: SocialFeed?) {
+        val profile = feed?.takeIf { it.kind == dev.mycroblog.core.model.SocialKind.PROFILE }?.let { context to it }
+        // Loading a profile replaces its full history with the first page. Keep it when returning from a post.
+        if (profile != null && profile == openedProfile) return
+        openedProfile = profile
+        load(context, feed)
     }
 
     fun load(context: ReaderContext, feed: SocialFeed?, older: Boolean = false) {
@@ -77,15 +99,18 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
         header: ByteArray?,
     ) = change { repository.updateProfile(context, feed, original, changes, avatar, header) }
 
-    fun act(context: ReaderContext, action: SocialAction) = change { actions.act(context, action) }
+    fun act(context: ReaderContext, action: SocialAction) = change(context to action.id) {
+        actions.act(context, action)
+    }
 
     fun resolve(context: ReaderContext, id: String, retry: Boolean) = change {
         if (retry) actions.retry(context, id) else actions.discard(context, id)
         TimelineLoad.Loaded
     }
 
-    private fun change(block: suspend () -> TimelineLoad) {
+    private fun change(target: Pair<ReaderContext, String>? = null, block: suspend () -> TimelineLoad) {
         if (writing) return
+        lastTarget = target
         writing = true
         writeFailure = null
         viewModelScope.launch {

@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_switch_account">アカウントを切り替える</string>
+    <string name="reader_reply">返信</string>
+    <string name="reader_new_post">新規投稿</string>
+</resources>

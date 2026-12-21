@@ -37,6 +37,11 @@ data class PublicTimelineUiState(
     /** The posts whose sensitive media the reader showed. */
     val shownMedia: Set<String> = emptySet(),
 ) {
+    internal fun positionLoaded(position: TimelinePosition?): PublicTimelineUiState =
+        if (positionReady) this else copy(restore = position, positionReady = position == null)
+
+    internal fun positionResolved(): PublicTimelineUiState = copy(restore = null, positionReady = true)
+
     /** The first load is under way and nothing is stored yet. */
     val initialLoading: Boolean get() = posts.isEmpty() && (refreshing || !loaded) && refreshFailure == null
 

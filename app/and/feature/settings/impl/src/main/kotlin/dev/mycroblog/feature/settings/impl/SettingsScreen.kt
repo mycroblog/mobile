@@ -1,9 +1,16 @@
 package dev.mycroblog.feature.settings.impl
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
@@ -18,10 +25,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -30,8 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -43,10 +56,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -85,6 +101,10 @@ class SettingsViewModel @Inject constructor(private val accounts: Accounts, read
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
+    fun switchGuest(context: ReaderContext) {
+        viewModelScope.launch { accounts.showGuest(context) }
+    }
+
     /** Shows [account]. */
     fun switchTo(account: SignedInAccount) {
         viewModelScope.launch { accounts.show(account) }
@@ -100,128 +120,150 @@ class SettingsViewModel @Inject constructor(private val accounts: Accounts, read
     }
 }
 
-/** The settings with their ViewModel. */
+internal val SettingsUiState.selected: SignedInAccount?
+    get() = accounts.firstOrNull { it.context.key == shownKey && !it.needsSignIn }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsRoute(
     onNavigation: () -> Unit,
-    onChangeServer: () -> Unit,
-    onAddAccount: () -> Unit,
-    onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val selected = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey && !it.needsSignIn }
-    val context = selected?.context ?: uiState.reader
-    var section by rememberSaveable(context?.key) { mutableStateOf<AccountSection?>(null) }
-    val current = section
-    if (current != null && context != null) {
-        AccountSectionScreen(context, current) { section = null }
-        return
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.settings_title)) },
+            navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
+        )
+    }) { padding ->
+        LazyColumn(state = rememberTabListState(), contentPadding = padding) {
+            item { DisplaySettings() }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                item { LanguageSetting() }
+            }
+            uiState.selected?.let { account ->
+                item {
+                    ListItem(
+                        supportingContent = {
+                            Text(stringResource(R.string.appearance_saved_for, account.handle.isolated()))
+                        },
+                        modifier = Modifier.clickable(onClick = onNavigation),
+                    ) { Text(stringResource(R.string.tools_navigation)) }
+                }
+            }
+        }
     }
-    SettingsScreen(
-        uiState = uiState,
-        onChangeServer = onChangeServer,
-        onAddAccount = onAddAccount,
-        onSwitch = viewModel::switchTo,
-        onSignIn = onSignIn,
-        onSignOut = viewModel::signOut,
-        onNavigation = if (selected != null) onNavigation else null,
-        onSection = if (context != null) { value -> section = value } else null,
-        onUp = onUp,
-    )
 }
 
-/**
- * The settings: the accounts ([SettingsUiState.accounts]), the shown one marked, with switching to one ([onSwitch]),
- * signing in again to one that must ([onSignIn]), signing one out after a confirmation ([onSignOut]), and adding
- * another ([onAddAccount]). Without an account, the server being read, with the action that changes it
- * ([onChangeServer]). With [onUp], it has an Up button.
- */
+@androidx.annotation.RequiresApi(33)
+@Composable
+private fun LanguageSetting() {
+    val context = LocalContext.current
+    var failed by remember { mutableStateOf(false) }
+    ListItem(
+        modifier = Modifier.clickable {
+            val address = Uri.fromParts("package", context.packageName, null)
+            val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, address)
+            try {
+                context.startActivity(intent)
+                failed = false
+            } catch (_: ActivityNotFoundException) {
+                failed = true
+            } catch (_: SecurityException) {
+                failed = true
+            }
+        },
+        supportingContent = {
+            if (failed) Text(stringResource(R.string.appearance_language_failed))
+        },
+    ) {
+        Text(stringResource(R.string.appearance_language))
+    }
+}
+
+/** Lives in the current context. Always dismiss before changing contexts so it stays closed on return. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-    uiState: SettingsUiState,
-    onChangeServer: () -> Unit,
-    modifier: Modifier = Modifier,
-    onAddAccount: () -> Unit = {},
-    onSwitch: (SignedInAccount) -> Unit = {},
-    onSignIn: (ServerAddress) -> Unit = {},
-    onSignOut: (SignedInAccount) -> Unit = {},
-    onNavigation: (() -> Unit)? = null,
-    onSection: ((AccountSection) -> Unit)? = null,
-    onUp: (() -> Unit)? = null,
+fun AccountSwitcher(
+    onDismiss: () -> Unit,
+    onAddAccount: () -> Unit,
+    onSignIn: (ServerAddress) -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
-            )
-        },
-    ) { padding ->
-        LazyColumn(contentPadding = padding) {
-            item { SectionHeader(stringResource(R.string.settings_accounts_section)) }
-            items(uiState.accounts, key = { it.context.key }) { account ->
-                AccountItem(
-                    account = account,
-                    shown = account.context.key == uiState.shownKey,
-                    onClick = {
-                        val server = ServerAddress.parse(account.origin)
-                        if (account.needsSignIn && server != null) onSignIn(server) else onSwitch(account)
-                    },
-                    onSignOut = { confirming = account.context.key },
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    modifier = Modifier.clickable(onClick = onAddAccount),
-                ) {
-                    Text(stringResource(R.string.settings_add_account))
+    var information by rememberSaveable { mutableStateOf<AccountSection?>(null) }
+    val guest = uiState.reader
+    val here = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey }?.origin ?: guest?.origin
+    val current = information
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        if (guest != null && current != null && uiState.shownKey == null) {
+            InformationPage(guest, current) { information = null }
+        } else {
+            LazyColumn {
+                item { SectionHeader(stringResource(R.string.switch_account)) }
+                items(uiState.accounts, key = { it.context.key }) { account ->
+                    AccountItem(
+                        account = account,
+                        shown = account.context.key == uiState.shownKey,
+                        onClick = {
+                            onDismiss()
+                            if (account.needsSignIn) {
+                                ServerAddress.parse(account.origin)?.let(onSignIn)
+                            } else if (account.context.key != uiState.shownKey) {
+                                viewModel.switchTo(account)
+                            }
+                        },
+                        onSignOut = { confirming = account.context.key },
+                    )
                 }
-            }
-            item { DisplaySettings() }
-            if (onNavigation != null) {
+                if (guest != null) {
+                    item {
+                        ListItem(
+                            supportingContent = { Text(guest.origin.substringAfter("://")) },
+                            trailingContent = {
+                                if (uiState.shownKey == null) Icon(Icons.Filled.CheckCircle, null)
+                            },
+                            modifier = Modifier.semantics { selected = uiState.shownKey == null }.clickable {
+                                onDismiss()
+                                viewModel.switchGuest(guest)
+                            },
+                        ) { Text(stringResource(R.string.guest_browsing)) }
+                    }
+                }
+                here?.let(ServerAddress::parse)?.let { address ->
+                    item {
+                        ListItem(
+                            modifier = Modifier.clickable {
+                                onDismiss()
+                                onSignIn(address)
+                            },
+                        ) { Text(stringResource(R.string.switch_sign_in_here, address.host.isolated())) }
+                    }
+                }
                 item {
-                    ListItem(modifier = Modifier.clickable(onClick = onNavigation)) {
-                        Text(stringResource(R.string.tools_navigation))
-                    }
+                    ListItem(
+                        leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        modifier = Modifier.clickable {
+                            onDismiss()
+                            onAddAccount()
+                        },
+                    ) { Text(stringResource(R.string.settings_add_account)) }
                 }
-            }
-            if (onSection != null) {
-                val current = uiState.accounts.firstOrNull { it.context.key == uiState.shownKey && !it.needsSignIn }
-                if (current != null) item { BrowserSettings(current.origin) }
-                if (current == null) item { PublicInformation(onSection) }
-                if (current != null) {
-                    val server = current.navigation
-                    val sections = AccountSection.entries.filter {
-                        when (it) {
-                            AccountSection.SESSIONS, AccountSection.APPS, AccountSection.INVITES -> false
-
-                            AccountSection.MEMBERSHIP, AccountSection.PLANS, AccountSection.LISTING ->
-                                server?.plans !=
-                                    false
-
-                            AccountSection.TIPS -> server?.tips != false
-
-                            AccountSection.SUPPORTERS -> server?.supporters != false
-
-                            else -> true
+                if (guest != null) {
+                    item { SectionHeader(stringResource(R.string.settings_server_section)) }
+                    item {
+                        ServerItem(uiState.server) {
+                            onDismiss()
+                            onAddAccount()
                         }
                     }
-                    items(sections) { section ->
-                        ListItem(modifier = Modifier.clickable { onSection(section) }) {
-                            Text(stringResource(section.label()))
-                        }
-                    }
+                    if (uiState.shownKey == null) item { PublicInformation { information = it } }
                 }
-            }
-            if (uiState.accounts.isEmpty()) {
-                item { SectionHeader(stringResource(R.string.settings_server_section)) }
-                item { ServerItem(uiState.server, onChangeServer) }
             }
         }
     }
@@ -231,7 +273,8 @@ fun SettingsScreen(
             account = account,
             onConfirm = {
                 confirming = null
-                onSignOut(account)
+                onDismiss()
+                viewModel.signOut(account)
             },
             onDismiss = { confirming = null },
         )
@@ -239,7 +282,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun SectionHeader(text: String) {
     ListItem(modifier = Modifier.semantics { heading() }) {
         Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     }
@@ -251,11 +294,18 @@ private fun AccountItem(account: SignedInAccount, shown: Boolean, onClick: () ->
     var menu by remember { mutableStateOf(false) }
     ListItem(
         leadingContent = {
-            Icon(
-                if (shown) Icons.Filled.CheckCircle else Icons.Filled.AccountCircle,
-                contentDescription = null,
-                tint = if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val image = Modifier.size(40.dp).clip(CircleShape)
+            if (account.avatar == null) {
+                Icon(Icons.Filled.AccountCircle, null, image, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                AsyncImage(
+                    account.avatar,
+                    null,
+                    image,
+                    contentScale = ContentScale.Crop,
+                    error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.AccountCircle),
+                )
+            }
         },
         supportingContent = {
             Text(
@@ -271,25 +321,28 @@ private fun AccountItem(account: SignedInAccount, shown: Boolean, onClick: () ->
             )
         },
         trailingContent = {
-            Box {
-                // The list item lowers the minimum touch target of its trailing content by its padding, which is not
-                // part of the button: the button keeps the full 48dp.
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides MinimumTouchTarget) {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(
-                            Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.settings_account_options, account.handle),
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (shown) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                Box {
+                    // The list item lowers the minimum touch target of its trailing content by its padding, which is not
+                    // part of the button: the button keeps the full 48dp.
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides MinimumTouchTarget) {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(
+                                Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.settings_account_options, account.handle),
+                            )
+                        }
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.settings_sign_out)) },
+                            onClick = {
+                                menu = false
+                                onSignOut()
+                            },
                         )
                     }
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_sign_out)) },
-                        onClick = {
-                            menu = false
-                            onSignOut()
-                        },
-                    )
                 }
             }
         },
@@ -354,32 +407,9 @@ private fun String.unbroken(): String {
 private fun String.isolated(): String = "\u2066$this\u2069"
 
 @Composable
-private fun BrowserSettings(origin: String) {
-    var expanded by rememberSaveable(origin) { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Column {
-        ListItem(modifier = Modifier.clickable { expanded = !expanded }) { Text(stringResource(R.string.tools_web)) }
-        if (expanded) {
-            BrowserSetting(origin, "security", R.string.tools_web_security)
-            BrowserSetting(origin, "security/passkey", R.string.tools_web_security_passkey)
-            BrowserSetting(origin, "security/two-factor", R.string.tools_web_security_two_factor)
-            BrowserSetting(origin, "security/password", R.string.tools_web_security_password)
-            BrowserSetting(origin, "account/export", R.string.tools_web_account_export)
-            BrowserSetting(origin, "account/import", R.string.tools_web_account_import)
-            BrowserSetting(origin, "account/move", R.string.tools_web_account_move)
-            BrowserSetting(origin, "account/auto-delete", R.string.tools_web_account_auto_delete)
-            BrowserSetting(origin, "account/status", R.string.tools_web_status)
-            BrowserSetting(origin, "account/deactivate", R.string.tools_web_deactivate)
-            BrowserSetting(origin, "account/delete", R.string.tools_web_delete)
-            BrowserSetting(origin, "linked-accounts", R.string.tools_web_linked)
-            BrowserSetting(origin, "invites", R.string.tools_invites)
-            BrowserSetting(origin, "apps", R.string.tools_web_apps)
-        }
-    }
-}
-
-@Composable
 internal fun BrowserSetting(origin: String, path: String, @androidx.annotation.StringRes label: Int) {
     val handler = androidx.compose.ui.platform.LocalUriHandler.current
+    val browser = stringResource(R.string.account_open_web)
     val url = origin.trimEnd('/') + "/settings/" + path
     var failed by remember(url) { mutableStateOf(false) }
     TextButton(onClick = {
@@ -388,6 +418,9 @@ internal fun BrowserSetting(origin: String, path: String, @androidx.annotation.S
         } catch (_: IllegalArgumentException) {
             failed = true
         }
-    }) { Text(stringResource(label)) }
+    }) {
+        Text(stringResource(label))
+        Text(" ↗", modifier = Modifier.clearAndSetSemantics { contentDescription = browser })
+    }
     if (failed) Text(url)
 }

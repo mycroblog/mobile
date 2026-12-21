@@ -90,7 +90,7 @@ data class PostRecord(
     val counts: PostCounts,
     /** The custom emoji of the content and the content warning. */
     val emojis: List<CustomEmoji>,
-    /** Whether the post has a part this app does not show yet: a quote or an article. */
+    /** Older cache records can point to additional content on the server. */
     val hasUnshownContent: Boolean = false,
     val visibility: PostVisibility? = null,
     val eventId: String? = null,
@@ -117,8 +117,15 @@ data class PostRecord(
     val language: String? = null,
     val card: PostLinkCard? = null,
     val followedTags: List<String> = emptyList(),
+    val reactions: List<PostReaction> = emptyList(),
+    val quote: PostQuote? = null,
+    val quoteApprovalRequired: Boolean = false,
 ) {
     val filterLabel: String? get() = filterTitles.takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+    fun canQuote(viewerId: String?) = viewerId != null && eventId == null && allowsQuote &&
+        visibility != null && visibility != PostVisibility.DIRECT &&
+        (visibility != PostVisibility.PRIVATE || accountId == viewerId)
 
     fun canBoost(viewerId: String?) = viewerId != null && eventId == null && allowsBoost &&
         visibility != null && visibility != PostVisibility.DIRECT &&

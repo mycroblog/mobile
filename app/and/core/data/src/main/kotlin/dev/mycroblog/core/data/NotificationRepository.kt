@@ -280,6 +280,9 @@ private fun Notification.storedDetails(): String? {
         draftId = scheduledStatusFailure?.draftId,
         movedTo = accountMove?.target?.id?.toString(),
         announcementId = announcement?.id?.toString(),
+        reaction = reaction?.let {
+            dev.mycroblog.core.model.PostReaction(it.name, 1, false, it.shortcode, it.domain, it.emoji?.toModel())
+        },
         description = listOfNotNull(
             reaction?.name, event?.title, voiceRoom?.name, announcement?.title,
             scheduledStatusFailure?.let { "${it.publishAt} · ${it.reason.value.replace('_', ' ')}" },

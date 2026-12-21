@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_suggestions">おすすめのアカウント</string>
+    <string name="search_reload">ハッシュタグ情報の取得を再試行</string>
+    <string name="search_follow_account">フォロー</string>
+</resources>

@@ -172,8 +172,18 @@ class SignInIntegrationTest {
             assertEquals("A title", article.article?.title)
             val poll = send(PostDraft("Choose one", poll = EventPoll(listOf("Tea", "Coffee"), 3600, false, false)))
             assertEquals(2, poll.poll?.options?.size)
-            val quote = send(PostDraft("A quote", quotedStatusId = poll.id))
+            val source = checkNotNull(ComposerRepository(accounts, engine).target(reader, poll.id, null))
+            assertTrue(source.post.canQuote(reader.accountId))
+            val quote = send(
+                PostDraft(
+                    "A quote",
+                    quotedStatusId = source.post.id,
+                    quoteVisibility = source.post.visibility,
+                    quoteRemote = source.author.handle?.drop(1)?.contains('@') != false,
+                ),
+            )
             assertEquals(poll.id, quote.quotedPostId)
+            assertEquals("Choose one", quote.quote?.text)
         } finally {
             for (id in created.asReversed()) HeadlessMy.changePost(token.accessToken, id)
             queue.close()

@@ -5,7 +5,9 @@ import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.feature.settings.api.AccountGroupKey
 import dev.mycroblog.feature.settings.api.AccountSectionKey
+import dev.mycroblog.feature.settings.api.AccountSettingsKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.settings.api.SettingsKey
 
@@ -23,17 +25,26 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     signIn: (ServerAddress) -> Unit = {},
 ) {
     entry<SettingsKey> { key ->
-        SettingsRoute(
-            onNavigation = onNavigation,
-            onChangeServer = { navigate(ChooseServerKey) },
-            onAddAccount = { navigate(ChooseServerKey) },
-            onSignIn = signIn,
-            onUp = navigateUp(key),
-        )
+        SettingsRoute(onNavigation, navigateUp(key))
+    }
+    entry<AccountSettingsKey> { key ->
+        AccountSettingsScreen(context, null, navigate, navigateUp(key))
+    }
+    entry<AccountGroupKey> { key ->
+        AccountSettingsScreen(context, AccountGroup.valueOf(key.group), navigate, navigateUp(key))
     }
     entry<AccountSectionKey> { key ->
         val up = navigateUp(key)
-        if (context != null && up != null) AccountSectionScreen(context, AccountSection.valueOf(key.section), up)
+        if (up != null && context != null) {
+            AccountSectionScreen(
+                context,
+                AccountSection.valueOf(key.section),
+                up,
+                key.preferenceGroup?.let(PreferenceGroup::valueOf),
+            )
+        } else {
+            AccountSettingsScreen(null, null, navigate, up)
+        }
     }
     entry<ChooseServerKey> { key ->
         ChooseServerRoute(onUp = navigateUp(key), onRead = readServer, onSignIn = signIn)

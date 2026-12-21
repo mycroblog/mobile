@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_timeline_title">ホーム</string>
+    <string name="local_timeline_title">ローカル</string>
+    <string name="federated_timeline_title">連合</string>
+    <string name="home_choose_server_message">サーバーを選ぶと、全員に公開されている投稿を読めます。</string>
+    <string name="home_choose_server">サーバーを選択</string>
+    <string name="home_signed_out_message">現在は全員に公開されているタイムラインを読めます。ログインすると、このサーバーの利用者限定のタイムラインも読めます。</string>
+    <string name="home_signed_out_no_timeline_message">このサーバーには全員が読めるタイムラインがありません。利用者限定のタイムラインを読むにはログインしてください。</string>
+    <string name="home_sign_in">ログイン</string>
+    <string name="home_signed_in_message">%1$sでログイン中</string>
+    <string name="home_needs_sign_in_message">%1$sのログインが切れ、このアカウントの通知も停止しました。アカウントと通知の利用を再開するには、もう一度ログインしてください。</string>
+    <string name="home_sign_in_again">再ログイン</string>
+    <string name="home_open_local">ローカルタイムラインを読む</string>
+    <string name="home_open_federated">連合タイムラインを読む</string>
+    <string name="timeline_retry">再試行</string>
+    <string name="timeline_empty">投稿はまだありません</string>
+    <string name="timeline_end">最も古い投稿に到達しました。</string>
+    <string name="timeline_no_answer">サーバーから応答がありません。通信状況を確認してください。</string>
+    <string name="timeline_unexpected">タイムラインを読み込めませんでした。</string>
+    <string name="timeline_rate_limited">サーバーから読み込みを待つよう求められました。少し時間をおいてお試しください。</string>
+    <string name="timeline_not_offered">このサーバーではこのタイムラインの提供が終了しました。</string>
+    <string name="thread_title">投稿</string>
+    <string name="thread_placeholder">投稿を選択すると、返信も一緒に読めます。</string>
+    <string name="thread_gone">この投稿は削除されたか、閲覧する権限がありません。</string>
+    <string name="thread_back">戻る</string>
+    <string name="thread_unexpected">投稿を読み込めませんでした。</string>
+    <string name="media_close">閉じる</string>
+    <string name="media_play">再生</string>
+    <string name="media_position">%1$d / %2$d</string>
+    <string name="media_not_loaded">この添付ファイルを表示できませんでした。</string>
+    <string name="media_gone">この投稿は表示できなくなりました。</string>
+    <string name="compose_direct_title">新規メッセージ</string>
+    <string name="compose_direct_hint">このメッセージを届けたい全員のユーザー名を、@を付けて入力してください。</string>
+    <string name="thread_voice_open">ボイスルームを開く・参加者%1$d人</string>
+    <string name="thread_voice_ended">終了したボイスルームを表示</string>
+    <string name="timeline_new_arrivals">新着投稿を表示（%1$d件）</string>
+</resources>

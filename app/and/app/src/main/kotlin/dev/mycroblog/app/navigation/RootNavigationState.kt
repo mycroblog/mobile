@@ -61,6 +61,21 @@ class RootNavigationState(
             if (!showingMore && selected != first) add(stacks.getValue(selected))
         }
 
+    val reselections = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun tap(destination: TopLevelDestination) {
+        if (showingMore || selected != destination) {
+            select(destination)
+            return
+        }
+        val stack = stacks.getValue(destination)
+        if (stack.size == 1) {
+            reselections.tryEmit(Unit)
+        } else {
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        }
+    }
+
     fun select(destination: TopLevelDestination) {
         selected = destination
         showingMore = false

@@ -190,6 +190,7 @@ class DraftRepository @Inject constructor(
         existing: ServerDraft?,
     ) = request(reader) { client ->
         val api = DraftsClient(client)
+        require(draft.validQuote)
         val items = prepare(client, reader, draft.media, key)
         val body =
             DraftRequest(

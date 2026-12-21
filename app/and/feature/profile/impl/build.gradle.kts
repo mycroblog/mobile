@@ -7,6 +7,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.compose)
     implementation(project(":core:social"))
+    implementation(project(":feature:settings:api"))
     implementation(project(":feature:timeline:api"))
     implementation(project(":feature:events:api"))
     implementation(project(":feature:voice:api"))

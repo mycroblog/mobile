@@ -139,7 +139,10 @@ class RootViewModel @Inject constructor(
 
     /** Makes [address] the server the reader reads, which switches every timeline to it. */
     fun readServer(address: ServerAddress) {
-        viewModelScope.launch { readers.choose(address) }
+        viewModelScope.launch {
+            readers.choose(address)
+            accounts.showGuest(ReaderContext(address.origin))
+        }
     }
 
     suspend fun resolve(tap: PushTap) = tap.notificationId?.let { notifications.resolve(tap.context, it) }

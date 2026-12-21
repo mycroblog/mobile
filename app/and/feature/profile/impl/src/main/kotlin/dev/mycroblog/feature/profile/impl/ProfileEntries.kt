@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.ProfileScope
@@ -50,6 +51,7 @@ import dev.mycroblog.feature.profile.api.ModerationKey
 import dev.mycroblog.feature.profile.api.ProfileFeedKey
 import dev.mycroblog.feature.profile.api.ProfileKey
 import dev.mycroblog.feature.profile.api.ProfileToolsKey
+import dev.mycroblog.feature.settings.api.AccountSettingsKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
@@ -96,12 +98,23 @@ private fun Profile(
             mutableStateOf(if (tag == null) ProfileScope.POSTS else ProfileScope.TAGGED)
         }
         val feed = SocialFeed(SocialKind.PROFILE, checkNotNull(id), scope, tag.takeIf { scope == ProfileScope.TAGGED })
+        val own = reader.accountId == id
+        val handle = LocalReaderActions.current?.account?.takeIf { own && it.context == reader }?.handle
         SocialList(
-            title,
+            handle ?: title,
             reader,
             feed,
             model,
             up,
+            titleAction = {
+                if (own) {
+                    TextButton(onClick = {
+                        navigate(AccountSettingsKey)
+                    }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(stringResource(R.string.profile_account_settings))
+                    }
+                }
+            },
             profile = { profile ->
                 ProfileHeader(reader, profile, model, feed, navigate)
                 FlowRow(Modifier.padding(horizontal = 16.dp)) {
@@ -158,11 +171,12 @@ private fun ProfileHeader(
             }
         }
         if (id == context.accountId) {
-            Button(onClick = {
-                editing = true
-            }, enabled = profile.editor != null) { Text(stringResource(R.string.profile_edit)) }
-            TextButton(onClick = { navigate(ModerationKey) }) { Text(stringResource(R.string.moderation_history)) }
-            TextButton(onClick = { navigate(ProfileToolsKey) }) { Text(stringResource(R.string.community_tools)) }
+            FlowRow {
+                Button(onClick = { editing = true }, enabled = profile.editor != null) {
+                    Text(stringResource(R.string.profile_edit))
+                }
+                TextButton(onClick = { navigate(ProfileToolsKey) }) { Text(stringResource(R.string.community_tools)) }
+            }
         } else {
             dev.mycroblog.core.social.MuteServerButton(context, profile.account)
             ReportButton(context, ReportTarget.Person(profile.account))

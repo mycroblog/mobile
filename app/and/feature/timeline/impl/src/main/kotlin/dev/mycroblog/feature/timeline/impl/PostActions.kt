@@ -87,7 +87,9 @@ internal fun PostActions(
     val post = item.post
     val own = post.accountId == context.accountId
     val queue by remember(context) { model.pending(context) }.collectAsStateWithLifecycle(emptyList())
-    val pending = queue.find { it.action.id == post.id }
+    val pending = queue.find {
+        it.action.id == post.id && (it.action.kind == ActionKind.FAVOURITE || it.action.kind == ActionKind.UNFAVOURITE)
+    }
     val favourite = if (pending != null &&
         !pending.failed
     ) {

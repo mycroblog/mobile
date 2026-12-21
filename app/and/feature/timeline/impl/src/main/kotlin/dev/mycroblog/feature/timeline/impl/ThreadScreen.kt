@@ -3,6 +3,7 @@ package dev.mycroblog.feature.timeline.impl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
+import dev.mycroblog.core.designsystem.ComposeButton
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.model.PostVisibility
@@ -93,6 +95,17 @@ internal fun ThreadRoute(
             ) {
                 ComposeButton(reply = true) { onReply(uiState.postId) }
             }
+        },
+        onProfile = onOpenProfile.takeIf { context.accountId != null },
+        inlineActions = { item ->
+            val post = item.post.post
+            dev.mycroblog.core.social.InlineActions(
+                context,
+                post,
+                onQuote = { onQuote(post.id, post.visibility) },
+                onReply = if (item.role == ThreadRole.FOCUS) null else ({ onReply(post.id) }),
+                compact = item.role == ThreadRole.FOCUS,
+            )
         },
         actions = { item ->
             val post = item.post.post
@@ -162,6 +175,8 @@ fun ThreadScreen(
     compose: @Composable () -> Unit = {},
     pending: @Composable () -> Unit = {},
     actions: @Composable (ThreadPost) -> Unit = {},
+    inlineActions: (@Composable (ThreadPost) -> Unit)? = null,
+    onProfile: ((String) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -202,7 +217,17 @@ fun ThreadScreen(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    ThreadPosts(uiState, onRefresh, onToggleContent, onToggleMedia, onOpenPost, onOpenMedia, actions)
+                    ThreadPosts(
+                        uiState,
+                        onRefresh,
+                        onToggleContent,
+                        onToggleMedia,
+                        onOpenPost,
+                        onOpenMedia,
+                        actions,
+                        inlineActions,
+                        onProfile,
+                    )
                 }
             }
         }
@@ -218,6 +243,8 @@ private fun ThreadPosts(
     onOpenPost: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
     actions: @Composable (ThreadPost) -> Unit,
+    inlineActions: (@Composable (ThreadPost) -> Unit)?,
+    onProfile: ((String) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
     // The list starts once at the post opened, once the thread above it is known; after that it keeps its scroll.
@@ -242,10 +269,16 @@ private fun ThreadPosts(
                 CircularProgressIndicator()
             }
         }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 88.dp),
+        ) {
             items(uiState.posts, key = { it.id }, contentType = { it.role }) { item ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     ThreadItem(
+                        inlineActions = inlineActions,
+                        onProfile = onProfile,
                         item = item,
                         uiState = uiState,
                         maxDepth = maxIndent,
@@ -264,6 +297,8 @@ private fun ThreadPosts(
 
 @Composable
 private fun ThreadItem(
+    onProfile: ((String) -> Unit)?,
+    inlineActions: (@Composable (ThreadPost) -> Unit)?,
     item: ThreadPost,
     uiState: ThreadUiState,
     maxDepth: Int,
@@ -297,6 +332,9 @@ private fun ThreadItem(
                 .padding(start = IndentStep * depth),
             onOpen = if (focused) null else ({ onOpenPost(id) }),
             onOpenMedia = { index -> onOpenMedia(id, index) },
+            onOpenQuote = onOpenPost,
+            onProfile = onProfile?.let { profile -> { profile(item.post.post.accountId) } },
+            inlineActions = if (inlineActions == null) null else ({ inlineActions(item) }),
             focused = focused,
             // The real depth, not the capped indent.
             replyLevel = if (item.role == ThreadRole.DESCENDANT) item.depth else 0,

@@ -86,6 +86,8 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.ReaderActions
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
@@ -98,6 +100,7 @@ import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.NotificationsViewModel
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
 import dev.mycroblog.feature.notifications.impl.open
+import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.api.ChooseServerKey
@@ -378,7 +381,35 @@ private fun ContextRoot(
     val top = state.shownStacks.last().lastOrNull()
     val immersive = top is MediaViewerKey || top is ComposeKey
     Box(Modifier.fillMaxSize()) {
-        RootLayout(state, immersive, unread) { display(shownEntries) }
+        var switching by rememberSaveable(key) { mutableStateOf(false) }
+        val actions = remember(state, account) {
+            ReaderActions(
+                account = account,
+                switchAccount = { switching = true },
+                compose = { id ->
+                    reader?.accountId?.let { state.navigate(ComposeKey(reader.origin, it, replyId = id)) }
+                },
+                quote = { post ->
+                    reader?.accountId?.let {
+                        state.navigate(
+                            ComposeKey(reader.origin, it, quotedStatusId = post.id, quotedVisibility = post.visibility),
+                        )
+                    }
+                },
+                profile = { state.navigate(AccountProfileKey(it)) },
+                reselected = state.reselections,
+            )
+        }
+        CompositionLocalProvider(LocalReaderActions provides actions) {
+            RootLayout(state, immersive, unread) { display(shownEntries) }
+        }
+        if (switching) {
+            dev.mycroblog.feature.settings.impl.AccountSwitcher(
+                onDismiss = { switching = false },
+                onAddAccount = { state.navigate(ChooseServerKey) },
+                onSignIn = onSignIn,
+            )
+        }
         SnackbarHost(
             snackbars,
             Modifier
@@ -471,7 +502,7 @@ private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
                 val selected = !state.moreSelected && state.selected == destination
                 NavigationBarItem(
                     selected = selected,
-                    onClick = { state.select(destination) },
+                    onClick = { state.tap(destination) },
                     icon = { DestinationIcon(destination, selected, unread) },
                     label = { Text(labels[index], style = labelStyle, maxLines = 1, softWrap = false) },
                 )
@@ -518,7 +549,7 @@ private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
                 if (selected) LaunchedEffect(destination) { requester.bringIntoView() }
                 NavigationRailItem(
                     selected = selected,
-                    onClick = { state.select(destination) },
+                    onClick = { state.tap(destination) },
                     icon = { DestinationIcon(destination, selected, unread) },
                     label = { Text(stringResource(destination.label), textAlign = TextAlign.Center) },
                     modifier = Modifier.bringIntoViewRequester(requester),

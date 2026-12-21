@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mycroblog</string>
+    <string name="destination_home">ホーム</string>
+    <string name="destination_local">ローカル</string>
+    <string name="destination_federated">連合</string>
+    <string name="destination_notifications">通知</string>
+    <plurals name="notification_count">
+        <item quantity="other">未読の通知%1$d件</item>
+    </plurals>
+    <string name="notification_many">99+</string>
+    <string name="destination_search">検索</string>
+    <string name="destination_messages">メッセージ</string>
+    <string name="destination_profile">プロフィール</string>
+    <string name="destination_bookmarks">ブックマーク</string>
+    <string name="destination_settings">アプリ設定</string>
+    <string name="destination_more">その他</string>
+    <string name="sign_in_denied">サーバーでログインが拒否されました。</string>
+    <string name="sign_in_no_browser">サーバーのログイン画面を開けませんでした。Chromeなどのブラウザをインストールまたは更新して、もう一度お試しください。</string>
+    <string name="sign_in_mismatch">サーバーからの応答が今回のログインと一致しません。もう一度ログインしてください。</string>
+    <string name="sign_in_no_answer">サーバーから応答がありません。通信状況を確認して、もう一度お試しください。</string>
+    <string name="sign_in_refused">サーバーがログインを拒否しました。時間をおいてお試しください。</string>
+    <string name="sign_in_refused_reason">サーバーがログインを拒否しました。理由：%1$s</string>
+    <string name="share_choose_account">投稿するアカウントを選択</string>
+    <string name="share_close">閉じる</string>
+    <string name="share_sign_in">共有するには、先にmycroblogにログインしてください。</string>
+    <string name="share_invalid">共有内容を開けませんでした。テキスト、リンク、または画像・動画・音声ファイルを合計4件まで共有できます。</string>
+    <string name="share_too_large">共有できるファイルは合計512 MiBまでです。小さいファイルを選んで共有し直してください。</string>
+    <string name="destination_events">イベント</string>
+    <string name="destination_voice">ボイスチャット</string>
+</resources>

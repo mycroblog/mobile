@@ -1,0 +1,9 @@
+<resources>
+    <string name="voice_scope_local">このサーバー内</string>
+    <string name="voice_scope_followers">フォロワー</string>
+    <string name="voice_scope_following">フォロー中</string>
+    <string name="voice_scope_mutuals">相互フォロー</string>
+    <string name="voice_scope_invited">招待された人</string>
+    <string name="voice_scope_everyone">全員</string>
+    <string name="voice_scope_manual">承認制</string>
+</resources>

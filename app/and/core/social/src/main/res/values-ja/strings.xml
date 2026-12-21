@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="social_network">サーバーに接続できませんでした。通信状況を確認してください。</string>
+    <string name="social_limited">リクエストが多すぎます。時間をおいてお試しください。</string>
+    <string name="social_gone">この項目は利用できなくなりました。</string>
+    <string name="social_failed">リクエストを完了できませんでした。</string>
+    <string name="social_retry">再試行</string>
+    <string name="social_more">さらに読み込む</string>
+    <string name="social_empty">まだ何もありません。</string>
+    <plurals name="social_tag_count">
+        <item quantity="other">投稿%1$d件</item>
+    </plurals>
+    <string name="social_pinned">固定済み</string>
+    <string name="social_share">リンクを共有</string>
+    <string name="social_mute_server">サーバーをミュート</string>
+    <string name="social_mute_domain">%1$sとそのサブドメインをミュートしますか？</string>
+</resources>

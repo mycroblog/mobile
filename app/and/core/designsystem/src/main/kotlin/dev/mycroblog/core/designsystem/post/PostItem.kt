@@ -2,6 +2,7 @@ package dev.mycroblog.core.designsystem.post
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -83,6 +84,9 @@ fun PostItem(
     onOpenMedia: ((Int) -> Unit)? = null,
     focused: Boolean = false,
     replyLevel: Int = 0,
+    onOpenQuote: ((String) -> Unit)? = null,
+    onProfile: (() -> Unit)? = null,
+    inlineActions: (@Composable () -> Unit)? = null,
 ) {
     val filter = post.post.filterLabel
     // The stored CW choice is independent of each visit's filter reveal. The thread manages
@@ -110,7 +114,7 @@ fun PostItem(
     ) {
         val open = onOpen?.let { OpenAction(openLabel, it) }
         post.boostedBy?.let { BoostedBy(it) }
-        Header(post, open, focused, level)
+        Header(post, open, focused, level, onProfile)
         val warning = post.contentWarning
         if (warning != null) {
             ContentWarning(warning, post, expanded, toggle)
@@ -122,6 +126,7 @@ fun PostItem(
             post.post.card?.let { card ->
                 PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
             }
+            post.post.quote?.let { QuotePreview(it, onOpenQuote) }
             if (post.hasUnshownContent) UnshownContent(post.url)
             if (post.media.isNotEmpty()) {
                 MediaGrid(
@@ -146,6 +151,9 @@ fun PostItem(
         }
         if (focused) FullTime(post.createdAt)
         Counts(post)
+        if (warning == null || expanded) {
+            if (inlineActions == null) ReactionChips(post.post) else inlineActions()
+        }
     }
 }
 
@@ -223,7 +231,7 @@ private fun String.aroundName(name: List<ContentRun>): List<ContentRun> {
 private const val NAME_SLOT = "\u0000"
 
 @Composable
-private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, level: String?) {
+private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, level: String?, onProfile: (() -> Unit)?) {
     val author = post.author
     Row(
         modifier = Modifier.semantics(mergeDescendants = true) {
@@ -232,22 +240,33 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
         },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(author.avatar)
-        Column(Modifier.weight(1f)) {
-            RunsText(
-                runs = author.displayName,
-                emojis = author.emojis,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-            )
-            author.handle?.let {
-                Text(
-                    text = it,
-                    // A handle reads left to right in every language.
-                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+        val profile = if (onProfile == null) {
+            Modifier
+        } else {
+            Modifier.clickable(onClickLabel = stringResource(R.string.post_open_profile), onClick = onProfile)
+        }
+        Row(
+            modifier = Modifier.weight(1f).then(profile).heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(author.avatar)
+            Column(Modifier.weight(1f)) {
+                RunsText(
+                    runs = author.displayName,
+                    emojis = author.emojis,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
                 )
+                author.handle?.let {
+                    Text(
+                        text = it,
+                        // A handle reads left to right in every language.
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         Column(horizontalAlignment = Alignment.End) {

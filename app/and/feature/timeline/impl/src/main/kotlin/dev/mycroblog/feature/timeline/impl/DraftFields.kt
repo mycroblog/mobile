@@ -66,15 +66,34 @@ private fun Chip(label: Int, selected: Boolean, enabled: Boolean, update: (Boole
 }
 
 @Composable
+internal fun QuoteDraftPreview(view: ComposeViewModel, draft: PostDraft, enabled: Boolean) {
+    if (draft.quotedStatusId == null) return
+    val preview = view.quotePreview
+    if (preview != null) {
+        Text(stringResource(R.string.quote_context), style = MaterialTheme.typography.labelLarge)
+        dev.mycroblog.core.designsystem.post.QuotePreview(preview)
+        if (view.quoteApproval) Text(stringResource(R.string.quote_approval))
+        if (draft.quoteRemote == true) Text(stringResource(R.string.quote_remote))
+        if (!draft.validQuote) {
+            Text(
+                stringResource(R.string.quote_change_audience),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    } else {
+        Text(stringResource(R.string.quote_missing))
+        TextButton(enabled = enabled, onClick = view::retryQuote) { Text(stringResource(R.string.compose_retry)) }
+    }
+    TextButton(enabled = enabled, onClick = {
+        view.edit(draft.copy(quotedStatusId = null, quoteVisibility = null, quoteRemote = null))
+    }) { Text(stringResource(R.string.drafts_unquote)) }
+}
+
+@Composable
 internal fun ExtraFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean) {
     val article = draft.article
-    draft.quotedStatusId?.let {
-        Text(stringResource(R.string.drafts_quote, it), style = MaterialTheme.typography.labelLarge)
-        TextButton(enabled = enabled, onClick = {
-            view.edit(draft.copy(quotedStatusId = null))
-        }) { Text(stringResource(R.string.drafts_unquote)) }
-    }
-    if (view.mayWriteArticle && draft.poll == null && draft.visibility != PostVisibility.DIRECT &&
+    if (draft.quotedStatusId == null && view.mayWriteArticle && draft.poll == null &&
+        draft.visibility != PostVisibility.DIRECT &&
         draft.spoilerText.isEmpty() && draft.media.isEmpty()
     ) {
         Chip(R.string.drafts_article, article != null, enabled) {
@@ -122,7 +141,7 @@ internal fun DraftControls(view: ComposeViewModel, draft: PostDraft, enabled: Bo
     if (view.conflict) {
         Text(stringResource(R.string.drafts_conflict), color = MaterialTheme.colorScheme.error)
         TextButton(enabled = enabled, onClick = view::reload) { Text(stringResource(R.string.drafts_reload)) }
-        TextButton(enabled = enabled, onClick = {
+        TextButton(enabled = enabled && draft.validQuote, onClick = {
             view.saveRemote(true)
         }) { Text(stringResource(R.string.drafts_copy)) }
     }
@@ -136,7 +155,7 @@ internal fun DraftControls(view: ComposeViewModel, draft: PostDraft, enabled: Bo
     }
     if (!view.remote && !view.conflict) {
         FlowRow {
-            TextButton(enabled = enabled, onClick = {
+            TextButton(enabled = enabled && draft.validQuote, onClick = {
                 view.saveRemote()
             }) { Text(stringResource(R.string.drafts_upload)) }
             if (onDrafts !=

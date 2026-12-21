@@ -204,7 +204,14 @@ private fun HomeMessage(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.home_timeline_title)) },
-                navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
+                navigationIcon = {
+                    if (onUp != null) {
+                        NavigateUpButton(onClick = onUp)
+                    } else {
+                        dev.mycroblog.core.designsystem.AccountSwitcherButton()
+                    }
+                },
+                actions = { if (onUp != null) dev.mycroblog.core.designsystem.AccountSwitcherButton() },
             )
         },
     ) { padding ->

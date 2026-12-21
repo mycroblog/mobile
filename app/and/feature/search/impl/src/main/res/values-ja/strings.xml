@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">検索</string>
+    <string name="search_accounts">アカウント</string>
+    <string name="search_posts">投稿</string>
+    <string name="search_tags">ハッシュタグ</string>
+    <string name="search_follow">ハッシュタグをフォロー</string>
+    <string name="search_unfollow">ハッシュタグのフォローを解除</string>
+</resources>

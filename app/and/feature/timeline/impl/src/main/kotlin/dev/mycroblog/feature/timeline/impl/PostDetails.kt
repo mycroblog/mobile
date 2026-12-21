@@ -99,13 +99,11 @@ internal fun PostMoreActions(
                     }
                     option(R.string.post_quotes) { detail = PostDetail.QUOTES }
                 }
-                if (post.allowsQuote && post.visibility != PostVisibility.DIRECT &&
-                    (own || post.visibility != PostVisibility.PRIVATE)
-                ) {
+                if (visible && post.canQuote(context.accountId)) {
                     option(R.string.post_quote) { quote(post.id) }
                 }
                 val quoted = post.quotedPostId
-                if (visible && quoted != null) {
+                if (visible && quoted != null && post.quote == null) {
                     val title = if (post.quoteState in listOf("muted_account", "blocked_domain")) {
                         stringResource(R.string.post_quoted_hidden, post.quoteState.orEmpty().replace('_', ' '))
                     } else {
@@ -293,7 +291,10 @@ private fun DetailEntry(entry: PostDetailEntry, open: () -> Unit, revoke: () -> 
     var revealed by remember(entry) { mutableStateOf(false) }
     Column(Modifier.padding(vertical = 12.dp)) {
         if (entry.profileId != null || entry.postId != null) {
-            TextButton(onClick = open) { Text(entry.title) }
+            TextButton(onClick = open) {
+                entry.reaction?.let { dev.mycroblog.core.designsystem.post.ReactionGlyph(it) }
+                Text(entry.title)
+            }
         } else if (entry.title.isNotBlank()) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium)
         }

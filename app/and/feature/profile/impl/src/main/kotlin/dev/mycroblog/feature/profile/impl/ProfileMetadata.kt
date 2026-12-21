@@ -2,6 +2,7 @@ package dev.mycroblog.feature.profile.impl
 
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +15,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import coil3.compose.AsyncImage
 import dev.mycroblog.core.model.ContentBlock
@@ -32,7 +34,7 @@ internal fun ProfileBanner(url: String?) {
         AsyncImage(
             url,
             null,
-            Modifier.fillMaxWidth().aspectRatio(3f),
+            Modifier.fillMaxWidth().heightIn(max = 152.dp).aspectRatio(3f),
             contentScale = ContentScale.Crop,
         )
     }

@@ -115,14 +115,41 @@ class ComposerRepository @Inject constructor(
         }
     }
 
-    override suspend fun target(reader: ReaderContext, id: String?, uri: String?): TimelinePost? = request(reader) {
-        val api = StatusesClient(it)
-        when {
-            id != null -> runCatching { UUID.fromString(id) }.getOrNull()?.let { api.getStatus(it).value() }
-            uri != null -> api.lookupStatus(queryValue(uri)).value()
-            else -> null
-        }?.toTimelinePost()
-    }
+    override suspend fun target(reader: ReaderContext, id: String?, uri: String?): TimelinePost? =
+        request(reader) { client ->
+            val api = StatusesClient(client)
+            when {
+                id != null -> runCatching { UUID.fromString(id) }.getOrNull()?.let { api.getStatus(it).value() }
+                uri != null -> api.lookupStatus(queryValue(uri)).value()
+                else -> null
+            }?.takeUnless { it.account.unavailable == true }?.toTimelinePost()?.takeIf { item ->
+                if (item.author.id == reader.accountId) return@takeIf true
+                val people = AccountsClient(client)
+                val account = UUID.fromString(item.author.id)
+                val relation = people.getRelationships(listOf(account)).value()?.items?.find { it.id == account }
+                    ?: return@takeIf false
+                if (relation.muting == true || relation.blocking == true) return@takeIf false
+                val address = item.author.handle?.drop(1) ?: return@takeIf false
+                if ('@' in address) {
+                    val domain = address.substringAfterLast('@').lowercase()
+                    var cursor: String? = null
+                    val seen = mutableSetOf<String>()
+                    do {
+                        val page =
+                            people.listDomainMutes(cursor = cursor?.let(::queryValue)).value() ?: return@takeIf false
+                        if (page.items.any {
+                                domain == it.domain.lowercase() || domain.endsWith("." + it.domain.lowercase())
+                            }
+                        ) {
+                            return@takeIf false
+                        }
+                        cursor = page.nextCursor
+                        if (cursor != null && !seen.add(cursor)) return@takeIf false
+                    } while (cursor != null)
+                }
+                true
+            }
+        }
 
     override suspend fun redraft(reader: ReaderContext, id: String): Pair<String?, PostDraft> = request(reader) {
         val api = StatusesClient(it)

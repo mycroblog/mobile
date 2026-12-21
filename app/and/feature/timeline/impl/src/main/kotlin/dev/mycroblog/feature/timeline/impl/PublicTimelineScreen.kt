@@ -3,10 +3,10 @@ package dev.mycroblog.feature.timeline.impl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,7 +31,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -49,10 +47,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import dev.mycroblog.core.designsystem.AccountSwitcherButton
+import dev.mycroblog.core.designsystem.ComposeButton
 import dev.mycroblog.core.designsystem.NavigateUpButton
-import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.designsystem.OnTabReselected
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.social.FeedPost
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
@@ -100,6 +101,7 @@ internal fun PublicTimelineRoute(
         onToggleMedia = viewModel::toggleMedia,
         onUp = onUp,
         // A boost opens the boosted post.
+        onOpenQuote = { id -> context?.let { onOpenThread(ThreadKey(it, id)) } },
         onOpenPost = { post -> context?.let { onOpenThread(ThreadKey(it, post.post.id)) } },
         onOpenMedia = { post, index -> context?.let { onOpenMedia(MediaViewerKey(it, post.post.id, index)) } },
     )
@@ -128,6 +130,7 @@ fun PublicTimelineScreen(
     pending: @Composable () -> Unit = {},
     onUp: (() -> Unit)? = null,
     onOpenPost: (TimelinePost) -> Unit = {},
+    onOpenQuote: (String) -> Unit = {},
     onOpenMedia: (TimelinePost, Int) -> Unit = { _, _ -> },
     subtitle: String? = null,
     onTag: ((String) -> Unit)? = null,
@@ -150,7 +153,10 @@ fun PublicTimelineScreen(
                             }
                         }
                     },
-                    navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
+                    navigationIcon = {
+                        if (onUp != null) NavigateUpButton(onClick = onUp) else AccountSwitcherButton()
+                    },
+                    actions = { if (onUp != null) AccountSwitcherButton() },
                 )
                 pending()
             }
@@ -185,6 +191,7 @@ fun PublicTimelineScreen(
                             onToggleContent,
                             onToggleMedia,
                             onOpenPost,
+                            onOpenQuote,
                             onOpenMedia,
                             onTag,
                         )
@@ -207,6 +214,7 @@ private fun Posts(
     onToggleContent: (String) -> Unit,
     onToggleMedia: (String) -> Unit,
     onOpenPost: (TimelinePost) -> Unit,
+    onOpenQuote: (String) -> Unit,
     onOpenMedia: (TimelinePost, Int) -> Unit,
     onTag: ((String) -> Unit)?,
 ) {
@@ -226,14 +234,28 @@ private fun Posts(
             presented = first
         }
     }
-    val posts by rememberUpdatedState(visible.posts)
+    fun showNewest() {
+        presented = first
+        onPositionRestored()
+        listState.requestScrollToItem(0)
+        first?.let { onScrolled(it, 0) }
+    }
+    OnTabReselected { showNewest() }
     RestorePosition(visible, listState, onPositionRestored)
     // The position is saved as the post at the top and the offset from it, once the list stops moving.
     LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+        snapshotFlow {
+            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == listState.firstVisibleItemIndex }
+            val id = item?.key as? String
+            if (listState.isScrollInProgress || id == null || id == FOOTER_KEY) {
+                null
+            } else {
+                id to listState.firstVisibleItemScrollOffset
+            }
+        }
             .distinctUntilChanged()
             .debounce(SAVE_DELAY_MILLIS)
-            .collect { (index, offset) -> posts.getOrNull(index)?.let { onScrolled(it.id, offset) } }
+            .collect { position -> position?.let { (id, offset) -> onScrolled(id, offset) } }
     }
     // The next older page loads as the reader nears the end of the list.
     val nearEnd by remember {
@@ -250,14 +272,15 @@ private fun Posts(
             Banner(failureMessage(failure), enabled = !uiState.rateLimited, onRetry = onRefresh)
         }
         if (waiting > 0) {
-            OutlinedButton(onClick = {
-                presented = first
-                listState.requestScrollToItem(0)
-            }) {
+            OutlinedButton(onClick = ::showNewest) {
                 Text(stringResource(R.string.timeline_new_arrivals, waiting))
             }
         }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = if (uiState.context?.accountId != null) 88.dp else 0.dp),
+        ) {
             items(visible.posts, key = { it.id }, contentType = { "post" }) { post ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (onTag != null && post.post.filterLabel == null) {
@@ -265,17 +288,16 @@ private fun Posts(
                             androidx.compose.material3.TextButton(onClick = { onTag(tag) }) { Text("#$tag") }
                         }
                     }
-                    PostItem(
-                        post = post,
-                        contentOpen = post.id in uiState.openContent,
-                        onToggleContent = { onToggleContent(post.id) },
-                        mediaShown = post.id in uiState.shownMedia,
-                        onToggleMedia = { onToggleMedia(post.id) },
-                        modifier = Modifier.widthIn(max = ContentMaxWidth),
-                        onOpen = { onOpenPost(post) },
-                        onOpenMedia = { index -> onOpenMedia(post, index) },
+                    FeedPost(
+                        item = post,
+                        context = uiState.context,
+                        contentOpen = post.post.id in uiState.openContent,
+                        onToggleContent = { onToggleContent(post.post.id) },
+                        mediaShown = post.post.id in uiState.shownMedia,
+                        onToggleMedia = { onToggleMedia(post.post.id) },
+                        open = { id -> if (id == post.post.id) onOpenPost(post) else onOpenQuote(id) },
+                        media = { _, index -> onOpenMedia(post, index) },
                     )
-                    HorizontalDivider()
                 }
             }
             item(key = FOOTER_KEY, contentType = "footer") {
@@ -383,6 +405,3 @@ private val Sentence = TextStyle(textDirection = TextDirection.Content)
 private const val SAVE_DELAY_MILLIS = 500L
 private const val OLDER_THRESHOLD = 5
 private const val FOOTER_KEY = "footer"
-
-/** The widest a post grows, so that its lines stay readable in a wide window. */
-private val ContentMaxWidth = 600.dp

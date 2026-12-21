@@ -9,6 +9,7 @@ interface Accounts {
     val shown: Flow<ShownContext>
 
     suspend fun show(account: SignedInAccount)
+    suspend fun showGuest(context: ReaderContext)
     suspend fun signOut(account: SignedInAccount)
 }
 

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventInfo
 import dev.mycroblog.core.model.EventSection
@@ -61,7 +62,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun EventScreen.EventList(mine: Boolean, filter: (Boolean) -> Unit) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(state = rememberTabListState(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Submit(R.string.event_create) { navigate(EventEditorKey()) }

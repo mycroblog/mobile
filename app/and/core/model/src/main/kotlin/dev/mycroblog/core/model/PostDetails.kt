@@ -17,6 +17,7 @@ data class PostDetailEntry(
     val profileId: String? = null,
     val postId: String? = null,
     val approved: Boolean = false,
+    val reaction: PostReaction? = null,
 )
 
 data class PostDetailPage(

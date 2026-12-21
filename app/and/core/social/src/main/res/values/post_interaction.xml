@@ -1,0 +1,15 @@
+<resources>
+    <string name="inline_emoji">Emoji</string>
+    <string name="inline_emoji_search">Search emoji by name or category</string>
+    <string name="inline_emoji_failed">Retry server emoji</string>
+    <string name="inline_emoji_use">Use %1$s</string>
+    <string name="inline_reply">Reply</string>
+    <string name="inline_react">React</string>
+    <string name="inline_quote">Quote</string>
+    <string name="inline_favourite">Favourite</string>
+    <string name="inline_unfavourite">Undo favourite</string>
+    <string name="inline_boost">Boost</string>
+    <string name="inline_unboost">Undo boost</string>
+    <string name="inline_bookmark">Bookmark</string>
+    <string name="inline_unbookmark">Remove bookmark</string>
+</resources>

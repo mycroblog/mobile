@@ -97,6 +97,7 @@ class PostRepository(
         draftId: String?,
     ): String = edit(context) {
         val id = UUID.randomUUID().toString()
+        require(draft.validQuote)
         val post = OutboxEntity(id, context.key, replyId, json.encodeToString(draft), now())
         val failed = failedId(draftId)
         if (failed == null) {

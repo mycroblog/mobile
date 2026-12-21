@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.EmojiRun
 import dev.mycroblog.core.model.NotificationItem
@@ -65,10 +65,32 @@ internal fun ChooseNotification() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NotificationPane(title: String, up: (() -> Unit)?, content: @Composable (Modifier) -> Unit) {
+private fun NotificationPane(
+    title: String,
+    up: (() -> Unit)?,
+    inbox: ReaderContext? = null,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val actions = dev.mycroblog.core.designsystem.LocalReaderActions.current
     Scaffold(
+        floatingActionButton = {
+            if (actions != null && inbox != null &&
+                actions.account?.takeUnless { it.needsSignIn }?.context == inbox
+            ) {
+                dev.mycroblog.core.designsystem.ComposeButton { actions.compose(null) }
+            }
+        },
         topBar = {
-            TopAppBar(title = { Text(title) }, navigationIcon = { if (up != null) NavigateUpButton(up) })
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    if (up != null) {
+                        NavigateUpButton(up)
+                    } else if (inbox != null) {
+                        dev.mycroblog.core.designsystem.AccountSwitcherButton()
+                    }
+                },
+            )
         },
     ) { padding -> content(Modifier.fillMaxSize().padding(padding)) }
 }
@@ -91,18 +113,23 @@ internal fun NotificationsScreen(
     LaunchedEffect(latestRequest?.id) {
         if (latestRequest != null) model.refreshRequests(context)
     }
-    NotificationPane(stringResource(R.string.notifications_title), up) { modifier ->
+    NotificationPane(stringResource(R.string.notifications_title), up, context) { modifier ->
         PullToRefreshBox(isRefreshing = model.busy && page.loaded, onRefresh = {
             model.load(context)
         }, modifier = modifier) {
-            val list = rememberLazyListState()
+            val list = rememberTabListState()
             val newest = groups.firstOrNull()?.latest?.id
             // Capture the position before lazy layout anchors the old first notification by key.
             val followNewest = remember(context, newest, mentions) { !list.canScrollBackward }
             LaunchedEffect(context, newest) {
                 if (followNewest && newest != null) list.scrollToItem(0)
             }
-            LazyColumn(Modifier.fillMaxSize(), state = list, horizontalAlignment = Alignment.CenterHorizontally) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = list,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 item {
                     FlowRow {
                         FilterChip(selected = !mentions, onClick = {
@@ -265,7 +292,12 @@ private fun NotificationRow(
         supportingContent = {
             Column {
                 if (filter == null) {
-                    item.details.description?.let { Text(it) }
+                    val reaction = item.details.reaction
+                    if (reaction != null) {
+                        dev.mycroblog.core.designsystem.post.ReactionGlyph(reaction)
+                    } else {
+                        item.details.description?.let { Text(it) }
+                    }
                     if (!excerpt.isNullOrBlank()) Text(excerpt, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 FlowRow {
@@ -365,8 +397,8 @@ private fun summary(item: NotificationItem, others: Int): String {
         "status" -> R.string.notifications_status
 
         else -> {
-            val kind = item.type.replace('_', ' ').replaceFirstChar { it.titlecase() }
-            return actor?.let { stringResource(R.string.notifications_other, it, kind) } ?: kind
+            val kind = stringResource(notificationKind(item.type))
+            return if (actor != null) stringResource(R.string.notifications_other, name, kind) else kind
         }
     }
     return stringResource(title, name)
@@ -419,7 +451,12 @@ internal fun NotificationNotice(context: ReaderContext, id: String, model: Notif
                 val filter = item.post?.post?.filterLabel
                 if (filter == null) {
                     Text(summary(item, 0), style = MaterialTheme.typography.titleLarge)
-                    item.details.description?.let { Text(it) }
+                    val reaction = item.details.reaction
+                    if (reaction != null) {
+                        dev.mycroblog.core.designsystem.post.ReactionGlyph(reaction)
+                    } else {
+                        item.details.description?.let { Text(it) }
+                    }
                 } else {
                     Text(stringResource(R.string.notifications_filtered, filter))
                 }

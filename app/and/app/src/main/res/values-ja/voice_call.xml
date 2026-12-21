@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_channel">通話中のボイスチャット</string>
+    <string name="call_title">ボイスチャットで通話中</string>
+    <string name="call_live">マイクはオンです。タップしてルームに戻ります</string>
+    <string name="call_listening">マイクはオフです。タップしてルームに戻ります</string>
+    <string name="call_mute">ミュート</string>
+    <string name="call_leave">通話を終了</string>
+</resources>

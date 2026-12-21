@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_new">新規投稿</string>
+    <string name="compose_reply">返信</string>
+    <string name="compose_send">投稿</string>
+    <string name="compose_body">投稿本文</string>
+    <string name="compose_reply_to">%1$sに返信中</string>
+    <string name="compose_warning">閲覧注意</string>
+    <string name="compose_language">言語</string>
+    <string name="compose_lang_hint">言語タグ（ja、enなど）。空欄で標準の言語を使います。</string>
+    <string name="compose_audience">公開範囲</string>
+    <string name="compose_public">公開</string>
+    <string name="compose_local">ローカル</string>
+    <string name="compose_unlisted">未収載</string>
+    <string name="compose_private">フォロワー</string>
+    <string name="compose_direct">メンションしたアカウント</string>
+    <string name="compose_attach">メディアを追加</string>
+    <string name="compose_file">%1$d・%2$s</string>
+    <string name="compose_description">メディアの説明</string>
+    <string name="compose_remove">削除</string>
+    <string name="compose_sensitive">センシティブなメディア</string>
+    <string name="compose_unsent">未送信</string>
+    <string name="compose_sending">送信中…</string>
+    <string name="compose_discard">破棄</string>
+    <string name="compose_retry">再試行</string>
+    <string name="compose_expired">24時間以内に送信を確認できませんでした。再送する前にタイムラインを確認してください。</string>
+    <string name="compose_rejected">サーバーがこの投稿を拒否しました。</string>
+    <string name="compose_sign_in">この投稿を送信するには、もう一度ログインしてください。</string>
+    <string name="compose_failed_media">添付ファイルを処理できませんでした。</string>
+    <string name="compose_read_error">この下書きを読み込めませんでした。</string>
+    <string name="compose_write_error">変更を保存できませんでした。画面を閉じる前にもう一度お試しください。</string>
+    <string name="compose_queue_error">送信トレイを更新できませんでした。</string>
+    <string name="compose_attach_error">ファイルを添付できませんでした。画像、動画、音声のいずれかを選んでください。</string>
+    <string name="compose_max">1件の投稿に添付できるファイルは4件までです。</string>
+</resources>

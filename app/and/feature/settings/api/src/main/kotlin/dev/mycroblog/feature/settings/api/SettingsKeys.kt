@@ -12,4 +12,11 @@ data object SettingsKey : NavKey
 data object ChooseServerKey : NavKey
 
 @Serializable
-data class AccountSectionKey(val section: String) : NavKey
+data class AccountSectionKey(val section: String, val preferenceGroup: String? = null) : NavKey
+
+/** A server-owned preference page on the active profile's back stack. */
+@Serializable
+data object AccountSettingsKey : NavKey
+
+@Serializable
+data class AccountGroupKey(val group: String) : NavKey

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="social_copy_link">リンクをコピー</string>
+    <string name="social_open_link">元の投稿を開く</string>
+    <string name="social_browser_missing">リンクを開けるブラウザがありません。</string>
+</resources>

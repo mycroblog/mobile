@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,18 +30,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
+import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentRun
@@ -103,18 +108,59 @@ fun SocialError(failure: TimelineFailure?) {
 }
 
 @Composable
-fun SocialPost(item: TimelinePost, open: (String) -> Unit, media: (String, Int) -> Unit) {
+fun SocialPost(
+    item: TimelinePost,
+    open: (String) -> Unit,
+    media: (String, Int) -> Unit,
+    context: ReaderContext? = null,
+) {
     var content by rememberSaveable(item.id) { mutableStateOf(false) }
     var sensitive by rememberSaveable(item.id) { mutableStateOf(false) }
-    PostItem(
-        item,
-        content,
-        { content = !content },
-        sensitive,
-        { sensitive = !sensitive },
-        onOpen = { open(item.post.id) },
-        onOpenMedia = { media(item.post.id, it) },
-    )
+    FeedPost(item, context, content, { content = !content }, sensitive, { sensitive = !sensitive }, open, media)
+}
+
+@Composable
+fun FeedPost(
+    item: TimelinePost,
+    context: ReaderContext?,
+    contentOpen: Boolean,
+    onToggleContent: () -> Unit,
+    mediaShown: Boolean,
+    onToggleMedia: () -> Unit,
+    open: (String) -> Unit,
+    media: (String, Int) -> Unit,
+) {
+    val actions = LocalReaderActions.current
+    val controls: (@Composable () -> Unit)? =
+        if (actions != null && context?.accountId != null && actions.account?.context == context &&
+            actions.account?.needsSignIn == false
+        ) {
+            {
+                InlineActions(
+                    context,
+                    item.post,
+                    onQuote = { actions.quote(item.post) },
+                    onReply = { actions.compose(item.post.id) },
+                )
+            }
+        } else {
+            null
+        }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        PostItem(
+            item, contentOpen, onToggleContent, mediaShown, onToggleMedia,
+            modifier = Modifier.widthIn(max = 600.dp),
+            onOpen = { open(item.post.id) },
+            onOpenMedia = { media(item.post.id, it) },
+            onOpenQuote = open,
+            onProfile = if (controls != null && actions != null) {
+                { actions.profile(item.post.accountId) }
+            } else {
+                null
+            },
+            inlineActions = controls,
+        )
+    }
     HorizontalDivider()
 }
 
@@ -135,12 +181,28 @@ fun SocialList(
     personAction: (@Composable (Account, dev.mycroblog.core.model.SocialRelation?) -> Unit)? = null,
     hashtag: (String) -> Unit = {},
     tool: @Composable (CommunityItem) -> Unit = {},
+    titleAction: @Composable () -> Unit = {},
 ) {
-    LaunchedEffect(context, feed) { model.load(context, feed) }
+    LaunchedEffect(context, feed) { model.open(context, feed) }
+    val page = key(context, feed) {
+        if (feed == null) {
+            SocialPage()
+        } else {
+            val flow = remember { model.observe(context, feed) }
+            flow.collectAsStateWithLifecycle(SocialPage()).value
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = {
+                    Text(
+                        page.profile?.account?.handle ?: title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                actions = { titleAction() },
                 navigationIcon = { if (up != null) NavigateUpButton(onClick = up) },
             )
         },
@@ -150,15 +212,14 @@ fun SocialList(
             SocialError(model.writeFailure)
             if (feed == null) return@Column
             key(context, feed) {
-                val flow = remember { model.observe(context, feed) }
-                val page by flow.collectAsStateWithLifecycle(SocialPage())
                 if (model.loading && !page.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
                 PullToRefreshBox(
                     isRefreshing = model.loading && page.loaded,
                     onRefresh = { model.load(context, feed) },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    val list = rememberTabListState()
+                    LazyColumn(Modifier.fillMaxSize(), state = list) {
                         if (model.failure != null) {
                             item {
                                 SocialError(model.failure)
@@ -197,7 +258,7 @@ fun SocialList(
                             if (it.id in page.pinnedIds) {
                                 Text(stringResource(R.string.social_pinned), Modifier.padding(horizontal = 16.dp))
                             }
-                            SocialPost(it, open, media)
+                            SocialPost(it, open, media, context)
                         }
                         if (page.hasOlder) {
                             item {

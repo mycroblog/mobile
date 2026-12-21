@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moderation_history">モデレーション履歴</string>
+    <string name="moderation_refusal">拒否された投稿</string>
+    <string name="moderation_post">投稿%1$s</string>
+    <string name="moderation_appeal">異議申し立て</string>
+    <string name="moderation_deadline">異議申し立て期限：%1$s</string>
+    <string name="moderation_lifted">%1$sに解除</string>
+    <string name="moderation_expires">有効期限：%1$s</string>
+    <string name="moderation_submit">異議申し立てを送信</string>
+    <string name="moderation_confirm">この異議申し立てを送信しますか？</string>
+    <string name="moderation_decision">決定ID</string>
+    <string name="moderation_enter_id">送信トレイにある拒否通知の決定IDを入力してください。</string>
+    <string name="moderation_check">異議申し立てを確認</string>
+    <string name="moderation_not_found">この決定への異議申し立ては見つかりませんでした。</string>
+    <string name="moderation_content">元の投稿</string>
+    <string name="moderation_comment">コメント（任意）</string>
+    <string name="moderation_reason">異議申し立ての理由</string>
+    <string name="moderation_once">異議申し立ては1回のみ可能です。送信した内容はモデレーターに届きます。</string>
+    <string name="moderation_result">異議申し立て · %1$s</string>
+    <string name="moderation_submitted">%1$sに送信</string>
+    <string name="moderation_decided">決定日：%1$s</string>
+    <string name="moderation_overturned">再び投稿できるようになりました。元の投稿は公開されていません。</string>
+    <string name="moderation_more">さらに読み込む</string>
+    <string name="moderation_refresh">更新</string>
+    <string name="moderation_empty">アカウントへの措置はありません</string>
+    <string name="moderation_close">閉じる</string>
+</resources>

@@ -11,6 +11,9 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
+import dev.mycroblog.core.data.storeJson
+import dev.mycroblog.core.model.PostQuote
+import dev.mycroblog.core.model.PostRecord
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -404,9 +407,28 @@ abstract class TimelineDao {
     @Query("DELETE FROM posts WHERE context = :context AND id = :id")
     abstract suspend fun deletePost(context: String, id: String)
 
+    @Query("SELECT * FROM posts WHERE context = :context AND instr(data, '\"quotedPostId\":') > 0")
+    abstract suspend fun quotingPosts(context: String): List<PostEntity>
+
+    /** Embedded excerpts may exist without a separate cached record for their source. */
+    @Transaction
+    open suspend fun expireQuotes(context: String, source: String?, author: String?) {
+        val json = storeJson()
+        val changed = quotingPosts(context).mapNotNull { row ->
+            val record = json.decodeFromString<PostRecord>(row.data)
+            if (source != null && record.quotedPostId != source) return@mapNotNull null
+            if (author != null && record.quote?.author?.id != author) return@mapNotNull null
+            val state = if (source == null) "unauthorized" else "deleted"
+            val cleared = record.copy(quote = PostQuote(state), quotedPostId = null, quoteState = state)
+            row.copy(data = json.encodeToString(cleared))
+        }
+        if (changed.isNotEmpty()) upsertPosts(changed)
+    }
+
     /** A deletion (including a hidden edit) removes even the cached boosts and their disclosure choices. */
     @Transaction
     open suspend fun removePost(context: String, id: String) {
+        expireQuotes(context, id, null)
         for (entry in boostsOf(context, id) + id) {
             deleteSocialPost(context, entry)
             deletePostNotifications(context, entry)

@@ -15,6 +15,8 @@ import dev.mycroblog.core.model.PollChoice
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostCounts
 import dev.mycroblog.core.model.PostPoll
+import dev.mycroblog.core.model.PostQuote
+import dev.mycroblog.core.model.PostReaction
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.PostVoiceRoom
@@ -70,7 +72,18 @@ internal fun ApiAccount.toAccount(): Account {
     )
 }
 
-private fun Status.toPostRecord(): PostRecord {
+private fun Status.toPostRecord(includeQuote: Boolean = true): PostRecord {
+    val preview = quote?.takeIf { includeQuote }?.let { value ->
+        val source = value.quotedStatus
+        val state = value.state.value
+        if (source == null || source.account.unavailable == true ||
+            state !in setOf("accepted", "legacy", "muted_account", "blocked_domain")
+        ) {
+            PostQuote(state)
+        } else {
+            PostQuote.from(state, source.toPostRecord(includeQuote = false), source.account.toAccount())
+        }
+    }
     val emojis = emojis.map { it.toModel() }
     return PostRecord(
         id = id.toString(),
@@ -120,10 +133,15 @@ private fun Status.toPostRecord(): PostRecord {
         bookmarked = bookmarked == true,
         pinned = pinned == true,
         threadMuted = muted == true,
+        reactions = reactions.map {
+            PostReaction(it.name, it.count, it.me == true, it.shortcode, it.domain, it.emoji?.toModel())
+        },
         reaction = reactions.firstOrNull { it.me == true }?.name,
         allowsQuote = eventBoard == null && permissions?.quote != InteractionPermission.DENIED,
-        quotedPostId = quote?.quotedStatus?.id?.toString(),
-        quoteState = quote?.state?.value,
+        quoteApprovalRequired = permissions?.quote == InteractionPermission.PENDING,
+        quote = preview,
+        quotedPostId = preview?.id,
+        quoteState = preview?.state,
         rules = interactionPolicy?.postRules().orEmpty(),
         mentionedHandles = mentions.associate { it.id.toString() to "@${it.acct}" },
         poll = poll?.let { ballot ->
@@ -137,7 +155,6 @@ private fun Status.toPostRecord(): PostRecord {
                 },
             )
         },
-        hasUnshownContent = quote != null,
         eventId = eventBoard?.eventId?.toString(),
         voiceRoom = voiceRoom?.let {
             PostVoiceRoom(it.id.toString(), it.name, it.participantsCount, it.state.value == "open")
@@ -166,4 +183,4 @@ private fun MediaAttachment.toModel(): Media {
     )
 }
 
-private fun ApiCustomEmoji.toModel() = CustomEmoji(shortcode, url.toString(), staticUrl.toString())
+internal fun ApiCustomEmoji.toModel() = CustomEmoji(shortcode, url.toString(), staticUrl.toString())

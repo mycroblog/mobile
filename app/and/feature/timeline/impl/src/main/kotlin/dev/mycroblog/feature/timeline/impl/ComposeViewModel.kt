@@ -19,6 +19,7 @@ import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostOutbox
+import dev.mycroblog.core.model.PostQuote
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.PostingDefaults
 import dev.mycroblog.core.model.ServerDraft
@@ -28,6 +29,9 @@ import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.audiences
+import dev.mycroblog.core.model.narrowTo
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -91,7 +95,11 @@ class ComposeViewModel @AssistedInject constructor(
         private set
     var recipient by mutableStateOf<String?>(null)
         private set
-    var audiences: List<PostVisibility> = PostVisibility.entries
+    private var choices: List<PostVisibility> = PostVisibility.entries
+    val audiences get() = draft?.let { current -> choices.filter { it in current.quoteAudiences } } ?: choices
+    var quotePreview by mutableStateOf<PostQuote?>(null)
+        private set
+    var quoteApproval by mutableStateOf(false)
         private set
     var draft by mutableStateOf<PostDraft?>(null)
         private set
@@ -119,11 +127,9 @@ class ComposeViewModel @AssistedInject constructor(
             val result = server.get(context, id)
             existing = result
             replyId = result.reply
-            draft = saved ?: result.draft
-            audiences =
-                if (result.reply == null &&
-                    result.draft.quotedStatusId == null
-                ) {
+            draft = prepareQuote(saved ?: result.draft)
+            choices =
+                if (result.reply == null) {
                     defaults.audiences
                 } else {
                     replyAudiences(result.draft.visibility).filter { it in defaults.audiences }
@@ -141,7 +147,7 @@ class ComposeViewModel @AssistedInject constructor(
         val share = incoming?.takeIf { it.media.isEmpty() }?.let { parseShareLink(context.origin, it.text) }
         val target = share?.takeIf { it.id != null || it.uri != null }?.let {
             composer.target(context, it.id, it.uri)?.takeIf { post ->
-                if (it.reply) post.post.allowsReply else post.post.allowsQuote
+                if (it.reply) post.post.allowsReply else post.post.canQuote(context.accountId)
             }
         }
         replyId = key.replyId ?: saved?.sharedReply ?: target?.takeIf { share.reply }?.post?.id
@@ -155,10 +161,9 @@ class ComposeViewModel @AssistedInject constructor(
             replying -> original?.post?.visibility ?: saved?.visibility ?: PostVisibility.DIRECT
             else -> PostVisibility.PUBLIC
         }
-        audiences = replyAudiences(ceiling).filter { it in defaults.audiences }
-        val preferred =
-            share?.visibility ?: if (replying || key.quotedStatusId != null) ceiling else defaults.visibility
-        val visibility = preferred.takeIf { it in audiences } ?: audiences.first()
+        choices = ceiling.audiences().filter { it in defaults.audiences }
+        val preferred = share?.visibility ?: if (replying) ceiling else defaults.visibility
+        val visibility = preferred.audiences().firstOrNull { it in choices } ?: preferred.narrowTo(ceiling)
         val recipients = buildList {
             key.directTo?.let { add(checkNotNull(people.account(context, it).first()?.handle)) }
             if (visibility == PostVisibility.DIRECT && original != null) {
@@ -179,7 +184,7 @@ class ComposeViewModel @AssistedInject constructor(
             closed = true
             return@runExclusive
         }
-        draft = when {
+        val initial = when {
             incoming != null -> incoming.copy(
                 text = mention + (share?.text ?: incoming.text),
                 incoming = false,
@@ -188,7 +193,7 @@ class ComposeViewModel @AssistedInject constructor(
                 missingTarget = target == null && (share?.id != null || share?.uri != null),
                 visibility = visibility, policy = defaults.policy, language = defaults.language,
                 quotedStatusId = target?.takeUnless { replying }?.post?.id,
-            ).also { outbox.save(context, draftId, it) }
+            )
 
             saved == null -> PostDraft(
                 text = mention,
@@ -198,12 +203,44 @@ class ComposeViewModel @AssistedInject constructor(
                 policy = defaults.policy,
             )
 
-            saved.visibility in audiences -> saved
+            saved.quotedStatusId != null || saved.visibility in choices -> saved
 
             else -> saved.copy(
-                visibility = replyAudiences(saved.visibility).first { it in audiences },
+                visibility = replyAudiences(saved.visibility).firstOrNull { it in choices } ?: saved.visibility,
             )
         }
+        val restored = prepareQuote(initial, target, fresh = saved == null || incoming != null)
+        draft = restored
+        if (incoming != null) outbox.save(context, draftId, restored)
+    }
+
+    private suspend fun prepareQuote(value: PostDraft, known: TimelinePost? = null, fresh: Boolean = false): PostDraft {
+        quotePreview = null
+        quoteApproval = false
+        val id = value.quotedStatusId ?: return value
+        val item = try {
+            known ?: composer.target(context, id, null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val source = item?.post
+        if (item == null || source == null || source.id != id || !source.canQuote(context.accountId)) {
+            return value.copy(quoteRemote = null, quoteVisibility = null)
+        }
+        val limit = checkNotNull(source.visibility)
+        quotePreview = PostQuote.from("accepted", source, item.author)
+        quoteApproval = source.quoteApprovalRequired
+        return value.copy(
+            quoteRemote = item.author.handle?.drop(1)?.contains('@') != false,
+            quoteVisibility = limit,
+            visibility = if (fresh) value.visibility.narrowTo(limit) else value.visibility,
+        )
+    }
+
+    fun retryQuote() = runExclusive(R.string.compose_read_error) {
+        draft = prepareQuote(checkNotNull(draft))
     }
 
     fun search(query: String) = runExclusive(R.string.compose_read_error) {
@@ -213,9 +250,10 @@ class ComposeViewModel @AssistedInject constructor(
             social.observe(context, feed).first().accounts.filter { it.id != context.accountId && it.handle != null }
     }
 
-    fun valid(value: PostDraft): Boolean = value.canSend() && !defaults.requiresAlt(value) &&
-        (defaults.remaining(value) ?: 0) >= 0 &&
-        (value.visibility != PostVisibility.DIRECT || directHandles(value.text).isNotEmpty())
+    fun valid(value: PostDraft): Boolean =
+        value.validQuote && value.visibility in audiences && value.canSend() && !defaults.requiresAlt(value) &&
+            (defaults.remaining(value) ?: 0) >= 0 &&
+            (value.visibility != PostVisibility.DIRECT || directHandles(value.text).isNotEmpty())
 
     fun edit(value: PostDraft) {
         if (busy || closed) return
@@ -230,22 +268,30 @@ class ComposeViewModel @AssistedInject constructor(
         }
     }
 
-    fun attach(uris: List<String>) {
-        if (uris.isEmpty()) return
-        val before = draft ?: return
+    fun attach(uris: List<String>, onFinished: () -> Unit = {}) {
+        val before = draft
+        if (uris.isEmpty() || before == null || closed || busy) {
+            onFinished()
+            return
+        }
         if (before.media.size + uris.size > (if (before.article == null) 4 else 1)) {
+            onFinished()
             error = R.string.compose_max
             return
         }
         runExclusive(R.string.compose_attach_error) {
-            for (uri in uris) {
-                val media = outbox.importMedia(context, uri)
-                val current = checkNotNull(draft)
-                val updated = current.copy(media = current.media + media)
-                outbox.save(context, draftId, updated)
-                requestKey = UUID.randomUUID().toString()
-                draft = updated
-                scheduleAutosave()
+            try {
+                for (uri in uris) {
+                    val media = outbox.importMedia(context, uri)
+                    val current = checkNotNull(draft)
+                    val updated = current.copy(media = current.media + media)
+                    outbox.save(context, draftId, updated)
+                    requestKey = UUID.randomUUID().toString()
+                    draft = updated
+                    scheduleAutosave()
+                }
+            } finally {
+                onFinished()
             }
         }
     }
@@ -336,6 +382,7 @@ class ComposeViewModel @AssistedInject constructor(
 
     private suspend fun publishOrSave(value: PostDraft, copy: Boolean, after: DraftAction?) {
         if (conflict && !copy) return
+        require(value.validQuote && (value.quotedStatusId == null || value.visibility in audiences))
         autoSaved = false
         try {
             if (after != null) {
@@ -359,7 +406,9 @@ class ComposeViewModel @AssistedInject constructor(
         val result = server.get(context, checkNotNull(existing?.id))
         outbox.discardDraft(context, draftId)
         existing = result
-        draft = result.draft.copy(savedArticleId = result.id.takeIf { result.draft.article != null })
+        replyId = result.reply
+        choices = defaults.audiences.filter { result.reply == null || it in result.draft.visibility.audiences() }
+        draft = prepareQuote(result.draft.copy(savedArticleId = result.id.takeIf { result.draft.article != null }))
         autoSaved = true
         requestKey = UUID.randomUUID().toString()
         conflict = false
@@ -405,12 +454,7 @@ class ComposeViewModel @AssistedInject constructor(
 }
 
 /** Local and unlisted have different audiences. A reply can narrow either one to followers or mentions. */
-internal fun replyAudiences(original: PostVisibility): List<PostVisibility> = when (original) {
-    PostVisibility.PUBLIC -> PostVisibility.entries
-    PostVisibility.DIRECT -> listOf(PostVisibility.DIRECT)
-    PostVisibility.PRIVATE -> listOf(PostVisibility.PRIVATE, PostVisibility.DIRECT)
-    PostVisibility.LOCAL, PostVisibility.UNLISTED -> listOf(original, PostVisibility.PRIVATE, PostVisibility.DIRECT)
-}
+internal fun replyAudiences(original: PostVisibility): List<PostVisibility> = original.audiences()
 
 /** Include other recipients even when replying to your own direct post. */
 internal fun directRecipients(

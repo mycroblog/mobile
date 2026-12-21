@@ -173,6 +173,9 @@ class SocialRepository @Inject constructor(
     /** The action writer already holds the account's write lock. */
     internal suspend fun relationship(context: ReaderContext, value: Relationship) {
         dao.relationship(context.key, value.id.toString(), value.encoded())
+        if (value.blocking == true || value.muting == true) {
+            dao.expireQuotes(context.key, null, value.id.toString())
+        }
     }
 
     private fun Relationship.encoded() = json.encodeToString(
@@ -510,6 +513,9 @@ class SocialRepository @Inject constructor(
         val result = request(context) { client ->
             client.manageCommunity(feed.kind, action, key)?.let { relation ->
                 accounts.writeIfSignedIn(context) { relationship(context, relation) }
+            }
+            if (action is CommunityAction.SaveFilter) {
+                accounts.writeIfSignedIn(context) { dao.expireQuotes(context.key, null, null) }
             }
             if (feed.kind == SocialKind.NOTIFICATION_REQUESTS && action is CommunityAction.Decide) {
                 accounts.writeIfSignedIn(context) {

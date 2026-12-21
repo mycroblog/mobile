@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_favourites">お気に入り</string>
+    <string name="destination_lists">リスト</string>
+    <string name="destination_announcements">お知らせ</string>
+    <string name="destination_funding">運営資金</string>
+    <string name="destination_supporters">支援者</string>
+    <string name="navigation_title">ナビゲーション</string>
+    <string name="navigation_help">ハンドルをドラッグするか、矢印で並べ替えます。区切りより上の項目はサイドバーに、先頭の4項目は画面下のバーにも表示されます。</string>
+    <string name="navigation_divider">ここから下は「その他」</string>
+    <string name="navigation_phone">スマートフォンでは「その他」に表示</string>
+    <string name="navigation_reset">サーバーの並び順に戻す</string>
+    <string name="navigation_drag">%1$sをドラッグ</string>
+    <string name="navigation_up">%1$sを上に移動</string>
+    <string name="navigation_down">%1$sを下に移動</string>
+    <string name="navigation_retry">保存できませんでした。再試行</string>
+    <string name="funding_progress">月間目標の%1$d%%</string>
+    <string name="funding_estimated">現在の金額は概算です。</string>
+    <string name="funding_covered">今月の目標を達成しました。</string>
+    <string name="funding_income">純収入</string>
+    <string name="funding_target">月間目標</string>
+    <string name="funding_costs">毎月の費用</string>
+</resources>

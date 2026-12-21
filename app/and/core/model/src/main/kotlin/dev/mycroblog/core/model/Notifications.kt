@@ -22,6 +22,7 @@ data class NotificationDetails(
     val movedTo: String? = null,
     val description: String? = null,
     val announcementId: String? = null,
+    val reaction: PostReaction? = null,
 )
 
 data class NotificationRequests(

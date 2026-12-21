@@ -21,6 +21,7 @@ import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.Reader
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
@@ -75,19 +76,18 @@ class AccountRepository @Inject constructor(
         .distinctUntilChanged()
 
     /**
-     * What the screens show: the shown account, the first one when none was chosen or it signed out; without an
-     * account, the reader's server; nothing before either.
+     * The chosen account or guest server, falling back to the first remaining account after sign-out.
      */
     override val shown: Flow<ShownContext> = combine(preferences.data, readers.reader) { stored, reader ->
         val accounts = stored.accounts()
         val shownKey = stored[SHOWN]
-        val account = accounts.firstOrNull { it.context.key == shownKey } ?: accounts.firstOrNull()
-        when {
-            account != null -> ShownContext.SignedIn(account)
-            reader != null -> ShownContext.Anonymous(reader)
-            else -> ShownContext.None
-        }
+        resolveSelection(accounts, reader, shownKey)
     }.distinctUntilChanged()
+
+    override suspend fun showGuest(context: ReaderContext) {
+        require(context.accountId == null)
+        if (readers.reader.first()?.context == context) preferences.edit { it[SHOWN] = context.key }
+    }
 
     /** Shows [account], as when the user switches to it. */
     override suspend fun show(account: SignedInAccount) {
@@ -233,6 +233,10 @@ class AccountRepository @Inject constructor(
         return StoreJson.decodeFromString(data)
     }
 
+    internal suspend fun expireQuotes(context: ReaderContext) {
+        writeIfSignedIn(context) { database.timelines().expireQuotes(context.key, null, null) }
+    }
+
     internal suspend fun cachePosting(context: ReaderContext, defaults: dev.mycroblog.core.model.PostingDefaults) {
         preferences.edit { prefs ->
             if (prefs.accounts().any { it.context == context }) {
@@ -299,4 +303,14 @@ private fun NetworkError.toSignInFailure(): SignInFailure = when (this) {
 
 internal suspend fun AccountRepository?.writeForContext(context: ReaderContext, write: suspend () -> Unit) {
     if (this == null || context.accountId == null) write() else writeIfSignedIn(context, write)
+}
+
+internal fun resolveSelection(accounts: List<SignedInAccount>, reader: Reader?, key: String?): ShownContext {
+    if (reader != null && reader.context.key == key) return ShownContext.Anonymous(reader)
+    val account = accounts.firstOrNull { it.context.key == key } ?: accounts.firstOrNull()
+    return when {
+        account != null -> ShownContext.SignedIn(account)
+        reader != null -> ShownContext.Anonymous(reader)
+        else -> ShownContext.None
+    }
 }

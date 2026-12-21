@@ -97,7 +97,7 @@ abstract class PublicTimelineViewModel(
         }
         if (!state.value.positionReady) {
             val position = repository.position(current, timeline)
-            state.update { it.copy(restore = position, positionReady = position == null) }
+            state.update { it.positionLoaded(position) }
         }
         if (current.accountId == null) {
             refresh()
@@ -141,7 +141,7 @@ abstract class PublicTimelineViewModel(
 
     /** The screen restored the saved position (or found its anchor gone); from now on the position is saved. */
     fun onPositionRestored() {
-        state.update { it.copy(restore = null, positionReady = true) }
+        state.update { it.positionResolved() }
     }
 
     /** The reader scrolled: the post at the top is [anchorId], [offset] pixels past its top. */

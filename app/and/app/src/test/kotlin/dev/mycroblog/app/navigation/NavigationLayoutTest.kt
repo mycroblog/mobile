@@ -10,6 +10,11 @@ import dev.mycroblog.core.model.ServerNavigation
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +96,31 @@ class NavigationLayoutTest {
         val layout = resolve(NavigationOrder(listOf("unknown", "search", "search"), listOf("search")))
         assertEquals(listOf(TopLevelDestination.SEARCH), layout.bar)
         assertEquals(15, layout.menu.size)
+    }
+
+    @Test
+    fun switchingPreservesTheStackAndOnlyReselectingItsRootRequestsTheTop() = runBlocking {
+        val layout = resolve()
+        val state = RootNavigationState(
+            TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
+            NavBackStack<NavKey>(MoreKey),
+            mutableStateOf(TopLevelDestination.HOME),
+            mutableStateOf(false),
+            mutableStateOf(null),
+            mutableStateOf(true),
+            mutableStateOf(layout),
+        )
+        val event = async(start = CoroutineStart.UNDISPATCHED) { state.reselections.first() }
+        state.navigate(NavigationEditorKey)
+        state.tap(TopLevelDestination.NOTIFICATIONS)
+        state.tap(TopLevelDestination.HOME)
+        assertEquals(NavigationEditorKey, state.shownStacks.last().last())
+        state.tap(TopLevelDestination.HOME)
+        assertEquals(1, state.shownStacks.last().size)
+        kotlinx.coroutines.yield()
+        assertFalse(event.isCompleted)
+        state.tap(TopLevelDestination.HOME)
+        withTimeout(1000) { event.await() }
     }
 
     @Test

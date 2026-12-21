@@ -1,0 +1,16 @@
+<resources>
+    <string name="reaction_add">%1$s でリアクション</string>
+    <string name="reaction_undo">%1$s のリアクションを取り消す</string>
+    <string name="quote_waiting">引用の承認待ち</string>
+    <string name="quote_denied">引用は承認されていません</string>
+    <string name="quote_deleted">引用元の投稿は削除されました</string>
+    <string name="quote_unavailable">引用元の投稿を表示できません</string>
+    <string name="quote_muted">ミュート中のアカウントの引用を表示</string>
+    <string name="quote_domain">ミュート中のサーバーの引用を表示</string>
+    <string name="quote_filtered">フィルター対象の引用を表示 · %1$s</string>
+    <string name="quote_warning">引用を表示 · %1$s</string>
+    <string name="quote_sensitive">センシティブな引用を表示</string>
+    <string name="quote_media">添付ファイル %1$d 件</string>
+    <string name="quote_open">引用元の投稿を開く</string>
+    <string name="post_open_profile">プロフィールを開く</string>
+</resources>
