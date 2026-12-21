@@ -111,6 +111,25 @@ struct VoiceCallTests {
         #expect(await api.departures == ["session"])
     }
 
+    @Test func aRejectedPeerSignalDoesNotEndTheRoomOrBlockOtherPeers() async throws {
+        let calls = VoiceCalls()
+        let api = TestVoiceService()
+        let engine = TestVoiceMedia()
+        let call = VoiceModel(service: api, account: account, calls: calls, factory: { engine })
+        try await call.enter { entry() }
+        call.receive(.state(entry().room), session: "session")
+        engine.send?("departed")
+        engine.send?("current")
+        for _ in 0..<100 where await api.signals.count < 2 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await api.signals == ["departed", "current"])
+        #expect(call.connected && calls.current === call && !engine.closed)
+        engine.send?("expired")
+        await api.waitForLeave()
+        #expect(engine.closed && calls.current == nil)
+    }
+
     @Test func failedUnmuteKeepsTheSameSessionAndCanRetry() async throws {
         let calls = VoiceCalls()
         let engine = TestVoiceMedia()
@@ -162,6 +181,7 @@ private final class TestVoiceMedia: VoiceMedia {
     var capturing = false
     var refuseCapture = false
     var mute: (@MainActor (Bool) -> Void)?
+    var send: (@MainActor (String) -> Void)?
     var hangUp: (@MainActor () -> Void)?
 
     func start(
@@ -169,6 +189,7 @@ private final class TestVoiceMedia: VoiceMedia {
         renew: @escaping @MainActor () -> Void, failed: @escaping @MainActor () -> Void,
         setMuted: @escaping @MainActor (Bool) -> Void, ended: @escaping @MainActor () -> Void
     ) {
+        self.send = send
         mute = setMuted
         hangUp = ended
     }
@@ -197,7 +218,12 @@ private actor TestVoiceService: VoiceService {
     func heartbeat(_ id: String, session: String) async throws {}
     var microphoneChanges: [Bool] = []
     func mic(_ id: String, session: String, on: Bool) async throws { microphoneChanges.append(on) }
-    func signal(_ id: String, json: String) async throws {}
+    var signals: [String] = []
+    func signal(_ id: String, json: String) async throws {
+        signals.append(json)
+        if json == "departed" { throw TimelineLoadError.problem(title: "Invalid recipient", status: 422) }
+        if json == "expired" { throw TimelineLoadError.notFound }
+    }
     func voiceStream(
         _ id: String, session: String, receive: @escaping @Sendable (VoiceEvent) async throws -> Void
     ) async throws { try await Task.sleep(for: .seconds(60)) }

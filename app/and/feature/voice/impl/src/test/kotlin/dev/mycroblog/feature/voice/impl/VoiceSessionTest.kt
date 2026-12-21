@@ -12,6 +12,8 @@ import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.RoomPage
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceMedia
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
@@ -116,6 +118,22 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun rejectedPeerSignalKeepsTheRoomButAnExpiredSessionEndsIt() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        media.send("departed")
+        media.send("current")
+        runCurrent()
+        assertEquals(listOf("departed", "current"), api.signals)
+        assertTrue(session.connected)
+        assertFalse(media.closed)
+        media.send("expired")
+        runCurrent()
+        assertTrue(media.closed)
+        assertNull(active.current)
+    }
+
+    @Test
     fun failedUnmuteDoesNotEndTheSessionAndCanBeRetried() = runTest {
         val session = active.start(user.context, "room", null)
         api.ready.complete(Unit)
@@ -210,13 +228,16 @@ class VoiceSessionTest {
     private class Audio : VoiceMedia {
         var mic = false
         var closed = false
+        lateinit var send: (String) -> Unit
         override fun start(
             session: String,
             grant: String,
             send: (String) -> Unit,
             renew: () -> Unit,
             failed: () -> Unit,
-        ) = Unit
+        ) {
+            this.send = send
+        }
         override fun updateGrant(grant: String) = Unit
         override fun interrupted(action: () -> Unit) = Unit
         override fun state(sessions: Map<String, String>, blocked: List<String>, speakers: List<String>) = Unit
@@ -268,7 +289,12 @@ class VoiceSessionTest {
         override suspend fun open(context: ReaderContext, settings: VoiceSettings) = error("open")
         override suspend fun edit(context: ReaderContext, id: String, settings: VoiceSettings) = error("edit")
         override suspend fun renew(context: ReaderContext, id: String, session: String) = error("renew")
-        override suspend fun signal(context: ReaderContext, id: String, json: String) = Unit
+        val signals = mutableListOf<String>()
+        override suspend fun signal(context: ReaderContext, id: String, json: String) {
+            signals += json
+            if (json == "departed") throw VoiceFailure(TimelineFailure.Unexpected, 422)
+            if (json == "expired") throw VoiceFailure(TimelineFailure.Unexpected, 404)
+        }
         override suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String) = error("act")
         override suspend fun invitations(context: ReaderContext, id: String, cursor: String?) = error("invitations")
         override suspend fun search(context: ReaderContext, query: String) = emptyList<Account>()

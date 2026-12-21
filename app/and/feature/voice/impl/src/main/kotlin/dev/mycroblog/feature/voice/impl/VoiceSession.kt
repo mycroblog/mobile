@@ -237,7 +237,16 @@ class VoiceSession internal constructor(
         with(current) {
             media.interrupted { if (call === current && capturing) microphone(false) }
             media.start(session, entry.grant.json, { signal ->
-                launchSafe { signals.withLock { api.signal(context, id, signal) } }
+                launchSafe {
+                    signals.withLock {
+                        try {
+                            api.signal(context, id, signal)
+                        } catch (e: VoiceFailure) {
+                            // A signal rejected after its recipient left does not end our session.
+                            if (e.status != 422) throw e
+                        }
+                    }
+                }
             }, { refresh() }, { if (call === current) fail() })
             schedule(entry.grant)
             launchSafe {

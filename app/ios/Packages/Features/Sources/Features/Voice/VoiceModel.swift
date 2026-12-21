@@ -177,7 +177,13 @@ final class VoiceModel {
             do {
                 for await signal in pipe.stream {
                     try Task.checkCancellation()
-                    try await service.signal(id, json: signal)
+                    do {
+                        try await service.signal(id, json: signal)
+                    } catch TimelineLoadError.problem(_, 422) {
+                        // A peer may have left before its queued signal reached the server.
+                        // A rejected signal does not invalidate our session or other peers.
+                        continue
+                    }
                 }
             } catch { self?.failed(error, session: session) }
         }
