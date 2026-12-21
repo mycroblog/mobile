@@ -1087,3 +1087,9 @@
 "Check the server address before signing in." = "ログインする前にサーバーのアドレスを確認してください。";
 "Browse as Guest" = "ゲストとして読む";
 "This server requires sign-in to read timelines." = "このサーバーでタイムラインを読むにはログインが必要です。";
+"Scan QR Code" = "QRコードを読み取る";
+"Point the camera at a mycroblog sign-in QR code." = "mycroblogのログイン用QRコードにカメラを向けてください。";
+"Invalid QR Code" = "ログイン用のQRコードではありません";
+"Scan a mycroblog sign-in code or enter the server address manually." = "mycroblogのログイン用QRコードを読み取るか、サーバーのアドレスを手入力してください。";
+"Allow camera access in Settings or enter the server address manually." = "設定でカメラの使用を許可するか、サーバーのアドレスを手入力してください。";
+"The camera can’t scan right now. Try again or enter the server address manually." = "現在カメラで読み取れません。再試行するか、サーバーのアドレスを手入力してください。";

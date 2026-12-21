@@ -1,0 +1,7 @@
+<resources>
+    <string name="login_scan">QRコードを読み取る</string>
+    <string name="login_scan_help">mycroblog のログイン用QRコードにカメラを向けてください。</string>
+    <string name="login_scan_invalid">mycroblog のログイン用QRコードではありません。</string>
+    <string name="login_scan_unavailable">カメラを使えません。もう一度試すか、サーバーのアドレスを入力してください。</string>
+    <string name="login_scan_retry">もう一度試す</string>
+</resources>

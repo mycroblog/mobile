@@ -195,4 +195,36 @@ struct ServerLookupModelTests {
         #expect(model.restorableAddress.isEmpty)
         #expect(lookup.addresses.isEmpty)
     }
+
+    @Test func qrScanningAcceptsOnlyTheFirstValidLoginLinkAndRequiresConfirmation() async {
+        let lookup = StubLookup(answers: [])
+        let model = Self.model(lookup, address: "typed.example")
+        #expect(!model.acceptScan(nil))
+        #expect(!model.acceptScan("other.example"))
+        #expect(!model.acceptScan("https://other.example/login"))
+        #expect(!model.acceptScan("mycroblog://sam:password@other.example/login"))
+        #expect(model.address == "typed.example")
+        #expect(model.acceptScan("mycroblog://Sam@new.example:8443/logion"))
+        #expect(!model.acceptScan("mycroblog://other.example/login"))
+        #expect(model.loginLink?.username == "Sam")
+        #expect(model.address == "https://new.example:8443")
+        #expect(model.restorableAddress.isEmpty)
+        #expect(!model.canLookUp)
+        await model.lookUp()
+        #expect(lookup.addresses.isEmpty)
+    }
+
+    @Test func aScanDiscardsPreviouslyLoadedGuestAndSignInActions() async {
+        let lookup = StubLookup(answers: [.success(Self.instance)])
+        let model = Self.model(lookup, address: "old.example")
+        await model.lookUp()
+        #expect(model.loadedServer != nil)
+        #expect(!model.acceptScan("not a link"))
+        #expect(model.loadedServer?.address.host == "old.example")
+        #expect(model.acceptScan("mycroblog://new.example/login"))
+        #expect(model.loadedServer == nil)
+        #expect(model.state == .idle)
+        #expect(model.loginLink?.address.host == "new.example")
+        #expect(lookup.addresses.map(\.host) == ["old.example"])
+    }
 }

@@ -23,12 +23,23 @@ public final class ServerLookupModel: Identifiable {
         get { entry }
         set {
             guard newValue != entry else { return }
-            loginLink = LoginLink(parsing: newValue)
-            entry = loginLink?.address.origin.absoluteString ?? newValue
-            generation += 1
-            lastAddress = nil
-            state = .idle
+            replaceEntry(newValue, link: LoginLink(parsing: newValue))
         }
+    }
+
+    /// A QR payload may only select a login link for review. Never interpret other codes as server addresses.
+    func acceptScan(_ payload: String?) -> Bool {
+        guard loginLink == nil, let payload, let link = LoginLink(parsing: payload) else { return false }
+        replaceEntry(payload, link: link)
+        return true
+    }
+
+    private func replaceEntry(_ text: String, link: LoginLink?) {
+        loginLink = link
+        entry = link?.address.origin.absoluteString ?? text
+        generation += 1
+        lastAddress = nil
+        state = .idle
     }
 
     /// Scene restoration retains ordinary server input, never a username, password or link parameters.

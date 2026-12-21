@@ -1,10 +1,5 @@
 package dev.mycroblog.feature.settings.impl
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +66,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.openAppSettings
 import dev.mycroblog.core.model.InstanceLookupFailure
 import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
@@ -126,6 +122,7 @@ fun ChooseServerRoute(
     ChooseServerScreen(
         address = address,
         uiState = uiState,
+        onReviewLogin = onReviewLogin,
         onLookUp = {
             val text = address.text.toString()
             viewModel.onAddressChange(text)
@@ -147,16 +144,6 @@ fun ChooseServerRoute(
     )
 }
 
-/** Opens the system's page of this app, where its permissions are granted. */
-private fun Context.openAppSettings() {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        // A system without that page: the message still says how to grant the permission.
-    }
-}
-
 /**
  * The server screen: a field for the address of a server, "Look up", and the instance it found, with [onSignIn] to
  * sign in to it (disabled while a sign-in is under way, [signingIn]) and, when [canRead], [onRead] to read it without
@@ -168,6 +155,7 @@ private fun Context.openAppSettings() {
 fun ChooseServerScreen(
     address: TextFieldState,
     uiState: ChooseServerUiState,
+    onReviewLogin: (String) -> Unit,
     onLookUp: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -223,6 +211,10 @@ fun ChooseServerScreen(
                     )
                     Text(stringResource(R.string.onboarding_help), style = MaterialTheme.typography.bodyLarge)
                 }
+                ScanLoginButton(
+                    enabled = !signingIn && lookup !is ServerLookupState.Loading,
+                    onReviewLogin = onReviewLogin,
+                )
                 if (compactHeight) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),

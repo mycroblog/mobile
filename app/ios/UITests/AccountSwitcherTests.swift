@@ -24,6 +24,16 @@ extension AccountsFlowTests {
         XCTAssertFalse(selected.isSelected)
         cancelAccountSwitch(in: app)
         assertShowing(second, in: app)
+
+        app.buttons["switch-account"].tap()
+        let addAccount = app.buttons["Add Account"]
+        XCTAssertTrue(addAccount.waitForExistence(timeout: 5))
+        addAccount.tap()
+        let scan = app.buttons["Scan QR Code"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(scan.waitForNonExistence(timeout: 5))
+        assertShowing(second, in: app)
     }
 
     func testProfileSettingsBelongToTheSelectedAccountAndStayOutOfAppSettings() async throws {

@@ -18,6 +18,11 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":feature:profile:api"))
     implementation(libs.coil.compose)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.compose.material.icons.extended)
     // The server screen asks for a permission at run time (LocalNetworkPermission.kt).
     implementation(libs.androidx.activity.compose)
     // The server screen lays out its form by the window's height class (ADR-0010 §4).

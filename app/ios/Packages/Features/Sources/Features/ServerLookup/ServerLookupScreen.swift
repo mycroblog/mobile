@@ -8,6 +8,7 @@ public struct ServerLookupScreen: View {
     @Environment(\.dismiss) private var dismiss
     /// Whether the address field has the keyboard; a lookup ends it, so that what it shows is not under the keyboard.
     @FocusState private var isAddressFocused: Bool
+    @State private var scanning = false
 
     private let choose: ((ServerAddress, Instance) -> Void)?
     private let signIn: ((ServerAddress) -> Void)?
@@ -38,6 +39,19 @@ public struct ServerLookupScreen: View {
 
     public var body: some View {
         Form {
+            if model.loginLink == nil {
+                Section {
+                    Button {
+                        isAddressFocused = false
+                        scanning = true
+                    } label: {
+                        Label("Scan QR Code", systemImage: "qrcode.viewfinder")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 HStack {
                     TextField("Server address", text: $model.address, prompt: Text(verbatim: "example.social"))
@@ -125,6 +139,9 @@ public struct ServerLookupScreen: View {
             }
         }
         .disabled(signingIn != nil)
+        .fullScreenCover(isPresented: $scanning) {
+            LoginScanner { payload in scanning && model.acceptScan(payload) }
+        }
         .navigationTitle("Choose a server")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -139,10 +156,11 @@ public struct ServerLookupScreen: View {
         .task {
             guard model.state == .idle, model.loginLink == nil else { return }
             try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, model.state == .idle, model.loginLink == nil else { return }
+            guard !Task.isCancelled, !scanning, model.state == .idle, model.loginLink == nil else { return }
             isAddressFocused = true
         }
         .onChange(of: model.loginLink) {
+            if model.loginLink != nil { scanning = false }
             isAddressFocused = model.loginLink == nil && model.address.isEmpty
         }
         .onChange(of: model.state) { _, state in

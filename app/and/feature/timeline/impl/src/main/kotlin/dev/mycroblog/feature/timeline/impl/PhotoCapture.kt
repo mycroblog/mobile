@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import dev.mycroblog.core.designsystem.rememberCameraAction
 import java.io.File
 
 @Composable
@@ -45,7 +46,7 @@ internal fun rememberPhotoCapture(view: ComposeViewModel): () -> Unit {
             view.attach(listOf(uri(file).toString())) { file.delete() }
         }
     }
-    return {
+    return rememberCameraAction {
         if (pending == null && captured == null) {
             try {
                 folder.mkdirs()

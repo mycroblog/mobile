@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
 import dev.mycroblog.core.model.DisplayOptions
 import java.util.TimeZone
 
@@ -41,12 +42,12 @@ class DeviceDisplay(context: Context) {
 
     fun choose(value: Appearance) {
         appearance = value
-        store.edit().putString("theme", value.name).apply()
+        store.edit { putString("theme", value.name) }
     }
 
     fun choose(value: Motion) {
         motion = value
-        store.edit().putString("motion", value.name).apply()
+        store.edit { putString("motion", value.name) }
     }
 }
 
