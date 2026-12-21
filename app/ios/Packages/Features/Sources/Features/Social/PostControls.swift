@@ -2,7 +2,7 @@ import Domain
 import SwiftUI
 import UIKit
 
-/// The focused post is the original even when the reader arrived through a boost.
+/// The same actions on the list and in the thread, always targeting the original post.
 struct SocialPostControls: View {
     let model: SocialModel
     let item: TimelineItem
@@ -11,6 +11,9 @@ struct SocialPostControls: View {
     @State private var detail: PostDetail?
     @State private var reacting = false
     let contentVisible: Bool
+    let focused: Bool
+    @ScaledMetric private var targetSize: CGFloat = 44
+    @State private var confirmed: Post?
     @Environment(\.openAuthor) private var openAuthor
     @Environment(\.openVoiceRoom) private var openVoiceRoom
     @State private var editing = false
@@ -22,29 +25,35 @@ struct SocialPostControls: View {
     @State private var updating = false
     @State private var error: String?
 
-    private var post: Post { item.post }
+    private var post: Post { confirmed ?? item.post }
     private var pending: PendingSocialItem? { model.pending(.favourite(post, enabled: true)) }
     private var favourite: Bool { pending?.enabled ?? (post.actions?.favourited == true) }
     private var boosted: Bool { post.actions?.boosted == true || post.actions?.pendingBoost == true }
     private var saved: Bool { post.actions?.bookmarked == true }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
             if contentVisible, let room = post.voiceRoomID, let openVoiceRoom {
                 Button("Open Voice Room", systemImage: "headphones") { openVoiceRoom.open(room) }
             }
-            if contentVisible, let poll = post.poll, poll.accepts([0]) {
+            if focused, contentVisible, let poll = post.poll, poll.accepts([0]) {
                 PollBallot(poll: poll) { choices in
                     act(.vote(poll: poll.id, choices: choices))
                 }
                 .id(poll.id)
                 .disabled(updating)
             }
-            HStack {
-                buttons
+            if contentVisible, !post.reactions.isEmpty {
+                PostReactions(post: post, send: act)
+                    .disabled(updating || pending != nil)
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { buttons }
+                ReactionLayout { buttons }
+            }
+            .buttonStyle(.borderless)
             .labelStyle(.iconOnly)
-            .buttonStyle(.bordered)
+            .foregroundStyle(.secondary)
             .disabled(updating)
             if post.actions?.approval == "pending" { Text("Waiting for the author to approve your reply.") }
             if post.actions?.approval == "rejected" { Text("The author declined your reply.") }
@@ -58,7 +67,8 @@ struct SocialPostControls: View {
             if let error { Text(verbatim: error).foregroundStyle(.red) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom)
+        .padding(.bottom, 4)
+        .onChange(of: item.post) { confirmed = nil }
         .confirmationDialog("Delete this post?", isPresented: $deleting) {
             Button("Delete Post", role: .destructive) {
                 perform { try await model.delete(post.id) }
@@ -92,7 +102,8 @@ struct SocialPostControls: View {
             PostDetailsScreen(kind: kind, model: model, post: post, open: open) { openAuthor?.open($0) }
         }
         .sheet(isPresented: $reacting) {
-            EmojiPicker(client: model.client) { emoji in act(.react(emoji)) }
+            EmojiPicker(client: model.client, forReaction: true) { emoji in act(.react(emoji)) }
+                .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $editing) { EditPost(model: model, post: post) }
         .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
@@ -102,32 +113,62 @@ struct SocialPostControls: View {
         .sheet(isPresented: $reporting) { ReportScreen(model: model, target: .person(item.author), post: post) }
     }
 
-    @ViewBuilder private var buttons: some View {
-        Button(
-            favourite ? LocalizedStringKey("Remove Favourite") : "Favourite",
-            systemImage: favourite ? "star.fill" : "star"
-        ) {
-            perform { try await model.favourite(post, enabled: !favourite) }
-        }
-        .disabled(pending != nil)
-        if post.eventID == nil {
-            if boosted || post.canBoost(by: model.account.accountID) {
-                Button(
-                    boosted ? LocalizedStringKey("Undo Boost") : "Boost",
-                    systemImage: boosted ? "repeat.circle.fill" : "repeat"
-                ) {
-                    act(boosted ? .unboost : .boost)
+    private func action(
+        _ name: LocalizedStringKey, _ symbol: String, count: Int? = nil, active: Bool = false,
+        perform: @escaping () -> Void
+    ) -> some View {
+        Button(action: perform) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                if let count, count > 0 {
+                    Text(count, format: .number.notation(.compactName)).font(.caption).monospacedDigit()
                 }
             }
-            Button(
-                saved ? LocalizedStringKey("Remove Bookmark") : "Bookmark",
-                systemImage: saved ? "bookmark.fill" : "bookmark"
-            ) {
-                act(saved ? .unbookmark : .bookmark)
+            .foregroundStyle(active ? Color.accentColor : Color.secondary)
+            .frame(minWidth: max(targetSize, 44), maxWidth: .infinity, minHeight: max(targetSize, 44))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(Text(verbatim: count.map { String($0) } ?? ""))
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let writer = posting.flatMap { $0.account.context == model.account.context ? $0 : nil }
+        if let writer, post.actions?.allowsReply != false, post.unshownParts?.contains(.eventBoard) != true {
+            action("Reply", "arrowshape.turn.up.left", count: post.counts.replies) {
+                writer.open(item, false)
+            }
+            .accessibilityIdentifier("reply-\(post.id)")
+        }
+        if boosted || post.canBoost(by: model.account.accountID) {
+            action(boosted ? "Undo Boost" : "Boost", "arrow.2.squarepath", count: post.counts.boosts, active: boosted) {
+                act(boosted ? .unboost : .boost)
             }
         }
-        Button("View Profile", systemImage: "person.crop.circle") { openAuthor?.open(item.author.id) }
+        if let writer, post.canQuote(by: model.account.accountID) {
+            action("Quote Post", "quote.opening") { writer.openQuote(item) }
+                .accessibilityIdentifier("quote-\(post.id)")
+        }
+        action(
+            favourite ? "Remove Favourite" : "Favourite", favourite ? "star.fill" : "star",
+            count: post.counts.favourites, active: favourite
+        ) {
+            perform { try await model.favourite(post, enabled: !favourite) }
+        }.disabled(pending != nil)
+        action("React", "face.smiling", active: post.actions?.reaction != nil) { reacting = true }
+            .accessibilityIdentifier("react-\(post.id)")
+            .disabled(pending != nil)
         Menu {
+            if post.eventID == nil {
+                Button(
+                    saved ? LocalizedStringKey("Remove Bookmark") : "Bookmark",
+                    systemImage: saved ? "bookmark.fill" : "bookmark"
+                ) {
+                    act(saved ? .unbookmark : .bookmark)
+                }
+            }
+            Button("View Profile", systemImage: "person.crop.circle") { openAuthor?.open(item.author.id) }
             if contentVisible, let url = post.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
                 ShareLink(item: url)
                 Button("Copy Link", systemImage: "doc.on.doc") { UIPasteboard.general.url = url }
@@ -155,15 +196,14 @@ struct SocialPostControls: View {
                 Button("Report Post", systemImage: "flag") { reporting = true }
             }
         } label: {
-            Label("More Actions", systemImage: "ellipsis.circle")
+            Label("More Actions", systemImage: "ellipsis")
+                .frame(minWidth: max(targetSize, 44), maxWidth: .infinity, minHeight: max(targetSize, 44))
+                .contentShape(Rectangle())
         }
     }
 
     @ViewBuilder private var moreActions: some View {
         let own = item.author.id == model.account.accountID
-        Button("React", systemImage: "face.smiling") {
-            reacting = true
-        }.disabled(pending != nil)
         if post.actions?.reaction != nil {
             Button("Remove Reaction", role: .destructive) { act(.unreact) }.disabled(pending != nil)
         }
@@ -189,12 +229,7 @@ struct SocialPostControls: View {
                 }
                 Button("Quotes", systemImage: "quote.bubble") { detail = .quotes }
             }
-            if let posting, posting.account.context == model.account.context, post.actions?.allowsQuote == true,
-                post.visibility != .direct, own || post.visibility != .private
-            {
-                Button("Quote Post", systemImage: "quote.opening") { posting.openQuote(item) }
-            }
-            if contentVisible, let id = post.actions?.quotedPostID {
+            if contentVisible, post.quote == nil, let id = post.actions?.quotedPostID {
                 switch post.actions?.quoteState {
                 case "muted_account": Button("View Quoted Post from Muted Account") { open(id) }
                 case "blocked_domain": Button("View Quoted Post from Muted Domain") { open(id) }
@@ -212,7 +247,7 @@ struct SocialPostControls: View {
     }
 
     private func act(_ action: PostAction) {
-        perform { try await model.apply(action, to: post) }
+        perform { confirmed = try await model.apply(action, to: post) }
     }
 
     private func perform(_ operation: @escaping @MainActor () async throws -> Void) {

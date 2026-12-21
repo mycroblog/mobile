@@ -53,7 +53,7 @@ extension PostDraft {
 
     public mutating func apply(_ defaults: PostingDefaults, requested: PostVisibility? = nil) {
         guard eventID == nil, serverID == nil, editingArticleID == nil else { return }
-        visibility = defaults.visibility(for: requested, constrainedBy: replyVisibility)
+        visibility = defaults.visibility(for: requested, constrainedBy: quoteVisibility ?? replyVisibility)
         language = defaults.language
         rules = defaults.rules
     }
@@ -108,7 +108,22 @@ public struct SharedLink: Sendable {
 }
 
 extension PostDraft {
-    public func allowedVisibilities(singleUser: Bool) -> [PostVisibility] {
+    /// A remote quote has to federate. Keep an incompatible default for the user to resolve explicitly.
+    public var quoteVisibilities: [PostVisibility] {
+        guard quoteID != nil else { return PostVisibility.allCases }
+        let source = quoteVisibility ?? replyVisibility
+        guard source != .direct else { return [] }
+        return Self.audiences(for: source).filter {
+            Self.audiences(for: replyVisibility).contains($0)
+                && (quoteIsRemote != true || $0 == .public || $0 == .unlisted)
+        }
+    }
+
+    public var hasValidQuoteVisibility: Bool {
+        quoteID == nil || (eventID == nil && quoteVisibilities.contains(visibility))
+    }
+
+    private static func audiences(for replyVisibility: PostVisibility?) -> [PostVisibility] {
         let allowed: [PostVisibility] =
             switch replyVisibility {
             case .direct: [.direct]
@@ -117,7 +132,13 @@ extension PostDraft {
             case .unlisted: [.unlisted, .private, .direct]
             case .public, nil: PostVisibility.allCases
             }
-        return allowed.filter { (!singleUser || $0 != .local) && (article == nil || $0 != .direct) }
+        return allowed
+    }
+
+    public func allowedVisibilities(singleUser: Bool) -> [PostVisibility] {
+        Self.audiences(for: replyVisibility).filter {
+            (!singleUser || $0 != .local) && (article == nil || $0 != .direct) && quoteVisibilities.contains($0)
+        }
     }
 }
 

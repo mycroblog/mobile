@@ -5,7 +5,7 @@ import Foundation
 /// A server's posts and their threads: each post has the posts it replies to, oldest first, and its replies, in the
 /// server's order. A post it does not have answers 404 to both requests, as my does for a post that is gone or not
 /// visible. It fails with the errors queued by `fail(with:)`, one per request, and counts the requests.
-final class StubPostSource: PostSource, @unchecked Sendable {
+final class StubPostSource: AppData.PostSource, @unchecked Sendable {
     private let lock = NSLock()
     private var posts: [String: Post] = [:]
     private var ancestors: [String: [String]] = [:]

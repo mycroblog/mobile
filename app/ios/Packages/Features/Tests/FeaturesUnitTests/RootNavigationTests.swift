@@ -9,6 +9,28 @@ struct RootNavigationTests {
     let compact = NavigationLayout(bar: [.home, .notifications], menu: [.profile, .bookmarks, .settings])
     let wide = NavigationLayout(bar: [.home, .notifications, .bookmarks], menu: [.profile, .settings])
 
+    @Test func accountChoicesUseTheWholeContextAndRecheckCurrentCredentials() {
+        let first = SignedInAccount(
+            origin: URL(string: "https://one.example")!, accountID: "1", username: "alice", displayName: "Alice")
+        var second = first
+        second.origin = URL(string: "https://one.example:8443")!
+        let choice = AccountChoice.show(second.context)
+        let guest = ReaderContext(origin: second.origin)
+        #expect(first.id != second.id)
+        #expect(choice.resolve(accounts: [first, second], guest: guest) == .show(second.id))
+        #expect(choice.resolve(accounts: [first], guest: guest) == nil)
+        second.needsSignIn = true
+        #expect(choice.resolve(accounts: [first, second], guest: guest) == .signIn(second.origin))
+        #expect(
+            AccountChoice.show(guest).resolve(accounts: [first, second], guest: guest)
+                == .show(ReaderSession.readerSelection))
+        #expect(
+            AccountChoice.show(guest).resolve(accounts: [first, second], guest: ReaderContext(origin: first.origin))
+                == nil)
+        #expect(AccountChoice.addHere(first.context).resolve(accounts: [first], guest: guest) == .signIn(first.origin))
+        #expect(AccountChoice.addHere(first.context).resolve(accounts: [], guest: guest) == nil)
+    }
+
     @Test func theOverflowTabKeepsItsDestinationAcrossTabSwitches() {
         var navigation = RootNavigation()
         navigation.select(tab: .overflowList, in: compact)

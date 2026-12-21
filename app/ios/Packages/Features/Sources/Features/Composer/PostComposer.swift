@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class PostComposer: Identifiable {
     nonisolated let id: String
-    let account: SignedInAccount
+    private(set) var account: SignedInAccount
     private let outbox: any PostOutbox
     private let finish: () -> Void
 
@@ -28,17 +28,88 @@ final class PostComposer: Identifiable {
         self.account = account
         self.outbox = outbox
         var restored = draft
-        if restored.editingArticleID == nil, restored.eventID == nil, let allowed = account.permittedVisibilities,
+        if restored.editingArticleID == nil, restored.eventID == nil, restored.quoteID == nil,
+            let allowed = account.permittedVisibilities,
             !allowed.contains(restored.visibility)
         {
             restored.visibility =
                 allowed.first {
-                    restored.allowedVisibilities(singleUser: account.postingDefaults?.singleUser == true).contains($0)
-                } ?? .direct
+                    PostingDefaults(visibility: restored.visibility).visibility(
+                        for: $0, constrainedBy: restored.visibility) == $0
+                        && restored.allowedVisibilities(singleUser: account.postingDefaults?.singleUser == true)
+                            .contains($0)
+                } ?? restored.visibility
         }
         self.draft = restored
         if draft.serverID != nil { lastSaved = draft }
         self.finish = finish
+    }
+
+    /// Only the source ID and audience are persisted. The preview belongs to this presentation.
+    private(set) var source: TimelineItem?
+    private(set) var targetUnavailable = false
+    private(set) var previewFailed = false
+    var targetID: String? { draft.quoteID ?? draft.replyTo }
+
+    private var validTarget: Bool {
+        !targetUnavailable && draft.hasValidQuoteVisibility
+            && (draft.quoteID == nil || (draft.quoteIsRemote != nil && draft.quoteVisibility != nil))
+    }
+
+    func updateAccount(_ current: SignedInAccount) {
+        guard account.id == current.id else { return }
+        account = current
+    }
+
+    func prepare(_ item: TimelineItem?, as current: SignedInAccount) {
+        guard current.id == account.id else { return }
+        updateAccount(current)
+        source = nil
+        previewFailed = false
+        targetUnavailable = false
+        guard let item else { return }
+        guard item.post.id == targetID, item.author.id == item.post.accountID, item.post.eventID == draft.eventID,
+            draft.quoteID != nil ? item.post.canQuote(by: account.accountID) : item.post.actions?.allowsReply != false
+        else {
+            targetUnavailable = true
+            return
+        }
+        source = item
+        var updated = draft
+        if draft.quoteID != nil {
+            updated.quoteVisibility = item.post.visibility
+            updated.quoteIsRemote = item.author.isRemote
+            updated.needsApproval = item.post.actions?.requiresQuoteApproval
+        } else {
+            updated.replyVisibility = item.post.visibility
+            updated.needsApproval = item.post.actions?.requiresReplyApproval
+        }
+        if updated != draft { draft = updated }
+    }
+
+    func restoreSource(using client: any SocialService) async {
+        guard let id = targetID, source == nil else { return }
+        previewFailed = false
+        do {
+            let item = try await client.preview(id)
+            guard !Task.isCancelled, !isFinished, targetID == id, source == nil else { return }
+            prepare(item, as: account)
+        } catch {
+            guard !Task.isCancelled, !isFinished, targetID == id, source == nil else { return }
+            if error as? TimelineLoadError == .notFound { targetUnavailable = true }
+            previewFailed = true
+        }
+    }
+
+    static func newQuote(_ item: TimelineItem, as account: SignedInAccount) -> PostDraft? {
+        guard item.post.accountID == item.author.id, item.post.canQuote(by: account.accountID) else { return nil }
+        var draft = PostDraft()
+        draft.quoteID = item.post.id
+        draft.quoteVisibility = item.post.visibility
+        draft.quoteIsRemote = item.author.isRemote
+        draft.needsApproval = item.post.actions?.requiresQuoteApproval
+        draft.apply(account.postingDefaults ?? PostingDefaults(visibility: .private))
+        return draft
     }
 
     static func redraft(_ post: Post, source: PostSource) -> PostDraft {
@@ -114,7 +185,7 @@ final class PostComposer: Identifiable {
     var needsDescriptions: Bool { account.postingDefaults?.requireDescription == true && draft.needsDescriptions }
     var remaining: Int? {
         guard draft.article == nil, let limit = account.postingDefaults?.limit else { return nil }
-        return limit - draft.text.count
+        return limit - draft.text.count - draft.spoilerText.count
     }
 
     func addRecipient(_ recipient: Account) {
@@ -126,13 +197,14 @@ final class PostComposer: Identifiable {
     }
 
     var canSaveOnServer: Bool {
-        !isFinished && !isAddingMedia && !isAutosaving && !serverConflict && !hasUnsavedChanges && draft.eventID == nil
+        validTarget && !isFinished && !isAddingMedia && !isAutosaving && !serverConflict && !hasUnsavedChanges
+            && draft.eventID == nil
             && draft.editingArticleID == nil
             && (draft.article == nil || draft.canBeArticle) && visibilities.contains(draft.visibility)
     }
 
     var canSend: Bool {
-        !isFinished && !isAddingMedia && !isAutosaving && !serverConflict && !hasUnsavedChanges
+        validTarget && !isFinished && !isAddingMedia && !isAutosaving && !serverConflict && !hasUnsavedChanges
             && visibilities.contains(draft.visibility)
             && !needsDescriptions && (remaining ?? 0) >= 0
             && (!draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -242,9 +314,13 @@ final class PostComposer: Identifiable {
         }
     }
 
-    func addMedia(_ load: () async throws -> ImportedMedia) async {
-        guard !isAddingMedia, !isFinished, draft.poll == nil, draft.attachmentCount < (draft.article == nil ? 4 : 1)
-        else { return }
+    var canAttach: Bool {
+        !isAddingMedia && !isFinished && draft.poll == nil && draft.attachmentCount < (draft.article == nil ? 4 : 1)
+    }
+
+    @discardableResult
+    func addMedia(_ load: () async throws -> ImportedMedia) async -> DraftMedia? {
+        guard canAttach else { return nil }
         isAddingMedia = true
         defer { isAddingMedia = false }
         do {
@@ -253,8 +329,10 @@ final class PostComposer: Identifiable {
             guard draft.article == nil || file.mimeType.hasPrefix("image/") else { throw CocoaError(.fileReadUnknown) }
             let attachment = try await outbox.stage(file.url, mimeType: file.mimeType, in: account.context)
             draft.media.append(attachment)
+            return attachment
         } catch {
             errorMessage = String(localized: "Could not add this media. Check the file format and available storage.")
+            return nil
         }
     }
 }

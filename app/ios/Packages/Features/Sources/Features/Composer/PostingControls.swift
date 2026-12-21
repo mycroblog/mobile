@@ -1,7 +1,41 @@
 import Domain
 import SwiftUI
 
-/// The scene presents the sheet. Each navigation bar supplies its own entry point.
+/// The trailing part of the system tab accessory starts a post without changing tabs.
+struct TimelineComposerEntry: View {
+    let context: ReaderContext
+    @Environment(\.posting) private var posting
+
+    var body: some View {
+        if let posting, posting.account.context == context {
+            HStack(spacing: 12) {
+                Button("Server Drafts", systemImage: "doc") { posting.browse() }
+                    .labelStyle(.iconOnly)
+                    .padding(.horizontal, 8)
+                Divider().padding(.vertical, 10)
+                Button {
+                    posting.open(nil, false)
+                } label: {
+                    HStack {
+                        Text("New Post").font(.headline)
+                        Spacer(minLength: 4)
+                        HandleText(address: posting.account.address)
+                            .font(.caption).lineLimit(1).truncationMode(.middle)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "square.and.pencil").font(.title3)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("New Post")
+                .accessibilityValue(Text(verbatim: posting.account.address))
+            }
+            .padding(.horizontal)
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
 struct PostingControls: ViewModifier {
     let context: ReaderContext
     var threadID: String?
@@ -14,19 +48,15 @@ struct PostingControls: ViewModifier {
         if let posting, posting.account.context == context {
             content
                 .toolbar {
-                    ToolbarItem(placement: .secondaryAction) {
-                        if let event = reply?.post.eventID, let openEvent {
+                    if let event = reply?.post.eventID, let openEvent {
+                        ToolbarItem(placement: .secondaryAction) {
                             Button("Event Board", systemImage: "calendar") { openEvent.open(event) }
-                        } else if threadID == nil {
-                            Button("Server Drafts", systemImage: "doc", action: posting.browse)
                         }
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        if threadID == nil {
-                            Button("New Post", systemImage: "square.and.pencil") { posting.open(nil, false) }
-                        } else if let reply, reply.post.actions?.allowsReply != false,
-                            reply.post.unshownParts?.contains(.eventBoard) != true
-                        {
+                    if let reply, reply.post.actions?.allowsReply != false,
+                        reply.post.unshownParts?.contains(.eventBoard) != true
+                    {
+                        ToolbarItem(placement: .topBarTrailing) {
                             Button("Reply", systemImage: "arrowshape.turn.up.left") { posting.open(reply, false) }
                         }
                     }

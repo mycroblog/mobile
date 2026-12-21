@@ -111,7 +111,7 @@ extension PostPage {
 }
 
 extension Post {
-    package init(_ status: Components.Schemas.Status) {
+    package init(_ status: Components.Schemas.Status, includingQuote: Bool = true) {
         let emojis = status.emojis.compactMap { CustomEmoji($0) }
         self.init(
             id: status.id,
@@ -133,7 +133,7 @@ extension Post {
                 boosts: status.boostsCount,
                 favourites: status.favouritesCount
             ),
-            unshownParts: Self.unshownParts(of: status)
+            unshownParts: nil
         )
         language = status.language
         followedTags = status.followedTags
@@ -153,7 +153,12 @@ extension Post {
         if !status.filtered.isEmpty { filterTitles = status.filtered.map { $0.filter.title } }
         eventID = status.eventBoard?.value1.eventId
         voiceRoomID = status.voiceRoom?.id
+        let summary = status.reactions.map {
+            PostReaction($0.value1, count: $0.value2.count, me: $0.value2.me == true)
+        }
+        reactions = summary
         if status.favourited != nil || status.boosted != nil || status.bookmarked != nil || status.visibility == .direct
+            || status.reactions.contains(where: { $0.value2.me != nil })
         {
             actions = PostActions(
                 favourited: status.favourited == true, boosted: status.boosted == true,
@@ -172,10 +177,23 @@ extension Post {
         actions?.approval = status.approval?.value1.rawValue
         actions?.pinned = status.pinned
         actions?.muted = status.muted
-        actions?.reaction = status.reactions.first { $0.value2.me == true }?.value1.name
+        actions?.reaction = summary.first(where: \.me)?.name
         actions?.allowsQuote = status.permissions?.value1.quote.value1 != .denied
-        actions?.quotedPostID = status.quote?.value1.quotedStatus?.id
-        actions?.quoteState = status.quote?.value1.state.rawValue
+        if includingQuote, let payload = status.quote?.value1 {
+            let state = payload.state.rawValue
+            var item: TimelineItem?
+            if let source = payload.quotedStatus,
+                ["accepted", "legacy", "muted_account", "blocked_domain"].contains(state),
+                source.account.unavailable != true
+            {
+                item = TimelineItem(
+                    id: source.id, post: Post(source, includingQuote: false), author: Account(source.account))
+            }
+            let preview = PostQuote(state: state, source: item)
+            quote = preview
+            actions?.quotedPostID = preview.postID
+            actions?.quoteState = state
+        }
         if let policy = status.interactionPolicy?.value1 {
             actions?.rules = ["reply": policy.reply, "announce": policy.announce.value1, "quote": policy.quote]
                 .compactMapValues {
@@ -193,11 +211,6 @@ extension Post {
         }
     }
 
-    private static func unshownParts(of status: Components.Schemas.Status) -> [UnshownPart]? {
-        var parts: [UnshownPart] = []
-        if status.quote != nil { parts.append(.quote) }
-        return parts.isEmpty ? nil : parts
-    }
 }
 
 extension Account {
@@ -238,6 +251,14 @@ extension MediaAttachment {
             aspectRatio: aspectRatio,
             url: attachment.url.flatMap(URL.init(string:))
         )
+    }
+}
+
+extension PostReaction {
+    init(_ value: Components.Schemas.ReactionEmoji, count: Int = 1, me: Bool = false) {
+        self.init(
+            name: value.name, count: count, me: me, shortcode: value.shortcode, domain: value.domain,
+            emoji: value.emoji.flatMap { CustomEmoji($0) })
     }
 }
 

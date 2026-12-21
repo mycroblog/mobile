@@ -20,6 +20,7 @@ struct ReaderSplitView: View {
     let session: ReaderSession
     @Binding var navigation: PostNavigation
     var returnToMenu: (() -> Void)?
+    let switchAccounts: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     /// The width of the split view, which is compact when it shows one column.
@@ -31,11 +32,18 @@ struct ReaderSplitView: View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
             sidebar
                 .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ServerInformationButton(session: session, context: source.context)
+                    }
                     if let returnToMenu {
                         ToolbarItem(placement: .topBarLeading) {
                             Button("More", systemImage: "chevron.backward", action: returnToMenu)
                                 .accessibilityIdentifier("BackButton")
                         }
+                    }
+                    ToolbarItem(placement: .topBarLeading) {
+                        AccountSwitcherButton(
+                            account: session.account(of: source.context), context: source.context, open: switchAccounts)
                     }
                 }
         } detail: {

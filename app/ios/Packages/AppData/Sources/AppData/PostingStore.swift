@@ -100,6 +100,7 @@ final class PostingStore: Sendable {
     func file(_ id: String) -> URL { directory.appending(component: id) }
 
     func save(_ draft: PostDraft, in context: ReaderContext, sending: Bool) throws -> String? {
+        guard !sending || draft.hasValidQuoteVisibility else { throw TimelineLoadError.invalidAnswer }
         let (key, removed) = try writer.write { db in
             guard let account = self.account(context), !account.needsSignIn else { throw AuthenticationError.signedOut }
             let old = try StoredPost.read(db, where: "id = ?", [draft.id]).first

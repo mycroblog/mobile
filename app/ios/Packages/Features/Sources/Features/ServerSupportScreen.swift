@@ -69,7 +69,7 @@ private struct SupportSection: View {
     @State private var failure: String?
 
     var body: some View {
-        Section(section.rawValue) {
+        Section(LocalizedStringKey(section.rawValue)) {
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index]
                 VStack(alignment: .leading) {
@@ -118,7 +118,7 @@ struct ServerInformation: View {
 
     var body: some View {
         ForEach([AccountSection.about, .costs, .income, .rates, .restrictions], id: \.self) { section in
-            NavigationLink(section.rawValue) {
+            NavigationLink(LocalizedStringKey(section.rawValue)) {
                 List {
                     SupportSection(section: section) { cursor in
                         if let account = session.account(of: context), !account.needsSignIn,
@@ -132,8 +132,46 @@ struct ServerInformation: View {
                         return try await lookup.supporters(
                             section, in: ReaderContext(origin: context.origin), cursor: cursor)
                     }
-                }.navigationTitle(section.rawValue)
+                }.navigationTitle(LocalizedStringKey(section.rawValue))
             }
         }
+    }
+}
+
+struct ServerInformationButton: View {
+    let session: ReaderSession
+    let context: ReaderContext
+    @State private var showing = false
+
+    var body: some View {
+        Button("Server Information", systemImage: "info.circle") { showing = true }
+            .sheet(isPresented: $showing) {
+                NavigationStack {
+                    List {
+                        ServerInformation(session: session, context: context)
+                        if let account = session.account(of: context), !account.needsSignIn,
+                            let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
+                        {
+                            NavigationLink("Detailed server finances") {
+                                AccountSectionScreen(section: .finance, tools: tools, origin: context.origin)
+                            }
+                        }
+                        if let server = session.serverNavigation(in: context),
+                            !server.supporterSections(signedIn: context.isSignedIn).isEmpty
+                        {
+                            NavigationLink("Supporters") {
+                                SupportersScreen(session: session, context: context, server: server)
+                            }
+                        }
+                    }
+                    .navigationTitle(context.host)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showing = false }
+                        }
+                    }
+                }
+            }
     }
 }

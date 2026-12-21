@@ -63,3 +63,31 @@ raise unless Beta.ios_entitlements(push: true).fetch("aps-environment") == "prod
 profiles["MycroblogShare"]["Entitlements"]["com.apple.security.application-groups"] = []
 expect_error(/App Group/) { Beta.ios_spec(profiles, "44", push: false) }
 puts "Beta settings passed"
+
+def arguments_in(text)
+  text.scan(/%(?:(\d+)\$)?(@|lld|ld|d|f)/).each_with_index.map do |(position, type), index|
+    [position ? position.to_i : index + 1, type]
+  end.sort
+end
+
+tables = File.join(Beta::IOS, "App/Resources/ja.lproj")
+%w[Localizable InfoPlist].each do |table|
+  keys = {}
+  File.foreach(File.join(tables, "#{table}.strings")) do |line|
+    next if line.strip.empty? || line.start_with?("//")
+    pair = line.match(/\A"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";\s*\z/)
+    raise "Invalid #{table} entry: #{line}" unless pair
+    key, translation = pair.captures
+    raise "Duplicate #{key}" if keys.key?(key)
+    raise "Empty translation for #{key}" if translation.strip.empty?
+    raise "Translation arguments differ for #{key}" unless arguments_in(key) == arguments_in(translation)
+    keys[key] = translation
+  end
+  expected = if table == "Localizable"
+    ["New Post", "Quote Post", "Switch Account", "App Settings", "Account Settings", "push.new-notification"]
+  else
+    %w[NSCameraUsageDescription NSMicrophoneUsageDescription]
+  end
+  expected.each { |key| keys.fetch(key) }
+end
+puts "Japanese localization passed"

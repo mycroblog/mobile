@@ -87,17 +87,30 @@ final class PublicTimelineFlowTests: XCTestCase {
         return reached(waiting: 3)
     }
 
-    /// Opens the server screen, from Home before a server is chosen, else from Settings.
-    func openTheServerScreen(in app: XCUIApplication) {
+    /// A relaunch can start on any destination, with or without a guest server.
+    static func chooseServer(_ origin: URL, in app: XCUIApplication) {
+        let home = app.tabBars.buttons["Home"]
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        home.tap()
         let choose = app.buttons["Choose a Server"]
-        if choose.waitForExistence(timeout: 5) {
+        if choose.waitForExistence(timeout: 2) {
             choose.tap()
-            return
+        } else {
+            let switcher = app.buttons["switch-account"]
+            XCTAssertTrue(switcher.waitForExistence(timeout: 5))
+            switcher.tap()
+            let change = app.buttons["Change Server"]
+            XCTAssertTrue(change.waitForExistence(timeout: 5), "the account switcher has no Change Server")
+            change.tap()
         }
-        openDestination("Settings", in: app)
-        let change = app.buttons["Change Server"]
-        XCTAssertTrue(change.waitForExistence(timeout: 5), "Settings has no Change Server")
-        change.tap()
+        let address = app.textFields.firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5), "the server screen has no address field")
+        address.tap()
+        address.typeText(origin.absoluteString)
+        app.buttons["Look up"].tap()
+        let read = app.buttons["Read This Server"]
+        XCTAssertTrue(read.waitForExistence(timeout: 15), "the local my was not found")
+        read.tap()
     }
 
     /// Opens the destination `name` from the tab bar, or from More when it does not fit there.
@@ -122,20 +135,24 @@ final class PublicTimelineFlowTests: XCTestCase {
         let warned = posts.first { !$0.spoiler.isEmpty }
         let app = XCUIApplication()
         // The flow reads without an account: forget those an earlier run left in the Keychain.
-        app.launchArguments = ["-accountsForTesting", ""]
-        app.launch()
+        app.launchInEnglish(accounts: "")
 
-        openTheServerScreen(in: app)
-        let address = app.textFields.firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: 5), "the server screen has no address field")
-        address.tap()
-        address.typeText(try myURL().absoluteString)
-        app.buttons["Look up"].tap()
-        let read = app.buttons["Read This Server"]
-        XCTAssertTrue(read.waitForExistence(timeout: 15), "the local my was not found")
-        read.tap()
-
+        Self.chooseServer(try myURL(), in: app)
         openDestination("Local", in: app)
+        let info = app.buttons["Server Information"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        info.tap()
+        XCTAssertTrue(app.buttons["About This Server"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Change Server"].exists)
+        app.buttons["Done"].tap()
+        let switcher = app.buttons["switch-account"]
+        XCTAssertTrue(switcher.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        switcher.tap()
+        XCTAssertTrue(app.buttons["Change Server"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add Account"].exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 5))
+
         // The timeline comes back where the reader of an earlier run left it: go up to the newest post.
         let newestPost = element(containing: Self.start(of: newest.text), in: app)
         XCTAssertTrue(
@@ -180,8 +197,7 @@ final class PublicTimelineFlowTests: XCTestCase {
         _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
         app.terminate()
         // A relaunch as a person's: nothing forgotten.
-        app.launchArguments = []
-        app.launch()
+        app.launchInEnglish()
 
         XCTAssertTrue(app.tabBars.buttons["Local"].waitForExistence(timeout: 10), "a relaunch forgot the server")
         XCTAssertFalse(app.buttons["Choose a Server"].exists, "a relaunch asks for a server again")

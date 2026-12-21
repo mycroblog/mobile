@@ -39,6 +39,35 @@ extension APIClient {
         }
     }
 
+    public func preview(_ id: String) async throws -> TimelineItem {
+        guard let item = try await post(id: id).items.first else { throw TimelineLoadError.notFound }
+        let relation = try await relationship(item.author.id)
+        guard !relation.blocking, !relation.muting else { throw TimelineLoadError.notFound }
+        if item.author.isRemote {
+            guard let domain = item.author.handle?.dropFirst().split(separator: "@").last?.lowercased() else {
+                throw TimelineLoadError.notFound
+            }
+            var cursor: String?
+            var seen = Set<String>()
+            repeat {
+                switch try await generated.listDomainMutes(query: .init(cursor: cursor)) {
+                case .ok(let response):
+                    let page = try response.body.json
+                    if page.value2.items.contains(where: {
+                        let name = $0.domain.lowercased()
+                        return domain == name || domain.hasSuffix("." + name)
+                    }) {
+                        throw TimelineLoadError.notFound
+                    }
+                    cursor = page.value1.nextCursor
+                    if let cursor, !seen.insert(cursor).inserted { throw TimelineLoadError.invalidAnswer }
+                case .default(let status, let error): throw Self.timelineError(status: status, error)
+                }
+            } while cursor != nil
+        }
+        return item
+    }
+
     public func sharedDraft(_ link: SharedLink, as account: SignedInAccount, defaults: PostingDefaults) async throws
         -> PostDraft
     {
@@ -61,8 +90,7 @@ extension APIClient {
             guard post.eventID == nil, post.unshownParts?.contains(.eventBoard) != true,
                 link.isReply
                     ? post.actions?.allowsReply != false
-                    : post.actions?.allowsQuote != false && post.visibility != .direct
-                        && (post.visibility != .private || post.accountID == account.accountID)
+                    : post.canQuote(by: account.accountID)
             else {
                 throw TimelineLoadError.invalidAnswer
             }
@@ -71,6 +99,10 @@ extension APIClient {
         draft.separateDraft = true
         draft.missingTarget = link.target != nil && item == nil
         draft.quoteID = link.isReply ? nil : item?.post.id
+        if !link.isReply {
+            draft.quoteIsRemote = item?.author.isRemote
+            draft.quoteVisibility = item?.post.visibility
+        }
         draft.needsApproval =
             link.isReply ? item?.post.actions?.requiresReplyApproval : item?.post.actions?.requiresQuoteApproval
         draft.replyVisibility = item?.post.visibility

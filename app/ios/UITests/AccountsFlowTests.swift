@@ -1,6 +1,15 @@
 import Foundation
 import XCTest
 
+extension XCUIApplication {
+    /// nil keeps the persisted accounts across launches. An empty argument explicitly clears them.
+    @MainActor func launchInEnglish(accounts: String? = nil) {
+        launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if let accounts { launchArguments += ["-accountsForTesting", accounts] }
+        launch()
+    }
+}
+
 /// A person with two accounts switches between them, each keeping the post it opened, and signs one out, which leaves
 /// nothing of it; an account whose refresh token my refused asks to sign in again, once per launch (#44, ADR-0007 §3,
 /// §4, §6). The browser sign-in cannot run on the simulator against the local my, so the accounts are signed in through
@@ -41,8 +50,7 @@ final class AccountsFlowTests: XCTestCase {
 
     func launch(signedInAs accounts: [Account]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-accountsForTesting", accounts.map(\.seamEntry).joined(separator: ";")]
-        app.launch()
+        app.launchInEnglish(accounts: accounts.map(\.seamEntry).joined(separator: ";"))
         return app
     }
 
@@ -51,8 +59,7 @@ final class AccountsFlowTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         _ = app.wait(for: .runningBackgroundSuspended, timeout: 10)
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchInEnglish()
     }
 
     /// Opens the destination `name` from the tab bar, or from More when it does not fit there.
@@ -70,21 +77,38 @@ final class AccountsFlowTests: XCTestCase {
         row.tap()
     }
 
-    /// The row of `account` in the Accounts section of Settings.
     func row(of account: Account, in app: XCUIApplication) -> XCUIElement {
-        app.buttons["settings-account-\(account.address)"]
+        app.buttons["switch-to-\(account.address)"]
     }
 
-    /// Opens Settings and shows `account` from its row, which is checked then.
+    /// Returning to Home preserves the other timeline's open thread.
+    func openAccounts(in app: XCUIApplication) {
+        openDestination("Home", in: app)
+        let button = app.buttons["switch-account"]
+        XCTAssertTrue(button.waitForExistence(timeout: 15))
+        button.tap()
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
+    }
+
+    func cancelAccountSwitch(in app: XCUIApplication) {
+        let cancel = app.buttons["Cancel"]
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+    }
+
     func show(_ account: Account, in app: XCUIApplication) {
-        openDestination("Settings", in: app)
+        openAccounts(in: app)
         let accountRow = row(of: account, in: app)
-        XCTAssertTrue(accountRow.waitForExistence(timeout: 10), "Settings does not list \(account.address)")
+        XCTAssertTrue(accountRow.waitForExistence(timeout: 10))
         accountRow.tap()
-        XCTAssertTrue(
-            accountRow.wait(for: \.isSelected, toEqual: true, timeout: 5),
-            "the row of \(account.address) is not checked after tapping it"
-        )
+        XCTAssertTrue(accountRow.waitForNonExistence(timeout: 5), "the switcher did not close")
+        assertShowing(account, in: app)
+    }
+
+    func assertShowing(_ account: Account, in app: XCUIApplication) {
+        // The sheet dismisses before the selected account takes effect.
+        let selected = NSPredicate(format: "identifier == %@ AND value == %@", "switch-account", account.address)
+        XCTAssertTrue(app.buttons.matching(selected).firstMatch.waitForExistence(timeout: 10))
     }
 
     /// Opens Local and the newest post on it, and returns the thread's navigation bar.
@@ -103,14 +127,13 @@ final class AccountsFlowTests: XCTestCase {
     func testMediaPostSurvivesLeavingTheAppDuringUpload() async throws {
         let reader = try await account("yuki")
         let app = XCUIApplication()
-        app.launchArguments = ["-accountsForTesting", reader.seamEntry]
         for (name, key) in [("sky.png", "TEST_PNG"), ("pattern.mp4", "TEST_MP4")] {
             let file = try XCTUnwrap(
                 Bundle(for: AccountsFlowTests.self).url(
                     forResource: name, withExtension: nil, subdirectory: "posting"))
             app.launchEnvironment[key] = try Data(contentsOf: file).base64EncodedString()
         }
-        app.launch()
+        app.launchInEnglish(accounts: reader.seamEntry)
         openDestination("Home", in: app)
         let button = app.buttons["New Post"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
@@ -239,10 +262,9 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(read.firstMatch.waitForExistence(timeout: 20))
         openDestination("Home", in: app)
         app.terminate()
-        app.launchArguments = []
         app.launchEnvironment["TEST_ALERT_ACCOUNT"] = reader.address
         app.launchEnvironment["TEST_ALERT_ID"] = String(identifier.dropFirst("notification-".count))
-        app.launch()
+        app.launchInEnglish()
         XCTAssertTrue(post.waitForExistence(timeout: 30), "a cold start from the alert did not open the post")
         XCTAssertTrue(post.label.contains(marker))
         app.navigationBars.buttons["BackButton"].tap()
@@ -281,11 +303,12 @@ final class AccountsFlowTests: XCTestCase {
         let app = launch(signedInAs: [yuki, sam])
 
         // Both accounts are listed, and the window shows the first.
-        openDestination("Settings", in: app)
-        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "Settings does not list yuki")
-        XCTAssertTrue(row(of: sam, in: app).waitForExistence(timeout: 5), "Settings does not list sam")
+        openAccounts(in: app)
+        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "The switcher does not list yuki")
+        XCTAssertTrue(row(of: sam, in: app).waitForExistence(timeout: 5), "The switcher does not list sam")
         XCTAssertTrue(row(of: yuki, in: app).isSelected, "the window does not show the first account")
         XCTAssertFalse(row(of: sam, in: app).isSelected, "two accounts are checked")
+        cancelAccountSwitch(in: app)
         // The local my offers the federated timeline to signed-in accounts only.
         XCTAssertTrue(app.tabBars.buttons["Federated"].exists, "a signed-in account is not offered Federated")
 
@@ -300,15 +323,15 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(thread.waitForExistence(timeout: 10), "yuki's Local lost the post yuki opened")
 
         // Sam is signed out from its row, which asks first.
-        openDestination("Settings", in: app)
+        openAccounts(in: app)
         let samRow = row(of: sam, in: app)
         XCTAssertTrue(samRow.waitForExistence(timeout: 5))
-        samRow.swipeLeft()
-        // Settings has a Sign Out of the shown account too: the swipe's is the one level with sam's row.
-        let swiped = app.buttons.matching(identifier: "Sign Out").allElementsBoundByIndex.first {
-            $0.frame.midY > samRow.frame.minY && $0.frame.midY < samRow.frame.maxY
-        }
-        let signOut = try XCTUnwrap(swiped, "swiping sam's row offers no Sign Out: \(app.debugDescription)")
+        // A full swipe could invoke the action directly instead of exposing its button.
+        let start = samRow.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        let end = samRow.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        let signOut = app.buttons["Sign Out"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 5), "swiping sam's row offers no Sign Out")
         signOut.tap()
         let sheet = app.sheets.buttons["Sign Out"]
         let alert = app.alerts.buttons["Sign Out"]
@@ -319,6 +342,9 @@ final class AccountsFlowTests: XCTestCase {
         (sheet.exists ? sheet : alert).tap()
         XCTAssertTrue(samRow.waitForNonExistence(timeout: 15), "sam is still listed after signing out")
         XCTAssertTrue(row(of: yuki, in: app).exists, "yuki left with sam")
+        XCTAssertTrue(row(of: yuki, in: app).isSelected)
+        cancelAccountSwitch(in: app)
+        assertShowing(yuki, in: app)
 
         // Nothing of sam is left: my no longer takes its token, and a relaunch knows only yuki.
         var status = 0
@@ -331,7 +357,7 @@ final class AccountsFlowTests: XCTestCase {
         let yukiStatus = try await LocalMySignIn.shared.verifyStatus(of: yuki.tokens.accessToken)
         XCTAssertEqual(yukiStatus, 200, "signing sam out revoked yuki's token")
         relaunch(app)
-        openDestination("Settings", in: app)
+        openAccounts(in: app)
         XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "a relaunch lost yuki")
         XCTAssertFalse(row(of: sam, in: app).exists, "a relaunch brought sam back")
     }
@@ -339,8 +365,10 @@ final class AccountsFlowTests: XCTestCase {
     func testAnAccountWhoseRefreshTokenWasRefusedAsksToSignInAgainOncePerLaunch() async throws {
         let yuki = try await account("yuki")
         let app = launch(signedInAs: [yuki])
-        openDestination("Settings", in: app)
-        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "Settings does not list yuki")
+        openAccounts(in: app)
+        XCTAssertTrue(row(of: yuki, in: app).waitForExistence(timeout: 15), "The switcher does not list yuki")
+
+        cancelAccountSwitch(in: app)
 
         // my refuses the tokens from now on, as after 30 days unused.
         try await LocalMySignIn.shared.revoke(yuki.tokens.refreshToken)
@@ -362,13 +390,14 @@ final class AccountsFlowTests: XCTestCase {
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Not Now did not close the alert")
 
         // The account stays, marked, and the alert does not come back in this launch.
-        openDestination("Settings", in: app)
+        openAccounts(in: app)
         let yukiRow = row(of: yuki, in: app)
         XCTAssertTrue(yukiRow.waitForExistence(timeout: 5), "the expired account was removed")
         XCTAssertTrue(
             yukiRow.label.contains("sign in again"), "the row does not say to sign in again: \(yukiRow.label)")
-        openDestination("Home", in: app)
-        openDestination("Settings", in: app)
+        cancelAccountSwitch(in: app)
+        openAccounts(in: app)
+        XCTAssertTrue(yukiRow.waitForExistence(timeout: 5))
         XCTAssertFalse(app.alerts["Sign In Again"].waitForExistence(timeout: 3), "the alert came back in one launch")
     }
 }

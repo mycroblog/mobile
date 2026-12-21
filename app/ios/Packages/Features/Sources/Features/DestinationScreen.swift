@@ -6,6 +6,7 @@ import SwiftUI
 struct RootActions {
     /// Opens the screen that looks up a server, to read it or to sign in to it.
     let chooseServer: () -> Void
+    let switchAccounts: () -> Void
     let editNavigation: (SignedInAccount) -> Void
     /// Shows a top-level destination.
     let open: (TopLevelDestination) -> Void
@@ -47,6 +48,22 @@ struct DestinationScreen: View {
     let actions: RootActions
 
     var body: some View {
+        content.toolbar {
+            if destination == .home || destination == .notifications || destination.publicTimeline != nil {
+                if let context {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ServerInformationButton(session: session, context: context)
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    AccountSwitcherButton(
+                        account: session.account(of: context), context: context, open: actions.switchAccounts)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch destination {
         case .home:
             HomeScreen(
@@ -67,7 +84,7 @@ struct DestinationScreen: View {
                 DestinationAccess(destination: destination)
             }
         case .settings:
-            SettingsScreen(session: session, shown: context, signingIn: signingIn, actions: actions)
+            SettingsScreen(account: session.account(of: context), actions: actions)
         case .notifications:
             if let account = session.account(of: context) {
                 // The root shows the list whenever this account can use its store.

@@ -50,6 +50,34 @@ struct LiveTimelineTests {
         #expect(try await !store.snapshot(of: .home, in: context).hasOlder)
     }
 
+    @Test func reactionResultsUpdateEveryCachedCopyAndCanBeCleared() async throws {
+        var original = StubServer.post("original")
+        var boost = StubServer.post("boost")
+        boost.boostOf = original.id
+        try await sync.apply(.update(page(boost, including: [original])), to: .home, in: context)
+        try await sync.apply(.update(page(original)), to: .local, in: context)
+        for counts in [[PostReaction(name: "🌱", count: 1, me: true)], []] {
+            original.reactions = counts
+            try await sync.apply(.edit(page(original)), to: .home, in: context)
+            #expect(try await store.snapshot(of: .home, in: context).items.first?.post.reactions == counts)
+            #expect(try await store.snapshot(of: .local, in: context).items.first?.post.reactions == counts)
+        }
+    }
+
+    @Test func deletingAnEmbeddedPostClearsTheQuoteEvenWithoutAStandaloneRecord() async throws {
+        let source = StubServer.post("source")
+        var post = StubServer.post("quote")
+        post.quote = PostQuote(
+            state: "accepted", source: TimelineItem(id: source.id, post: source, author: StubServer.author))
+        try await sync.apply(.update(page(post)), to: .home, in: context)
+        #expect(try await store.snapshot(of: .home, in: context).items.first?.post.quote?.isAvailable == true)
+        try await sync.apply(.delete(source.id), to: .home, in: context)
+        let quote = try await store.snapshot(of: .home, in: context).items.first?.post.quote
+        #expect(quote?.state == "deleted")
+        #expect(quote?.author == nil)
+        #expect(quote?.postID == nil)
+    }
+
     @Test func unknownEditsAndDeletionsLeaveNoRecord() async throws {
         let post = StubServer.post("not-seen")
         try await sync.apply(.edit(page(post)), to: .home, in: context)

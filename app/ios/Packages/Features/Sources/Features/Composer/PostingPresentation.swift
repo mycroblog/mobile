@@ -71,6 +71,8 @@ struct PostingPresentation: ViewModifier {
                     selected = nil
                     browsing = false
                     composer = nil
+                } else if let account {
+                    if let composer { composer.updateAccount(account) } else { restore() }
                 }
             }
             .alert("Could Not Open Draft", isPresented: $failedToOpen) {
@@ -104,8 +106,10 @@ struct PostingPresentation: ViewModifier {
                 draftAccount = account.id
                 browsing = true
             },
-            present: { proposed in
-                guard activeAccountID == account.id, session.account(of: account.context) == account else { return }
+            presentWithSource: { proposed, source in
+                guard activeAccountID == account.id, let current = session.account(of: account.context),
+                    !current.needsSignIn
+                else { return }
                 do {
                     let draft: PostDraft
                     if let saved = try outbox.draft(target: proposed.storageTarget, in: account.context) {
@@ -118,7 +122,9 @@ struct PostingPresentation: ViewModifier {
                     draftTarget = draft.storageTarget
                     draftID = draft.id
                     pendingMessage = draft.isNewMessage ? draft.id : nil
-                    composer = session.composer(for: account, draft: draft)
+                    let editor = session.composer(for: current, draft: draft)
+                    editor?.prepare(source, as: current)
+                    composer = editor
                 } catch {
                     failedToOpen = true
                 }
@@ -134,7 +140,9 @@ struct PostingPresentation: ViewModifier {
                 clearRoute()
                 return
             }
-            composer = session.composer(for: posting.account, draft: draft)
+            let editor = session.composer(for: posting.account, draft: draft)
+            editor?.prepare(nil, as: posting.account)
+            composer = editor
         } catch {
             failedToOpen = true
         }
@@ -152,33 +160,27 @@ struct Posting {
     let outbox: any PostOutbox
     let share: (SharedLink) -> Void
     let browse: () -> Void
-    let present: (PostDraft) -> Void
+    let presentWithSource: (PostDraft, TimelineItem?) -> Void
+
+    func present(_ draft: PostDraft) { presentWithSource(draft, nil) }
 
     func open(_ item: TimelineItem?, _ direct: Bool) {
+        guard direct || item?.post.actions?.allowsReply != false else { return }
         var draft = direct ? PostComposer.newMessage() : PostComposer.newDraft(replyingTo: item, as: account)
         if direct, let defaults = account.postingDefaults { draft.apply(defaults) }
-        present(draft)
+        presentWithSource(draft, direct ? nil : item)
     }
 
     func openBoard(_ event: String, replyingTo item: TimelineItem? = nil) {
-        guard item == nil || item?.post.eventID == event else { return }
+        guard item == nil || item?.post.eventID == event, item?.post.actions?.allowsReply != false else { return }
         var draft = PostComposer.newDraft(replyingTo: item, as: account)
         draft.eventID = event
-        present(draft)
+        presentWithSource(draft, item)
     }
 
     func openQuote(_ item: TimelineItem) {
-        guard item.post.eventID == nil, item.post.visibility != .direct,
-            item.post.visibility != .private || item.post.accountID == account.accountID,
-            item.post.actions?.allowsQuote != false
-        else { return }
-        var draft = PostDraft()
-        draft.quoteID = item.post.id
-        draft.needsApproval = item.post.actions?.requiresQuoteApproval
-        draft.visibility = item.post.visibility
-        draft.replyVisibility = item.post.visibility
-        draft.apply(account.postingDefaults ?? PostingDefaults(visibility: .private))
-        present(draft)
+        guard let draft = PostComposer.newQuote(item, as: account) else { return }
+        presentWithSource(draft, item)
     }
 }
 

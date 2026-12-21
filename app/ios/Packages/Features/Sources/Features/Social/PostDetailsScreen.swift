@@ -104,7 +104,10 @@ struct PostDetailsScreen: View {
                     dismiss()
                     profile(id)
                 } label: {
-                    Text(verbatim: entry.title)
+                    HStack {
+                        if let reaction = entry.reaction { ReactionGlyph(reaction: reaction) }
+                        Text(verbatim: entry.title)
+                    }
                 }
             } else if !entry.title.isEmpty {
                 Text(verbatim: entry.title).font(.headline)

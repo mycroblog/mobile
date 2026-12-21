@@ -2,7 +2,7 @@ import Domain
 import SwiftUI
 
 /// A post as every list of posts shows it (#41): who boosted it, the author, the time, the content warning, the
-/// content, the media and the counts. VoiceOver reads it as one element, whose links and buttons are its actions.
+/// content and media. VoiceOver reads the body together and presents the quote and actions separately.
 ///
 /// A tap on the post, not on a link or a button of it, opens it with `open` (#43); a tap on a medium opens the media
 /// viewer. The post opened in its thread is emphasized and shows its full time.
@@ -19,6 +19,13 @@ struct PostView: View {
     var open: (() -> Void)?
     /// Whether the post is the one opened in its thread.
     var isFocused = false
+    var openRelated: ((String) -> Void)?
+    var rowIdentifier: String?
+    @Environment(\.openAuthor) private var openAuthor
+
+    private func related(_ id: String) {
+        if let openRelated { openRelated(id) } else { openSocial?.open(.thread(id)) }
+    }
 
     @Environment(\.openURL) private var openURL
     @Environment(\.openSocial) private var openSocial
@@ -66,7 +73,25 @@ struct PostView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 12)
         } else {
-            visiblePost.environment(
+            VStack(alignment: .leading, spacing: 0) {
+                visiblePost
+                    .accessibilityIdentifier(rowIdentifier ?? "post-\(item.id)")
+                if !isContentHidden, let quote = post.quote {
+                    QuotedPostCard(quote: quote, open: related)
+                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
+                }
+                if let socialModel {
+                    SocialPostControls(
+                        model: socialModel, item: item, open: related, contentVisible: !isContentHidden,
+                        focused: isFocused
+                    )
+                    .id(post.id)
+                } else if !isContentHidden, !post.reactions.isEmpty {
+                    PostReactions(post: post)
+                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
+                        .padding(.bottom, 4)
+                }
+            }.environment(
                 \.openURL,
                 OpenURLAction { url in
                     openLink(url)
@@ -82,8 +107,17 @@ struct PostView: View {
                 BoostedByLine(booster: booster)
             }
             avatarLayout {
-                Avatar(url: item.author.avatar)
-                    .frame(width: avatarSize, height: avatarSize)
+                if let openAuthor, socialModel != nil {
+                    Button {
+                        openAuthor.open(item.author.id)
+                    } label: {
+                        Avatar(url: item.author.avatar).frame(width: avatarSize, height: avatarSize)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("View Profile")
+                } else {
+                    Avatar(url: item.author.avatar).frame(width: avatarSize, height: avatarSize)
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     header
                     if let warning = post.displayedWarning {
@@ -132,11 +166,14 @@ struct PostView: View {
                     if isFocused {
                         fullTime
                     }
-                    PostCountsView(counts: post.counts)
+                    if socialModel == nil {
+                        PostCountsView(counts: post.counts)
+                    }
                 }
             }
         }
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, !isContentHidden && (socialModel != nil || !post.reactions.isEmpty) ? 2 : 12)
         .contentShape(Rectangle())
         .onTapGesture { open?() }
         .accessibilityElement(children: .combine)

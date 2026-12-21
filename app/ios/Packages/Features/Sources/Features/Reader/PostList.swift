@@ -1,13 +1,29 @@
 import Domain
+import Observation
 import SwiftUI
 
-/// Visible row frames are transient. Only an ID and its distance from the viewport travel across layouts.
+/// Frames use the enclosing scroll view's coordinates. Its content inset is the sole
+/// origin of the unobscured viewport; a safe-area inset is not an additional offset.
+@Observable
 final class PostListGeometry {
-    var frames: [String: CGRect] = [:]
-    var inset: CGFloat = 0
-    var offset: CGFloat = 0
-    var height: CGFloat = .infinity
-    var interacting = false
+    enum Adjustment: Equatable {
+        case locate(String)
+        case offset(CGFloat)
+    }
+
+    @ObservationIgnored var frames: [String: CGRect] = [:]
+    @ObservationIgnored var inset: CGFloat = 0
+    @ObservationIgnored var offset: CGFloat = 0
+    @ObservationIgnored var height: CGFloat = .infinity
+    @ObservationIgnored private var contentHeight: CGFloat = .infinity
+    @ObservationIgnored private var active = false
+    @ObservationIgnored private var initialized = false
+    @ObservationIgnored private var interacting = false
+    @ObservationIgnored private var scrolled = false
+    @ObservationIgnored private var anchor: ReadingPosition?
+    @ObservationIgnored private var locating = false
+    @ObservationIgnored private var lastOffset: CGFloat?
+    private(set) var revision = 0
 
     func position(at id: String) -> ReadingPosition? {
         guard let frame = frames[id], frame.maxY > inset, frame.minY < inset + height else { return nil }
@@ -19,12 +35,108 @@ final class PostListGeometry {
         return first.flatMap { position(at: $0.key) }
     }
 
-    /// A row can be shorter after reflow. Keep part of it visible even if the old offset no longer fits.
+    /// A reflow can make a row shorter than the saved offset or shrink the viewport.
     func correction(for saved: ReadingPosition) -> CGFloat? {
         guard let frame = frames[saved.anchorID], frame.height > 0, height > 0 else { return nil }
+        let current = inset - frame.minY
+        if abs(current - saved.offset) < 1 { return 0 }
         let margin = min(44, min(frame.height, height))
         let distance = min(max(saved.offset, margin - height), frame.height - margin)
-        return frame.minY - inset + distance
+        return distance - current
+    }
+
+    func appear(saved: ReadingPosition?, focus: String?, ids: [String]) {
+        active = true
+        if !initialized {
+            initialized = true
+            anchor = saved ?? focus.map { ReadingPosition(anchorID: $0) }
+        }
+        contentChanged(ids: ids, focus: focus)
+    }
+
+    func contentChanged(ids: [String], focus: String?) {
+        if let anchor, !ids.contains(anchor.anchorID) {
+            self.anchor = focus.flatMap { ids.contains($0) ? ReadingPosition(anchorID: $0) : nil }
+        }
+        locating = false
+        lastOffset = nil
+        invalidate()
+    }
+
+    func disappear() {
+        active = false
+        interacting = false
+        scrolled = false
+    }
+
+    func viewport(top: CGFloat, height: CGFloat, offset: CGFloat, contentHeight: CGFloat) {
+        let reflow = inset != top || self.height != height || self.contentHeight != contentHeight
+        inset = top
+        self.height = height
+        self.offset = offset
+        self.contentHeight = contentHeight
+        if reflow { invalidate() }
+    }
+
+    func measure(_ id: String, frame: CGRect?) {
+        let first = frames.isEmpty
+        frames[id] = frame
+        guard let anchor else { return }
+        if id == anchor.anchorID || first { invalidate() }
+    }
+
+    private func invalidate() {
+        guard active, !interacting, anchor != nil else { return }
+        revision += 1
+    }
+
+    /// Wait for measurements, not a fixed delay. SwiftUI often keeps the correct row
+    /// after a pop or insertion; in that case neither a seek nor an offset write is needed.
+    func adjustment() -> Adjustment? {
+        guard active, !interacting, let anchor, height.isFinite, height > 0, !frames.isEmpty else { return nil }
+        guard let delta = correction(for: anchor) else {
+            guard !locating, top != nil else { return nil }
+            locating = true
+            return .locate(anchor.anchorID)
+        }
+        locating = false
+        guard abs(delta) >= 1 else {
+            lastOffset = nil
+            return nil
+        }
+        let destination = min(max(0, offset + delta), max(0, contentHeight - height))
+        guard destination.isFinite, abs(destination - offset) >= 1,
+            lastOffset.map({ abs($0 - destination) >= 1 }) ?? true
+        else { return nil }
+        lastOffset = destination
+        return .offset(destination)
+    }
+
+    func remember(_ place: ReadingPosition?) {
+        anchor = place
+        locating = false
+        lastOffset = nil
+        scrolled = false
+    }
+
+    func beginInteraction(moved: Bool) {
+        interacting = true
+        scrolled = scrolled || moved
+    }
+
+    /// Tracking includes a simple tap. It must never replace the row just opened
+    /// with the first visible row or turn a partially visible post into a scroll request.
+    func endInteraction(firstID: String?, isThread: Bool, save: (ReadingPosition?) -> Void) {
+        interacting = false
+        guard active else { return }
+        guard scrolled else {
+            invalidate()
+            return
+        }
+        scrolled = false
+        guard let top else { return }
+        remember(!isThread && top.anchorID == firstID && top.offset <= 0.5 ? nil : top)
+        save(anchor)
     }
 }
 
@@ -34,14 +146,14 @@ extension View {
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .scrollView)
             } action: { frame in
-                geometry.frames[id] = frame
+                geometry.measure(id, frame: frame)
             }
-            .onDisappear { geometry.frames[id] = nil }
+            .onDisappear { geometry.measure(id, frame: nil) }
     }
 }
 
-/// A timeline and a thread restore the same way. Only the reader's gestures and opening a post save a
-/// position. A system layout or a programmatic scroll must never replace the saved place.
+/// The live anchor belongs to this scroll view, even when another window reads
+/// the same timeline. The persisted position seeds only a newly created list.
 struct PostList<Rows: View>: View {
     let ids: [String]
     let saved: ReadingPosition?
@@ -53,7 +165,6 @@ struct PostList<Rows: View>: View {
     @State private var geometry = PostListGeometry()
     @State private var position = ScrollPosition(idType: String.self)
     @State private var visibleHeight: CGFloat = .infinity
-    @State private var restoration: Task<Void, Never>?
 
     var body: some View {
         ScrollView {
@@ -62,83 +173,53 @@ struct PostList<Rows: View>: View {
             }
             .scrollTargetLayout()
         }
-        .scrollPosition($position, anchor: .top)
+        .scrollPosition($position)
         .environment(\.visibleHeight, visibleHeight)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.safeAreaInsets.top
-        } action: { top in
-            geometry.inset = top
-        }
         .onScrollGeometryChange(for: Viewport.self) { scroll in
             Viewport(
                 size: scroll.containerSize, inset: scroll.contentInsets.top,
-                bottom: scroll.contentInsets.bottom, offset: scroll.contentOffset.y + scroll.contentInsets.top)
-        } action: { old, new in
+                bottom: scroll.contentInsets.bottom, offset: scroll.contentOffset.y + scroll.contentInsets.top,
+                contentHeight: scroll.contentSize.height)
+        } action: { _, new in
             let height = new.size.height - new.inset - new.bottom
             guard height > 0, new.size.width > 0 else { return }
-            geometry.height = height
-            geometry.inset = new.inset
-            geometry.offset = new.offset
+            geometry.viewport(top: new.inset, height: height, offset: new.offset, contentHeight: new.contentHeight)
             if visibleHeight != height { visibleHeight = height }
-            if old.size != new.size || old.inset != new.inset { restore() }
         }
         .onScrollPhaseChange { _, phase in
-            if phase == .tracking || phase == .interacting {
-                restoration?.cancel()
-                geometry.interacting = true
-            } else if phase == .idle, geometry.interacting {
-                geometry.interacting = false
-                guard let top = geometry.top else { return }
-                save(focus == nil && top.anchorID == ids.first && top.offset <= 0.5 ? nil : top)
+            switch phase {
+            case .tracking, .animating: geometry.beginInteraction(moved: false)
+            case .interacting, .decelerating: geometry.beginInteraction(moved: true)
+            case .idle: geometry.endInteraction(firstID: ids.first, isThread: focus != nil, save: save)
+            @unknown default: break
             }
         }
-        .onAppear { restore() }
+        .onAppear { geometry.appear(saved: saved, focus: focus, ids: ids) }
+        .onDisappear { geometry.disappear() }
+        .onChange(of: ids) { geometry.contentChanged(ids: ids, focus: focus) }
         .onChange(of: jump) {
-            restoration?.cancel()
+            geometry.remember(nil)
             position.scrollTo(edge: .top)
         }
-        .onDisappear {
-            restoration?.cancel()
-            geometry.interacting = false
-        }
-        .onChange(of: ids) { old, new in
-            let target = saved?.anchorID ?? focus
-            if old.first != new.first || target.map({ !old.contains($0) && new.contains($0) }) == true {
-                restore()
+        .task(id: geometry.revision) {
+            // Coalesce row and viewport measurements from the same layout pass.
+            await Task.yield()
+            guard !Task.isCancelled, let adjustment = geometry.adjustment() else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                switch adjustment {
+                case .locate(let id): position.scrollTo(id: id, anchor: .top)
+                case .offset(let y): position.scrollTo(y: y)
+                }
             }
         }
     }
 
     private func remember(_ id: String) {
-        restoration?.cancel()
-        geometry.interacting = false
-        if let place = geometry.position(at: id) { save(place) }
-    }
-
-    private func restore() {
-        guard !geometry.interacting else { return }
-        restoration?.cancel()
-        let target: ReadingPosition
-        if let saved, ids.contains(saved.anchorID) {
-            target = saved
-        } else if let focus, ids.contains(focus) {
-            target = ReadingPosition(anchorID: focus)
-        } else {
-            return
-        }
-        // Lazy stacks estimate off-screen heights. Locate the ID first, then correct only from that
-        // row's measured frame. The next gesture, resize or disappearance cancels this work.
-        restoration = Task {
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            position.scrollTo(id: target.anchorID, anchor: .top)
-            for _ in 0..<4 {
-                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-                guard let delta = geometry.correction(for: target) else { continue }
-                guard abs(delta) >= 1 else { return }
-                position.scrollTo(y: max(0, geometry.offset + delta))
-            }
-        }
+        guard let place = geometry.position(at: id) else { return }
+        geometry.remember(place)
+        save(place)
     }
 }
 
@@ -147,4 +228,5 @@ private struct Viewport: Equatable {
     let inset: CGFloat
     let bottom: CGFloat
     let offset: CGFloat
+    let contentHeight: CGFloat
 }

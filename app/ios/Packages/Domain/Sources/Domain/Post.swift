@@ -10,6 +10,8 @@ public struct Account: Sendable, Hashable, Codable, Identifiable {
     public var displayName: [ContentRun]
     /// `@` and the `acct`, such as `@alice` or `@carol@remote.example`, or nil when the account has no `acct`.
     public var handle: String?
+    /// Empty handles are unconfirmed remote accounts, never a reason to relax federation restrictions.
+    public var isRemote: Bool { handle?.dropFirst().contains("@") ?? true }
     /// The small avatar, or nil when the account has none.
     public var avatar: URL?
     /// The profile on the web.
@@ -85,6 +87,36 @@ public struct MediaAttachment: Sendable, Hashable, Codable, Identifiable {
     }
 }
 
+/// Reactions using one emoji, in the order returned by the server.
+public struct PostReaction: Sendable, Hashable, Codable, Identifiable {
+    /// The server's identifier, including the domain for a remote custom emoji.
+    public let name: String
+    public let count: Int
+    public let me: Bool
+    public let shortcode: String?
+    public let domain: String?
+    public let emoji: CustomEmoji?
+
+    public var id: String { name }
+
+    /// Remote and unavailable custom emoji are display-only.
+    public var canReact: Bool {
+        !name.isEmpty && domain == nil && !name.contains("@") && (shortcode == nil || emoji != nil)
+    }
+
+    public init(
+        name: String, count: Int, me: Bool = false, shortcode: String? = nil, domain: String? = nil,
+        emoji: CustomEmoji? = nil
+    ) {
+        self.name = name
+        self.count = count
+        self.me = me
+        self.shortcode = shortcode
+        self.domain = domain
+        self.emoji = emoji
+    }
+}
+
 /// How many replies, boosts and favourites a post has.
 public struct PostCounts: Sendable, Hashable, Codable {
     public var replies: Int
@@ -142,6 +174,12 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     /// How many media the server left out of `media`.
     public var omittedMediaCount: Int
     public var counts: PostCounts
+    // Older cached entries lack the per-emoji summary. Keep the API order, including anonymous reactions.
+    private var storedReactions: [PostReaction]?
+    public var reactions: [PostReaction] {
+        get { storedReactions ?? [] }
+        set { storedReactions = newValue.isEmpty ? nil : newValue }
+    }
     public var language: String?
     public var card: PostLinkCard?
     public var followedTags: [String]?
@@ -162,6 +200,13 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
         let prefix = ContentRun(content: .text(labels + (contentWarning == nil ? "" : " · ")))
         return [prefix] + (contentWarning ?? [])
     }
+    public var quote: PostQuote?
+
+    public func canQuote(by viewerID: String) -> Bool {
+        eventID == nil && unshownParts?.contains(.eventBoard) != true && visibility != .direct
+            && actions?.allowsQuote == true && (visibility != .private || accountID == viewerID)
+    }
+
     public var article: PostArticle?
     public var eventID: String?
     public var voiceRoomID: String?

@@ -118,9 +118,14 @@ struct TimelineScreen: View {
                                 remember(item.id)
                                 open(item.post.id)
                             }
-                        }
+                        },
+                        openRelated: { id in
+                            remember(item.id)
+                            open?(id)
+                        },
+                        rowIdentifier: "timeline-entry-\(item.id)"
                     )
-                    .accessibilityIdentifier("timeline-entry-\(item.id)")
+                    .environment(\.socialModel, social?.account.context == model.context ? social : nil)
                     .accessibilityAddTraits(isSelected(item) ? .isSelected : [])
                     .padding(.horizontal)
                     .frame(maxWidth: readableWidth)

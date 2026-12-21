@@ -31,6 +31,8 @@ public struct PostDraft: Sendable, Hashable, Codable, Identifiable {
     public var eventID: String?
     public var poll: DraftPollSettings?
     public var quoteID: String?
+    public var quoteIsRemote: Bool?
+    public var quoteVisibility: PostVisibility?
     public var article: ArticleDraft?
     public var editingArticleID: String?
     public var savedMedia: [SavedMedia]?

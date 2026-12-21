@@ -11,6 +11,7 @@ public struct NotificationItem: Sendable, Hashable, Identifiable {
     public var eventID: String?
     public var voiceRoomID: String?
     public var details: NotificationDetails
+    public var reaction: PostReaction? { details.reaction }
 
     public init(
         id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: TimelineItem? = nil,
@@ -53,6 +54,7 @@ public struct NotificationDetails: Codable, Hashable, Sendable {
     public var announcementID: String?
     public var announcement: [ContentBlock]?
     public var subject: String?
+    public var reaction: PostReaction?
     public var reason: String?
     public var date: Date?
     public var exportUntil: Date?

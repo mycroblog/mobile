@@ -1,5 +1,6 @@
 import Domain
 import SwiftUI
+import UIKit
 
 extension EnvironmentValues {
     @Entry var displayOptions = DisplayOptions()
@@ -16,6 +17,11 @@ struct DisplaySettings: View {
 
     var body: some View {
         Section("On This Device") {
+            if let settings = URL(string: UIApplication.openSettingsURLString) {
+                Link(destination: settings) {
+                    Label("App Language in iOS Settings", systemImage: "globe")
+                }
+            }
             Picker("Appearance", selection: $scheme) {
                 Text("System").tag("system")
                 Text("Light").tag("light")
@@ -50,7 +56,6 @@ struct ReaderDisplay: ViewModifier {
             .environment(\.reduceAppMotion, reduce)
             .environment(\.displayOptions, active)
             .environment(\.timeZone, active.zone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent)
-            .environment(\.locale, active.language.map { Locale(identifier: $0) } ?? .autoupdatingCurrent)
             .transaction {
                 if reduce {
                     $0.animation = nil

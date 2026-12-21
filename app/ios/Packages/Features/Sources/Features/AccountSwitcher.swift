@@ -1,0 +1,165 @@
+import Domain
+import SwiftUI
+
+struct AccountSwitcherButton: View {
+    let account: SignedInAccount?
+    let context: ReaderContext?
+    let open: () -> Void
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 30
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 3) {
+                if let account {
+                    let side = min(iconSize, 34)
+                    AccountAvatar(account: account).frame(width: side, height: side)
+                } else {
+                    Image(systemName: "person.crop.circle").font(.title2)
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Switch Account")
+        .accessibilityValue(Text(verbatim: account?.address ?? context?.host ?? ""))
+        .accessibilityIdentifier("switch-account")
+    }
+}
+
+struct AccountSwitcher: View {
+    let session: ReaderSession
+    let context: ReaderContext?
+    let actions: RootActions
+    let select: (AccountChoice) -> Void
+    @State private var signingOut: SignedInAccount?
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(session.accounts) { account in
+                        Button {
+                            select(.show(account.context))
+                        } label: {
+                            AccountIdentity(account: account, isShown: context == account.context)
+                        }
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(context == account.context ? .isSelected : [])
+                        .accessibilityIdentifier("switch-to-\(account.address)")
+                        .swipeActions {
+                            Button("Sign Out") { signingOut = account }.tint(.red)
+                        }
+                        .contextMenu {
+                            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                                signingOut = account
+                            }
+                        }
+                        .confirmsSignOut(
+                            of: account,
+                            isPresented: Binding(
+                                get: { signingOut?.id == account.id },
+                                set: { if !$0, signingOut?.id == account.id { signingOut = nil } }),
+                            actions: actions)
+                    }
+                    if let guest = session.server?.context {
+                        Button {
+                            select(.show(guest))
+                        } label: {
+                            HStack {
+                                Image(systemName: "globe").frame(width: avatarSize, height: avatarSize)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading) {
+                                    Text("Without an Account")
+                                    HandleText(address: guest.host).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if context == guest {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                                }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(guest == context ? .isSelected : [])
+                    }
+                }
+                Section {
+                    if let context {
+                        Button {
+                            select(.addHere(context))
+                        } label: {
+                            Label("Sign In to \(HandleText.breakable(context.host))", systemImage: "person.badge.plus")
+                        }
+                    }
+                    Button("Add Account", systemImage: "plus.circle") { select(.chooseServer) }
+                }
+                if session.server != nil {
+                    Section {
+                        Button("Change Server", systemImage: "globe") { select(.chooseServer) }
+                    } header: {
+                        Text("Guest Browsing")
+                    }
+                }
+                if !session.accounts.isEmpty {
+                    Section {
+                        Text("Swipe an account to sign out on this device.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Switch Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct AccountIdentity: View {
+    let account: SignedInAccount
+    let isShown: Bool
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AccountAvatar(account: account).frame(width: avatarSize, height: avatarSize)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: account.displayName).font(.headline)
+                HandleText(address: account.address).font(.subheadline).foregroundStyle(.secondary)
+                if account.needsSignIn {
+                    Text("Signed out by its server; notifications stopped. Tap to sign in again.")
+                        .font(.subheadline)
+                        .foregroundStyle(.red)
+                }
+            }
+            Spacer()
+            if isShown {
+                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct AccountAvatar: View {
+    let account: SignedInAccount
+
+    var body: some View {
+        Group {
+            if let url = account.avatar {
+                Avatar(url: url).clipShape(Circle())
+            } else {
+                Circle().fill(.tint.opacity(0.15)).overlay {
+                    Text(verbatim: String(account.username.prefix(1)).uppercased())
+                        .font(.headline).foregroundStyle(.tint)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}

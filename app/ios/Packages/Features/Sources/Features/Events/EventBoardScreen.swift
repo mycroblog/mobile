@@ -13,7 +13,7 @@ struct EventBoardScreen: View {
         List {
             if detail.event?.canWriteBoard != true { Text("This board is read-only.").foregroundStyle(.secondary) }
             ForEach(rows.items) { item in
-                EventBoardRow(item: item, open: { selected = item.post.id })
+                EventBoardRow(item: item, open: { selected = $0 })
             }
             PageFooter(rows: rows, empty: "No board posts yet.", load: load)
         }
@@ -48,14 +48,15 @@ struct EventBoardScreen: View {
 
 private struct EventBoardRow: View {
     let item: TimelineItem
-    let open: () -> Void
+    let open: (String) -> Void
     @State private var content = false
     @State private var media = false
 
     var body: some View {
         PostView(
             item: item, isContentOpen: content, isMediaShown: media,
-            toggleContent: { content.toggle() }, toggleMedia: { media.toggle() }, open: open
+            toggleContent: { content.toggle() }, toggleMedia: { media.toggle() }, open: { open(item.post.id) },
+            openRelated: open
         )
         .buttonStyle(.borderless)
     }

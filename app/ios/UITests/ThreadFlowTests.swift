@@ -52,27 +52,6 @@ final class ThreadFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// Chooses the local my as the server, from Home before a server is chosen, else from Settings.
-    func chooseTheLocalMy(in app: XCUIApplication) throws {
-        let choose = app.buttons["Choose a Server"]
-        if choose.waitForExistence(timeout: 5) {
-            choose.tap()
-        } else {
-            openDestination("Settings", in: app)
-            let change = app.buttons["Change Server"]
-            XCTAssertTrue(change.waitForExistence(timeout: 5), "Settings has no Change Server")
-            change.tap()
-        }
-        let address = app.textFields.firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: 5), "the server screen has no address field")
-        address.tap()
-        address.typeText(try myURL().absoluteString)
-        app.buttons["Look up"].tap()
-        let read = app.buttons["Read This Server"]
-        XCTAssertTrue(read.waitForExistence(timeout: 15), "the local my was not found")
-        read.tap()
-    }
-
     /// Opens the destination `name` from the tab bar, or from More when it does not fit there.
     func openDestination(_ name: String, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[name]
@@ -112,9 +91,8 @@ final class ThreadFlowTests: XCTestCase {
         let posts = try await localPosts()
         let wanted = try XCTUnwrap(posts.first { $0.media.count >= 3 })
         let app = XCUIApplication()
-        app.launchArguments = ["-accountsForTesting", ""]
-        app.launch()
-        try chooseTheLocalMy(in: app)
+        app.launchInEnglish(accounts: "")
+        PublicTimelineFlowTests.chooseServer(try myURL(), in: app)
         openDestination("Local", in: app)
         returnToTheTimeline(in: app)
         let device = XCUIDevice.shared
@@ -144,10 +122,9 @@ final class ThreadFlowTests: XCTestCase {
         )
         let app = XCUIApplication()
         // The flow reads without an account: forget those an earlier run left in the Keychain.
-        app.launchArguments = ["-accountsForTesting", ""]
-        app.launch()
+        app.launchInEnglish(accounts: "")
 
-        try chooseTheLocalMy(in: app)
+        PublicTimelineFlowTests.chooseServer(try myURL(), in: app)
         openDestination("Local", in: app)
         returnToTheTimeline(in: app)
         XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 10), "Local did not open")
@@ -162,6 +139,7 @@ final class ThreadFlowTests: XCTestCase {
         let post = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", start)).firstMatch
         XCTAssertTrue(scroll(to: post, in: app), "the Local timeline does not show the post \"\(wanted.text)\"")
 
+        let originalY = post.frame.minY
         // The top of the post is its author, not a link or a medium.
         post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
 
@@ -204,5 +182,8 @@ final class ThreadFlowTests: XCTestCase {
         thread.buttons["BackButton"].tap()
         XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 5), "going back did not return to Local")
         XCTAssertTrue(thread.waitForNonExistence(timeout: 5), "the thread stayed after going back")
+        XCTAssertTrue(post.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertEqual(
+            post.frame.minY, originalY, accuracy: 4, "Back moved the opened row away from its reading position")
     }
 }

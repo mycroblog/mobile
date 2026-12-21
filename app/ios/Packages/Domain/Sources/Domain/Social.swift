@@ -230,6 +230,7 @@ public enum PostAction: Sendable {
 }
 
 public protocol SocialService: CommunityService, DraftService, PostDetailService, ModerationService {
+    func preview(_ id: String) async throws -> TimelineItem
     func featuredTags(_ id: String) async throws -> [ProfileTag]
     func suggestedAccounts() async throws -> [Account]
     func canSearchPosts() async throws -> Bool

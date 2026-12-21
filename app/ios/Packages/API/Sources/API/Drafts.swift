@@ -76,7 +76,7 @@ extension APIClient {
     }
 
     public func saveDraftVersion(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> DraftVersion {
-        guard draft.eventID == nil, draft.editingArticleID == nil,
+        guard draft.hasValidQuoteVisibility, draft.eventID == nil, draft.editingArticleID == nil,
             draft.article == nil || draft.canBeArticle, draft.media.count == mediaIDs.count,
             let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue)
         else { throw TimelineLoadError.invalidAnswer }

@@ -432,10 +432,37 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
+    /// The embedded preview belongs to its quoting post and may be the only copy of a deleted source.
+    private static func clearQuotes(_ db: Database, source: String?, in context: ReaderContext) throws {
+        let decoder = JSONDecoder()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let records = try Data.fetchAll(
+            db, sql: "SELECT record FROM post WHERE context = ? AND instr(CAST(record AS TEXT), ?) > 0",
+            arguments: [context.key, "\"quote\":"])
+        for record in records {
+            var post = try decoder.decode(Post.self, from: record)
+            guard let id = post.quote?.postID, source == nil || source == id else { continue }
+            let state = source == nil ? "pending" : "deleted"
+            post.quote = PostQuote(state: state)
+            post.actions?.quoteState = state
+            post.actions?.quotedPostID = nil
+            try db.execute(
+                sql: "UPDATE post SET record = ? WHERE context = ? AND id = ?",
+                arguments: [try encoder.encode(post), context.key, post.id])
+        }
+    }
+
+    /// A new block, mute or keyword filter can make an old quote preview unsafe to display.
+    func expireQuotes(in context: ReaderContext) async throws {
+        try await writer.write { db in try Self.clearQuotes(db, source: nil, in: context) }
+    }
+
     /// Drop the post and all its boosts from every list in this account. A thread opened on the deleted
     /// post becomes unavailable. Other threads resolve their IDs against the remaining post records.
     func deletePost(_ id: String, in context: ReaderContext) async throws {
         try await writer.write { db in
+            try Self.clearQuotes(db, source: id, in: context)
             let boosts = try String.fetchAll(
                 db, sql: "SELECT id FROM post WHERE context = ? AND boostOf = ?", arguments: [context.key, id])
             for removed in [id] + boosts {

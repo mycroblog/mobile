@@ -27,6 +27,7 @@ extension APIClient {
 
     /// Posts the immutable payload of an outbox item. A repeated request uses the same key and media order.
     public func createStatus(_ draft: PostDraft, mediaIDs: [String], key: String) async throws -> PostPage {
+        guard draft.hasValidQuoteVisibility else { throw TimelineLoadError.invalidAnswer }
         guard draft.eventID == nil, draft.article == nil, draft.serverID == nil, draft.delivery == nil,
             draft.poll?.isValid != false, draft.poll == nil || draft.attachmentCount == 0,
             let visibility = Components.Schemas.Visibility(rawValue: draft.visibility.rawValue),

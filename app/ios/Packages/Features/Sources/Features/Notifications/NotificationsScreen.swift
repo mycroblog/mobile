@@ -257,7 +257,9 @@ struct NotificationSummary: View {
             Text(title(actor: HandleText.breakable(actor)))
                 .fontWeight(item.isRead ? .regular : .semibold)
                 .accessibilityLabel(Text(title(actor: actor)))
-            if let subject = item.details.subject, !subject.isEmpty {
+            if let reaction = item.reaction {
+                ReactionGlyph(reaction: reaction)
+            } else if let subject = item.details.subject, !subject.isEmpty {
                 Text(verbatim: subject).lineLimit(2)
             }
             if let excerpt = item.excerpt {

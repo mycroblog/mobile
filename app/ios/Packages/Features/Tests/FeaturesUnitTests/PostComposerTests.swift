@@ -10,6 +10,113 @@ struct PostComposerTests {
     let author = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "alice", username: "alice", displayName: "Alice")
 
+    private var remote: TimelineItem {
+        let account = Account(id: "bob", displayName: [], handle: "@bob@remote.example", avatar: nil)
+        var post = Post(id: "original", accountID: account.id, visibility: .public, createdAt: .now, content: [])
+        post.actions = PostActions(
+            favourited: false, boosted: false, bookmarked: false, allowsBoost: true, allowsReply: true, mentions: [:])
+        post.actions?.allowsQuote = true
+        post.actions?.requiresQuoteApproval = true
+        return TimelineItem(id: "boost", post: post, author: account)
+    }
+
+    @Test func timelineRoutesCarryTheOriginalAndKeepReplyAndQuoteDraftsSeparate() throws {
+        var routes = [(PostDraft, TimelineItem?)]()
+        let posting = Posting(
+            account: author, outbox: RecordingOutbox(), share: { _ in }, browse: {},
+            presentWithSource: {
+                routes.append(($0, $1))
+            })
+        let item = remote
+        posting.open(item, false)
+        posting.openQuote(item)
+        var blocked = item
+        blocked.post.actions?.allowsQuote = false
+        posting.openQuote(blocked)
+        try #require(routes.count == 2)
+        #expect(routes[0].1 == item)
+        #expect(routes[0].0.replyTo == item.post.id)
+        #expect(routes[1].1 == item)
+        #expect(routes[1].0.quoteID == item.post.id)
+        #expect(routes[0].0.storageTarget != routes[1].0.storageTarget)
+    }
+
+    @Test func federationRestrictionsCanLeaveNoPermittedQuoteAudience() throws {
+        var account = author
+        account.permittedVisibilities = [.local, .private, .direct]
+        let draft = try #require(PostComposer.newQuote(remote, as: account))
+        let model = PostComposer(account: account, outbox: RecordingOutbox(), draft: draft) {}
+        model.draft.text = "Restricted"
+        model.draft.visibility = .public
+        #expect(model.visibilities.isEmpty)
+        #expect(!model.canSend)
+        #expect(!model.canSaveOnServer)
+    }
+
+    @Test func remoteQuoteNeedsAnExplicitAudienceAndUsesTheOriginalPost() throws {
+        let item = remote
+        let draft = try #require(PostComposer.newQuote(item, as: author))
+        let outbox = RecordingOutbox()
+        let model = PostComposer(account: author, outbox: outbox, draft: draft) {}
+        model.prepare(item, as: author)
+        #expect(model.source == item)
+        #expect(model.draft.needsApproval == true)
+        #expect(model.draft.visibility == .private)
+        #expect(Set(model.visibilities) == [.public, .unlisted])
+        model.draft.text = "My thoughts"
+        model.send()
+        #expect(outbox.sent.withLock { $0.isEmpty })
+        #expect(!model.canSaveOnServer)
+        model.draft.visibility = .unlisted
+        model.send()
+        #expect(outbox.sent.withLock { $0.first?.quoteID } == "original")
+        #expect(outbox.sent.withLock { $0.first?.visibility } == .unlisted)
+    }
+
+    @Test func legacyQuotePreservesTextAndChecksTheMatchingSourceBeforeSending() {
+        var draft = PostDraft()
+        draft.quoteID = "original"
+        draft.text = "Saved text"
+        draft.serverID = "saved"
+        draft.visibility = .unlisted
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: draft) {}
+        #expect(!model.canSend)
+        var other = remote
+        other.post.id = "other"
+        model.prepare(other, as: author)
+        #expect(model.source == nil)
+        #expect(!model.canSend)
+        model.prepare(remote, as: author)
+        #expect(model.canSend)
+        #expect(model.draft.text == "Saved text")
+        #expect(model.draft.serverID == "saved")
+        #expect(model.draft.quoteIsRemote == true)
+        model.prepare(nil, as: author)
+        #expect(model.source == nil)
+    }
+
+    @Test func blockedQuotesDoNotExposeAnOldPreview() throws {
+        var item = remote
+        let draft = try #require(PostComposer.newQuote(item, as: author))
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: draft) {}
+        model.prepare(item, as: author)
+        item.post.actions?.allowsQuote = false
+        model.prepare(item, as: author)
+        #expect(model.targetUnavailable)
+        #expect(model.source == nil)
+        #expect(PostComposer.newQuote(item, as: author) == nil)
+        item.post.actions?.allowsQuote = true
+        for visibility in [PostVisibility.direct, .private] {
+            var hidden = item
+            hidden.post = Post(
+                id: "original", accountID: item.author.id, visibility: visibility, createdAt: .now, content: [])
+            hidden.post.actions = item.post.actions
+            #expect(PostComposer.newQuote(hidden, as: author) == nil)
+        }
+        item.post.eventID = "event"
+        #expect(PostComposer.newQuote(item, as: author) == nil)
+    }
+
     @Test func cameraPhotosUseSeparateTemporaryJPEGs() async throws {
         let bytes = Data([0xff, 0xd8, 0xff, 0xd9])
         let first = try await CameraPhoto.write(bytes)
@@ -44,6 +151,32 @@ struct PostComposerTests {
         #expect(settings.visibility(for: .public, constrainedBy: .direct) == .direct)
         #expect(settings.visibility(for: .public, constrainedBy: .private) == .private)
         #expect(settings.visibility(for: .local, constrainedBy: .unlisted) == .private)
+    }
+
+    @Test func composerToolsRespectRestoredMediaPollAndArticleLimits() {
+        var account = author
+        account.postingDefaults = PostingDefaults(visibility: .public, limit: 4)
+        let model = PostComposer(account: account, outbox: RecordingOutbox(), draft: PostDraft()) {}
+        model.draft.text = "🍙🍙🍙"
+        model.draft.spoilerText = "CW"
+        #expect(model.remaining == -1)
+        #expect(!model.canSend)
+        model.draft.spoilerText = ""
+        #expect(model.remaining == 1)
+        #expect(model.canAttach)
+        model.draft.poll = DraftPollSettings()
+        #expect(!model.canAttach)
+        model.draft.poll = nil
+        model.draft.savedMedia = [SavedMedia(id: "cover", description: "A photo")]
+        model.draft.article = ArticleDraft(title: "Photo")
+        #expect(model.remaining == nil)
+        #expect(!model.canAttach)
+        model.draft.article = nil
+        #expect(model.canAttach)
+        model.draft.media = (1...3).map { DraftMedia(id: String($0), name: "Image", mimeType: "image/png") }
+        #expect(!model.canAttach)
+        model.draft.media.removeLast()
+        #expect(model.canAttach)
     }
 
     @Test func aRecipientOnlyEntersTheDirectDraftOnce() {

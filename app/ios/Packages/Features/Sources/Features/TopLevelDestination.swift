@@ -29,7 +29,7 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .bookmarks: "Bookmarks"
         case .events: "Events"
         case .voice: "Voice Chat"
-        case .settings: "Settings"
+        case .settings: "App Settings"
         case .favourites: "Favourites"
         case .lists: "Lists"
         case .announcements: "Announcements"

@@ -98,6 +98,7 @@ struct InteractionEditor: View {
 
 struct EmojiPicker: View {
     let client: any DraftService
+    var forReaction = false
     let choose: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var custom = [ComposerEmoji]()
@@ -121,6 +122,21 @@ struct EmojiPicker: View {
     var body: some View {
         NavigationStack {
             List {
+                if forReaction, query.isEmpty {
+                    LazyVGrid(columns: columns) {
+                        ForEach(["👍", "❤️", "😂", "🎉", "🙏", "🔥", "🥰", "😭"], id: \.self) { glyph in
+                            Button {
+                                select(
+                                    glyph.unicodeScalars.first?.properties.isEmojiModifierBase == true
+                                        ? glyph + tone : glyph)
+                            } label: {
+                                Text(verbatim: glyph).font(.system(size: size)).frame(
+                                    minWidth: max(44, size), minHeight: max(44, size))
+                            }
+                            .accessibilityIdentifier("quick-reaction-\(glyph)")
+                        }
+                    }.buttonStyle(.borderless)
+                }
                 if query.count == 1 && query.unicodeScalars.contains(where: { $0.properties.isEmoji }) {
                     Button("Use \(query)") { select(query) }
                 }
@@ -174,7 +190,8 @@ struct EmojiPicker: View {
                     }
                 }
             }
-            .navigationTitle("Emoji")
+            .navigationTitle(forReaction ? LocalizedStringKey("React") : "Emoji")
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Search or enter emoji")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .task(id: attempt) {

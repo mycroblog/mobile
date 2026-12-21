@@ -25,8 +25,11 @@ struct ProfileScreen: View {
     var body: some View {
         SocialList(model: model, feed: .accountPosts(id, scope)) {
             if own {
-                NavigationLink(value: SocialRoute.community(.overview)) {
-                    Label("Lists, Requests and Filters", systemImage: "person.2")
+                NavigationLink(value: SocialRoute.accountSettings) {
+                    Label("Account Settings", systemImage: "person.crop.circle.badge.gearshape")
+                }
+                NavigationLink(value: SocialRoute.community(.tags)) {
+                    Label("Followed Hashtags", systemImage: "number")
                 }
                 ForEach(model.pending.filter(\.failed)) { item in
                     PendingActionRow(model: model, item: item)

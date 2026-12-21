@@ -47,6 +47,67 @@ struct PostNavigationTests {
         #expect(geometry.correction(for: tap) == nil)
     }
 
+    @Test func aTapDoesNotLoseTheOpenedRowOrRepositionItOnReturn() throws {
+        let geometry = PostListGeometry()
+        geometry.viewport(top: 50, height: 500, offset: 300, contentHeight: 1400)
+        geometry.appear(saved: nil, focus: nil, ids: ["first", "opened"])
+        geometry.measure("first", frame: CGRect(x: 0, y: 10, width: 340, height: 120))
+        geometry.measure("opened", frame: CGRect(x: 0, y: 130, width: 340, height: 150))
+        geometry.beginInteraction(moved: false)
+        let place = try #require(geometry.position(at: "opened"))
+        geometry.remember(place)
+        geometry.endInteraction(firstID: "first", isThread: false) { _ in Issue.record("A tap is not a scroll") }
+        geometry.disappear()
+        geometry.appear(saved: ReadingPosition(anchorID: "first"), focus: nil, ids: ["first", "opened"])
+        #expect(geometry.adjustment() == nil)
+        geometry.contentChanged(ids: ["new", "first", "opened"], focus: nil)
+        geometry.viewport(top: 50, height: 500, offset: 400, contentHeight: 1500)
+        #expect(geometry.adjustment() == nil)
+        // An image above the anchor changes size after the navigation has completed.
+        geometry.measure("opened", frame: CGRect(x: 0, y: 180, width: 340, height: 150))
+        #expect(geometry.adjustment() == .offset(450))
+        #expect(geometry.adjustment() == nil)
+        geometry.viewport(top: 50, height: 500, offset: 450, contentHeight: 1550)
+        geometry.measure("opened", frame: CGRect(x: 0, y: 130, width: 340, height: 150))
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func locatingAnUnmeasuredAnchorIsCancelledByTheNextGesture() {
+        let geometry = PostListGeometry()
+        let place = ReadingPosition(anchorID: "reply", offset: -45)
+        geometry.appear(saved: place, focus: "focus", ids: ["focus", "reply"])
+        geometry.viewport(top: 40, height: 480, offset: 10, contentHeight: 1800)
+        geometry.measure("focus", frame: CGRect(x: 0, y: 30, width: 340, height: 250))
+        #expect(geometry.adjustment() == .locate("reply"))
+        #expect(geometry.adjustment() == nil)
+        geometry.beginInteraction(moved: true)
+        geometry.measure("reply", frame: CGRect(x: 0, y: 280, width: 340, height: 300))
+        #expect(geometry.adjustment() == nil)
+        geometry.endInteraction(firstID: "focus", isThread: true) {
+            #expect($0 == ReadingPosition(anchorID: "focus", offset: 10))
+        }
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func focusIsInitialOnlyAndResizeAccountsForInsetsExactlyOnce() {
+        let geometry = PostListGeometry()
+        geometry.appear(saved: nil, focus: "focus", ids: ["parent", "focus"])
+        geometry.viewport(top: 50, height: 500, offset: 0, contentHeight: 1500)
+        geometry.measure("focus", frame: CGRect(x: 0, y: 200, width: 360, height: 150))
+        #expect(geometry.adjustment() == .offset(150))
+        geometry.measure("focus", frame: CGRect(x: 0, y: 50, width: 360, height: 150))
+        geometry.viewport(top: 50, height: 500, offset: 150, contentHeight: 1500)
+        #expect(geometry.adjustment() == nil)
+        geometry.viewport(top: 75, height: 300, offset: 100, contentHeight: 1400)
+        geometry.measure("focus", frame: CGRect(x: 0, y: 75, width: 720, height: 80))
+        #expect(geometry.adjustment() == nil)
+        geometry.remember(nil)
+        geometry.disappear()
+        geometry.appear(saved: nil, focus: "focus", ids: ["parent", "focus"])
+        geometry.measure("focus", frame: CGRect(x: 0, y: 230, width: 720, height: 80))
+        #expect(geometry.adjustment() == nil)
+    }
+
     @Test func nothingIsOpenAtFirst() {
         let navigation = PostNavigation()
 

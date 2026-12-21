@@ -6,6 +6,27 @@ import Testing
 
 @MainActor
 struct SocialModelTests {
+    @Test func reactionChipsSendTheServerNameOrRemoveOnlyMyReaction() throws {
+        let unicode = PostReaction(name: "👍", count: 3)
+        let image = try #require(URL(string: "https://example.org/cat.png"))
+        let cat = CustomEmoji(shortcode: "cat", url: image, staticURL: image)
+        let local = PostReaction(name: "cat", count: 2, shortcode: "cat", emoji: cat)
+        for reaction in [unicode, local] {
+            guard case .react(let name) = reaction.tapAction else {
+                Issue.record("Tapping an available emoji should react")
+                return
+            }
+            #expect(name == reaction.name)
+        }
+        let mine = PostReaction(name: "👍", count: 1, me: true)
+        guard case .unreact = mine.tapAction else {
+            Issue.record("Tapping my reaction should remove it")
+            return
+        }
+        let remote = PostReaction(name: "cat@other.org", count: 2, shortcode: "cat", domain: "other.org", emoji: cat)
+        #expect(remote.tapAction == nil)
+    }
+
     @Test func routesOnlyStructuredServerLinks() {
         let url = "https://example.org/@alice"
         let mention = ContentLink(kind: .mention, href: url)

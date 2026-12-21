@@ -103,18 +103,6 @@ struct ThreadScreen: View {
                         .padding(.horizontal)
                         .frame(maxWidth: readableWidth)
                         .frame(maxWidth: .infinity)
-                    if item.entry.role == .focus, !folded(item), let socialModel,
-                        socialModel.account.context == model.context
-                    {
-                        SocialPostControls(
-                            model: socialModel, item: item.timelineItem, open: open,
-                            contentVisible: !item.timelineItem.isContentHidden
-                                || expanded(item)
-                        )
-                        .padding(.horizontal)
-                        .frame(maxWidth: readableWidth)
-                        .frame(maxWidth: .infinity)
-                    }
                     Divider()
                 }
                 .measuredPost(item.id, in: geometry)
@@ -149,9 +137,14 @@ struct ThreadScreen: View {
                     remember(item.id)
                     open(item.id)
                 },
-            isFocused: isFocus
+            isFocused: isFocus,
+            openRelated: { id in
+                remember(item.id)
+                open(id)
+            },
+            rowIdentifier: "thread-post-\(item.id)"
         )
-        .accessibilityIdentifier("thread-post-\(item.id)")
+        .environment(\.socialModel, socialModel?.account.context == model.context ? socialModel : nil)
         .accessibilityValue(item.entry.depth > 0 ? Text("Reply, level \(item.entry.depth)") : Text(verbatim: ""))
         .accessibilityAddTraits(isFocus ? .isHeader : [])
         .padding(.leading, indent)

@@ -1,3 +1,6 @@
+import Domain
+import Foundation
+
 /// A window saves destinations rather than tab indices, so rearrangement or rotation never changes
 /// the displayed destination. Its More stack remains independent of a directly selected tab.
 struct RootNavigation: Hashable, Sendable, RawRepresentable {
@@ -55,5 +58,34 @@ struct RootNavigation: Hashable, Sendable, RawRepresentable {
 
     var rawValue: String {
         "\(selection.rawValue) \(overflowDestination?.rawValue ?? "")"
+    }
+}
+
+/// Recheck the selected origin and account after the sheet closes. Another window may
+/// have signed out, changed the public server or renewed a credential meanwhile.
+enum AccountChoice {
+    case show(ReaderContext)
+    case addHere(ReaderContext)
+    case chooseServer
+
+    enum Action: Equatable {
+        case show(String)
+        case signIn(URL)
+        case chooseServer
+    }
+
+    func resolve(accounts: [SignedInAccount], guest: ReaderContext?) -> Action? {
+        switch self {
+        case .show(let context):
+            if !context.isSignedIn {
+                return context == guest ? .show(ReaderSession.readerSelection) : nil
+            }
+            guard let account = accounts.first(where: { $0.context == context }) else { return nil }
+            return account.needsSignIn ? .signIn(account.origin) : .show(account.id)
+        case .addHere(let context):
+            guard context == guest || accounts.contains(where: { $0.context == context }) else { return nil }
+            return .signIn(context.origin)
+        case .chooseServer: return .chooseServer
+        }
     }
 }

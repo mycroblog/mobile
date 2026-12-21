@@ -46,7 +46,8 @@ extension APIClient {
                 let page = try response.body.json
                 let items = page.value2.items.map {
                     PostDetailEntry(
-                        title: $0.emoji.name + "  @" + $0.account.acct, date: $0.createdAt, profileID: $0.account.id)
+                        title: "@" + $0.account.acct, date: $0.createdAt, profileID: $0.account.id,
+                        reaction: PostReaction($0.emoji))
                 }
                 return PostDetailPage(items, nextCursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)

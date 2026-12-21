@@ -6,6 +6,7 @@ import Observation
 enum SocialRoute: Codable, Hashable, Sendable {
     case tab(TopLevelDestination)
     case profile(String)
+    case accountSettings
     case followers(String)
     case following(String)
     case hashtag(String)
@@ -139,9 +140,11 @@ final class SocialModel {
         }
     }
 
-    func apply(_ action: PostAction, to post: Post) async throws {
+    @discardableResult
+    func apply(_ action: PostAction, to post: Post) async throws -> Post? {
         let page = try await client.changePost(post, action: action)
         await changed(.post(page))
+        return page.posts.first { $0.id == post.id }
     }
 
     func delete(_ id: String) async throws {
@@ -220,6 +223,13 @@ func socialError(_ error: any Error) -> String {
     case TimelineLoadError.rateLimited: String(localized: "Too many requests. Try again later.")
     case TimelineLoadError.invalidAnswer: String(localized: "The server returned an unexpected response.")
     default: String(localized: "Could not complete the request. Check your connection and try again.")
+    }
+}
+
+extension PostReaction {
+    var tapAction: PostAction? {
+        if me { return .unreact }
+        return canReact ? .react(name) : nil
     }
 }
 

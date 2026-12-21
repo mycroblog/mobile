@@ -197,6 +197,7 @@ extension NotificationDetails {
     init(_ notification: Components.Schemas.Notification) {
         self.init()
         interactionID = notification.interactionRequestId?.value1
+        reaction = notification.reaction.map { PostReaction($0) }
         subject = notification.reaction?.name ?? notification.event?.title ?? notification.voiceRoom?.name
         if let failure = notification.scheduledStatusFailure {
             draftID = failure.draftId.value1

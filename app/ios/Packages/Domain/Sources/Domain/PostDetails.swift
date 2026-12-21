@@ -14,10 +14,11 @@ public struct PostDetailEntry: Sendable {
     public let profileID: String?
     public let postID: String?
     public let approved: Bool
+    public let reaction: PostReaction?
 
     public init(
         title: String = "", body: String = "", warning: String = "", date: Date? = nil, profileID: String? = nil,
-        postID: String? = nil, approved: Bool = false
+        postID: String? = nil, approved: Bool = false, reaction: PostReaction? = nil
     ) {
         self.title = title
         self.body = body
@@ -26,6 +27,7 @@ public struct PostDetailEntry: Sendable {
         self.profileID = profileID
         self.postID = postID
         self.approved = approved
+        self.reaction = reaction
     }
 }
 

@@ -11,6 +11,8 @@ import SwiftUI
 public struct RootView: View {
     @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
     @SceneStorage("RootView.navigation") private var savedNavigation: String?
+    @State private var switchingAccounts = false
+    @State private var accountChoice: AccountChoice?
     @State private var editingNavigation: SignedInAccount?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -95,7 +97,7 @@ public struct RootView: View {
 
     private var actions: RootActions {
         RootActions(
-            chooseServer: lookUpAServer,
+            chooseServer: lookUpAServer, switchAccounts: openAccounts,
             editNavigation: { editingNavigation = $0 },
             open: show,
             show: { shownAccount = $0 },
@@ -117,13 +119,15 @@ public struct RootView: View {
         if destination == .notifications, let notifications {
             ReaderSplitView(
                 source: .notifications(notifications), session: session,
-                navigation: stack(in: notifications.context, saved: $notificationNavigations), returnToMenu: back
+                navigation: stack(in: notifications.context, saved: $notificationNavigations), returnToMenu: back,
+                switchAccounts: openAccounts
             )
             .id(notifications.context)
         } else if let model = timelineModel(of: destination) {
             ReaderSplitView(
                 source: .timeline(destination, model), session: session,
-                navigation: postNavigation(of: model.timeline, in: model.context), returnToMenu: back
+                navigation: postNavigation(of: model.timeline, in: model.context), returnToMenu: back,
+                switchAccounts: openAccounts
             )
             .id(model.context)
         } else {
@@ -190,6 +194,14 @@ public struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .sidebarOnTheInnerDisplay()
+        .tabViewBottomAccessory {
+            if case .destination(let destination) = navigation.selection,
+                destination == .notifications || timelineModel(of: destination) != nil,
+                let context = shownContext, context.isSignedIn
+            {
+                TimelineComposerEntry(context: context)
+            }
+        }
         .environment(
             \.openMedia,
             OpenMediaAction { item, index in
@@ -254,6 +266,12 @@ public struct RootView: View {
                 media: request.media, index: mediaIndex, calls: session.voiceCalls, close: { mediaViewer = nil }
             )
             .opensLinksInAppBrowser()
+        }
+        .sheet(isPresented: $switchingAccounts, onDismiss: finishAccountChoice) {
+            AccountSwitcher(session: session, context: shownContext, actions: actions) { choice in
+                accountChoice = choice
+                switchingAccounts = false
+            }
         }
         .sheet(item: $serverLookup) { model in
             NavigationStack {
@@ -342,6 +360,8 @@ public struct RootView: View {
             }
             .onChange(of: shownContext) { _, context in
                 windowContext = context
+                switchingAccounts = false
+                accountChoice = nil
                 if editingNavigation?.context != context { editingNavigation = nil }
             }
             .sheet(item: $editingNavigation) { account in
@@ -415,6 +435,8 @@ public struct RootView: View {
             return
         }
         session.pendingNotification = nil
+        switchingAccounts = false
+        accountChoice = nil
         shownAccount = account.id
         serverLookup = nil
         mediaViewer = nil
@@ -502,6 +524,25 @@ public struct RootView: View {
         }
     }
 
+    private func openAccounts() {
+        guard signingIn == nil else { return }
+        accountChoice = nil
+        switchingAccounts = true
+    }
+
+    private func finishAccountChoice() {
+        defer { accountChoice = nil }
+        guard signingIn == nil,
+            let action = accountChoice?.resolve(
+                accounts: session.accounts, guest: session.server?.context)
+        else { return }
+        switch action {
+        case .show(let id): actions.show(id)
+        case .signIn(let origin): actions.signIn(origin)
+        case .chooseServer: actions.chooseServer()
+        }
+    }
+
     private func lookUpAServer() {
         serverLookup = ServerLookupModel(lookup: instanceLookup)
     }
@@ -558,10 +599,11 @@ public struct RootView: View {
     /// The selected tab, which RootNavigation maps to and from what the root shows.
     private var tabSelection: Binding<RootSelection> {
         let order = layout
+        let context = shownContext
         return Binding {
             navigation.tab(in: order)
         } set: { tab in
-            guard layout == order else { return }
+            guard context == shownContext, layout == order else { return }
             // Ignore the container's automatic first-tab write as its children change.
             if Date.now.timeIntervalSince(tabsChangedAt) < 1, tab == order.firstTab,
                 navigation.tab(in: order) != tab

@@ -51,6 +51,13 @@ struct SocialDetail: View {
 
     var body: some View {
         switch route {
+        case .accountSettings:
+            if let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: model.account) {
+                AccountSettingsScreen(account: model.account, tools: tools, model: model)
+                    .id(model.account.context)
+            } else {
+                ContentUnavailableView("Account Settings Unavailable", systemImage: "person.crop.circle")
+            }
         case .profile(let id):
             ProfileScreen(model: model, id: id).navigationTitle("Profile")
         case .following(let id):
@@ -377,7 +384,7 @@ private struct SocialPost: View {
         PostView(
             item: item, isContentOpen: contentOpen, isMediaShown: mediaShown,
             toggleContent: { contentOpen.toggle() }, toggleMedia: { mediaShown.toggle() },
-            open: { openSocial?.open(.thread(item.post.id)) }
+            open: { openSocial?.open(.thread(item.post.id)) }, openRelated: { openSocial?.open(.thread($0)) }
         )
         .buttonStyle(.borderless)
     }
