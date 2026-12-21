@@ -259,6 +259,7 @@ struct SocialList<Header: View>: View {
                     footer
                 }
                 .listStyle(.plain)
+                .scrollOnTabReselection(to: results.entries.first?.id)
             }
         }
         .task(id: model.revision) { await results.follow(feed, using: model, restoring: savedPosition) }

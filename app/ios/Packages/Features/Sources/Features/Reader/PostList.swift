@@ -182,6 +182,29 @@ extension EnvironmentValues {
     @Entry var tabReselection = 0
 }
 
+enum TabListAnchor: Hashable {
+    case start
+}
+
+private struct TabListScroll<ID: Hashable>: ViewModifier {
+    @Environment(\.tabReselection) private var request
+    let first: ID?
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: request) {
+                if let first { proxy.scrollTo(first, anchor: .top) }
+            }
+        }
+    }
+}
+
+extension View {
+    func scrollOnTabReselection<ID: Hashable>(to first: ID?) -> some View {
+        modifier(TabListScroll(first: first))
+    }
+}
+
 /// The live anchor belongs to this scroll view, even when another window reads
 /// the same timeline. The persisted position seeds only a newly created list.
 struct PostList<Rows: View>: View {

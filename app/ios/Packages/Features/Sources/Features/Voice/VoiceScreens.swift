@@ -137,6 +137,7 @@ private struct VoiceContent: View {
                 }
             }
         }
+        .scrollOnTabReselection(to: TabListAnchor.start)
         .navigationTitle(model.room?.options.name ?? String(localized: "Voice Chat"))
         .sheet(isPresented: $editing) {
             RoomEditor(model: model, initial: model.room?.options)
@@ -184,6 +185,7 @@ private struct VoiceContent: View {
         Section {
             Button("Start a Room", systemImage: "plus") { editing = true }
                 .disabled(session.voiceCalls.current != nil)
+                .id(TabListAnchor.start)
             Picker("Rooms", selection: $history) {
                 Text("Open Rooms").tag(false)
                 Text("History").tag(true)
@@ -233,7 +235,9 @@ private struct VoiceContent: View {
         Section {
             Text(
                 verbatim: [room.options.icon, room.host, room.options.visibility].filter { !$0.isEmpty }.joined(
-                    separator: " · "))
+                    separator: " · ")
+            )
+            .id(TabListAnchor.start)
             if !room.options.description.isEmpty { Text(verbatim: room.options.description) }
             if me?.cohost != true, let host = room.hostID, let social = session.social(in: model.account.context) {
                 ReportButton(model: social, target: .voice(host: host, id: room.id, title: room.options.name))

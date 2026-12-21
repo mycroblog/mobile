@@ -56,6 +56,7 @@ struct AccountSuggestions: View {
                 PageFooter(rows: rows, empty: "Enter a Search", load: load)
             }
         }
+        .scrollOnTabReselection(to: rows.items.first?.id)
         .task(id: model.revision) { await load(false) }
         .refreshable { await load(false) }
     }

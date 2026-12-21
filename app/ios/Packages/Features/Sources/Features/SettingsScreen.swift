@@ -8,7 +8,7 @@ struct SettingsScreen: View {
 
     var body: some View {
         List {
-            DisplaySettings()
+            DisplaySettings().id(TabListAnchor.start)
             if let account {
                 Section {
                     Button("Customize Navigation", systemImage: "list.bullet.indent") {
@@ -22,6 +22,7 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .scrollOnTabReselection(to: TabListAnchor.start)
         .navigationTitle("App Settings")
     }
 }

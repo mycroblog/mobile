@@ -36,6 +36,7 @@ struct NotificationsScreen: View {
                 Text("Mentions").tag(true)
             }
             .pickerStyle(.segmented)
+            .id(TabListAnchor.start)
             if !mentions, let requests {
                 if !follows.isEmpty {
                     Button("Follow Requests (\(follows.count)\(moreFollows ? "+" : ""))") { requests.open(.follows) }
@@ -74,6 +75,7 @@ struct NotificationsScreen: View {
                 Button("Load Older Notifications") { Task { await model.loadOlder() } }
             }
         }
+        .scrollOnTabReselection(to: TabListAnchor.start)
         .listStyle(.plain)
         .navigationTitle(TopLevelDestination.notifications.title)
         .sheet(item: $reporting) { item in

@@ -52,6 +52,7 @@ private struct EventList: View {
                 Text("Organizing").tag(true)
             }
             .pickerStyle(.segmented)
+            .id(TabListAnchor.start)
             ForEach(rows.items) { event in
                 NavigationLink(value: SocialRoute.event(event.id)) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -66,6 +67,7 @@ private struct EventList: View {
             }
             PageFooter(rows: rows, empty: "No upcoming events.", load: load)
         }
+        .scrollOnTabReselection(to: TabListAnchor.start)
         .task { await load(false) }
         .refreshable { await load(false) }
     }
