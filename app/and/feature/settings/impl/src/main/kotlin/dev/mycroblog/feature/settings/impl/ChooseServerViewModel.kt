@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.InstanceRepository
 import dev.mycroblog.core.model.InstanceLookup
+import dev.mycroblog.core.model.InstanceSource
 import dev.mycroblog.core.model.ServerAddress
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  */
 @HiltViewModel
 class ChooseServerViewModel @Inject constructor(
-    private val repository: InstanceRepository,
+    private val repository: InstanceSource,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val state = MutableStateFlow(ChooseServerUiState(address = savedStateHandle[ADDRESS] ?: ""))

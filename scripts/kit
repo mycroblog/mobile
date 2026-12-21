@@ -19,13 +19,11 @@ Usage: scripts/kit <command> [arguments]
                       and comments the plan.
   ctx <n>             Print the context of an issue: its body, its milestone, the issues of mobile and my and the my
                       commits it depends on and their state, and the ADRs of this repository it cites, as local paths.
+  quick               Check the offline UI and model on this host without recording a full check.
   check               Run the checks of what this branch changes from origin/main (ADR-0012 §3): always the pinned
-                      toolchains, the documents and the agent harness, and each app area (ios, android, api) that a
-                      changed file reaches; a change to what the apps share or to the checks reaches all of them.
-                      The tests on a simulator run after the rest; the UI flows run in CI. `task check` runs
-                      every area.
-  areas <base> <head> Print the app areas (ios, android, api) that the commits from <base> to <head> reach, one per
-                      line, as `check` decides them; the merge queue runs the jobs of these areas only.
+                      tools, docs and harness, then affected checks available on this host. CI runs iOS on macOS
+                      and both UI flows. The clients are checked when their inputs or generated files change.
+  areas <base> <head> Print the affected areas (ios, android, relay, swift-client, kotlin-client) one per line.
   pr open [--refs]    Run `check` unless this commit passed it already, push the branch and open its pull request.
                       The branch is <type>/<issue>-<slug>;
                       the body says `Closes #<issue>`, or `Refs #<issue>` with --refs for a change that does not
@@ -141,29 +139,36 @@ changed_files() {
     printf 'kit: %s passed on this base; checking what changed since\n' "$(git -C "$ROOT" rev-parse --short "$checked")" >&2
   fi
   {
-    git -C "$ROOT" diff --name-only "$from"
+    git -C "$ROOT" diff --no-renames --name-only "$from"
     git -C "$ROOT" ls-files --others --exclude-standard
   } | sort -u
 }
 
 # The areas of the apps a set of changed files (on stdin) reaches, one per line with the first file that reaches it
-# (ADR-0012 §3): ios, android and api. What both apps share, and the checks themselves, reach all three.
+# (ADR-0012 §3): each app builds committed sources. Check regeneration only for its inputs and outputs.
 reached_areas() {
   awk '
     function reach(area, file) { if (!(area in seen)) { seen[area] = file; order[++n] = area } }
-    /^(scripts\/check\/|scripts\/my\.sh$|tasks\/|Taskfile\.yml$|\.tool-versions$|\.xcode-version$|\.github\/|shared\/)/ {
-      reach("ios", $0); reach("android", $0); reach("api", $0); reach("relay", $0); next
+    /^(scripts\/check\/(run\.sh|api-scope\.mjs)$|shared\/api\/openapi\.yaml$|\.tool-versions$|Taskfile\.yml$|tasks\/api\.yml$)/ {
+      reach("swift-client", $0); reach("kotlin-client", $0)
+    }
+    /^(app\/ios\/(Tools\/APIGenerator\/|Packages\/API\/(Sources\/GeneratedAPI\/|openapi-generator-config\.yaml$))|\.xcode-version$|tasks\/ios\.yml$)/ {
+      reach("swift-client", $0)
+    }
+    /^(app\/and\/core\/api\/src\/generated\/|tasks\/android\.yml$)/ { reach("kotlin-client", $0) }
+    /^(scripts\/check\/|scripts\/kit$|scripts\/my\.sh$|tasks\/|Taskfile\.yml$|\.tool-versions$|\.xcode-version$|\.github\/|shared\/)/ {
+      reach("ios", $0); reach("android", $0); reach("relay", $0); next
     }
     /^relay\// { reach("relay", $0); next }
-    /^app\/ios\// { reach("ios", $0); if ($0 ~ /\/API\//) reach("api", $0); next }
-    /^app\/and\// { reach("android", $0); if ($0 ~ /\/api\//) reach("api", $0); next }
+    /^app\/ios\// { reach("ios", $0); next }
+    /^app\/and\// { reach("android", $0); next }
     END { for (i = 1; i <= n; i++) print order[i], seen[order[i]] }
   '
 }
 
 cmd_areas() {
   (( $# == 2 )) || die "usage: scripts/kit areas <base> <head>"
-  git -C "$ROOT" diff --name-only "$1" "$2" | reached_areas | awk '{ print $1 }'
+  git -C "$ROOT" diff --no-renames --name-only "$1" "$2" | reached_areas | awk '{ print $1 }'
 }
 
 cmd_check() {
@@ -174,9 +179,16 @@ cmd_check() {
     [[ -n "$area" ]] || continue
     printf 'kit: checking %s, which %s reaches\n' "$area" "$file"
     case "$area" in
-      api) parallel+=(api:check) ;;
-      ios) parallel+=(ios:check); after+=(ios:test) ;;
-      android) parallel+=(android:check android:test) ;;
+      swift-client)
+        if [[ "$(uname -s)" == Darwin ]]; then parallel+=(ios:api-check); fi ;;
+      kotlin-client) parallel+=(android:api-check) ;;
+      ios)
+        if [[ "$(uname -s)" == Darwin ]]; then
+          parallel+=(ios:check); after+=(ios:test)
+        else
+          printf 'kit: the merge queue checks iOS on macOS\n'
+        fi ;;
+      android) parallel+=(android:verify) ;;
       relay) parallel+=(relay:check relay:test) ;;
     esac
   done <<<"$areas"
@@ -287,6 +299,12 @@ case "${1:-help}" in
       *) die "issue takes claim: scripts/kit issue claim <n> --plan \"<one line>\"" ;;
     esac ;;
   ctx) shift; cmd_ctx "$@" ;;
+  quick)
+    if [[ "$(uname -s)" == Darwin ]]; then
+      (cd "$ROOT" && task ios:quick)
+    else
+      (cd "$ROOT" && task android:quick)
+    fi ;;
   check) cmd_check ;;
   areas) shift; cmd_areas "$@" ;;
   pr)

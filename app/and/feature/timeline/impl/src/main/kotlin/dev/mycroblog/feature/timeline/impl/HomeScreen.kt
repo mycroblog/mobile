@@ -27,8 +27,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -62,7 +62,7 @@ sealed interface HomeUiState {
 }
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(accounts: AccountRepository) : ViewModel() {
+class HomeViewModel @Inject constructor(accounts: Accounts) : ViewModel() {
     val uiState: StateFlow<HomeUiState> = accounts.shown
         .map { shown ->
             when (shown) {

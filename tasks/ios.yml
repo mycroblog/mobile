@@ -3,6 +3,44 @@
 version: "3"
 
 tasks:
+  quick:
+    desc: Compile the offline screens without the app, store, generated API, server or simulator
+    platforms: [darwin]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh ios-quick
+
+  package-build:
+    internal: true
+    platforms: [darwin]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh ios-package-build
+
+  package-tests:
+    desc: Check and test each package in its own build directory
+    platforms: [darwin]
+    deps: [lint, layout, dependencies, imports, package-build, ":my:up"]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh ios-package-tests
+
+  app-products:
+    desc: Build the simulator app and its hosted and UI tests in one archive
+    platforms: [darwin]
+    deps: [generate]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh ios-app-products
+
+  run-products:
+    desc: Run the hosted, accounts or reader suite from the built app
+    platforms: [darwin]
+    deps: [":my:up"]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh ios-run-products "{{.SUITE}}"
+
   check:
     desc: Lint the Swift, refuse a layout by device or a dependency against the direction, build each package on its own, and build the app
     platforms: [darwin]
@@ -70,7 +108,6 @@ tasks:
 
   api-generate:
     desc: Generate the Swift client from shared/api/openapi.yaml into app/ios/Packages/API/Sources/GeneratedAPI, or into the directory OUT
-    platforms: [darwin]
     dir: "{{.ROOT_DIR}}"
     cmds:
       - scripts/check/run.sh ios-api-generate {{if .OUT}}"{{.OUT}}"{{end}}

@@ -74,13 +74,13 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
-import dev.mycroblog.core.data.SignInStatus
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
+import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.notificationsEntries

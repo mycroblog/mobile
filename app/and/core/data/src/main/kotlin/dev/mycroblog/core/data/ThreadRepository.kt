@@ -8,6 +8,7 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.StoredThread
 import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
+import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.core.model.TimelinePost
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,7 +24,7 @@ import kotlinx.coroutines.flow.map
  * posts are the same records as the timelines' (§2).
  */
 @Singleton
-class ThreadRepository @Inject constructor(database: StoreDatabase) {
+class ThreadRepository @Inject constructor(database: StoreDatabase) : ThreadStore {
     private val dao = database.timelines()
     private val posts = DecodedCache(PostRecord.serializer())
     private val accounts = DecodedCache(Account.serializer())
@@ -32,7 +33,7 @@ class ThreadRepository @Inject constructor(database: StoreDatabase) {
      * The post [postId] of [context] as the store holds it now and whenever it changes, or null when it holds none.
      * For a boost, the boosted post with its booster.
      */
-    fun post(context: ReaderContext, postId: String): Flow<TimelinePost?> = dao.postRow(context.key, postId)
+    override fun post(context: ReaderContext, postId: String): Flow<TimelinePost?> = dao.postRow(context.key, postId)
         .map { it?.toPost() }
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
@@ -41,7 +42,7 @@ class ThreadRepository @Inject constructor(database: StoreDatabase) {
      * The thread of the post [postId] of [context]: the stored thread once [ThreadSync] read it, and until then the
      * post alone as its focus, when the store holds it.
      */
-    fun thread(context: ReaderContext, postId: String): Flow<StoredThread> = combine(
+    override fun thread(context: ReaderContext, postId: String): Flow<StoredThread> = combine(
         dao.observeThread(context.key, postId),
         dao.threadRows(context.key, postId),
         post(context, postId),

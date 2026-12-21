@@ -1,4 +1,3 @@
-import AppData
 import Domain
 import SwiftUI
 

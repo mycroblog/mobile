@@ -39,6 +39,10 @@ object ModuleBoundaries {
                 "$from depends on $to, but a common module must not depend on a feature (ADR-0010 §6). Move what " +
                     "both need into a common module, or the code that needs the feature into the feature."
 
+            to == DATA && from != ":app" && configuration != "testImplementation" ->
+                "$from depends on $to, which brings database and network code into the UI build. Use the screen " +
+                    "interfaces in :core:model and bind their implementations in $DATA."
+
             to == API && from != DATA ->
                 "$from depends on $to, but only $DATA may depend on $to, so that the generated client and its types " +
                     "stay behind the data layer (ADR-0003, ADR-0010 §6). Read and write through the repositories of " +

@@ -3,6 +3,19 @@
 version: "3"
 
 tasks:
+  quick:
+    desc: Test the model and timeline and compile settings without a server, device or API implementation
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh android-quick
+
+  verify:
+    desc: Run Android checks and JVM tests in one Gradle invocation
+    deps: [":my:up"]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh android-verify
+
   check:
     desc: Build the Android app and every module, failing on a dependency between modules that ADR-0010 §6 forbids, on Kotlin that ktlint or Android Lint rejects, and on layout by device, orientation or screen (ADR-0010 §4)
     dir: "{{.ROOT_DIR}}"

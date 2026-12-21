@@ -3,9 +3,9 @@ package dev.mycroblog.feature.settings.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.AccountRepository
-import dev.mycroblog.core.data.SignInRepository
-import dev.mycroblog.core.data.SignInStatus
+import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.SignInSource
+import dev.mycroblog.core.model.SignInStatus
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.stateIn
  * read without an account: only while there is no account, since the screens then show an account.
  */
 @HiltViewModel
-class SignInStatusViewModel @Inject constructor(signIn: SignInRepository, accounts: AccountRepository) : ViewModel() {
+class SignInStatusViewModel @Inject constructor(signIn: SignInSource, accounts: Accounts) : ViewModel() {
     val signingIn: StateFlow<Boolean> = signIn.status
         .map { it is SignInStatus.InProgress }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)

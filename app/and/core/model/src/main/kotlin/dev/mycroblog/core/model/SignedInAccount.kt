@@ -118,3 +118,15 @@ sealed interface ShownContext {
         override val timelines: List<PublicTimeline> get() = account.timelines
     }
 }
+
+/** Where signing in is, for the screens. */
+sealed interface SignInStatus {
+    /** No sign-in is under way, and the last one was acknowledged. */
+    data object Idle : SignInStatus
+
+    /** The sign-in to the server at [origin] is under way: in the browser, or exchanging its code. */
+    data class InProgress(val origin: String) : SignInStatus
+
+    /** The last sign-in ended with [result]. */
+    data class Finished(val result: SignInResult) : SignInStatus
+}

@@ -7,6 +7,8 @@ plugins {
 // The records of the store (ADR-0008 §2) are kept as JSON in it.
 dependencies {
     api(libs.kotlinx.serialization.core)
+    // The streams exposed by repositories to the screens.
+    api(libs.kotlinx.coroutines.core)
 }
 
 // The unit tests (ADR-0006 §1) read the shared fixtures (ADR-0002 §2) from shared/fixtures of the repository, never a

@@ -9,6 +9,7 @@ import dev.mycroblog.core.api.problem
 import dev.mycroblog.core.model.Instance
 import dev.mycroblog.core.model.InstanceLookup
 import dev.mycroblog.core.model.InstanceLookupFailure
+import dev.mycroblog.core.model.InstanceSource
 import dev.mycroblog.core.model.ServerAddress
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -18,9 +19,9 @@ import javax.inject.Singleton
 
 /** Reads the instance of any server, before the app has an account on it. Nothing is stored. */
 @Singleton
-class InstanceRepository @Inject constructor(private val engine: HttpClientEngine) {
+class InstanceRepository @Inject constructor(private val engine: HttpClientEngine) : InstanceSource {
     /** The instance of the server at [address] (`GET /api/v1/instance`), or why it could not be read. */
-    suspend fun lookUp(address: ServerAddress): InstanceLookup {
+    override suspend fun lookUp(address: ServerAddress): InstanceLookup {
         // A client of the shared engine for this one server; closing it leaves the engine open.
         val client = HttpClient(engine) {
             installApi(address.origin)

@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:data"))
+    implementation(project(":core:model"))
     // Home opens the server screen of the settings feature, by its key.
     implementation(project(":feature:settings:api"))
     // A timeline and a thread are a list and a detail at an expanded width (ADR-0010 §4).
@@ -15,4 +15,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

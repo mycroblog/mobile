@@ -7,6 +7,9 @@ inputs:
   tools:
     description: The tools of .tool-versions to install, space-separated
     required: true
+  swift:
+    description: Restore SwiftPM dependencies and the pinned generator
+    default: "false"
   my:
     description: Whether to check out and prepare my for a local my
     default: "false"
@@ -46,3 +49,17 @@ runs:
           asdf plugin add "$tool"
           asdf install "$tool" "$(awk -v t="$tool" '$1 == t { print $2 }' .tool-versions)"
         done
+    - name: Restore the demo binary with its embedded web app
+      if: inputs.my == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: mobile/.tmp/demo
+        key: demo-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.my.outputs.commit }}
+    - name: Reuse SwiftPM downloads and the pinned generator
+      if: inputs.swift == 'true' && runner.os == 'macOS'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/Library/Caches/org.swift.swiftpm
+          mobile/app/ios/Tools/APIGenerator/.build
+        key: swift-v1-${{ runner.arch }}-${{ hashFiles('mobile/.xcode-version', 'mobile/app/ios/Tools/APIGenerator/Package.*') }}

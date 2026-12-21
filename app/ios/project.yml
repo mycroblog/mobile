@@ -75,6 +75,26 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Mycroblog
 
+  # Keep tests of the screens with the real in-memory store outside the standalone Features package.
+  ReaderTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ReaderTests
+      - path: Packages/Features/Tests/FeaturesUnitTests/StubLookup.swift
+    dependencies:
+      - package: Features
+      - package: Domain
+      - package: AppData
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.mycroblog.app.readertests
+        SWIFT_VERSION: "6"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+        SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES: YES
+        GENERATE_INFOPLIST_FILE: YES
+
   # The integration tests that need the Keychain (ADR-0006 §1), against a local my: hosted by the app, so that they run
   # in its process with its entitlements, which a package's test process on the simulator lacks (`task ios:test`).
   # They use the packages the app links, through the app (BUNDLE_LOADER), so that one copy of each is in the process.
@@ -111,12 +131,16 @@ schemes:
     test:
       targets:
         - MycroblogUITests
-  # The Keychain integration tests only, apart from the UI flows (scripts/check/run.sh ios-test).
+        - MycroblogKeychainTests
+        - ReaderTests
+  # The reader and Keychain integration tests, apart from the UI flows (scripts/check/run.sh ios-test).
   MycroblogKeychainTests:
     build:
       targets:
         Mycroblog: all
+        ReaderTests: [test]
         MycroblogKeychainTests: [test]
     test:
       targets:
+        - ReaderTests
         - MycroblogKeychainTests

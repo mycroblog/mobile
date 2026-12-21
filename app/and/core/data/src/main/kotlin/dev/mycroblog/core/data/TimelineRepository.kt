@@ -8,8 +8,10 @@ import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.StoredTimeline
 import dev.mycroblog.core.model.TimelinePosition
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.TimelineStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -23,41 +25,41 @@ import kotlinx.serialization.json.Json
 
 /** What a timeline's screen reads from the store (ADR-0008 §1); [TimelineSync] writes it. */
 @Singleton
-class TimelineRepository @Inject constructor(database: StoreDatabase) {
+class TimelineRepository @Inject constructor(database: StoreDatabase) : TimelineStore {
     private val dao = database.timelines()
     private val posts = DecodedCache(PostRecord.serializer())
     private val accounts = DecodedCache(Account.serializer())
 
     /** The posts of [timeline] in [context], newest first, as the store holds them now and whenever it changes. */
-    fun posts(context: ReaderContext, timeline: PublicTimeline): Flow<List<TimelinePost>> =
+    override fun posts(context: ReaderContext, timeline: PublicTimeline): Flow<List<TimelinePost>> =
         dao.rows(context.key, timeline.apiName)
             .map { rows -> rows.mapNotNull { it.toPost() } }
             .flowOn(Dispatchers.Default)
 
     /** Whether [timeline] in [context] was loaded, and whether it has older posts to load. */
-    fun state(context: ReaderContext, timeline: PublicTimeline): Flow<StoredTimeline> =
+    override fun state(context: ReaderContext, timeline: PublicTimeline): Flow<StoredTimeline> =
         dao.observeTimeline(context.key, timeline.apiName)
             .map { StoredTimeline(loaded = it?.loaded == true, hasOlder = it?.nextCursor != null) }
             .distinctUntilChanged()
 
     /** The saved reading position of [timeline] in [context], or null when none was saved. */
-    suspend fun position(context: ReaderContext, timeline: PublicTimeline): TimelinePosition? {
+    override suspend fun position(context: ReaderContext, timeline: PublicTimeline): TimelinePosition? {
         val state = dao.timeline(context.key, timeline.apiName) ?: return null
         return state.anchorId?.let { TimelinePosition(it, state.anchorOffset) }
     }
 
     /** Saves the reading position of [timeline] in [context], once it was loaded; null forgets it. */
-    suspend fun savePosition(context: ReaderContext, timeline: PublicTimeline, position: TimelinePosition?) {
+    override suspend fun savePosition(context: ReaderContext, timeline: PublicTimeline, position: TimelinePosition?) {
         dao.updatePosition(context.key, timeline.apiName, position?.anchorId, position?.offset ?: 0)
     }
 
     /** What the reader opened of the posts of [context], by post id; a post with no entry has [PostState]'s defaults. */
-    fun postStates(context: ReaderContext): Flow<Map<String, PostState>> = dao.postStates(context.key)
+    override fun postStates(context: ReaderContext): Flow<Map<String, PostState>> = dao.postStates(context.key)
         .map { states -> states.associate { it.postId to PostState(it.contentOpen, it.mediaShown) } }
         .distinctUntilChanged()
 
     /** Saves what the reader opened of the post [postId] in [context]. */
-    suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) {
+    override suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) {
         dao.upsertPostState(PostStateEntity(context.key, postId, state.contentOpen, state.mediaShown))
     }
 
@@ -69,9 +71,6 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) {
         return timelinePost(entry, author, boosted) { boostAuthor?.takeIf { a -> a.id == it } }
     }
 }
-
-/** What the store holds of a timeline besides its posts. */
-data class StoredTimeline(val loaded: Boolean, val hasOlder: Boolean)
 
 /** The JSON of the records in the store. */
 internal fun storeJson(): Json = Json { ignoreUnknownKeys = true }

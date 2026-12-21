@@ -44,9 +44,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.AccountRepository
-import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
@@ -69,8 +69,7 @@ data class SettingsUiState(
 
 /** The state of the settings: the accounts, and switching to one or signing one out. */
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val accounts: AccountRepository, readers: ReaderRepository) :
-    ViewModel() {
+class SettingsViewModel @Inject constructor(private val accounts: Accounts, readers: ReaderSource) : ViewModel() {
     val uiState: StateFlow<SettingsUiState> = combine(accounts.accounts, accounts.shown, readers.reader) {
             list,
             shown,

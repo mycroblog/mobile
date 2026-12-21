@@ -17,6 +17,7 @@ import dev.mycroblog.core.data.auth.RevocationScheduler
 import dev.mycroblog.core.data.auth.TokenVault
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ShownContext
@@ -58,14 +59,14 @@ class AccountRepository @Inject constructor(
     private val database: StoreDatabase,
     private val readers: ReaderRepository,
     private val revocations: RevocationScheduler,
-) {
+) : Accounts {
     private val now: () -> Long = System::currentTimeMillis
     private val sessions = mutableMapOf<String, AccountSession>()
     private val sessionsLock = Mutex()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** The accounts, in the order they were added. */
-    val accounts: Flow<List<SignedInAccount>> = preferences.data
+    override val accounts: Flow<List<SignedInAccount>> = preferences.data
         .map { it.accounts() }
         .distinctUntilChanged()
 
@@ -73,7 +74,7 @@ class AccountRepository @Inject constructor(
      * What the screens show: the shown account, the first one when none was chosen or it signed out; without an
      * account, the reader's server; nothing before either.
      */
-    val shown: Flow<ShownContext> = combine(preferences.data, readers.reader) { stored, reader ->
+    override val shown: Flow<ShownContext> = combine(preferences.data, readers.reader) { stored, reader ->
         val accounts = stored.accounts()
         val shownKey = stored[SHOWN]
         val account = accounts.firstOrNull { it.context.key == shownKey } ?: accounts.firstOrNull()
@@ -85,7 +86,7 @@ class AccountRepository @Inject constructor(
     }.distinctUntilChanged()
 
     /** Shows [account], as when the user switches to it. */
-    suspend fun show(account: SignedInAccount) {
+    override suspend fun show(account: SignedInAccount) {
         preferences.edit { it[SHOWN] = account.context.key }
     }
 
@@ -138,7 +139,7 @@ class AccountRepository @Inject constructor(
      * Once called, the sign-out finishes even when the caller is cancelled, as when the screen that asked for it is
      * dropped because its account left: it runs in this repository's own scope, and the caller only waits for it.
      */
-    suspend fun signOut(account: SignedInAccount) {
+    override suspend fun signOut(account: SignedInAccount) {
         background.async { finishSignOut(account.context.key) }.await()
     }
 

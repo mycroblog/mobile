@@ -6,14 +6,14 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.ThreadRepository
-import dev.mycroblog.core.data.ThreadSync
-import dev.mycroblog.core.data.TimelineRepository
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadLoad
+import dev.mycroblog.core.model.ThreadLoader
 import dev.mycroblog.core.model.ThreadPost
+import dev.mycroblog.core.model.ThreadStore
+import dev.mycroblog.core.model.TimelineStore
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,14 +51,14 @@ data class ThreadUiState(
 
 /**
  * The state of the thread of the post of [key], in the reader's context of the key: the posts come from the store,
- * and it asks [ThreadSync] to read the thread when it opens and on pull to refresh.
+ * and it asks [ThreadLoader] to read the thread when it opens and on pull to refresh.
  */
 @HiltViewModel(assistedFactory = ThreadViewModel.Factory::class)
 class ThreadViewModel @AssistedInject constructor(
     @Assisted key: ThreadKey,
-    repository: ThreadRepository,
-    private val timelines: TimelineRepository,
-    private val sync: ThreadSync,
+    repository: ThreadStore,
+    private val timelines: TimelineStore,
+    private val sync: ThreadLoader,
 ) : ViewModel() {
     private val now: () -> Long = System::currentTimeMillis
 

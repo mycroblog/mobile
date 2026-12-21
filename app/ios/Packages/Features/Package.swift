@@ -1,8 +1,6 @@
 // swift-tools-version: 6.2
 // The screens of the app, from the root container down. It is UI, so the default isolation is MainActor
-// (ADR-0009 §7). It reads the domain types, the data of the app and the design system; it never calls the API
-// directly, which only the data of the app does. Its unit tests are in
-// Tests/FeaturesUnitTests (`task ios:test`).
+// (ADR-0009 §7). Screens use the design system and Domain's reader contracts. The app supplies their implementations.
 import PackageDescription
 
 let isolation: [SwiftSetting] = [
@@ -17,18 +15,17 @@ let package = Package(
     products: [.library(name: "Features", targets: ["Features"])],
     dependencies: [
         .package(path: "../Domain"),
-        .package(path: "../AppData"),
         .package(path: "../DesignSystem"),
     ],
     targets: [
         .target(
             name: "Features",
-            dependencies: ["Domain", "AppData", "DesignSystem"],
+            dependencies: ["Domain", "DesignSystem"],
             swiftSettings: isolation
         ),
         .testTarget(
             name: "FeaturesUnitTests",
-            dependencies: ["Features", "Domain", "AppData"],
+            dependencies: ["Features", "Domain"],
             swiftSettings: isolation
         ),
     ]

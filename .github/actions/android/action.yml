@@ -2,6 +2,10 @@
 # KVM for the emulator, and Google's mirror of Maven Central for Gradle (maven-central-mirror.init.gradle).
 name: Set up the Android SDK
 description: Install the SDK packages and the emulator image of the checks, and let the emulator use KVM
+inputs:
+  emulator:
+    description: Install the emulator and its system image for UI flows
+    default: "true"
 runs:
   using: composite
   steps:
@@ -10,13 +14,22 @@ runs:
       run: |
         mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
         cp "$GITHUB_ACTION_PATH/maven-central-mirror.init.gradle" "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/"
+    - name: Install the build SDK only
+      if: inputs.emulator != 'true'
+      shell: bash
+      run: |
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null || true
+        "$sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" platform-tools
     - name: Let the emulator use KVM
+      if: inputs.emulator == 'true'
       shell: bash
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
     - name: Install the SDK packages
+      if: inputs.emulator == 'true'
       shell: bash
       run: |
         sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"

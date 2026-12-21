@@ -1,4 +1,3 @@
-import AppData
 import Domain
 
 /// A lookup that answers from a list, one answer per lookup, and records each address it was asked. While it is held,

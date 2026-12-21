@@ -3,16 +3,16 @@ package dev.mycroblog.feature.timeline.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.AccountRepository
-import dev.mycroblog.core.data.TimelineRepository
-import dev.mycroblog.core.data.TimelineSync
+import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelineLoader
 import dev.mycroblog.core.model.TimelinePosition
+import dev.mycroblog.core.model.TimelineStore
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,14 +27,14 @@ import kotlinx.coroutines.launch
 
 /**
  * The state of a public timeline's screen ([timeline]) in the reader's context: the posts come from the store, and it
- * asks [TimelineSync] to load the newest posts when it opens and on pull to refresh, and older ones at the end of the
+ * asks [TimelineLoader] to load the newest posts when it opens and on pull to refresh, and older ones at the end of the
  * list. Choosing another server, or showing another account, switches it to that context's timeline. [now] is the clock, for the rate limit.
  */
 abstract class PublicTimelineViewModel(
     private val timeline: PublicTimeline,
-    accounts: AccountRepository,
-    private val repository: TimelineRepository,
-    private val sync: TimelineSync,
+    accounts: Accounts,
+    private val repository: TimelineStore,
+    private val sync: TimelineLoader,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val state = MutableStateFlow(PublicTimelineUiState())
@@ -168,16 +168,13 @@ private fun Set<String>.with(id: String, present: Boolean): Set<String> = if (pr
 
 /** The local timeline's screen state. */
 @HiltViewModel
-class LocalTimelineViewModel @Inject constructor(
-    accounts: AccountRepository,
-    repository: TimelineRepository,
-    sync: TimelineSync,
-) : PublicTimelineViewModel(PublicTimeline.LOCAL, accounts, repository, sync)
+class LocalTimelineViewModel @Inject constructor(accounts: Accounts, repository: TimelineStore, sync: TimelineLoader) :
+    PublicTimelineViewModel(PublicTimeline.LOCAL, accounts, repository, sync)
 
 /** The federated timeline's screen state. */
 @HiltViewModel
 class FederatedTimelineViewModel @Inject constructor(
-    accounts: AccountRepository,
-    repository: TimelineRepository,
-    sync: TimelineSync,
+    accounts: Accounts,
+    repository: TimelineStore,
+    sync: TimelineLoader,
 ) : PublicTimelineViewModel(PublicTimeline.FEDERATED, accounts, repository, sync)

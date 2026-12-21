@@ -6,8 +6,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.mycroblog.core.data.ThreadRepository
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +31,7 @@ data class MediaViewerUiState(
 
 /** The state of the media viewer of the post of [key], read from the store. */
 @HiltViewModel(assistedFactory = MediaViewerViewModel.Factory::class)
-class MediaViewerViewModel @AssistedInject constructor(@Assisted key: MediaViewerKey, repository: ThreadRepository) :
+class MediaViewerViewModel @AssistedInject constructor(@Assisted key: MediaViewerKey, repository: ThreadStore) :
     ViewModel() {
     @AssistedFactory
     interface Factory {

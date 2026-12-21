@@ -11,6 +11,8 @@ import dev.mycroblog.core.data.auth.randomToken
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
+import dev.mycroblog.core.model.SignInSource
+import dev.mycroblog.core.model.SignInStatus
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
@@ -25,18 +27,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Where signing in is, for the screens. */
-sealed interface SignInStatus {
-    /** No sign-in is under way, and the last one was acknowledged. */
-    data object Idle : SignInStatus
-
-    /** The sign-in to the server at [origin] is under way: in the browser, or exchanging its code. */
-    data class InProgress(val origin: String) : SignInStatus
-
-    /** The last sign-in ended with [result]. */
-    data class Finished(val result: SignInResult) : SignInStatus
-}
-
 /**
  * Signing in with OAuth (ADR-0004): [start] makes the authorization URL to open in the browser, and [complete] takes
  * the redirect it answers with, checks it, exchanges its code and adds the account. What [start] made (the server,
@@ -48,12 +38,12 @@ class SignInRepository @Inject constructor(
     private val oauth: OAuthClient,
     private val accounts: AccountRepository,
     @param:SignInPreferences private val preferences: DataStore<Preferences>,
-) {
+) : SignInSource {
     private val state = MutableStateFlow<SignInStatus>(SignInStatus.Idle)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Where signing in is. */
-    val status: StateFlow<SignInStatus> = state.asStateFlow()
+    override val status: StateFlow<SignInStatus> = state.asStateFlow()
 
     /** The redirect URI the server answers to, for the browser to hand back to the app. */
     val redirectUri: URI

@@ -1,8 +1,36 @@
 # Contributing
 
+## Iterate on Linux or WSL2
+
+Install Git, jq, the GitHub CLI and asdf. Install the versions in `.tool-versions` except XcodeGen.
+Install the SDK in `~/Android/Sdk` or set `ANDROID_HOME` to its path. Install the build packages with its CLI.
+
+```bash
+"${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" platform-tools
+scripts/kit quick
+```
+
+On Linux, `scripts/kit quick` tests the model and timeline and compiles settings. On macOS it builds the
+Features package. Neither path starts my, boots a device, generates a client or records a passing PR check.
+On Linux the Gradle daemon stays warm between edits. Run `./gradlew --stop` in `app/and` to release its memory.
+For offline previews, open TimelineScreen.swift in Xcode or TimelineSamples.kt in Android Studio.
+Both use in-memory posts, loading, empty and error states.
+
+`scripts/kit check` runs the affected checks for this host. The merge queue verifies iOS on macOS and runs
+the device tests. The Android build and JVM tests share a Gradle invocation. The Android emulator image, emulator
+and KVM are needed only for Android UI flows on Linux.
+
+### Change the client API
+
+Builds use the committed Swift and Kotlin clients. To adopt another endpoint add its operation ID in
+`scripts/check/api-scope.mjs`. Run `task api:generate` with Swift 6.2 or later, Bun and the pinned JDK and commit
+both clients. The scope includes the referenced components of the unmodified OpenAPI document. The merge queue
+compares each committed client with fresh output when its generator inputs or generated files change.
+`task check` is the explicit full check on a Mac.
+
 ## Set up a Mac
 
-The checks run on macOS on Apple silicon. Each step below is what `task check` asks for when it is missing.
+For local iOS verification use macOS on Apple silicon. Each step below is what `task check` asks for when it is missing.
 
 1. Install Xcode at the version in [.xcode-version](.xcode-version), the latest released Xcode
    ([ADR-0009](docs/adr/0009-ios-ui-structure.md) §7), from the App Store or
@@ -104,7 +132,8 @@ The integration tests talk to my's demo server, with its fakes and seeded scenar
 - Go and bun at the versions of my's `.tool-versions`: run `asdf install` in `.tmp/my`, the worktree of my that
   `task my:up` makes, when it says one is missing.
 
-The first start builds my and takes about two minutes. `MY_PORT` changes its port from 8790.
+The first start builds my including its web client. Only the binary is cached by commit, OS and architecture.
+Every new server starts with a fresh database. `MY_PORT` changes its port from 8790.
 
 To sign in through the browser on the iOS Simulator, run a second local my over HTTPS: the browser of a sign-in sends
 my's Secure cookies over HTTPS alone. It needs [mkcert](https://github.com/FiloSottile/mkcert) (`brew install mkcert`),
