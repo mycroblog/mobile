@@ -29,6 +29,21 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// Short visual titles leave space for the sidebar icon and badge at accessibility sizes.
+    /// Navigation titles and assistive technologies use the full title.
+    var sidebarTitle: LocalizedStringKey {
+        switch self {
+        case .home, .localTimeline: title
+        case .federatedTimeline: "World"
+        case .notifications: "Alerts"
+        case .search: "Find"
+        case .directMessages: "DMs"
+        case .profile: "Me"
+        case .bookmarks: "Saved"
+        case .settings: "Prefs"
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .home: "house"

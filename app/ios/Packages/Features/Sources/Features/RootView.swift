@@ -13,6 +13,7 @@ public struct RootView: View {
     @SceneStorage("RootView.navigation") private var navigation = RootNavigation()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     // The server screen belongs to the scene, above the tab container, so that rebuilding the destinations when the
     // width changes does not close it; whether it is open and the address typed in it are restored with the scene
     // (ADR-0009 §3). A result is not restored: it is looked up again with "Look up".
@@ -122,7 +123,10 @@ public struct RootView: View {
                         .id(shownContext)
                     }
                 } label: {
-                    TabLabel(title: destination.title, systemImage: destination.systemImage)
+                    TabLabel(
+                        title: destination.title, systemImage: destination.systemImage,
+                        shortTitle: !isCompact && dynamicTypeSize.isAccessibilitySize ? destination.sidebarTitle : nil
+                    )
                 }
                 .badge(destination == .notifications ? (notifications?.snapshot.unreadCount ?? 0) : 0)
             }
@@ -422,14 +426,18 @@ public struct RootView: View {
 private struct TabLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
+    var shortTitle: LocalizedStringKey?
 
     var body: some View {
         Label {
-            Text(title)
+            Text(shortTitle ?? title)
+                .lineLimit(1)
+                .truncationMode(.tail)
         } icon: {
             Image(systemName: systemImage)
                 .accessibilityLabel(Text(title))
         }
+        .accessibilityLabel(Text(title))
     }
 }
 
