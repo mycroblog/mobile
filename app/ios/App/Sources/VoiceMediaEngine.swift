@@ -135,7 +135,8 @@ import Network
     }
 
     private func availability(input: Bool, output: Bool) throws {
-        let value = LKRTCAudioEngineAvailability(isInputAvailable: input, isOutputAvailable: output)
+        let value = LKRTCAudioEngineAvailability(
+            isInputAvailable: ObjCBool(input), isOutputAvailable: ObjCBool(output))
         guard factory?.audioDeviceModule.setEngineAvailability(value) == 0 else { throw VoiceFailure.invalid }
     }
 

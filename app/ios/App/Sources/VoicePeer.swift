@@ -70,7 +70,11 @@ import Foundation
             channel.receiver.track?.isEnabled = receives
             channel.sender.track = sends ? microphone : nil
             let direction: LKRTCRtpTransceiverDirection = sends ? (node ? .sendOnly : .sendRecv) : .recvOnly
-            if channel.direction != direction { try channel.setDirection(direction) }
+            if channel.direction != direction {
+                var error: NSError?
+                channel.setDirection(direction, error: &error)
+                if let error { throw error }
+            }
         }
     }
 
