@@ -119,6 +119,39 @@ final class AccountIntegrationTests: XCTestCase {
         XCTAssertEqual(status, 200)
     }
 
+    /// Observe the stored Home through insert, edit and removal, with no refresh by the reader.
+    func testHomeFollowsChangesMadeByAnotherClient() async throws {
+        let manager = manager()
+        let (account, tokens) = try await signedIn(to: manager)
+        let sync = try XCTUnwrap(manager.sync(of: account))
+        let context = account.context
+        let stream = Task { try await sync.follow(.home, in: context) }
+        defer { stream.cancel() }
+
+        func waitFor(_ change: String, until matches: (TimelineSnapshot) -> Bool) async throws {
+            for _ in 0..<100 {
+                if matches(try await sync.store.snapshot(of: .home, in: context)) { return }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            throw LocalMySignIn.Failure("Home did not reflect \(change)")
+        }
+        try await waitFor("the initial page") { $0.wasLoaded }
+        let token = tokens.accessToken
+        let id = try await LocalMySignIn.changePost(token: token, text: "A post for the reader")
+        do {
+            try await waitFor("a new post") { $0.items.first?.id == id }
+            _ = try await LocalMySignIn.changePost(token: token, id: id, text: "A revised post for the reader")
+            try await waitFor("the edit") { $0.items.contains { $0.id == id && $0.post.isEdited } }
+        } catch {
+            _ = try? await LocalMySignIn.changePost(token: token, id: id)
+            throw error
+        }
+        _ = try await LocalMySignIn.changePost(token: token, id: id)
+        try await waitFor("deletion") { !$0.items.contains { $0.id == id } }
+        stream.cancel()
+        _ = await stream.result
+    }
+
     /// The account reads the federated timeline, which my refuses to a reader without an account.
     func testTheAccountReadsTheTimelineForSignedInAccounts() async throws {
         let manager = manager()

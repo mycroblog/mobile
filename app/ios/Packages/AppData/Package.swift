@@ -27,7 +27,7 @@ let package = Package(
         // The unit tests (Swift Testing): the store and the sync against a stub source of pages.
         .testTarget(
             name: "AppDataTests",
-            dependencies: ["AppData", "Domain"],
+            dependencies: ["AppData", "Domain", "API"],
             swiftSettings: isolation
         ),
         // The integration tests (XCTest) against a local my, whose origin `task ios:test` passes in MY_URL.

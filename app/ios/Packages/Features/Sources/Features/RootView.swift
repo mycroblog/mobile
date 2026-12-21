@@ -24,6 +24,7 @@ public struct RootView: View {
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer: MediaViewerRequest?
     // The posts open from each timeline, for each account and the server read without one (ADR-0007 §3).
+    @SceneStorage("RootView.homeNavigations") private var homeNavigations = ContextNavigations()
     @SceneStorage("RootView.localTimelineNavigations") private var localTimelineNavigations = ContextNavigations()
     @SceneStorage("RootView.federatedTimelineNavigations") private var federatedTimelineNavigations =
         ContextNavigations()
@@ -58,7 +59,9 @@ public struct RootView: View {
     }
 
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
-        guard let timeline = destination.publicTimeline, let context = shownContext,
+        guard let context = shownContext else { return nil }
+        if destination == .home { return session.model(of: .home, in: context) }
+        guard let timeline = destination.publicTimeline,
             session.publicTimelines(in: context).contains(timeline)
         else { return nil }
         return session.model(of: timeline, in: context)
@@ -83,10 +86,10 @@ public struct RootView: View {
         TabView(selection: tabSelection) {
             ForEach(tabDestinations, id: \.self) { destination in
                 Tab(value: RootSelection.destination(destination)) {
-                    if let timeline = destination.publicTimeline, let model = timelineModel(of: destination) {
+                    if let model = timelineModel(of: destination) {
                         TimelineSplitView(
                             destination: destination, model: model, session: session,
-                            navigation: postNavigation(of: timeline, in: model.context)
+                            navigation: postNavigation(of: model.timeline, in: model.context)
                         )
                         .id(model.context)
                     } else {
@@ -269,6 +272,7 @@ public struct RootView: View {
     private func postNavigation(of timeline: PublicTimeline, in context: ReaderContext) -> Binding<PostNavigation> {
         let saved =
             switch timeline {
+            case .home: $homeNavigations
             case .local: $localTimelineNavigations
             case .federated: $federatedTimelineNavigations
             }
@@ -287,6 +291,7 @@ public struct RootView: View {
     /// Drops the stacks of the accounts signed out and of a server no longer read, also when restoring the scene.
     private func dropRemovedContexts() {
         let contexts = remainingContexts
+        homeNavigations.keep(only: contexts)
         localTimelineNavigations.keep(only: contexts)
         federatedTimelineNavigations.keep(only: contexts)
     }

@@ -84,6 +84,7 @@
             async throws
         {}
         func saveDisplayState(_ state: PostDisplayState, of postID: String, in context: ReaderContext) async throws {}
+        @concurrent func follow(_ timeline: PublicTimeline, in context: ReaderContext) async throws {}
         @concurrent func loadOlder(_ timeline: PublicTimeline, in context: ReaderContext) async throws {}
         @concurrent func refreshThread(of postID: String, in context: ReaderContext) async throws {}
         func forget(_ context: ReaderContext) async throws {}

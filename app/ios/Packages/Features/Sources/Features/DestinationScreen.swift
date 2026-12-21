@@ -80,13 +80,13 @@ struct DestinationScreen: View {
     }
 }
 
-/// Home. Without a server or an account, it offers to choose a server; its timeline comes later.
+/// Home when no account can read its timeline.
 private struct HomeScreen: View {
     let server: ChosenServer?
     /// The account shown, or nil for the server read without one.
     let account: SignedInAccount?
     let context: ReaderContext?
-    /// The first public timeline offered, which Home offers to open until it has its own.
+    /// The first public timeline offered to the reader.
     let firstTimeline: PublicTimeline?
     let signingIn: String?
     let actions: RootActions
@@ -131,19 +131,18 @@ private struct HomeScreen: View {
     private var description: LocalizedStringKey {
         guard let context else { return "Choose a server to read its public timelines, or to sign in to it." }
         guard let account else {
-            // What signing in gives in this version: the timelines a server shares only with its accounts.
             let host = context.host
             if firstTimeline == nil {
                 return
                     "\(host) shares no timeline with everyone. Sign in to read the timelines it shares only with its accounts, if it has any."
             }
             return
-                "Signing in lets you read the timelines \(host) shares only with its accounts, if it has any. Until then, read the ones it shares with everyone."
+                "Sign in to \(host) to read your home timeline, or read its public timelines without signing in."
         }
         if account.needsSignIn {
             return "\(account.address) was signed out by its server, and its notifications stopped."
         }
-        return "Signed in as \(account.address). The posts of the accounts you follow come to Home later."
+        return "Could not open the timeline for \(account.address)."
     }
 }
 
