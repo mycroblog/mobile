@@ -19,6 +19,32 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /accounts/verify_credentials`.
     /// - Remark: Generated from `#/paths//accounts/verify_credentials/get(verifyAccountCredentials)`.
     func verifyAccountCredentials(_ input: Operations.VerifyAccountCredentials.Input) async throws -> Operations.VerifyAccountCredentials.Output
+    /// Get a media file that the user uploaded
+    ///
+    /// Returns a media file of the authenticated user with its processing state. A file of
+    /// another account is a 404: other accounts see a file only as an attachment of a post.
+    ///
+    ///
+    /// - Remark: HTTP `GET /media/{id}`.
+    /// - Remark: Generated from `#/paths//media/{id}/get(getMedia)`.
+    func getMedia(_ input: Operations.GetMedia.Input) async throws -> Operations.GetMedia.Output
+    /// Post a status
+    ///
+    /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
+    /// returns the status posted with it, before the post rate limit and the other checks of
+    /// a new post (a 409 when that status is deleted). Attached media must be the user's own uploads that
+    /// finished processing (422 otherwise). A status with a `poll` attaches no media, and a
+    /// poll outside the limits of `PollInput` is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    /// When the server's automated review refuses the post, nothing is posted and the answer is a
+    /// 422 `/api/v1/problems/status-rejected` with fixed text and the decision the user may appeal.
+    /// On a one-person server (`Instance.single_user`) the visibility `local` is a 422, and
+    /// `CredentialAccount.posting_limits` leaves it out.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses`.
+    /// - Remark: Generated from `#/paths//statuses/post(createStatus)`.
+    func createStatus(_ input: Operations.CreateStatus.Input) async throws -> Operations.CreateStatus.Output
     /// Get a status
     ///
     /// A status that the viewer may not see is a 404, the same as a missing one. An article comes
@@ -107,6 +133,48 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//accounts/verify_credentials/get(verifyAccountCredentials)`.
     package func verifyAccountCredentials(headers: Operations.VerifyAccountCredentials.Input.Headers = .init()) async throws -> Operations.VerifyAccountCredentials.Output {
         try await verifyAccountCredentials(Operations.VerifyAccountCredentials.Input(headers: headers))
+    }
+    /// Get a media file that the user uploaded
+    ///
+    /// Returns a media file of the authenticated user with its processing state. A file of
+    /// another account is a 404: other accounts see a file only as an attachment of a post.
+    ///
+    ///
+    /// - Remark: HTTP `GET /media/{id}`.
+    /// - Remark: Generated from `#/paths//media/{id}/get(getMedia)`.
+    package func getMedia(
+        path: Operations.GetMedia.Input.Path,
+        headers: Operations.GetMedia.Input.Headers = .init()
+    ) async throws -> Operations.GetMedia.Output {
+        try await getMedia(Operations.GetMedia.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Post a status
+    ///
+    /// Posts a status as the authenticated user (201). Retrying with the same `Idempotency-Key`
+    /// returns the status posted with it, before the post rate limit and the other checks of
+    /// a new post (a 409 when that status is deleted). Attached media must be the user's own uploads that
+    /// finished processing (422 otherwise). A status with a `poll` attaches no media, and a
+    /// poll outside the limits of `PollInput` is a 422.
+    /// A user whose account moved gets a 403 `/api/v1/problems/account-moved`.
+    /// When the server's automated review refuses the post, nothing is posted and the answer is a
+    /// 422 `/api/v1/problems/status-rejected` with fixed text and the decision the user may appeal.
+    /// On a one-person server (`Instance.single_user`) the visibility `local` is a 422, and
+    /// `CredentialAccount.posting_limits` leaves it out.
+    ///
+    ///
+    /// - Remark: HTTP `POST /statuses`.
+    /// - Remark: Generated from `#/paths//statuses/post(createStatus)`.
+    package func createStatus(
+        headers: Operations.CreateStatus.Input.Headers = .init(),
+        body: Operations.CreateStatus.Input.Body
+    ) async throws -> Operations.CreateStatus.Output {
+        try await createStatus(Operations.CreateStatus.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// Get a status
     ///

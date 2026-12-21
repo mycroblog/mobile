@@ -86,6 +86,64 @@ extension Components {
                 self.body = body
             }
         }
+        package struct StatusRejectedProblem: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/StatusRejectedProblem/headers`.
+            package struct Headers: Sendable, Hashable {
+                /// The locale of `title` and `detail`.
+                ///
+                /// - Remark: Generated from `#/components/responses/StatusRejectedProblem/headers/Content-Language`.
+                package var contentLanguage: Swift.String?
+                /// The caching policy. Anonymous public GETs are cacheable by shared caches.
+                ///
+                /// - Remark: Generated from `#/components/responses/StatusRejectedProblem/headers/Cache-Control`.
+                package var cacheControl: Components.Headers.CacheControl?
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - contentLanguage: The locale of `title` and `detail`.
+                ///   - cacheControl: The caching policy. Anonymous public GETs are cacheable by shared caches.
+                package init(
+                    contentLanguage: Swift.String? = nil,
+                    cacheControl: Components.Headers.CacheControl? = nil
+                ) {
+                    self.contentLanguage = contentLanguage
+                    self.cacheControl = cacheControl
+                }
+            }
+            /// Received HTTP response headers
+            package var headers: Components.Responses.StatusRejectedProblem.Headers
+            /// - Remark: Generated from `#/components/responses/StatusRejectedProblem/content`.
+            @frozen package enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/StatusRejectedProblem/content/application\/problem+json`.
+                case applicationProblemJson(Components.Schemas.StatusRejectedProblem)
+                /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                ///
+                /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                /// - SeeAlso: `.applicationProblemJson`.
+                package var applicationProblemJson: Components.Schemas.StatusRejectedProblem {
+                    get throws {
+                        switch self {
+                        case let .applicationProblemJson(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            package var body: Components.Responses.StatusRejectedProblem.Body
+            /// Creates a new `StatusRejectedProblem`.
+            ///
+            /// - Parameters:
+            ///   - headers: Received HTTP response headers
+            ///   - body: Received HTTP response body
+            package init(
+                headers: Components.Responses.StatusRejectedProblem.Headers = .init(),
+                body: Components.Responses.StatusRejectedProblem.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
         package struct StatusPage: Sendable, Hashable {
             /// - Remark: Generated from `#/components/responses/StatusPage/headers`.
             package struct Headers: Sendable, Hashable {
