@@ -44,7 +44,17 @@ class InstanceRepository @Inject constructor(private val engine: HttpClientEngin
     }
 }
 
-private fun ApiInstance.toModel() = Instance(name = name, shortDescription = shortDescription?.ifBlank { null })
+internal fun ApiInstance.guestTimelines() = dev.mycroblog.core.model.offeredPublicTimelines(
+    local = timelines.local.toModel(),
+    federated = timelines.federated.toModel(),
+    singleUser = singleUser,
+)
+
+private fun ApiInstance.toModel() = Instance(
+    name = name,
+    shortDescription = shortDescription?.ifBlank { null },
+    publicTimelines = guestTimelines(),
+)
 
 private fun NetworkError.toFailure(): InstanceLookupFailure = when (this) {
     // A body that is not a problem, such as a web server's error page, is not from a mycroblog server.

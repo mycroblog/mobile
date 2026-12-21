@@ -25,7 +25,7 @@
     <string name="choose_server_not_mycroblog">%1$sはmycroblogサーバーではありません。</string>
     <string name="choose_server_problem">%1$sを読み込めませんでした。理由：%2$s</string>
     <string name="choose_server_try_again">再試行</string>
-    <string name="choose_server_read">このサーバーを読む</string>
+    <string name="choose_server_read">ゲストとして閲覧</string>
     <string name="choose_server_sign_in">ログイン</string>
     <string name="choose_server_signing_in">ログイン中…</string>
 </resources>

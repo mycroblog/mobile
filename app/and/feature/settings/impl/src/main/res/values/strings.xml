@@ -32,7 +32,7 @@
     <!-- %1$s is the host, %2$s the reason the server gave. -->
     <string name="choose_server_problem">%1$s could not be read: %2$s</string>
     <string name="choose_server_try_again">Try again</string>
-    <string name="choose_server_read">Read this server</string>
+    <string name="choose_server_read">Browse as guest</string>
     <string name="choose_server_sign_in">Sign in</string>
     <string name="choose_server_signing_in">Signing in…</string>
 </resources>

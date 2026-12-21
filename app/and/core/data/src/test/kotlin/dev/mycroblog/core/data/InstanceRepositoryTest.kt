@@ -59,6 +59,7 @@ class InstanceRepositoryTest {
         val instance = Instance(
             name = expected.getValue("name").jsonPrimitive.content,
             shortDescription = expected.getValue("short_description").jsonPrimitive.content,
+            publicTimelines = listOf(dev.mycroblog.core.model.PublicTimeline.LOCAL),
         )
         assertEquals(InstanceLookup.Found(instance), lookUp { json(response) })
     }
@@ -69,10 +70,24 @@ class InstanceRepositoryTest {
         val lookup = lookUp { json(withoutShortDescription.toString()) }
         assertEquals(
             InstanceLookup.Found(
-                Instance(name = expected.getValue("name").jsonPrimitive.content, shortDescription = null),
+                Instance(
+                    name = expected.getValue("name").jsonPrimitive.content,
+                    shortDescription = null,
+                    publicTimelines = listOf(dev.mycroblog.core.model.PublicTimeline.LOCAL),
+                ),
             ),
             lookup,
         )
+    }
+
+    @Test
+    fun singleUserInstanceOffersNoGuestTimelines() {
+        val privateServer = JsonObject(
+            Json.parseToJsonElement(response).jsonObject +
+                ("single_user" to kotlinx.serialization.json.JsonPrimitive(true)),
+        )
+        val result = lookUp { json(privateServer.toString()) } as InstanceLookup.Found
+        assertEquals(emptyList<dev.mycroblog.core.model.PublicTimeline>(), result.instance.publicTimelines)
     }
 
     @Test

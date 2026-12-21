@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">mycroblogへようこそ</string>
+    <string name="onboarding_help">サーバーのアドレスを入力してログインするか、ゲストとして公開タイムラインを閲覧できます。mycroblogのログインリンクを貼り付けることもできます。</string>
+    <string name="login_review_title">接続先を確認</string>
+    <string name="login_review_action">ログインリンクを確認</string>
+    <string name="login_review_existing">%1$s はログイン済みです。このアカウントに切り替えますか？</string>
+    <string name="login_review_server">信頼できるサーバーであることを確認してください。ブラウザでログインページが開きます。</string>
+    <string name="login_review_hint">ユーザー名はリンクに記載された候補です。信頼できるサーバーであれば、ブラウザでメールアドレスを使ってログインしてください。</string>
+    <string name="onboarding_login_required">このサーバーでタイムラインを読むにはログインしてください。</string>
+</resources>

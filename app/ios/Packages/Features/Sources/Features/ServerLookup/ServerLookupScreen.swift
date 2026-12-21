@@ -2,8 +2,7 @@ import Accessibility
 import Domain
 import SwiftUI
 
-/// The screen that asks for the address of a server and shows the instance it describes. It is shown in a sheet,
-/// inside a navigation stack, and its Cancel dismisses the sheet.
+/// The first screen before choosing a server, also presented as a sheet for additional accounts.
 public struct ServerLookupScreen: View {
     @Bindable private var model: ServerLookupModel
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +12,9 @@ public struct ServerLookupScreen: View {
     private let choose: ((ServerAddress, Instance) -> Void)?
     private let signIn: ((ServerAddress) -> Void)?
     private let signingIn: String?
+    private let initial: Bool
+    private let accounts: [SignedInAccount]
+    private let switchTo: ((SignedInAccount) -> Void)?
 
     /// The screen of `model`; with `choose`, a server that was looked up can be chosen to read, and with `signIn`,
     /// signed in to. `signingIn` is the host being signed in to, while a sign-in runs.
@@ -20,12 +22,18 @@ public struct ServerLookupScreen: View {
         model: ServerLookupModel,
         choose: ((ServerAddress, Instance) -> Void)? = nil,
         signIn: ((ServerAddress) -> Void)? = nil,
-        signingIn: String? = nil
+        signingIn: String? = nil,
+        initial: Bool = false,
+        accounts: [SignedInAccount] = [],
+        switchTo: ((SignedInAccount) -> Void)? = nil
     ) {
         self.model = model
         self.choose = choose
         self.signIn = signIn
         self.signingIn = signingIn
+        self.initial = initial
+        self.accounts = accounts
+        self.switchTo = switchTo
     }
 
     public var body: some View {
@@ -53,53 +61,89 @@ public struct ServerLookupScreen: View {
                         .buttonStyle(.borderless)
                     }
                 }
-                Button("Look up", action: lookUp)
-                    .disabled(!model.canLookUp)
+                if model.loginLink == nil {
+                    Button("Look up", action: lookUp)
+                        .disabled(!model.canLookUp)
+                }
             } header: {
                 Text("Server address")
             } footer: {
                 if model.state == .invalidAddress {
                     Text(Self.invalidAddressMessage)
                         .foregroundStyle(.red)
+                } else if model.state == .idle, model.loginLink == nil {
+                    Text(
+                        "Enter your server address or paste a sign-in link. You can also browse public timelines as a guest."
+                    )
                 }
             }
             ServerLookupResult(state: model.state, tryAgain: tryAgain)
-            if let signIn, let server = model.loadedServer {
+            if let link = model.loginLink {
                 Section {
-                    if let signingIn {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Signing in to \(signingIn)…")
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                    } else {
-                        Button("Sign In") { signIn(server.address) }
+                    HandleText(address: link.address.origin.absoluteString)
+                    if let username = link.username {
+                        LabeledContent("Suggested username") { HandleText(address: "@" + username) }
                     }
+                    if let account = link.signedInAccount(in: accounts), let switchTo {
+                        Button("Switch Account") { switchTo(account) }
+                    } else {
+                        signInButton(link.address)
+                    }
+                } header: {
+                    Text("Confirm server")
                 } footer: {
-                    Text("Sign in with your account on this server, on the server's own page.")
+                    if link.signedInAccount(in: accounts) != nil {
+                        Text("You’re already signed in to this account on this device.")
+                    } else if link.username != nil {
+                        Text(
+                            "The username is a suggestion from the link. Check the server before signing in with your email."
+                        )
+                    } else {
+                        Text("Check the server address before signing in.")
+                    }
                 }
-            }
-            if let choose, let server = model.loadedServer {
-                Section {
-                    Button("Read This Server") { choose(server.address, server.instance) }
-                } footer: {
-                    Text("Read the public timelines this server offers, without signing in.")
+                .id(link)
+            } else if let server = model.loadedServer {
+                if signIn != nil {
+                    Section {
+                        signInButton(server.address)
+                    } footer: {
+                        if server.instance.publicTimelinesForReaders.isEmpty {
+                            Text("This server requires sign-in to read timelines.")
+                        } else {
+                            Text("Sign in with your account on this server, on the server's own page.")
+                        }
+                    }
+                }
+                if let choose, !server.instance.publicTimelinesForReaders.isEmpty {
+                    Section {
+                        Button("Browse as Guest") { choose(server.address, server.instance) }
+                    } footer: {
+                        Text("Read the public timelines this server offers, without signing in.")
+                    }
                 }
             }
         }
+        .disabled(signingIn != nil)
         .navigationTitle("Choose a server")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }
+            if !initial || model.loginLink != nil {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) {
+                        if initial { model.address = "" } else { dismiss() }
+                    }
+                }
             }
         }
         .task {
-            // The field takes the keyboard when the screen opens with nothing looked up yet, once the sheet is up.
-            guard model.state == .idle else { return }
+            guard model.state == .idle, model.loginLink == nil else { return }
             try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, model.state == .idle, model.loginLink == nil else { return }
             isAddressFocused = true
+        }
+        .onChange(of: model.loginLink) {
+            isAddressFocused = model.loginLink == nil && model.address.isEmpty
         }
         .onChange(of: model.state) { _, state in
             if state == .invalidAddress {
@@ -110,6 +154,18 @@ public struct ServerLookupScreen: View {
 
     private static let invalidAddressMessage: LocalizedStringResource =
         "Enter a server address such as example.social."
+
+    @ViewBuilder private func signInButton(_ address: ServerAddress) -> some View {
+        if let signingIn {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Signing in to \(signingIn)…").foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else if let signIn {
+            Button("Sign In") { signIn(address) }
+        }
+    }
 
     private func lookUp() {
         isAddressFocused = false

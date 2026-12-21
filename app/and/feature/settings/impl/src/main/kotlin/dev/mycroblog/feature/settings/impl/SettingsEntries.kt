@@ -21,6 +21,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     navigate: (NavKey) -> Unit,
     readServer: (ServerAddress) -> Unit,
     onNavigation: () -> Unit,
+    onReviewLogin: (String) -> Unit,
     context: ReaderContext?,
     signIn: (ServerAddress) -> Unit = {},
 ) {
@@ -47,6 +48,6 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         }
     }
     entry<ChooseServerKey> { key ->
-        ChooseServerRoute(onUp = navigateUp(key), onRead = readServer, onSignIn = signIn)
+        ChooseServerRoute(onUp = navigateUp(key), onRead = readServer, onSignIn = signIn, onReviewLogin = onReviewLogin)
     }
 }

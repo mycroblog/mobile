@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">Welcome to mycroblog</string>
+    <string name="onboarding_help">Enter your server address to sign in or browse public timelines as a guest. You can also paste a mycroblog sign-in link.</string>
+    <string name="login_review_title">Check the server</string>
+    <string name="login_review_action">Review sign-in link</string>
+    <string name="login_review_existing">You’re signed in as %1$s. Switch to this account?</string>
+    <string name="login_review_server">Only continue if you trust this server. Its sign-in page will open in your browser.</string>
+    <string name="login_review_hint">The username is a suggestion. If you trust this server, continue to sign in with your email in the browser.</string>
+    <string name="onboarding_login_required">Sign in to read timelines on this server.</string>
+</resources>

@@ -716,7 +716,6 @@
 "Raise Hand" = "手を挙げる";
 "React" = "リアクション";
 "Reactions" = "リアクション";
-"Read This Server" = "このサーバーを読む";
 "Read the public timelines this server offers, without signing in." = "ログインせずに、このサーバーの公開タイムラインを読めます。";
 "Read" = "既読";
 "Reading" = "タイムラインの表示";
@@ -1080,3 +1079,11 @@
 "^[%lld favourite](inflect: true)" = "お気に入り%lld件";
 "^[%lld reply](inflect: true)" = "返信%lld件";
 "push.new-notification" = "新しい通知";
+"Enter your server address or paste a sign-in link. You can also browse public timelines as a guest." = "サーバーのアドレスを入力するか、ログインリンクを貼り付けてください。ゲストとして公開タイムラインを読むこともできます。";
+"Suggested username" = "ユーザー名の候補";
+"Confirm server" = "接続先の確認";
+"You’re already signed in to this account on this device." = "このアカウントには、この端末ですでにログインしています。";
+"The username is a suggestion from the link. Check the server before signing in with your email." = "ユーザー名はリンクに書かれた候補です。サーバーのアドレスを確認し、メールアドレスでログインしてください。";
+"Check the server address before signing in." = "ログインする前にサーバーのアドレスを確認してください。";
+"Browse as Guest" = "ゲストとして読む";
+"This server requires sign-in to read timelines." = "このサーバーでタイムラインを読むにはログインが必要です。";

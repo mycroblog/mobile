@@ -65,7 +65,13 @@ class ChooseServerViewModel @Inject constructor(
                 is InstanceLookup.Found -> ServerLookupState.Found(address.host, result.instance)
                 is InstanceLookup.Failed -> ServerLookupState.Failed(address.host, result.failure)
             }
-            state.update { it.copy(lookup = lookup) }
+            state.update {
+                if (it.lookup is ServerLookupState.Loading && ServerAddress.parse(it.address) == address) {
+                    it.copy(lookup = lookup)
+                } else {
+                    it
+                }
+            }
         }
     }
 

@@ -97,13 +97,13 @@ struct ServerLookupModelTests {
         let model = Self.model(lookup, address: "http://localhost:8790")
 
         await model.lookUp()
-        #expect(Self.describe(model.state) == "failed localhost: unreachable")
+        #expect(Self.describe(model.state) == "failed localhost:8790: unreachable")
 
         await model.tryAgain()
 
         #expect(lookup.addresses.count == 2)
         #expect(lookup.addresses.map { Self.origin($0) } == ["http://localhost:8790", "http://localhost:8790"])
-        #expect(Self.describe(model.state) == "loaded localhost: Example Social, A place to test the apps with.")
+        #expect(Self.describe(model.state) == "loaded localhost:8790: Example Social, A place to test the apps with.")
     }
 
     @Test func changingTheAddressClearsAnInstance() async {
@@ -151,5 +151,48 @@ struct ServerLookupModelTests {
 
         #expect(lookup.addresses.map(\.host) == ["example.social", "example.org"])
         #expect(Self.describe(model.state).hasPrefix("loaded example.org"))
+    }
+
+    @Test func aLoginLinkRequiresConfirmationEvenWhenSubmitted() async {
+        let lookup = StubLookup(answers: [])
+        let model = ServerLookupModel(lookup: lookup, address: "mycroblog://Alice@Server.example:8443/login")
+        #expect(model.address == "https://server.example:8443")
+        #expect(model.restorableAddress.isEmpty)
+        #expect(model.loginLink?.username == "Alice")
+        #expect(!model.canLookUp)
+        await model.lookUp()
+        await model.tryAgain()
+        #expect(lookup.addresses.isEmpty)
+        model.address = "another.example"
+        #expect(model.loginLink == nil)
+        #expect(model.restorableAddress == "another.example")
+        #expect(model.canLookUp)
+    }
+
+    @Test func pastingALinkDiscardsAnOlderLookupInFlight() async {
+        let lookup = StubLookup(answers: [.success(Self.instance)])
+        lookup.isHeld = true
+        let model = Self.model(lookup, address: "old.example")
+        let running = Task { await model.lookUp() }
+        await lookup.waitForLookups(1)
+        model.address = "mycroblog://Alice@new.example/logion"
+        lookup.release()
+        await running.value
+        #expect(model.loadedServer == nil)
+        #expect(model.loginLink?.username == "Alice")
+        #expect(model.address == "https://new.example")
+        #expect(model.state == .idle)
+        #expect(lookup.addresses.map(\.host) == ["old.example"])
+    }
+
+    @Test(arguments: ["mycroblog:/login", "mycroblog://user:password@a.example/login", "mycroblog://a.example/login?"])
+    func malformedLinksCannotBeLookedUp(_ input: String) async {
+        let lookup = StubLookup(answers: [])
+        let model = Self.model(lookup, address: input)
+        await model.lookUp()
+        #expect(model.loginLink == nil)
+        #expect(model.state == .invalidAddress)
+        #expect(model.restorableAddress.isEmpty)
+        #expect(lookup.addresses.isEmpty)
     }
 }

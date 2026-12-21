@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.model.InstanceLookupFailure
+import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
 
 /**
@@ -81,16 +82,18 @@ import dev.mycroblog.core.model.ServerAddress
  * to it.
  */
 @Composable
-internal fun ChooseServerRoute(
+fun ChooseServerRoute(
     onUp: (() -> Unit)?,
     onRead: (ServerAddress) -> Unit,
     onSignIn: (ServerAddress) -> Unit,
+    onReviewLogin: (String) -> Unit,
+    onboarding: Boolean = false,
     viewModel: ChooseServerViewModel = hiltViewModel(),
     signIn: SignInStatusViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val signingIn by signIn.signingIn.collectAsStateWithLifecycle()
-    val address = rememberTextFieldState()
+    val address = rememberTextFieldState(initialText = uiState.address)
     LaunchedEffect(address) {
         snapshotFlow { address.text.toString() }.collect(viewModel::onAddressChange)
     }
@@ -123,7 +126,16 @@ internal fun ChooseServerRoute(
     ChooseServerScreen(
         address = address,
         uiState = uiState,
-        onLookUp = { withLocalNetwork(viewModel::lookUp) },
+        onLookUp = {
+            val text = address.text.toString()
+            viewModel.onAddressChange(text)
+            if (LoginLink.parse(text) != null) {
+                onReviewLogin(text)
+            } else {
+                withLocalNetwork(viewModel::lookUp)
+            }
+        },
+        onboarding = onboarding,
         onRetry = { withLocalNetwork(viewModel::retry) },
         onRead = { ServerAddress.parse(uiState.address)?.let(onRead) },
         onSignIn = { ServerAddress.parse(uiState.address)?.let(onSignIn) },
@@ -166,6 +178,7 @@ fun ChooseServerScreen(
     onUp: (() -> Unit)? = null,
     localNetworkDenied: Boolean = false,
     onOpenAppSettings: () -> Unit = {},
+    onboarding: Boolean = false,
 ) {
     // A lookup that starts, its result, or an address found invalid ends the field's focus and hides the keyboard, so
     // that the result or the error shows. The keyboard is hidden by itself too: after the permission dialog, the window
@@ -185,7 +198,7 @@ fun ChooseServerScreen(
         .isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     Scaffold(
         modifier = modifier,
-        topBar = { if (!compactHeight) ChooseServerTopBar(onUp) },
+        topBar = { if (!compactHeight && !onboarding) ChooseServerTopBar(onUp) },
     ) { padding ->
         // The form scrolls above the keyboard, so that "Look up" and the result stay reachable while typing.
         Column(
@@ -197,11 +210,19 @@ fun ChooseServerScreen(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (compactHeight) ChooseServerTopBar(onUp, windowInsets = WindowInsets(0))
+            if (compactHeight && !onboarding) ChooseServerTopBar(onUp, windowInsets = WindowInsets(0))
             Column(
                 modifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                if (onboarding) {
+                    Text(
+                        stringResource(R.string.onboarding_welcome),
+                        modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    Text(stringResource(R.string.onboarding_help), style = MaterialTheme.typography.bodyLarge)
+                }
                 if (compactHeight) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -212,7 +233,11 @@ fun ChooseServerScreen(
                     }
                 } else {
                     AddressField(address, uiState, onLookUp, Modifier.fillMaxWidth())
-                    LookUpButton(uiState, onLookUp, Modifier.align(Alignment.End))
+                    LookUpButton(
+                        uiState,
+                        onLookUp,
+                        if (onboarding) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
+                    )
                 }
                 Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
                     LookupResult(
@@ -242,7 +267,8 @@ private fun ChooseServerTopBar(onUp: (() -> Unit)?, windowInsets: WindowInsets =
 
 @Composable
 private fun LookUpButton(uiState: ChooseServerUiState, onLookUp: () -> Unit, modifier: Modifier = Modifier) {
-    val lookUp = stringResource(R.string.choose_server_look_up)
+    val review = LoginLink.parse(uiState.address) != null
+    val lookUp = stringResource(if (review) R.string.login_review_action else R.string.choose_server_look_up)
     Button(
         onClick = onLookUp,
         enabled = uiState.canLookUp,
@@ -325,15 +351,17 @@ private fun LookupResult(
             Button(
                 onClick = onSignIn,
                 enabled = !signingIn,
-                modifier = Modifier.buttonSemantics(signIn, enabled = !signingIn, onClick = onSignIn),
+                modifier = Modifier.fillMaxWidth().buttonSemantics(signIn, enabled = !signingIn, onClick = onSignIn),
             ) {
                 Text(signIn)
             }
-            if (onRead != null) {
+            if (lookup.instance.publicTimelines.isEmpty()) {
+                Text(stringResource(R.string.onboarding_login_required))
+            } else if (onRead != null) {
                 val read = stringResource(R.string.choose_server_read)
                 OutlinedButton(
                     onClick = onRead,
-                    modifier = Modifier.buttonSemantics(read, enabled = true, onClick = onRead),
+                    modifier = Modifier.fillMaxWidth().buttonSemantics(read, enabled = true, onClick = onRead),
                 ) {
                     Text(read)
                 }

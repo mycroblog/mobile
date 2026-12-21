@@ -87,30 +87,38 @@ final class PublicTimelineFlowTests: XCTestCase {
         return reached(waiting: 3)
     }
 
-    /// A relaunch can start on any destination, with or without a guest server.
+    /// Starting without an account or a guest server presents server entry directly.
     static func chooseServer(_ origin: URL, in app: XCUIApplication) {
-        let home = app.tabBars.buttons["Home"]
-        XCTAssertTrue(home.waitForExistence(timeout: 10))
-        home.tap()
-        let choose = app.buttons["Choose a Server"]
-        if choose.waitForExistence(timeout: 2) {
-            choose.tap()
-        } else {
-            let switcher = app.buttons["switch-account"]
-            XCTAssertTrue(switcher.waitForExistence(timeout: 5))
-            switcher.tap()
-            let change = app.buttons["Change Server"]
-            XCTAssertTrue(change.waitForExistence(timeout: 5), "the account switcher has no Change Server")
-            change.tap()
-        }
         let address = app.textFields.firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 5), "the server screen has no address field")
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Cancel"].exists)
+        if app.buttons["Clear"].exists { app.buttons["Clear"].tap() }
         address.tap()
         address.typeText(origin.absoluteString)
         app.buttons["Look up"].tap()
-        let read = app.buttons["Read This Server"]
+        let read = app.buttons["Browse as Guest"]
         XCTAssertTrue(read.waitForExistence(timeout: 15), "the local my was not found")
         read.tap()
+        XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 10))
+    }
+
+    func testLoginLinksAskBeforeOpeningTheServer() throws {
+        let app = XCUIApplication()
+        app.launchInEnglish(accounts: "")
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        app.open(try XCTUnwrap(URL(string: "mycroblog://Sam@warm.example:8443/logion")))
+        XCTAssertTrue(app.staticTexts["https://warm.example:8443"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Sign In"].exists)
+        XCTAssertFalse(app.buttons["Look up"].exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Look up"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+
+        app.terminate()
+        app.open(try XCTUnwrap(URL(string: "mycroblog://cold.example/login")))
+        XCTAssertTrue(app.staticTexts["https://cold.example"].waitForExistence(timeout: 10))
     }
 
     /// Opens the destination `name` from the tab bar, or from More when it does not fit there.

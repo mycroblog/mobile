@@ -6,6 +6,7 @@ data class Instance(
     val name: String,
     /** A one-paragraph summary as plain text, or null when the instance has none. */
     val shortDescription: String?,
+    val publicTimelines: List<PublicTimeline> = emptyList(),
 )
 
 /** The outcome of looking up the instance of a server. */

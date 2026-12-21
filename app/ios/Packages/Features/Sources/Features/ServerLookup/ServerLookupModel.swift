@@ -18,14 +18,29 @@ public final class ServerLookupModel: Identifiable {
         case failed(host: String, error: InstanceLookupError)
     }
 
-    /// The address as it is typed. Changing it clears what was looked up.
+    /// Pasting a sign-in link follows the same confirmation path as opening one from another app.
     public var address: String {
-        didSet {
-            guard address != oldValue, state != .idle else { return }
+        get { entry }
+        set {
+            guard newValue != entry else { return }
+            loginLink = LoginLink(parsing: newValue)
+            entry = loginLink?.address.origin.absoluteString ?? newValue
             generation += 1
+            lastAddress = nil
             state = .idle
         }
     }
+
+    /// Scene restoration retains ordinary server input, never a username, password or link parameters.
+    var restorableAddress: String {
+        guard loginLink == nil, !entry.contains(where: { "@?#".contains($0) }),
+            !entry.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("mycroblog:")
+        else { return "" }
+        return entry
+    }
+
+    private var entry: String
+    private(set) var loginLink: LoginLink?
 
     /// What the screen shows below the address.
     public private(set) var state: State
@@ -39,14 +54,16 @@ public final class ServerLookupModel: Identifiable {
     /// A screen with `address` typed and showing `state`.
     public init(lookup: any InstanceLookup, address: String = "", state: State = .idle) {
         self.lookup = lookup
-        self.address = address
+        let link = LoginLink(parsing: address)
+        entry = link?.address.origin.absoluteString ?? address
+        loginLink = link
         self.state = state
         if case .failed = state { lastAddress = ServerAddress(parsing: address) }
     }
 
     /// Whether "Look up" can be used: something is typed, and no lookup is in flight.
     public var canLookUp: Bool {
-        !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isLoading
+        loginLink == nil && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isLoading
     }
 
     /// The server that was looked up and its instance, once the lookup succeeded.
@@ -62,7 +79,9 @@ public final class ServerLookupModel: Identifiable {
     /// Looks up the server at the typed address, or says that the address is not one.
     public func lookUp() async {
         guard canLookUp else { return }
-        guard let address = ServerAddress(parsing: address) else {
+        guard !address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("mycroblog:"),
+            let address = ServerAddress(parsing: address)
+        else {
             state = .invalidAddress
             return
         }
@@ -79,18 +98,19 @@ public final class ServerLookupModel: Identifiable {
         lastAddress = address
         generation += 1
         let current = generation
-        state = .loading(host: address.host)
+        let host = ReaderContext(server: address).host
+        state = .loading(host: host)
         let next: State
         do {
-            next = .loaded(host: address.host, instance: try await lookup.instance(at: address))
+            next = .loaded(host: host, instance: try await lookup.instance(at: address))
         } catch let error as InstanceLookupError {
-            next = .failed(host: address.host, error: error)
+            next = .failed(host: host, error: error)
         } catch is CancellationError {
             // The screen went away.
             if current == generation { state = .idle }
             return
         } catch {
-            next = .failed(host: address.host, error: .unreachable)
+            next = .failed(host: host, error: .unreachable)
         }
         if current == generation { state = next }
     }

@@ -34,6 +34,8 @@ struct ReaderSessionTests {
     @Test func noServerIsChosenAtFirst() throws {
         let session = try Self.session(suite: DefaultsSuite())
         #expect(session.server == nil)
+        #expect(session.shownContext(saved: ReaderSession.readerSelection) == nil)
+        #expect(session.shownContext(saved: "signed-out-account") == nil)
         #expect(session.publicTimelines.isEmpty)
         #expect(session.model(of: .local) == nil)
     }
@@ -68,6 +70,7 @@ struct ReaderSessionTests {
         let relaunched = try Self.session(suite: suite)
 
         #expect(relaunched.server?.context == ReaderContext(server: Self.address))
+        #expect(relaunched.shownContext(saved: "") == ReaderContext(server: Self.address))
         #expect(relaunched.publicTimelines == [.local])
         #expect(relaunched.model(of: .local) != nil)
     }

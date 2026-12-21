@@ -14,6 +14,7 @@ import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.data.TimelineSync
+import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
@@ -50,6 +51,17 @@ class RootViewModel @Inject constructor(
     private val tools: dev.mycroblog.core.model.AccountTools,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
+    /** A validated request is only a prompt. Restoring the activity must not open the browser. */
+    val pendingLogin = saved.getStateFlow<String?>(LOGIN, null)
+
+    fun reviewLogin(raw: String) {
+        saved[LOGIN] = raw.takeIf { LoginLink.parse(it) != null }
+    }
+
+    fun dismissLogin() {
+        saved[LOGIN] = null
+    }
+
     /** Reflect fast drag steps immediately while DataStore serializes writes in order. */
     suspend fun displayOptions(context: ReaderContext?): dev.mycroblog.core.model.DisplayOptions? {
         if (context?.accountId == null) return null
@@ -200,6 +212,7 @@ class RootViewModel @Inject constructor(
     private companion object {
         /** The key of the context before any server is chosen or signed in to. */
         const val NO_CONTEXT = ""
+        const val LOGIN = "loginPrompt"
         const val PUSH = "pendingNotification"
         const val STARTED = "signInStartedFrom"
         const val CLOSING = "closingServerChoice"

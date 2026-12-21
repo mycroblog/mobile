@@ -6,6 +6,8 @@ extension XCUIApplication {
     @MainActor func launchInEnglish(accounts: String? = nil) {
         launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if let accounts { launchArguments += ["-accountsForTesting", accounts] }
+        // Override any previous guest selection for this launch only. A normal relaunch restores the saved server.
+        if accounts == "" { launchArguments += ["-ChosenServer", "unset"] }
         launch()
     }
 }

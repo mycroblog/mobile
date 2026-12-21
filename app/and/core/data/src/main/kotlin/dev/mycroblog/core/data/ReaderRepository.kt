@@ -15,7 +15,6 @@ import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ServerNavigation
 import dev.mycroblog.core.model.TimelineAudience
-import dev.mycroblog.core.model.offeredPublicTimelines
 import io.ktor.client.engine.HttpClientEngine
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,11 +58,7 @@ class ReaderRepository @Inject constructor(
         val result = apiClient(engine, reader.server.origin).use { InstanceClient(it).getInstance() }
         if (result !is NetworkResult.Success) return false
         val instance = result.data
-        val offered = offeredPublicTimelines(
-            local = instance.timelines.local.toModel(),
-            federated = instance.timelines.federated.toModel(),
-            singleUser = instance.singleUser,
-        )
+        val offered = instance.guestTimelines()
         preferences.edit {
             // The server may have changed while the instance was read.
             if (it[ORIGIN] == reader.server.origin) {

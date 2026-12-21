@@ -61,7 +61,11 @@ class ChooseServerViewModelTest {
     /** The instance of the shared fixture, as my answers it and as a client takes it. */
     private val instance = Answer.Instance(Fixtures.read("instance/response.json"))
     private val found = Json.parseToJsonElement(Fixtures.read("instance/expected.json")).jsonObject.let {
-        Instance(it.getValue("name").jsonPrimitive.content, it.getValue("short_description").jsonPrimitive.content)
+        Instance(
+            it.getValue("name").jsonPrimitive.content,
+            it.getValue("short_description").jsonPrimitive.content,
+            listOf(dev.mycroblog.core.model.PublicTimeline.LOCAL),
+        )
     }
 
     @Before

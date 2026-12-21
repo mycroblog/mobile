@@ -21,6 +21,8 @@ public struct RootView: View {
     // width changes does not close it; whether it is open and the address typed in it are restored with the scene
     // (ADR-0009 §3). A result is not restored: it is looked up again with "Look up".
     @State private var serverLookup: ServerLookupModel?
+    @State private var onboarding: ServerLookupModel
+    @SceneStorage("RootView.initialAddress") private var initialAddress = ""
     @SceneStorage("RootView.isLookingUpAServer") private var isLookingUpAServer = false
     @SceneStorage("RootView.serverAddress") private var serverAddress = ""
     /// When the set of tabs last changed: at the scene's start and when the width changes. Rebuilding the tabs makes the
@@ -53,6 +55,7 @@ public struct RootView: View {
     public init(session: ReaderSession, windowContext: Binding<ReaderContext?> = .constant(nil)) {
         _windowContext = windowContext
         self.session = session
+        _onboarding = State(initialValue: ServerLookupModel(lookup: session.instanceLookup))
     }
 
     private var instanceLookup: any InstanceLookup { session.instanceLookup }
@@ -279,23 +282,57 @@ public struct RootView: View {
             }
         }
         .sheet(item: $serverLookup) { model in
-            NavigationStack {
-                ServerLookupScreen(
-                    model: model,
-                    choose: { address, instance in
-                        session.choose(address, instance: instance)
-                        shownAccount = ReaderSession.readerSelection
-                        serverLookup = nil
-                    },
-                    signIn: { address in Task { await signIn(to: address.origin) } },
-                    signingIn: signingIn
-                )
-            }
+            signInErrors(serverEntry(model, initial: false), inSheet: true)
+        }
+    }
+
+    /// The session restores the chosen guest server and accounts synchronously. A new window with
+    /// neither starts at server entry, without creating a tab container or its destination tasks.
+    @ViewBuilder private var start: some View {
+        if shownContext == nil {
+            serverEntry(onboarding, initial: true)
+                .onAppear {
+                    if onboarding.address.isEmpty { onboarding.address = initialAddress }
+                }
+                .onChange(of: onboarding.restorableAddress) { initialAddress = onboarding.restorableAddress }
+        } else {
+            tabs
+        }
+    }
+
+    private func serverEntry(_ model: ServerLookupModel, initial: Bool) -> some View {
+        NavigationStack {
+            ServerLookupScreen(
+                model: model,
+                choose: { address, instance in
+                    guard model.loadedServer?.address == address,
+                        let timeline = instance.publicTimelinesForReaders.first
+                    else { return }
+                    session.choose(address, instance: instance)
+                    shownAccount = ReaderSession.readerSelection
+                    show(TopLevelDestination(publicTimeline: timeline))
+                    serverLookup = nil
+                },
+                signIn: { address in
+                    guard (model.loginLink?.address ?? model.loadedServer?.address) == address else { return }
+                    Task { await signIn(to: address.origin) }
+                },
+                signingIn: signingIn, initial: initial, accounts: session.accounts,
+                switchTo: { account in
+                    guard let link = model.loginLink,
+                        link.signedInAccount(in: session.accounts)?.id == account.id,
+                        case .show(let id) = AccountChoice.show(account.context).resolve(
+                            accounts: session.accounts, guest: session.server?.context)
+                    else { return }
+                    actions.show(id)
+                    serverLookup = nil
+                }
+            )
         }
     }
 
     public var body: some View {
-        accountPrompts(tabs)
+        accountPrompts(start)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let call = session.voiceCalls.current, let entry = call.join,
                     navigation.selection != .destination(.voice) || shownContext != call.account.context
@@ -365,6 +402,12 @@ public struct RootView: View {
             }
             .onChange(of: shownContext) { _, context in
                 windowContext = context
+                if context != nil {
+                    onboarding.address = ""
+                    initialAddress = ""
+                } else {
+                    serverLookup = nil
+                }
                 switchingAccounts = false
                 accountChoice = nil
                 if editingNavigation?.context != context { editingNavigation = nil }
@@ -382,7 +425,7 @@ public struct RootView: View {
             }
             .modifier(ReaderDisplay(account: session.account(of: shownContext), session: session))
             .task { await session.refreshInstance() }
-            .onChange(of: serverLookup?.address) { _, address in
+            .onChange(of: serverLookup?.restorableAddress) { _, address in
                 serverAddress = address ?? ""
             }
             .onChange(of: serverLookup == nil) { _, isClosed in
@@ -397,14 +440,17 @@ public struct RootView: View {
             }
     }
 
-    /// The alerts of signing in, and the redirect of a sign-in that arrives as a link.
-    private func accountPrompts(_ content: some View) -> some View {
+    private func signInErrors(_ content: some View, inSheet: Bool = false) -> some View {
         content
             .alert(
-                "Could Not Sign In", isPresented: isShowingSignInFailure, presenting: signInFailure,
+                "Could Not Sign In", isPresented: isShowingSignInFailure(inSheet: inSheet), presenting: signInFailure,
                 actions: { _ in Button("OK", role: .cancel) {} },
                 message: { failure in Text(failure.message) }
             )
+    }
+
+    private func accountPrompts(_ content: some View) -> some View {
+        signInErrors(content)
             .alert(
                 "Sign In Again", isPresented: isAskingToSignInAgain, presenting: session.accountsToSignInAgain.first,
                 actions: { account in
@@ -420,7 +466,13 @@ public struct RootView: View {
                     )
                 }
             )
-            .onOpenURL(perform: receiveCallback)
+            .onOpenURL { url in
+                if LoginLink(parsing: url.absoluteString) != nil {
+                    receiveLoginLink(url.absoluteString)
+                } else {
+                    receiveCallback(url)
+                }
+            }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { receiveCallback(url) }
             }
@@ -493,6 +545,22 @@ public struct RootView: View {
         }
     }
 
+    /// Opening a link does not perform a lookup, change accounts or start authentication.
+    private func receiveLoginLink(_ text: String) {
+        guard signingIn == nil else { return }
+        if shownContext == nil {
+            onboarding.address = text
+        } else if let serverLookup {
+            serverLookup.address = text
+        } else {
+            switchingAccounts = false
+            accountChoice = nil
+            editingNavigation = nil
+            mediaViewer = nil
+            serverLookup = ServerLookupModel(lookup: instanceLookup, address: text)
+        }
+    }
+
     /// The redirect of a sign-in that arrives as a link: the system ended the browser's session meanwhile, or the
     /// app, and the sign-in waited for it.
     private func receiveCallback(_ url: URL) {
@@ -512,9 +580,9 @@ public struct RootView: View {
         }
     }
 
-    private var isShowingSignInFailure: Binding<Bool> {
+    private func isShowingSignInFailure(inSheet: Bool) -> Binding<Bool> {
         Binding {
-            signInFailure != nil
+            signInFailure != nil && (serverLookup != nil) == inSheet
         } set: {
             if !$0 { signInFailure = nil }
         }
@@ -554,7 +622,7 @@ public struct RootView: View {
 
     /// Opens the server screen again, with the address that was typed, when the scene had it open.
     private func restoreServerLookup() {
-        guard isLookingUpAServer, serverLookup == nil else { return }
+        guard shownContext != nil, isLookingUpAServer, serverLookup == nil else { return }
         serverLookup = ServerLookupModel(lookup: instanceLookup, address: serverAddress)
     }
 

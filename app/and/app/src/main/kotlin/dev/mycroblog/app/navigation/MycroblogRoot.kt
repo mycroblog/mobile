@@ -88,6 +88,7 @@ import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.ReaderActions
+import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
@@ -104,6 +105,8 @@ import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.api.ChooseServerKey
+import dev.mycroblog.feature.settings.impl.ChooseServerRoute
+import dev.mycroblog.feature.settings.impl.LoginConfirmation
 import dev.mycroblog.feature.settings.impl.SupportersScreen
 import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
@@ -243,6 +246,37 @@ private fun ContextRoot(
         state.showStart()
         viewModel.showedHome(key)
     }
+    val proposal by viewModel.pendingLogin.collectAsStateWithLifecycle()
+    proposal?.let(LoginLink::parse)?.let { link ->
+        LoginConfirmation(
+            link = link,
+            onDismiss = viewModel::dismissLogin,
+            onConfirm = { address ->
+                viewModel.dismissLogin()
+                onSignIn(address)
+            },
+            onSwitch = {
+                viewModel.dismissLogin()
+                state.closeServerChoice()
+            },
+        )
+    }
+    if (shown == ShownContext.None) {
+        Box(Modifier.fillMaxSize()) {
+            ChooseServerRoute(
+                onUp = null,
+                onRead = viewModel::readServer,
+                onSignIn = onSignIn,
+                onReviewLogin = viewModel::reviewLogin,
+                onboarding = true,
+            )
+            SnackbarHost(
+                snackbars,
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing),
+            )
+        }
+        return
+    }
     // Read by the destinations' screens themselves, so that they follow the context as it changes.
     val accessState = rememberUpdatedState(
         accountAccess(shown, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
@@ -310,6 +344,7 @@ private fun ContextRoot(
         profileEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         bookmarksEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         settingsEntries(
+            onReviewLogin = viewModel::reviewLogin,
             navigateUp = state::navigateUp,
             navigate = state::navigate,
             readServer = { address ->

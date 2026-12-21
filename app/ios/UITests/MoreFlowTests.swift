@@ -7,10 +7,12 @@ final class MoreFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testSettingsOpensFromMore() {
+    func testSettingsOpensFromMore() throws {
         let app = XCUIApplication()
         // The flow needs no account: forget those an earlier run left in the Keychain.
         app.launchInEnglish(accounts: "")
+        let address = try XCTUnwrap(ProcessInfo.processInfo.environment["MY_URL"])
+        PublicTimelineFlowTests.chooseServer(try XCTUnwrap(URL(string: address)), in: app)
 
         app.tabBars.buttons["More"].tap()
         // A relaunch restores the destination last opened from More: go back to its list.

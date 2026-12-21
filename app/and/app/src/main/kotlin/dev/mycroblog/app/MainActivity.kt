@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.browser.auth.AuthTabIntent
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
@@ -24,6 +25,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.app.navigation.MycroblogRoot
+import dev.mycroblog.app.navigation.RootViewModel
 import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.designsystem.MycroblogTheme
 import dev.mycroblog.core.model.ServerAddress
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var push: PushNotifications
 
+    private val root by viewModels<RootViewModel>()
     private val requestPush = mutableStateOf<(() -> Unit)?>(null)
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         updateNotifications()
@@ -93,12 +96,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A recreated activity is handed the intent it was first started with, which was handled then.
-        if (savedInstanceState == null) handleRedirect(intent)
+        if (savedInstanceState == null) handleLink(intent)
         val uriHandler = CustomTabsUriHandler(this)
         setContent {
             MycroblogTheme {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    MycroblogRoot(onSignIn = ::startSignIn, requestPush = requestPush.value)
+                    MycroblogRoot(onSignIn = ::startSignIn, requestPush = requestPush.value, viewModel = root)
                 }
             }
         }
@@ -106,7 +109,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleRedirect(intent)
+        handleLink(intent)
     }
 
     /** Opens the sign-in page of the server at [address]. */
@@ -130,10 +133,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The server's redirect, when it came as an App Link (the Custom Tab fallback). */
-    private fun handleRedirect(intent: Intent?) {
+    /** Only the registered HTTPS callback can complete OAuth. Custom links require an explicit choice. */
+    private fun handleLink(intent: Intent?) {
         val data = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        if (signIn.isRedirect(data)) complete(data)
+        if (data.startsWith("mycroblog:")) {
+            root.reviewLogin(data)
+        } else if (signIn.isRedirect(data)) {
+            root.dismissLogin()
+            complete(data)
+        }
     }
 
     private fun complete(redirect: String) {

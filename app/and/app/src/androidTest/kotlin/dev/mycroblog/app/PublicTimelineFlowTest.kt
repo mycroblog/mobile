@@ -14,13 +14,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.feature.settings.impl.R as SettingsR
-import dev.mycroblog.feature.timeline.impl.R as TimelineR
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -83,13 +82,20 @@ class PublicTimelineFlowTest {
         check(posts.isNotEmpty()) { "the Local timeline of $myUrl has no post" }
         val newestAuthor = posts.first().getJSONObject("account").getString("display_name")
 
-        // Home offers to choose a server once it has read that none is remembered.
-        val chooseServer = hasText(string(TimelineR.string.home_choose_server)) and hasClickAction()
-        waitFor(chooseServer, "Home's way to choose a server")
-        compose.onNode(chooseServer).performClick()
-        compose.onNode(hasSetTextAction()).performTextInput(myUrl)
+        waitFor(hasSetTextAction(), "the server address on first launch")
+        compose.onNode(hasText(string(R.string.destination_more))).assertDoesNotExist()
+        compose.onNode(hasText(string(R.string.destination_home))).assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextReplacement("mycroblog://Alice@server.example:8443/logion")
+        compose.onNodeWithTextAndClick(string(SettingsR.string.login_review_action))
+        waitFor(hasText("https://server.example:8443"), "the proposed origin before signing in")
+        compose.onNode(hasText("@Alice")).assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        waitFor(hasText("@Alice"), "the proposal after recreation")
+        compose.onNodeWithTextAndClick(string(SettingsR.string.settings_cancel))
+        compose.onNode(hasSetTextAction()).performTextReplacement(myUrl)
         compose.onNodeWithTextAndClick(string(SettingsR.string.choose_server_look_up))
         waitFor(hasText(string(SettingsR.string.choose_server_read)) and hasClickAction(), "the found server")
+        compose.onNode(hasText(string(SettingsR.string.choose_server_sign_in))).assertIsDisplayed()
         compose.onNodeWithTextAndClick(string(SettingsR.string.choose_server_read))
 
         // The destination appears once the server's instance says it offers the timeline, in the navigation bar or,

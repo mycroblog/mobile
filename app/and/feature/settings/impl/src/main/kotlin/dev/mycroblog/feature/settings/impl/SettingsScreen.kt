@@ -83,6 +83,7 @@ data class SettingsUiState(
     /** The host of the server read without an account, or null when none is chosen. */
     val server: String? = null,
     val reader: dev.mycroblog.core.model.ReaderContext? = null,
+    val loaded: Boolean = false,
 )
 
 /** The state of the settings: the accounts, and switching to one or signing one out. */
@@ -95,6 +96,7 @@ class SettingsViewModel @Inject constructor(private val accounts: Accounts, read
         ->
         SettingsUiState(
             accounts = list,
+            loaded = true,
             shownKey = (shown as? ShownContext.SignedIn)?.account?.context?.key,
             server = reader?.server?.host,
             reader = reader?.context,

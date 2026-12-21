@@ -174,15 +174,14 @@ class ThreadFlowTest {
     }
 
     /**
-     * Chooses the local my when Home offers it, and opens its Local timeline: in the navigation bar or, when the bar
+     * Chooses the local my during onboarding, and opens its Local timeline: in the navigation bar or, when the bar
      * has no room for it, in "More".
      */
     private fun chooseTheLocalMyAndOpenLocal() {
-        val chooseServer = hasText(string(TimelineR.string.home_choose_server)) and hasClickAction()
+        val chooseServer = hasSetTextAction()
         val local = hasText(string(R.string.destination_local)) and hasClickAction()
         shows(chooseServer or local, 15_000)
         if (compose.onAllNodes(chooseServer).fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNode(chooseServer).performClick()
             compose.onNode(hasSetTextAction()).performTextInput(myUrl)
             clickText(string(SettingsR.string.choose_server_look_up))
             waitFor(hasText(string(SettingsR.string.choose_server_read)) and hasClickAction(), "the found server")

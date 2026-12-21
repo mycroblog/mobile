@@ -55,6 +55,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A request to review a server. It cannot complete a browser sign-in. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mycroblog" />
+                <data android:host="*" />
+                <data android:path="/login" />
+                <data android:path="/logion" />
+            </intent-filter>
             <!-- The redirect of a sign-in (ADR-0004 §4), verified with assetlinks.json of mobile.mycroblog.dev. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
