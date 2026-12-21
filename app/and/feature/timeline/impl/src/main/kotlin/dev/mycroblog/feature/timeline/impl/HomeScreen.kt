@@ -32,6 +32,7 @@ import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
@@ -100,6 +101,7 @@ internal fun HomeRoute(
     onChooseServer: () -> Unit,
     onOpenTimeline: (NavKey) -> Unit,
     onOpenThread: (ThreadKey) -> Unit,
+    onCompose: (ComposeKey) -> Unit,
     onOpenMedia: (MediaViewerKey) -> Unit,
     onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
@@ -112,6 +114,7 @@ internal fun HomeRoute(
             viewModel = hiltViewModel<HomeTimelineViewModel>(),
             onUp = onUp,
             onOpenThread = onOpenThread,
+            onCompose = onCompose,
             onOpenMedia = onOpenMedia,
             subtitle = stringResource(R.string.home_signed_in_message, handle.isolated()),
         )

@@ -92,6 +92,7 @@ data class PostRecord(
     val emojis: List<CustomEmoji>,
     /** Whether the post has a part this app does not show yet: a poll, a quote, an article or an event board. */
     val hasUnshownContent: Boolean = false,
+    val visibility: PostVisibility? = null,
 )
 
 /**

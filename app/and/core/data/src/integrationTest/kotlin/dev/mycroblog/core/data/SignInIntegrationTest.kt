@@ -1,12 +1,18 @@
 package dev.mycroblog.core.data
 
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Pkce
 import dev.mycroblog.core.data.auth.RefreshResult
 import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.data.store.OutboxDatabase
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.MediaType
+import dev.mycroblog.core.model.PostDraft
+import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -17,6 +23,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -108,6 +115,56 @@ class SignInIntegrationTest {
 
     private suspend fun status(accessToken: String, origin: String = LocalMy.url): Int =
         HeadlessMy.verifyCredentials(accessToken, origin).first
+
+    @Test
+    fun anOfflinePostSurvivesReopeningAndReceivesAReplyWithMedia() = runBlocking<Unit> {
+        val (account, tokens) = add(HeadlessMy.layla)
+        val context = account.context
+        val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val storage = OutboxStorage(queue, folder.newFolder(), PostScheduler { _, _ -> })
+        val timelines = TimelineSync(engine, database, readers, accounts)
+        val home = TimelineRepository(database).posts(context, HomeTimeline)
+        fun repository() = PostRepository(engine, accounts, timelines, ThreadSync(engine, database, accounts), storage)
+        val created = mutableListOf<String>()
+        try {
+            val first = repository()
+            val text = PostDraft(text = "An offline post", visibility = PostVisibility.UNLISTED, language = "en")
+            first.save(context, null, text)
+            assertEquals(text, repository().load(context, null))
+            offline = true
+            val key = first.enqueue(context, null, text)
+            assertFalse(first.send(key))
+            val reopened = repository()
+            assertEquals(key, reopened.observe(context).first().single().id)
+            offline = false
+            assertTrue(reopened.send(key))
+            assertTrue(reopened.send(key))
+            assertTrue(reopened.observe(context).first().isEmpty())
+            val parent = home.first().single()
+            created.add(parent.id)
+            val fixtures = File(System.getProperty("mycroblog.fixtures"), "posting")
+            val files = listOf("image/png" to "sky.png", "video/mp4" to "pattern.mp4", "audio/mpeg" to "tone.mp3")
+            val attachments = files.map { (type, file) ->
+                reopened.importMedia(context, type, fixtures.resolve(file).inputStream()).copy(description = file)
+            }
+            val reply = text.copy(text = "A reply", spoilerText = "Test patterns", media = attachments)
+            val second = reopened.enqueue(context, parent.id, reply)
+            val finished = withTimeout(120_000) { reopened.send(second) }
+            val pending = reopened.observe(context).first()
+            assertTrue("Reply delivery failed: ${pending.firstOrNull()?.reason}", finished && pending.isEmpty())
+            val child = home.first().first()
+            created.add(child.id)
+            val thread = ThreadRepository(database).thread(context, parent.id).first()
+            assertEquals(listOf(parent.id, child.id), thread.posts.map { it.id })
+            assertEquals(listOf(MediaType.IMAGE, MediaType.VIDEO, MediaType.AUDIO), child.media.map { it.type })
+            assertEquals(files.map { it.second }, child.media.map { it.description })
+            assertTrue(child.contentHidden)
+        } finally {
+            offline = false
+            queue.close()
+            for (id in created.asReversed()) HeadlessMy.changePost(tokens.accessToken, id)
+        }
+    }
 
     @Test
     fun homeFollowsChangesFromAnotherClient() = runBlocking<Unit> {

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
@@ -56,6 +57,8 @@ import dev.mycroblog.core.model.ThreadRole
 @Composable
 internal fun ThreadRoute(
     viewModel: ThreadViewModel,
+    context: ReaderContext,
+    onReply: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (postId: String, index: Int) -> Unit,
     onBack: () -> Unit,
@@ -64,6 +67,12 @@ internal fun ThreadRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ThreadScreen(
         uiState = uiState,
+        compose = {
+            if (context.accountId != null && uiState.focusIndex >= 0 && !uiState.gone) {
+                ComposeButton(reply = true) { onReply(uiState.postId) }
+            }
+        },
+        pending = { if (context.accountId != null) Outbox(context, uiState.postId) },
         onRefresh = viewModel::refresh,
         onToggleContent = viewModel::toggleContent,
         onToggleMedia = viewModel::toggleMedia,
@@ -90,15 +99,21 @@ fun ThreadScreen(
     onOpenMedia: (postId: String, index: Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    compose: @Composable () -> Unit = {},
+    pending: @Composable () -> Unit = {},
     onUp: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
+        floatingActionButton = compose,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.thread_title)) },
-                navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.thread_title)) },
+                    navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
+                )
+                pending()
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

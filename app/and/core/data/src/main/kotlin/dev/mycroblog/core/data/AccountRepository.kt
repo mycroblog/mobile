@@ -59,6 +59,7 @@ class AccountRepository @Inject constructor(
     private val database: StoreDatabase,
     private val readers: ReaderRepository,
     private val revocations: RevocationScheduler,
+    private val outbox: OutboxStorage? = null,
 ) : Accounts {
     private val now: () -> Long = System::currentTimeMillis
     private val sessions = mutableMapOf<String, AccountSession>()
@@ -163,6 +164,7 @@ class AccountRepository @Inject constructor(
         vault.delete(key)
         sessionsLock.withLock { sessions.remove(key) }
         database.timelines().deleteContext(key)
+        outbox?.signOut(key)
         if (!sendPendingRevocations()) revocations.schedule()
     }
 

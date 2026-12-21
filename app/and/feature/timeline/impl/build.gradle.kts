@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(libs.androidx.activity.compose)
     // Home opens the server screen of the settings feature, by its key.
     implementation(project(":feature:settings:api"))
     // A timeline and a thread are a list and a detail at an expanded width (ADR-0010 §4).

@@ -64,6 +64,7 @@ tasks.register<Test>("integrationTest") {
     testClassesDirs = files(unitTest.map { it.testClassesDirs })
     classpath = files(unitTest.map { it.classpath })
     include(integrationTestClasses)
+    systemProperty("mycroblog.fixtures", fixtures.asFile.absolutePath)
     systemProperty("mycroblog.my.url", providers.environmentVariable("MY_URL").getOrElse(""))
     outputs.upToDateWhen { false }
 }

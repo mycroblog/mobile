@@ -12,7 +12,9 @@ import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.plugin
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import java.io.IOException
 
 /**
  * A client of the shared [engine] for the server at [origin], for the generated clients; closing it leaves the engine
@@ -31,7 +33,7 @@ internal fun apiClient(engine: HttpClientEngine, origin: String, retryAfter: Ret
 /**
  * A client of the shared [engine] for the account of [session]: each request carries its access token, refreshed
  * first when it has expired, and a request the server answers with 401 is sent once more after a refresh. Without a
- * token, as when the account must sign in again, the requests go without one.
+ * token, public reads can continue. A write must wait for the account's credentials.
  */
 internal fun authorizedClient(
     engine: HttpClientEngine,
@@ -41,6 +43,7 @@ internal fun authorizedClient(
     val client = apiClient(engine, session.context.origin, retryAfter)
     client.plugin(HttpSend).intercept { request ->
         val token = session.validAccessToken()
+        if (token == null && request.method != HttpMethod.Get) throw IOException("No access token available")
         if (token != null) request.headers[HttpHeaders.Authorization] = "Bearer $token"
         val call = execute(request)
         if (token == null || call.response.status != HttpStatusCode.Unauthorized) return@intercept call
