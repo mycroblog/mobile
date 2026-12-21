@@ -10,4 +10,6 @@
         <item quantity="one">%1$d post</item>
         <item quantity="other">%1$d posts</item>
     </plurals>
+    <string name="social_pinned">Pinned</string>
+    <string name="social_share">Share link</string>
 </resources>

@@ -1,0 +1,4 @@
+{
+  "bar": ["events", "voice_rooms", "home", "notifications", "lists", "favourites"],
+  "menu": ["settings", "profile", "announcements", "direct_messages", "search", "bookmarks", "local", "federated", "supporters", "funding"]
+}

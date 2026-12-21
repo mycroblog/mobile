@@ -66,6 +66,21 @@ private struct VoiceContent: View {
     let model: VoiceModel
     let session: ReaderSession
     let id: String?
+    private func reasonLabel(_ reason: String?) -> LocalizedStringKey {
+        switch reason {
+        case "host": "Closed by the host"
+        case "empty": "Everyone left"
+        case "host_disconnected": "Host lost connection"
+        case "host_ineligible": "Host access revoked"
+        case "moderator": "Closed by a moderator"
+        case "time_limit": "Duration limit reached"
+        case "disabled": "Voice chat disabled"
+        case "host_absent": "Host did not arrive"
+        case "unattended": "No participants joined"
+        default: "Room closed"
+        }
+    }
+
     @Environment(\.openVoiceRoom) private var open
     @State private var history = false
     @State private var tag = ""
@@ -153,6 +168,10 @@ private struct VoiceContent: View {
                     VStack(alignment: .leading) {
                         Text(verbatim: entry.title)
                         Text(verbatim: entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        if let end = entry.endedAt {
+                            Text("Ended \(end.formatted())").font(.subheadline)
+                            Text(reasonLabel(entry.endReason)).font(.caption)
+                        }
                     }
                 }.disabled(!entry.available)
             }
@@ -169,6 +188,9 @@ private struct VoiceContent: View {
                 verbatim: [room.options.icon, room.host, room.options.visibility].filter { !$0.isEmpty }.joined(
                     separator: " · "))
             if !room.options.description.isEmpty { Text(verbatim: room.options.description) }
+            if me?.cohost != true, let host = room.hostID, let social = session.social(in: model.account.context) {
+                ReportButton(model: social, target: .voice(host: host, id: room.id, title: room.options.name))
+            }
             if !room.options.tags.isEmpty { Text(verbatim: room.options.tags) }
             LabeledContent("Participants", value: "\(room.count)/\(room.options.capacity ?? room.count)")
             if model.join == nil {

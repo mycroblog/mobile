@@ -1,58 +1,148 @@
+import Domain
+import Foundation
 import Testing
 
 @testable import Features
 
-/// The overflow list's tab keeps the destination last opened from it while another tab is selected; going back in it
-/// returns to the list.
 @MainActor
 struct RootNavigationTests {
+    let compact = NavigationLayout(bar: [.home, .notifications], menu: [.profile, .bookmarks, .settings])
+    let wide = NavigationLayout(bar: [.home, .notifications, .bookmarks], menu: [.profile, .settings])
+
     @Test func theOverflowTabKeepsItsDestinationAcrossTabSwitches() {
         var navigation = RootNavigation()
-        navigation.select(tab: .overflowList)
-        navigation.setOverflowPath([.profile])
-
-        navigation.select(tab: .destination(.home))
-        #expect(navigation.tab(isCompact: true) == .destination(.home))
-        #expect(navigation.overflowPath == [.profile])
-
-        navigation.select(tab: .overflowList)
-        #expect(navigation.tab(isCompact: true) == .overflowList)
+        navigation.select(tab: .overflowList, in: compact)
+        navigation.openMenu(.profile)
+        navigation.select(tab: .destination(.home), in: compact)
+        #expect(navigation.tab(in: compact) == .destination(.home))
+        #expect(navigation.overflowDestination == .profile)
+        navigation.select(tab: .overflowList, in: compact)
+        #expect(navigation.tab(in: compact) == .overflowList)
         #expect(navigation.selection == .destination(.profile))
-        #expect(navigation.overflowPath == [.profile])
+        #expect(navigation.overflowDestination == .profile)
     }
 
     @Test func goingBackInTheOverflowTabReturnsToTheList() {
         var navigation = RootNavigation()
-        navigation.select(tab: .overflowList)
-        navigation.setOverflowPath([.settings])
-
-        navigation.setOverflowPath([])
-        navigation.select(tab: .destination(.notifications))
-        navigation.select(tab: .overflowList)
-
+        navigation.openMenu(.settings)
+        navigation.openMenu(nil)
+        navigation.select(tab: .destination(.notifications), in: compact)
+        navigation.select(tab: .overflowList, in: compact)
         #expect(navigation.selection == .overflowList)
-        #expect(navigation.overflowPath.isEmpty)
+        #expect(navigation.overflowDestination == nil)
     }
 
     @Test func anOverflowDestinationSelectedInTheSidebarOpensInTheOverflowTab() {
         var navigation = RootNavigation()
-        navigation.select(tab: .destination(.bookmarks))
-
-        #expect(navigation.tab(isCompact: false) == .destination(.bookmarks))
-        #expect(navigation.tab(isCompact: true) == .overflowList)
-        #expect(navigation.overflowPath == [.bookmarks])
+        navigation.select(tab: .destination(.bookmarks), in: wide)
+        #expect(navigation.tab(in: wide) == .destination(.bookmarks))
+        #expect(navigation.tab(in: compact) == .overflowList)
+        #expect(navigation.resolved(in: compact).overflowDestination == .bookmarks)
+        #expect(navigation.resolved(in: compact).resolved(in: wide) == navigation)
     }
 
     @Test func theSceneRestoresBothTheSelectionAndTheOverflowDestination() {
         var navigation = RootNavigation()
-        navigation.select(tab: .overflowList)
-        navigation.setOverflowPath([.profile])
-        navigation.select(tab: .destination(.home))
-
-        let restored = RootNavigation(rawValue: navigation.rawValue)
-
-        #expect(restored == navigation)
+        navigation.openMenu(.profile)
+        navigation.select(tab: .destination(.home), in: compact)
+        #expect(RootNavigation(rawValue: navigation.rawValue) == navigation)
         #expect(RootNavigation(rawValue: "home ") == RootNavigation())
         #expect(RootNavigation(rawValue: "nowhere ") == nil)
+    }
+
+    @Test func aReaderInMoreRetainsSelectionWhenTabsMove() {
+        var first = RootNavigation()
+        var second = RootNavigation()
+        first.select(tab: .destination(.notifications), in: compact)
+        second.select(tab: .destination(.home), in: compact)
+        let changed = NavigationLayout(bar: [.profile], menu: [.notifications, .home])
+        #expect(first.resolved(in: changed).overflowDestination == .notifications)
+        #expect(second.resolved(in: changed).overflowDestination == .home)
+        #expect(first.resolved(in: changed).resolved(in: compact).selection == .destination(.notifications))
+    }
+
+    @Test func theServerOrderIsFilteredBeforeApplyingTheCompactLimit() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../../../shared/fixtures/navigation/order.json")
+        let example = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: file))
+        let bar = try #require(example["bar"])
+        let menu = try #require(example["menu"])
+        func layout(voice: Bool = true, compact: Bool = true, active: Bool = false) -> NavigationLayout {
+            let server = ServerNavigation(bar: bar, menu: menu, voiceEnabled: voice, supporters: .signedIn)
+            return NavigationOrder(server: server).layout(
+                compact: compact, offered: [.local, .federated], metadata: server, signedIn: true, activeVoice: active)
+        }
+        #expect(layout().bar == [.events, .voice, .home, .notifications])
+        #expect(layout().menu.prefix(2) == [.lists, .favourites])
+        #expect(layout(voice: false).bar == [.events, .home, .notifications, .lists])
+        #expect(layout(voice: false, active: true).bar == layout().bar)
+        #expect(layout(compact: false).bar == [.events, .voice, .home, .notifications, .lists, .favourites])
+        #expect(layout(compact: false).menu.first == .settings)
+        #expect(!layout().contains(.funding))
+        #expect(layout().contains(.supporters))
+    }
+
+    @Test func theMenuCanHoldEveryDestinationAndMissingPlacesFollowTheServerOrder() {
+        let server = ServerNavigation(
+            bar: [], menu: ["events", "future", "events", "home", "local"], voiceEnabled: false, supporters: .off)
+        var order = NavigationOrder(server: server)
+        #expect(order.rows.count == 17)
+        let layout = order.layout(compact: true, offered: [], metadata: server, signedIn: false)
+        #expect(layout.bar.isEmpty)
+        #expect(layout.first == .events)
+        #expect(layout.firstTab == .overflowList)
+        #expect(!layout.contains(.localTimeline))
+        #expect(!layout.contains(.supporters))
+        order.move(.divider, by: 1)
+        #expect(order.layout(compact: true, offered: [], metadata: server, signedIn: false).bar == [.events])
+    }
+
+    @Test func theLastReaderCanBeMovedIntoMoreOrHiddenWhileOpen() {
+        let allInMore = NavigationLayout(bar: [], menu: [.localTimeline, .notifications, .settings])
+        var window = RootNavigation(selection: .destination(.localTimeline)).resolved(in: allInMore)
+        #expect(window.tab(in: allInMore) == .overflowList)
+        #expect(window.overflowDestination == .localTimeline)
+        window.openMenu(nil)
+        #expect(window.selection == .overflowList)
+        window.select(tab: .destination(.notifications), in: allInMore)
+        #expect(window.overflowDestination == .notifications)
+        let noMore = NavigationLayout(bar: [.settings, .notifications], menu: [])
+        window = window.resolved(in: noMore)
+        #expect(window.overflowDestination == nil)
+        #expect(window.tab(in: noMore) == .destination(.notifications))
+        window.openMenu(.localTimeline)
+        #expect(window.resolved(in: noMore).selection == .destination(.settings))
+        window.openMenu(nil)
+        #expect(window.resolved(in: noMore).selection == .destination(.settings))
+    }
+
+    @Test func supportersRespectTheAudienceEvenWhenOtherSectionsArePublic() {
+        let server = ServerNavigation(
+            bar: ["supporters"], menu: [], voiceEnabled: false, supporters: .signedIn,
+            plansEnabled: true, tipsEnabled: true)
+        #expect(server.supporterSections(signedIn: false) == [.plans, .tips])
+        #expect(server.supporterSections(signedIn: true) == [.plans, .tips, .supporters])
+    }
+
+    @Test func localOverridesAreIsolatedByAccountAndServerAndResetToTheCurrentDefault() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = ReaderContext(origin: URL(string: "https://one.example")!, accountID: "one")
+        let second = ReaderContext(origin: first.origin, accountID: "two")
+        let other = ReaderContext(origin: URL(string: "https://two.example")!, accountID: "one")
+        let server = ServerNavigation(bar: ["home"], menu: ["search"], voiceEnabled: true, supporters: .off)
+        let preferences = NavigationPreferences(defaults: defaults)
+        var order = preferences.order(in: first, server: server)
+        order.move(.place(.search), by: -2)
+        preferences.save(order, in: first)
+        let restored = NavigationPreferences(defaults: defaults)
+        #expect(restored.order(in: first, server: server) == order)
+        #expect(restored.order(in: second, server: server).rows.first == .place(.home))
+        #expect(restored.order(in: other, server: server).rows.first == .place(.home))
+        restored.save(nil, in: first)
+        let changed = ServerNavigation(bar: ["settings"], menu: [], voiceEnabled: true, supporters: .off)
+        #expect(restored.order(in: first, server: changed).rows.first == .place(.settings))
+        #expect(!restored.customized(first))
     }
 }

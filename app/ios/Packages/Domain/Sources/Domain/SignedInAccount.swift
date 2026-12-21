@@ -16,6 +16,7 @@ public struct SignedInAccount: Sendable, Hashable, Codable, Identifiable {
     public var avatar: URL?
     /// The server-provided timelines its server offers it, as its instance last said.
     public var publicTimelines: [PublicTimeline]
+    public var navigation: ServerNavigation?
     /// Whether its refresh token expired or was revoked: it has to sign in again, and its notifications stopped
     /// (ADR-0007 §4).
     public var needsSignIn: Bool

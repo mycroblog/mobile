@@ -55,10 +55,18 @@ dependencies {
     implementation(libs.kotlinx.serialization.core)
     ksp(libs.androidx.hilt.compiler)
 
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.serialization.json)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestUtil(libs.androidx.test.orchestrator)
     androidTestUtil(libs.androidx.test.services)
+}
+
+val navigationFixtures = layout.settingsDirectory.dir("../../shared/fixtures/navigation")
+android.testOptions.unitTests.all { test ->
+    test.inputs.dir(navigationFixtures).withPropertyName("navigation").withPathSensitivity(PathSensitivity.RELATIVE)
+    test.systemProperty("mycroblog.navigation", navigationFixtures.asFile.absolutePath)
 }

@@ -88,6 +88,7 @@ internal fun EntryProviderScope<NavKey>.communityEntries(
     }
     entry<ProfileFeedKey> { key ->
         val label = when (key.kind) {
+            SocialKind.FAVOURITES -> R.string.community_favourites
             SocialKind.REQUEST_ITEMS -> R.string.community_request_items
             SocialKind.LIST_ACCOUNTS -> R.string.community_members
             SocialKind.LIST_POSTS -> R.string.community_timeline
@@ -251,7 +252,13 @@ private class Management(
 
                 is CommunityDetails.Hashtag -> {
                     FlowRow {
-                        TextButton(onClick = { navigate(HashtagKey(info.name)) }) { Text("#${info.name}") }
+                        TextButton(onClick = {
+                            if (feed.kind == SocialKind.FEATURED_TAGS) {
+                                navigate(AccountProfileKey(feed.value, info.name))
+                            } else {
+                                navigate(HashtagKey(info.name))
+                            }
+                        }) { Text("#${info.name}") }
                         if (feed.kind ==
                             SocialKind.FOLLOWED_TAGS
                         ) {

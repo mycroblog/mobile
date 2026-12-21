@@ -26,7 +26,23 @@ struct PostView: View {
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
 
     private var post: Post { item.post }
-    private var isContentHidden: Bool { item.isContentHidden && !isContentOpen }
+    // A stored CW choice must never unmask a keyword filter. Thread actions share the focus row's
+    // local reveal state; all other rows own that choice for their lifetime on screen.
+    @State private var revealedFilter: String?
+    private var expanded: Bool {
+        guard let label = post.filterLabel, !isFocused else { return isContentOpen }
+        return label == revealedFilter
+    }
+
+    private func toggleVisibleContent() {
+        if let label = post.filterLabel, !isFocused {
+            revealedFilter = expanded ? nil : label
+        } else {
+            toggleContent()
+        }
+    }
+
+    private var isContentHidden: Bool { item.isContentHidden && !expanded }
     private var isMediaHidden: Bool { item.isMediaHidden && !isMediaShown }
 
     private var canReadBody: Bool { post.article == nil || (isFocused && (!post.isSensitive || isMediaShown)) }
@@ -39,6 +55,20 @@ struct PostView: View {
     }
 
     var body: some View {
+        if !expanded, let label = post.filterLabel {
+            // Construct no post subtree while folded, including the merged VoiceOver actions.
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Matches filter: \(label)")
+                Button("Show Content", action: toggleVisibleContent).buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
+        } else {
+            visiblePost.onDisappear { revealedFilter = nil }
+        }
+    }
+
+    private var visiblePost: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let booster = item.boostedBy {
                 BoostedByLine(booster: booster)
@@ -112,7 +142,7 @@ struct PostView: View {
                 }
             }
             if post.displayedWarning != nil {
-                Button(isContentOpen ? LocalizedStringKey("Hide Content") : "Show Content", action: toggleContent)
+                Button(expanded ? LocalizedStringKey("Hide Content") : "Show Content", action: toggleVisibleContent)
             }
             if !isContentHidden, item.isMediaHidden, !post.media.isEmpty {
                 Button(isMediaHidden ? LocalizedStringKey("Show Media") : "Hide Media", action: toggleMedia)
@@ -225,7 +255,7 @@ struct PostView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Content warning: \(warning.spokenText)"))
-            Button(isContentOpen ? LocalizedStringKey("Hide Content") : "Show Content", action: toggleContent)
+            Button(expanded ? LocalizedStringKey("Hide Content") : "Show Content", action: toggleVisibleContent)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityHidden(true)

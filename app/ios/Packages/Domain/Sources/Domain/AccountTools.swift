@@ -14,6 +14,7 @@ public enum AccountSection: String, Hashable, CaseIterable, Sendable {
     case emojiRequests = "Emoji requests"
     case directory = "Emoji directory"
     case plans = "Supporter plans"
+    case tips = "Tip amounts"
     case supporters = "Supporters"
     case membership = "My subscription"
     case listing = "Supporter visibility"
@@ -77,4 +78,10 @@ public protocol AccountTools: Sendable {
 
 public protocol AccountToolAccess: Sendable {
     func tools(for account: SignedInAccount) -> (any AccountTools)?
+}
+
+/// Public supporter lists can be read without an account when the server allows it.
+public protocol PublicSupporterAccess: Sendable {
+    func supporters(_ section: AccountSection, in context: ReaderContext, cursor: String?) async throws
+        -> AccountToolPage
 }

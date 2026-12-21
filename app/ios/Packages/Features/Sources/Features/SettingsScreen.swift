@@ -13,6 +13,14 @@ struct SettingsScreen: View {
     let actions: RootActions
     @State private var isConfirmingSignOut = false
 
+    private func sections(for account: SignedInAccount) -> [AccountSection] {
+        guard let server = account.navigation else { return AccountSection.allCases }
+        let available = server.supporterSections(signedIn: true)
+        return AccountSection.allCases.filter { section in
+            ![.supporters, .tips, .plans].contains(section) || available.contains(section)
+        }
+    }
+
     var body: some View {
         List {
             Section {
@@ -55,6 +63,12 @@ struct SettingsScreen: View {
                 }
             }
             if let account = session.account(of: shown) {
+                Section("Navigation") {
+                    Button("Customize Navigation", systemImage: "list.bullet.indent") {
+                        actions.editNavigation(account)
+                    }
+                    .accessibilityIdentifier("customize-navigation")
+                }
                 if !account.needsSignIn,
                     let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
                 {
@@ -78,7 +92,7 @@ struct SettingsScreen: View {
                             "App registration and access", destination: account.origin.appending(path: "settings/apps"))
                     }
                     Section("Account and Server") {
-                        ForEach(AccountSection.allCases, id: \.self) { section in
+                        ForEach(sections(for: account), id: \.self) { section in
                             NavigationLink(section.rawValue) {
                                 AccountSectionScreen(section: section, tools: tools, origin: account.origin).id(
                                     account.id)

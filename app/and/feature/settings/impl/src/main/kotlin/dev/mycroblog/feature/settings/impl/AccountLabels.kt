@@ -18,6 +18,7 @@ internal fun AccountSection.label() = when (this) {
     AccountSection.EMOJIS -> R.string.tools_emojis
     AccountSection.EMOJI_REQUESTS -> R.string.tools_emoji_requests
     AccountSection.DIRECTORY -> R.string.tools_directory
+    AccountSection.TIPS -> R.string.tools_tips
     AccountSection.PLANS -> R.string.tools_plans
     AccountSection.SUPPORTERS -> R.string.tools_supporters
     AccountSection.MEMBERSHIP -> R.string.tools_membership

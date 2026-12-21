@@ -25,6 +25,8 @@ data class SignedInAccount(
      * subscription ended with it (ADR-0007 §4).
      */
     val needsSignIn: Boolean = false,
+    val navigation: ServerNavigation? = null,
+    val navigationOrder: NavigationOrder? = null,
 ) {
     /** The context of this account: the store keys its records by it, apart from every other account's. */
     val context: ReaderContext

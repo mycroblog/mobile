@@ -69,7 +69,7 @@ struct SocialPostControls: View {
             Text("A reaction replaces your favourite or previous reaction.")
         }
         .sheet(isPresented: $editing) { EditPost(model: model, post: post) }
-        .sheet(isPresented: $reporting) { ReportScreen(model: model, account: item.author.id, post: post.id) }
+        .sheet(isPresented: $reporting) { ReportScreen(model: model, target: .person(item.author), post: post) }
     }
 
     @ViewBuilder private var buttons: some View {
@@ -81,7 +81,7 @@ struct SocialPostControls: View {
         }
         .disabled(pending != nil)
         if post.eventID == nil {
-            if boosted || post.actions?.allowsBoost == true {
+            if boosted || post.canBoost(by: model.account.accountID) {
                 Button(
                     boosted ? LocalizedStringKey("Undo Boost") : "Boost",
                     systemImage: boosted ? "repeat.circle.fill" : "repeat"
@@ -98,6 +98,7 @@ struct SocialPostControls: View {
         }
         Button("View Profile", systemImage: "person.crop.circle") { openAuthor?.open(item.author.id) }
         Menu {
+            if contentVisible, let url = post.url { ShareLink(item: url) }
             moreActions
             if item.author.id == model.account.accountID {
                 if post.article != nil {

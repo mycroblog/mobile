@@ -2,7 +2,7 @@ import Domain
 import SwiftUI
 
 struct OpenNotificationRequests {
-    let open: () -> Void
+    let open: (CommunityRoute) -> Void
 }
 
 extension EnvironmentValues {
@@ -11,16 +11,41 @@ extension EnvironmentValues {
 
 struct NotificationsScreen: View {
     @Environment(\.openNotificationRequests) private var requests
+    @Environment(\.socialModel) private var socialModel
+    @State private var reporting: NotificationItem?
     @State private var markingThrough: String?
     @State private var failure: String?
     @State private var updating = false
+    @State private var mentions = false
+    @State private var expanded: Set<String> = []
+    @State private var follows = Set<String>()
+    @State private var interactions = Set<String>()
+    @State private var moreFollows = false
+    @State private var moreInteractions = false
+    @State private var revision = 0
     let model: NotificationsModel
     let selection: String?
     let requestPush: (() -> Void)?
     let open: (String) -> Void
 
     var body: some View {
+        let groups = NotificationGroup.rows(model.snapshot.items, mentions: mentions)
         List {
+            Picker("Notification Filter", selection: $mentions) {
+                Text("All").tag(false)
+                Text("Mentions").tag(true)
+            }
+            .pickerStyle(.segmented)
+            if !mentions, let requests {
+                if !follows.isEmpty {
+                    Button("Follow Requests (\(follows.count)\(moreFollows ? "+" : ""))") { requests.open(.follows) }
+                }
+                if !interactions.isEmpty {
+                    Button("Interaction Requests (\(interactions.count)\(moreInteractions ? "+" : ""))") {
+                        requests.open(.interactions)
+                    }
+                }
+            }
             if case .failed(let error, let retryAt) = model.status {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Could Not Load Notifications")
@@ -30,14 +55,18 @@ struct NotificationsScreen: View {
                         .buttonStyle(.bordered)
                 }
             }
-            ForEach(model.snapshot.items) { item in
-                row(item)
-                    .swipeActions(allowsFullSwipe: false) {
-                        Button("Dismiss", systemImage: "xmark", role: .destructive) {
-                            perform { try await model.dismiss(item.id) }
-                        }
-                        .disabled(updating)
-                    }
+            if groups.isEmpty, model.status == .idle, model.snapshot.wasLoaded {
+                ContentUnavailableView(mentions ? "No Mentions" : "No Notifications", systemImage: "bell")
+            } else if groups.isEmpty, model.status == .refreshing {
+                ProgressView("Loading notifications…")
+            }
+            ForEach(groups) { group in
+                if expanded.contains(group.id) {
+                    entry(group.first, members: [group.first], groupSize: group.items.count)
+                    ForEach(group.others) { item in entry(item, members: [item]) }
+                } else {
+                    entry(group.summary, members: group.items, groupSize: group.items.count)
+                }
             }
             if model.status == .loadingOlder {
                 ProgressView("Loading older notifications…")
@@ -46,19 +75,15 @@ struct NotificationsScreen: View {
             }
         }
         .listStyle(.plain)
-        .overlay {
-            if model.snapshot.items.isEmpty {
-                switch model.status {
-                case .failed:
-                    EmptyView()
-                case .idle where model.snapshot.wasLoaded:
-                    ContentUnavailableView("No Notifications", systemImage: "bell")
-                default:
-                    ProgressView("Loading notifications…")
-                }
+        .navigationTitle(TopLevelDestination.notifications.title)
+        .sheet(item: $reporting) { item in
+            if let socialModel, socialModel.account.context == model.context, let account = item.account {
+                let evidence = item.status?.post
+                ReportScreen(
+                    model: socialModel, target: .person(account),
+                    post: evidence?.accountID == account.id ? evidence : nil)
             }
         }
-        .navigationTitle(TopLevelDestination.notifications.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -66,7 +91,7 @@ struct NotificationsScreen: View {
                     Button("Turn On Notifications", systemImage: "bell.badge", action: requestPush)
                 }
                 if let requests {
-                    Button("Notification Requests", systemImage: "tray", action: requests.open)
+                    Button("Notification Requests", systemImage: "tray") { requests.open(.notifications) }
                 }
             }
             ToolbarItem(placement: .secondaryAction) {
@@ -93,8 +118,15 @@ struct NotificationsScreen: View {
         } message: {
             Text(failure ?? "")
         }
-        .refreshable { await model.refresh() }
+        .refreshable {
+            await model.refresh()
+            await loadRequests()
+        }
         .task { await model.refresh() }
+        .task(id: socialModel?.revision) { await loadRequests() }
+        .onChange(of: model.snapshot.items.first?.id) {
+            if model.snapshot.items.first?.requestAction != nil { Task { await loadRequests() } }
+        }
     }
 
     private func perform(_ action: @escaping () async throws -> Void) {
@@ -106,14 +138,74 @@ struct NotificationsScreen: View {
         }
     }
 
-    private func row(_ item: NotificationItem) -> some View {
+    private func loadRequests() async {
+        guard let socialModel, socialModel.account.context == model.context else { return }
+        revision += 1
+        let started = revision
+        if let page = try? await socialModel.client.page(.followRequests, cursor: nil), !Task.isCancelled,
+            started == revision
+        {
+            follows = Set(page.entries.map(\.id))
+            moreFollows = page.nextCursor != nil
+        }
+        guard !Task.isCancelled, started == revision else { return }
+        if let page = try? await socialModel.client.requests(.interaction(nil), cursor: nil), !Task.isCancelled,
+            started == revision
+        {
+            interactions = Set(page.items.map(\.id))
+            moreInteractions = page.cursor != nil
+        }
+    }
+
+    private func entry(_ item: NotificationItem, members: [NotificationItem], groupSize: Int = 1) -> some View {
+        VStack(alignment: .leading) {
+            row(item, members: members)
+            if groupSize > 1 {
+                Button {
+                    if expanded.contains(item.id) { expanded.remove(item.id) } else { expanded.insert(item.id) }
+                } label: {
+                    if expanded.contains(item.id) {
+                        Label("Collapse Group", systemImage: "chevron.up")
+                    } else {
+                        Label("Show All (\(groupSize))", systemImage: "chevron.down")
+                    }
+                }
+                .buttonStyle(.borderless)
+                .font(.footnote)
+            }
+            if let socialModel, socialModel.account.context == model.context, item.status?.post.filterLabel == nil {
+                NotificationActions(
+                    item: item, social: socialModel,
+                    pending: item.kind == "follow_request"
+                        ? follows.contains(item.account?.id ?? "")
+                        : interactions.contains(item.details.interactionID ?? ""))
+            }
+        }
+        .swipeActions(allowsFullSwipe: false) {
+            if members.count == 1 {
+                Button("Dismiss", systemImage: "xmark", role: .destructive) {
+                    perform { try await model.dismiss(item.id) }
+                }
+                .disabled(updating)
+                if let actor = item.account, item.status?.post.filterLabel == nil,
+                    actor.id != model.context.accountID, socialModel?.account.context == model.context
+                {
+                    Button("Report", systemImage: "flag") { reporting = item }
+                }
+            }
+        }
+    }
+
+    private func row(_ item: NotificationItem, members: [NotificationItem]) -> some View {
         Button {
             open(item.id)
-            Task { await model.markRead(item) }
+            Task {
+                for member in members { await model.markRead(member) }
+            }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                NotificationSummary(item: item)
-                if model.failedReads.contains(item.id), !item.isRead {
+                NotificationSummary(item: item, additional: members.count - 1)
+                if members.contains(where: { model.failedReads.contains($0.id) && !$0.isRead }) {
                     Text("Could not mark as read. Tap to try again.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -124,15 +216,16 @@ struct NotificationsScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(selection == item.id ? Color.accentColor.opacity(0.12) : nil)
+        .listRowBackground(members.contains(where: { $0.id == selection }) ? Color.accentColor.opacity(0.12) : nil)
         .accessibilityIdentifier("notification-\(item.id)")
-        .accessibilityAddTraits(selection == item.id ? .isSelected : [])
+        .accessibilityAddTraits(members.contains(where: { $0.id == selection }) ? .isSelected : [])
         .accessibilityValue(item.isRead ? Text("Read") : Text("Unread"))
     }
 }
 
 struct NotificationSummary: View {
     let item: NotificationItem
+    var additional = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -151,9 +244,22 @@ struct NotificationSummary: View {
                         .accessibilityHidden(true)
                 }
             }
+            if let label = item.status?.post.filterLabel {
+                Text("Matches filter: \(label)")
+            } else {
+                titleAndExcerpt
+            }
+        }
+    }
+
+    private var titleAndExcerpt: some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title(actor: HandleText.breakable(actor)))
                 .fontWeight(item.isRead ? .regular : .semibold)
                 .accessibilityLabel(Text(title(actor: actor)))
+            if let subject = item.details.subject, !subject.isEmpty {
+                Text(verbatim: subject).lineLimit(2)
+            }
             if let excerpt = item.excerpt {
                 Text(verbatim: excerpt)
                     .font(.subheadline)
@@ -180,11 +286,25 @@ struct NotificationSummary: View {
     private func title(actor: String) -> LocalizedStringKey {
         switch item.kind {
         case "mention": "\(actor) mentioned you"
+        case "favourite" where additional > 0: "\(actor) and \(additional) more favourited your post"
+        case "boost" where additional > 0: "\(actor) and \(additional) more boosted your post"
         case "favourite": "\(actor) favourited your post"
         case "boost": "\(actor) boosted your post"
         case "follow": "\(actor) followed you"
         case "follow_request": "\(actor) requested to follow you"
         case "follow_accepted": "\(actor) accepted your follow request"
+        case "reply_request": "\(actor) wants to reply"
+        case "quote_request": "\(actor) wants to quote your post"
+        case "boost_request": "\(actor) wants to boost your post"
+        case "interaction_accepted": "\(actor) approved your interaction"
+        case "interaction_rejected": "\(actor) declined your interaction"
+        case "poll_closed": "Voting has ended"
+        case "scheduled_status_failed": "Scheduled post could not be published"
+        case "event_invited": "\(actor) invited you to an event"
+        case "event_board_posted": "\(actor) posted on an event board"
+        case "voice_room_invited": "\(actor) invited you to a voice chat"
+        case "voice_room_started": "\(actor) started a voice chat"
+        case "account_moved": "\(actor) moved accounts"
         case "reaction": "\(actor) reacted to your post"
         case "quote": "\(actor) quoted your post"
         case "status": "\(actor) posted"

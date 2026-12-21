@@ -25,7 +25,6 @@ enum class ActionKind {
     UNBLOCK,
     MUTE,
     UNMUTE,
-    REPORT,
     EDIT,
     DELETE,
     VOTE,

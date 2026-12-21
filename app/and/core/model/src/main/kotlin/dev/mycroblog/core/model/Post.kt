@@ -110,7 +110,14 @@ data class PostRecord(
     val rules: Map<String, PostRule> = emptyMap(),
     val poll: PostPoll? = null,
     val mentionedHandles: Map<String, String> = emptyMap(),
-)
+    val filterTitles: List<String> = emptyList(),
+) {
+    val filterLabel: String? get() = filterTitles.takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+    fun canBoost(viewerId: String?) = viewerId != null && eventId == null && allowsBoost &&
+        visibility != null && visibility != PostVisibility.DIRECT &&
+        (visibility != PostVisibility.PRIVATE || accountId == viewerId)
+}
 
 /**
  * A post of a timeline as it is shown (`shared/fixtures/timeline-page/expected.json`): for a boost, the boosted
@@ -121,7 +128,7 @@ data class TimelinePost(val id: String, val boostedBy: Account?, val author: Acc
     val content: List<ContentBlock> get() = post.content
 
     /** A content warning hides the content until the reader opens it. */
-    val contentHidden: Boolean get() = post.contentWarning != null
+    val contentHidden: Boolean get() = post.contentWarning != null || post.filterTitles.isNotEmpty()
 
     /** A content warning or `sensitive` hides the media until the reader shows them. */
     val mediaHidden: Boolean get() = contentHidden || post.sensitive

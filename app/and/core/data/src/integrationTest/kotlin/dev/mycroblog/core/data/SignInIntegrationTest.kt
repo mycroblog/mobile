@@ -30,6 +30,7 @@ import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.MediaType
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
+import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEvent
@@ -481,7 +482,10 @@ class SignInIntegrationTest {
             rooms.act(host, id, RoomAction.END)
         }
         assertFalse(rooms.summary(guest, id).available)
-        assertTrue(rooms.list(host, true, "", null).entries.any { it.id == id && !it.available })
+        val history = rooms.list(host, true, "", null).entries.single { it.id == id }
+        assertFalse(history.available)
+        assertTrue(history.endedAt != null)
+        assertEquals("host", history.endReason)
     }
 
     @Test
@@ -555,7 +559,15 @@ class SignInIntegrationTest {
         val id = HeadlessMy.changePost(tokens.accessToken, text = "A saved post")
         try {
             val ren = page(SocialKind.ACCOUNTS, "ren").accounts.first { it.handle == "@ren" }
+            assertEquals(ren.id, page(SocialKind.ACCOUNTS, checkNotNull(ren.url)).accounts.single().id)
             assertEquals(ren.id, page(SocialKind.PROFILE, ren.id).profile?.account?.id)
+            for (scope in ProfileScope.entries) {
+                val tag = "demo".takeIf { scope == ProfileScope.TAGGED }
+                val feed = SocialFeed(SocialKind.PROFILE, reader.id, scope, tag)
+                assertEquals(scope.name, TimelineLoad.Loaded, social.load(context, feed))
+                val posts = social.observe(context, feed).first().posts
+                assertEquals(scope in listOf(ProfileScope.POSTS, ProfileScope.REPLIES), posts.any { it.id == id })
+            }
             assertTrue(page(SocialKind.PROFILE, reader.id).posts.any { it.id == id })
             assertEquals("A saved post", actions.source(context, id))
             suspend fun change(kind: ActionKind, text: String = "") {
@@ -563,6 +575,12 @@ class SignInIntegrationTest {
                 for (pending in actions.pending(context).first()) assertTrue(actions.send(pending.id))
                 assertTrue(actions.pending(context).first().isEmpty())
             }
+            change(ActionKind.PIN)
+            val pinned = page(SocialKind.PROFILE, reader.id)
+            assertTrue(id in pinned.pinnedIds)
+            assertEquals(1, pinned.posts.count { it.id == id })
+            change(ActionKind.UNPIN)
+            assertFalse(id in page(SocialKind.PROFILE, reader.id).pinnedIds)
             change(ActionKind.EDIT, "Edited")
             assertEquals("Edited", actions.source(context, id))
             change(ActionKind.BOOKMARK)

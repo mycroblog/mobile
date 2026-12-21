@@ -88,7 +88,7 @@ extension TimelineSync {
         return NotificationItem(
             id: item.id, kind: item.kind, createdAt: item.createdAt, isRead: item.isRead,
             account: item.account, status: item.status?.items.first, eventID: item.eventID,
-            voiceRoomID: item.voiceRoomID)
+            voiceRoomID: item.voiceRoomID, details: item.details)
     }
 
     @concurrent public func markNotifications(through id: String, in context: ReaderContext) async throws {

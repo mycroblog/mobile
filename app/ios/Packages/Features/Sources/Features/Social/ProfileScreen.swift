@@ -11,6 +11,7 @@ struct ProfileScreen: View {
     @State private var blocking = false
     @State private var removingFollower = false
     @State private var showingNote = false
+    @State private var scope = ProfileScope.posts
     @State private var featuredTags: [String] = []
     @State private var updating = false
     @State private var error: String?
@@ -18,7 +19,7 @@ struct ProfileScreen: View {
     private var own: Bool { id == model.account.accountID }
 
     var body: some View {
-        SocialList(model: model, feed: .accountPosts(id)) {
+        SocialList(model: model, feed: .accountPosts(id, scope)) {
             if own {
                 NavigationLink(value: SocialRoute.community(.overview)) {
                     Label("Lists, Requests and Filters", systemImage: "person.2")
@@ -30,6 +31,7 @@ struct ProfileScreen: View {
             if let profile {
                 VStack(alignment: .leading, spacing: 12) {
                     AccountLabel(account: profile.account)
+                    if let url = profile.account.url { ShareLink(item: url) }
                     if profile.locked { Label("Locked", systemImage: "lock") }
                     if !profile.bio.isEmpty { PostContentView(blocks: profile.bio) }
                     if own {
@@ -43,7 +45,11 @@ struct ProfileScreen: View {
                 if !featuredTags.isEmpty {
                     DisclosureGroup("Featured Hashtags") {
                         ForEach(featuredTags, id: \.self) { name in
-                            NavigationLink(value: SocialRoute.hashtag(name)) { Text(verbatim: "#" + name) }
+                            Button {
+                                scope = .tagged(name)
+                            } label: {
+                                Text(verbatim: "#" + name)
+                            }
                         }
                     }
                 }
@@ -63,7 +69,17 @@ struct ProfileScreen: View {
             if let error {
                 SocialFailure(message: error) { Task { await load() } }
             }
+            Picker("Show", selection: $scope) {
+                Text("Posts").tag(ProfileScope.posts)
+                Text("Include Replies").tag(ProfileScope.replies)
+                Text("Media").tag(ProfileScope.media)
+                Text("Links").tag(ProfileScope.links)
+                Text("Articles").tag(ProfileScope.articles)
+                if case .tagged(let name) = scope { Text(verbatim: "#" + name).tag(scope) }
+            }
+            .pickerStyle(.menu)
         }
+        .id(scope)
         .task(id: model.revision) { await load() }
         .confirmationDialog("Block this account?", isPresented: $blocking) {
             Button("Block", role: .destructive) { change(.block) }
@@ -77,7 +93,9 @@ struct ProfileScreen: View {
         .sheet(isPresented: $editing) {
             if let profile { EditProfile(model: model, profile: profile) { self.profile = $0 } }
         }
-        .sheet(isPresented: $reporting) { ReportScreen(model: model, account: id, post: nil) }
+        .sheet(isPresented: $reporting) {
+            if let profile { ReportScreen(model: model, target: .person(profile.account)) }
+        }
     }
 
     private func load() async {
@@ -214,46 +232,6 @@ private struct EditProfile: View {
                 saved(try await model.client.editProfile(name: name, bio: bio, locked: locked))
                 dismiss()
                 await model.changed(.profile)
-            } catch { self.error = socialError(error) }
-        }
-    }
-}
-
-struct ReportScreen: View {
-    let model: SocialModel
-    let account: String
-    let post: String?
-    @Environment(\.dismiss) private var dismiss
-    @State private var comment = ""
-    @State private var submitting = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Describe the problem", text: $comment, axis: .vertical).lineLimit(3...12)
-                if let error { Text(verbatim: error).foregroundStyle(.red) }
-            }
-            .disabled(submitting)
-            .navigationTitle(post == nil ? LocalizedStringKey("Report Account") : "Report Post")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(submitting) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Submit", action: submit)
-                        .disabled(submitting || comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-        .interactiveDismissDisabled(submitting)
-    }
-
-    private func submit() {
-        submitting = true
-        Task {
-            defer { submitting = false }
-            do {
-                try await model.client.report(account: account, post: post, comment: comment)
-                dismiss()
             } catch { self.error = socialError(error) }
         }
     }

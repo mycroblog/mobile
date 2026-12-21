@@ -42,11 +42,7 @@ extension APIClient: SocialService {
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .accounts(let query):
-            switch try await generated.searchAccounts(query: .init(q: query)) {
-            case .ok(let response):
-                return SocialPage(entries: try response.body.json.items.map { .account(Account($0)) })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
+            return try await accountMatches(query)
         case .tags(let query):
             switch try await generated.searchTags(query: .init(q: query)) {
             case .ok(let response):
@@ -64,11 +60,28 @@ extension APIClient: SocialService {
             case .ok(let response): return SocialPage(PostPage(try response.body.json))
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
-        case .accountPosts(let id):
-            switch try await generated.listAccountStatuses(path: .init(id: id), query: .init(cursor: cursor)) {
-            case .ok(let response): return SocialPage(PostPage(try response.body.json.value1))
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        case .accountPosts(let id, let scope):
+            var query = Operations.ListAccountStatuses.Input.Query(cursor: cursor)
+            switch scope {
+            case .posts: query.excludeReplies = true
+            case .replies: break
+            case .media: query.onlyMedia = true
+            case .links: query.onlyLinks = true
+            case .articles: query.articles = true
+            case .tagged(let tag): query.tagged = tag
             }
+            var page = try await profilePage(id, query)
+            if cursor == nil, scope == .posts || scope == .replies {
+                let pins = try await profilePage(id, .init(pinned: true))
+                let ids = Set(pins.entryIDs)
+                page.entryIDs = pins.entryIDs + page.entryIDs.filter { !ids.contains($0) }
+                page.posts += pins.posts
+                page.accounts += pins.accounts
+                var result = SocialPage(page)
+                result.pinnedIDs = ids
+                return result
+            }
+            return SocialPage(page)
         case .followers(let id):
             switch try await generated.listAccountFollowers(path: .init(id: id), query: .init(cursor: cursor)) {
             case .ok(let response): return SocialPage(try response.body.json)
@@ -99,6 +112,47 @@ extension APIClient: SocialService {
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         }
+    }
+
+    private func profilePage(_ id: String, _ query: Operations.ListAccountStatuses.Input.Query) async throws -> PostPage
+    {
+        switch try await generated.listAccountStatuses(path: .init(id: id), query: query) {
+        case .ok(let response): return try PostPage(response.body.json.value1)
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    private func accountMatches(_ query: String) async throws -> SocialPage {
+        let name = query.hasPrefix("@") ? String(query.dropFirst()) : query
+        let url = name.lowercased().hasPrefix("https://") || name.lowercased().hasPrefix("http://")
+        var matches: [Account] = []
+        if !url {
+            switch try await generated.searchAccounts(query: .init(q: name)) {
+            case .ok(let response): matches = try response.body.json.items.map { Account($0) }
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        }
+        let parts = name.split(separator: "@", omittingEmptySubsequences: false)
+        let remote = parts.count == 2 && parts.allSatisfy { !$0.isEmpty && !$0.contains(where: { $0.isWhitespace }) }
+        if url || (remote && !matches.contains { $0.handle?.lowercased() == "@" + name.lowercased() }) {
+            var localName: String?
+            if url, let link = URL(string: name), link.scheme == origin.scheme,
+                link.host() == origin.host(), link.port == origin.port, link.pathComponents.count == 2,
+                let component = link.pathComponents.last, component.hasPrefix("@"), component.count > 1,
+                !component.dropFirst().contains("@")
+            {
+                localName = String(component.dropFirst())
+            }
+            switch try await generated.lookupAccount(query: .init(acct: localName ?? name, resolve: localName == nil)) {
+            case .ok(let response):
+                let match = Account(try response.body.json)
+                matches.removeAll { $0.id == match.id }
+                matches.insert(match, at: 0)
+            case .default(let status, _) where status == 403 || status == 404: break
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
+        }
+        return SocialPage(entries: matches.map(SocialEntry.account))
     }
 
     public func profile(_ id: String?) async throws -> AccountProfile {
@@ -369,16 +423,6 @@ extension APIClient: SocialService {
         let key = UUID().uuidString
         switch try await generated.deleteStatus(path: .init(id: id), headers: .init(idempotencyKey: key)) {
         case .noContent: return
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-        }
-    }
-
-    public func report(account: String, post: String?, comment: String) async throws {
-        let request = Components.Schemas.CreateReportRequest(
-            accountId: .init(value1: account), statusIds: post.map { [$0] }, category: .other, comment: comment)
-        switch try await generated.createReport(headers: .init(idempotencyKey: UUID().uuidString), body: .json(request))
-        {
-        case .created: return
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }

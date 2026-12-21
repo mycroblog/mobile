@@ -52,4 +52,5 @@
         <item quantity="one">%d favourite</item>
         <item quantity="other">%d favourites</item>
     </plurals>
+    <string name="post_filtered">Matches filter: %1$s</string>
 </resources>

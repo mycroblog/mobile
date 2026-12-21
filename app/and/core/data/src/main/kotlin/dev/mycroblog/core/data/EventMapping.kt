@@ -60,6 +60,7 @@ internal fun Event.info(): EventInfo {
         voice?.roomUnavailable?.value,
         cancellation?.note,
         cancellation?.reason?.value,
+        organizer.id.toString(),
     )
 }
 

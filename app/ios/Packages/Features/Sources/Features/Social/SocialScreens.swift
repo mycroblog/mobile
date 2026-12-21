@@ -18,7 +18,6 @@ extension EnvironmentValues {
 struct SocialHome: View {
     let destination: TopLevelDestination
     let model: SocialModel
-    @State private var saved: SocialFeed = .bookmarks
 
     var body: some View {
         Group {
@@ -30,15 +29,13 @@ struct SocialHome: View {
             case .directMessages:
                 MessagesScreen(model: model)
             case .bookmarks:
-                VStack(spacing: 0) {
-                    Picker("Saved Posts", selection: $saved) {
-                        Text("Bookmarks").tag(SocialFeed.bookmarks)
-                        Text("Favourites").tag(SocialFeed.favourites)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding()
-                    SocialList(model: model, feed: saved) { EmptyView() }.id(saved)
-                }
+                SocialList(model: model, feed: .bookmarks) { EmptyView() }
+            case .favourites:
+                SocialList(model: model, feed: .favourites) { EmptyView() }
+            case .lists:
+                CommunityScreen(model: model, page: .lists)
+            case .announcements:
+                CommunityScreen(model: model, page: .announcements)
             default:
                 EmptyView()
             }
@@ -284,7 +281,10 @@ struct SocialList<Header: View>: View {
                 }
             }
         case .post(let item):
-            SocialPost(item: item)
+            VStack(alignment: .leading) {
+                if results.pinnedIDs.contains(item.id) { Label("Pinned", systemImage: "pin.fill").font(.caption) }
+                SocialPost(item: item)
+            }
         case .conversation(let conversation):
             NavigationLink(value: SocialRoute.conversation(conversation.id)) {
                 ConversationSummary(conversation: conversation)

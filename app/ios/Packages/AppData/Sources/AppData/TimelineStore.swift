@@ -111,6 +111,12 @@ public final class TimelineStore: ReaderStore {
             try db.execute(sql: "ALTER TABLE notification ADD COLUMN eventID TEXT")
             try db.execute(sql: "ALTER TABLE notification ADD COLUMN voiceRoomID TEXT")
         }
+        migrator.registerMigration("v7: notification actions") { db in
+            try db.execute(sql: "ALTER TABLE notification ADD COLUMN details BLOB")
+        }
+        migrator.registerMigration("v8: profile pins") { db in
+            try db.execute(sql: "ALTER TABLE socialEntry ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+        }
         return migrator
     }
 

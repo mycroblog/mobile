@@ -61,6 +61,11 @@ private struct EventContents: View {
             attendance
             participants
             if event.editable { management }
+            if !event.manages, let model = session.social(in: account.context) {
+                ReportButton(
+                    model: model,
+                    target: .event(organizer: event.organizer.id, id: event.id, title: event.settings.title))
+            }
             if let error = detail.error {
                 SocialFailure(message: error) { Task { await detail.refresh() } }
             }
@@ -96,6 +101,7 @@ private struct EventContents: View {
             if !event.settings.details.isEmpty { Text(verbatim: event.settings.details).textSelection(.enabled) }
             LabeledContent("Audience") { Text(event.settings.audience.label) }
             if event.invited { Label("Invited", systemImage: "envelope") }
+            ShareLink(item: account.origin.appending(path: "events").appending(component: event.id))
             if event.hasDate {
                 Button("Save Calendar File", systemImage: "calendar.badge.plus") {
                     Task {

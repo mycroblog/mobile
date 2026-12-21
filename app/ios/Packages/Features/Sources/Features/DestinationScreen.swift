@@ -6,6 +6,7 @@ import SwiftUI
 struct RootActions {
     /// Opens the screen that looks up a server, to read it or to sign in to it.
     let chooseServer: () -> Void
+    let editNavigation: (SignedInAccount) -> Void
     /// Shows a top-level destination.
     let open: (TopLevelDestination) -> Void
     /// Shows an account, by its ID, or the server read without one (ReaderSession.readerSelection).
@@ -100,7 +101,13 @@ struct DestinationScreen: View {
             } else {
                 DestinationAccess(destination: destination, access: access, signingIn: signingIn, actions: actions)
             }
-        case .directMessages, .profile, .bookmarks, .search:
+        case .supporters:
+            if let context, let server = session.serverNavigation(in: context) {
+                SupportersScreen(session: session, context: context, server: server).id(context)
+            }
+        case .funding:
+            if let meter = session.serverNavigation(in: context)?.funding { FundingScreen(meter: meter) }
+        case .directMessages, .profile, .bookmarks, .favourites, .lists, .announcements, .search:
             if let model = session.social(in: context) {
                 SocialHome(destination: destination, model: model)
                     .id(model.account.context)

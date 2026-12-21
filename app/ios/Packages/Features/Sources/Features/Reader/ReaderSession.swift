@@ -15,6 +15,24 @@ public final class ReaderSession {
     }
 
     let voiceCalls = VoiceCalls()
+    let navigationPreferences = NavigationPreferences()
+
+    func serverNavigation(in context: ReaderContext?) -> ServerNavigation? {
+        if let account = account(of: context) { return account.navigation }
+        return server?.context == context ? server?.navigation : nil
+    }
+
+    func navigationOrder(in context: ReaderContext?) -> NavigationOrder {
+        navigationPreferences.order(in: context, server: serverNavigation(in: context))
+    }
+
+    func navigationLayout(in context: ReaderContext?, compact: Bool) -> NavigationLayout {
+        let metadata = serverNavigation(in: context)
+        let activeVoice = voiceCalls.current?.account.context == context && context != nil
+        return navigationOrder(in: context).layout(
+            compact: compact, offered: publicTimelines(in: context), metadata: metadata,
+            signedIn: account(of: context)?.needsSignIn == false, activeVoice: activeVoice)
+    }
     /// The timelines that answered 404 for the server read without an account; their destinations are hidden.
     public var unavailableTimelines: Set<PublicTimeline> {
         server.map { unavailable[$0.context] ?? [] } ?? []
@@ -131,7 +149,8 @@ public final class ReaderSession {
     /// Reads `address` from now on, whose instance is `instance`.
     public func choose(_ address: ServerAddress, instance: Instance) {
         let chosen = ChosenServer(
-            context: ReaderContext(server: address), publicTimelines: instance.publicTimelinesForReaders)
+            context: ReaderContext(server: address), publicTimelines: instance.publicTimelinesForReaders,
+            navigation: instance.navigation)
         if chosen.context != server?.context { unavailable[chosen.context] = nil }
         server = chosen
         serverStore.save(chosen)
@@ -143,7 +162,9 @@ public final class ReaderSession {
             let instance = try? await instanceLookup.instance(at: address),
             self.server?.context == server.context
         else { return }
-        let updated = ChosenServer(context: server.context, publicTimelines: instance.publicTimelinesForReaders)
+        let updated = ChosenServer(
+            context: server.context, publicTimelines: instance.publicTimelinesForReaders,
+            navigation: instance.navigation)
         guard updated != self.server else { return }
         self.server = updated
         serverStore.save(updated)
@@ -196,6 +217,7 @@ public final class ReaderSession {
         composers = composers.filter { $0.value.account.id != account.id }
         forgetModels(of: account.context)
         await accountManager?.signOut(account)
+        navigationPreferences.save(nil, in: account.context)
         accounts = accountManager?.accounts() ?? []
         unavailable[account.context] = nil
         postponedSignIns.remove(account.id)

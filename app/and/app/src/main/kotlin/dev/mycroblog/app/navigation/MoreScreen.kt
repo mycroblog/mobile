@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -25,13 +24,14 @@ data object MoreKey : NavKey
 internal fun MoreScreen(
     destinations: List<TopLevelDestination>,
     onSelect: (TopLevelDestination) -> Unit,
+    unread: Int,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text(stringResource(R.string.destination_more)) }) }) {
         LazyColumn(contentPadding = it) {
-            items(destinations) { destination ->
+            items(destinations, key = { it.place }) { destination ->
                 ListItem(
-                    leadingContent = { Icon(destination.icon, contentDescription = null) },
+                    leadingContent = { DestinationIcon(destination, false, unread) },
                     modifier = Modifier.clickable { onSelect(destination) },
                 ) {
                     Text(stringResource(destination.label))

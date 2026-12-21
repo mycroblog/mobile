@@ -85,7 +85,9 @@ extension TimelineStore {
             }
             return accounts[id].map(SocialEntry.account)
         }
-        return SocialPage(entries: entries, nextCursor: cursor)
+        var page = SocialPage(entries: entries, nextCursor: cursor)
+        page.pinnedIDs = Set(rows.compactMap { ($0["pinned"] as Bool) ? ($0["id"] as String) : nil })
+        return page
     }
 
     func writeSocial(_ page: SocialPage, feed: SocialFeed, cursor: String?, in context: ReaderContext) async throws {
@@ -141,9 +143,13 @@ extension TimelineStore {
                 let ids = String(decoding: try encoder.encode(actors.map(\.id)), as: UTF8.self)
                 try db.execute(
                     sql: """
-                        INSERT INTO socialEntry (context,feed,position,id,postID,actors,unread,tagCount)
-                        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(context,feed,id) DO NOTHING
-                        """, arguments: [context.key, key, position, entry.id, postID, ids, unread, count])
+                        INSERT INTO socialEntry (context,feed,position,id,postID,actors,unread,tagCount,pinned)
+                        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(context,feed,id) DO NOTHING
+                        """,
+                    arguments: [
+                        context.key, key, position, entry.id, postID, ids, unread, count,
+                        page.pinnedIDs.contains(entry.id),
+                    ])
                 position += db.changesCount
             }
             encoder.outputFormatting = .sortedKeys

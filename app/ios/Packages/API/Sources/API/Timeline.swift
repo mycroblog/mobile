@@ -147,8 +147,7 @@ extension Post {
             actions = PostActions(
                 favourited: status.favourited == true, boosted: status.boosted == true,
                 bookmarked: status.bookmarked == true,
-                allowsBoost: status.permissions?.value1.announce.value1 != .denied && status.visibility != .direct
-                    && status.visibility != ._private,
+                allowsBoost: status.permissions?.value1.announce.value1 != .denied && status.visibility != .direct,
                 allowsReply: status.permissions?.value1.reply.value1 != .denied,
                 mentions: Dictionary(
                     status.mentions.map { ($0.id, "@" + $0.acct) }, uniquingKeysWith: { first, _ in first }))

@@ -13,10 +13,11 @@ public struct ServerNotification: Sendable {
     public let status: PostPage?
     public let eventID: String?
     public let voiceRoomID: String?
+    public let details: NotificationDetails
 
     public init(
         id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: PostPage? = nil,
-        eventID: String? = nil, voiceRoomID: String? = nil
+        eventID: String? = nil, voiceRoomID: String? = nil, details: NotificationDetails = .init()
     ) {
         self.id = id
         self.kind = kind
@@ -26,6 +27,7 @@ public struct ServerNotification: Sendable {
         self.status = status
         self.eventID = eventID
         self.voiceRoomID = voiceRoomID
+        self.details = details
     }
 }
 
@@ -63,7 +65,9 @@ extension ServerNotification {
         self.init(
             id: item.id, kind: item._type.rawValue, createdAt: item.createdAt, isRead: item.read,
             account: item.account.map { Account($0) }, status: item.status.map { PostPage(status: $0) },
-            eventID: item.eventId?.value1, voiceRoomID: item.voiceRoomId?.value1)
+            eventID: item.eventId?.value1 ?? item.event?.id,
+            voiceRoomID: item.voiceRoomId?.value1 ?? item.voiceRoom?.id,
+            details: NotificationDetails(item))
     }
 
     package init(decodingJSON data: Data) throws {
@@ -171,7 +175,8 @@ extension APIClient {
                     return NotificationItem(
                         id: value.id, kind: value.kind, createdAt: value.createdAt, isRead: value.isRead,
                         account: value.account,
-                        status: value.status?.items.first, eventID: value.eventID, voiceRoomID: value.voiceRoomID)
+                        status: value.status?.items.first, eventID: value.eventID, voiceRoomID: value.voiceRoomID,
+                        details: value.details)
                 }, cursor: page.value1.nextCursor)
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
@@ -185,5 +190,64 @@ extension AccountRequest {
             kind: item.lastNotification?._type.rawValue ?? "",
             count: item.notificationsCount,
             post: item.lastNotification?.status.flatMap { PostPage(status: $0).items.first })
+    }
+}
+
+extension NotificationDetails {
+    init(_ notification: Components.Schemas.Notification) {
+        self.init()
+        interactionID = notification.interactionRequestId?.value1
+        subject = notification.reaction?.name ?? notification.event?.title ?? notification.voiceRoom?.name
+        if let failure = notification.scheduledStatusFailure {
+            draftID = failure.draftId.value1
+            reason = failure.reason.rawValue
+            date = failure.publishAt
+        } else if let item = notification.announcement {
+            announcementID = item.read ? nil : item.id
+            announcement = PostContentParser.blocks(html: item.content, emojis: [])
+            subject = item.title
+        } else if let move = notification.accountMove {
+            movedTo = move.target?.id
+            subject = move.target?.acct
+            reason = move.outcome?.rawValue
+        } else if let notice = notification.serviceClosure {
+            reason = notice.change?.rawValue
+            date = notice.closesAt
+            exportUntil = notice.exportUntil
+        } else if let limit = notification.autoDeleteLimit {
+            retentionDays = limit.maxAgeDays
+            date = limit.enforceFrom
+        } else if let action = notification.moderationAction {
+            reference = action.id
+            subject = action.kindLabel
+            if let appeal = action.appeal {
+                reason = [appeal.state.rawValue, appeal.decisionReason].compactMap { $0 }.joined(separator: " · ")
+            } else {
+                reason = action.publicReason ?? action.reasonCategoryLabel
+            }
+            date = action.expiresAt
+        } else if let appeal = notification.hookAppeal {
+            reference = appeal.id
+            reason = appeal.state.rawValue
+        } else if let loss = notification.relationshipSeverance {
+            subject = loss.domain
+            followersLost = loss.followersLost
+            followingLost = loss.followingLost
+        } else if let emoji = notification.customEmojiRequest {
+            subject = emoji.shortcode
+            reference = emoji.id
+            reason = emoji.reason ?? emoji.state.rawValue
+        } else if let membership = notification.supporterSubscription {
+            subject = membership.planName
+            reason = membership.state.rawValue
+        } else if let report = notification.report {
+            reference = report.id
+            subject = report.comment
+            reason = report.state.rawValue
+        } else {
+            reference =
+                notification.reportId?.value1 ?? notification.appealId?.value1 ?? notification.hookAppealId?.value1
+                ?? notification.errorGroup?.groupId?.value1
+        }
     }
 }

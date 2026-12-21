@@ -1,5 +1,6 @@
 package dev.mycroblog.core.data.store
 
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Database
@@ -30,7 +31,8 @@ import kotlinx.coroutines.flow.Flow
         ThreadEntity::class,
         ThreadEntryEntity::class,
     ],
-    version = 6,
+    version = 7,
+    autoMigrations = [AutoMigration(from = 6, to = 7)],
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -185,7 +187,7 @@ abstract class TimelineDao {
 
     @Query(
         """
-        SELECT n.id, n.type, n.created_at, n.seen, n.event_id, n.voice_room_id, actor.data AS actor,
+        SELECT n.id, n.type, n.created_at, n.seen, n.event_id, n.voice_room_id, n.details, actor.data AS actor,
                p.data AS post, a.data AS account, b.data AS boost, ba.data AS boost_account
         FROM notifications n
         LEFT JOIN accounts actor ON actor.context = n.context AND actor.id = n.actor_id

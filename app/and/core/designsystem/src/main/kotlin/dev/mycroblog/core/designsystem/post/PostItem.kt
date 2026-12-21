@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -82,6 +83,21 @@ fun PostItem(
     focused: Boolean = false,
     replyLevel: Int = 0,
 ) {
+    val filter = post.post.filterLabel
+    // The stored CW choice is independent of each visit's filter reveal. The thread manages
+    // the focused row together with its actions; ordinary rows keep this state locally.
+    val revealed = remember(post.id, filter) { mutableStateOf(false) }
+    val filteredRow = filter != null && !focused
+    val expanded = if (filteredRow) revealed.value else contentOpen
+    val toggle = if (filteredRow) ({ revealed.value = !revealed.value }) else onToggleContent
+    if (filter != null && !expanded) {
+        // Keep both the author and all post actions out of the accessibility tree until revealed.
+        Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.post_filtered, filter))
+            OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_more)) }
+        }
+        return
+    }
     val openLabel = stringResource(R.string.post_open_thread)
     val level = if (replyLevel > 0) stringResource(R.string.post_reply_level, replyLevel) else null
     Column(
@@ -95,8 +111,12 @@ fun PostItem(
         post.boostedBy?.let { BoostedBy(it) }
         Header(post, open, focused, level)
         val warning = post.contentWarning
-        if (warning != null) ContentWarning(warning, post, contentOpen, onToggleContent)
-        if (warning == null || contentOpen) {
+        if (warning != null) {
+            ContentWarning(warning, post, expanded, toggle)
+        } else if (filter != null) {
+            OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_less)) }
+        }
+        if (warning == null || expanded) {
             if (post.content.isNotEmpty()) Content(post, open)
             if (post.hasUnshownContent) UnshownContent(post.url)
             if (post.media.isNotEmpty()) {

@@ -10,3 +10,6 @@ data object SettingsKey : NavKey
 /** The screen that looks up a server by its address and shows its instance, the first step of adding an account. */
 @Serializable
 data object ChooseServerKey : NavKey
+
+@Serializable
+data class AccountSectionKey(val section: String) : NavKey

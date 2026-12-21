@@ -10,10 +10,11 @@ public struct NotificationItem: Sendable, Hashable, Identifiable {
     public var status: TimelineItem?
     public var eventID: String?
     public var voiceRoomID: String?
+    public var details: NotificationDetails
 
     public init(
         id: String, kind: String, createdAt: Date, isRead: Bool, account: Account? = nil, status: TimelineItem? = nil,
-        eventID: String? = nil, voiceRoomID: String? = nil
+        eventID: String? = nil, voiceRoomID: String? = nil, details: NotificationDetails = .init()
     ) {
         self.id = id
         self.kind = kind
@@ -23,6 +24,7 @@ public struct NotificationItem: Sendable, Hashable, Identifiable {
         self.status = status
         self.eventID = eventID
         self.voiceRoomID = voiceRoomID
+        self.details = details
     }
 }
 
@@ -41,4 +43,23 @@ public struct NotificationSnapshot: Sendable, Hashable {
     }
 
     public static let empty = NotificationSnapshot(items: [], unreadCount: 0, hasOlder: false, wasLoaded: false)
+}
+
+/// Optional parts of a notification that do not live in a shared post or account record.
+public struct NotificationDetails: Codable, Hashable, Sendable {
+    public var interactionID: String?
+    public var movedTo: String?
+    public var draftID: String?
+    public var announcementID: String?
+    public var announcement: [ContentBlock]?
+    public var subject: String?
+    public var reason: String?
+    public var date: Date?
+    public var exportUntil: Date?
+    public var retentionDays: Int?
+    public var followersLost: Int?
+    public var followingLost: Int?
+    public var reference: String?
+
+    public init() {}
 }

@@ -15,6 +15,7 @@ enum class AccountSection {
     EMOJIS,
     EMOJI_REQUESTS,
     DIRECTORY,
+    TIPS,
     PLANS,
     SUPPORTERS,
     MEMBERSHIP,

@@ -6,12 +6,12 @@ import SwiftUI
 /// The root of a scene: the top-level destinations in the OS tab container, which shows a tab bar in compact width
 /// and a sidebar in regular width (ADR-0009 §2).
 ///
-/// In regular width every destination is a tab of the sidebar. In compact width the first four are tabs and the rest
-/// open from a list in a fifth tab, so that the system's More tab never appears: a NavigationStack inside it shows a
-/// second navigation bar under the system's own.
+/// Each width uses the reader's order and the server's availability. Compact width reserves the fifth slot
+/// for More. Reader destinations keep their split views even when reached through More.
 public struct RootView: View {
     @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
-    @SceneStorage("RootView.navigation") private var navigation = RootNavigation()
+    @SceneStorage("RootView.navigation") private var savedNavigation: String?
+    @State private var editingNavigation: SignedInAccount?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -59,12 +59,17 @@ public struct RootView: View {
     /// The context the window shows: its account, or the server read without one.
     private var shownContext: ReaderContext? { session.shownContext(saved: shownAccount) }
 
-    /// The destinations shown: all but the server-provided timelines the shown server does not offer (ADR-0002 §6).
-    private var availableDestinations: [TopLevelDestination] {
-        let offered = session.publicTimelines(in: shownContext)
-        return TopLevelDestination.allCases.filter { destination in
-            destination.publicTimeline.map { offered.contains($0) } ?? true
+    private var layout: NavigationLayout {
+        session.navigationLayout(in: shownContext, compact: isCompact)
+    }
+
+    private var navigation: RootNavigation {
+        get {
+            let order = layout
+            let saved = savedNavigation.flatMap(RootNavigation.init(rawValue:))
+            return (saved ?? RootNavigation(selection: .destination(order.first))).resolved(in: order)
         }
+        nonmutating set { savedNavigation = newValue.rawValue }
     }
 
     private var notifications: NotificationsModel? {
@@ -83,6 +88,7 @@ public struct RootView: View {
     private var actions: RootActions {
         RootActions(
             chooseServer: lookUpAServer,
+            editNavigation: { editingNavigation = $0 },
             open: show,
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
@@ -94,37 +100,68 @@ public struct RootView: View {
         )
     }
 
-    private var tabDestinations: [TopLevelDestination] {
-        let available = availableDestinations
-        return isCompact ? RootSelection.compactTabBarDestinations.filter { available.contains($0) } : available
+    private func isReader(_ destination: TopLevelDestination) -> Bool {
+        (destination == .notifications && notifications != nil) || timelineModel(of: destination) != nil
+    }
+
+    @ViewBuilder private func tabContent(_ destination: TopLevelDestination, fromMenu: Bool = false) -> some View {
+        let back: (() -> Void)? = fromMenu ? { navigation.openMenu(nil) } : nil
+        if destination == .notifications, let notifications {
+            ReaderSplitView(
+                source: .notifications(notifications), session: session,
+                navigation: stack(in: notifications.context, saved: $notificationNavigations), returnToMenu: back
+            )
+            .id(notifications.context)
+        } else if let model = timelineModel(of: destination) {
+            ReaderSplitView(
+                source: .timeline(destination, model), session: session,
+                navigation: postNavigation(of: model.timeline, in: model.context), returnToMenu: back
+            )
+            .id(model.context)
+        } else {
+            NavigationStack(path: socialPath(for: destination)) {
+                DestinationScreen(
+                    destination: destination, session: session, context: shownContext,
+                    signingIn: signingIn, actions: actions
+                )
+                .navigationDestination(for: SocialRoute.self, destination: socialDestination)
+            }
+            .id(shownContext)
+        }
+    }
+
+    @ViewBuilder private var more: some View {
+        if let destination = navigation.overflowDestination, isReader(destination) {
+            tabContent(destination, fromMenu: true).id(destination)
+        } else {
+            NavigationStack(path: overflowPath) {
+                List(layout.menu, id: \.self) { destination in
+                    if isReader(destination) {
+                        Button {
+                            show(destination)
+                        } label: {
+                            Label(destination.title, systemImage: destination.systemImage)
+                        }
+                        .foregroundStyle(.primary)
+                        .badge(destination == .notifications ? (notifications?.snapshot.unreadCount ?? 0) : 0)
+                    } else {
+                        NavigationLink(value: SocialRoute.tab(destination)) {
+                            Label(destination.title, systemImage: destination.systemImage)
+                        }
+                    }
+                }
+                .navigationTitle("More")
+                .navigationDestination(for: SocialRoute.self, destination: socialDestination)
+            }
+            .id(shownContext)
+        }
     }
 
     private var tabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(tabDestinations, id: \.self) { destination in
+            ForEach(layout.bar, id: \.self) { destination in
                 Tab(value: RootSelection.destination(destination)) {
-                    if destination == .notifications, let notifications {
-                        ReaderSplitView(
-                            source: .notifications(notifications), session: session,
-                            navigation: stack(in: notifications.context, saved: $notificationNavigations)
-                        )
-                        .id(notifications.context)
-                    } else if let model = timelineModel(of: destination) {
-                        ReaderSplitView(
-                            source: .timeline(destination, model), session: session,
-                            navigation: postNavigation(of: model.timeline, in: model.context)
-                        )
-                        .id(model.context)
-                    } else {
-                        NavigationStack(path: socialPath(for: destination)) {
-                            DestinationScreen(
-                                destination: destination, session: session, context: shownContext,
-                                signingIn: signingIn, actions: actions
-                            )
-                            .navigationDestination(for: SocialRoute.self, destination: socialDestination)
-                        }
-                        .id(shownContext)
-                    }
+                    tabContent(destination)
                 } label: {
                     TabLabel(
                         title: destination.title, systemImage: destination.systemImage,
@@ -133,16 +170,13 @@ public struct RootView: View {
                 }
                 .badge(destination == .notifications ? (notifications?.snapshot.unreadCount ?? 0) : 0)
             }
-            if isCompact {
+            if !layout.menu.isEmpty {
                 Tab(value: RootSelection.overflowList) {
-                    NavigationStack(path: overflowPath) {
-                        OverflowList()
-                            .navigationDestination(for: SocialRoute.self, destination: socialDestination)
-                    }
-                    .id(shownContext)
+                    more
                 } label: {
                     TabLabel(title: "More", systemImage: "ellipsis")
                 }
+                .badge(layout.menu.contains(.notifications) ? (notifications?.snapshot.unreadCount ?? 0) : 0)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -156,9 +190,9 @@ public struct RootView: View {
         .environment(\.socialModel, session.social(in: shownContext))
         .environment(
             \.openNotificationRequests,
-            OpenNotificationRequests {
+            OpenNotificationRequests { route in
                 guard let context = shownContext, context.isSignedIn else { return }
-                socialPaths[context, .profile] = [.community(.notifications)]
+                socialPaths[context, .profile] = [.community(route)]
                 show(.profile)
             }
         )
@@ -190,7 +224,7 @@ public struct RootView: View {
             OpenAuthor { id in
                 guard let context = shownContext, context.isSignedIn else { return }
                 if case .destination(let tab) = navigation.selection,
-                    [.search, .directMessages, .profile, .bookmarks].contains(tab)
+                    [.search, .directMessages, .profile, .bookmarks, .favourites, .lists, .announcements].contains(tab)
                 {
                     socialPaths[context, tab].append(.profile(id))
                     return
@@ -232,7 +266,9 @@ public struct RootView: View {
                         Button {
                             shownAccount = call.account.id
                             socialPaths[call.account.context, .voice] = []
-                            show(.voice)
+                            navigation.select(
+                                tab: .destination(.voice),
+                                in: session.navigationLayout(in: call.account.context, compact: isCompact))
                         } label: {
                             Label("Return to Voice Chat", systemImage: "phone.fill").lineLimit(1)
                         }
@@ -265,7 +301,13 @@ public struct RootView: View {
                 if let account = session.account(of: windowContext) { shownAccount = account.id }
                 windowContext = shownContext
             }
-            .onChange(of: shownContext) { _, context in windowContext = context }
+            .onChange(of: shownContext) { _, context in
+                windowContext = context
+                if editingNavigation?.context != context { editingNavigation = nil }
+            }
+            .sheet(item: $editingNavigation) { account in
+                NavigationEditor(session: session, account: account)
+            }
             .task(id: scenePhase == .active ? session.pendingNotification?.tap : nil) {
                 guard scenePhase == .active, let destination = session.pendingNotification else { return }
                 receive(destination)
@@ -284,7 +326,10 @@ public struct RootView: View {
             .onAppear(perform: restoreServerLookup)
             .onAppear(perform: dropRemovedContexts)
             .onChange(of: remainingContexts) { dropRemovedContexts() }
-            .onChange(of: tabDestinations) { tabsChangedAt = .now }
+            .onChange(of: layout) {
+                tabsChangedAt = .now
+                if savedNavigation != nil { savedNavigation = navigation.rawValue }
+            }
     }
 
     /// The alerts of signing in, and the redirect of a sign-in that arrives as a link.
@@ -334,7 +379,9 @@ public struct RootView: View {
         serverLookup = nil
         mediaViewer = nil
         notificationNavigations[context] = PostNavigation()
-        show(.notifications)
+        editingNavigation = nil
+        navigation.select(
+            tab: .destination(.notifications), in: session.navigationLayout(in: context, compact: isCompact))
         resolvingNotification = destination
     }
 
@@ -351,7 +398,7 @@ public struct RootView: View {
 
     /// Shows the top-level destination `destination`.
     private func show(_ destination: TopLevelDestination) {
-        navigation.select(tab: .destination(destination))
+        navigation.select(tab: .destination(destination), in: layout)
     }
 
     /// Signs in to the server at `origin` in the browser: the server's page, in a session that keeps no cookie, so that
@@ -470,23 +517,18 @@ public struct RootView: View {
 
     /// The selected tab, which RootNavigation maps to and from what the root shows.
     private var tabSelection: Binding<RootSelection> {
-        Binding {
-            let tab = navigation.tab(isCompact: isCompact)
-            // A destination the server stopped offering shows Home instead.
-            if case .destination(let destination) = tab, !availableDestinations.contains(destination) {
-                return .destination(.home)
-            }
-            return tab
+        let order = layout
+        return Binding {
+            navigation.tab(in: order)
         } set: { tab in
-            // Keep the restored or selected destination when the container falls back to Home as it rebuilds its tabs.
-            let isRebuilding = Date.now.timeIntervalSince(tabsChangedAt) < 1
-            if isRebuilding, tab == .destination(.home), navigation.tab(isCompact: isCompact) != tab,
-                case .destination(let selected) = navigation.tab(isCompact: isCompact),
-                availableDestinations.contains(selected)
+            guard layout == order else { return }
+            // Ignore the container's automatic first-tab write as its children change.
+            if Date.now.timeIntervalSince(tabsChangedAt) < 1, tab == order.firstTab,
+                navigation.tab(in: order) != tab
             {
                 return
             }
-            navigation.select(tab: tab)
+            navigation.select(tab: tab, in: order)
         }
     }
 
@@ -509,6 +551,7 @@ public struct RootView: View {
             guard session.social(in: context) != nil else { return [] }
             return socialPaths[context, destination]
         } set: { path in
+            guard context == shownContext, layout.bar.contains(destination) else { return }
             socialPaths[context, destination] = path
         }
     }
@@ -516,16 +559,23 @@ public struct RootView: View {
     /// Compact and regular navigation share each destination's account-specific stack.
     private var overflowPath: Binding<[SocialRoute]> {
         let context = shownContext
+        let order = layout
+        let visible = navigation.overflowDestination
         return Binding {
-            guard let destination = navigation.overflowDestination else { return [] }
+            guard let destination = navigation.overflowDestination, !isReader(destination) else { return [] }
             guard session.social(in: context) != nil else { return [.tab(destination)] }
             return [.tab(destination)] + socialPaths[context, destination]
         } set: { path in
+            // Ignore pops from the old stack while the split view or a newly selected account replaces it.
+            guard context == shownContext, layout == order, navigation.overflowDestination == visible,
+                navigation.tab(in: layout) == .overflowList
+            else { return }
             guard case .tab(let destination) = path.first else {
-                navigation.setOverflowPath([])
+                if let old = navigation.overflowDestination, !isReader(old) { navigation.openMenu(nil) }
                 return
             }
-            navigation.setOverflowPath([destination])
+            guard layout.menu.contains(destination) else { return }
+            navigation.openMenu(destination)
             socialPaths[context, destination] = Array(path.dropFirst())
         }
     }
@@ -548,18 +598,6 @@ private struct TabLabel: View {
                 .accessibilityLabel(Text(title))
         }
         .accessibilityLabel(Text(title))
-    }
-}
-
-/// The destinations that do not fit the compact tab bar, in the order of ADR-0002 §6.
-private struct OverflowList: View {
-    var body: some View {
-        List(RootSelection.overflowDestinations, id: \.self) { destination in
-            NavigationLink(value: SocialRoute.tab(destination)) {
-                Label(destination.title, systemImage: destination.systemImage)
-            }
-        }
-        .navigationTitle("More")
     }
 }
 

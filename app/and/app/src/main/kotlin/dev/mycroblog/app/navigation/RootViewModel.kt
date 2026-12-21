@@ -1,5 +1,6 @@
 package dev.mycroblog.app.navigation
 
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
@@ -13,12 +14,14 @@ import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.data.TimelineSync
-import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.NavigationOrder
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.feature.voice.impl.ActiveVoice
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,18 +49,25 @@ class RootViewModel @Inject constructor(
     private val notifications: NotificationRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    /**
-     * The timelines offered, none before a server is chosen; null until the remembered reader and accounts are read,
-     * so that a destination restored after the process ended is not left for being unknown yet.
-     */
-    val offered: StateFlow<Set<PublicTimeline>?> = accounts.shown
-        .map { it.timelines.toSet() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Reflect fast drag steps immediately while DataStore serializes writes in order. */
+    class NavigationEdit(val order: NavigationOrder?, val failed: Boolean = false)
 
-    /** The key of the shown context, whose back stacks the root shows; null until it is read. */
-    val shownKey: StateFlow<String?> = accounts.shown
-        .map { it.context?.key ?: NO_CONTEXT }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val edits = mutableStateMapOf<String, NavigationEdit>()
+
+    fun editing(context: ReaderContext?) = context?.let { edits[it.key] }
+
+    fun saveNavigation(context: ReaderContext, order: NavigationOrder?) {
+        val edit = NavigationEdit(order)
+        edits[context.key] = edit
+        viewModelScope.launch {
+            try {
+                accounts.saveNavigation(context, order)
+                if (edits[context.key] === edit) edits.remove(context.key)
+            } catch (_: IOException) {
+                if (edits[context.key] === edit) edits[context.key] = NavigationEdit(order, failed = true)
+            }
+        }
+    }
 
     /**
      * The keys of the contexts that exist: the accounts', the reader's server's, and the one of no context. The back
@@ -85,7 +95,7 @@ class RootViewModel @Inject constructor(
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    /** The keys of the contexts that a finished sign-in shows at Home: the accounts signed in to. */
+    /** The keys of the contexts that a finished sign-in shows at the first destination: the accounts signed in to. */
     val showingHome: StateFlow<Set<String>> = saved.getStateFlow(HOME, arrayListOf<String>())
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -132,6 +142,7 @@ class RootViewModel @Inject constructor(
     /** Clears the ViewModels of the context [key], which no longer exists. */
     fun dropViewModels(key: String) {
         stores.remove(key)?.clear()
+        edits.remove(key)
     }
 
     override fun onCleared() {
@@ -146,7 +157,7 @@ class RootViewModel @Inject constructor(
 
     /**
      * The sign-in to [account] finished: the context it started from closes its server screen, and the account's
-     * shows Home.
+     * opens its first destination.
      */
     fun signedIn(account: SignedInAccount) {
         saved.get<String>(STARTED)?.let { saved[CLOSING] = ArrayList(keys(CLOSING) + it) }
@@ -159,7 +170,7 @@ class RootViewModel @Inject constructor(
         saved[CLOSING] = ArrayList(keys(CLOSING) - key)
     }
 
-    /** The context [key] showed Home after a sign-in to its account. */
+    /** The context [key] opened its first destination after a sign-in to its account. */
     fun showedHome(key: String) {
         saved[HOME] = ArrayList(keys(HOME) - key)
     }

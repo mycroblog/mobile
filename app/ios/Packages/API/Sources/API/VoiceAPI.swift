@@ -11,7 +11,8 @@ extension APIClient: VoiceService {
                 return RoomPage(
                     page.value2.items.map {
                         .init(
-                            id: $0.id, title: $0.name, subtitle: $0.openedAt.formatted(), available: $0.endedAt == nil)
+                            id: $0.id, title: $0.name, subtitle: $0.openedAt.formatted(), available: $0.endedAt == nil,
+                            endedAt: $0.endedAt, endReason: $0.endReason?.value1.rawValue)
                     }, cursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
@@ -279,7 +280,7 @@ extension RoomInfo {
         }
         self.init(
             id: value.id, options: options, host: "@" + value.host.acct, count: value.participantsCount, people: people,
-            canSpeak: value.canSpeak)
+            canSpeak: value.canSpeak, hostID: value.host.id)
     }
 }
 

@@ -1,0 +1,153 @@
+package dev.mycroblog.app.navigation
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import dev.mycroblog.core.model.FundingProgress
+import dev.mycroblog.core.model.NavigationOrder
+import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.ServerNavigation
+import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignedInAccount
+import java.io.File
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NavigationLayoutTest {
+    private val order = Json.decodeFromString<NavigationOrder>(
+        File(System.getProperty("mycroblog.navigation"), "order.json").readText(),
+    )
+    private val server = ServerNavigation(
+        order,
+        true,
+        true,
+        true,
+        true,
+        FundingProgress("2026-11", 74, false, false, null, null, false),
+    )
+    private val account = SignedInAccount(
+        "https://example.social",
+        "1",
+        "first",
+        "First",
+        timelines = PublicTimeline.entries,
+        navigation = server,
+    )
+
+    private fun resolve(order: NavigationOrder? = null) =
+        NavigationLayout.resolve(ShownContext.SignedIn(account.copy(navigationOrder = order)), false)
+
+    @Test
+    fun theSharedOrderSeparatesCompactOverflowFromTheRailMenu() {
+        val layout = resolve()
+        assertEquals(order.bar.take(4), layout.compact.map { it.place })
+        assertEquals(order.bar.drop(4) + order.menu, layout.overflow.map { it.place })
+        assertEquals(order.bar, layout.bar.map { it.place })
+        assertEquals(order.menu, layout.menu.map { it.place })
+        assertEquals(16, (layout.bar + layout.menu).distinctBy { it.key }.size)
+        assertEquals(TopLevelDestination.EVENTS, layout.start)
+    }
+
+    @Test
+    fun unavailablePlacesAreSkippedBeforeLimitingAndRetainedInTheSavedOrder() {
+        val shown = ShownContext.SignedIn(
+            account.copy(
+                timelines = emptyList(),
+                navigation = server.copy(
+                    voice = false,
+                    tips = false,
+                    plans = false,
+                    supporters = false,
+                    funding = null,
+                ),
+            ),
+        )
+        val layout = NavigationLayout.resolve(shown, false)
+        assertEquals(listOf("events", "home", "notifications", "lists"), layout.compact.map { it.place })
+        assertEquals(11, layout.bar.size + layout.menu.size)
+        assertEquals(order.bar.take(4), NavigationLayout.resolve(shown, true).compact.map { it.place })
+        val moved = layout.move(TopLevelDestination.EVENTS, 1)
+        assertEquals("home", NavigationLayout.resolve(shown, false, moved).start.place)
+        assertEquals(16, (moved.bar + moved.menu).distinct().size)
+    }
+
+    @Test
+    fun movingAcrossTheDividerWorksInBothDirectionsAndResetUsesTheCurrentServerOrder() {
+        val down = resolve().move(TopLevelDestination.FAVOURITES, 1)
+        assertEquals(order.bar.dropLast(1), down.bar)
+        assertEquals("favourites", down.menu.first())
+        assertEquals(order, resolve(down).move(null, 1))
+        assertEquals(order, resolve(down).move(TopLevelDestination.FAVOURITES, -1))
+        val custom = resolve().move(TopLevelDestination.HOME, -2)
+        assertEquals(TopLevelDestination.HOME, resolve(custom).start)
+        assertEquals(TopLevelDestination.EVENTS, resolve(null).start)
+    }
+
+    @Test
+    fun unknownAndRepeatedPlacesDoNotDisplaceKnownOnes() {
+        val layout = resolve(NavigationOrder(listOf("unknown", "search", "search"), listOf("search")))
+        assertEquals(listOf(TopLevelDestination.SEARCH), layout.bar)
+        assertEquals(15, layout.menu.size)
+    }
+
+    @Test
+    fun stacksSurviveMovingAnOpenDestinationIntoAndOutOfMoreAndSwitchingWidths() {
+        val layout = mutableStateOf(resolve())
+        val compact = mutableStateOf(true)
+        val state = RootNavigationState(
+            TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
+            NavBackStack<NavKey>(MoreKey),
+            mutableStateOf(layout.value.start),
+            mutableStateOf(false),
+            mutableStateOf(null),
+            compact,
+            layout,
+        )
+        state.select(TopLevelDestination.SETTINGS)
+        state.navigate(NavigationEditorKey)
+        assertTrue(state.moreSelected)
+        layout.value = resolve(layout.value.move(TopLevelDestination.SETTINGS, -1))
+        compact.value = false
+        state.reconcile()
+        assertFalse(state.moreSelected)
+        assertEquals(NavigationEditorKey, state.shownStacks.last().last())
+        compact.value = true
+        state.reconcile()
+        assertTrue(state.moreSelected)
+        state.back()
+        state.back()
+        assertTrue(state.showingMore)
+        state.back()
+        assertEquals(TopLevelDestination.EVENTS, state.selected)
+
+        layout.value = resolve(NavigationOrder(emptyList(), order.bar + order.menu))
+        state.reconcile()
+        assertTrue(state.items.isEmpty())
+        assertEquals(16, state.moreItems.size)
+        state.showVoice()
+        assertEquals(TopLevelDestination.VOICE, state.selected)
+        state.back()
+        assertEquals(listOf(state.moreStack), state.shownStacks)
+        state.showNotifications()
+        assertEquals(TopLevelDestination.NOTIFICATIONS, state.selected)
+        state.back()
+        compact.value = false
+        layout.value = resolve(NavigationOrder(order.bar + order.menu, emptyList()))
+        state.reconcile()
+        assertFalse(state.showingMore)
+        assertFalse(state.moreSelected)
+        assertTrue(state.moreItems.isEmpty())
+        assertEquals(16, state.items.size)
+        state.showVoice()
+        layout.value =
+            NavigationLayout.resolve(
+                ShownContext.SignedIn(account.copy(navigation = server.copy(voice = false))),
+                false,
+            )
+        state.reconcile()
+        assertEquals(TopLevelDestination.EVENTS, state.selected)
+    }
+}

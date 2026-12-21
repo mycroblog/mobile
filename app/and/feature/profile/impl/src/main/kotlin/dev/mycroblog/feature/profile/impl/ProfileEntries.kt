@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,13 +28,17 @@ import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialProfile
 import dev.mycroblog.core.model.SocialRelation
 import dev.mycroblog.core.social.AccountRow
+import dev.mycroblog.core.social.ReportButton
+import dev.mycroblog.core.social.ShareLink
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialList
 import dev.mycroblog.core.social.SocialViewModel
@@ -63,7 +68,7 @@ fun EntryProviderScope<NavKey>.profileEntries(
         }
     }
     entry<ProfileKey> { key -> Profile(context, context?.accountId, access, navigateUp(key), navigate) }
-    entry<AccountProfileKey> { key -> Profile(context, key.accountId, access, navigateUp(key), navigate) }
+    entry<AccountProfileKey> { key -> Profile(context, key.accountId, access, navigateUp(key), navigate, key.tag) }
     entry<ConnectionsKey> { key ->
         val title = stringResource(if (key.followers) R.string.profile_followers else R.string.profile_following)
         val up = navigateUp(key)
@@ -83,17 +88,36 @@ private fun Profile(
     access: () -> AccountAccess,
     up: (() -> Unit)?,
     navigate: (NavKey) -> Unit,
+    tag: String? = null,
 ) {
     val title = stringResource(R.string.profile_title)
     WithAccount(title, context, access, up) { reader, model ->
-        val feed = SocialFeed(SocialKind.PROFILE, checkNotNull(id))
+        var scope by rememberSaveable(id, tag) {
+            mutableStateOf(if (tag == null) ProfileScope.POSTS else ProfileScope.TAGGED)
+        }
+        val feed = SocialFeed(SocialKind.PROFILE, checkNotNull(id), scope, tag.takeIf { scope == ProfileScope.TAGGED })
         SocialList(
             title,
             reader,
             feed,
             model,
             up,
-            profile = { profile -> ProfileHeader(reader, profile, model, navigate) },
+            profile = { profile ->
+                ProfileHeader(reader, profile, model, navigate)
+                FlowRow(Modifier.padding(horizontal = 16.dp)) {
+                    for (option in ProfileScope.entries) {
+                        val title = when (option) {
+                            ProfileScope.POSTS -> stringResource(R.string.profile_posts)
+                            ProfileScope.REPLIES -> stringResource(R.string.profile_replies)
+                            ProfileScope.MEDIA -> stringResource(R.string.profile_media)
+                            ProfileScope.LINKS -> stringResource(R.string.profile_links)
+                            ProfileScope.ARTICLES -> stringResource(R.string.profile_articles)
+                            ProfileScope.TAGGED -> if (tag != null) "#$tag" else continue
+                        }
+                        FilterChip(scope == option, { scope = option }, { Text(title) })
+                    }
+                }
+            },
             open = { navigate(ThreadKey(reader, it)) },
             media = { post, index -> navigate(MediaViewerKey(reader, post, index)) },
         )
@@ -114,6 +138,7 @@ private fun ProfileHeader(
     val change = pending.firstOrNull { it.action.id == id && !it.failed }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, id))
     AccountRow(profile.account)
+    profile.account.url?.let { ShareLink(it) }
     Column(Modifier.padding(horizontal = 16.dp)) {
         if (profile.bio.isNotEmpty()) Text(profile.bio.joinToString("\n") { it.runs.plain() })
         FlowRow {
@@ -132,6 +157,7 @@ private fun ProfileHeader(
             TextButton(onClick = { navigate(ModerationKey) }) { Text(stringResource(R.string.moderation_history)) }
             TextButton(onClick = { navigate(ProfileToolsKey) }) { Text(stringResource(R.string.community_tools)) }
         } else {
+            ReportButton(context, ReportTarget.Person(profile.account))
             profile.relation?.let { relation ->
                 AccountActions(context, id, relation, model)
                 val following = when (change?.action?.kind) {

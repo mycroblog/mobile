@@ -24,3 +24,14 @@ public struct RemoteInstanceLookup: InstanceLookup {
         return URLSession(configuration: configuration)
     }()
 }
+
+extension RemoteInstanceLookup: PublicSupporterAccess {
+    public func supporters(_ section: AccountSection, in context: ReaderContext, cursor: String?) async throws
+        -> AccountToolPage
+    {
+        guard !context.isSignedIn, [.plans, .tips, .supporters].contains(section) else {
+            throw TimelineLoadError.invalidAnswer
+        }
+        return try await APIClient(origin: context.origin, session: session).page(section, cursor: cursor)
+    }
+}

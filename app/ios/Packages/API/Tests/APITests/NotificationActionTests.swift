@@ -5,6 +5,21 @@ import HTTPTypes
 import Testing
 
 struct NotificationActionTests {
+    @Test func notificationTargetsReachTheReader() async throws {
+        let transport = ThreadRequestTests.answer(
+            .ok,
+            body: """
+                {"items":[
+                {"id":"one","type":"scheduled_status_failed","read":false,"created_at":"2026-04-01T00:00:00Z","scheduled_status_failure":{"draft_id":"draft","reason":"restricted","publish_at":"2026-04-01T00:00:00Z"}},
+                {"id":"two","type":"quote_request","read":false,"created_at":"2026-04-01T00:00:00Z","interaction_request_id":"approval"}
+                ]}
+                """)
+        let page = try await ThreadRequestTests.client(transport).notifications()
+        #expect(page.items.first?.details.draftID == "draft")
+        #expect(page.items.first?.details.reason == "restricted")
+        #expect(page.items.last?.details.interactionID == "approval")
+    }
+
     @Test func movingTheMarkerReturnsTheServersUnreadCount() async throws {
         let transport = ThreadRequestTests.answer(.ok, body: #"{"last_read_id":"newer","unread_count":41}"#)
         let client = ThreadRequestTests.client(transport)

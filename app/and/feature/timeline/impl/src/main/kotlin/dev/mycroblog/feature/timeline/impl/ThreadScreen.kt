@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,12 +72,22 @@ internal fun ThreadRoute(
     onBack: () -> Unit,
     onUp: (() -> Unit)?,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val stored by viewModel.uiState.collectAsStateWithLifecycle()
+    val focus = stored.posts.getOrNull(stored.focusIndex)
+    val filter = focus?.post?.post?.filterLabel
+    var revealed by remember(context, stored.postId, filter) { mutableStateOf(false) }
+    val uiState = if (filter != null && focus != null) {
+        stored.copy(openContent = if (revealed) stored.openContent + focus.id else stored.openContent - focus.id)
+    } else {
+        stored
+    }
     ThreadScreen(
         uiState = uiState,
         compose = {
             if (context.accountId != null &&
-                uiState.posts.getOrNull(uiState.focusIndex)?.post?.post?.allowsReply == true &&
+                uiState.posts.getOrNull(uiState.focusIndex)?.let {
+                    it.post.post.allowsReply && (it.post.post.filterLabel == null || it.id in uiState.openContent)
+                } == true &&
                 !uiState.gone
             ) {
                 ComposeButton(reply = true) { onReply(uiState.postId) }
@@ -101,7 +112,7 @@ internal fun ThreadRoute(
                     }
                 }
             }
-            if (context.accountId != null) {
+            if (context.accountId != null && (post.filterLabel == null || item.id in uiState.openContent)) {
                 PostActions(
                     context,
                     item.post,
@@ -115,7 +126,9 @@ internal fun ThreadRoute(
         },
         pending = { if (context.accountId != null) Outbox(context, uiState.postId) },
         onRefresh = viewModel::refresh,
-        onToggleContent = viewModel::toggleContent,
+        onToggleContent = { id ->
+            if (filter != null && id == focus?.id) revealed = !revealed else viewModel.toggleContent(id)
+        },
         onToggleMedia = viewModel::toggleMedia,
         onOpenPost = onOpenPost,
         onOpenMedia = onOpenMedia,

@@ -116,3 +116,73 @@ extension NotificationItem {
         return text.isEmpty ? nil : text
     }
 }
+
+/// Fold only repeated boosts or favourites of the same visible post. Never combine unknown targets.
+struct NotificationGroup: Identifiable {
+    private struct Key: Hashable {
+        let kind: String
+        let post: String
+    }
+
+    let first: NotificationItem
+    private(set) var others: [NotificationItem] = []
+    var id: String { first.id }
+    var items: [NotificationItem] { [first] + others }
+    var summary: NotificationItem {
+        var item = first
+        item.isRead = first.isRead && others.allSatisfy(\.isRead)
+        return item
+    }
+
+    static func rows(_ items: [NotificationItem], mentions: Bool) -> [Self] {
+        var result = [Self]()
+        var indexes = [Key: Int]()
+        for item in items {
+            if mentions && !["mention", "quote", "status"].contains(item.kind) { continue }
+            if ["boost", "favourite"].contains(item.kind), let post = item.status?.post, post.filterLabel == nil {
+                let key = Key(kind: item.kind, post: post.id)
+                if let index = indexes[key] {
+                    result[index].others.append(item)
+                    continue
+                }
+                indexes[key] = result.count
+            }
+            result.append(Self(first: item))
+        }
+        return result
+    }
+}
+
+extension NotificationItem {
+    var requestAction: ((Bool) -> CommunityAction)? {
+        guard status?.post.filterLabel == nil else { return nil }
+        switch kind {
+        case "follow_request":
+            guard let id = account?.id else { return nil }
+            return { .followRequest(id, accept: $0) }
+        case "reply_request", "quote_request", "boost_request":
+            guard let id = details.interactionID else { return nil }
+            return { .request(.interaction(nil), id, accept: $0) }
+        default: return nil
+        }
+    }
+
+    var community: CommunityRoute? {
+        switch kind {
+        case "report_resolved": .reports
+        case "moderation_notice", "appeal_decided", "hook_appeal_decided": .moderation
+        case "announcement": .announcements
+        case "follow_request": .follows
+        case "reply_request", "quote_request", "boost_request": .interactions
+        default: nil
+        }
+    }
+
+    var accountSection: AccountSection? {
+        switch kind {
+        case "custom_emoji_request_decided": .emojiRequests
+        case "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired": .membership
+        default: nil
+        }
+    }
+}

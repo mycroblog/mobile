@@ -1,7 +1,7 @@
 import Domain
 import SwiftUI
 
-/// A top-level destination of the app, in the order of ADR-0002 §6.
+/// A top-level destination. Raw values are stable identifiers in saved scene state.
 ///
 /// The server-provided timelines are the local and the federated one; a server shows only those it offers.
 public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codable {
@@ -15,6 +15,7 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
     case bookmarks
     case events, voice
     case settings
+    case favourites, lists, announcements, supporters, funding
 
     var title: LocalizedStringKey {
         switch self {
@@ -29,6 +30,11 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .events: "Events"
         case .voice: "Voice Chat"
         case .settings: "Settings"
+        case .favourites: "Favourites"
+        case .lists: "Lists"
+        case .announcements: "Announcements"
+        case .supporters: "Supporters"
+        case .funding: "Funding"
         }
     }
 
@@ -46,6 +52,11 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .events: "Events"
         case .voice: "Voice"
         case .settings: "Prefs"
+        case .favourites: "Stars"
+        case .lists: "Lists"
+        case .announcements: "News"
+        case .supporters: "Fans"
+        case .funding: "Funds"
         }
     }
 
@@ -62,6 +73,11 @@ public enum TopLevelDestination: String, CaseIterable, Hashable, Sendable, Codab
         case .events: "calendar"
         case .voice: "headphones"
         case .settings: "gearshape"
+        case .favourites: "star"
+        case .lists: "list.bullet"
+        case .announcements: "megaphone"
+        case .supporters: "heart"
+        case .funding: "chart.bar"
         }
     }
 

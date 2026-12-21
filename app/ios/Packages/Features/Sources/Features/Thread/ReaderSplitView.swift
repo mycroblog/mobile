@@ -19,6 +19,7 @@ struct ReaderSplitView: View {
     let source: Source
     let session: ReaderSession
     @Binding var navigation: PostNavigation
+    var returnToMenu: (() -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
     /// The width of the split view, which is compact when it shows one column.
@@ -29,6 +30,14 @@ struct ReaderSplitView: View {
     var body: some View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
             sidebar
+                .toolbar {
+                    if let returnToMenu {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("More", systemImage: "chevron.backward", action: returnToMenu)
+                                .accessibilityIdentifier("BackButton")
+                        }
+                    }
+                }
         } detail: {
             detail
         }
@@ -91,6 +100,16 @@ struct ReaderSplitView: View {
                     EventDetailScreen(session: session, account: account, id: id)
                 } else if let id = item.voiceRoomID, let account = session.account(of: model.context) {
                     VoiceRoomScreen(session: session, account: account, id: id)
+                } else if let section = item.accountSection, let account = session.account(of: model.context),
+                    let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
+                {
+                    AccountSectionScreen(section: section, tools: tools, origin: account.origin).id(selection)
+                } else if let social = session.social(in: model.context),
+                    item.status?.post.filterLabel == nil,
+                    (item.status == nil && item.account == nil) || item.community != nil || item.kind.contains("moved")
+                        || item.kind == "relationships_severed"
+                {
+                    NotificationNotice(item: item, social: social, openPost: { navigation.push($0) }).id(selection)
                 } else if let post = item.status?.post {
                     thread(of: post.id)
                 } else if let account = item.account {

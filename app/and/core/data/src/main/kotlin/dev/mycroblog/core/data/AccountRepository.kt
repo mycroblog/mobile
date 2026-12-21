@@ -10,6 +10,7 @@ import dev.mycroblog.core.api.client.InstanceClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.models.CredentialAccount
+import dev.mycroblog.core.api.models.Instance
 import dev.mycroblog.core.api.problem
 import dev.mycroblog.core.data.auth.AccountSession
 import dev.mycroblog.core.data.auth.OAuthClient
@@ -18,6 +19,7 @@ import dev.mycroblog.core.data.auth.TokenVault
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ShownContext
@@ -102,11 +104,18 @@ class AccountRepository @Inject constructor(
             is NetworkResult.Success -> result.data
             is NetworkResult.Failure -> return SignInResult.Failed(result.error.toSignInFailure())
         }
-        val account = credential.toAccount(origin, timelines = offeredTimelines(origin).orEmpty())
+        val instance = instance(origin)
+        var account = credential.toAccount(origin)
         vault.write(account.context.key, tokens)
         preferences.edit { prefs ->
             val accounts = prefs.accounts()
             val index = accounts.indexOfFirst { it.context.key == account.context.key }
+            val previous = accounts.getOrNull(index)
+            account = account.copy(
+                timelines = instance?.offeredTimelines() ?: previous?.timelines.orEmpty(),
+                navigation = instance?.serverNavigation(signedIn = true) ?: previous?.navigation,
+                navigationOrder = previous?.navigationOrder,
+            )
             prefs.setAccounts(
                 if (index <
                     0
@@ -187,8 +196,13 @@ class AccountRepository @Inject constructor(
     /** Reads the instance of each account's server again, and remembers the timelines it offers the account. */
     suspend fun refreshInstances() {
         for (account in accounts.first()) {
-            val timelines = offeredTimelines(account.origin) ?: continue
-            update(account.context) { it.copy(timelines = timelines) }
+            val instance = instance(account.origin) ?: continue
+            update(account.context) {
+                it.copy(
+                    timelines = instance.offeredTimelines(),
+                    navigation = instance.serverNavigation(signedIn = true),
+                )
+            }
         }
     }
 
@@ -213,17 +227,20 @@ class AccountRepository @Inject constructor(
         return apiClient(engine, origin).use { AccountsClient(it).verifyAccountCredentials(bearer) }
     }
 
-    /** The timelines the server at [origin] offers an account, or null when its instance could not be read. */
-    private suspend fun offeredTimelines(origin: String): List<PublicTimeline>? {
-        val result = apiClient(engine, origin).use { InstanceClient(it).getInstance() }
-        if (result !is NetworkResult.Success) return null
-        val instance = result.data
-        return offeredSignedInTimelines(
-            local = instance.timelines.local.toModel(),
-            federated = instance.timelines.federated.toModel(),
-            singleUser = instance.singleUser,
-        )
+    suspend fun saveNavigation(context: ReaderContext, order: NavigationOrder?) {
+        update(context) { it.copy(navigationOrder = order) }
     }
+
+    private suspend fun instance(origin: String): Instance? {
+        val result = apiClient(engine, origin).use { InstanceClient(it).getInstance() }
+        return (result as? NetworkResult.Success)?.data
+    }
+
+    private fun Instance.offeredTimelines() = offeredSignedInTimelines(
+        local = timelines.local.toModel(),
+        federated = timelines.federated.toModel(),
+        singleUser = singleUser,
+    )
 
     private fun Preferences.accounts(): List<SignedInAccount> {
         val json = this[ACCOUNTS] ?: return emptyList()
@@ -252,13 +269,12 @@ class AccountRepository @Inject constructor(
     }
 }
 
-private fun CredentialAccount.toAccount(origin: String, timelines: List<PublicTimeline>) = SignedInAccount(
+private fun CredentialAccount.toAccount(origin: String) = SignedInAccount(
     origin = origin,
     id = id.toString(),
     username = username,
     displayName = displayName.ifEmpty { username },
     avatar = avatar?.small?.url?.toString(),
-    timelines = timelines,
 )
 
 private fun NetworkError.toSignInFailure(): SignInFailure = when (this) {

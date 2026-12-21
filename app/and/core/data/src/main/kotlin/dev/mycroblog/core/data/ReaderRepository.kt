@@ -13,6 +13,7 @@ import dev.mycroblog.core.model.Reader
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ServerNavigation
 import dev.mycroblog.core.model.TimelineAudience
 import dev.mycroblog.core.model.offeredPublicTimelines
 import io.ktor.client.engine.HttpClientEngine
@@ -40,7 +41,10 @@ class ReaderRepository @Inject constructor(
     /** Remembers [address] as the reader's server, and reads the timelines it offers. */
     suspend fun choose(address: ServerAddress) {
         preferences.edit {
-            if (it[ORIGIN] != address.origin) it.remove(TIMELINES)
+            if (it[ORIGIN] != address.origin) {
+                it.remove(TIMELINES)
+                it.remove(NAVIGATION)
+            }
             it[ORIGIN] = address.origin
         }
         refreshInstance()
@@ -62,7 +66,10 @@ class ReaderRepository @Inject constructor(
         )
         preferences.edit {
             // The server may have changed while the instance was read.
-            if (it[ORIGIN] == reader.server.origin) it[TIMELINES] = offered.mapTo(HashSet()) { t -> t.apiName }
+            if (it[ORIGIN] == reader.server.origin) {
+                it[TIMELINES] = offered.mapTo(HashSet()) { t -> t.apiName }
+                it[NAVIGATION] = json.encodeToString(instance.serverNavigation(signedIn = false))
+            }
         }
         return true
     }
@@ -76,6 +83,7 @@ class ReaderRepository @Inject constructor(
         preferences.edit {
             if (it[ORIGIN] == origin) {
                 it.remove(ORIGIN)
+                it.remove(NAVIGATION)
                 it.remove(TIMELINES)
                 forgotten = true
             }
@@ -93,10 +101,19 @@ class ReaderRepository @Inject constructor(
     private fun Preferences.toReader(): Reader? {
         val server = this[ORIGIN]?.let(ServerAddress::parse) ?: return null
         val names = this[TIMELINES].orEmpty()
-        return Reader(server, PublicTimeline.entries.filter { it.apiName in names })
+        val navigation = this[NAVIGATION]?.let {
+            try {
+                json.decodeFromString<ServerNavigation>(it)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
+        return Reader(server, PublicTimeline.entries.filter { it.apiName in names }, navigation)
     }
 
     private companion object {
+        val json = storeJson()
+        val NAVIGATION = stringPreferencesKey("server_navigation")
         val ORIGIN = stringPreferencesKey("server_origin")
         val TIMELINES = stringSetPreferencesKey("offered_timelines")
     }

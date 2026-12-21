@@ -4,15 +4,12 @@ import dev.mycroblog.core.api.RetryAfterRecorder
 import dev.mycroblog.core.api.client.AccountsClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
-import dev.mycroblog.core.api.client.ReportsClient
 import dev.mycroblog.core.api.client.StatusesClient
-import dev.mycroblog.core.api.models.CreateReportRequest
 import dev.mycroblog.core.api.models.EditStatusRequest
 import dev.mycroblog.core.api.models.FollowAccountRequest
 import dev.mycroblog.core.api.models.MuteAccountRequest
 import dev.mycroblog.core.api.models.ReactToStatusRequest
 import dev.mycroblog.core.api.models.Relationship
-import dev.mycroblog.core.api.models.ReportCategory
 import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.api.models.StatusMediaItem
 import dev.mycroblog.core.api.models.VoteInPollRequest
@@ -247,16 +244,6 @@ class SocialActionRepository(
             ActionKind.VOTE -> posts.voteInPoll(
                 VoteInPollRequest(UUID.fromString(action.pollId), LinkedHashSet(action.choices)),
                 id,
-                key,
-            )
-
-            ActionKind.REPORT -> ReportsClient(client).createReport(
-                CreateReportRequest(
-                    requireNotNull(action.accountId),
-                    listOf(id),
-                    ReportCategory.OTHER,
-                    comment = action.text,
-                ),
                 key,
             )
 

@@ -125,6 +125,16 @@ public struct Post: Sendable, Hashable, Codable, Identifiable {
     public var omittedMediaCount: Int
     public var counts: PostCounts
     public var filterTitles: [String]?
+    public var filterLabel: String? {
+        guard let titles = filterTitles, !titles.isEmpty else { return nil }
+        return titles.joined(separator: ", ")
+    }
+
+    public func canBoost(by viewerID: String) -> Bool {
+        eventID == nil && visibility != .direct && actions?.allowsBoost == true
+            && (visibility != .private || accountID == viewerID)
+    }
+
     public var displayedWarning: [ContentRun]? {
         guard let titles = filterTitles, !titles.isEmpty else { return contentWarning }
         let labels = titles.joined(separator: ", ")

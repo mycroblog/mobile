@@ -2,9 +2,11 @@ package dev.mycroblog.core.data
 
 import dev.mycroblog.core.api.ApiJson
 import dev.mycroblog.core.api.RetryAfterRecorder
+import dev.mycroblog.core.api.client.AccountsClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.NotificationsClient
+import dev.mycroblog.core.api.client.StatusesClient
 import dev.mycroblog.core.api.models.Notification
 import dev.mycroblog.core.api.models.NotificationMarkerUpdate
 import dev.mycroblog.core.api.queryValue
@@ -13,7 +15,9 @@ import dev.mycroblog.core.data.store.NotificationStateEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.NotificationDetails
 import dev.mycroblog.core.model.NotificationItem
+import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
@@ -49,6 +53,24 @@ class NotificationRepository @Inject constructor(
     private val posts = DecodedCache(PostRecord.serializer())
     private val authors = DecodedCache(Account.serializer())
     private val writing = Mutex()
+    private val details = DecodedCache(NotificationDetails.serializer())
+
+    override suspend fun requests(context: ReaderContext): NotificationRequests = withContext(Dispatchers.Default) {
+        require(context.accountId != null)
+        contextClient(engine, accounts, context).use { client ->
+            val held = (NotificationsClient(client).getNotificationRequestSummary() as? NetworkResult.Success)?.data
+            val follows = (AccountsClient(client).listFollowRequests() as? NetworkResult.Success)?.data
+            val interactions = (StatusesClient(client).listInteractionRequests() as? NetworkResult.Success)?.data
+            NotificationRequests(
+                follows = follows?.items.orEmpty().mapTo(mutableSetOf()) { it.id.toString() },
+                interactions = interactions?.items.orEmpty().mapTo(mutableSetOf()) { it.id.toString() },
+                moreFollows = follows?.nextCursor != null,
+                moreInteractions = interactions?.nextCursor != null,
+                held = held?.notificationsCount ?: 0L,
+                senders = held?.accountsCount ?: 0L,
+            )
+        }
+    }
 
     override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key)
         .map { rows ->
@@ -61,7 +83,10 @@ class NotificationRepository @Inject constructor(
                     val original = it.boostAccount?.let(authors::decode)
                     timelinePost(post, author, boosted) { id -> original?.takeIf { account -> account.id == id } }
                 }
-                NotificationItem(row.id, row.type, row.createdAt, row.seen, actor, status, row.eventId, row.voiceRoomId)
+                NotificationItem(
+                    row.id, row.type, row.createdAt, row.seen, actor, status, row.eventId, row.voiceRoomId,
+                    row.details?.let(details::decode) ?: NotificationDetails(),
+                )
             }
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
@@ -204,6 +229,7 @@ class NotificationRepository @Inject constructor(
                 it.voiceRoomId ?: it.voiceRoom?.id?.toString(),
                 it.account?.id?.toString(),
                 it.status?.id?.toString(),
+                it.storedDetails(),
             )
         }
         val uniqueRows = (rows + tail).distinctBy { it.id }
@@ -247,3 +273,23 @@ private data class NotificationsRead(
     @SerialName("last_read_id") val through: String? = null,
     @SerialName("unread_count") val unread: Long,
 )
+
+private fun Notification.storedDetails(): String? {
+    val extra = NotificationDetails(
+        interactionId = interactionRequestId,
+        draftId = scheduledStatusFailure?.draftId,
+        movedTo = accountMove?.target?.id?.toString(),
+        description = listOfNotNull(
+            reaction?.name, event?.title, voiceRoom?.name, announcement?.title,
+            scheduledStatusFailure?.let { "${it.publishAt} · ${it.reason.value.replace('_', ' ')}" },
+            accountMove?.target?.acct, accountMove?.outcome?.value,
+            moderationAction?.kindLabel, moderationAction?.publicReason,
+            hookAppeal?.state?.value, supporterSubscription?.planName, supporterSubscription?.state?.value,
+            customEmojiRequest?.shortcode, customEmojiRequest?.state?.value, customEmojiRequest?.reason,
+            serviceClosure?.change?.value, serviceClosure?.closesAt?.toString(),
+            relationshipSeverance?.domain, relationshipSeverance?.kind?.value,
+            autoDeleteLimit?.let { "${it.maxAgeDays} days · ${it.enforceFrom}" },
+        ).joinToString(" · ").ifEmpty { null },
+    )
+    return if (extra == NotificationDetails()) null else storeJson().encodeToString(extra)
+}

@@ -87,6 +87,8 @@ class VoiceRepository @Inject constructor(
                         it.name,
                         format.format(Date(it.openedAt.toEpochMilliseconds())),
                         it.endedAt == null,
+                        it.endedAt?.toEpochMilliseconds(),
+                        it.endReason?.value,
                     )
                 },
                 page.nextCursor,
@@ -293,6 +295,7 @@ private fun VoiceRoom.model() = Room(
         )
     },
     canSpeak,
+    host.id.toString(),
 )
 
 private fun VoiceRoomJoin.model() = RoomJoin(room.model(), session, grant.model())

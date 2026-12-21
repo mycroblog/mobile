@@ -189,6 +189,12 @@ extension APIClient: AccountTools {
                     })
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
+        case .tips:
+            switch try await generated.getInstanceTipAmounts() {
+            case .ok(let response):
+                return AccountToolPage(try response.body.json.amounts.map { AccountItem(price($0)) })
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         case .plans:
             switch try await generated.listSupporterPlans() {
             case .ok(let response):

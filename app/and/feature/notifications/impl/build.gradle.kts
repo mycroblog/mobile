@@ -6,6 +6,9 @@ plugins {
 dependencies {
     implementation(project(":feature:events:api"))
     implementation(project(":feature:voice:api"))
+    implementation(project(":feature:settings:api"))
+    implementation(project(":core:social"))
+    testImplementation(libs.junit)
     implementation(project(":core:model"))
     implementation(project(":feature:timeline:api"))
     implementation(project(":feature:profile:api"))

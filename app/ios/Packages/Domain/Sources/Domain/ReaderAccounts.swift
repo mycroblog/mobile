@@ -13,10 +13,12 @@ public struct ChosenServer: Sendable, Hashable, Codable {
     public var context: ReaderContext
     /// The public timelines it offers to a reader who has not signed in, as its instance last said.
     public var publicTimelines: [PublicTimeline]
+    public var navigation: ServerNavigation?
 
-    public init(context: ReaderContext, publicTimelines: [PublicTimeline]) {
+    public init(context: ReaderContext, publicTimelines: [PublicTimeline], navigation: ServerNavigation? = nil) {
         self.context = context
         self.publicTimelines = publicTimelines
+        self.navigation = navigation
     }
 }
 

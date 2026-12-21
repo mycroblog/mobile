@@ -138,6 +138,7 @@ final class SocialModel {
 @Observable
 final class SocialResults {
     private(set) var entries: [SocialEntry] = []
+    private(set) var pinnedIDs = Set<String>()
     private(set) var cursor: String?
     private(set) var loading = false
     private(set) var error: String?
@@ -151,6 +152,7 @@ final class SocialResults {
                 for try await page in feeds.observe(feed) {
                     guard !Task.isCancelled else { break }
                     entries = page.entries
+                    pinnedIDs = page.pinnedIDs
                     cursor = page.nextCursor
                 }
             } catch {
@@ -175,7 +177,10 @@ final class SocialResults {
             }
             let page = try await model.client.page(feed, cursor: more ? cursor : nil)
             guard current == generation, !Task.isCancelled else { return }
-            if !more { entries.removeAll() }
+            if !more {
+                entries.removeAll()
+                pinnedIDs = page.pinnedIDs
+            }
             var ids = Set(entries.map(\.id))
             entries += page.entries.filter { ids.insert($0.id).inserted }
             cursor = more && cursor == page.nextCursor ? nil : page.nextCursor

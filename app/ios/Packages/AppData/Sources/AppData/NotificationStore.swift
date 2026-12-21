@@ -35,14 +35,17 @@ extension TimelineStore {
         let (posts, accounts) = try records(
             db, ids: rows.compactMap { $0["postID"] as String? },
             extraAccounts: rows.compactMap { $0["accountID"] as String? }, context: context)
-        let items = rows.map { row in
+        let decoder = JSONDecoder()
+        let items = try rows.map { row in
+            let data: Data? = row["details"]
             let actor: String? = row["accountID"]
             let post: String? = row["postID"]
             return NotificationItem(
                 id: row["id"], kind: row["kind"], createdAt: Date(timeIntervalSince1970: row["createdAt"]),
                 isRead: row["isRead"], account: actor.flatMap { accounts[$0] },
                 status: post.flatMap { TimelineItem(id: $0, posts: posts, accounts: accounts) },
-                eventID: row["eventID"], voiceRoomID: row["voiceRoomID"])
+                eventID: row["eventID"], voiceRoomID: row["voiceRoomID"],
+                details: try data.map { try decoder.decode(NotificationDetails.self, from: $0) } ?? .init())
         }
         return NotificationSnapshot(
             items: items,
@@ -122,12 +125,13 @@ extension TimelineStore {
             for (offset, item) in page.items.enumerated() {
                 try db.execute(
                     sql: """
-                        INSERT OR IGNORE INTO notification (context, id, position, kind, createdAt, isRead, accountID, postID, eventID, voiceRoomID)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT OR IGNORE INTO notification (context, id, position, kind, createdAt, isRead, accountID, postID, eventID, voiceRoomID, details)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                     arguments: [
                         context.key, item.id, first + offset, item.kind, item.createdAt.timeIntervalSince1970,
                         item.isRead, item.account?.id, item.status?.entryIDs.first, item.eventID, item.voiceRoomID,
+                        try encoder.encode(item.details),
                     ])
             }
             if changeCursor {

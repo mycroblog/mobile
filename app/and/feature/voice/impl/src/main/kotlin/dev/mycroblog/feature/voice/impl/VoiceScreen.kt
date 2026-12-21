@@ -47,9 +47,11 @@ import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.VoiceSettings
+import dev.mycroblog.core.social.ReportButton
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.feature.voice.api.VoiceKey
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
@@ -170,7 +172,18 @@ private fun VoiceScreen(
                     items(model.page.entries, key = { it.id }) { entry ->
                         ListItem(
                             headlineContent = { Text(entry.name) },
-                            supportingContent = { Text(entry.detail) },
+                            supportingContent = {
+                                Column {
+                                    Text(entry.detail)
+                                    entry.endedAt?.let { time ->
+                                        val end = java.text.DateFormat.getDateTimeInstance().format(
+                                            java.util.Date(time),
+                                        )
+                                        Text(stringResource(R.string.voice_end_time, end))
+                                        Text(stringResource(reasonLabel(entry.endReason)))
+                                    }
+                                }
+                            },
                             modifier = Modifier.clickable(enabled = entry.available) {
                                 navigate(VoiceRoomKey(entry.id))
                             },
@@ -224,6 +237,11 @@ private fun RoomControls(context: ReaderContext, model: VoiceViewModel, edit: ()
                 ).filter(String::isNotBlank).joinToString(" · "),
             )
             Text(room.settings.description)
+            if (me?.cohost !=
+                true
+            ) {
+                room.hostId?.let { ReportButton(context, ReportTarget.Voice(it, room.settings.name, room.id)) }
+            }
             Text(room.settings.tags.joinToString(" ") { "#$it" })
             FlowRow {
                 if (!model.joined) {
@@ -524,4 +542,17 @@ private fun BackgroundControls() {
             }
         }) { Text(stringResource(R.string.voice_controls)) }
     }
+}
+
+private fun reasonLabel(reason: String?) = when (reason) {
+    "host" -> R.string.voice_end_host
+    "empty" -> R.string.voice_end_empty
+    "host_disconnected" -> R.string.voice_end_host_disconnected
+    "host_ineligible" -> R.string.voice_end_host_ineligible
+    "moderator" -> R.string.voice_end_moderator
+    "time_limit" -> R.string.voice_end_time_limit
+    "disabled" -> R.string.voice_end_disabled
+    "host_absent" -> R.string.voice_end_host_absent
+    "unattended" -> R.string.voice_end_unattended
+    else -> R.string.voice_ended
 }

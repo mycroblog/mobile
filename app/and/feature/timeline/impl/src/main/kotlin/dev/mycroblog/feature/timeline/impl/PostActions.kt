@@ -30,10 +30,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostPoll
-import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.social.ReportButton
+import dev.mycroblog.core.social.ShareLink
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialViewModel
 
@@ -106,13 +108,12 @@ internal fun PostActions(
             }
         }
         FlowRow {
+            if (contentOpen || !item.contentHidden) post.url?.let { ShareLink(it) }
             TextButton(onClick = { profile(post.accountId) }) { Text(stringResource(R.string.action_profile)) }
             Action(if (favourite) R.string.action_unfavourite else R.string.action_favourite, model) {
                 act(if (favourite) ActionKind.UNFAVOURITE else ActionKind.FAVOURITE)
             }
-            if (post.boosted ||
-                (post.allowsBoost && post.visibility !in listOf(PostVisibility.DIRECT, PostVisibility.PRIVATE))
-            ) {
+            if (post.boosted || post.canBoost(context.accountId)) {
                 Action(if (post.boosted) R.string.action_unboost else R.string.action_boost, model) {
                     act(if (post.boosted) ActionKind.UNBOOST else ActionKind.BOOST)
                 }
@@ -134,7 +135,7 @@ internal fun PostActions(
                 }
                 Action(R.string.action_delete, model) { dialog = ActionKind.DELETE }
             } else {
-                Action(R.string.action_report, model) { dialog = ActionKind.REPORT }
+                ReportButton(context, ReportTarget.Person(item.author, item))
             }
         }
     }
@@ -197,7 +198,6 @@ private fun Confirm(
     }
     val label = when (kind) {
         ActionKind.DELETE -> R.string.action_delete
-        ActionKind.REPORT -> R.string.action_report
         else -> R.string.action_edit
     }
     AlertDialog(
@@ -210,7 +210,7 @@ private fun Confirm(
                 } else if (failed) {
                     Text(stringResource(R.string.compose_read_error))
                 } else {
-                    val field = if (kind == ActionKind.EDIT) R.string.compose_body else R.string.action_reason
+                    val field = R.string.compose_body
                     OutlinedTextField(
                         value = text.orEmpty(),
                         onValueChange = { text = it },

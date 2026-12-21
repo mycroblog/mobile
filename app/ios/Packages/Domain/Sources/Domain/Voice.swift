@@ -43,14 +43,19 @@ public struct RoomInfo: Identifiable, Sendable, Hashable {
     public let count: Int
     public let people: [RoomMember]
     public let canSpeak: Bool
+    public let hostID: String?
 
-    public init(id: String, options: RoomOptions, host: String, count: Int, people: [RoomMember], canSpeak: Bool) {
+    public init(
+        id: String, options: RoomOptions, host: String, count: Int, people: [RoomMember], canSpeak: Bool,
+        hostID: String? = nil
+    ) {
         self.id = id
         self.options = options
         self.host = host
         self.count = count
         self.people = people
         self.canSpeak = canSpeak
+        self.hostID = hostID
     }
 }
 
@@ -60,7 +65,15 @@ public struct RoomPage: Sendable {
         public let title: String
         public let subtitle: String
         public let available: Bool
-        public init(id: String, title: String, subtitle: String, available: Bool = true) {
+        public let endedAt: Date?
+        public let endReason: String?
+
+        public init(
+            id: String, title: String, subtitle: String, available: Bool = true, endedAt: Date? = nil,
+            endReason: String? = nil
+        ) {
+            self.endedAt = endedAt
+            self.endReason = endReason
             self.id = id
             self.title = title
             self.subtitle = subtitle

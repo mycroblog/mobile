@@ -32,8 +32,19 @@ enum class SocialKind {
     FEATURED_TAGS,
 }
 
-data class SocialFeed(val kind: SocialKind, val value: String = "") {
-    val key: String get() = "${kind.name}:$value"
+enum class ProfileScope { POSTS, REPLIES, MEDIA, LINKS, ARTICLES, TAGGED }
+
+data class SocialFeed(
+    val kind: SocialKind,
+    val value: String = "",
+    val scope: ProfileScope = ProfileScope.POSTS,
+    val tag: String? = null,
+) {
+    val key: String get() = if (kind == SocialKind.PROFILE) {
+        "${kind.name}:$value:$scope:${tag.orEmpty()}"
+    } else {
+        "${kind.name}:$value"
+    }
 }
 
 @Serializable
@@ -69,6 +80,7 @@ data class SocialPage(
     val messages: List<SocialMessage> = emptyList(),
     val profile: SocialProfile? = null,
     val tools: List<CommunityItem> = emptyList(),
+    val pinnedIds: Set<String> = emptySet(),
 ) {
     val empty: Boolean get() = accounts.isEmpty() && posts.isEmpty() && tags.isEmpty() && messages.isEmpty() &&
         tools.isEmpty()

@@ -19,6 +19,10 @@ struct SocialFeedsTests {
         do {
             let store = try TimelineStore.onDisk(at: file)
             try await store.writeSocial(initial, feed: .bookmarks, cursor: nil, in: context)
+            var profile = initial
+            profile.pinnedIDs = [post.id]
+            try await store.writeSocial(profile, feed: .accountPosts(actor.id), cursor: nil, in: context)
+            try await store.writeSocial(initial, feed: .accountPosts(actor.id), cursor: "more", in: context)
             try await store.writeSocial(
                 .init(entries: [.conversation(conversation)]), feed: .conversations, cursor: nil, in: context)
             try await store.writeSocial(
@@ -36,6 +40,10 @@ struct SocialFeedsTests {
         #expect(try await read(.conversations).entries == [.conversation(readConversation)])
         #expect(try await read(.following("one")).entries == [.account(actor)])
         #expect(try await read(.bookmarks) == initial)
+        let profile = try await read(.accountPosts(actor.id))
+        #expect(profile.pinnedIDs == [post.id])
+        #expect(profile.entries == [.post(item)])
+        #expect(try await read(.accountPosts(actor.id, .media)).entries.isEmpty)
         try await store.writeSocial(initial, feed: .bookmarks, cursor: "more", in: context)
         #expect(try await read(.bookmarks).nextCursor == nil)
         post.counts.favourites += 1

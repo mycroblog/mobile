@@ -13,9 +13,14 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.feature.events.api.EventKey
 import dev.mycroblog.feature.notifications.api.NotificationAccountKey
+import dev.mycroblog.feature.notifications.api.NotificationNoticeKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
+import dev.mycroblog.feature.profile.api.ModerationKey
 import dev.mycroblog.feature.profile.api.ProfileFeedKey
+import dev.mycroblog.feature.settings.api.AccountSectionKey
+import dev.mycroblog.feature.timeline.api.ComposeKey
+import dev.mycroblog.feature.timeline.api.ServerDraftsKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
 
@@ -34,10 +39,19 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
             NotificationsScreen(context, model, navigateUp(key), requestPush, requests = {
-                openDetail(ProfileFeedKey(SocialKind.NOTIFICATION_REQUESTS))
-            }) { item ->
-                model.open(context, item, openDetail)
+                openDetail(ProfileFeedKey(it))
+            }) { group ->
+                if (group.unread.isNotEmpty()) model.read(context, group.unread)
+                group.latest.destination(context)?.let(openDetail)
             }
+        }
+    }
+    entry<NotificationNoticeKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+        val up = navigateUp(key).takeUnless { LocalListDetailSceneScope.current != null }
+        if (context == null) {
+            AccountRequired(stringResource(R.string.notifications_title), access(), onUp = up)
+        } else {
+            NotificationNotice(context, key.id, model, up)
         }
     }
     entry<NotificationAccountKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
@@ -53,20 +67,38 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
 
 /** List taps and system notifications have the same destinations and read semantics. */
 fun NotificationsViewModel.open(context: ReaderContext, item: NotificationItem, openDetail: (NavKey) -> Unit) {
-    if (!item.read) read(context, item.id)
-    val post = item.post
-    val actor = item.account
-    item.eventId?.let {
-        openDetail(EventKey(it))
-        return
-    }
-    item.voiceRoomId?.let {
-        openDetail(VoiceRoomKey(it))
-        return
-    }
-    if (post != null) {
-        openDetail(ThreadKey(context, post.post.id))
-    } else if (actor != null) {
-        openDetail(NotificationAccountKey(actor.id))
-    }
+    if (!item.read) read(context, listOf(item.id))
+    item.destination(context)?.let(openDetail)
+}
+
+internal fun NotificationItem.destination(context: ReaderContext): NavKey? {
+    val viewer = context.accountId ?: return null
+    return when (type) {
+        "follow_request" -> ProfileFeedKey(SocialKind.FOLLOW_REQUESTS)
+
+        "reply_request", "boost_request", "quote_request" -> ProfileFeedKey(SocialKind.INTERACTION_REQUESTS)
+
+        "moderation_notice", "appeal_decided", "hook_appeal_decided" -> ModerationKey
+
+        "report_resolved" -> ProfileFeedKey(SocialKind.REPORTS)
+
+        "announcement" -> ProfileFeedKey(SocialKind.ANNOUNCEMENTS)
+
+        "custom_emoji_request_decided" -> AccountSectionKey("EMOJI_REQUESTS")
+
+        "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired",
+        "supporter_service_closure",
+        -> AccountSectionKey("MEMBERSHIP")
+
+        "scheduled_status_failed" -> details.draftId?.let { ComposeKey(context.origin, viewer, serverDraftId = it) }
+            ?: ServerDraftsKey(context.origin, viewer)
+
+        "account_moved", "admin_account_moved" -> (details.movedTo ?: account?.id)?.let(::AccountProfileKey)
+
+        "relationships_severed", "auto_delete_limit", "service_closure" -> NotificationNoticeKey(id)
+
+        else -> eventId?.let(::EventKey) ?: voiceRoomId?.let(::VoiceRoomKey)
+            ?: post?.let { ThreadKey(context, it.post.id) }
+            ?: account?.let { AccountProfileKey(it.id) }
+    } ?: NotificationNoticeKey(id)
 }

@@ -48,6 +48,7 @@ data class EventInfo(
     val unavailable: String?,
     val cancellation: String?,
     val reason: String?,
+    val organizerId: String? = null,
 ) {
     val active get() = state != "canceled"
     val manager get() = organizer || coorganizer

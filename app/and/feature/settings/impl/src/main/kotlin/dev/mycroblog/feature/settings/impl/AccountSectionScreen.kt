@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -34,6 +36,7 @@ import dev.mycroblog.core.model.AccountPage
 import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ServerNavigation
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -48,9 +51,39 @@ internal fun AccountSectionScreen(context: ReaderContext, section: AccountSectio
     key(context, section) { AccountPageView(context, section, model.tools, back) }
 }
 
+@Composable
+fun SupportersScreen(context: ReaderContext, navigation: ServerNavigation, up: (() -> Unit)?) {
+    val model = hiltViewModel<AccountToolsViewModel>()
+    val sections = buildList {
+        if (navigation.plans) add(AccountSection.PLANS)
+        if (navigation.tips) add(AccountSection.TIPS)
+        if (navigation.supporters) add(AccountSection.SUPPORTERS)
+    }
+    var selected by rememberSaveable { mutableStateOf<AccountSection?>(null) }
+    val current = selected?.takeIf { it in sections } ?: sections.firstOrNull() ?: return
+    key(context, current) {
+        AccountPageView(context, current, model.tools, up, title = R.string.tools_supporters) {
+            FlowRow {
+                sections.forEach {
+                    FilterChip(selected = current == it, onClick = {
+                        selected = it
+                    }, label = { Text(stringResource(it.label())) })
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccountPageView(context: ReaderContext, section: AccountSection, tools: AccountTools, back: () -> Unit) {
+private fun AccountPageView(
+    context: ReaderContext,
+    section: AccountSection,
+    tools: AccountTools,
+    back: (() -> Unit)?,
+    title: Int = section.label(),
+    header: (@Composable () -> Unit)? = null,
+) {
     var page by remember { mutableStateOf(AccountPage(emptyList())) }
     var pending by remember { mutableStateOf<Pair<AccountItem, AccountButton>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -83,21 +116,22 @@ private fun AccountPageView(context: ReaderContext, section: AccountSection, too
     LaunchedEffect(Unit) { load() }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(section.label())) },
-            navigationIcon = { NavigateUpButton(back) },
+            title = { Text(stringResource(title)) },
+            navigationIcon = { if (back != null) NavigateUpButton(back) },
             actions = {
                 TextButton(onClick = { load() }, enabled = !busy) { Text(stringResource(R.string.tools_retry)) }
             },
         )
     }) { padding ->
         LazyColumn(contentPadding = padding) {
+            if (header != null) item { header() }
             if (busy) item { LinearProgressIndicator() }
             if (unavailable) item { Text(stringResource(R.string.tools_unavailable)) }
             val web = when (section) {
                 AccountSection.SESSIONS -> "security"
                 AccountSection.INVITES -> "invites"
                 AccountSection.APPS -> "apps"
-                AccountSection.MEMBERSHIP, AccountSection.PLANS -> "supporter"
+                AccountSection.MEMBERSHIP, AccountSection.PLANS, AccountSection.TIPS -> "supporter"
                 AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS -> "custom-emojis"
                 else -> null
             }
@@ -121,7 +155,7 @@ private fun AccountPageView(context: ReaderContext, section: AccountSection, too
             }
             items(page.items) { row ->
                 ListItem(
-                    headlineContent = { SelectionContainer { Text(row.title) } },
+                    content = { SelectionContainer { Text(row.title) } },
                     supportingContent = {
                         Column {
                             if (row.detail.isNotBlank()) SelectionContainer { Text(row.detail) }

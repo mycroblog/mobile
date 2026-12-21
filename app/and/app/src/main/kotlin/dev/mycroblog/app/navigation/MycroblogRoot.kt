@@ -83,12 +83,12 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
-import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
+import dev.mycroblog.core.model.navigation
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.events.impl.eventsEntries
 import dev.mycroblog.feature.messages.impl.messagesEntries
@@ -98,6 +98,7 @@ import dev.mycroblog.feature.notifications.impl.open
 import dev.mycroblog.feature.profile.impl.profileEntries
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.api.ChooseServerKey
+import dev.mycroblog.feature.settings.impl.SupportersScreen
 import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
@@ -116,7 +117,7 @@ fun MycroblogRoot(
     onSignIn: (ServerAddress) -> Unit,
     viewModel: RootViewModel = hiltViewModel(),
 ) {
-    val shownKey by viewModel.shownKey.collectAsStateWithLifecycle()
+    val current by viewModel.shown.collectAsStateWithLifecycle()
     val liveKeys by viewModel.liveKeys.collectAsStateWithLifecycle()
     val holder = rememberSaveableStateHolder()
     // The contexts whose state the holder has: those composed, kept across process death to drop the gone ones.
@@ -133,7 +134,8 @@ fun MycroblogRoot(
         }
         composed = composed - gone.toSet()
     }
-    val key = shownKey ?: return
+    val shown = current ?: return
+    val key = shown.context?.key.orEmpty()
     LaunchedEffect(key) { if (key !in composed) composed = composed + key }
     val parent = checkNotNull(LocalViewModelStoreOwner.current) { "the root needs a ViewModelStoreOwner" }
     val owner = remember(key, parent) { ContextViewModelStoreOwner(viewModel.viewModelStore(key), parent) }
@@ -142,6 +144,7 @@ fun MycroblogRoot(
             ContextRoot(
                 requestPush = requestPush,
                 key = key,
+                shown = shown,
                 onSignIn = { address ->
                     viewModel.signInStarted(key)
                     onSignIn(address)
@@ -178,22 +181,33 @@ private class ContextViewModelStoreOwner(
 private fun ContextRoot(
     requestPush: (() -> Unit)?,
     key: String,
+    shown: ShownContext,
     onSignIn: (ServerAddress) -> Unit,
     viewModel: RootViewModel,
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
-    val offered by viewModel.offered.collectAsStateWithLifecycle()
-    val known = offered.orEmpty()
-    val hidden = buildSet {
-        if (PublicTimeline.LOCAL !in known) add(TopLevelDestination.LOCAL)
-        if (PublicTimeline.FEDERATED !in known) add(TopLevelDestination.FEDERATED)
-    }
+    val account = (shown as? ShownContext.SignedIn)?.account
+    val reader = account?.takeUnless { it.needsSignIn }?.context
+    val edit = viewModel.editing(account?.context)
+    val order = if (edit != null) edit.order else account?.navigationOrder
+    val inCall = reader != null && viewModel.voice.current?.context == reader
+    val layout = remember(shown, order, inCall) { NavigationLayout.resolve(shown, inCall, order) }
     val state = rememberRootNavigationState(
         barLayout = !windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
-        hidden = hidden,
+        layout = layout,
     )
-    // Only once the offered timelines are known: a destination restored after the process ended stays selected.
-    LaunchedEffect(offered != null, hidden) { if (offered != null) state.leaveHidden() }
+    var waitingForServer by rememberSaveable { mutableStateOf(shown.navigation == null && shown.context != null) }
+    LaunchedEffect(layout, state.barLayout, shown.navigation != null) {
+        if (waitingForServer && shown.navigation != null) {
+            waitingForServer = false
+            if (!state.showingMore && state.selected == TopLevelDestination.HOME &&
+                state.shownStacks.last().size == 1 && order == null
+            ) {
+                state.select(layout.start)
+            }
+        }
+        state.reconcile()
+    }
     val snackbars = remember { SnackbarHostState() }
     val signInStatus by viewModel.signInStatus.collectAsStateWithLifecycle()
     val failedMessage = (signInStatus as? SignInStatus.Finished)?.result?.let { it as? SignInResult.Failed }
@@ -208,7 +222,7 @@ private fun ContextRoot(
         viewModel.acknowledgeSignIn()
     }
     // After a sign-in, the context it started from closes the server screen it was started on, whether or not that
-    // context is still shown, and the account signed in to shows Home, in its own stacks.
+    // context is still shown, and the account signed in to opens its first destination.
     val closing by viewModel.closingServerChoice.collectAsStateWithLifecycle()
     val showingHome by viewModel.showingHome.collectAsStateWithLifecycle()
     LaunchedEffect(key in closing) {
@@ -218,18 +232,15 @@ private fun ContextRoot(
     }
     LaunchedEffect(key in showingHome) {
         if (key !in showingHome) return@LaunchedEffect
-        state.showHome()
+        state.showStart()
         viewModel.showedHome(key)
     }
-    val shown by viewModel.shown.collectAsStateWithLifecycle()
     // Read by the destinations' screens themselves, so that they follow the context as it changes.
     val accessState = rememberUpdatedState(
         accountAccess(shown, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
     )
     val access = { accessState.value }
 
-    val account = (shown as? ShownContext.SignedIn)?.account?.takeIf { it.context.key == key }
-    val reader = account?.takeUnless { it.needsSignIn }?.context
     val notifications = hiltViewModel<NotificationsViewModel>()
     val lifecycle = LocalLifecycleOwner.current
     val unread = if (reader != null) {
@@ -295,11 +306,28 @@ private fun ContextRoot(
             navigate = state::navigate,
             readServer = { address ->
                 viewModel.readServer(address)
-                state.showHome()
+                state.showStart()
             },
             signIn = onSignIn,
+            onNavigation = { state.navigate(NavigationEditorKey) },
+            context = reader,
         )
-        entry<MoreKey> { MoreScreen(destinations = state.moreItems, onSelect = state::select) }
+        entry<NavigationEditorKey> {
+            if (account != null) {
+                NavigationEditor(state.layout, order != null, edit?.failed == true, state::back) {
+                    viewModel.saveNavigation(account.context, it)
+                }
+            }
+        }
+        entry<FundingKey> {
+            shown.navigation?.funding?.let { FundingScreen(it, state.navigateUp(FundingKey)) }
+        }
+        entry<SupportersKey> {
+            val server = shown.navigation
+            val context = shown.context
+            if (context != null && server != null) SupportersScreen(context, server, state.navigateUp(SupportersKey))
+        }
+        entry<MoreKey> { MoreScreen(state.moreItems, state::select, unread) }
     }
     // Each back stack keeps the saved state and the ViewModels of its entries while another one is shown.
     val entries = (state.stacks.values + listOf(state.moreStack)).associateWith { stack ->
@@ -404,7 +432,8 @@ private fun signInFailureMessage(failure: SignInFailure): String? = when (failur
  */
 @Composable
 private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
-    val labels = state.items.map { stringResource(it.label) } + stringResource(R.string.destination_more)
+    val labels = state.items.map { stringResource(it.label) } +
+        if (state.moreItems.isNotEmpty()) listOf(stringResource(R.string.destination_more)) else emptyList()
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -426,12 +455,14 @@ private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
                     label = { Text(labels[index], style = labelStyle, maxLines = 1, softWrap = false) },
                 )
             }
-            NavigationBarItem(
-                selected = state.moreSelected,
-                onClick = state::openMore,
-                icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
-                label = { Text(labels.last(), style = labelStyle, maxLines = 1, softWrap = false) },
-            )
+            if (state.moreItems.isNotEmpty()) {
+                NavigationBarItem(
+                    selected = state.moreSelected,
+                    onClick = state::openMore,
+                    icon = { MoreIcon(state, unread) },
+                    label = { Text(labels.last(), style = labelStyle, maxLines = 1, softWrap = false) },
+                )
+            }
         }
     }
 }
@@ -439,7 +470,7 @@ private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
 private val BarItemSpacing = 8.dp
 
 /**
- * The navigation rail: every destination in order (ADR-0010 §4), within the window's insets. Its items scroll when the
+ * The navigation rail shows all places above the divider and More for the others. Its items scroll when the
  * window is too short for them all, as on a phone in landscape, and the selected one is scrolled into view.
  */
 @Composable
@@ -461,14 +492,25 @@ private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             state.items.forEach { destination ->
-                val selected = state.selected == destination
+                val selected = !state.moreSelected && state.selected == destination
                 val requester = remember { BringIntoViewRequester() }
-                if (selected) LaunchedEffect(Unit) { requester.bringIntoView() }
+                if (selected) LaunchedEffect(destination) { requester.bringIntoView() }
                 NavigationRailItem(
                     selected = selected,
                     onClick = { state.select(destination) },
                     icon = { DestinationIcon(destination, selected, unread) },
                     label = { Text(stringResource(destination.label), textAlign = TextAlign.Center) },
+                    modifier = Modifier.bringIntoViewRequester(requester),
+                )
+            }
+            if (state.moreItems.isNotEmpty()) {
+                val requester = remember { BringIntoViewRequester() }
+                if (state.moreSelected) LaunchedEffect(state.items) { requester.bringIntoView() }
+                NavigationRailItem(
+                    selected = state.moreSelected,
+                    onClick = state::openMore,
+                    icon = { MoreIcon(state, unread) },
+                    label = { Text(stringResource(R.string.destination_more)) },
                     modifier = Modifier.bringIntoViewRequester(requester),
                 )
             }
@@ -479,9 +521,19 @@ private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
 private val RailWidth = 80.dp
 
 @Composable
-private fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Int) {
+private fun MoreIcon(state: RootNavigationState, unread: Int) {
+    BadgedIcon(Icons.Filled.MoreHoriz, if (TopLevelDestination.NOTIFICATIONS in state.moreItems) unread else 0)
+}
+
+@Composable
+internal fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Int) {
     val icon = if (selected) destination.selectedIcon else destination.icon
-    if (destination == TopLevelDestination.NOTIFICATIONS && unread > 0) {
+    BadgedIcon(icon, if (destination == TopLevelDestination.NOTIFICATIONS) unread else 0)
+}
+
+@Composable
+private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, unread: Int) {
+    if (unread > 0) {
         val label = pluralStringResource(R.plurals.notification_count, unread, unread)
         BadgedBox(
             badge = {

@@ -7,6 +7,51 @@ import Testing
 struct SocialTests {
     let origin = URL(string: "https://example.org")!
 
+    @Test func profileQueriesKeepPinnedPostsUniqueAndLimitTagsToTheirAuthor() async throws {
+        let status = String(decoding: try SharedFixture.data("thread/status.json"), as: UTF8.self)
+        let body = Data(#"{"items":[\#(status)],"next_cursor":"older","remote_fetch_started":false}"#.utf8)
+        let transport = StubTransport(status: .ok, contentType: "application/json", body: body)
+        let client = APIClient(origin: origin, transport: transport)
+        let posts = try await client.page(.accountPosts("author"))
+        #expect(posts.entries.count == 1)
+        #expect(posts.pinnedIDs == Set(posts.entries.map(\.id)))
+        #expect(posts.nextCursor == "older")
+        _ = try await client.page(.accountPosts("author", .replies), cursor: "older")
+        _ = try await client.page(.accountPosts("author", .tagged("cats")))
+        _ = try await client.page(.accountPosts("author", .media))
+        _ = try await client.page(.accountPosts("author", .links))
+        _ = try await client.page(.accountPosts("author", .articles))
+        let paths = transport.sent.compactMap { $0.request.path }
+        #expect(paths.allSatisfy { $0.contains("/accounts/author/statuses?") })
+        #expect(
+            paths.compactMap { $0.split(separator: "?").last.map(String.init) } == [
+                "exclude_replies=true", "pinned=true", "cursor=older", "tagged=cats", "only_media=true",
+                "only_links=true", "articles=true",
+            ])
+    }
+
+    @Test func accountSearchResolvesProfileURLsAndFullHandlesOnly() async throws {
+        let status = try JSONSerialization.jsonObject(with: SharedFixture.data("thread/status.json"))
+        var response = try #require((status as? [String: Any])?["account"] as? [String: Any])
+        response["items"] = []
+        response["acct"] = "reader@remote.example"
+        let body = try JSONSerialization.data(withJSONObject: response)
+        let transport = StubTransport(status: .ok, contentType: "application/json", body: body)
+        let client = APIClient(origin: origin, transport: transport)
+        _ = try await client.page(.accounts("reader"))
+        let handle = try await client.page(.accounts("reader@remote.example"))
+        let url = try await client.page(.accounts("https://remote.example/@reader"))
+        #expect(handle.entries.count == 1)
+        #expect(handle.entries == url.entries)
+        #expect(
+            transport.sent.map(\.operationID) == [
+                "searchAccounts", "searchAccounts", "lookupAccount", "lookupAccount",
+            ])
+        #expect(transport.sent.suffix(2).allSatisfy { $0.request.path?.contains("resolve=true") == true })
+        _ = try await client.page(.accounts("https://example.org/@carol"))
+        #expect(transport.sent.last?.request.path?.contains("acct=carol&resolve=false") == true)
+    }
+
     @Test func relationshipUpdatesAreScopedToTheSelectedProfile() async throws {
         let body = Data(#"{"id":"friend","note":"At school","notify":true}"#.utf8)
         let transport = StubTransport(status: .ok, contentType: "application/json", body: body)

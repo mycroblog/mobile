@@ -189,7 +189,12 @@ fun SocialList(
                         }
                         items(page.tools, key = { it.id }) { tool(it) }
                         items(page.messages, key = { it.id }) { message(it) }
-                        items(page.posts, key = { it.id }) { SocialPost(it, open, media) }
+                        items(page.posts, key = { it.id }) {
+                            if (it.id in page.pinnedIds) {
+                                Text(stringResource(R.string.social_pinned), Modifier.padding(horizontal = 16.dp))
+                            }
+                            SocialPost(it, open, media)
+                        }
                         if (page.hasOlder) {
                             item {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

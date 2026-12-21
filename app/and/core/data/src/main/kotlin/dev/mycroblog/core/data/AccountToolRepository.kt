@@ -68,264 +68,277 @@ class AccountToolRepository @Inject constructor(
     private fun rule(title: String, key: String, value: NotificationPolicyAction) =
         AccountItem(title, value.value, key, listOf(AccountButton.CHOOSE), listOf("accept", "filter", "drop"))
 
-    override suspend fun page(context: ReaderContext, section: AccountSection, cursor: String?): AccountPage =
-        client(context).use { http ->
-            val prefs = PreferencesClient(http)
-            val people = AccountsClient(http)
-            val instance = InstanceClient(http)
-            val next = cursor?.let(::queryValue)
-            val today = LocalDate.now(ZoneOffset.UTC)
-            val from = today.minusMonths(11).withDayOfMonth(1).toString()
-            when (section) {
-                AccountSection.PUBLISHING -> with(prefs.getPreferences().result()) {
-                    AccountPage(
-                        listOf(
-                            AccountItem(
-                                "Default visibility",
-                                defaultVisibility.value,
-                                "visibility",
-                                listOf(AccountButton.CHOOSE),
-                                listOf("public", "local", "unlisted", "private", "direct"),
-                            ),
-                            AccountItem("Post language", defaultPostLanguage, "language", listOf(AccountButton.EDIT)),
-                            AccountItem(
-                                "Timeline languages (comma-separated)",
-                                timelineLanguages.joinToString(),
-                                "languages",
-                                listOf(AccountButton.EDIT),
-                            ),
-                            option("Require media descriptions", "alt", requireMediaDescription),
-                            option("Show new posts automatically", "insert", timelineAutoInsert),
-                            AccountItem(
-                                "Link previews",
-                                linkCardSize.value,
-                                "cards",
-                                listOf(AccountButton.CHOOSE),
-                                listOf("large", "small"),
-                            ),
-                            AccountItem("Time zone", timeZone, "zone", listOf(AccountButton.EDIT)),
-                            AccountItem("Server language", locale, "locale", listOf(AccountButton.EDIT)),
-                        ),
-                    )
-                }
-
-                AccountSection.DELIVERY -> AccountPage(
-                    prefs.getNotificationSettings().result().rows.flatMap { row ->
-                        fun cell(channel: String, value: NotificationSettingCell) = AccountItem(
-                            row.group.value.replace('_', ' ') + " · " + channel.replace('_', ' '),
-                            if (value.enabled) "On" else "Off",
-                            "${row.group.value}/$channel",
-                            if (value.fixed) emptyList() else listOf(toggle(value.enabled)),
-                        )
-                        listOfNotNull(cell("in_app", row.inApp), row.email?.let { cell("email", it) })
-                    },
-                )
-
-                AccountSection.REQUESTS -> with(prefs.getNotificationPolicy().result()) {
-                    AccountPage(
-                        listOf(
-                            rule("People I do not follow", "following", notFollowing),
-                            rule("People who do not follow me", "follower", notFollower),
-                            rule("New accounts", "new", newAccount),
-                            rule("Unsolicited private mentions", "private", unsolicitedPrivateMention),
-                            rule("Limited accounts", "limited", limitedAccount),
-                        ),
-                    )
-                }
-
-                AccountSection.TAGS -> AccountPage(
+    override suspend fun page(context: ReaderContext, section: AccountSection, cursor: String?): AccountPage = (
+        if (context.accountId == null) {
+            require(
+                section == AccountSection.PLANS || section == AccountSection.SUPPORTERS ||
+                    section == AccountSection.TIPS,
+            )
+            contextClient(engine, accounts, context)
+        } else {
+            client(context)
+        }
+        ).use { http ->
+        val prefs = PreferencesClient(http)
+        val people = AccountsClient(http)
+        val instance = InstanceClient(http)
+        val next = cursor?.let(::queryValue)
+        val today = LocalDate.now(ZoneOffset.UTC)
+        val from = today.minusMonths(11).withDayOfMonth(1).toString()
+        when (section) {
+            AccountSection.PUBLISHING -> with(prefs.getPreferences().result()) {
+                AccountPage(
                     listOf(
                         AccountItem(
-                            "Hashtags (comma-separated)",
-                            people.listFeaturedTags().result().items.joinToString {
-                                it.name
-                            },
-                            buttons = listOf(AccountButton.EDIT),
+                            "Default visibility",
+                            defaultVisibility.value,
+                            "visibility",
+                            listOf(AccountButton.CHOOSE),
+                            listOf("public", "local", "unlisted", "private", "direct"),
                         ),
+                        AccountItem("Post language", defaultPostLanguage, "language", listOf(AccountButton.EDIT)),
+                        AccountItem(
+                            "Timeline languages (comma-separated)",
+                            timelineLanguages.joinToString(),
+                            "languages",
+                            listOf(AccountButton.EDIT),
+                        ),
+                        option("Require media descriptions", "alt", requireMediaDescription),
+                        option("Show new posts automatically", "insert", timelineAutoInsert),
+                        AccountItem(
+                            "Link previews",
+                            linkCardSize.value,
+                            "cards",
+                            listOf(AccountButton.CHOOSE),
+                            listOf("large", "small"),
+                        ),
+                        AccountItem("Time zone", timeZone, "zone", listOf(AccountButton.EDIT)),
+                        AccountItem("Server language", locale, "locale", listOf(AccountButton.EDIT)),
                     ),
                 )
+            }
 
-                AccountSection.BADGES -> AccountPage(
-                    prefs.listBadgeChoices().result().items.map {
-                        AccountItem(it.label, target = it.roleId.toString(), buttons = listOf(display(it.displayed)))
-                    },
-                )
-
-                AccountSection.SUBSCRIPTIONS -> with(people.listSubscriptions(cursor = next).result()) {
-                    AccountPage(
-                        items.map {
-                            AccountItem(
-                                "@${it.acct}",
-                                it.displayName,
-                                it.id.toString(),
-                                listOf(AccountButton.UNSUBSCRIBE),
-                            )
-                        },
-                        nextCursor,
+            AccountSection.DELIVERY -> AccountPage(
+                prefs.getNotificationSettings().result().rows.flatMap { row ->
+                    fun cell(channel: String, value: NotificationSettingCell) = AccountItem(
+                        row.group.value.replace('_', ' ') + " · " + channel.replace('_', ' '),
+                        if (value.enabled) "On" else "Off",
+                        "${row.group.value}/$channel",
+                        if (value.fixed) emptyList() else listOf(toggle(value.enabled)),
                     )
-                }
+                    listOfNotNull(cell("in_app", row.inApp), row.email?.let { cell("email", it) })
+                },
+            )
 
-                AccountSection.DOMAINS -> with(people.listDomainMutes(cursor = next).result()) {
-                    AccountPage(
-                        items.map {
-                            AccountItem(it.domain, target = it.domain, buttons = listOf(AccountButton.UNMUTE))
-                        },
-                        nextCursor,
-                    )
-                }
-
-                AccountSection.ALIASES -> AccountPage(
-                    people.listAccountAliases().result().items.map {
-                        AccountItem(
-                            it.acct.orEmpty(),
-                            it.uri.toString(),
-                            it.uri.toString(),
-                            listOf(AccountButton.REMOVE),
-                        )
-                    },
+            AccountSection.REQUESTS -> with(prefs.getNotificationPolicy().result()) {
+                AccountPage(
+                    listOf(
+                        rule("People I do not follow", "following", notFollowing),
+                        rule("People who do not follow me", "follower", notFollower),
+                        rule("New accounts", "new", newAccount),
+                        rule("Unsolicited private mentions", "private", unsolicitedPrivateMention),
+                        rule("Limited accounts", "limited", limitedAccount),
+                    ),
                 )
+            }
 
-                AccountSection.SESSIONS -> AccountPage(
-                    SessionsClient(http).listSessions().result().items.map {
+            AccountSection.TAGS -> AccountPage(
+                listOf(
+                    AccountItem(
+                        "Hashtags (comma-separated)",
+                        people.listFeaturedTags().result().items.joinToString {
+                            it.name
+                        },
+                        buttons = listOf(AccountButton.EDIT),
+                    ),
+                ),
+            )
+
+            AccountSection.BADGES -> AccountPage(
+                prefs.listBadgeChoices().result().items.map {
+                    AccountItem(it.label, target = it.roleId.toString(), buttons = listOf(display(it.displayed)))
+                },
+            )
+
+            AccountSection.SUBSCRIPTIONS -> with(people.listSubscriptions(cursor = next).result()) {
+                AccountPage(
+                    items.map {
                         AccountItem(
-                            it.userAgent.orEmpty(),
-                            listOfNotNull(it.ip, it.signedInAt.toString()).joinToString(" · "),
+                            "@${it.acct}",
+                            it.displayName,
                             it.id.toString(),
-                            listOf(AccountButton.REVOKE),
+                            listOf(AccountButton.UNSUBSCRIBE),
                         )
                     },
+                    nextCursor,
                 )
+            }
 
-                AccountSection.APPS -> AccountPage(
-                    AuthorizedAppsClient(http).listAuthorizedApps().result().items.map {
-                        AccountItem(it.name, it.scope, it.id.toString(), listOf(AccountButton.REVOKE))
+            AccountSection.DOMAINS -> with(people.listDomainMutes(cursor = next).result()) {
+                AccountPage(
+                    items.map {
+                        AccountItem(it.domain, target = it.domain, buttons = listOf(AccountButton.UNMUTE))
                     },
+                    nextCursor,
                 )
+            }
 
-                AccountSection.INVITES -> with(InvitesClient(http).listOwnInvites(cursor = next).result()) {
-                    val create = if (cursor == null &&
-                        canCreate
-                    ) {
-                        listOf(AccountItem("Invitation", buttons = listOf(AccountButton.CREATE)))
-                    } else {
-                        emptyList()
-                    }
-                    AccountPage(
-                        create + items.map {
-                            AccountItem(
-                                it.url.toString(),
-                                "${it.state.value} · ${it.uses}/${it.maxUses} · ${it.expiresAt}",
-                                it.id.toString(),
-                                if (it.state.value == "usable") listOf(AccountButton.REVOKE) else emptyList(),
-                            )
-                        },
-                        nextCursor,
+            AccountSection.ALIASES -> AccountPage(
+                people.listAccountAliases().result().items.map {
+                    AccountItem(
+                        it.acct.orEmpty(),
+                        it.uri.toString(),
+                        it.uri.toString(),
+                        listOf(AccountButton.REMOVE),
                     )
-                }
+                },
+            )
 
-                AccountSection.EMOJIS -> with(CustomEmojisClient(http).listOwnCustomEmojis(cursor = next).result()) {
-                    AccountPage(
-                        items.map {
-                            AccountItem(
-                                ":${it.shortcode}:",
-                                it.state.value,
-                                it.id.toString(),
-                                listOf(display(it.visibleInPicker), AccountButton.DELETE),
-                            )
-                        },
-                        nextCursor,
+            AccountSection.SESSIONS -> AccountPage(
+                SessionsClient(http).listSessions().result().items.map {
+                    AccountItem(
+                        it.userAgent.orEmpty(),
+                        listOfNotNull(it.ip, it.signedInAt.toString()).joinToString(" · "),
+                        it.id.toString(),
+                        listOf(AccountButton.REVOKE),
                     )
-                }
+                },
+            )
 
-                AccountSection.EMOJI_REQUESTS -> with(
-                    CustomEmojisClient(http).listCustomEmojiRequests(cursor = next).result(),
+            AccountSection.APPS -> AccountPage(
+                AuthorizedAppsClient(http).listAuthorizedApps().result().items.map {
+                    AccountItem(it.name, it.scope, it.id.toString(), listOf(AccountButton.REVOKE))
+                },
+            )
+
+            AccountSection.INVITES -> with(InvitesClient(http).listOwnInvites(cursor = next).result()) {
+                val create = if (cursor == null &&
+                    canCreate
                 ) {
-                    AccountPage(
-                        items.map {
-                            AccountItem(
-                                ":${it.shortcode}:",
-                                listOfNotNull(it.state.value, it.reason).joinToString(" · "),
-                                it.id.toString(),
-                                if (it.state.value == "pending") listOf(AccountButton.WITHDRAW) else emptyList(),
-                            )
-                        },
-                        nextCursor,
-                    )
+                    listOf(AccountItem("Invitation", buttons = listOf(AccountButton.CREATE)))
+                } else {
+                    emptyList()
                 }
+                AccountPage(
+                    create + items.map {
+                        AccountItem(
+                            it.url.toString(),
+                            "${it.state.value} · ${it.uses}/${it.maxUses} · ${it.expiresAt}",
+                            it.id.toString(),
+                            if (it.state.value == "usable") listOf(AccountButton.REVOKE) else emptyList(),
+                        )
+                    },
+                    nextCursor,
+                )
+            }
 
-                AccountSection.DIRECTORY -> AccountPage(
-                    instance.listCustomEmojis().result().items.map {
+            AccountSection.EMOJIS -> with(CustomEmojisClient(http).listOwnCustomEmojis(cursor = next).result()) {
+                AccountPage(
+                    items.map {
                         AccountItem(
                             ":${it.shortcode}:",
-                            listOfNotNull(it.category, it.aliases.joinToString()).joinToString(" "),
+                            it.state.value,
+                            it.id.toString(),
+                            listOf(display(it.visibleInPicker), AccountButton.DELETE),
                         )
                     },
+                    nextCursor,
                 )
+            }
 
-                AccountSection.PLANS -> AccountPage(
-                    instance.listSupporterPlans().result().items.map {
+            AccountSection.EMOJI_REQUESTS -> with(
+                CustomEmojisClient(http).listCustomEmojiRequests(cursor = next).result(),
+            ) {
+                AccountPage(
+                    items.map {
                         AccountItem(
-                            it.name,
-                            "${it.description}\n${it.monthlyPrice.price()} / month · ${it.yearlyPrice.price()} / year",
+                            ":${it.shortcode}:",
+                            listOfNotNull(it.state.value, it.reason).joinToString(" · "),
+                            it.id.toString(),
+                            if (it.state.value == "pending") listOf(AccountButton.WITHDRAW) else emptyList(),
                         )
                     },
+                    nextCursor,
                 )
+            }
 
-                AccountSection.SUPPORTERS -> with(instance.listInstanceSupporters(cursor = next).result()) {
-                    AccountPage(items.map { AccountItem("@${it.account.acct}", it.account.displayName) }, nextCursor)
-                }
-
-                AccountSection.MEMBERSHIP -> with(SupportersClient(http).getOwnSupporterSubscription().result()) {
-                    AccountPage(
-                        listOfNotNull(
-                            subscription?.let {
-                                AccountItem(
-                                    it.planName,
-                                    "${it.state.value} · ${it.price.price()} / ${it.interval.value}",
-                                )
-                            },
-                        ),
+            AccountSection.DIRECTORY -> AccountPage(
+                instance.listCustomEmojis().result().items.map {
+                    AccountItem(
+                        ":${it.shortcode}:",
+                        listOfNotNull(it.category, it.aliases.joinToString()).joinToString(" "),
                     )
-                }
+                },
+            )
 
-                AccountSection.LISTING -> AccountPage(
-                    listOf(
-                        option("Show me in the supporter list", "listed", prefs.getSupporterListing().result().listed),
+            AccountSection.TIPS -> AccountPage(
+                instance.getInstanceTipAmounts().result().amounts.map { AccountItem(it.price()) },
+            )
+
+            AccountSection.PLANS -> AccountPage(
+                instance.listSupporterPlans().result().items.map {
+                    AccountItem(
+                        it.name,
+                        "${it.description}\n${it.monthlyPrice.price()} / month · ${it.yearlyPrice.price()} / year",
+                    )
+                },
+            )
+
+            AccountSection.SUPPORTERS -> with(instance.listInstanceSupporters(cursor = next).result()) {
+                AccountPage(items.map { AccountItem("@${it.account.acct}", it.account.displayName) }, nextCursor)
+            }
+
+            AccountSection.MEMBERSHIP -> with(SupportersClient(http).getOwnSupporterSubscription().result()) {
+                AccountPage(
+                    listOfNotNull(
+                        subscription?.let {
+                            AccountItem(
+                                it.planName,
+                                "${it.state.value} · ${it.price.price()} / ${it.interval.value}",
+                            )
+                        },
                     ),
                 )
+            }
 
-                AccountSection.COSTS -> AccountPage(
-                    instance.getInstanceCostTotals(CostGranularity.MONTH, from, today.toString()).result().periods.map {
-                        AccountItem(it.label, it.totals.joinToString { amount -> amount.price() })
+            AccountSection.LISTING -> AccountPage(
+                listOf(
+                    option("Show me in the supporter list", "listed", prefs.getSupporterListing().result().listed),
+                ),
+            )
+
+            AccountSection.COSTS -> AccountPage(
+                instance.getInstanceCostTotals(CostGranularity.MONTH, from, today.toString()).result().periods.map {
+                    AccountItem(it.label, it.totals.joinToString { amount -> amount.price() })
+                },
+            )
+
+            AccountSection.INCOME -> AccountPage(
+                instance.getInstanceIncomeTotals(
+                    CostGranularity.MONTH,
+                    from,
+                    today.toString(),
+                ).result().periods.map {
+                    AccountItem(it.label, it.net.joinToString { amount -> amount.price() })
+                },
+            )
+
+            AccountSection.RATES -> AccountPage(
+                instance.getInstanceExchangeRates().result().rates.map {
+                    AccountItem("${it.from} → ${it.to}", "${it.rate} · ${it.effectiveOn}")
+                },
+            )
+
+            AccountSection.RESTRICTIONS -> with(instance.listInstanceDomainActions(cursor = next).result()) {
+                AccountPage(
+                    items.map {
+                        AccountItem(it.domain, listOfNotNull(it.kind.value, it.comment).joinToString(" · "))
                     },
+                    nextCursor,
                 )
-
-                AccountSection.INCOME -> AccountPage(
-                    instance.getInstanceIncomeTotals(
-                        CostGranularity.MONTH,
-                        from,
-                        today.toString(),
-                    ).result().periods.map {
-                        AccountItem(it.label, it.net.joinToString { amount -> amount.price() })
-                    },
-                )
-
-                AccountSection.RATES -> AccountPage(
-                    instance.getInstanceExchangeRates().result().rates.map {
-                        AccountItem("${it.from} → ${it.to}", "${it.rate} · ${it.effectiveOn}")
-                    },
-                )
-
-                AccountSection.RESTRICTIONS -> with(instance.listInstanceDomainActions(cursor = next).result()) {
-                    AccountPage(
-                        items.map {
-                            AccountItem(it.domain, listOfNotNull(it.kind.value, it.comment).joinToString(" · "))
-                        },
-                        nextCursor,
-                    )
-                }
             }
         }
+    }
 
     override suspend fun apply(
         context: ReaderContext,

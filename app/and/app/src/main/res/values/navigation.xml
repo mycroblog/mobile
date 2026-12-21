@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_favourites">Favourites</string>
+    <string name="destination_lists">Lists</string>
+    <string name="destination_announcements">Announcements</string>
+    <string name="destination_funding">Funding</string>
+    <string name="destination_supporters">Supporters</string>
+    <string name="navigation_title">Navigation</string>
+    <string name="navigation_help">Drag a handle or use the arrows. Items above the divider appear on the side rail. The first four also appear in the bottom bar.</string>
+    <string name="navigation_divider">More starts here</string>
+    <string name="navigation_phone">In More on phones</string>
+    <string name="navigation_reset">Use server order</string>
+    <string name="navigation_drag">Drag %1$s</string>
+    <string name="navigation_up">Move %1$s up</string>
+    <string name="navigation_down">Move %1$s down</string>
+    <string name="navigation_retry">Could not save. Retry</string>
+    <string name="funding_progress">%1$d%% of the monthly target</string>
+    <string name="funding_estimated">The current figures are estimates.</string>
+    <string name="funding_covered">The monthly target has been met.</string>
+    <string name="funding_income">Net income</string>
+    <string name="funding_target">Monthly target</string>
+    <string name="funding_costs">Monthly costs</string>
+</resources>

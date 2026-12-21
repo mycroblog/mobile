@@ -29,9 +29,17 @@ data class Room(
     val count: Int,
     val people: List<RoomMember>,
     val canSpeak: Boolean,
+    val hostId: String? = null,
 )
 
-data class RoomEntry(val id: String, val name: String, val detail: String, val available: Boolean)
+data class RoomEntry(
+    val id: String,
+    val name: String,
+    val detail: String,
+    val available: Boolean,
+    val endedAt: Long? = null,
+    val endReason: String? = null,
+)
 data class RoomPage(val entries: List<RoomEntry>, val next: String?)
 data class RoomGrant(val json: String, val expiresAt: Long)
 data class RoomJoin(val room: Room, val session: String, val grant: RoomGrant)

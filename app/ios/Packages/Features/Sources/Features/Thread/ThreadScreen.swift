@@ -5,6 +5,7 @@ import SwiftUI
 /// indented by their reply depth, pulled to refresh. A post that is gone or not visible says so, with a way back.
 struct ThreadScreen: View {
     @Bindable var model: ThreadModel
+    @State private var revealedFilter: String?
     @Environment(\.socialModel) private var socialModel
     /// Opens a post of the thread over it.
     let open: (String) -> Void
@@ -29,11 +30,12 @@ struct ThreadScreen: View {
             .modifier(
                 PostingControls(
                     context: model.context, threadID: model.postID,
-                    reply: model.isGone ? nil : model.focus?.timelineItem)
+                    reply: model.isGone ? nil : model.focus.flatMap { folded($0) ? nil : $0.timelineItem })
             )
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.run() }
+            .onDisappear { revealedFilter = nil }
     }
 
     @ViewBuilder private var content: some View {
@@ -68,6 +70,15 @@ struct ThreadScreen: View {
         }
     }
 
+    private func folded(_ item: ThreadItem) -> Bool {
+        guard let label = item.timelineItem.post.filterLabel else { return false }
+        return revealedFilter != label
+    }
+
+    private func expanded(_ item: ThreadItem) -> Bool {
+        item.timelineItem.post.filterLabel == nil ? model.openedContentWarnings.contains(item.id) : !folded(item)
+    }
+
     private var list: some View {
         PostList(ids: model.items.map(\.id), saved: savedPosition, focus: model.postID, save: savePosition) {
             geometry, remember in
@@ -92,11 +103,13 @@ struct ThreadScreen: View {
                         .padding(.horizontal)
                         .frame(maxWidth: readableWidth)
                         .frame(maxWidth: .infinity)
-                    if item.entry.role == .focus, let socialModel, socialModel.account.context == model.context {
+                    if item.entry.role == .focus, !folded(item), let socialModel,
+                        socialModel.account.context == model.context
+                    {
                         SocialPostControls(
                             model: socialModel, item: item.timelineItem, open: open,
                             contentVisible: !item.timelineItem.isContentHidden
-                                || model.openedContentWarnings.contains(item.id)
+                                || expanded(item)
                         )
                         .padding(.horizontal)
                         .frame(maxWidth: readableWidth)
@@ -120,9 +133,15 @@ struct ThreadScreen: View {
         let isFocus = item.entry.role == .focus
         return PostView(
             item: item.timelineItem,
-            isContentOpen: model.openedContentWarnings.contains(item.id),
+            isContentOpen: expanded(item),
             isMediaShown: model.shownMedia.contains(item.id),
-            toggleContent: { model.toggleContentWarning(of: item.id) },
+            toggleContent: {
+                if let label = item.timelineItem.post.filterLabel {
+                    revealedFilter = folded(item) ? label : nil
+                } else {
+                    model.toggleContentWarning(of: item.id)
+                }
+            },
             toggleMedia: { model.toggleMedia(of: item.id) },
             open: isFocus
                 ? nil

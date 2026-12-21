@@ -32,12 +32,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventInfo
 import dev.mycroblog.core.model.EventSection
+import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.social.AccountRow
+import dev.mycroblog.core.social.ReportButton
+import dev.mycroblog.core.social.ShareLink
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.feature.events.api.EventAttendeesKey
 import dev.mycroblog.feature.events.api.EventBoardKey
@@ -120,10 +123,16 @@ internal fun EventScreen.Details(info: EventInfo) {
         }
         if (info.approved) Label(R.string.event_approved)
         FlowRow {
+            ShareLink("${reader.origin}/events/$id")
             Option(R.string.event_dates) { navigate(EventDatesKey(id)) }
             Option(R.string.event_attendees) { navigate(EventAttendeesKey(id)) }
             if (info.boardReadable) Option(R.string.event_board) { navigate(EventBoardKey(id)) }
             if (info.state != "unscheduled") Calendar(id)
+            if (!info.manager) {
+                info.organizerId?.let {
+                    ReportButton(reader, ReportTarget.Event(it, settings.title, id))
+                }
+            }
         }
         val place = settings.places
         if (info.hiddenPlaces.isNotEmpty()) Text(stringResource(R.string.event_hidden))

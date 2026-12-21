@@ -55,4 +55,14 @@
     <string name="voice_controls">Enable notification controls</string>
     <string name="voice_return">Return to active room</string>
     <string name="voice_other_account">A voice chat is active on another account.</string>
+    <string name="voice_end_time">Ended %1$s</string>
+    <string name="voice_end_host">Closed by the host</string>
+    <string name="voice_end_empty">Everyone left</string>
+    <string name="voice_end_host_disconnected">Host lost connection</string>
+    <string name="voice_end_host_ineligible">Host access revoked</string>
+    <string name="voice_end_moderator">Closed by a moderator</string>
+    <string name="voice_end_time_limit">Duration limit reached</string>
+    <string name="voice_end_disabled">Voice chat disabled</string>
+    <string name="voice_end_host_absent">Host did not arrive</string>
+    <string name="voice_end_unattended">No participants joined</string>
 </resources>

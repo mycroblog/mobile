@@ -53,7 +53,8 @@ internal fun timelinePost(
     if (entry.boostId == null) return TimelinePost(entry.id, boostedBy = null, author = entryAuthor, post = entry)
     if (boosted == null) return null
     val author = authorOf(boosted.accountId) ?: return null
-    return TimelinePost(entry.id, boostedBy = entryAuthor, author = author, post = boosted)
+    val original = if (entry.filterTitles.isEmpty()) boosted else boosted.copy(filterTitles = entry.filterTitles)
+    return TimelinePost(entry.id, boostedBy = entryAuthor, author = author, post = original)
 }
 
 internal fun ApiAccount.toAccount(): Account {
@@ -77,6 +78,7 @@ private fun Status.toPostRecord(): PostRecord {
         boostId = boost?.id?.toString(),
         createdAt = createdAt.toEpochMilliseconds(),
         url = url?.toString(),
+        filterTitles = filtered.map { it.filter.title },
         contentWarning = (filtered.map { it.filter.title } + spoilerText).filter(String::isNotBlank)
             .joinToString(" · ").takeIf(String::isNotEmpty)?.let { PostContentParser.parsePlainRuns(it, emojis) },
         article = article?.let { Article(it.title, it.summary, content) },

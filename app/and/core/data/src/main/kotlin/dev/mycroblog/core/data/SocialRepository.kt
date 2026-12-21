@@ -27,6 +27,7 @@ import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
@@ -139,7 +140,22 @@ class SocialRepository @Inject constructor(
                 )
             }
         }
-        return SocialPage(true, header.entry.cursor != null, people, statuses, tags, messages, profile, tools)
+        val pinnedIds = if (feed.kind == SocialKind.PROFILE) {
+            rows.filter { it.entry.metadata == "pinned" }.map { it.entry.id }.toSet()
+        } else {
+            emptySet()
+        }
+        return SocialPage(
+            true,
+            header.entry.cursor != null,
+            people,
+            statuses,
+            tags,
+            messages,
+            profile,
+            tools,
+            pinnedIds,
+        )
     }
 
     /** The action writer already holds the account's write lock. */
@@ -187,7 +203,7 @@ class SocialRepository @Inject constructor(
             var tail = emptyList<SocialEntity>()
             for (number in 1..TimelineSync.MAX_PAGES) {
                 cursor = incoming.fetch(cursor?.let(::queryValue))
-                if (older || previous.isEmpty() || cursor == null) break
+                if (older || previous.isEmpty() || cursor == null || feed.kind == SocialKind.PROFILE) break
                 val overlap = incoming.rows.mapNotNull { positions[it.id] }.maxOrNull() ?: continue
                 tail = previous.drop(overlap + 1)
                 if (tail.isNotEmpty()) cursor = stored.first().cursor
@@ -250,6 +266,26 @@ class SocialRepository @Inject constructor(
                 )
         }
 
+        private suspend fun accountMatches(name: String): List<ApiAccount> {
+            val url = name.startsWith("https://", true) || name.startsWith("http://", true)
+            val matches = if (url) emptyList() else users.searchAccounts(queryValue(name)).socialResult().items
+            val parts = name.split('@')
+            val remote = parts.size == 2 && parts.all { it.isNotEmpty() && it.none(Char::isWhitespace) }
+            if (!url && (!remote || matches.any { it.acct.equals(name, true) })) return matches
+            val localName = name.takeIf { it.startsWith("${context.origin}/@") }
+                ?.substringAfter("/@")?.substringBefore('?')?.substringBefore('#')?.trimEnd('/')
+                ?.takeIf { it.isNotBlank() && '/' !in it && '@' !in it }
+            val result = users.lookupAccount(queryValue(localName ?: name), resolve = localName == null)
+            return when (result) {
+                is NetworkResult.Success -> listOf(result.data) + matches.filterNot { it.id == result.data.id }
+
+                is NetworkResult.Failure -> {
+                    val status = (result.error as? NetworkError.Http)?.statusCode
+                    if (status == 403 || status == 404) matches else throw SocialFailure(result.error)
+                }
+            }
+        }
+
         private fun person(value: ApiAccount) {
             val account = value.toAccount()
             people += account
@@ -277,7 +313,7 @@ class SocialRepository @Inject constructor(
             val value = feed.value
             return when (feed.kind) {
                 SocialKind.ACCOUNTS -> {
-                    users.searchAccounts(queryValue(value.removePrefix("@"))).socialResult().items.forEach(::person)
+                    accountMatches(value.removePrefix("@")).forEach(::person)
                     null
                 }
 
@@ -299,7 +335,24 @@ class SocialRepository @Inject constructor(
                 SocialKind.FAVOURITES -> statuses(statuses.listFavourites(cursor = cursor).socialResult())
 
                 SocialKind.PROFILE -> {
-                    val page = timelines.listAccountStatuses(UUID.fromString(value), cursor = cursor).socialResult()
+                    val id = UUID.fromString(value)
+                    val scope = feed.scope
+                    if (cursor == null && (scope == ProfileScope.POSTS || scope == ProfileScope.REPLIES)) {
+                        for (pin in timelines.listAccountStatuses(id, pinned = true).socialResult().items) {
+                            store(pin)
+                            val pinnedId = pin.id.toString()
+                            rows += row(pinnedId).copy(postId = pinnedId, metadata = "pinned")
+                        }
+                    }
+                    val page = timelines.listAccountStatuses(
+                        id,
+                        excludeReplies = scope == ProfileScope.POSTS,
+                        onlyMedia = scope == ProfileScope.MEDIA,
+                        onlyLinks = scope == ProfileScope.LINKS,
+                        articles = scope == ProfileScope.ARTICLES,
+                        tagged = feed.tag?.let(::queryValue),
+                        cursor = cursor,
+                    ).socialResult()
                     page.items.forEach(::post)
                     page.nextCursor
                 }

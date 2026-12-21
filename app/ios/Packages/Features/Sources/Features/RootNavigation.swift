@@ -1,47 +1,49 @@
-/// The navigation of a scene's root: the destination it shows, and the destination open in the overflow list's tab,
-/// which stays open while another tab is selected. A scene saves it and restores it when the system relaunches the
-/// app (ADR-0009 §3).
+/// A window saves destinations rather than tab indices, so rearrangement or rotation never changes
+/// the displayed destination. Its More stack remains independent of a directly selected tab.
 struct RootNavigation: Hashable, Sendable, RawRepresentable {
-    /// What the root shows.
     private(set) var selection: RootSelection
-    /// The overflow destination open in the overflow list's tab, if any.
     private(set) var overflowDestination: TopLevelDestination?
 
     init(selection: RootSelection = .destination(.home), overflowDestination: TopLevelDestination? = nil) {
         self.selection = selection
-        self.overflowDestination = overflowDestination.flatMap { RootSelection.destination($0).overflowDestination }
-        if let destination = selection.overflowDestination { self.overflowDestination = destination }
+        self.overflowDestination = overflowDestination
     }
 
-    /// The selected tab. In compact width an overflow destination is shown in the overflow list's tab; in regular
-    /// width the overflow list has no tab, so Home stands for it.
-    func tab(isCompact: Bool) -> RootSelection {
-        if isCompact {
-            selection.overflowDestination == nil ? selection : .overflowList
-        } else {
-            selection == .overflowList ? .destination(.home) : selection
+    func resolved(in layout: NavigationLayout) -> Self {
+        var resolved = self
+        if let overflowDestination, !layout.menu.contains(overflowDestination) {
+            resolved.overflowDestination = nil
         }
+        switch selection {
+        case .destination(let value):
+            let destination = layout.contains(value) ? value : layout.first
+            resolved.selection = .destination(destination)
+            if layout.menu.contains(destination) { resolved.overflowDestination = destination }
+        case .overflowList:
+            if layout.menu.isEmpty { resolved.selection = .destination(layout.first) }
+        }
+        return resolved
     }
 
-    /// Selects `tab`. Selecting the overflow list's tab shows the destination that was open in it.
-    mutating func select(tab: RootSelection) {
+    func tab(in layout: NavigationLayout) -> RootSelection {
+        let current = resolved(in: layout)
+        if case .destination(let value) = current.selection, layout.bar.contains(value) { return .destination(value) }
+        return .overflowList
+    }
+
+    mutating func select(tab: RootSelection, in layout: NavigationLayout) {
+        self = resolved(in: layout)
         if tab == .overflowList {
             selection = overflowDestination.map(RootSelection.destination) ?? .overflowList
         } else {
             selection = tab
-            if let destination = tab.overflowDestination { overflowDestination = destination }
         }
+        self = resolved(in: layout)
     }
 
-    /// The stack of the overflow list's tab.
-    var overflowPath: [TopLevelDestination] {
-        overflowDestination.map { [$0] } ?? []
-    }
-
-    /// Sets the stack of the overflow list's tab, which the list's tab shows.
-    mutating func setOverflowPath(_ path: [TopLevelDestination]) {
-        overflowDestination = path.last.flatMap { RootSelection.destination($0).overflowDestination }
-        selection = overflowDestination.map(RootSelection.destination) ?? .overflowList
+    mutating func openMenu(_ destination: TopLevelDestination?) {
+        overflowDestination = destination
+        selection = destination.map(RootSelection.destination) ?? .overflowList
     }
 
     init?(rawValue: String) {

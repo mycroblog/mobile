@@ -53,7 +53,11 @@ data class ReaderContext(val origin: String, val accountId: String? = null) {
 }
 
 /** The server a reader chose, and the timelines it offers them; [timelines] is empty until the instance is read. */
-data class Reader(val server: ServerAddress, val timelines: List<PublicTimeline>) {
+data class Reader(
+    val server: ServerAddress,
+    val timelines: List<PublicTimeline>,
+    val navigation: ServerNavigation? = null,
+) {
     val context: ReaderContext
         get() = ReaderContext(server.origin)
 }

@@ -9,6 +9,7 @@ public struct Instance: Sendable, Hashable, Codable {
     public var timelines: InstanceTimelines
     /// Whether the server is the home of one person alone.
     public var isSingleUser: Bool
+    public var navigation: ServerNavigation?
 
     public init(
         name: String,
@@ -95,4 +96,54 @@ public enum InstanceLookupError: Error, Sendable, Hashable {
     case notMycroblog
     /// The server answered with a problem document; `title` is its summary, localized from `Accept-Language`.
     case problem(title: String, status: Int)
+}
+
+/// The last order and visibility advertised by one server. The reader's local order is separate.
+public struct ServerNavigation: Sendable, Hashable, Codable {
+    public let bar: [String]
+    public let menu: [String]
+    public let voiceEnabled: Bool
+    public let supporters: InstanceAudience
+    public let plansEnabled: Bool
+    public let tipsEnabled: Bool
+    public let funding: FundingProgress?
+
+    public init(
+        bar: [String], menu: [String], voiceEnabled: Bool, supporters: InstanceAudience, plansEnabled: Bool = false,
+        tipsEnabled: Bool = false, funding: FundingProgress? = nil
+    ) {
+        self.bar = bar
+        self.menu = menu
+        self.voiceEnabled = voiceEnabled
+        self.supporters = supporters
+        self.plansEnabled = plansEnabled
+        self.tipsEnabled = tipsEnabled
+        self.funding = funding
+    }
+
+    public func supporterSections(signedIn: Bool) -> [AccountSection] {
+        var sections = [AccountSection]()
+        if plansEnabled { sections.append(.plans) }
+        if tipsEnabled { sections.append(.tips) }
+        if supporters == .everyone || (signedIn && supporters == .signedIn) { sections.append(.supporters) }
+        return sections
+    }
+}
+
+public struct FundingProgress: Sendable, Hashable, Codable {
+    public let month: String
+    public let percent: Int64
+    public let covered: Bool
+    public let estimated: Bool
+    public let income: String?
+    public let target: String?
+
+    public init(month: String, percent: Int64, covered: Bool, estimated: Bool, income: String?, target: String?) {
+        self.month = month
+        self.percent = percent
+        self.covered = covered
+        self.estimated = estimated
+        self.income = income
+        self.target = target
+    }
 }

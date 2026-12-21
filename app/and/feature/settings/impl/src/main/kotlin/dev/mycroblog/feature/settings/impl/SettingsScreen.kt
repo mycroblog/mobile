@@ -100,6 +100,7 @@ class SettingsViewModel @Inject constructor(private val accounts: Accounts, read
 /** The settings with their ViewModel. */
 @Composable
 internal fun SettingsRoute(
+    onNavigation: () -> Unit,
     onChangeServer: () -> Unit,
     onAddAccount: () -> Unit,
     onSignIn: (ServerAddress) -> Unit,
@@ -123,6 +124,7 @@ internal fun SettingsRoute(
         onSwitch = viewModel::switchTo,
         onSignIn = onSignIn,
         onSignOut = viewModel::signOut,
+        onNavigation = if (selected != null) onNavigation else null,
         onSection = if (selected != null) { value -> section = value } else null,
         onUp = onUp,
     )
@@ -144,6 +146,7 @@ fun SettingsScreen(
     onSwitch: (SignedInAccount) -> Unit = {},
     onSignIn: (ServerAddress) -> Unit = {},
     onSignOut: (SignedInAccount) -> Unit = {},
+    onNavigation: (() -> Unit)? = null,
     onSection: ((dev.mycroblog.core.model.AccountSection) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
 ) {
@@ -176,6 +179,13 @@ fun SettingsScreen(
                     modifier = Modifier.clickable(onClick = onAddAccount),
                 ) {
                     Text(stringResource(R.string.settings_add_account))
+                }
+            }
+            if (onNavigation != null) {
+                item {
+                    ListItem(modifier = Modifier.clickable(onClick = onNavigation)) {
+                        Text(stringResource(R.string.tools_navigation))
+                    }
                 }
             }
             if (onSection != null) {

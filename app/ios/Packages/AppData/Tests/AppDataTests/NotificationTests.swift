@@ -73,6 +73,17 @@ struct NotificationTests {
             id: id, kind: kind, createdAt: .now, isRead: false, account: StubServer.author, status: status)
     }
 
+    @Test func notificationTargetsSurviveTheStoreAndPushResolution() async throws {
+        var details = NotificationDetails()
+        details.interactionID = "request"
+        let approval = ServerNotification(
+            id: "one", kind: "quote_request", createdAt: .now, isRead: false, details: details)
+        await server.offer([approval], unread: 1)
+        #expect(try await sync.resolveNotification("one", in: context)?.details == details)
+        try await sync.refreshNotifications(in: context)
+        #expect(try await store.notifications(in: context).items.first?.details == details)
+    }
+
     @Test func markingThroughOneIDLeavesNewerNotificationsUnreadAndDismissRemovesOnlyOne() async throws {
         await server.offer([item("z"), item("a"), item("m")], unread: 3)
         try await sync.refreshNotifications(in: context)

@@ -28,4 +28,25 @@
     <string name="notifications_confirm_all">Mark all notifications through the latest one as read on every device?</string>
     <string name="notifications_dismiss">Dismiss</string>
     <string name="notifications_confirm_dismiss">Dismiss this notification on every device?</string>
+    <string name="notifications_filtered">Matches filter: %1$s</string>
+    <string name="notifications_all">All</string>
+    <string name="notifications_mentions">Mentions</string>
+    <plurals name="notifications_held">
+        <item quantity="one">Held notifications (%1$d from %2$d account)</item>
+        <item quantity="other">Held notifications (%1$d from %2$d accounts)</item>
+    </plurals>
+    <string name="notifications_follows">Follow requests (%1$s)</string>
+    <string name="notifications_interactions">Awaiting approval (%1$s)</string>
+    <string name="notifications_done">Accepted</string>
+    <string name="notifications_declined">Declined</string>
+    <string name="notifications_follow_back">Follow back</string>
+    <string name="notifications_approve">Approve</string>
+    <string name="notifications_decline">Decline</string>
+    <string name="notifications_confirm_group">Dismiss every notification in this group on every device?</string>
+    <plurals name="notifications_group">
+        <item quantity="one">%1$s and %2$d other</item>
+        <item quantity="other">%1$s and %2$d others</item>
+    </plurals>
+    <string name="notifications_follow_queued">Follow queued</string>
+    <string name="notifications_notice_unavailable">This notification is no longer available.</string>
 </resources>

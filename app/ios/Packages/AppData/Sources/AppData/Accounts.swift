@@ -216,7 +216,10 @@ public final class AccountManager: ReaderAccounts {
         } catch {
             throw SignInError(error)
         }
-        account.publicTimelines = (try? await client.instance())?.publicTimelinesForAccounts ?? []
+        if let instance = try? await client.instance() {
+            account.publicTimelines = instance.publicTimelinesForAccounts
+            account.navigation = instance.navigation
+        }
         do {
             try credentials.save(credential, as: account.id)
         } catch {
@@ -240,8 +243,9 @@ public final class AccountManager: ReaderAccounts {
             let client = APIClient(origin: account.origin, session: session, tokens: tokens(of: account))
             do {
                 var updated = try await client.signedInAccount()
-                updated.publicTimelines =
-                    (try? await client.instance())?.publicTimelinesForAccounts ?? account.publicTimelines
+                let instance = try? await client.instance()
+                updated.publicTimelines = instance?.publicTimelinesForAccounts ?? account.publicTimelines
+                updated.navigation = instance?.navigation ?? account.navigation
                 guard updated.accountID == account.accountID, updated != account else { continue }
                 change { accounts in
                     for index in accounts.indices where accounts[index].id == account.id { accounts[index] = updated }

@@ -69,12 +69,17 @@ public struct PostPoll: Codable, Hashable, Sendable {
     }
 }
 
+public enum ProfileScope: Hashable, Sendable, Codable {
+    case posts, replies, media, links, articles
+    case tagged(String)
+}
+
 public enum SocialFeed: Hashable, Sendable, Codable {
     case accounts(String)
     case posts(String)
     case tags(String)
     case hashtag(String)
-    case accountPosts(String)
+    case accountPosts(String, ProfileScope = .posts)
     case followers(String)
     case following(String)
     case bookmarks, favourites, conversations
@@ -114,6 +119,8 @@ public enum SocialEntry: Hashable, Sendable, Identifiable {
 }
 
 public struct SocialPage: Sendable, Equatable {
+    /// Profile pins belong to the feed, including when the viewer cannot see the author's pin flag.
+    public var pinnedIDs: Set<String> = []
     /// Includes the original status of each boost, before the UI resolves it.
     public var records: PostPage?
     public var entries: [SocialEntry]
@@ -216,7 +223,9 @@ public protocol SocialService: CommunityService, DraftService, PostDetailService
     func source(_ id: String) async throws -> PostSource
     func changePost(_ post: Post, action: PostAction) async throws -> PostPage
     func deletePost(_ id: String) async throws
-    func report(account: String, post: String?, comment: String) async throws
+    func reportRules() async throws -> [ReportRule]
+    func reportPosts(account: String, cursor: String?) async throws -> PostPage
+    func report(_ report: ReportDraft, key: String) async throws
 }
 
 public enum SocialChange: Sendable {

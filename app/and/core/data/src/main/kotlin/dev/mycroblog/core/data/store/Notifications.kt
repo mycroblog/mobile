@@ -17,6 +17,7 @@ data class NotificationEntity(
     @ColumnInfo(name = "voice_room_id") val voiceRoomId: String? = null,
     @ColumnInfo(name = "actor_id") val actorId: String?,
     @ColumnInfo(name = "post_id") val postId: String?,
+    val details: String? = null,
 )
 
 @Entity(tableName = "notification_states", primaryKeys = ["context"])
@@ -34,6 +35,7 @@ data class NotificationRow(
     val seen: Boolean,
     @ColumnInfo(name = "event_id") val eventId: String? = null,
     @ColumnInfo(name = "voice_room_id") val voiceRoomId: String? = null,
+    val details: String? = null,
     val actor: String?,
     @Embedded val status: TimelineRow?,
 )
