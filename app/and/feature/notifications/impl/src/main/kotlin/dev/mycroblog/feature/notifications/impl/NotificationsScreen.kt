@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -78,7 +79,14 @@ internal fun NotificationsScreen(
         PullToRefreshBox(isRefreshing = model.busy && page.loaded, onRefresh = {
             model.load(context)
         }, modifier = modifier) {
-            LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val list = rememberLazyListState()
+            val newest = rows.firstOrNull()?.id
+            // Capture the position before lazy layout anchors the old first notification by key.
+            val followNewest = remember(context, newest) { !list.canScrollBackward }
+            LaunchedEffect(context, newest) {
+                if (followNewest && newest != null) list.scrollToItem(0)
+            }
+            LazyColumn(Modifier.fillMaxSize(), state = list, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (requestPush != null) {
                     item {
                         TextButton(onClick = requestPush) {
