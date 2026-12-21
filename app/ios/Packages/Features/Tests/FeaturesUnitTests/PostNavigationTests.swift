@@ -93,6 +93,78 @@ struct PostNavigationTests {
         #expect(geometry.adjustment() == nil)
     }
 
+    @Test func scrollingWithoutPhaseCallbacksCannotChaseAnAlignedBookmark() {
+        let geometry = PostListGeometry()
+        geometry.viewport(top: 60, height: 500, offset: 900, contentHeight: 2000)
+        geometry.appear(saved: ReadingPosition(anchorID: "old"), focus: nil, ids: ["new", "old"])
+        geometry.measure("old", frame: CGRect(x: 0, y: 60, width: 380, height: 100))
+        #expect(geometry.adjustment() == nil)
+
+        // The bookmarked row moves down the screen, then the lazy stack discards it.
+        geometry.viewport(top: 60, height: 500, offset: 700, contentHeight: 2000)
+        geometry.measure("old", frame: CGRect(x: 0, y: 260, width: 380, height: 100))
+        #expect(geometry.adjustment() == nil)
+        geometry.measure("old", frame: nil)
+        geometry.measure("new", frame: CGRect(x: 0, y: 30, width: 380, height: 250))
+        geometry.viewport(top: 60, height: 500, offset: 30, contentHeight: 2100)
+        #expect(geometry.adjustment() == nil)
+        var arrivals = 0
+        geometry.viewport(top: 60, height: 500, offset: 0, contentHeight: 2100) {
+            arrivals += 1
+            geometry.returnToTop()
+        }
+        geometry.viewport(top: 60, height: 500, offset: 0, contentHeight: 2150) { arrivals += 1 }
+        #expect(arrivals == 1)
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func aChangeOfInsetBeforeIdleDoesNotUndoANativeTopScroll() {
+        let geometry = PostListGeometry()
+        geometry.appear(saved: nil, focus: nil, ids: ["latest", "old"])
+        geometry.viewport(top: 100, height: 460, offset: 900, contentHeight: 2000)
+        geometry.remember(ReadingPosition(anchorID: "old"))
+        geometry.beginAnimation(from: 900)
+        geometry.viewport(top: 100, height: 460, offset: 0, contentHeight: 2000)
+        geometry.viewport(top: 60, height: 500, offset: 40, contentHeight: 2100)
+        var pinned = false
+        var cleared = false
+        geometry.endInteraction(
+            firstID: "latest", isThread: false, finalOffset: 40, onTop: { pinned = true },
+            save: { cleared = $0 == nil })
+        #expect(pinned && cleared)
+        geometry.contentChanged(ids: ["incoming", "latest", "old"], focus: nil)
+        geometry.measure("incoming", frame: CGRect(x: 0, y: 60, width: 380, height: 240))
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func scrollingAwayFromAClampedBookmarkDoesNotSeekItAgain() {
+        let geometry = PostListGeometry()
+        geometry.viewport(top: 60, height: 500, offset: 900, contentHeight: 1400)
+        geometry.appear(saved: ReadingPosition(anchorID: "last"), focus: nil, ids: ["new", "last"])
+        geometry.measure("last", frame: CGRect(x: 0, y: 400, width: 380, height: 160))
+        #expect(geometry.adjustment() == nil)
+        geometry.viewport(top: 60, height: 500, offset: 200, contentHeight: 1400)
+        geometry.measure("last", frame: nil)
+        geometry.measure("new", frame: CGRect(x: 0, y: 20, width: 380, height: 120))
+        #expect(geometry.adjustment() == nil)
+    }
+
+    @Test func aDragInterruptingANativeScrollOwnsTheNextPosition() {
+        let geometry = PostListGeometry()
+        geometry.appear(saved: nil, focus: nil, ids: ["first", "second"])
+        geometry.viewport(top: 60, height: 500, offset: 800, contentHeight: 1800)
+        geometry.beginAnimation(from: 800)
+        geometry.viewport(top: 60, height: 500, offset: 0, contentHeight: 1800)
+        geometry.beginInteraction(moved: true)
+        geometry.viewport(top: 60, height: 500, offset: 500, contentHeight: 1800)
+        geometry.measure("second", frame: CGRect(x: 0, y: 25, width: 380, height: 280))
+        var saved: ReadingPosition?
+        geometry.endInteraction(
+            firstID: "first", isThread: false, finalOffset: 500, onTop: { Issue.record("Drag interrupted the scroll") },
+            save: { saved = $0 })
+        #expect(saved == ReadingPosition(anchorID: "second", offset: 35))
+    }
+
     @Test func explicitReselectionCancelsAPendingSeekBeforeTheNextMeasurement() {
         let geometry = PostListGeometry()
         geometry.viewport(top: 50, height: 500, offset: 300, contentHeight: 2000)

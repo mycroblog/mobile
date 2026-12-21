@@ -21,7 +21,11 @@ final class PostListGeometry {
     @ObservationIgnored private var interacting = false
     @ObservationIgnored private var scrolled = false
     @ObservationIgnored private var animatingFrom: CGFloat?
+    @ObservationIgnored private var reachedTopDuringAnimation = false
     @ObservationIgnored private var anchor: ReadingPosition?
+    // Only an explicit restoration may seek an offscreen row. Once aligned, a bookmark
+    // can compensate for a layout change at rest, but must never reverse scrolling.
+    @ObservationIgnored private var alignedOffset: CGFloat?
     @ObservationIgnored private var locating = false
     @ObservationIgnored private var lastOffset: CGFloat?
     private(set) var revision = 0
@@ -48,6 +52,7 @@ final class PostListGeometry {
 
     func appear(saved: ReadingPosition?, focus: String?, ids: [String]) {
         active = true
+        alignedOffset = nil
         if !initialized {
             initialized = true
             anchor = saved ?? focus.map { ReadingPosition(anchorID: $0) }
@@ -57,6 +62,7 @@ final class PostListGeometry {
 
     func contentChanged(ids: [String], focus: String?) {
         if let anchor, !ids.contains(anchor.anchorID) {
+            alignedOffset = nil
             self.anchor = focus.flatMap { ids.contains($0) ? ReadingPosition(anchorID: $0) : nil }
         }
         locating = false
@@ -67,16 +73,30 @@ final class PostListGeometry {
     func disappear() {
         active = false
         animatingFrom = nil
+        reachedTopDuringAnimation = false
         interacting = false
         scrolled = false
     }
 
-    func viewport(top: CGFloat, height: CGFloat, offset: CGFloat, contentHeight: CGFloat) {
+    func viewport(
+        top: CGFloat, height: CGFloat, offset: CGFloat, contentHeight: CGFloat,
+        onNativeTop: () -> Void = {}
+    ) {
+        let arrived = active && self.offset > 1 && offset <= 1 && self.height.isFinite
         let reflow = inset != top || self.height != height || self.contentHeight != contentHeight
         inset = top
         self.height = height
         self.offset = offset
         self.contentHeight = contentHeight
+        // UIKit can move the viewport without a SwiftUI animation phase. A pending
+        // restoration may itself pass through zero while the lazy stack measures.
+        if arrived {
+            if animatingFrom != nil {
+                reachedTopDuringAnimation = true
+            } else if !interacting, anchor == nil || alignedOffset != nil, lastOffset == nil {
+                onNativeTop()
+            }
+        }
         if reflow { invalidate() }
     }
 
@@ -84,6 +104,9 @@ final class PostListGeometry {
         let first = frames.isEmpty
         frames[id] = frame
         guard let anchor else { return }
+        if let alignedOffset {
+            guard id == anchor.anchorID, frame != nil, abs(offset - alignedOffset) < 1 else { return }
+        }
         if id == anchor.anchorID || first { invalidate() }
     }
 
@@ -97,25 +120,33 @@ final class PostListGeometry {
     func adjustment() -> Adjustment? {
         guard active, !interacting, let anchor, height.isFinite, height > 0, !frames.isEmpty else { return nil }
         guard let delta = correction(for: anchor) else {
-            guard !locating, top != nil else { return nil }
+            guard alignedOffset == nil, !locating, top != nil else { return nil }
             locating = true
             return .locate(anchor.anchorID)
         }
         locating = false
         guard abs(delta) >= 1 else {
+            alignedOffset = offset
             lastOffset = nil
             return nil
         }
+        if let alignedOffset, abs(offset - alignedOffset) >= 1 { return nil }
         let destination = min(max(0, offset + delta), max(0, contentHeight - height))
-        guard destination.isFinite, abs(destination - offset) >= 1,
-            lastOffset.map({ abs($0 - destination) >= 1 }) ?? true
-        else { return nil }
+        guard destination.isFinite else { return nil }
+        // At a boundary a short list cannot put the bookmarked row any closer.
+        guard abs(destination - offset) >= 1 else {
+            alignedOffset = offset
+            lastOffset = nil
+            return nil
+        }
+        if let lastOffset, abs(lastOffset - destination) < 1 { return nil }
         lastOffset = destination
         return .offset(destination)
     }
 
     func remember(_ place: ReadingPosition?) {
         anchor = place
+        alignedOffset = place == nil ? nil : offset
         locating = false
         lastOffset = nil
         scrolled = false
@@ -125,6 +156,7 @@ final class PostListGeometry {
     /// Reading-position corrections are performed without animation.
     func beginAnimation(from offset: CGFloat) {
         animatingFrom = offset
+        reachedTopDuringAnimation = false
         interacting = true
     }
 
@@ -137,7 +169,10 @@ final class PostListGeometry {
     func beginInteraction(moved: Bool) {
         animatingFrom = nil
         interacting = true
-        scrolled = scrolled || moved
+        if moved && !scrolled {
+            remember(nil)
+            scrolled = true
+        }
     }
 
     /// Tracking includes a simple tap. It must never replace the row just opened
@@ -149,7 +184,9 @@ final class PostListGeometry {
         interacting = false
         defer { animatingFrom = nil }
         guard active else { return }
-        if !isThread, let start = animatingFrom, start > 1, (finalOffset ?? offset) <= 1 {
+        if !isThread, let start = animatingFrom, start > 1,
+            reachedTopDuringAnimation || (finalOffset ?? offset) <= 1
+        {
             returnToTop()
             save(nil)
             onTop()
@@ -238,7 +275,9 @@ struct PostList<Rows: View>: View {
         } action: { _, new in
             let height = new.size.height - new.inset - new.bottom
             guard height > 0, new.size.width > 0 else { return }
-            geometry.viewport(top: new.inset, height: height, offset: new.offset, contentHeight: new.contentHeight)
+            geometry.viewport(top: new.inset, height: height, offset: new.offset, contentHeight: new.contentHeight) {
+                if focus == nil { showTop() }
+            }
             if visibleHeight != height { visibleHeight = height }
         }
         .onScrollPhaseChange { _, phase, context in
@@ -249,7 +288,7 @@ struct PostList<Rows: View>: View {
             case .interacting, .decelerating: geometry.beginInteraction(moved: true)
             case .idle:
                 geometry.endInteraction(
-                    firstID: ids.first, isThread: focus != nil, finalOffset: offset, onTop: onTop, save: save)
+                    firstID: ids.first, isThread: focus != nil, finalOffset: offset, onTop: pinToTop, save: save)
             @unknown default: break
             }
         }
@@ -278,10 +317,16 @@ struct PostList<Rows: View>: View {
     private func showTop() {
         geometry.returnToTop()
         save(nil)
-        onTop()
-        var transaction = Transaction()
+        pinToTop()
+    }
+
+    private func pinToTop() {
+        var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
-        withTransaction(transaction) { position.scrollTo(edge: .top) }
+        withTransaction(transaction) {
+            onTop()
+            position.scrollTo(edge: .top)
+        }
     }
 
     private func remember(_ id: String) {
