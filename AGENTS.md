@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## 最重要方針
+
+人間はコードに一切関わらないため、人間の開発者のような非常に低速なコードジェネレーターはこのプロジェクトには存在しないものとして扱うこと。あらゆる手戻りはノーリスクでありその他の開発速度低下の言い訳に一切関係がない
+
 For coding agents working in this repository. This file is an index and a list of traps: it holds only what no
 check, tool, or code can tell you ([ADR-0000](docs/adr/0000-record-architecture-decisions.md)).
 
