@@ -23,6 +23,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,6 +89,43 @@ class NavigationLayoutTest {
         assertEquals(TopLevelDestination.NOTIFICATIONS.key, state.shownStacks.last().single())
         state.select(TopLevelDestination.PROFILE)
         assertEquals(profileDetail, state.shownStacks.last().last())
+    }
+
+    @Test
+    fun movingBetweenDestinationsIsToldFromMovingInOneAndLeavesTheirBarsAsTheyAre() {
+        val layout = resolve()
+        val state = RootNavigationState(
+            TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
+            NavBackStack<NavKey>(MoreKey),
+            mutableStateOf(layout.compact[0]),
+            mutableStateOf(false),
+            mutableStateOf(null),
+            mutableStateOf(true),
+            mutableStateOf(layout),
+        )
+        state.tap(layout.compact[1])
+        assertTrue(state.switched)
+        assertNull(state.navigateUp(layout.compact[0].key))
+        assertNull(state.navigateUp(layout.compact[1].key))
+        val detail = ProfileFeedKey(SocialKind.FOLLOW_REQUESTS)
+        state.navigate(detail)
+        assertNotNull(state.navigateUp(detail))
+        assertFalse(state.switched)
+        state.back()
+        assertFalse(state.switched)
+        state.openMore()
+        assertTrue(state.switched)
+        state.select(layout.overflow[0])
+        assertFalse(state.switched)
+        state.back()
+        assertTrue(state.showingMore)
+        assertFalse(state.switched)
+        state.back()
+        assertTrue(state.switched)
+        state.select(layout.overflow[0])
+        assertNotNull(state.navigateUp(layout.overflow[0].key))
+        state.select(layout.compact[0])
+        assertNotNull(state.navigateUp(layout.overflow[0].key))
     }
 
     @Test

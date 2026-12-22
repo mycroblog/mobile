@@ -66,12 +66,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
@@ -463,7 +465,19 @@ private fun ContextRoot(
                     predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
                 )
             } else {
-                NavDisplay(shown, sceneStrategies = listOf(listDetail), onBack = state::back)
+                val reading = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+                NavDisplay(
+                    shown,
+                    sceneStrategies = listOf(listDetail),
+                    onBack = state::back,
+                    transitionSpec = {
+                        if (state.switched) ScreenTransitions.fadeThrough() else ScreenTransitions.forward(reading)
+                    },
+                    popTransitionSpec = {
+                        if (state.switched) ScreenTransitions.fadeThrough() else ScreenTransitions.backward(reading)
+                    },
+                    predictivePopTransitionSpec = { ScreenTransitions.predictiveBack() },
+                )
             }
         }
     }
