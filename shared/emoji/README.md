@@ -2,7 +2,7 @@
 
 `emoji.json` has every emoji of Unicode by group, with its skin tones (`t`, light to dark) and its name and keywords in
 English and Japanese. Both apps bundle it. It is made from the data of Unicode and CLDR under the license in
-[LICENSE](LICENSE), and never edited by hand:
+[UnicodeLicense.txt](UnicodeLicense.txt), and never edited by hand:
 
 ```bash
 task emoji:generate

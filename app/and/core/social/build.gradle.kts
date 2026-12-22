@@ -44,7 +44,7 @@ constructor(private val files: FileSystemOperations) : DefaultTask() {
 
 val emojiAssets = tasks.register<EmojiAssets>("emojiAssets") {
     val shared = layout.settingsDirectory.dir("../../shared/emoji")
-    emoji.from(shared.file("emoji.json"), shared.file("LICENSE"))
+    emoji.from(shared.file("emoji.json"), shared.file("UnicodeLicense.txt"))
 }
 
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(emojiAssets, EmojiAssets::assets) }
