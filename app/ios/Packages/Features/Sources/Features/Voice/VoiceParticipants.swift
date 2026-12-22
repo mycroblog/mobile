@@ -67,7 +67,7 @@ private struct TalkingRing: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            RoundedRectangle(cornerRadius: 11)
+            Circle()
                 .stroke(.green, lineWidth: 3)
                 .padding(-3)
                 .opacity(talking ? 1 : 0)

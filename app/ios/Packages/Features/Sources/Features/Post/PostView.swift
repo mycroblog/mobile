@@ -21,6 +21,8 @@ struct PostView: View {
     var isFocused = false
     var openRelated: ((String) -> Void)?
     var rowIdentifier: String?
+    /// What of the post this row shows: a long article is many rows.
+    var part: PostPart = .whole
     @Environment(\.openAuthor) private var openAuthor
 
     private func related(_ id: String) {
@@ -56,11 +58,11 @@ struct PostView: View {
 
     private var canReadBody: Bool { post.article == nil || (isFocused && (!post.isSensitive || isMediaShown)) }
 
-    /// The avatar beside the post, or above it at the accessibility text sizes, where the text needs the width.
+    /// The avatar beside the author, or above at the accessibility text sizes, where the names need the width.
     private var avatarLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
     }
 
     var body: some View {
@@ -74,21 +76,26 @@ struct PostView: View {
             .padding(.vertical, 12)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                visiblePost
-                    .accessibilityIdentifier(rowIdentifier ?? "post-\(item.id)")
-                if !isContentHidden, let quote = post.quote {
-                    QuotedPostCard(quote: quote, open: related)
-                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
+                switch part {
+                case .whole, .opening: visiblePost.accessibilityIdentifier(rowIdentifier ?? "post-\(item.id)")
+                case .block(let index): articleBlock(index)
+                case .closing:
+                    VStack(alignment: .leading, spacing: 8) { closing }
+                        .padding(.top, 4)
+                        .padding(.bottom, 8)
                 }
-                if let socialModel {
+                if part.isLast, !isContentHidden, let quote = post.quote {
+                    QuotedPostCard(quote: quote, open: related)
+                }
+                if !part.isLast {
+                    EmptyView()
+                } else if let socialModel {
                     SocialPostControls(
                         model: socialModel, item: item, open: related, contentVisible: !isContentHidden
                     )
-                    .id(post.id)
-                    .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
+                    .id("controls-\(post.id)")
                 } else if !isContentHidden, !post.reactions.isEmpty {
                     PostReactions(post: post)
-                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
                         .padding(.bottom, 4)
                 }
             }.environment(
@@ -121,63 +128,32 @@ struct PostView: View {
                 } else {
                     Avatar(url: item.author.avatar).frame(width: avatarSize, height: avatarSize)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    header
-                    if let warning = post.displayedWarning {
-                        contentWarning(warning)
-                    }
-                    if !isContentHidden {
-                        if let article = post.article {
-                            Text(verbatim: article.title).font(.headline)
-                            Text(verbatim: article.summary).foregroundStyle(.secondary)
-                            if isFocused && post.isSensitive && post.media.isEmpty {
-                                Button(
-                                    isMediaShown ? LocalizedStringKey("Hide Article") : "Show Article",
-                                    action: toggleMedia)
-                            }
-                        }
-                        if canReadBody, !post.content.isEmpty {
-                            PostContentView(blocks: post.content)
-                                .font(isFocused ? .title3 : .body)
-                                // All of it, whatever height a list proposes for the row.
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        // Below, the actions of a signed-in reader take the votes of an open poll.
-                        if let poll = post.poll, socialModel == nil || !poll.isOpen() { PollView(poll: poll) }
-                        if let card = post.card {
-                            PostLinkPreview(card: card, hidden: post.isSensitive && !isMediaShown)
-                            if post.isSensitive && card.image != nil {
-                                Button(
-                                    isMediaShown ? LocalizedStringKey("Hide Preview") : "Show Preview",
-                                    action: toggleMedia)
-                            }
-                        }
-                        if !post.media.isEmpty || post.omittedMediaCount > 0 {
-                            MediaGrid(
-                                media: post.media,
-                                omittedCount: post.omittedMediaCount,
-                                isHidden: isMediaHidden,
-                                canHide: item.isMediaHidden && isMediaShown,
-                                toggle: toggleMedia,
-                                open: openMedia.map { openMedia in { index in openMedia(item, index) } },
-                                openPost: open
-                            )
-                        }
-                        if post.hasUnshownParts, let url = post.url {
-                            UnshownPartsLine(url: url)
-                        }
-                    }
-                    if isFocused {
-                        fullTime
-                    }
-                    if socialModel == nil {
-                        PostCountsView(counts: post.counts)
+                header
+            }
+            if let warning = post.displayedWarning {
+                contentWarning(warning)
+            }
+            if !isContentHidden {
+                if let article = post.article {
+                    Text(verbatim: article.title).font(isFocused ? .title.bold() : .headline)
+                    Text(verbatim: article.summary).foregroundStyle(.secondary)
+                    if isFocused && post.isSensitive && post.media.isEmpty {
+                        Button(isMediaShown ? LocalizedStringKey("Hide Article") : "Show Article", action: toggleMedia)
                     }
                 }
+                // The media of an article are its cover.
+                if post.article != nil { media }
+                if part == .whole, canReadBody, !post.content.isEmpty {
+                    PostContentView(blocks: post.content)
+                        .font(isFocused ? .title3 : .body)
+                        // All of it, whatever height a list proposes for the row.
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            if part == .whole { closing }
         }
         .padding(.top, 12)
-        .padding(.bottom, !isContentHidden && (socialModel != nil || !post.reactions.isEmpty) ? 2 : 12)
+        .padding(.bottom, part == .opening || hasActionsBelow ? 4 : 12)
         .contentShape(Rectangle())
         .onTapGesture { open?() }
         .accessibilityElement(children: .combine)
@@ -207,7 +183,7 @@ struct PostView: View {
             if !isContentHidden, post.article != nil, post.media.isEmpty, isFocused, post.isSensitive {
                 Button(isMediaShown ? LocalizedStringKey("Hide Article") : "Show Article", action: toggleMedia)
             }
-            if !isContentHidden, post.hasUnshownParts, let url = post.url {
+            if part == .whole, !isContentHidden, post.hasUnshownParts, let url = post.url {
                 Button("Open on the Web") { openURL(url) }
             }
             ForEach(Array(links.enumerated()), id: \.offset) { _, link in
@@ -217,6 +193,54 @@ struct PostView: View {
                     Text(verbatim: link.title)
                 }
             }
+        }
+    }
+
+    private var hasActionsBelow: Bool { !isContentHidden && (socialModel != nil || !post.reactions.isEmpty) }
+
+    /// One block of the body of an opened article, in a row of its own.
+    private func articleBlock(_ index: Int) -> some View {
+        PostContentView(blocks: post.content.indices.contains(index) ? [post.content[index]] : [])
+            .font(.title3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 4)
+    }
+
+    /// What follows the text of the post.
+    @ViewBuilder private var closing: some View {
+        if !isContentHidden {
+            // Below, the actions of a signed-in reader take the votes of an open poll.
+            if let poll = post.poll, socialModel == nil || !poll.isOpen() { PollView(poll: poll) }
+            if let card = post.card {
+                PostLinkPreview(card: card, hidden: post.isSensitive && !isMediaShown)
+                if post.isSensitive && card.image != nil {
+                    Button(isMediaShown ? LocalizedStringKey("Hide Preview") : "Show Preview", action: toggleMedia)
+                }
+            }
+            if post.article == nil { media }
+            if post.hasUnshownParts, let url = post.url {
+                UnshownPartsLine(url: url)
+            }
+        }
+        if isFocused {
+            fullTime
+        }
+        if socialModel == nil {
+            PostCountsView(counts: post.counts)
+        }
+    }
+
+    @ViewBuilder private var media: some View {
+        if !post.media.isEmpty || post.omittedMediaCount > 0 {
+            MediaGrid(
+                media: post.media,
+                omittedCount: post.omittedMediaCount,
+                isHidden: isMediaHidden,
+                canHide: item.isMediaHidden && isMediaShown,
+                toggle: toggleMedia,
+                open: openMedia.map { openMedia in { index in openMedia(item, index) } },
+                openPost: open
+            )
         }
     }
 
@@ -306,7 +330,7 @@ struct PostView: View {
 
     /// The links of the content the reader can reach, in order, with what they read as.
     private var links: [(title: String, url: URL)] {
-        guard !isContentHidden, canReadBody else { return [] }
+        guard part == .whole, !isContentHidden, canReadBody else { return [] }
         var links: [(title: String, url: URL)] = []
         for block in post.content {
             var current: (title: String, link: ContentLink)?
@@ -371,12 +395,12 @@ struct Avatar: View {
                 placeholder
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(Circle())
         .accessibilityHidden(true)
     }
 
     private var placeholder: some View {
-        Image(systemName: "person.crop.square.fill")
+        Image(systemName: "person.crop.circle.fill")
             .resizable()
             .foregroundStyle(.tertiary)
     }

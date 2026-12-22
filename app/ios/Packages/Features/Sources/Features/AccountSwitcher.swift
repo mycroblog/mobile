@@ -165,7 +165,7 @@ private struct AccountAvatar: View {
     var body: some View {
         Group {
             if let url = account.avatar {
-                Avatar(url: url).clipShape(Circle())
+                Avatar(url: url)
             } else {
                 Circle().fill(.tint.opacity(0.15)).overlay {
                     Text(verbatim: String(account.username.prefix(1)).uppercased())

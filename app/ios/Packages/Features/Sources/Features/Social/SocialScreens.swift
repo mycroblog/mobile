@@ -602,7 +602,7 @@ private struct ConversationSummary: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 Avatar(url: people[1].avatar)
                     .frame(width: avatarSize * 0.7, height: avatarSize * 0.7)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 8))
+                    .background(.background, in: Circle())
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             .frame(width: avatarSize, height: avatarSize)
