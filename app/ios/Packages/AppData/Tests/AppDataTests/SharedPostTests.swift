@@ -69,4 +69,44 @@ struct SharedPostTests {
         #expect(!FileManager.default.fileExists(atPath: inbox.file(media).path(percentEncoded: false)))
         #expect(inbox.pending().isEmpty)
     }
+
+    @Test func aShareWhoseFileIsGoneIsKeptAsUnsent() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let inbox = ShareInbox(directory: directory.appending(path: "Shares"), appGroup: nil)
+        let store = try PostingStore(directory: directory.appending(path: "Outbox")) { _ in account }
+        let provider = directory.appending(component: "input.png")
+        try Data([1, 2, 3]).write(to: provider)
+        let media = try ShareDelivery(inbox: inbox).stage(provider, mimeType: "image/png")
+        var draft = PostDraft()
+        draft.text = "Shared"
+        draft.media = [media]
+        try inbox.submit(SharedPost(context: account.context, draft: draft, now: .now.addingTimeInterval(-180)))
+        try FileManager.default.removeItem(at: inbox.file(media))
+        let receiver = ShareReceiver(inbox: inbox, store: store)
+        let posts = await receiver.receive(finished: nil)
+        #expect(posts.first?.isUnsent == true && posts.first?.failure == .missingFile)
+        #expect(posts.first?.draft.text == "Shared")
+        #expect(inbox.pending().isEmpty)
+        #expect(await receiver.takeFailures().isEmpty)
+    }
+
+    @Test func aShareThatCannotBeTakenOverIsReportedOnceAndStays() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let inbox = ShareInbox(directory: directory.appending(path: "Shares"), appGroup: nil)
+        let outbox = directory.appending(path: "Outbox")
+        let store = try PostingStore(directory: outbox) { _ in account }
+        let provider = directory.appending(component: "input.png")
+        try Data([1, 2, 3]).write(to: provider)
+        let media = try ShareDelivery(inbox: inbox).stage(provider, mimeType: "image/png")
+        var draft = PostDraft()
+        draft.media = [media]
+        try inbox.submit(SharedPost(context: account.context, draft: draft, now: .now.addingTimeInterval(-180)))
+        try FileManager.default.removeItem(at: store.file(media.id).deletingLastPathComponent())
+        let receiver = ShareReceiver(inbox: inbox, store: store)
+        #expect(await receiver.receive(finished: nil).isEmpty)
+        #expect(await receiver.takeFailures() == [draft.id])
+        #expect(await receiver.receive(finished: nil).isEmpty)
+        #expect(await receiver.takeFailures().isEmpty)
+        #expect(inbox.pending().count == 1)
+    }
 }

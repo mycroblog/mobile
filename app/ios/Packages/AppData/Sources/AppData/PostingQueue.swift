@@ -49,7 +49,12 @@ public final class PostingQueue: PostOutbox {
 
     /// Reconcile system transfers and local posts both on a normal launch and on a background wake.
     public func start() {
-        if receiver != nil { Task { await receiveShares() } }
+        if let shareInbox {
+            Task {
+                shareInbox.removeAbandoned()
+                await receiveShares()
+            }
+        }
         guard let records = try? store.writer.read({ try StoredPost.read($0, where: "sendKey IS NOT NULL") })
         else { return }
         for post in records where !post.isUnsent {
@@ -77,6 +82,7 @@ public final class PostingQueue: PostOutbox {
                 run(key)
             }
         }
+        for id in await receiver.takeFailures() { await ShareNotice.show(id) }
     }
 
     @MainActor public func handleEvents(identifier: String, completion: @escaping () -> Void) {

@@ -19,19 +19,19 @@ struct VoiceAndSettingsTests {
         let transport = StubTransport(status: .ok, contentType: "application/json", body: body)
         let client = APIClient(origin: origin, transport: transport)
         let page = try await client.rooms(history: true, tag: "", cursor: nil)
-        #expect(page.entries.map(\.available) == [true, false])
-        #expect(page.entries.first?.endedAt == nil)
-        #expect(page.entries.last?.endedAt != nil)
-        #expect(page.entries.last?.endReason == "time_limit")
+        #expect(page.items.map(\.open) == [true, false])
+        #expect(page.items.first?.endedAt == nil)
+        #expect(page.items.last?.endedAt != nil)
+        #expect(page.items.last?.endReason == "time_limit")
     }
 
     @Test func closedRoomsNeedNoHostOrName() async throws {
         let body = Data(#"{"id":"room","state":"ended"}"#.utf8)
         let transport = StubTransport(status: .ok, contentType: "application/json", body: body)
         let summary = try await APIClient(origin: origin, transport: transport).roomSummary("room")
-        #expect(!summary.available)
-        #expect(summary.title.isEmpty)
-        #expect(summary.subtitle.isEmpty)
+        #expect(!summary.open)
+        #expect(summary.name.isEmpty)
+        #expect(summary.host == nil)
     }
 
     @Test func policyEditsUseTheAccountScopedEndpoint() async throws {

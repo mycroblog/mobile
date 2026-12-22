@@ -137,6 +137,8 @@ nonisolated struct ZoneChoice: Hashable, Identifiable, Sendable {
 
 struct TimeZonePicker: View {
     @Binding var selection: String?
+    /// Whether the zone of the device can be followed instead of one that is named.
+    var followsDevice = true
     @State private var zones: [ZoneChoice] = []
     @State private var query = ""
     @Environment(\.locale) private var locale
@@ -144,7 +146,7 @@ struct TimeZonePicker: View {
 
     var body: some View {
         List {
-            if query.isEmpty {
+            if followsDevice, query.isEmpty {
                 ChoiceRow(chosen: selection == nil, choose: { choose(nil) }) { Text("Use Device Settings") }
             }
             ForEach(zones.filter { $0.matches(query) }) { zone in

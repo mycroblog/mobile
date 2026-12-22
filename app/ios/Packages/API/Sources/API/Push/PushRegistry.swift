@@ -6,11 +6,14 @@ public struct PushRegistration: Codable, Sendable {
     public let relay: RelayRegistration
     public let keys: WebPushKeys
     public let vapidKey: String
+    /// The notification types the server was asked for, or nil when it was not asked yet.
+    public let alerts: [String]?
 
-    public init(relay: RelayRegistration, keys: WebPushKeys, vapidKey: String) {
+    public init(relay: RelayRegistration, keys: WebPushKeys, vapidKey: String, alerts: [String]? = nil) {
         self.relay = relay
         self.keys = keys
         self.vapidKey = vapidKey
+        self.alerts = alerts
     }
 }
 

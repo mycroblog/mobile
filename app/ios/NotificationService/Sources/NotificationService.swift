@@ -19,8 +19,14 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         Task { [delivery] in
-            let alert = try? await message.alert(for: account, registry: registry)
-            delivery.finish(alert)
+            guard let alert = try? await message.alert(for: account, registry: registry) else {
+                delivery.finish()
+                return
+            }
+            // What the message itself says is ready before the server is asked for more.
+            delivery.keep(alert)
+            if let detailed = try? await message.detailed(alert, for: account) { delivery.keep(detailed) }
+            delivery.finish()
         }
     }
 
@@ -33,6 +39,7 @@ final class NotificationService: UNNotificationServiceExtension {
 private final class Delivery: @unchecked Sendable {
     private let lock = NSLock()
     private var deliver: ((PushMessage.Alert?) -> Void)?
+    private var best: PushMessage.Alert?
 
     func begin(
         _ handler: @escaping (UNNotificationContent) -> Void, registration: String,
@@ -43,13 +50,21 @@ private final class Delivery: @unchecked Sendable {
                 let content = UNMutableNotificationContent()
                 content.title = "mycroblog"
                 content.body = String(localized: "New notification")
+                content.sound = .default
                 content.userInfo = ["registration": registration]
-                if let account = registry.account(for: registration, among: directory.load()) {
+                let accounts = directory.load()
+                if let account = registry.account(for: registration, among: accounts) {
                     content.title = account.displayName.isEmpty ? account.address : account.displayName
                     content.threadIdentifier = registration
                     content.targetContentIdentifier = account.id
                     if let alert {
-                        content.body = alert.body
+                        if let excerpt = alert.excerpt {
+                            content.title = alert.sentence
+                            content.body = excerpt
+                            if accounts.count > 1 { content.subtitle = account.address }
+                        } else {
+                            content.body = alert.sentence
+                        }
                         content.userInfo["notificationID"] = alert.id
                     }
                 }
@@ -58,10 +73,15 @@ private final class Delivery: @unchecked Sendable {
         }
     }
 
-    func finish(_ alert: PushMessage.Alert? = nil) {
-        let handler = lock.withLock {
+    /// The alert to deliver, now that this much of it is known.
+    func keep(_ alert: PushMessage.Alert) {
+        lock.withLock { best = alert }
+    }
+
+    func finish() {
+        let (handler, alert) = lock.withLock {
             defer { deliver = nil }
-            return deliver
+            return (deliver, best)
         }
         handler?(alert)
     }

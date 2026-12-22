@@ -2,85 +2,40 @@ import Domain
 import SwiftUI
 
 struct EventBoardScreen: View {
-    let detail: EventDetail
-    let session: ReaderSession
-    let account: SignedInAccount
+    let event: EventInfo
+    let model: SocialModel
     @Environment(\.posting) private var posting
-    @State private var rows = PagedRows<TimelineItem>()
-    @State private var selected: String?
+
+    /// The composer, when it writes for this account.
+    private var writer: Posting? { posting?.account.id == model.account.id ? posting : nil }
 
     var body: some View {
-        List {
-            if detail.event?.canWriteBoard != true { Text("This board is read-only.").foregroundStyle(.secondary) }
-            ForEach(rows.items) { item in
-                EventBoardRow(item: item, open: { selected = $0 })
+        Group {
+            if event.canReadBoard {
+                SocialList(model: model, feed: .eventBoard(event.id)) { EmptyView() }
+            } else {
+                ContentUnavailableView("Board Unavailable", systemImage: "text.bubble")
             }
-            PageFooter(rows: rows, empty: "No board posts yet.", load: load)
         }
-        .listStyle(.plain)
         .navigationTitle("Event Board")
         .toolbar {
-            if detail.event?.canWriteBoard == true, let posting, posting.account.id == account.id {
-                Button("Post to Board", systemImage: "square.and.pencil") { posting.openBoard(detail.id) }
+            if event.canWriteBoard, let writer {
+                Button("Post to Board", systemImage: "square.and.pencil") { writer.openBoard(event.id) }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let posting, posting.account.id == account.id {
-                OutboxRows(context: account.context, outbox: posting.outbox, eventID: detail.id) {
-                    Task { await load(false) }
+            VStack(spacing: 0) {
+                if event.canReadBoard && !event.canWriteBoard {
+                    Text("This board is read-only.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(8).background(.bar)
+                }
+                if let writer {
+                    OutboxRows(context: model.account.context, outbox: writer.outbox, eventID: event.id) {
+                        model.touch(.eventBoard(event.id))
+                    }
                 }
             }
-        }
-        .navigationDestination(item: $selected) { id in
-            EventBoardThread(session: session, account: account, id: id)
-        }
-        .task { await load(false) }
-        .refreshable { await load(false) }
-    }
-
-    private func load(_ more: Bool) async {
-        await rows.load(more: more) { cursor in
-            let page = try await detail.client.board(detail.id, cursor: cursor)
-            return ItemsPage(page.items, cursor: page.nextCursor)
-        }
-    }
-}
-
-private struct EventBoardRow: View {
-    let item: TimelineItem
-    let open: (String) -> Void
-    @State private var content = false
-    @State private var media = false
-
-    var body: some View {
-        PostView(
-            item: item, isContentOpen: content, isMediaShown: media,
-            toggleContent: { content.toggle() }, toggleMedia: { media.toggle() }, open: { open(item.post.id) },
-            openRelated: open
-        )
-        .buttonStyle(.borderless)
-    }
-}
-
-private struct EventBoardThread: View {
-    let session: ReaderSession
-    let account: SignedInAccount
-    let id: String
-    @State private var next: String?
-    @State private var position: ReadingPosition?
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        if let thread = session.threadModel(of: id, in: account.context) {
-            ThreadScreen(
-                model: thread, open: { next = $0 }, back: { dismiss() },
-                savedPosition: position, savePosition: { position = $0 }
-            )
-            .navigationDestination(item: $next) { selected in
-                EventBoardThread(session: session, account: account, id: selected)
-            }
-        } else {
-            ContentUnavailableView("Post Unavailable", systemImage: "eye.slash")
         }
     }
 }

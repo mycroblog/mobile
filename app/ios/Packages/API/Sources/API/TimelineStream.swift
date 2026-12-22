@@ -39,15 +39,18 @@ extension APIClient {
         guard UUID(uuidString: id) != nil else { throw TimelineLoadError.invalidAnswer }
         let url = Self.baseURL(of: origin).appending(path: "voice/rooms").appending(component: id)
             .appending(path: "stream").appending(queryItems: [URLQueryItem(name: "session", value: session)])
-        try await streamFrames(url, allowMissing: true) { frame in
-            guard let event = try frame?.voiceEvent() else { return }
-            try await receive(event)
-            if case .closed = event { throw CancellationError() }
-        }
+        try await streamFrames(
+            url, allowMissing: true, interrupted: { try await receive(.interrupted) },
+            receive: { frame in
+                guard let event = try frame?.voiceEvent() else { return }
+                try await receive(event)
+                if case .closed = event { throw CancellationError() }
+            })
     }
 
     private func streamFrames(
-        _ url: URL, allowMissing: Bool, receive: @Sendable (TimelineStreamFrame?) async throws -> Void
+        _ url: URL, allowMissing: Bool, interrupted: @Sendable () async throws -> Void = {},
+        receive: @Sendable (TimelineStreamFrame?) async throws -> Void
     ) async throws {
         guard let tokens else { throw AuthenticationError.signedOut }
         var attempt = 0
@@ -96,6 +99,7 @@ extension APIClient {
                 // A connection or an event was lost. The next .connected repairs the gap.
             }
             try Task.checkCancellation()
+            try await interrupted()
             if start.duration(to: .now) >= .seconds(60) { attempt = 0 }
             try await Task.sleep(
                 for: TimelineStreamPolicy.delay(attempt: attempt, status: status, retryAfter: retryAfter))
@@ -175,7 +179,11 @@ package struct TimelineStreamFrame {
             return .state(RoomInfo(try makeDecoder().decode(Components.Schemas.VoiceRoom.self, from: data)))
         case "signal": return .signal(String(decoding: data, as: UTF8.self))
         case "muted": return .muted
-        case "ended", "removed", "replaced": return .closed
+        case "ended": return .closed(.ended)
+        case "removed":
+            let end = try? JSONDecoder().decode(Components.Schemas.VoiceStreamEnd.self, from: data)
+            return .closed(end?.reason == .roomEnded ? .ended : .removed)
+        case "replaced": return .closed(.replaced)
         case "mic":
             let value = try JSONDecoder().decode(Components.Schemas.VoiceStreamMic.self, from: data)
             return .mic(value.participant, value.on)

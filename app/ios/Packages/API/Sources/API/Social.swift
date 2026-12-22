@@ -12,6 +12,7 @@ extension APIClient: SocialService {
 
     public func page(_ feed: SocialFeed, cursor: String? = nil) async throws -> SocialPage {
         switch feed {
+        case .eventBoard(let id): return SocialPage(try await board(id, cursor: cursor))
         case .blocks:
             switch try await generated.listBlocks(query: .init(cursor: cursor)) {
             case .ok(let response): return SocialPage(try response.body.json)

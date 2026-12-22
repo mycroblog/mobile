@@ -216,8 +216,9 @@ public enum EventPeople: Sendable, Hashable {
     case ballots(candidate: String, filter: EventVote?)
 }
 
-public enum EventMutation: Sendable {
-    case edit(EventDraft, organizer: Bool)
+public enum EventMutation: Sendable, Hashable {
+    /// Changes what differs from `base`; the audience and the board writers belong to the organizer.
+    case edit(EventDraft, base: EventDraft, organizer: Bool)
     case cancel(String)
     case answer(EventAnswer)
     case coorganizer(String, enabled: Bool)

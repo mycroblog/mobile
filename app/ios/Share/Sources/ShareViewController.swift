@@ -49,6 +49,12 @@ final class ShareModel {
     private(set) var phase = Phase.loading
     var couldNotStart = false
     var preparingLink = false
+    /// Small JPEGs of the shared images, by the ID of their attachment.
+    private(set) var thumbnails: [String: Data] = [:]
+    /// The post that a share link answers or quotes.
+    private(set) var target: TimelineItem?
+    /// The draft as the host shared it, which Cancel may drop without asking.
+    @ObservationIgnored private var shared: PostDraft?
     @ObservationIgnored private weak var context: NSExtensionContext?
     @ObservationIgnored private let delivery: ShareDelivery
 
@@ -69,13 +75,14 @@ final class ShareModel {
                     try Task.checkCancellation()
                     if let type = provider.mediaType {
                         guard input.draft.media.count < 4 else { throw ShareInput.Failure.tooManyFiles }
-                        let (media, total) = try await provider.copyMedia(type, staged: staged, using: delivery)
+                        let copy = try await provider.copyMedia(type, staged: staged, using: delivery)
                         guard case .loading = phase, !Task.isCancelled else {
-                            delivery.discard(media)
+                            delivery.discard(copy.media)
                             return
                         }
-                        staged = total
-                        input.draft.media.append(media)
+                        staged = copy.total
+                        thumbnails[copy.media.id] = copy.thumbnail
+                        input.draft.media.append(copy.media)
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
                         links.append(try await provider.sharedLink())
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
@@ -90,6 +97,7 @@ final class ShareModel {
             }
             for link in links { try input.add(link: link) }
             guard input.hasText || !input.draft.media.isEmpty else { throw ShareInput.Failure.missing }
+            shared = input.draft
             if case .loading = phase { phase = .editing }
         } catch {
             guard case .loading = phase else { return }
@@ -98,9 +106,17 @@ final class ShareModel {
         }
     }
 
+    /// Whether the person wrote something that Cancel would drop.
+    var hasWriting: Bool {
+        guard case .editing = phase, let shared else { return false }
+        return input.draft.text != shared.text || !input.draft.spoilerText.isEmpty
+            || input.draft.media.contains { !$0.description.isEmpty }
+    }
+
     func remove(_ media: DraftMedia) {
         guard case .editing = phase else { return }
         input.draft.media.removeAll { $0.id == media.id }
+        thumbnails[media.id] = nil
         delivery.discard(media)
     }
 
@@ -117,6 +133,8 @@ final class ShareModel {
             resolved.spoilerText = input.draft.spoilerText
             resolved.sensitive = input.draft.sensitive
             input.draft = resolved
+            target = nil
+            if let id = resolved.replyTo ?? resolved.quoteID { target = try? await delivery.post(id, as: account) }
         } catch {
             if !Task.isCancelled { couldNotStart = true }
         }

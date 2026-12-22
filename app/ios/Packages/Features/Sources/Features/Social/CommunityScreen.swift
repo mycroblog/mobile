@@ -30,6 +30,7 @@ struct CommunityScreen: View {
             .navigationTitle("Manage Account")
         case .lists: AccountListsScreen(model: model)
         case .profile(let id): ProfileScreen(model: model, id: id)
+        case .event: EmptyView()  // The split view shows it, with the session that it needs.
         case .list(let id):
             ListTimeline(model: model, id: id)
         case .members(let id):

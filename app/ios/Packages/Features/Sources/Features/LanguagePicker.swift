@@ -1,36 +1,5 @@
+import Domain
 import SwiftUI
-
-/// Names of languages in the language of the app, for the BCP 47 tags that posts carry.
-enum LanguageNames {
-    static func name(of tag: String) -> String {
-        Locale.current.localizedString(forIdentifier: tag) ?? tag
-    }
-
-    /// The tag of the language that posts and translations use for the locale `identifier`: without a region, and with
-    /// a script only for Chinese, whose readers tell the two apart.
-    static func tag(for identifier: String) -> String? {
-        let language = Locale.Language(identifier: identifier)
-        guard let code = language.languageCode?.identifier else { return nil }
-        guard code == "zh" else { return code }
-        return "zh-" + (language.script?.identifier ?? "Hans")
-    }
-
-    /// The languages of the device, the preferred one first.
-    static var preferred: [String] { unique(Locale.preferredLanguages.compactMap(tag(for:))) }
-
-    /// Every language that the system names, sorted by name.
-    static var all: [String] {
-        unique(Locale.availableIdentifiers.compactMap(tag(for:)))
-            .map { ($0, name(of: $0)) }
-            .sorted { $0.1.localizedCompare($1.1) == .orderedAscending }
-            .map(\.0)
-    }
-
-    static func unique(_ tags: [String]) -> [String] {
-        var known = Set<String>()
-        return tags.filter { known.insert($0).inserted }
-    }
-}
 
 /// A row that names the chosen language and opens a searchable list, with the languages used before and those of the
 /// device first.

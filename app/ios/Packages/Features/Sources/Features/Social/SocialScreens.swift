@@ -70,6 +70,8 @@ struct SocialDetail: View {
             VoiceRoomScreen(session: session, account: model.account, id: id)
         case .event(let id):
             EventDetailScreen(session: session, account: model.account, id: id)
+        case .eventPart(let id, let part):
+            EventPartScreen(session: session, account: model.account, id: id, part: part)
         case .thread(let id):
             SocialThread(session: session, model: model, id: id)
         case .conversation(let id):
@@ -374,6 +376,7 @@ struct SocialList<Header: View>: View {
         case .favourites: "No favourites yet."
         case .conversations: "No messages yet."
         case .accountPosts, .hashtag, .list: "No posts to show."
+        case .eventBoard: "No board posts yet."
         case .followers, .following, .members: "No accounts to show."
         case .blocks: "No blocked accounts."
         case .mutes: "No muted accounts."
@@ -387,7 +390,7 @@ struct SocialList<Header: View>: View {
         case .bookmarks: "bookmark"
         case .favourites: "star"
         case .conversations: "envelope"
-        case .accountPosts, .hashtag, .list: "text.bubble"
+        case .accountPosts, .hashtag, .list, .eventBoard: "text.bubble"
         case .followers, .following, .members: "person.2"
         case .blocks: "nosign"
         case .mutes: "speaker.slash"

@@ -18,7 +18,7 @@ extension AccountIntegrationTests {
         let id = opened.room.id
         do {
             let lobby = try await listener.rooms(history: false, tag: "", cursor: nil)
-            XCTAssertTrue(lobby.entries.contains { $0.id == id })
+            XCTAssertTrue(lobby.items.contains { $0.id == id })
             options.description = "Music"
             _ = try await host.editRoom(id, options: options)
             let joined = try await listener.joinRoom(id)
@@ -48,8 +48,8 @@ extension AccountIntegrationTests {
         }
         _ = try await host.perform(.end, in: id)
         let summary = try await listener.roomSummary(id)
-        XCTAssertFalse(summary.available)
+        XCTAssertFalse(summary.open)
         let history = try await host.rooms(history: true, tag: "", cursor: nil)
-        XCTAssertTrue(history.entries.contains { $0.id == id && !$0.available })
+        XCTAssertTrue(history.items.contains { $0.id == id && !$0.open })
     }
 }

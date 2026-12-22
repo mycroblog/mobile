@@ -14,6 +14,9 @@ public struct Instance: Sendable, Hashable, Codable {
     public var remoteFollowing: Bool?
     public var restrictedArticles: Bool?
     public var requireMediaDescription: Bool?
+    /// Whether only accounts with the permission create events, and start voice rooms.
+    public var restrictedEvents = false
+    public var restrictedVoiceRooms = false
 
     public init(
         name: String,

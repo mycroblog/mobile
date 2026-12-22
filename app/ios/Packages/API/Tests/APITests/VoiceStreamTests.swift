@@ -21,7 +21,7 @@ struct VoiceStreamTests {
             return
         }
         #expect(state.people.first?.session == "room-session")
-        #expect(state.people.first?.id == state.hostID)
+        #expect(state.people.first?.id == state.host.id)
         #expect(state.people.first?.speaker == true)
         #expect(message == signal)
     }

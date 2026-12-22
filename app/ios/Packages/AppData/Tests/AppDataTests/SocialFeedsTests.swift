@@ -180,4 +180,32 @@ struct SocialFeedsTests {
         try await slow.value
         try await live
     }
+
+    @Test func eventsAreStoredAndBoardPostsAreTheCanonicalRecords() async throws {
+        let store = try TimelineStore.inMemory()
+        let event = EventInfo(
+            id: "event", settings: EventDraft(schedule: .unchanged), organizer: actor,
+            dates: EventTime(start: Date(timeIntervalSince1970: 100_000)), state: .scheduled)
+        try await store.saveSocial([SocialRecord(id: "event", value: event)], as: .event, replacing: false, in: context)
+        func events() async throws -> [EventInfo] {
+            try await store.writer.read {
+                try TimelineStore.socialRecords($0, .event, id: "event", as: EventInfo.self, in: context)
+            }.map(\.value)
+        }
+        #expect(try await events() == [event])
+        try await store.forgetSocial(.event, id: "event", in: context)
+        #expect(try await events().isEmpty)
+
+        var post = Post(id: "note", accountID: actor.id, createdAt: .now, content: [])
+        func page() -> SocialPage {
+            SocialPage(entries: [.post(TimelineItem(id: post.id, post: post, author: actor))])
+        }
+        try await store.writeSocial(page(), feed: .eventBoard("event"), cursor: nil, in: context)
+        post.eventID = "event"
+        try await store.writeSocial(page(), feed: .bookmarks, cursor: nil, in: context)
+        let board = try await store.writer.read {
+            try TimelineStore.socialPage($0, feed: .eventBoard("event"), in: context)
+        }
+        #expect(board == page())
+    }
 }

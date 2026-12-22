@@ -1,0 +1,12 @@
+{
+  "rule": "The notification types a subscription asks for, by the topic that the device turns off as a whole. The server takes at most 32 of them and none of its moderators' types. The app words each one without the server's title, for a message that arrives without its body.",
+  "topics": [
+    {"id": "mentions", "types": ["mention", "quote"]},
+    {"id": "reactions", "types": ["favourite", "boost", "reaction"]},
+    {"id": "follows", "types": ["follow", "follow_request", "follow_accepted", "account_moved"]},
+    {"id": "posts", "types": ["status", "poll_closed", "scheduled_status_failed", "reply_request", "boost_request", "quote_request", "interaction_accepted", "interaction_rejected"]},
+    {"id": "events", "types": ["event_invited", "event_schedule_confirmed", "event_changed", "event_canceled", "event_reminder", "event_started", "event_room_unavailable", "event_board_posted"]},
+    {"id": "voice", "types": ["voice_room_invited", "voice_room_started"]},
+    {"id": "notices", "types": ["moderation_notice", "report_resolved", "appeal_decided", "announcement", "service_closure"]}
+  ]
+}

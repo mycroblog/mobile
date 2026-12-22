@@ -60,6 +60,8 @@ extension Instance {
         )
         remoteFollowing = instance.federation.mode == .inbound || instance.federation.mode == .both
         restrictedArticles = instance.articleAuthoring == .permission
+        restrictedEvents = instance.eventCreators == .permitted
+        restrictedVoiceRooms = instance.voiceRoomStarters == .permitted
         maxPostCharacters = instance.limits.maxPostCharacters
         requireMediaDescription = instance.limits.requireMediaDescription
         navigation = ServerNavigation(
