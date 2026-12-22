@@ -20,7 +20,7 @@ struct PrivateNoteEditor: View {
     var body: some View {
         let count = text.unicodeScalars.count
         NavigationStack {
-            Form {
+            AlignedForm {
                 Section {
                     TextField("Note", text: $text, axis: .vertical).lineLimit(4...20)
                 } footer: {
@@ -74,7 +74,7 @@ struct AccountSuggestions: View {
     @State private var rows = PagedRows<Account>()
 
     var body: some View {
-        List {
+        AlignedList {
             Section("Suggested Accounts") {
                 ForEach(rows.items) { account in
                     SocialAccountRow(model: model, feed: .accounts(""), account: account)

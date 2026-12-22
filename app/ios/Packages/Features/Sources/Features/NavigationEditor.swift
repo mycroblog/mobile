@@ -13,7 +13,7 @@ struct NavigationEditor: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 Section {
                     ForEach(order.rows, id: \.self) { row in
                         entry(row).menuRowSeparator()

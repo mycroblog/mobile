@@ -80,7 +80,7 @@ private struct VoiceRoomList: View {
     }
 
     var body: some View {
-        List {
+        AlignedList {
             Section {
                 Picker("Rooms", selection: history) {
                     Text("Open Rooms").tag(false)
@@ -233,6 +233,7 @@ private struct RoomRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+        .menuRowSeparator()
     }
 
     /// The host sees one's own rooms in the history, so it names their times instead.

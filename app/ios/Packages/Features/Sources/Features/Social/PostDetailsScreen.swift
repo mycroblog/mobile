@@ -59,7 +59,7 @@ struct PostDetailsScreen: View {
     }
 
     private var results: some View {
-        List {
+        AlignedList {
             if kind == .translation {
                 Section {
                     LanguagePicker(title: "Translate To", language: $language)
@@ -263,7 +263,7 @@ private struct PostPolicyForm: View {
     @State private var error: String?
 
     var body: some View {
-        Form {
+        AlignedForm {
             Picker("Interaction", selection: $kind) {
                 Text("Replies").tag("reply")
                 if post.visibility != .direct && post.visibility != .private {

@@ -41,7 +41,7 @@ private struct EventPeopleList: View {
     @Environment(\.openSocial) private var openSocial
 
     var body: some View {
-        List {
+        AlignedList {
             if let error = detail.error { Text(verbatim: error).foregroundStyle(.red) }
             ForEach(rows.items) { row($0) }
             PageFooter(rows: rows, empty: "No participants to show.", load: load)
@@ -116,7 +116,7 @@ struct EventSearchPeople: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 if let error { Text(verbatim: error).foregroundStyle(.red) }
                 PeopleSearchResults(search: search) { account in
                     PersonRow(account: account) {
@@ -166,7 +166,7 @@ struct EventCandidatesScreen: View {
     private var zone: String { detail.event?.settings.zone ?? TimeZone.current.identifier }
 
     var body: some View {
-        List {
+        AlignedList {
             if let error = detail.error { Text(verbatim: error).foregroundStyle(.red) }
             if let failure { SocialFailure(message: failure) { Task { await load() } } }
             if loading && candidates.isEmpty {

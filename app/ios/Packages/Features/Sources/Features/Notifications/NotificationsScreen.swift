@@ -23,7 +23,7 @@ struct NotificationsScreen: View {
 
     var body: some View {
         let groups = NotificationGroup.rows(model.snapshot.items, mentions: mentions)
-        List {
+        AlignedList {
             Picker("Notification Filter", selection: $mentions) {
                 Text("All").tag(false)
                 Text("Mentions").tag(true)

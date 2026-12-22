@@ -15,7 +15,7 @@ struct EventRemindersScreen: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 if loaded { fields.disabled(loading) }
                 if loading { ProgressView() }
                 if let failure { SocialFailure(message: failure) { Task { await update(save: loaded) } } }

@@ -10,7 +10,7 @@ struct NotificationSettings: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        List {
+        AlignedList {
             if let permission = session.pushPermission { device(permission) }
             Section {
                 NavigationLink("Notification delivery") { DeliveryScreen(tools: tools) }.menuRowSeparator()
@@ -98,7 +98,7 @@ private struct DeliveryDetail: View {
     let tools: any AccountTools
 
     var body: some View {
-        List {
+        AlignedList {
             if let row = model.value?.first(where: { $0.kind == kind }) {
                 Section {
                     toggle("In the App", row.app, channel: .app)

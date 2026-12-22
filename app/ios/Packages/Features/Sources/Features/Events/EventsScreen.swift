@@ -80,7 +80,7 @@ private struct EventList: View {
     @State private var rows = PagedRows<EventInfo>()
 
     var body: some View {
-        List {
+        AlignedList {
             Picker("Show Events", selection: $scope) {
                 ForEach(EventScope.allCases, id: \.self) { Text($0.title) }
             }

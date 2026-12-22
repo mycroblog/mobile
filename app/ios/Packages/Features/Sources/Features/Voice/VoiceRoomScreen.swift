@@ -127,7 +127,7 @@ struct VoiceRoomContent: View {
 
     @ViewBuilder private var content: some View {
         if let room = model.room {
-            List {
+            AlignedList {
                 if let interrupted { ended(interrupted.end) }
                 if let failure = model.failure {
                     Label {
@@ -171,6 +171,7 @@ struct VoiceRoomContent: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             .id(TabListAnchor.start)
+            .menuRowSeparator()
             ForEach(room.options.tags.split(separator: " ").map(String.init), id: \.self) { tag in
                 Button("#" + tag) { openSocial?.open(.hashtag(tag)) }
             }

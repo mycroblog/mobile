@@ -57,22 +57,24 @@ struct AppIconSetting: View {
     }
 
     private var choices: some View {
-        List(AppIcon.allCases) { icon in
-            Button {
-                choose(icon)
-            } label: {
-                HStack(spacing: 16) {
-                    icon.preview(size: 56)
-                    Text(icon.title).foregroundStyle(.primary)
-                    Spacer()
-                    if selected == icon {
-                        Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true)
+        AlignedList {
+            ForEach(AppIcon.allCases) { icon in
+                Button {
+                    choose(icon)
+                } label: {
+                    HStack(spacing: 16) {
+                        icon.preview(size: 56)
+                        Text(icon.title).foregroundStyle(.primary)
+                        Spacer()
+                        if selected == icon {
+                            Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true)
+                        }
                     }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .accessibilityAddTraits(selected == icon ? .isSelected : [])
+                .menuRowSeparator()
             }
-            .accessibilityAddTraits(selected == icon ? .isSelected : [])
-            .menuRowSeparator()
         }
         .navigationTitle("App Icon")
         .navigationBarTitleDisplayMode(.inline)
