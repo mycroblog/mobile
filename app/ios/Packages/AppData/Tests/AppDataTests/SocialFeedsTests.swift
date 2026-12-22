@@ -51,6 +51,34 @@ struct SocialFeedsTests {
         #expect(try await read(.conversations).entries == [.conversation(latest), .conversation(previous)])
     }
 
+    @Test func anArrivingMessageShowsInItsOpenConversation() async throws {
+        let store = try TimelineStore.inMemory()
+        let posts = StubPostSource()
+        posts.setThread(of: "first", descendants: ["second"])
+        posts.setThread(of: "other", descendants: [])
+        let sync = TimelineSync(store: store, source: StubServer(pageSize: 10), postSource: posts)
+        for id in ["first", "other"] { try await sync.refreshThread(of: id, in: context) }
+        func shown(_ id: String) async throws -> [String] {
+            for try await thread in store.observeThread(of: id, in: context) { return thread.items.map(\.id) }
+            return []
+        }
+        func arrives(_ id: String, answering parent: String, unread: Bool = true) async throws {
+            let message = StubPostSource.post(id, replyingTo: parent)
+            let latest = TimelineItem(id: id, post: message, author: StubServer.author)
+            let conversation = Conversation(id: "chat", accounts: [], latest: latest, unread: unread)
+            try await sync.apply(
+                .social(.conversations, SocialPage(entries: [.conversation(conversation)])), to: .home, in: context)
+        }
+        // The list of conversations was never read.
+        try await arrives("third", answering: "second")
+        #expect(try await shown("first") == ["first", "second", "third"])
+        // The receipt for reading it brings the same message again.
+        try await arrives("third", answering: "second", unread: false)
+        try await arrives("fourth", answering: "third")
+        #expect(try await shown("first") == ["first", "second", "third", "fourth"])
+        #expect(try await shown("other") == ["other"])
+    }
+
     @Test func relaunchAndPaginationResolveTheSamePostAsTheThread() async throws {
         let directory = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

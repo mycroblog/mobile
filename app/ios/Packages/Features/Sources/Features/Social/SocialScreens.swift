@@ -116,45 +116,55 @@ private struct MessageThread: View {
     let session: ReaderSession
     let model: SocialModel
     let id: String
+    /// The message whose thread is shown.
     @State private var postID: String?
+    @State private var latest: Post?
     @State private var error: String?
 
     var body: some View {
         Group {
             if let postID {
-                SocialThread(session: session, model: model, id: postID)
+                SocialThread(session: session, model: model, id: postID).id(postID)
             } else if let error {
                 FailureView(message: error, retry: open)
             } else {
                 ProgressView("Opening Conversation…")
             }
         }
+        .task { await follow() }
         .task { await open() }
     }
 
-    /// The stored conversation opens at once. Marking it read happens beside that, and a failure leaves it unread.
+    /// Marking it read happens beside showing the stored conversation, and a failure leaves it unread.
     private func open() async {
         error = nil
-        if postID == nil { postID = await stored() }
         do {
-            let conversation = try await model.markRead(id)
-            if postID == nil { postID = conversation.latest.post.id }
+            show(try await model.markRead(id).latest.post)
         } catch {
             if !Task.isCancelled, postID == nil { self.error = socialError(error) }
         }
     }
 
-    private func stored() async -> String? {
-        guard let feeds = model.feeds else { return nil }
+    private func follow() async {
+        guard let feeds = model.feeds else { return }
         do {
             for try await page in feeds.observe(.conversations) {
                 for case .conversation(let conversation) in page.entries where conversation.id == id {
-                    return conversation.latest.post.id
+                    show(conversation.latest.post)
                 }
-                return nil
             }
         } catch {}
-        return nil
+    }
+
+    /// A message that answers one of the thread shown enters it. For any other one the thread is that of the message:
+    /// the server gives a post the messages above and below it, not the other branches of the conversation.
+    private func show(_ message: Post) {
+        guard message.id != latest?.id, message.createdAt >= latest?.createdAt ?? .distantPast else { return }
+        latest = message
+        if let postID, let thread = session.threadModel(of: postID, in: model.account.context), thread.takes(message) {
+            return
+        }
+        postID = message.id
     }
 }
 

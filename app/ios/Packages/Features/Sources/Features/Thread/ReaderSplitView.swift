@@ -163,8 +163,8 @@ struct ReaderListScreen: View {
                         account: session.account(of: source.context), context: source.context, open: switchAccounts)
                 }
             }
-            .task(id: scenePhase == .active ? publicTimeline.map(ObjectIdentifier.init) : nil) {
-                if scenePhase == .active { await publicTimeline?.followWhileVisible() }
+            .task(id: scenePhase.isOnScreen ? publicTimeline.map(ObjectIdentifier.init) : nil) {
+                if scenePhase.isOnScreen { await publicTimeline?.followWhileVisible() }
             }
     }
 

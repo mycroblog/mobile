@@ -50,6 +50,14 @@ public final class ThreadModel {
     /// The opened post, once the store has it.
     public var focus: ThreadItem? { items.first { $0.entry.role == .focus } }
 
+    /// Whether `message` has its place in this thread: it is shown, or answers the opened post or one below it.
+    public func takes(_ message: Post) -> Bool {
+        guard message.id != postID, message.inReplyToID != postID else { return true }
+        return items.contains {
+            $0.id == message.id || ($0.id == message.inReplyToID && $0.entry.role == .descendant)
+        }
+    }
+
     /// Shows the store's thread and follows its changes until the task is cancelled, and reads the thread from the
     /// server: no stream delivers its replies (ADR-0008 §4). The screen runs it each time it is shown.
     public func run() async {

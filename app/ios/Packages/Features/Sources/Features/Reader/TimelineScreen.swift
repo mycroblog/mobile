@@ -30,8 +30,8 @@ struct TimelineScreen: View {
             // to the top that a tap on the tab asks for both land below the bar.
             .navigationBarTitleDisplayMode(.inline)
             .task(id: model.attempt) { await model.run() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await model.refreshIfStale() } }
+            .onChange(of: scenePhase.isOnScreen) { _, onScreen in
+                if onScreen { Task { await model.refreshIfStale() } }
             }
             .onChange(of: matches.first?.id, initial: true) { _, current in
                 if presented == nil || !matches.contains(where: { $0.id == presented })

@@ -334,8 +334,8 @@ public struct RootView: View {
                     socialPaths[shownContext, .directMessages] = [.thread(id)]
                 }, account: session.account(of: shownContext))
         )
-        .task(id: scenePhase == .active ? shownContext : nil) {
-            guard scenePhase == .active, let social = session.social(in: shownContext) else { return }
+        .task(id: scenePhase.isOnScreen ? shownContext : nil) {
+            guard scenePhase.isOnScreen, let social = session.social(in: shownContext) else { return }
             guard let feeds = social.feeds else { return }
             let refreshes = await feeds.refreshes(for: .reconnect)
             async let observing: Void = social.watchMessages()
@@ -352,8 +352,8 @@ public struct RootView: View {
             await observing
         }
         // The user stream carries both home and notifications, even when neither tab is visible.
-        .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
-            guard scenePhase == .active, let notifications else { return }
+        .task(id: scenePhase.isOnScreen ? notifications.map(ObjectIdentifier.init) : nil) {
+            guard scenePhase.isOnScreen, let notifications else { return }
             async let observation: Void = notifications.observe()
             await session.model(of: .home, in: notifications.context)?.followWhileVisible()
             await observation

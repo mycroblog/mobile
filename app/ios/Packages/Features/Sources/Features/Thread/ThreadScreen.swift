@@ -39,8 +39,8 @@ struct ThreadScreen: View {
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: model.attempt) { await model.run() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await model.refresh() } }
+            .onChange(of: scenePhase.isOnScreen) { _, onScreen in
+                if onScreen { Task { await model.refresh() } }
             }
             .onDisappear { revealedFilter = nil }
             .modifier(PendingReplies(context: model.context, posts: $pending))
