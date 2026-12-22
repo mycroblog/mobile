@@ -3,7 +3,7 @@ require "tmpdir"
 require_relative "beta"
 
 platform, lane = ARGV
-abort "Invalid beta lane" unless %w[package_beta beta].include?(lane)
+abort "Invalid beta lane" unless %w[package_beta beta firebase].include?(lane)
 
 files = case platform
         when "ios"

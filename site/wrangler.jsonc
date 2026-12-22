@@ -1,0 +1,9 @@
+// The Worker of the sign-in documents (ADR-0004 §4). mobile.mycroblog.dev/push/* belongs to the push relay instead
+// (relay/wrangler.jsonc). Deploy it from this directory with bunx wrangler deploy.
+{
+  "name": "mobile-site",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-15",
+  "workers_dev": false,
+  "routes": [{ "pattern": "mobile.mycroblog.dev", "custom_domain": true }]
+}

@@ -62,6 +62,18 @@ Beta.ios_spec(profiles, "43", push: true)
 raise unless Beta.ios_entitlements(push: true).fetch("aps-environment") == "production"
 profiles["MycroblogShare"]["Entitlements"]["com.apple.security.application-groups"] = []
 expect_error(/App Group/) { Beta.ios_spec(profiles, "44", push: false) }
+profiles["MycroblogShare"]["Entitlements"]["com.apple.security.application-groups"] = ["group.dev.mycroblog.app"]
+
+expect_error(/Expected an Ad Hoc profile/) { Beta.ios_spec(profiles, "45", push: true, adhoc: true) }
+profiles.each_value do |profile|
+  profile["Entitlements"].delete("beta-reports-active")
+  profile["ProvisionedDevices"] = ["fixture-device"]
+end
+_, export = Beta.ios_spec(profiles, "45", push: true, adhoc: true)
+raise if export.key?(:testFlightInternalTestingOnly)
+expect_error(/Expected an App Store profile/) { Beta.ios_spec(profiles, "45", push: true) }
+profiles["Mycroblog"]["Entitlements"]["get-task-allow"] = true
+expect_error(/Expected an Ad Hoc profile/) { Beta.ios_spec(profiles, "45", push: true, adhoc: true) }
 puts "Beta settings passed"
 
 def arguments_in(text)
