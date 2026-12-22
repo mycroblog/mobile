@@ -18,12 +18,21 @@ struct RunsText: View {
     }
 
     var body: some View {
+        if runs.contains(where: { !EmojiRuns.ranges(in: $0.text ?? "").isEmpty }) {
+            WithEmojiFont { drawn(emojiFont: $0) }
+        } else {
+            drawn(emojiFont: nil)
+        }
+    }
+
+    /// - Parameter emojiFont: The font of the emoji of Unicode, or nil when the runs have none.
+    @ViewBuilder private func drawn(emojiFont: Font?) -> some View {
         let emojis = runs.compactMap(\.emoji)
         if emojis.isEmpty {
-            Self.text(of: runs) { _ in Text(verbatim: "") }
+            Self.text(of: runs, emojiFont: emojiFont) { _ in Text(verbatim: "") }
         } else {
             FrameClock(animated: pictures.values.contains(where: \.animated)) { time in
-                rendered(at: time)
+                rendered(at: time, emojiFont: emojiFont)
             }
             .motionRegion()
             .task(id: emojis) {
@@ -42,8 +51,8 @@ struct RunsText: View {
         }
     }
 
-    @ViewBuilder private func rendered(at time: TimeInterval) -> some View {
-        let text = Self.text(of: runs) { emojiText($0, time: time) }
+    @ViewBuilder private func rendered(at time: TimeInterval, emojiFont: Font?) -> some View {
+        let text = Self.text(of: runs, emojiFont: emojiFont) { emojiText($0, time: time) }
         // VoiceOver skips the label of an image inside Text; with emoji, the text reads as its plain form, each emoji
         // as its shortcode.
         // A label would also hide the text's links from it, so a text with links keeps them instead.
@@ -83,7 +92,7 @@ struct RunsText: View {
     }
 
     /// The text of `runs`, drawing each emoji with `emoji`.
-    static func text(of runs: [ContentRun], emoji: (CustomEmoji) -> Text) -> Text {
+    static func text(of runs: [ContentRun], emojiFont: Font? = nil, emoji: (CustomEmoji) -> Text) -> Text {
         var pieces: [Text] = []
         var pending = AttributedString()
         var previousLink: ContentLink?
@@ -94,7 +103,7 @@ struct RunsText: View {
                 if let link = run.link, link == previousLink, link.isName {
                     pending += AttributedString("\u{2060}")
                 }
-                pending += attributed(text, run: run)
+                pending += attributed(text, run: run, emojiFont: emojiFont)
                 previousLink = run.link
             case .emoji(let custom):
                 previousLink = nil
@@ -115,11 +124,12 @@ struct RunsText: View {
         return pieces[0]
     }
 
-    private static func attributed(_ text: String, run: ContentRun) -> AttributedString {
+    private static func attributed(_ text: String, run: ContentRun, emojiFont: Font?) -> AttributedString {
         // Word joiners between the characters of a hashtag or a mention keep it on one line, which a line may
         // otherwise break inside, as between CJK characters or after its sign.
         let text = run.link?.isName == true ? text.map(String.init).joined(separator: "\u{2060}") : text
         var string = AttributedString(text)
+        if let emojiFont { string.draw(emojiIn: emojiFont) }
         var intent: InlinePresentationIntent = []
         for style in run.styles {
             switch style {

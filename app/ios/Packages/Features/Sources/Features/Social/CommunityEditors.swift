@@ -14,7 +14,7 @@ struct AccountListsScreen: View {
         ) { (list: AccountList) in
             NavigationLink(value: SocialRoute.community(.list(list.id))) {
                 VStack(alignment: .leading) {
-                    Text(verbatim: list.name).font(.headline)
+                    EmojiText(list.name).font(.headline)
                     Text("\(list.count) members").foregroundStyle(.secondary)
                 }
             }
@@ -41,7 +41,7 @@ struct AccountListsScreen: View {
             Button("Delete", role: .destructive) { remove(list.id) }
             Button("Cancel", role: .cancel) {}
         } message: { list in
-            Text(verbatim: list.name)
+            EmojiText(list.name)
         }
         .alert(
             "Could Not Delete List", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
@@ -135,7 +135,7 @@ struct KeywordFiltersScreen: View {
                 editing = filter
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: filter.title).font(.headline)
+                    EmojiText(filter.title).font(.headline)
                     Text(filter.hide ? LocalizedStringKey("Hide") : "Warn").font(.subheadline)
                     if let expiry = filter.expires {
                         if expiry <= Date.now {
@@ -167,7 +167,7 @@ struct KeywordFiltersScreen: View {
             Button("Delete", role: .destructive) { remove(filter.id) }
             Button("Cancel", role: .cancel) {}
         } message: { filter in
-            Text(verbatim: filter.title)
+            EmojiText(filter.title)
         }
         .alert(
             "Could Not Delete Filter", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })

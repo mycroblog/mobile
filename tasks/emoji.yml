@@ -1,0 +1,15 @@
+# The emoji of the pickers, made from the data of Unicode and CLDR, and the font that draws them on iOS.
+version: "3"
+
+tasks:
+  generate:
+    desc: Make shared/emoji/emoji.json again from the versions of Unicode and CLDR that shared/emoji/generate.mjs pins
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - bun shared/emoji/generate.mjs
+
+  font:
+    desc: Make the Noto Color Emoji of the iOS app again from the official release that app/ios/Tools/EmojiFont/make.py pins (needs uv)
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - uv run app/ios/Tools/EmojiFont/make.py

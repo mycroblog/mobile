@@ -30,6 +30,8 @@ import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.designsystem.MycroblogTheme
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.SignInFailure
+import dev.mycroblog.core.social.EmojiLibrary
+import dev.mycroblog.core.social.PrepareEmoji
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -46,6 +48,8 @@ class MainActivity : ComponentActivity() {
     lateinit var signIn: SignInRepository
 
     @Inject lateinit var push: PushNotifications
+
+    @Inject lateinit var emoji: EmojiLibrary
 
     private val root by viewModels<RootViewModel>()
     private val requestPush = mutableStateOf<(() -> Unit)?>(null)
@@ -99,6 +103,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleLink(intent)
         val uriHandler = CustomTabsUriHandler(this)
         setContent {
+            PrepareEmoji(emoji)
             MycroblogTheme {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                     MycroblogRoot(onSignIn = ::startSignIn, requestPush = requestPush.value, viewModel = root)

@@ -30,6 +30,7 @@ import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.AccountRights
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.DisplayOptions
+import dev.mycroblog.core.model.EmojiUse
 import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.core.model.PostingDefaults
 import dev.mycroblog.core.model.PublicTimeline
@@ -40,6 +41,7 @@ import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.offeredSignedInTimelines
+import dev.mycroblog.core.model.used
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpHeaders
@@ -294,6 +296,7 @@ class AccountRepository @Inject constructor(
             preferences.edit { prefs ->
                 prefs.setAccounts(prefs.accounts().filterNot { it.context.key == key })
                 prefs.remove(stringPreferencesKey("posting:$key"))
+                prefs.remove(emojiKey(key))
                 prefs.remove(displayKey(key))
                 if (prefs[SHOWN] == key) prefs.remove(SHOWN)
             }
@@ -437,6 +440,21 @@ class AccountRepository @Inject constructor(
         }
     }
 
+    internal suspend fun emojiUses(context: ReaderContext): List<EmojiUse> = preferences.data.first().emojiUses(context)
+
+    internal suspend fun useEmoji(context: ReaderContext, code: String, now: Long) {
+        preferences.edit { prefs ->
+            if (prefs.accounts().any { it.context == context }) {
+                prefs[emojiKey(context.key)] = StoreJson.encodeToString(prefs.emojiUses(context).used(code, now))
+            }
+        }
+    }
+
+    private fun Preferences.emojiUses(context: ReaderContext): List<EmojiUse> {
+        val stored = this[emojiKey(context.key)] ?: return emptyList()
+        return StoreJson.decodeFromString(stored)
+    }
+
     suspend fun saveNavigation(context: ReaderContext, order: NavigationOrder?) {
         update(context) { it.copy(navigationOrder = order) }
     }
@@ -484,6 +502,7 @@ class AccountRepository @Inject constructor(
         const val HELD_PREFIX = "held:"
 
         fun displayKey(context: String) = stringPreferencesKey("display:$context")
+        fun emojiKey(context: String) = stringPreferencesKey("emoji:$context")
     }
 }
 

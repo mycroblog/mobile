@@ -131,6 +131,23 @@ class AccountStorageTest {
     }
 
     @Test
+    fun theEmojiThatAnAccountChoseLeaveWithItAndTheToneStays() = runBlocking {
+        val accounts = repository()
+        accounts.addAccount(my, TOKENS)
+        val alice = accounts.accounts.first().single()
+        val habits = EmojiHabitsRepository(accounts, preferences.store)
+        habits.chooseTone(3)
+        listOf("🎉", ":blob:", ":blob:").forEach { habits.used(alice.context, it) }
+        assertEquals(listOf(":blob:", "🎉"), habits.frequent(alice.context))
+
+        accounts.signOut(alice)
+        habits.used(alice.context, "🎉")
+
+        assertEquals(emptyList<String>(), habits.frequent(alice.context))
+        assertEquals(3, habits.tone.first())
+    }
+
+    @Test
     fun aListThatCannotBeReadIsSetAsideBeforeANewOneIsSaved() = runBlocking<Unit> {
         stored("not a list")
         val accounts = repository()

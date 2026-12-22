@@ -49,7 +49,7 @@ private struct PollResult: View {
                     .foregroundStyle(.tint)
                     .accessibilityLabel("Your choice")
             }
-            Text(verbatim: option.title)
+            EmojiText(option.title)
                 .fontWeight(chosen ? .semibold : .regular)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let share {
@@ -85,7 +85,7 @@ private struct PollBallot: View {
                     choose(index)
                 } label: {
                     Label {
-                        Text(verbatim: poll.options[index].title).foregroundStyle(Color.primary)
+                        EmojiText(poll.options[index].title).foregroundStyle(Color.primary)
                     } icon: {
                         Image(systemName: symbol(choices.contains(index)))
                     }

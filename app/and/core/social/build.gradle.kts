@@ -11,7 +11,6 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.coil.compose)
-    implementation(libs.androidx.emoji2.emojipicker)
     implementation(libs.androidx.compose.material.icons.extended)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -22,5 +21,32 @@ dependencies {
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+/** The emoji that both apps offer and their license, in the assets as `shared/emoji` has them. */
+abstract class EmojiAssets
+@Inject
+constructor(private val files: FileSystemOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val emoji: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(emoji)
+            into(assets.dir("emoji"))
+        }
+    }
+}
+
+val emojiAssets = tasks.register<EmojiAssets>("emojiAssets") {
+    val shared = layout.settingsDirectory.dir("../../shared/emoji")
+    emoji.from(shared.file("emoji.json"), shared.file("UnicodeLicense.txt"))
+}
+
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(emojiAssets, EmojiAssets::assets) }
 
 android.testOptions.unitTests.isIncludeAndroidResources = true

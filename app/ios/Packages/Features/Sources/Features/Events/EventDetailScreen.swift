@@ -160,7 +160,7 @@ private struct EventContents: View {
 
     @ViewBuilder private var overview: some View {
         Section {
-            Text(verbatim: event.settings.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            EmojiText(event.settings.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
             if let reason = event.cancellationReason {
                 switch reason {
@@ -171,8 +171,8 @@ private struct EventContents: View {
                 default: Text("This event was canceled.")
                 }
             }
-            if let note = event.cancellation { Text(verbatim: note) }
-            if !event.settings.details.isEmpty { Text(event.settings.linkedDescription).textSelection(.enabled) }
+            if let note = event.cancellation { EmojiText(note) }
+            if !event.settings.details.isEmpty { EmojiText(event.settings.linkedDescription).textSelection(.enabled) }
             LabeledContent("Audience") { Text(event.settings.audience.label) }
             if event.invited { Label("Invited", systemImage: "envelope") }
             ShareLink(item: link)
@@ -192,8 +192,8 @@ private struct EventContents: View {
             ForEach(event.settings.places) { place in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(place.kind.label).font(.headline)
-                    if !place.name.isEmpty { Text(verbatim: place.name) }
-                    if !place.address.isEmpty { Text(verbatim: place.address).textSelection(.enabled) }
+                    if !place.name.isEmpty { EmojiText(place.name) }
+                    if !place.address.isEmpty { EmojiText(place.address).textSelection(.enabled) }
                     if let link = place.link { Link(link.absoluteString, destination: link) }
                     if let room = place.roomID {
                         Button("Open Voice Room") { openSocial?.open(.voice(room)) }.disabled(openSocial == nil)

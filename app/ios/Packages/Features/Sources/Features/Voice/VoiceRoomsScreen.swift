@@ -83,7 +83,9 @@ struct VoiceRoomsScreen: View {
 
     private func start() {
         guard let service, let factory = session.makeVoiceMedia else { return }
-        starting = VoiceModel(service: service, account: account, calls: session.voiceCalls, factory: factory)
+        starting = VoiceModel(
+            service: service, account: account, calls: session.voiceCalls, emoji: session.emoji(of: account),
+            factory: factory)
     }
 }
 
@@ -203,7 +205,7 @@ struct EndedCallRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             CallEndLabel(end: call.end)
-            Text(verbatim: call.room.options.name).foregroundStyle(.secondary)
+            EmojiText(call.room.options.name).foregroundStyle(.secondary)
             HStack {
                 if call.end != .closed(.ended) {
                     Button("Open Room") {
@@ -249,10 +251,10 @@ private struct RoomRow: View {
                 RunsText(runs: entry.title, textStyle: .headline)
                 if let host = entry.host { RunsText(runs: host.displayName, textStyle: .subheadline) }
                 if !entry.description.isEmpty {
-                    Text(verbatim: entry.description).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    EmojiText(entry.description).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if !entry.hashtags.isEmpty {
-                    Text(verbatim: entry.hashtags.map { "#" + $0 }.joined(separator: " "))
+                    EmojiText(entry.hashtags.map { "#" + $0 }.joined(separator: " "))
                         .font(.footnote).foregroundStyle(.tint).lineLimit(1)
                 }
                 if let count = entry.count {

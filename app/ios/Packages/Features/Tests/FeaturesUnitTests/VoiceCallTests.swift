@@ -40,7 +40,7 @@ struct VoiceCallTests {
         #expect(call.emoji[":missing:"] == nil && call.emoji["👏"] == nil)
         await call.emoji.load(from: api)
         #expect(await api.emojiLoads == 1)
-        let item = try #require(call.emoji.items.first)
+        let item = try #require(call.emoji.book.items.first)
         call.react(item.code)
         #expect(!call.busy)
         for _ in 0..<100 where await api.sentReactions.isEmpty { try await Task.sleep(for: .milliseconds(5)) }

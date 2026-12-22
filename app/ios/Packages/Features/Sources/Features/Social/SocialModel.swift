@@ -94,7 +94,10 @@ final class SocialModel {
     /// Grows when a block, a mute or a filter changes what any list of posts may show.
     private var audience = 0
 
-    init(account: SignedInAccount, session: SocialSession) {
+    let emoji: EmojiCatalog
+
+    init(account: SignedInAccount, session: SocialSession, emoji: EmojiCatalog = EmojiCatalog()) {
+        self.emoji = emoji
         self.account = account
         self.session = session
         client = session.service

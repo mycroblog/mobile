@@ -62,7 +62,9 @@ struct VoiceRoomScreen: View {
             unavailable = true
             return
         }
-        model = VoiceModel(service: service, account: account, calls: session.voiceCalls, factory: factory)
+        model = VoiceModel(
+            service: service, account: account, calls: session.voiceCalls, emoji: session.emoji(of: account),
+            factory: factory)
     }
 }
 
@@ -163,7 +165,7 @@ struct VoiceRoomContent: View {
             VStack(alignment: .leading, spacing: 8) {
                 RunsText(runs: room.title, textStyle: .title2).bold().accessibilityAddTraits(.isHeader)
                 if !room.options.description.isEmpty {
-                    Text(verbatim: room.options.description).textSelection(.enabled)
+                    EmojiText(room.options.description).textSelection(.enabled)
                 }
                 PeopleCount(count: room.count, capacity: room.options.capacity)
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -237,7 +239,7 @@ struct VoiceRoomContent: View {
             } else {
                 Text("This room has ended.")
             }
-            if !summary.description.isEmpty { Text(verbatim: summary.description) }
+            if !summary.description.isEmpty { EmojiText(summary.description) }
         }
     }
 

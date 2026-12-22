@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ComposerScreen: View {
     @Bindable var model: PostComposer
     var client: (any DraftService)?
+    var emoji = EmojiCatalog()
 
     private enum Field: Hashable {
         case body, warning, title, summary, tags
@@ -93,7 +94,7 @@ struct ComposerScreen: View {
             }
             .sheet(isPresented: $pickingEmoji, onDismiss: { field = .body }) {
                 if let client {
-                    EmojiPicker(client: client) { value in
+                    EmojiPicker(client: client, catalog: emoji) { value in
                         insert(prefix: value, at: emojiSelection)
                     }
                 }

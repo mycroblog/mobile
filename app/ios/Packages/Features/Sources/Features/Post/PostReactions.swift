@@ -61,7 +61,7 @@ struct ReactionGlyph: View {
                 Text(verbatim: ":\(shortcode):").font(.footnote).lineLimit(1)
             }
         } else {
-            Text(verbatim: reaction.name).font(.title3)
+            EmojiText(reaction.name).font(.title3)
         }
     }
 }

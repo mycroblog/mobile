@@ -61,6 +61,11 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      # The emoji of the picker, which both apps read from one file, and the license of its data.
+      - path: ../../shared/emoji/emoji.json
+        buildPhase: resources
+      - path: ../../shared/emoji/UnicodeLicense.txt
+        buildPhase: resources
       # The privacy manifest: the app reads and writes its own user defaults (the chosen server).
       - path: App/PrivacyInfo.xcprivacy
     dependencies:

@@ -1,8 +1,6 @@
 <resources>
-    <string name="inline_emoji">絵文字</string>
     <string name="inline_emoji_search">検索、または絵文字を入力</string>
     <string name="inline_emoji_failed">サーバーの絵文字を読み込めませんでした</string>
-    <string name="inline_emoji_use">%1$s を使う</string>
     <string name="inline_reply">返信</string>
     <string name="inline_react">リアクション</string>
     <string name="inline_quote">引用</string>

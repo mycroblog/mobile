@@ -59,7 +59,7 @@ struct CallBar: View {
         HStack(spacing: 8) {
             Image(systemName: "phone.fill").foregroundStyle(.green)
             layout {
-                if !room.isEmpty { Text(verbatim: room).font(.subheadline.bold()) }
+                if !room.isEmpty { EmojiText(room).font(.subheadline.bold()) }
                 Text(status).font(.footnote).foregroundStyle(.secondary)
             }
             .lineLimit(1)

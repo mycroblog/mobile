@@ -42,8 +42,7 @@ struct VoiceControls: View {
         .frame(maxWidth: .infinity)
         .background(.bar)
         .sheet(isPresented: $reacting) {
-            EmojiPicker(client: model.service, sharedCatalog: model.emoji, forReaction: true) { model.react($0) }
-                .presentationDetents([.medium, .large])
+            EmojiPicker(client: model.service, catalog: model.emoji, forReaction: true) { model.react($0) }
         }
         .alert("Microphone Access Is Off", isPresented: $denied) {
             Button("Open Settings") {

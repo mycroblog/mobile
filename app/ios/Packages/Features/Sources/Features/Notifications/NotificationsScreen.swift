@@ -306,10 +306,10 @@ struct NotificationSummary: View {
         if let reaction = item.reaction {
             ReactionGlyph(reaction: reaction)
         } else if let subject = item.details.subject, !subject.isEmpty {
-            Text(verbatim: subject).lineLimit(2)
+            EmojiText(subject).lineLimit(2)
         }
         if let excerpt = item.excerpt {
-            Text(verbatim: excerpt)
+            EmojiText(excerpt)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
