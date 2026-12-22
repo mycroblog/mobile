@@ -104,7 +104,8 @@
     <string name="voice_nobody_invited">招待した人はいません</string>
     <string name="voice_nobody_invited_hint">検索して招待できます。</string>
     <string name="voice_revoke_title">%1$sさんの招待を取り消しますか？</string>
-    <string name="voice_emoji_hint">名前の前に表示されます。絵文字、または :cat: のようなコードで入力します。</string>
+    <string name="voice_emoji_hint">名前の前に表示されます。</string>
+    <string name="voice_remove_emoji">絵文字を削除</string>
     <string name="voice_tag_hint">スペース区切りで%1$d個まで</string>
     <string name="voice_tag_limit">ハッシュタグは%1$d個以内にしてください</string>
     <string name="voice_capacity_error">2以上の数を入力してください</string>
