@@ -47,6 +47,7 @@ struct ListMemberPicker: View {
                 Text("You can add only accounts you follow.")
             }
         }
+        .listStyle(.plain)
         .navigationTitle("Add to List")
         .searchable(text: $text, prompt: "Search accounts")
         .onSubmit(of: .search) { query = text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -78,23 +79,18 @@ struct ListMemberPicker: View {
         return Button {
             toggle(account.id, add: !member)
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    AccountLabel(account: account)
-                    if !allowed, model.relationships[account.id] != nil {
-                        Text("You don’t follow this account.").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
+            PersonRow(account: account) {
+                if !allowed, model.relationships[account.id] != nil { Text("You don’t follow this account.") }
+            } accessory: {
                 if saving.contains(account.id) {
                     ProgressView()
                 } else if member {
                     Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                 }
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .menuRowSeparator()
         .disabled(!allowed || !membersKnown || saving.contains(account.id))
         .opacity(allowed ? 1 : 0.5)
         .accessibilityAddTraits(member ? .isSelected : [])
@@ -242,13 +238,7 @@ struct HomeSuggestions: View {
             if !suggestions.isEmpty {
                 Text("Suggested Accounts").font(.headline)
                 ForEach(suggestions) { account in
-                    HStack {
-                        Button {
-                            openAuthor?.open(account.id)
-                        } label: {
-                            AccountLabel(account: account)
-                        }
-                        Spacer()
+                    PersonRow(account: account, open: { openAuthor?.open(account.id) }) {
                         QuickFollow(model: model, account: account).buttonStyle(.bordered)
                     }
                 }

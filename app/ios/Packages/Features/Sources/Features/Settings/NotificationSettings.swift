@@ -283,7 +283,7 @@ struct SubscriptionsScreen: View {
                 }),
             load: { try await tools.subscriptions(cursor: $0) }
         ) { account in
-            NavigationLink(value: SocialRoute.profile(account.id)) { AccountLabel(account: account) }
+            ProfileLink(account: account) { PersonRow(account: account) }
         }
         .navigationTitle("Subscriptions")
     }

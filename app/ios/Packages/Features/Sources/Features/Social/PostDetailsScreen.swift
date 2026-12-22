@@ -131,14 +131,12 @@ struct PostDetailsScreen: View {
                 dismiss()
                 profile(account.id)
             } label: {
-                HStack {
-                    AccountLabel(account: account)
-                    Spacer(minLength: 8)
+                PersonRow(account: account) {
                     if let reaction = entry.reaction { ReactionGlyph(reaction: reaction) }
                 }
-                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .menuRowSeparator()
         } else if let quote = entry.quote {
             QuoteRow(item: quote) { id in
                 dismiss()

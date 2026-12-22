@@ -46,6 +46,7 @@ private struct EventPeopleList: View {
             ForEach(rows.items) { row($0) }
             PageFooter(rows: rows, empty: "No participants to show.", load: load)
         }
+        .listStyle(.plain)
         .confirmationDialog(
             people == .invitations ? "Revoke this invitation?" : "Revoke this approval?",
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
@@ -75,14 +76,7 @@ private struct EventPeopleList: View {
     }
 
     private func row(_ person: EventPerson) -> some View {
-        HStack {
-            Button {
-                openAuthor?.open(person.id)
-            } label: {
-                AccountLabel(account: person.account)
-            }
-            .buttonStyle(.plain)
-            Spacer(minLength: 8)
+        PersonRow(account: person.account, open: { openAuthor?.open(person.id) }) {
             VStack(alignment: .trailing, spacing: 4) {
                 Group {
                     if let answer = person.answer { Text(answer.label) }
@@ -125,15 +119,14 @@ struct EventSearchPeople: View {
             List {
                 if let error { Text(verbatim: error).foregroundStyle(.red) }
                 PeopleSearchResults(search: search) { account in
-                    HStack {
-                        AccountLabel(account: account)
-                        Spacer()
+                    PersonRow(account: account) {
                         Button(coorganizer ? LocalizedStringKey("Add") : "Invite") { send(account) }
                             .buttonStyle(.bordered)
                             .disabled(detail.busy)
                     }
                 }
             }
+            .listStyle(.plain)
             .navigationTitle(coorganizer ? LocalizedStringKey("Add Co-organizer") : "Invite")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search.text, prompt: "Search local accounts")

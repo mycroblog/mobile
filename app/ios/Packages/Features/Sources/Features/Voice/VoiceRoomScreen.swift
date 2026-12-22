@@ -217,6 +217,7 @@ struct VoiceRoomContent: View {
                         ListenerRow(member: member, model: model)
                     }
                     .buttonStyle(.plain)
+                    .menuRowSeparator()
                 }
             }
         }

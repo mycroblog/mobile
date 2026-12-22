@@ -82,6 +82,7 @@ struct AccountSuggestions: View {
                 PageFooter(rows: rows, empty: "No suggestions right now.", load: load)
             }
         }
+        .listStyle(.plain)
         .scrollOnTabReselection(to: rows.items.first?.id)
         .loadsRelationships(of: rows.items.map(\.id), in: model)
         .task { await load(false) }

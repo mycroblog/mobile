@@ -14,9 +14,7 @@ struct NotificationRequestScreen: View {
     var body: some View {
         List {
             if let request {
-                NavigationLink(value: SocialRoute.profile(request.account.id)) {
-                    AccountLabel(account: request.account)
-                }
+                ProfileLink(account: request.account) { PersonRow(account: request.account) }
                 HStack {
                     Button("Accept") { respond(true) }
                     Button("Dismiss", role: .destructive) { respond(false) }

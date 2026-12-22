@@ -1078,7 +1078,7 @@
 "Unsolicited private mentions" = "望まない非公開メンション";
 "Unspecified" = "指定なし";
 "Unsubscribe" = "通知を解除";
-"Until" = "期限";
+"Until %@" = "%@まで";
 "Up to 50 characters." = "50文字以内で入力してください。";
 "Upcoming events" = "今後のイベント";
 "Upcoming server closure" = "サーバー閉鎖の予告";

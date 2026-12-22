@@ -81,16 +81,13 @@ struct ListenerRow: View {
     let model: VoiceModel
 
     var body: some View {
-        HStack {
-            AccountLabel(account: member.account)
-            Spacer()
+        PersonRow(account: member.account) {
             ReactionBadge(code: model.reactions[member.id], catalog: model.emoji)
             if member.cohost { Text(member.roleLabel).font(.caption).foregroundStyle(.secondary) }
             if member.hand {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.orange).accessibilityLabel("Hand raised")
             }
         }
-        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -135,7 +132,7 @@ struct ParticipantSheet: View {
         NavigationStack {
             List {
                 Section {
-                    AccountLabel(account: member.account)
+                    PersonRow(account: member.account)
                     LabeledContent("Role") { Text(member.roleLabel) }
                     if member.hand { Label("Hand raised", systemImage: "hand.raised") }
                     Button("View Profile", systemImage: "person.crop.circle") {

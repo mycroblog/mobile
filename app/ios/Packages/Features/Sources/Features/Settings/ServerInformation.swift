@@ -50,15 +50,9 @@ struct SupportersScreen: View {
             SettingsRows(rows: rows, empty: "No supporters to show.", load: { try await source.supporters(cursor: $0) })
             { account in
                 if signedIn, let openSocial {
-                    Button {
-                        openSocial.open(.profile(account.id))
-                    } label: {
-                        AccountLabel(account: account).frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .foregroundStyle(.primary)
+                    PersonRow(account: account, open: { openSocial.open(.profile(account.id)) })
                 } else {
-                    AccountLabel(account: account)
+                    PersonRow(account: account)
                 }
             }
             .navigationTitle("Supporters")
