@@ -44,8 +44,16 @@ module Beta
     rights
   end
 
+  # The log of a run is public, and the Firebase plugin prints a link there that downloads the build for an hour.
+  module PrivateLinks
+    def message(text)
+      super unless text.to_s.include?("/app-binary-downloads/")
+    end
+  end
+
   # What an upload to Firebase App Distribution takes on both platforms, besides its `artifact`.
   def self.firebase(artifact)
+    FastlaneCore::Shell.prepend(PrivateLinks)
     notes = IO.popen(["git", "-C", ROOT, "log", "-1", "--format=%h %s"], &:read).strip
     { app: required("FIREBASE_APP_ID"), groups: "internal", release_notes: notes,
       service_credentials_file: file("FIREBASE_CREDENTIALS_PATH") }.merge(artifact)
