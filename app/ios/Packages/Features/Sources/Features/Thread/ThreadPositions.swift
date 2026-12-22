@@ -56,13 +56,16 @@ extension EnvironmentValues {
     @Entry var threadPositions: ThreadPositions?
 }
 
-/// Keeps the places with the scene. It is apart from the root, which a change of the stored text would make again.
-struct KeepsThreadPositions: ViewModifier {
+/// Keeps the places and the screens with the scene. It is apart from the root, which a change of the stored text would make again.
+struct KeepsPlaces: ViewModifier {
     let positions: ThreadPositions
+    let screens: KeptScreens
     @SceneStorage("RootView.threadPositions") private var saved = ""
+    @SceneStorage("RootView.screens") private var savedScreens = ""
 
     func body(content: Content) -> some View {
         positions.connect(saved) { saved = $0 }
-        return content.environment(\.threadPositions, positions)
+        screens.connect(savedScreens) { savedScreens = $0 }
+        return content.environment(\.threadPositions, positions).environment(\.keptScreens, screens)
     }
 }

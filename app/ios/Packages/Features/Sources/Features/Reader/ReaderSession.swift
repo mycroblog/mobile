@@ -7,6 +7,12 @@ public enum PushPermission: Sendable {
     case notAsked, allowed, denied
 }
 
+/// The context that one window shows. The window holds it.
+@Observable
+final class ShownContext {
+    var context: ReaderContext?
+}
+
 /// The readers of the app: the server read without an account, the signed-in accounts, and the models of their
 /// timelines and threads, each keyed by its context (ADR-0007 §3). Which of them a window shows is the window's own
 /// state. The app owns one and passes it to every scene (ADR-0009 §6).
@@ -16,7 +22,10 @@ public final class ReaderSession {
     public private(set) var server: ChosenServer?
     /// The signed-in accounts, in the order they were added.
     public private(set) var accounts: [SignedInAccount] = [] {
-        didSet { voiceCalls.keepSignedIn(accounts) }
+        didSet {
+            voiceCalls.keepSignedIn(accounts)
+            for account in accounts { socialModels[account.context]?.update(account) }
+        }
     }
 
     let voiceCalls = VoiceCalls()
@@ -337,8 +346,26 @@ public final class ReaderSession {
         return model
     }
 
-    /// The unread notifications of the accounts read since the app started.
-    var unreadNotifications: Int { notificationModels.values.reduce(0) { $0 + $1.unreadCount } }
+    /// The unread notifications of `context` and of what the other windows show, or nil until each of them was read
+    /// from the store. No stream tells of the other accounts, so their numbers would stand still.
+    func unreadNotifications(in context: ReaderContext?) -> Int? {
+        windows.removeAll { $0.window == nil }
+        var total = 0
+        for shown in Set(windows.compactMap { $0.window?.context } + [context].compactMap { $0 }) {
+            guard let model = notifications(in: shown) else { continue }
+            guard model.hasReadStore else { return nil }
+            total += model.unreadCount
+        }
+        return total
+    }
+
+    /// Knows what `window` shows for as long as the window lives.
+    func track(_ window: ShownContext) {
+        if !windows.contains(where: { $0.window === window }) { windows.append(WeakWindow(window: window)) }
+    }
+
+    private struct WeakWindow { weak var window: ShownContext? }
+    @ObservationIgnored private var windows: [WeakWindow] = []
 
     /// The same account's windows share a list and an unread count, but choose their own notification.
     func notifications(in context: ReaderContext) -> NotificationsModel? {

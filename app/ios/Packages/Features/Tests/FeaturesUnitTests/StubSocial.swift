@@ -13,12 +13,18 @@ final class StubSocial: SocialService {
     var fails = false
     var following = Set<String>()
     var changes: [String] = []
+    var feeds: StubFeeds?
+    var outbox: (any SocialOutbox)?
+    /// What the server answers to a read of a profile.
+    var readProfile: () async throws -> AccountProfile = { throw TimelineLoadError.unreachable }
 
     static let account = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "me", username: "me", displayName: "Me")
 
     var model: SocialModel {
-        SocialModel(account: Self.account, session: SocialSession(service: self, changed: { _ in }))
+        SocialModel(
+            account: Self.account,
+            session: SocialSession(service: self, feeds: feeds, outbox: outbox, changed: { _ in }))
     }
 
     static func person(_ id: String) -> Account { Account(id: id, displayName: [], handle: "@" + id, avatar: nil) }
@@ -61,7 +67,7 @@ final class StubSocial: SocialService {
     func featuredTags(_ id: String) async throws -> [ProfileTag] { try unused() }
     func suggestedAccounts() async throws -> [Account] { try unused() }
     func canSearchPosts() async throws -> Bool { try unused() }
-    func profile(_ id: String?) async throws -> AccountProfile { try unused() }
+    @MainActor func profile(_ id: String?) async throws -> AccountProfile { try await readProfile() }
     func editProfile(_ original: ProfileDraft, changes: ProfileDraft) async throws -> AccountProfile { try unused() }
     func organizedEvents(_ id: String) async throws -> [EventInfo] { try unused() }
     func relationship(_ id: String) async throws -> Relationship { try unused() }

@@ -54,7 +54,7 @@ struct DestinationScreen: View {
     let actions: RootActions
 
     var body: some View {
-        content.toolbar {
+        content.keepsScreen(.tab(destination), in: context).toolbar {
             if destination == .home || destination == .notifications || destination.publicTimeline != nil {
                 if let context {
                     ToolbarItem(placement: .topBarTrailing) {

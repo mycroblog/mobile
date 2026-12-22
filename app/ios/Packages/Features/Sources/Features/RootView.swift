@@ -31,6 +31,8 @@ public struct RootView: View {
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer = OpenMediaAction()
     @State private var threadPositions = ThreadPositions()
+    @State private var screens = KeptScreens()
+    @State private var window = ShownContext()
     // The open notifications and posts for each account and the server read without one (ADR-0007 §3).
     @SceneStorage("RootView.notificationNavigations") private var notificationNavigations = ContextNavigations()
     @SceneStorage("RootView.homeNavigations") private var homeNavigations = ContextNavigations()
@@ -92,11 +94,7 @@ public struct RootView: View {
         shownContext.flatMap { session.notifications(in: $0) }
     }
 
-    /// Nil until the shown account's list was read from the store.
-    private var unread: Int? {
-        if let notifications, !notifications.hasReadStore { return nil }
-        return session.unreadNotifications
-    }
+    private var unread: Int? { session.unreadNotifications(in: shownContext) }
 
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
         guard let context = shownContext else { return nil }
@@ -236,7 +234,7 @@ public struct RootView: View {
             )
         )
         .environment(\.openMedia, mediaViewer)
-        .modifier(KeepsThreadPositions(positions: threadPositions))
+        .modifier(KeepsPlaces(positions: threadPositions, screens: screens))
         .environment(\.socialModel, session.social(in: shownContext))
         .opensScreens(open)
         .opensLinksInAppBrowser()
@@ -356,6 +354,10 @@ public struct RootView: View {
             await session.model(of: .home, in: notifications.context)?.followWhileVisible()
             await observation
         }
+        .onChange(of: shownContext, initial: true) { _, context in
+            window.context = context
+            session.track(window)
+        }
         .onChange(of: unread, initial: true) { _, count in if let count { session.showUnread?(count) } }
         .onAppear {
             if let account = session.account(of: windowContext) { shownAccount = account.id }
@@ -389,6 +391,7 @@ public struct RootView: View {
         }
         .onAppear(perform: restoreServerLookup)
         .onAppear(perform: dropRemovedContexts)
+        .onChange(of: openScreens) { _, open in if let shownContext { screens.keep(open, in: shownContext) } }
         .onChange(of: remainingContexts) { dropRemovedContexts() }
         .onChange(of: layout) {
             tabsChangedAt = .now
@@ -682,6 +685,17 @@ public struct RootView: View {
         localTimelineNavigations.keep(only: contexts)
         federatedTimelineNavigations.keep(only: contexts)
         threadPositions.keep(only: contexts)
+        screens.keep(only: contexts)
+    }
+
+    /// The screens open in any destination of the shown context.
+    private var openScreens: Set<SocialRoute> {
+        guard let context = shownContext else { return [] }
+        let readers = [
+            notificationNavigations, homeNavigations, localTimelineNavigations, federatedTimelineNavigations,
+        ]
+        return Set(readers.flatMap { $0[context].openScreens })
+            .union(TopLevelDestination.allCases.flatMap { socialPaths[context, $0] })
     }
 
     /// The medium the media viewer shows.

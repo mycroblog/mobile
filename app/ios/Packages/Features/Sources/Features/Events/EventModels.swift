@@ -13,6 +13,10 @@ final class PagedRows<Item: Identifiable & Sendable> {
     /// The pages read since the last refresh.
     private(set) var pages = 0
     private var generation = 0
+    /// Grows when the list is emptied for another question.
+    private(set) var question = 0
+    /// The pages the list had when its place was kept, until they are read again.
+    private var keptPages = 1
 
     /// With `keepingLength`, a refresh reads as many pages as were loaded, so that it does not cut the list.
     func load(
@@ -28,13 +32,14 @@ final class PagedRows<Item: Identifiable & Sendable> {
         do {
             var page = try await fetch(more ? cursor : nil)
             var read = 1
-            while !more, keepingLength, read < pages, let next = page.cursor {
+            while !more, read < max(keepingLength ? pages : 1, keptPages), let next = page.cursor {
                 let older = try await fetch(next)
                 page = ItemsPage(page.items + older.items, cursor: older.cursor == next ? nil : older.cursor)
                 read += 1
             }
             guard request == generation, !Task.isCancelled else { return }
             pages = more ? pages + 1 : read
+            keptPages = 1
             if !more { items = [] }
             var ids = Set(items.map(\.id))
             items += page.items.filter { ids.insert($0.id).inserted }
@@ -49,21 +54,24 @@ final class PagedRows<Item: Identifiable & Sendable> {
         }
     }
 
-    /// Shows what the store has until the first page is read.
-    func show(stored: [Item]) {
+    /// Shows what the store has until the first page is read, which reads as many `pages` as the kept place needs.
+    func show(stored: [Item], pages kept: Int? = nil) {
         guard pages == 0, items.isEmpty else { return }
         items = stored
+        keptPages = min(kept ?? 1, SocialResults.maxPages)
     }
 
     /// Empties the list for another question, whose answer is loaded next.
     func reset() {
         generation += 1
+        question += 1
         items = []
         cursor = nil
         loading = false
         error = nil
         retryMore = false
         pages = 0
+        keptPages = 1
     }
 
     func replace(_ item: Item) {
@@ -79,6 +87,49 @@ final class PagedRows<Item: Identifiable & Sendable> {
     func add(_ item: Item) {
         remove(item.id)
         items.insert(item, at: 0)
+    }
+}
+
+/// Which records of the store a paged list shows until the server answers, and writes when it did.
+struct StoredRows<Item: Codable & Equatable & Identifiable & Sendable> where Item.ID == String {
+    let kind: SocialRecordKind
+    let id: String?
+    /// The part of the records that the list shows, by name, or nil for all of them. Only a list of all is written.
+    let part: String?
+    let matches: (Item) -> Bool
+
+    init(
+        _ kind: SocialRecordKind, id: String? = nil, part: String? = nil,
+        matches: @escaping (Item) -> Bool = { _ in true }
+    ) {
+        self.kind = kind
+        self.id = id
+        self.part = part
+        self.matches = matches
+    }
+
+    /// The name of the list among those its screen can show.
+    var name: String { [kind.rawValue, id, part].compactMap { $0 }.joined(separator: " ") }
+}
+
+extension PagedRows where Item: Codable & Equatable, Item.ID == String {
+    /// Shows the stored rows while no page is read. `kept` is how many pages the place of the reader needs.
+    func show(_ stored: StoredRows<Item>, of feeds: (any SocialFeeds)?, pages kept: Int? = nil) async {
+        guard pages == 0, items.isEmpty, let feeds else { return }
+        let asked = question
+        do {
+            for try await records in feeds.records(stored.kind, id: stored.id, as: Item.self) {
+                guard asked == question, !Task.isCancelled else { return }
+                return show(stored: records.map(\.value).filter(stored.matches), pages: kept)
+            }
+        } catch {}
+    }
+
+    func save(_ stored: StoredRows<Item>, to feeds: (any SocialFeeds)?, without gone: Set<String> = []) async {
+        guard error == nil, pages > 0, stored.id == nil, stored.part == nil, !Task.isCancelled else { return }
+        try? await feeds?.save(
+            items.filter { !gone.contains($0.id) }.map { SocialRecord(id: $0.id, value: $0) }, as: stored.kind,
+            replacing: true)
     }
 }
 

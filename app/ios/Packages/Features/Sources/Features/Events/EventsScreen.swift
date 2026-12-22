@@ -78,6 +78,9 @@ private struct EventList: View {
     let reader: String
     @Binding var scope: EventScope
     @State private var rows = PagedRows<EventInfo>()
+    @Environment(\.keptScreen) private var kept
+
+    private var stored: StoredRows<EventInfo> { StoredRows(scope.records) }
 
     var body: some View {
         List {
@@ -97,24 +100,17 @@ private struct EventList: View {
                     }
                     .padding(.vertical, 6)
                 }
+                .keepsRow(event.id)
             }
             PageFooter(rows: rows, empty: scope.empty, load: load)
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
+        .keepsPlace(in: stored.name, rows: rows.items.map(\.id), loaded: rows.pages > 0, pages: rows.pages)
         .task {
-            await showStored()
+            await rows.show(stored, of: feeds, pages: kept.place(in: stored.name)?.pages)
             await load(false)
         }
         .refreshable { await load(false) }
-    }
-
-    private func showStored() async {
-        guard rows.pages == 0, let feeds else { return }
-        do {
-            for try await records in feeds.records(scope.records, id: nil, as: EventInfo.self) {
-                return rows.show(stored: records.map(\.value))
-            }
-        } catch {}
     }
 
     private func load(_ more: Bool) async {
@@ -123,9 +119,9 @@ private struct EventList: View {
                 organizer: scope == .organizing ? reader : nil, ended: scope == .past, cursor: $0)
         }
         guard rows.error == nil, !Task.isCancelled, let feeds else { return }
-        let records = rows.items.map { SocialRecord(id: $0.id, value: $0) }
-        try? await feeds.save(records, as: scope.records, replacing: true)
-        try? await feeds.save(records, as: .event, replacing: false)
+        await rows.save(stored, to: feeds)
+        try? await feeds.save(
+            rows.items.map { SocialRecord(id: $0.id, value: $0) }, as: .event, replacing: false)
     }
 }
 

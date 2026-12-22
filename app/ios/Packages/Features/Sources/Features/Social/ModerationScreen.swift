@@ -31,7 +31,7 @@ struct ModerationScreen: View {
     @State private var selected: ModerationDecision?
 
     var body: some View {
-        CommunityList(model: model, rows: rows, load: load) { action in
+        CommunityList(model: model, rows: rows, stored: StoredRows(.moderation), load: load) { action in
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: action.kind).font(.headline)
                 Text(verbatim: action.reason)

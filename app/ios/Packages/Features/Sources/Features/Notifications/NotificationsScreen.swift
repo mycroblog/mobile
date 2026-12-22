@@ -62,10 +62,10 @@ struct NotificationsScreen: View {
             }
             ForEach(groups) { group in
                 if expanded.contains(group.id) {
-                    entry(group.first, members: [group.first], group: group)
+                    entry(group.first, members: [group.first], group: group).keepsRow(group.id)
                     ForEach(group.others) { item in entry(item, members: [item]) }
                 } else {
-                    entry(group.summary, members: group.items, group: group)
+                    entry(group.summary, members: group.items, group: group).keepsRow(group.id)
                 }
             }
             if model.snapshot.hasOlder || model.failedToLoadOlder {
@@ -79,6 +79,10 @@ struct NotificationsScreen: View {
             }
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
+        .keepsPlace(
+            in: mentions ? "mentions" : "all", rows: groups.map(\.id),
+            loaded: model.snapshot.wasLoaded && !model.snapshot.items.isEmpty
+        )
         .listStyle(.plain)
         .navigationTitle(TopLevelDestination.notifications.title)
         .loadsRelationships(of: followers, in: socialModel?.account.context == model.context ? socialModel : nil)

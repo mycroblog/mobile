@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ModerationDecision: Sendable, Identifiable {
+public struct ModerationDecision: Codable, Equatable, Sendable, Identifiable {
     public let id: String
     public let kind: String
     public let reason: String
@@ -35,7 +35,7 @@ public struct ModerationDecision: Sendable, Identifiable {
     }
 }
 
-public struct AppealResult: Sendable {
+public struct AppealResult: Codable, Equatable, Sendable {
     public let state: String
     public let submitted: Date
     public let decided: Date?

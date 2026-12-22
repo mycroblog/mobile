@@ -71,7 +71,8 @@ struct CommunityScreen: View {
                 .toolbar { link(.announcementHistory, "Announcement History", "clock.arrow.circlepath") }
         case .announcementHistory:
             CommunityList(
-                model: model, updates: .announcements, load: { try await model.client.announcementHistory(cursor: $0) }
+                model: model, updates: .announcements, stored: StoredRows(.announcementHistory),
+                load: { try await model.client.announcementHistory(cursor: $0) }
             ) { item in
                 NavigationLink(value: SocialRoute.community(.announcement(item.id))) {
                     VStack(alignment: .leading) {
@@ -87,14 +88,16 @@ struct CommunityScreen: View {
             }.navigationTitle("Announcement History")
         case .announcement(let id):
             CommunityList(
-                model: model, updates: .announcements,
+                model: model, updates: .announcements, stored: StoredRows(.announcements, id: id),
                 load: { _ in ItemsPage([try await model.client.announcement(id)]) }
             ) { item in
                 AnnouncementRow(model: model, announcement: item)
             }.navigationTitle("Announcement")
         case .moderation: ModerationScreen(model: model)
         case .reports:
-            CommunityList(model: model, load: { try await model.client.reports(cursor: $0) }) { report in
+            CommunityList(
+                model: model, stored: StoredRows(.reports), load: { try await model.client.reports(cursor: $0) }
+            ) { report in
                 ReportRow(report: report)
             }.navigationTitle("My Reports")
         }
@@ -173,7 +176,7 @@ struct StoredList<Item: Codable & Equatable & Identifiable & Sendable, Row: View
 
     var body: some View {
         List {
-            ForEach(items.items) { item in row(item) }
+            ForEach(items.items) { item in row(item).keepsRow(item.id) }
             if items.items.isEmpty {
                 Group {
                     if let error = items.error {
@@ -187,6 +190,7 @@ struct StoredList<Item: Codable & Equatable & Identifiable & Sendable, Row: View
                 .listRowSeparator(.hidden)
             }
         }
+        .keepsPlace(in: kind.rawValue, rows: items.items.map(\.id), loaded: items.loaded)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let error = items.error, !items.items.isEmpty { RetryBar(message: error) { await refresh() } }
         }
@@ -201,23 +205,26 @@ struct StoredList<Item: Codable & Equatable & Identifiable & Sendable, Row: View
     private func refresh() async { await items.refresh(using: model, fetch: load) }
 }
 
-/// A paged list read from the server while it is open. A refresh keeps its length.
-struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
+/// A paged list. It is shown from the store and read from the server beside that. A refresh keeps its length.
+struct CommunityList<Item: Codable & Equatable & Identifiable & Sendable, Row: View>: View where Item.ID == String {
     let model: SocialModel
     let updates: SocialRefresh?
     let hidden: Set<Item.ID>
+    let stored: StoredRows<Item>
     let load: (String?) async throws -> ItemsPage<Item>
     let row: (Item) -> Row
     @State private var rows: PagedRows<Item>
+    @Environment(\.keptScreen) private var kept
 
     init(
         model: SocialModel, updates: SocialRefresh? = nil, hidden: Set<Item.ID> = [],
-        rows: PagedRows<Item> = PagedRows(),
+        rows: PagedRows<Item> = PagedRows(), stored: StoredRows<Item>,
         load: @escaping (String?) async throws -> ItemsPage<Item>, @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.model = model
         self.updates = updates
         self.hidden = hidden
+        self.stored = stored
         self.load = load
         self.row = row
         _rows = State(initialValue: rows)
@@ -226,9 +233,10 @@ struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
     var body: some View {
         let shown = rows.items.filter { !hidden.contains($0.id) }
         List {
-            ForEach(shown) { item in row(item) }
+            ForEach(shown) { item in row(item).keepsRow(item.id) }
             PageFooter(rows: rows, empty: "Nothing to show.", isEmpty: shown.isEmpty, load: fetch)
         }
+        .keepsPlace(in: stored.name, rows: shown.map(\.id), loaded: rows.pages > 0, pages: rows.pages)
         .task {
             let changes: AsyncStream<Void>?
             if let updates, let feeds = model.feeds {
@@ -236,6 +244,7 @@ struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
             } else {
                 changes = nil
             }
+            await rows.show(stored, of: model.feeds, pages: kept.place(in: stored.name)?.pages)
             await fetch(false)
             if let changes {
                 for await _ in changes { await fetch(false) }
@@ -244,7 +253,10 @@ struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
         .refreshable { await fetch(false) }
     }
 
-    private func fetch(_ more: Bool) async { await rows.load(more: more, keepingLength: true, fetch: load) }
+    private func fetch(_ more: Bool) async {
+        await rows.load(more: more, keepingLength: true, fetch: load)
+        await rows.save(stored, to: model.feeds, without: hidden)
+    }
 }
 
 private struct InteractionRequests: View {
@@ -279,7 +291,7 @@ private struct RequestList: View {
         // An answered request leaves at once, also when it was answered from the inbox or its own screen.
         CommunityList(
             model: model, updates: kind == .notifications ? .notificationRequests : nil, hidden: model.answered,
-            load: load
+            stored: kind.stored, load: load
         ) { request in
             RequestRow(model: model, kind: kind, request: request)
         }
@@ -293,6 +305,16 @@ private struct RequestList: View {
     }
 }
 
+extension AccountRequestKind {
+    var records: SocialRecordKind { self == .notifications ? .notificationRequests : .interactionRequests }
+
+    /// The store has the requests of every type together.
+    fileprivate var stored: StoredRows<AccountRequest> {
+        guard case .interaction(let type?) = self else { return StoredRows(records) }
+        return StoredRows(records, part: type) { $0.kind == type }
+    }
+}
+
 /// The row opens one place: the waiting notifications, or the post that asks. The answers stay in the row.
 private struct RequestRow: View {
     let model: SocialModel
@@ -302,7 +324,7 @@ private struct RequestRow: View {
 
     private var destination: SocialRoute {
         if request.count != nil { return .community(.notificationRequest(request.id)) }
-        return (request.post?.post.id).map(SocialRoute.thread) ?? .profile(request.account.id)
+        return (request.postID).map(SocialRoute.thread) ?? .profile(request.account.id)
     }
 
     var body: some View {

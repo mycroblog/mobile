@@ -64,7 +64,7 @@ public struct RoomInfo: Identifiable, Sendable, Hashable {
 }
 
 /// A room as a list or its summary tells of it. History has no host or counts, since every room in it is one's own.
-public struct RoomEntry: Identifiable, Sendable, Hashable {
+public struct RoomEntry: Identifiable, Sendable, Hashable, Codable {
     public let id: String
     public let name: String
     public var icon: [ContentRun] = []

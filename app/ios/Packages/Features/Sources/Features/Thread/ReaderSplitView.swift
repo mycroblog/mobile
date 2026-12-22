@@ -195,6 +195,7 @@ struct ReaderListScreen: View {
                     }
                 }
             )
+            .keepsScreen(.tab(.notifications), in: model.context)
         }
     }
 }
