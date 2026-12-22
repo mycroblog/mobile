@@ -41,15 +41,29 @@ struct AccountSwitcher: View {
             List {
                 Section {
                     ForEach(session.accounts) { account in
-                        Button {
-                            select(.show(account.context))
-                        } label: {
-                            AccountIdentity(account: account, isShown: context == account.context)
+                        HStack {
+                            Button {
+                                select(.show(account.context))
+                            } label: {
+                                AccountIdentity(account: account, isShown: context == account.context)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(context == account.context ? .isSelected : [])
+                            .accessibilityIdentifier("switch-to-\(account.address)")
+                            Menu {
+                                Button(
+                                    "Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive
+                                ) {
+                                    signingOut = account
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").font(.title2).padding(12)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Actions for \(account.address)")
                         }
-                        .foregroundStyle(.primary)
-                        .accessibilityAddTraits(context == account.context ? .isSelected : [])
                         .menuRowSeparator()
-                        .accessibilityIdentifier("switch-to-\(account.address)")
                         .swipeActions {
                             Button("Sign Out") { signingOut = account }.tint(.red)
                         }
@@ -95,7 +109,7 @@ struct AccountSwitcher: View {
                             Label("Sign In to \(HandleText.breakable(context.host))", systemImage: "person.badge.plus")
                         }.menuRowSeparator()
                     }
-                    Button("Add Account", systemImage: "plus.circle") { select(.chooseServer) }
+                    Button("Add Account or Server", systemImage: "plus.circle") { select(.chooseServer) }
                         .menuRowSeparator()
                 }
                 Section {
@@ -106,18 +120,6 @@ struct AccountSwitcher: View {
                     }
                     .menuRowSeparator()
                     .accessibilityIdentifier("app-settings")
-                }
-                if session.server != nil {
-                    Section {
-                        Button("Change Server", systemImage: "globe") { select(.chooseServer) }
-                    } header: {
-                        Text("Guest Browsing")
-                    }
-                }
-                if !session.accounts.isEmpty {
-                    Section {
-                        Text("Swipe an account to sign out on this device.").font(.footnote).foregroundStyle(.secondary)
-                    }
                 }
             }
             .navigationTitle("Switch Account")

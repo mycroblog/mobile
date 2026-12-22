@@ -153,13 +153,12 @@ final class PublicTimelineFlowTests: XCTestCase {
         XCTAssertTrue(info.waitForExistence(timeout: 10))
         info.tap()
         XCTAssertTrue(app.buttons["About This Server"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Change Server"].exists)
+        XCTAssertFalse(app.buttons["Add Account or Server"].exists)
         app.buttons["Done"].tap()
         let switcher = app.buttons["switch-account"]
         XCTAssertTrue(switcher.wait(for: \.isHittable, toEqual: true, timeout: 5))
         switcher.tap()
-        XCTAssertTrue(app.buttons["Change Server"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Add Account"].exists)
+        XCTAssertTrue(app.buttons["Add Account or Server"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.navigationBars["Local"].waitForExistence(timeout: 5))
 
