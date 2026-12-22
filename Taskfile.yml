@@ -9,6 +9,7 @@ includes:
   android: ./tasks/android.yml
   api: ./tasks/api.yml
   docs: ./tasks/docs.yml
+  emoji: ./tasks/emoji.yml
   harness: ./tasks/harness.yml
   ios: ./tasks/ios.yml
   my: ./tasks/my.yml

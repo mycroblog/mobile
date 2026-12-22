@@ -1,0 +1,9 @@
+# The emoji of the pickers: shared/emoji/emoji.json, made from the data of Unicode and CLDR.
+version: "3"
+
+tasks:
+  generate:
+    desc: Make shared/emoji/emoji.json again from the versions of Unicode and CLDR that shared/emoji/generate.mjs pins
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - bun shared/emoji/generate.mjs
