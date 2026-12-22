@@ -201,18 +201,19 @@ extension NotificationDetails {
         subject = notification.reaction?.name ?? notification.event?.title ?? notification.voiceRoom?.name
         if let failure = notification.scheduledStatusFailure {
             draftID = failure.draftId.value1
-            reason = failure.reason.rawValue
+            state = failure.reason.rawValue
             date = failure.publishAt
         } else if let item = notification.announcement {
-            announcementID = item.read ? nil : item.id
+            announcementID = item.id
+            announcementRead = item.read
             announcement = PostContentParser.blocks(html: item.content, emojis: [])
             subject = item.title
         } else if let move = notification.accountMove {
             movedTo = move.target?.id
             subject = move.target?.acct
-            reason = move.outcome?.rawValue
+            state = move.outcome?.rawValue
         } else if let notice = notification.serviceClosure {
-            reason = notice.change?.rawValue
+            state = notice.change?.rawValue
             date = notice.closesAt
             exportUntil = notice.exportUntil
         } else if let limit = notification.autoDeleteLimit {
@@ -222,14 +223,15 @@ extension NotificationDetails {
             reference = action.id
             subject = action.kindLabel
             if let appeal = action.appeal {
-                reason = [appeal.state.rawValue, appeal.decisionReason].compactMap { $0 }.joined(separator: " · ")
+                state = appeal.state.rawValue
+                reason = appeal.decisionReason
             } else {
                 reason = action.publicReason ?? action.reasonCategoryLabel
             }
             date = action.expiresAt
         } else if let appeal = notification.hookAppeal {
             reference = appeal.id
-            reason = appeal.state.rawValue
+            state = appeal.state.rawValue
         } else if let loss = notification.relationshipSeverance {
             subject = loss.domain
             followersLost = loss.followersLost
@@ -237,14 +239,15 @@ extension NotificationDetails {
         } else if let emoji = notification.customEmojiRequest {
             subject = emoji.shortcode
             reference = emoji.id
-            reason = emoji.reason ?? emoji.state.rawValue
+            state = emoji.state.rawValue
+            reason = emoji.reason
         } else if let membership = notification.supporterSubscription {
             subject = membership.planName
-            reason = membership.state.rawValue
+            state = membership.state.rawValue
         } else if let report = notification.report {
             reference = report.id
             subject = report.comment
-            reason = report.state.rawValue
+            state = report.state.rawValue
         } else {
             reference =
                 notification.reportId?.value1 ?? notification.appealId?.value1 ?? notification.hookAppealId?.value1

@@ -1,5 +1,63 @@
 import Foundation
 
+/// What a notification tells of. A type this version does not know reads as a new notification.
+public enum NotificationKind: String, Sendable, CaseIterable {
+    case follow
+    case followRequest = "follow_request"
+    case followAccepted = "follow_accepted"
+    case mention
+    case boost
+    case favourite
+    case reaction
+    case quote
+    case pollClosed = "poll_closed"
+    case moderationNotice = "moderation_notice"
+    case reportResolved = "report_resolved"
+    case adminReport = "admin_report"
+    case adminSignUp = "admin_sign_up"
+    case relationshipsSevered = "relationships_severed"
+    case appealDecided = "appeal_decided"
+    case adminAppeal = "admin_appeal"
+    case adminWebhookDisabled = "admin_webhook_disabled"
+    case adminHookFailing = "admin_hook_failing"
+    case adminDomainListFailing = "admin_domain_list_failing"
+    case adminCustomEmojiRequest = "admin_custom_emoji_request"
+    case customEmojiRequestDecided = "custom_emoji_request_decided"
+    case supporterPaymentFailed = "supporter_payment_failed"
+    case supporterSubscriptionEnded = "supporter_subscription_ended"
+    case supporterPlanRetired = "supporter_plan_retired"
+    case accountMoved = "account_moved"
+    case adminAccountMoved = "admin_account_moved"
+    case serviceClosure = "service_closure"
+    case adminServiceClosureDue = "admin_service_closure_due"
+    case supporterServiceClosure = "supporter_service_closure"
+    case voiceRoomStarted = "voice_room_started"
+    case voiceRoomInvited = "voice_room_invited"
+    case adminErrorGroup = "admin_error_group"
+    case status
+    case announcement
+    case adminHookAppeal = "admin_hook_appeal"
+    case hookAppealDecided = "hook_appeal_decided"
+    case autoDeleteLimit = "auto_delete_limit"
+    case scheduledStatusFailed = "scheduled_status_failed"
+    case eventInvited = "event_invited"
+    case eventScheduleConfirmed = "event_schedule_confirmed"
+    case eventChanged = "event_changed"
+    case eventCanceled = "event_canceled"
+    case eventReminder = "event_reminder"
+    case eventStarted = "event_started"
+    case eventRoomUnavailable = "event_room_unavailable"
+    case eventBoardPosted = "event_board_posted"
+    case replyRequest = "reply_request"
+    case boostRequest = "boost_request"
+    case quoteRequest = "quote_request"
+    case interactionAccepted = "interaction_accepted"
+    case interactionRejected = "interaction_rejected"
+    case unknown
+
+    public init(name: String) { self = Self(rawValue: name) ?? .unknown }
+}
+
 /// The actor and status come from the same account and post records the timelines and threads read.
 public struct NotificationItem: Sendable, Hashable, Identifiable {
     public var id: String
@@ -11,6 +69,7 @@ public struct NotificationItem: Sendable, Hashable, Identifiable {
     public var eventID: String?
     public var voiceRoomID: String?
     public var details: NotificationDetails
+    public var type: NotificationKind { NotificationKind(name: kind) }
     public var reaction: PostReaction? { details.reaction }
 
     public init(
@@ -52,10 +111,14 @@ public struct NotificationDetails: Codable, Hashable, Sendable {
     public var movedTo: String?
     public var draftID: String?
     public var announcementID: String?
+    public var announcementRead: Bool?
     public var announcement: [ContentBlock]?
     public var subject: String?
     public var reaction: PostReaction?
+    /// What people wrote or named, shown as it is.
     public var reason: String?
+    /// An identifier of the server that the app puts into words: a state, an outcome or a cause.
+    public var state: String?
     public var date: Date?
     public var exportUntil: Date?
     public var retentionDays: Int?

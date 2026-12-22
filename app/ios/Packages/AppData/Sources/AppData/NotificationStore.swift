@@ -145,10 +145,24 @@ extension TimelineStore {
         }
     }
 
-    func removeNotification(_ id: String, marker: NotificationMarker, in context: ReaderContext) async throws {
+    func removeNotifications(_ ids: [String], marker: NotificationMarker?, in context: ReaderContext) async throws {
         try await writer.write { db in
-            try db.execute(sql: "DELETE FROM notification WHERE context = ? AND id = ?", arguments: [context.key, id])
-            try Self.mark(db, marker, in: context)
+            for id in ids {
+                try db.execute(
+                    sql: "DELETE FROM notification WHERE context = ? AND id = ?", arguments: [context.key, id])
+            }
+            if let marker { try Self.mark(db, marker, in: context) }
+        }
+    }
+
+    func setNotifications(_ ids: [String], read: Bool, in context: ReaderContext) async throws {
+        guard !ids.isEmpty else { return }
+        try await writer.write { db in
+            for id in ids {
+                try db.execute(
+                    sql: "UPDATE notification SET isRead = ? WHERE context = ? AND id = ?",
+                    arguments: [read, context.key, id])
+            }
         }
     }
 

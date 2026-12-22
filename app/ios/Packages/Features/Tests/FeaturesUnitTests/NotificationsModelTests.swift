@@ -72,6 +72,32 @@
             #expect(item.community == .moderation)
         }
 
+        @Test func everyTypeOfTheServerHasItsWordsAndANewOneIsUnknown() {
+            func item(_ kind: String) -> NotificationItem {
+                NotificationItem(id: "1", kind: kind, createdAt: .now, isRead: false)
+            }
+            #expect(item("made_up_type").type == .unknown)
+            #expect(item("made_up_type").knownTitle() == nil)
+            for type in NotificationKind.allCases where type != .unknown {
+                #expect(item(type.rawValue).knownTitle() != nil, "\(type)")
+            }
+        }
+
+        @Test func onlyANotificationAboutAnAccountOpensItsProfile() {
+            let account = Account(id: "a", displayName: [], handle: "@ann", avatar: nil)
+            func item(_ kind: String) -> NotificationItem {
+                NotificationItem(id: "1", kind: kind, createdAt: .now, isRead: false, account: account)
+            }
+            #expect(item("follow").profileID == "a")
+            #expect(item("follow_accepted").profileID == "a")
+            #expect(item("follow_request").profileID == nil)
+            #expect(item("account_moved").profileID == nil)
+            #expect(item("relationships_severed").profileID == nil)
+            var announcement = item("announcement")
+            announcement.details.announcementID = "news"
+            #expect(announcement.community == .announcement("news"))
+        }
+
         @Test func theNotificationNeverRevealsThePostBehindAWarning() async throws {
             let timeline = TimelineFixture.posts.model()
             await timeline.run()

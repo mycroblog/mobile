@@ -9,13 +9,14 @@ private func decisionState(_ state: String) -> String {
     case "pending": String(localized: "Awaiting Review")
     case "upheld": String(localized: "Decision Upheld")
     case "overturned": String(localized: "Decision Overturned")
-    default: state
+    default: String(localized: "Unknown Status")
     }
 }
 
 struct ModerationScreen: View {
     let model: SocialModel
     @State private var refusal = false
+    @State private var rows = PagedRows<ModerationDecision>()
     @State private var browserFallback = false
 
     private func load(_ cursor: String?) async throws -> ItemsPage<ModerationDecision> {
@@ -31,7 +32,7 @@ struct ModerationScreen: View {
     @State private var selected: ModerationDecision?
 
     var body: some View {
-        CommunityList(model: model, load: load) { action in
+        CommunityList(model: model, rows: rows, load: load) { action in
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: action.kind).font(.headline)
                 Text(verbatim: action.reason)
@@ -41,8 +42,8 @@ struct ModerationScreen: View {
                 } else if let date = action.expires {
                     Text("Expires \(date.formatted())")
                 }
-                ForEach(action.posts, id: \.self) { id in
-                    NavigationLink(value: SocialRoute.thread(id)) { Text("Post \(id)") }
+                ForEach(Array(action.posts.enumerated()), id: \.element) { index, id in
+                    NavigationLink(value: SocialRoute.thread(id)) { Text("Moderated Post \(index + 1)") }
                 }
                 if let result = action.appeal {
                     AppealSummary(result: result)
@@ -66,7 +67,9 @@ struct ModerationScreen: View {
             Button("Refused Post", systemImage: "text.bubble") { refusal = true }
         }
         .sheet(isPresented: $refusal) { AppealForm(model: model, action: nil) }
-        .sheet(item: $selected) { AppealForm(model: model, action: $0) }
+        .sheet(item: $selected) { action in
+            AppealForm(model: model, action: action) { rows.replace($0) }
+        }
     }
 }
 
@@ -95,6 +98,7 @@ private struct AppealSummary: View {
 private struct AppealForm: View {
     let model: SocialModel
     let action: ModerationDecision?
+    var updated: (ModerationDecision) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @State private var decision = ""
     @State private var post = ""
@@ -104,9 +108,12 @@ private struct AppealForm: View {
     @State private var error: String?
     @State private var working = false
     @State private var confirming = false
+    @State private var asking = false
     @State private var browserFallback = false
 
     private var id: String { decision.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// A submitted appeal leaves nothing to lose.
+    private var changed: Bool { result == nil && !(post.isEmpty && comment.isEmpty) }
     private var valid: Bool {
         guard !comment.contains("\0"), comment.unicodeScalars.count <= 2000 else { return false }
         if let action {
@@ -147,7 +154,9 @@ private struct AppealForm: View {
                             action == nil ? LocalizedStringKey("Comment (optional)") : "Reason for appeal",
                             text: $comment, axis: .vertical
                         ).lineLimit(3...8)
-                        Text("\(comment.unicodeScalars.count) / 2,000").font(.caption)
+                        Text(verbatim: "\(comment.unicodeScalars.count.formatted()) / \(2000.formatted())")
+                            .font(.caption)
+                            .foregroundStyle(comment.unicodeScalars.count > 2000 ? Color.red : Color.secondary)
                     } footer: {
                         Text("You can appeal once. Moderators will receive the text you submit.")
                     }
@@ -165,8 +174,12 @@ private struct AppealForm: View {
             .disabled(working)
             .navigationTitle(action == nil ? LocalizedStringKey("Refused Post") : "Appeal")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Close") { dismiss() }.disabled(working) }
-            .interactiveDismissDisabled(working)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { if changed { asking = true } else { dismiss() } }.disabled(working)
+                }
+            }
+            .discardGuard(changed: changed, sending: working, asking: $asking) { dismiss() }
             .onChange(of: [decision, post, comment]) {
                 key = UUID().uuidString
                 result = nil
@@ -187,9 +200,9 @@ private struct AppealForm: View {
         defer { working = false }
         do {
             if let action {
-                let updated = try await model.client.appealAction(action.id, text: comment, key: key)
-                result = updated.appeal
-                model.reload()
+                let decision = try await model.client.appealAction(action.id, text: comment, key: key)
+                result = decision.appeal
+                updated(decision)
                 if result == nil { dismiss() }
             } else if check {
                 result = try await model.client.hookAppeal(id)

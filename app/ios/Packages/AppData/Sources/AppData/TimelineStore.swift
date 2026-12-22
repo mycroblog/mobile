@@ -120,6 +120,15 @@ public final class TimelineStore: ReaderStore {
         migrator.registerMigration("v9: mute metadata") { db in
             try db.execute(sql: "ALTER TABLE socialEntry ADD COLUMN mute BLOB")
         }
+        migrator.registerMigration("v10: social records") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE socialRecord (
+                        context TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL,
+                        record BLOB NOT NULL, readAt REAL NOT NULL,
+                        PRIMARY KEY(context, kind, id));
+                    """)
+        }
         return migrator
     }
 
@@ -580,6 +589,7 @@ public final class TimelineStore: ReaderStore {
             for table in [
                 "account", "post", "timelineEntry", "timelineState", "readingPosition", "postDisplay", "thread",
                 "notification", "notificationState", "socialEntry", "socialState",
+                "socialRecord",
             ] {
                 try db.execute(sql: "DELETE FROM \(table) WHERE context = ?", arguments: [context.key])
             }
@@ -647,6 +657,15 @@ public final class TimelineStore: ReaderStore {
                         AND e.feed = socialState.feed AND e.position >= ?);
                     DELETE FROM socialEntry WHERE position >= ?;
                     """, arguments: [maxEntries, maxEntries])
+            try db.execute(
+                sql: """
+                    DELETE FROM socialRecord WHERE rowid IN (
+                        SELECT id FROM (
+                            SELECT rowid AS id,
+                                ROW_NUMBER() OVER (PARTITION BY context, kind ORDER BY readAt DESC) AS rank
+                            FROM socialRecord
+                        ) WHERE rank > ?)
+                    """, arguments: [maxEntries])
             try db.execute(
                 sql: """
                     DELETE FROM post WHERE NOT EXISTS (

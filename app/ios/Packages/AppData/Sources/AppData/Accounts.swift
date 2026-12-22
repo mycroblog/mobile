@@ -410,9 +410,17 @@ extension AccountManager: SocialAccounts {
                 case .favourite(let post, let enabled):
                     let result = try await client.changePost(
                         post, action: enabled ? .favourite : .unfavourite, key: key)
+                    if !enabled {
+                        try? await sync(of: account)?.store.removeSocial(
+                            post.id, from: .favourites, in: account.context)
+                    }
                     change = .post(result)
                 case .follow(let id, let enabled):
-                    _ = try await client.changeRelationship(id, action: enabled ? .follow : .unfollow, key: key)
+                    let result = try await client.changeRelationship(
+                        id, action: enabled ? .follow : .unfollow, key: key)
+                    try? await sync(of: account)?.store.saveSocial(
+                        [SocialRecord(id: id, value: result)], as: .relationship, replacing: false,
+                        in: account.context)
                     change = .relationship
                 }
                 try Task.checkCancellation()

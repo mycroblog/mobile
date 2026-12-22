@@ -90,4 +90,80 @@ struct SocialModelTests {
         follow.failed = true
         #expect(follow.enabled == nil)
     }
+
+    @Test func aPostActionLeavesEveryOpenListCurrent() async throws {
+        let model = StubSocial().model
+        let feeds: [SocialFeed] = [
+            .accountPosts("a"), .hashtag("tag"), .list("list"), .bookmarks, .followers("a"), .blocks,
+        ]
+        let before = feeds.map(model.version(of:))
+        let post = Post(id: "post", accountID: "a", createdAt: .now, content: [])
+        for action in [PostAction.boost, .unboost, .favourite, .unreact] { try await model.apply(action, to: post) }
+        #expect(feeds.map(model.version(of:)) == before)
+        // A new bookmark concerns the bookmarks alone.
+        try await model.apply(.bookmark, to: post)
+        #expect(model.version(of: .bookmarks) == before[3] + 1)
+        #expect(model.version(of: .accountPosts("a")) == before[0])
+        // A block can change every list of posts, but no list of accounts except the blocks.
+        await model.changed(.relationship)
+        #expect(model.version(of: .hashtag("tag")) == before[1] + 1)
+        #expect(model.version(of: .followers("a")) == before[4])
+    }
+
+    @Test func aRefreshReadsAsManyPagesAsTheReaderHadLoaded() async {
+        let service = StubSocial()
+        service.people = ["a", "b", "c", "d", "e", "f", "g"]
+        let model = service.model
+        let feed = SocialFeed.followers("me")
+        let results = SocialResults()
+        await results.follow(feed, using: model, restoring: nil)
+        await results.load(feed, using: model, more: true)
+        #expect(results.entries.map(\.id) == ["a", "b", "c", "d"])
+
+        // Coming back to a current list reads nothing.
+        service.requests = []
+        await results.follow(feed, using: model, restoring: nil)
+        #expect(service.requests.isEmpty)
+
+        service.people.removeAll { $0 == "a" }
+        model.touch(feed)
+        await results.follow(feed, using: model, restoring: nil)
+        #expect(service.requests == ["newest", "2"])
+        #expect(results.entries.map(\.id) == ["b", "c", "d", "e"])
+        #expect(results.cursor == "4")
+
+        // Another feed starts empty, and its failure is its own.
+        service.fails = true
+        await results.follow(.followers("other"), using: model, restoring: nil)
+        #expect(results.entries.isEmpty)
+        #expect(results.error != nil)
+    }
+
+    @Test func aRetryOfAFormReusesItsKeyAndAnswersHideTheRequestAtOnce() async throws {
+        let service = StubSocial()
+        let model = service.model
+        service.fails = true
+        await #expect(throws: TimelineLoadError.self) {
+            try await model.perform(.saveList(id: nil, name: "Friends"), key: "attempt")
+        }
+        let action = CommunityAction.request(.interaction(nil), "one", accept: true)
+        await #expect(throws: TimelineLoadError.self) { try await model.perform(action) }
+        #expect(model.answered.isEmpty)
+        service.fails = false
+        try await model.perform(.saveList(id: nil, name: "Friends"), key: "attempt")
+        #expect(service.keys.first == "attempt")
+        #expect(service.keys.last == "attempt")
+        try await model.perform(action)
+        #expect(model.answered == ["one"])
+    }
+
+    @Test func aPageOfAccountsAsksOnceForItsRelationships() async throws {
+        let service = StubSocial()
+        let model = service.model
+        try await model.loadRelationships(["a", "me", "b"])
+        #expect(service.relationshipRequests == [["a", "b"]])
+        try await model.follow("a", enabled: true)
+        #expect(model.relationships["a"]?.following == true)
+        #expect(model.relationships["b"]?.following == false)
+    }
 }

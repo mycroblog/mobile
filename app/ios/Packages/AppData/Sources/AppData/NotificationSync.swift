@@ -42,7 +42,7 @@ extension TimelineSync {
     /// As for timelines, read through the first overlapping page and replace the whole range it covers.
     @concurrent public func refreshNotifications(in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        try await updates.run { [store] in
+        try await updates.run(lane: "notifications") { [store] in
             let existing = try await store.notificationIDs(in: context)
             let positions = Dictionary(uniqueKeysWithValues: existing.enumerated().map { ($1, $0) })
             var matched: Int?
@@ -67,7 +67,7 @@ extension TimelineSync {
 
     @concurrent public func loadOlderNotifications(in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        try await updates.run { [store] in
+        try await updates.run(lane: "notifications") { [store] in
             guard let cursor = try await store.notificationCursor(in: context) else { return }
             let page = try await source.notifications(in: context, cursor: cursor)
             try await store.writeNotifications(page, at: .older, marker: nil, in: context)
@@ -99,24 +99,57 @@ extension TimelineSync {
         }
     }
 
-    @concurrent public func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+    @concurrent public func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        try await updates.run { [store] in
-            try await source.dismissNotification(id, in: context)
-            let marker = try await source.notificationMarker(in: context)
-            try await store.removeNotification(id, marker: marker, in: context)
+        let failures = await Self.send(ids) { try await source.dismissNotification($0, in: context) }
+        let gone = ids.filter { failures[$0] == nil }
+        if !gone.isEmpty {
+            let marker = try? await source.notificationMarker(in: context)
+            try await updates.run { [store] in
+                try await store.removeNotifications(gone, marker: marker, in: context)
+            }
         }
+        if let failure = failures.values.first { throw failure }
     }
 
-    /// Reading one notification never moves the shared marker. The server knows about unread pages and other clients.
-    @concurrent public func readNotification(_ id: String, in context: ReaderContext) async throws {
-        guard context.isSignedIn, let source = source as? any NotificationSource else { return }
+    /// Reading notifications never moves the shared marker. The server knows about unread pages and other clients.
+    @concurrent public func readNotifications(_ ids: [String], in context: ReaderContext) async throws -> Set<String> {
+        guard context.isSignedIn, let source = source as? any NotificationSource else { return [] }
+        try await store.setNotifications(ids, read: true, in: context)
+        let failed = Set(await Self.send(ids) { try await source.readNotification($0, in: context) }.keys)
+        let read = ids.filter { !failed.contains($0) }
+        let marker = read.isEmpty ? nil : try? await source.notificationMarker(in: context)
         try await updates.run { [store] in
-            try await source.readNotification(id, in: context)
-            let marker = try await source.notificationMarker(in: context)
-            try await store.markNotifications(
-                NotificationMarker(lastReadID: marker.lastReadID, unreadCount: marker.unreadCount, id: id),
-                in: context)
+            // A page read meanwhile may have brought back the old state.
+            try await store.setNotifications(read, read: true, in: context)
+            try await store.setNotifications(Array(failed), read: false, in: context)
+            if let marker { try await store.markNotifications(marker, in: context) }
+        }
+        return failed
+    }
+
+    /// The server takes one notification per request. A few run side by side, and the account's queue stays free.
+    private static func send(
+        _ ids: [String], _ request: @escaping @Sendable (String) async throws -> Void
+    ) async -> [String: any Error] {
+        await withTaskGroup(of: (String, (any Error)?).self) { group in
+            var waiting = ids.makeIterator()
+            func next() {
+                guard let id = waiting.next() else { return }
+                group.addTask {
+                    do {
+                        try await request(id)
+                        return (id, nil)
+                    } catch { return (id, error) }
+                }
+            }
+            for _ in 0..<4 { next() }
+            var failures: [String: any Error] = [:]
+            for await (id, failure) in group {
+                failures[id] = failure
+                next()
+            }
+            return failures
         }
     }
 

@@ -8,16 +8,19 @@ struct AccountListsScreen: View {
     @State private var failure: String?
 
     var body: some View {
-        CommunityList(model: model, load: { _ in ItemsPage(try await model.client.lists()) }) { list in
+        StoredList(
+            model: model, kind: .lists, empty: "No lists yet.", symbol: "list.bullet",
+            load: { try await model.client.lists() }
+        ) { (list: AccountList) in
             NavigationLink(value: SocialRoute.community(.list(list.id))) {
                 VStack(alignment: .leading) {
                     Text(verbatim: list.name).font(.headline)
                     Text("\(list.count) members").foregroundStyle(.secondary)
                 }
             }
-            .swipeActions {
-                Button("Delete", role: .destructive) { deleting = list }
-                Button("Rename") { editing = list }
+            .swipeActions(allowsFullSwipe: false) {
+                Button("Delete", systemImage: "trash") { deleting = list }.tint(.red)
+                Button("Rename", systemImage: "pencil") { editing = list }
             }
             .contextMenu {
                 Button("Rename", systemImage: "pencil") { editing = list }
@@ -60,6 +63,8 @@ private struct AccountListEditor: View {
     let model: SocialModel
     let list: AccountList
     @State private var name: String
+    @State private var key = UUID().uuidString
+    @State private var asking = false
     @State private var saving = false
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
@@ -75,27 +80,40 @@ private struct AccountListEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("List name", text: $name)
+                Section {
+                    TextField("List name", text: $name)
+                } footer: {
+                    Text("Up to 50 characters.")
+                }
                 if let failure { Text(verbatim: failure).foregroundStyle(.red) }
             }
             .navigationTitle(list.id.isEmpty ? LocalizedStringKey("New List") : "Rename List")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { asking = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(!(1...50).contains(trimmed.count))
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Save", action: save).disabled(!changed || !(1...50).contains(trimmed.count))
+                    }
                 }
             }
             .disabled(saving)
+            .discardGuard(changed: changed, sending: saving, asking: $asking) { dismiss() }
         }
-        .interactiveDismissDisabled(saving)
+        .onChange(of: name) { key = UUID().uuidString }
     }
+
+    private var changed: Bool { trimmed != list.name }
 
     private func save() {
         saving = true
         Task {
             defer { saving = false }
             do {
-                try await model.perform(.saveList(id: list.id.isEmpty ? nil : list.id, name: trimmed))
+                try await model.perform(.saveList(id: list.id.isEmpty ? nil : list.id, name: trimmed), key: key)
                 dismiss()
             } catch { failure = socialError(error) }
         }
@@ -105,10 +123,14 @@ private struct AccountListEditor: View {
 struct KeywordFiltersScreen: View {
     let model: SocialModel
     @State private var editing: KeywordRule?
+    @State private var deleting: KeywordRule?
     @State private var failure: String?
 
     var body: some View {
-        CommunityList(model: model, load: { _ in ItemsPage(try await model.client.filters()) }) { filter in
+        StoredList(
+            model: model, kind: .filters, empty: "No filters yet.", symbol: "text.magnifyingglass",
+            load: { try await model.client.filters() }
+        ) { (filter: KeywordRule) in
             Button {
                 editing = filter
             } label: {
@@ -124,12 +146,13 @@ struct KeywordFiltersScreen: View {
                     }
                 }
             }
-            .swipeActions {
-                Button("Delete", role: .destructive) { remove(filter.id) }
+            .foregroundStyle(.primary)
+            .swipeActions(allowsFullSwipe: false) {
+                Button("Delete", systemImage: "trash") { deleting = filter }.tint(.red)
             }
             .contextMenu {
                 Button("Edit", systemImage: "pencil") { editing = filter }
-                Button("Delete", systemImage: "trash", role: .destructive) { remove(filter.id) }
+                Button("Delete", systemImage: "trash", role: .destructive) { deleting = filter }
             }
         }
         .navigationTitle("Keyword Filters")
@@ -137,6 +160,15 @@ struct KeywordFiltersScreen: View {
             Button("New Filter", systemImage: "plus") { editing = KeywordRule() }
         }
         .sheet(item: $editing) { filter in KeywordEditor(model: model, filter: filter) }
+        .alert(
+            "Delete this filter?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            presenting: deleting
+        ) { filter in
+            Button("Delete", role: .destructive) { remove(filter.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { filter in
+            Text(verbatim: filter.title)
+        }
         .alert(
             "Could Not Delete Filter", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
         ) {
@@ -155,13 +187,17 @@ struct KeywordFiltersScreen: View {
 
 private struct KeywordEditor: View {
     let model: SocialModel
+    private let original: KeywordRule
     @State private var rule: KeywordRule
+    @State private var key = UUID().uuidString
+    @State private var asking = false
     @State private var saving = false
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
     init(model: SocialModel, filter: KeywordRule) {
         self.model = model
+        original = filter
         _rule = State(initialValue: filter)
     }
 
@@ -181,7 +217,13 @@ private struct KeywordEditor: View {
                             set: { enabled in
                                 rule.expires = enabled ? Date.now.addingTimeInterval(86400) : nil
                             }))
-                    if let expires = Binding($rule.expires) { DatePicker("Expiry", selection: expires) }
+                    if let expires = Binding($rule.expires) {
+                        DatePicker("Expiry", selection: expires, in: Date.now...)
+                        if expired {
+                            Text("This filter has expired. Choose a new date or turn off Expires.")
+                                .font(.footnote).foregroundStyle(.red)
+                        }
+                    }
                 }
                 Section("Apply To") {
                     ForEach(KeywordRule.Context.allCases, id: \.self) { context in
@@ -214,20 +256,32 @@ private struct KeywordEditor: View {
             }
             .navigationTitle(rule.id.isEmpty ? LocalizedStringKey("New Filter") : "Edit Filter")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!rule.valid) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if rule == original { dismiss() } else { asking = true } }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Save", action: save).disabled(rule == original || !rule.valid || expired)
+                    }
+                }
             }
             .disabled(saving)
+            .discardGuard(changed: rule != original, sending: saving, asking: $asking) { dismiss() }
         }
-        .interactiveDismissDisabled(saving)
+        .onChange(of: rule) { key = UUID().uuidString }
     }
+
+    private var expired: Bool { rule.expires.map { $0 <= Date.now } == true }
 
     private func save() {
         saving = true
+        failure = nil
         Task {
             defer { saving = false }
             do {
-                try await model.perform(.saveFilter(rule))
+                try await model.perform(.saveFilter(rule), key: key)
                 dismiss()
             } catch { failure = socialError(error) }
         }

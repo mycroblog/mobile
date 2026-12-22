@@ -87,7 +87,14 @@ struct ReaderSplitView: View {
                 open: { navigation.open($0) })
         case .notifications(let model):
             NotificationsScreen(
-                model: model, selection: selection, requestPush: session.requestPush, open: { navigation.open($0) }
+                model: model, selection: selection, requestPush: session.requestPush,
+                open: { id in
+                    if let account = model.item(id)?.profileID {
+                        navigation.openCommunity(.profile(account))
+                    } else {
+                        navigation.open(id)
+                    }
+                }
             )
         }
     }
@@ -145,14 +152,14 @@ struct ReaderSplitView: View {
                     AccountSectionScreen(section: section, tools: tools, origin: account.origin).id(selection)
                 } else if let social = session.social(in: model.context),
                     item.status?.post.filterLabel == nil,
-                    (item.status == nil && item.account == nil) || item.community != nil || item.kind.contains("moved")
-                        || item.kind == "relationships_severed"
+                    (item.status == nil && item.account == nil) || item.community != nil || item.isAccountNotice
                 {
                     NotificationNotice(item: item, social: social, openPost: { navigation.push($0) }).id(selection)
                 } else if let post = item.status?.post {
                     thread(of: post.id)
-                } else if let account = item.account {
-                    NotificationAccount(account: account)
+                } else if let account = item.profileID, session.social(in: model.context) != nil {
+                    // An alert selects the notification itself; the profile brings its own stack.
+                    ProgressView().task { navigation.openCommunity(.profile(account)) }
                 } else {
                     NotificationSummary(item: item)
                         .padding()

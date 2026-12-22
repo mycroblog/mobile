@@ -45,12 +45,12 @@
             if self == .offline { throw TimelineLoadError.unreachable }
         }
 
-        @concurrent func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+        @concurrent func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws {
             if self == .offline { throw TimelineLoadError.unreachable }
         }
 
-        @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws {
-            if self == .offline { throw TimelineLoadError.unreachable }
+        @concurrent func readNotifications(_ ids: [String], in context: ReaderContext) async throws -> Set<String> {
+            self == .offline ? Set(ids) : []
         }
 
         func observe(

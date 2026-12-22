@@ -81,8 +81,10 @@ public protocol ReaderSync: Sendable {
     @concurrent func loadOlderNotifications(in context: ReaderContext) async throws
     @concurrent func resolveNotification(_ id: String, in context: ReaderContext) async throws -> NotificationItem?
     @concurrent func markNotifications(through id: String, in context: ReaderContext) async throws
-    @concurrent func dismissNotification(_ id: String, in context: ReaderContext) async throws
-    @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws
+    /// Takes `ids` out of the list as far as the server did, then throws the first failure.
+    @concurrent func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws
+    /// Marks `ids` read, at once in the store. Returns those the server did not take, which are unread again.
+    @concurrent func readNotifications(_ ids: [String], in context: ReaderContext) async throws -> Set<String>
 
     /// Keeps a signed-in timeline current while a window shows it.
     @concurrent func follow(_ timeline: PublicTimeline, in context: ReaderContext) async throws

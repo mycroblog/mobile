@@ -5,7 +5,6 @@ struct ProfileScreen: View {
     let model: SocialModel
     let id: String
     @State private var profile: AccountProfile?
-    @State private var relationship: Relationship?
     @State private var editing = false
     @State private var choosingMute = false
     @State private var mutedHost: String?
@@ -24,6 +23,7 @@ struct ProfileScreen: View {
     @ScaledMetric(relativeTo: .body) private var linkTarget: CGFloat = 44
 
     private var own: Bool { id == model.account.accountID }
+    private var relationship: Relationship? { model.relationships[id] }
     private var title: String {
         if own { return model.account.address }
         return profile?.account.handle ?? profile?.account.displayName.plainText ?? ""
@@ -67,7 +67,8 @@ struct ProfileScreen: View {
                 }
                 if let room = profile.details.room {
                     NavigationLink(value: SocialRoute.voice(room.id)) {
-                        Label("Live · \(room.role) · \(room.name) (\(room.participants))", systemImage: "waveform")
+                        let role = room.role == "host" ? String(localized: "Host") : String(localized: "Speaker")
+                        Label("Live · \(role) · \(room.name) (\(room.participants))", systemImage: "waveform")
                     }
                 }
                 if !events.isEmpty {
@@ -109,30 +110,29 @@ struct ProfileScreen: View {
                     PendingActionRow(model: model, item: item)
                 }
             }
-            Picker("Show", selection: $scope) {
-                Text("Posts").tag(ProfileScope.posts)
-                Text("Include Replies").tag(ProfileScope.replies)
-                Text("Media").tag(ProfileScope.media)
-                Text("Links").tag(ProfileScope.links)
-                Text("Articles").tag(ProfileScope.articles)
-                if case .tagged(let name) = scope { Text(verbatim: "#" + name).tag(scope) }
-            }
-            .pickerStyle(.menu)
+            scopes
         }
-        .id(scope)
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if own {
                     NavigationLink(value: SocialRoute.accountSettings) {
-                        Text("Account Settings")
+                        Label("Account Settings", systemImage: "gearshape")
                     }
                 }
                 if let url = profile?.account.url { ShareLink(item: url) }
             }
         }
-        .task(id: model.revision) { await load() }
+        .task(id: id) {
+            async let stored: Void = observe()
+            await load()
+            await stored
+        }
+        .onChange(of: model.pending(.follow(id, enabled: true))?.id) { _, waiting in
+            // The counts and what the profile shows depend on the follow the server just accepted.
+            if waiting == nil { Task { await load() } }
+        }
         .sheet(isPresented: $choosingMute) {
             AccountMuteSheet(handle: title, apply: change)
         }
@@ -148,16 +148,39 @@ struct ProfileScreen: View {
         }
         .sheet(isPresented: $lists) { NavigationStack { ProfileMemberships(model: model, id: id) } }
         .sheet(isPresented: $showingNote) {
-            if let relationship { PrivateNoteEditor(note: relationship.note, save: change) }
+            if let relationship {
+                PrivateNoteEditor(note: relationship.note) { try await model.change($0, of: id) }
+            }
         }
         .sheet(isPresented: $editing) {
             if let profile, let editor = profile.editor {
-                EditProfile(model: model, profile: profile, original: editor) { self.profile = $0 }
+                EditProfile(model: model, profile: profile, original: editor) { edited in
+                    self.profile = edited
+                    Task { await keep(edited) }
+                }
             }
         }
         .sheet(isPresented: $reporting) {
             if let profile { ReportScreen(model: model, target: .person(profile.account)) }
         }
+    }
+
+    /// Scrolls sideways when the segments are wider than the screen.
+    private var scopes: some View {
+        ScrollView(.horizontal) {
+            Picker("Show", selection: $scope) {
+                Text("Posts").tag(ProfileScope.posts)
+                Text("Replies").tag(ProfileScope.replies)
+                Text("Media").tag(ProfileScope.media)
+                Text("Links").tag(ProfileScope.links)
+                Text("Articles").tag(ProfileScope.articles)
+                if case .tagged(let name) = scope { Text(verbatim: "#" + name).tag(scope) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     private func connections(_ profile: AccountProfile) -> some View {
@@ -189,25 +212,55 @@ struct ProfileScreen: View {
         }
     }
 
+    /// The stored profile shows at once. Its editable source comes only from the server.
+    private func observe() async {
+        guard let feeds = model.feeds else { return }
+        do {
+            for try await records in feeds.records(.profile, id: id, as: AccountProfile.self) {
+                guard !Task.isCancelled else { return }
+                if var stored = records.first?.value {
+                    stored.editor = profile?.editor
+                    profile = stored
+                }
+            }
+        } catch {}
+    }
+
+    private func keep(_ profile: AccountProfile) async {
+        try? await model.feeds?.save([SocialRecord(id: id, value: profile)], as: .profile, replacing: false)
+    }
+
+    /// Reads the parts side by side. The events and the hashtags are optional and stay as they were when they fail.
     private func load() async {
         error = nil
+        let client = model.client
+        let id = id
+        async let known: Void = loadRelationship()
+        async let upcoming = try? client.organizedEvents(id)
+        async let tags = try? client.featuredTags(id)
         do {
-            let loaded = try await model.client.profile(own ? nil : id)
-            guard !Task.isCancelled else { return }
-            profile = loaded
-            if !own {
-                let value = try await model.client.relationship(id)
-                if !Task.isCancelled { relationship = value }
+            let loaded = try await client.profile(own ? nil : id)
+            if !Task.isCancelled {
+                profile = loaded
+                await keep(loaded)
             }
-            if !loaded.details.unavailable && loaded.details.moved == nil {
-                let upcoming = try? await model.client.organizedEvents(id)
-                if !Task.isCancelled { events = upcoming ?? [] }
-            } else {
-                events = []
-            }
-            let tags = try await model.client.featuredTags(id)
-            if !Task.isCancelled { featuredTags = tags }
         } catch {
+            if !Task.isCancelled { self.error = socialError(error) }
+        }
+        await known
+        let (newEvents, newTags) = await (upcoming, tags)
+        guard !Task.isCancelled else { return }
+        if let details = profile?.details, details.unavailable || details.moved != nil {
+            events = []
+        } else if let newEvents {
+            events = newEvents
+        }
+        if let newTags { featuredTags = newTags }
+    }
+
+    private func loadRelationship() async {
+        guard !own else { return }
+        do { try await model.loadRelationships([id]) } catch {
             if !Task.isCancelled { self.error = socialError(error) }
         }
     }
@@ -274,8 +327,7 @@ struct ProfileScreen: View {
                         Task {
                             defer { updating = false }
                             do {
-                                self.relationship = try await model.client.showBoosts(!relationship.showBoosts, by: id)
-                                await model.changed(.relationship)
+                                try await model.showBoosts(!relationship.showBoosts, by: id)
                             } catch { self.error = socialError(error) }
                         }
                     } label: {
@@ -326,9 +378,7 @@ struct ProfileScreen: View {
                 switch action {
                 case .follow: try await model.follow(id, enabled: true)
                 case .unfollow: try await model.follow(id, enabled: false)
-                default:
-                    relationship = try await model.client.changeRelationship(id, action: action)
-                    await model.changed(.relationship)
+                default: try await model.change(action, of: id)
                 }
             } catch { self.error = socialError(error) }
         }

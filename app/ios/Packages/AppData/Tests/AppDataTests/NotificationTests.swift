@@ -9,6 +9,10 @@ private actor NotificationServer: NotificationSource {
     var opened = [String]()
     var count = 0
     var refusesMarker = false
+    var markers = 0
+    var refused = Set<String>()
+
+    func refuse(_ ids: Set<String>) { refused = ids }
 
     func refuseMarker() { refusesMarker = true }
 
@@ -31,6 +35,7 @@ private actor NotificationServer: NotificationSource {
 
     func notificationMarker(in context: ReaderContext) async throws -> NotificationMarker {
         if refusesMarker { throw TimelineLoadError.problem(title: "Forbidden", status: 403) }
+        markers += 1
         return NotificationMarker(unreadCount: count)
     }
 
@@ -41,6 +46,7 @@ private actor NotificationServer: NotificationSource {
     }
 
     func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+        if refused.contains(id) { throw TimelineLoadError.unreachable }
         if let index = items.firstIndex(where: { $0.id == id }) {
             if index < count { count -= 1 }
             items.remove(at: index)
@@ -48,6 +54,7 @@ private actor NotificationServer: NotificationSource {
     }
 
     func readNotification(_ id: String, in context: ReaderContext) async throws {
+        if refused.contains(id) { throw TimelineLoadError.unreachable }
         opened.append(id)
         count -= 1
     }
@@ -91,7 +98,7 @@ struct NotificationTests {
         let first = try await store.notifications(in: context)
         #expect(first.items.map(\.isRead) == [false, true, true])
         #expect(first.unreadCount == 1)
-        try await sync.dismissNotification("z", in: context)
+        try await sync.dismissNotifications(["z"], in: context)
         let second = try await store.notifications(in: context)
         #expect(second.items.map(\.id) == ["a", "m"])
         #expect(second.unreadCount == 0)
@@ -122,11 +129,11 @@ struct NotificationTests {
         #expect(first?.unreadCount == 29)
         #expect(first?.hasOlder == true)
         #expect(await server.opened.isEmpty)
-        try await sync.readNotification("b", in: context)
+        #expect(try await sync.readNotifications(["b"], in: context).isEmpty)
         #expect(await server.opened == ["b"])
-        let read = try await changes.next()
-        #expect(read?.items.map(\.isRead) == [false, true, false])
-        #expect(read?.unreadCount == 28)
+        let read = try await store.notifications(in: context)
+        #expect(read.items.map(\.isRead) == [false, true, false])
+        #expect(read.unreadCount == 28)
         try await sync.apply(.notification(items[1]), to: .home, in: context)
         #expect(try await store.notifications(in: context) == read)
         try await sync.loadOlderNotifications(in: context)
@@ -136,6 +143,22 @@ struct NotificationTests {
         #expect(updated.items.map(\.isRead) == [false, true, true, true])
         #expect(updated.unreadCount == 1)
         #expect(!updated.hasOlder)
+    }
+
+    @Test func aGroupIsReadWithOneMarkerRequestAndKeepsEveryFailure() async throws {
+        await server.offer([item("a"), item("b"), item("c")], unread: 3)
+        try await sync.refreshNotifications(in: context)
+        let before = await server.markers
+        await server.refuse(["a", "c"])
+        #expect(try await sync.readNotifications(["a", "b", "c"], in: context) == ["a", "c"])
+        #expect(await server.markers == before + 1)
+        let after = try await store.notifications(in: context)
+        #expect(after.items.map(\.isRead) == [false, true, false])
+        #expect(after.unreadCount == 2)
+        await #expect(throws: TimelineLoadError.self) {
+            try await sync.dismissNotifications(["a", "b"], in: context)
+        }
+        #expect(try await store.notifications(in: context).items.map(\.id) == ["a", "c"])
     }
 
     @Test func anUnavailableMarkerDoesNotStopHomeOrLoseAnEvent() async throws {

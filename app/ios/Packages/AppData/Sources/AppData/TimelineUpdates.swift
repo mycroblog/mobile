@@ -62,11 +62,15 @@ extension TimelineSync {
 }
 
 /// A page requested before a live update must finish writing before that update. One queue per account
-/// serializes the read-modify-write operations across its timelines and threads. The stream itself never
-/// occupies the queue, and signing out cancels and drains it before the store forgets the account.
+/// serializes the read-modify-write operations across its timelines and threads. Page loads name a lane: loads of
+/// different lanes do not wait for each other, while an operation without a lane waits for all before it and holds
+/// back all after it. The stream itself never occupies the queue, and signing out cancels and drains it before the
+/// store forgets the account.
 actor TimelineUpdates {
     private var pending: [UUID: Task<Void, any Error>] = [:]
     private var last: UUID?
+    /// The last load of each lane since `last`.
+    private var lanes: [String: UUID] = [:]
     private var stopped = false
     private var observers: [UUID: (ReaderContext, SocialRefresh, AsyncStream<Void>.Continuation)] = [:]
 
@@ -93,18 +97,32 @@ actor TimelineUpdates {
         }
     }
 
-    func run(serialized: Bool = true, _ operation: @escaping @Sendable () async throws -> Void) async throws {
+    func run(
+        lane: String? = nil, serialized: Bool = true, _ operation: @escaping @Sendable () async throws -> Void
+    ) async throws {
         guard !stopped else { throw CancellationError() }
         try Task.checkCancellation()
-        let previous = serialized ? last.flatMap { pending[$0] } : nil
+        var earlier: [UUID] = []
+        if serialized {
+            earlier = [last].compactMap(\.self)
+            if let lane { earlier += [lanes[lane]].compactMap(\.self) } else { earlier += lanes.values }
+        }
+        let previous = earlier.compactMap { pending[$0] }
         let id = UUID()
         let task = Task {
-            _ = await previous?.result
+            for task in previous { _ = await task.result }
             try Task.checkCancellation()
             try await operation()
         }
         pending[id] = task
-        if serialized { last = id }
+        if serialized {
+            if let lane {
+                lanes[lane] = id
+            } else {
+                last = id
+                lanes = [:]
+            }
+        }
         defer { pending[id] = nil }
         try await withTaskCancellationHandler {
             try await task.value
