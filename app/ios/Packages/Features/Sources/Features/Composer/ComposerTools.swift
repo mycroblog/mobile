@@ -28,11 +28,13 @@ struct RecipientPicker: View {
                     model.addRecipient(account)
                     dismiss()
                 } label: {
-                    AccountLabel(account: account)
+                    PersonRow(account: account)
                 }
-                .foregroundStyle(.primary)
+                .buttonStyle(.plain)
+                .menuRowSeparator()
             }
         }
+        .listStyle(.plain)
         .navigationTitle("Add Recipient")
         .searchable(text: $query, prompt: "Name or @name@server")
         .task(id: Search(query: query, attempt: attempt)) {

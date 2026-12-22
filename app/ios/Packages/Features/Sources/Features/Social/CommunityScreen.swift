@@ -322,6 +322,7 @@ private struct RequestRow: View {
             }
         }
         .padding(.vertical, 6)
+        .menuRowSeparator()
         .contextMenu {
             if let openSocial {
                 Button("View Profile", systemImage: "person.crop.circle") {
@@ -452,32 +453,43 @@ struct SocialAccountRow: View {
     let model: SocialModel
     let feed: SocialFeed
     let account: Account
+    var mute: MuteDetails?
     @State private var saving = false
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            NavigationLink(value: SocialRoute.profile(account.id)) { AccountLabel(account: account) }
-            HStack {
-                switch feed {
-                case .accounts: QuickFollow(model: model, account: account)
-                case .blocks: Button("Unblock") { act(.unblock) }
-                case .mutes: Button("Unmute") { act(.unmute) }
-                case .followRequests:
-                    CommunityButton(model: model, title: "Accept", action: .followRequest(account.id, accept: true))
-                    CommunityButton(
-                        model: model, title: "Reject", action: .followRequest(account.id, accept: false),
-                        destructive: true)
-                case .members(let id):
-                    CommunityButton(
-                        model: model, title: "Remove from List",
-                        action: .member(list: id, account: account.id, add: false), destructive: true)
-                default: EmptyView()
+        ProfileLink(account: account) {
+            PersonRow(account: account, accessoryBelow: feed == .followRequests) {
+                if let mute {
+                    if mute.hideNotifications { Label("Notifications silenced", systemImage: "bell.slash") }
+                    if let end = mute.expiresAt { Text("Until \(end.formatted())") }
                 }
+                if let error { Text(verbatim: error).foregroundStyle(.red) }
+            } accessory: {
+                action
             }
-            .buttonStyle(.bordered)
-            .disabled(saving)
-            if let error { Text(verbatim: error).foregroundStyle(.red) }
+        }
+    }
+
+    @ViewBuilder private var action: some View {
+        switch feed {
+        case .accounts: QuickFollow(model: model, account: account).buttonStyle(.bordered)
+        case .blocks: Button("Unblock") { act(.unblock) }.buttonStyle(.bordered).disabled(saving)
+        case .mutes: Button("Unmute") { act(.unmute) }.buttonStyle(.bordered).disabled(saving)
+        case .followRequests:
+            HStack {
+                CommunityButton(model: model, title: "Accept", action: .followRequest(account.id, accept: true))
+                CommunityButton(
+                    model: model, title: "Reject", action: .followRequest(account.id, accept: false),
+                    destructive: true)
+            }
+        case .members(let id):
+            CommunityButton(
+                model: model, title: "Remove", action: .member(list: id, account: account.id, add: false),
+                destructive: true
+            )
+            .accessibilityLabel("Remove from List")
+        default: EmptyView()
         }
     }
 

@@ -57,9 +57,7 @@ struct RoomInvitations: View {
 
     private var found: some View {
         PeopleSearchResults(search: search) { account in
-            HStack {
-                AccountLabel(account: account)
-                Spacer()
+            PersonRow(account: account) {
                 if model.invites.items.contains(where: { $0.id == account.id }) {
                     Text("Invited").foregroundStyle(.secondary)
                 } else if model.room?.people.contains(where: { $0.id == account.id }) == true {
@@ -76,9 +74,7 @@ struct RoomInvitations: View {
     private var invited: some View {
         Section("Invited") {
             ForEach(model.invites.items) { invitation in
-                HStack {
-                    AccountLabel(account: invitation.account)
-                    Spacer()
+                PersonRow(account: invitation.account) {
                     Text(invitation.speaker ? "Speaker" : "Listener").foregroundStyle(.secondary)
                 }
                 .swipeActions(allowsFullSwipe: false) {

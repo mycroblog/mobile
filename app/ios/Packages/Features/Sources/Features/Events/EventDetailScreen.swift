@@ -263,30 +263,22 @@ private struct EventContents: View {
 
     private var participants: some View {
         Section("Organizers") {
-            Button {
-                openAuthor?.open(event.organizer.id)
-            } label: {
-                AccountLabel(account: event.organizer)
-            }
+            PersonRow(account: event.organizer, open: { openAuthor?.open(event.organizer.id) })
             ForEach(event.coorganizers) { person in
-                Button {
-                    openAuthor?.open(person.id)
-                } label: {
-                    AccountLabel(account: person)
-                }
-                .swipeActions(allowsFullSwipe: false) {
-                    if event.organizerAccess && event.editable {
-                        Button("Remove") { removing = person }.tint(.red).disabled(detail.busy)
-                    }
-                }
-                .contextMenu {
-                    if event.organizerAccess && event.editable {
-                        Button("Remove Co-organizer", systemImage: "person.badge.minus", role: .destructive) {
-                            removing = person
+                PersonRow(account: person, open: { openAuthor?.open(person.id) })
+                    .swipeActions(allowsFullSwipe: false) {
+                        if event.organizerAccess && event.editable {
+                            Button("Remove") { removing = person }.tint(.red).disabled(detail.busy)
                         }
-                        .disabled(detail.busy)
                     }
-                }
+                    .contextMenu {
+                        if event.organizerAccess && event.editable {
+                            Button("Remove Co-organizer", systemImage: "person.badge.minus", role: .destructive) {
+                                removing = person
+                            }
+                            .disabled(detail.busy)
+                        }
+                    }
             }
             if event.organizerAccess && event.editable && event.coorganizers.count < 3 {
                 Button("Add Co-organizer", systemImage: "person.badge.plus") { addingOrganizer = true }

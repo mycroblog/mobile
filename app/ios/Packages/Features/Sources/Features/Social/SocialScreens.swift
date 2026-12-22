@@ -402,13 +402,7 @@ struct SocialList<Header: View>: View {
     @ViewBuilder private func row(_ entry: SocialEntry) -> some View {
         switch entry {
         case .account(let account):
-            VStack(alignment: .leading) {
-                SocialAccountRow(model: model, feed: feed, account: account)
-                if let mute = results.mutes[account.id] {
-                    if mute.hideNotifications { Label("Notifications silenced", systemImage: "bell.slash") }
-                    if let end = mute.expiresAt { LabeledContent("Until") { Text(end, format: .dateTime) } }
-                }
-            }
+            SocialAccountRow(model: model, feed: feed, account: account, mute: results.mutes[account.id])
         case .tag(let name, let count):
             NavigationLink(value: SocialRoute.hashtag(name)) {
                 VStack(alignment: .leading) {
@@ -416,6 +410,7 @@ struct SocialList<Header: View>: View {
                     Text("\(count) posts").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
+            .menuRowSeparator()
         case .post(let item):
             SocialPost(item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
         case .conversation(let conversation):
@@ -430,6 +425,7 @@ struct SocialList<Header: View>: View {
                     }
                 }
             }
+            .menuRowSeparator()
             .disabled(updating)
         }
     }
