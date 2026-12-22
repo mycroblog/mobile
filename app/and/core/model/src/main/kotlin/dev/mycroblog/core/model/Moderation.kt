@@ -1,7 +1,9 @@
 package dev.mycroblog.core.model
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
+@Serializable
 data class ModerationDecision(
     val id: String,
     val kind: String,
@@ -19,6 +21,7 @@ data class ModerationDecision(
         appealable && appeal == null && (deadline == null || now < deadline)
 }
 
+@Serializable
 data class AppealResult(
     val state: String,
     val submitted: Long,
@@ -36,7 +39,9 @@ data class RefusalDraft(val decision: String = "", val post: String = "", val co
 class ModerationFailure(val failure: TimelineFailure) : Exception()
 
 interface Moderation {
-    suspend fun history(context: ReaderContext, cursor: String?): ModerationPage
+    /** The decisions as they were read last, or null when they never were. */
+    fun history(context: ReaderContext): Flow<ModerationPage?>
+    suspend fun loadHistory(context: ReaderContext, older: Boolean = false)
     suspend fun appeal(context: ReaderContext, id: String, text: String, key: String): ModerationDecision
     suspend fun current(context: ReaderContext, decision: String): AppealResult
     suspend fun appealRefusal(

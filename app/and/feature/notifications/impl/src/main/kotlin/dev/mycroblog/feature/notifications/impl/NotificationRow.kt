@@ -79,6 +79,7 @@ import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.NotificationItem
+import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
@@ -95,6 +96,7 @@ import dev.mycroblog.core.social.reportAction
 internal fun NotificationRow(
     context: ReaderContext,
     group: NotificationGroup,
+    requests: NotificationRequests,
     model: NotificationsViewModel,
     social: SocialViewModel,
     profile: (String) -> Unit,
@@ -121,7 +123,7 @@ internal fun NotificationRow(
         onDismiss = { dismiss() },
     ) {
         Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-            Notification(context, group, model, social, dismiss, open)
+            Notification(context, group, requests, model, social, dismiss, open)
             if (group.items.size > 1) People(group, profile)
         }
     }
@@ -131,6 +133,7 @@ internal fun NotificationRow(
 private fun Notification(
     context: ReaderContext,
     group: NotificationGroup,
+    requests: NotificationRequests,
     model: NotificationsViewModel,
     social: SocialViewModel,
     dismiss: () -> Unit,
@@ -159,7 +162,7 @@ private fun Notification(
         supportingContent = if (filter != null) {
             null
         } else {
-            { Contents(context, item, model, social) }
+            { Contents(context, item, requests, model, social) }
         },
         trailingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -260,6 +263,7 @@ private fun iconOf(type: String): ImageVector = when (type) {
 private fun Contents(
     context: ReaderContext,
     item: NotificationItem,
+    requests: NotificationRequests,
     model: NotificationsViewModel,
     social: SocialViewModel,
 ) {
@@ -272,9 +276,9 @@ private fun Contents(
         item.post?.let { PostPreview(it, maxLines = 2) }
         val actor = item.account ?: return@Column
         val waiting = if (item.type == "follow_request") {
-            actor.id in model.requests.follows
+            actor.id in requests.follows
         } else {
-            item.type.endsWith("_request") && item.details.interactionId in model.requests.interactions
+            item.type.endsWith("_request") && item.details.interactionId in requests.interactions
         }
         val decision = model.decisions[item.id]
         when {

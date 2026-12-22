@@ -180,8 +180,8 @@ internal fun NotificationsScreen(
                 Tab(mentions, { mentions = true }, text = { Text(stringResource(R.string.notifications_mentions)) })
             }
             // A list without its entries would lose the place it comes back to.
-            if (inbox != null) {
-                Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
+            inbox?.requests?.let { waiting ->
+                Inbox(context, model, social, rows, page, waiting, mentions, requestPush, requests, profile, open)
             }
         }
     }
@@ -208,6 +208,7 @@ private fun Inbox(
     social: SocialViewModel,
     rows: List<NotificationItem>,
     page: StoredNotifications,
+    waiting: NotificationRequests,
     mentions: Boolean,
     requestPush: (() -> Unit)?,
     requests: (SocialKind) -> Unit,
@@ -252,7 +253,7 @@ private fun Inbox(
             item(key = "waiting") {
                 Column {
                     if (requestPush != null) AlertCard(requestPush)
-                    PendingRequests(model.requests, requests)
+                    PendingRequests(waiting, requests)
                 }
             }
             // A page without a mention goes on to the next one.
@@ -279,7 +280,7 @@ private fun Inbox(
                 }
             }
             items(groups, key = { it.key }, contentType = { "notification" }) { group ->
-                NotificationRow(context, group, model, social, profile) { open(group) }
+                NotificationRow(context, group, waiting, model, social, profile) { open(group) }
                 HorizontalDivider()
             }
             pageFooter(model.loadingOlder, model.olderFailure) { model.loadOlder(context) }

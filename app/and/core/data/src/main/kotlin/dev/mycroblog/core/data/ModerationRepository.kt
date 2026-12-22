@@ -37,6 +37,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -51,9 +56,11 @@ interface ModerationModule {
 class ModerationRepository @Inject constructor(
     private val engine: HttpClientEngine,
     private val accounts: AccountRepository,
-    private val database: StoreDatabase,
+    database: StoreDatabase,
 ) : Moderation,
     Reports {
+    private val dao = database.timelines()
+
     override suspend fun rules(context: ReaderContext) = load(context) { InstanceClient(it).getInstance() }
         .rules.map { ReportRule(it.id.toString(), it.text, it.hint) }
 
@@ -85,14 +92,51 @@ class ModerationRepository @Inject constructor(
         }
     }
 
-    override suspend fun history(context: ReaderContext, cursor: String?): ModerationPage {
+    override fun history(context: ReaderContext): Flow<ModerationPage?> = dao.socialRows(context.key, HISTORY)
+        .map { rows ->
+            val head = rows.firstOrNull() ?: return@map null
+            ModerationPage(rows.drop(1).mapNotNull { it.entry.decision() }, head.entry.cursor)
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    override suspend fun loadHistory(context: ReaderContext, older: Boolean) {
+        val before = if (older) dao.social(context.key, HISTORY) else emptyList()
+        val cursor = before.firstOrNull()?.cursor
+        if (older && cursor == null) return
         val page = load(context) { ModerationClient(it).listOwnModerationActions(cursor = cursor?.let(::queryValue)) }
-        return ModerationPage(page.items.map { it.decision() }, page.nextCursor)
+        val rows = before.drop(1) + page.items.map { it.decision().entry(context) }
+        val head = SocialEntity(
+            context.key,
+            HISTORY,
+            position = -1,
+            id = "",
+            cursor = page.nextCursor,
+            loadedAt = System.currentTimeMillis(),
+        )
+        accounts.writeIfSignedIn(context) {
+            dao.writeSocial(head, rows.distinctBy { it.id }, emptyList(), emptyList())
+        }
     }
 
-    override suspend fun appeal(context: ReaderContext, id: String, text: String, key: String) = load(context) {
-        ModerationClient(it).appealModerationAction(AppealModerationActionRequest(text), UUID.fromString(id), key)
-    }.decision()
+    override suspend fun appeal(context: ReaderContext, id: String, text: String, key: String): ModerationDecision {
+        val updated = load(context) {
+            ModerationClient(it).appealModerationAction(AppealModerationActionRequest(text), UUID.fromString(id), key)
+        }.decision()
+        accounts.writeIfSignedIn(context) {
+            val row = dao.social(context.key, HISTORY).find { it.id == updated.id }
+            if (row != null) dao.setSocial(listOf(updated.entry(context).copy(position = row.position)))
+        }
+        return updated
+    }
+
+    private fun ModerationDecision.entry(context: ReaderContext) =
+        SocialEntity(context.key, HISTORY, position = 0, id = id, metadata = storeJson().encodeToString(this))
+
+    /** What an earlier version of the app wrote may not be read: it is fetched again. */
+    private fun SocialEntity.decision(): ModerationDecision? = try {
+        metadata?.let { storeJson().decodeFromString<ModerationDecision>(it) }
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     override suspend fun current(context: ReaderContext, decision: String) = load(context) {
         StatusesClient(it).getOwnHookAppeal(UUID.fromString(decision))
@@ -113,12 +157,11 @@ class ModerationRepository @Inject constructor(
     }.result()
 
     override suspend fun refusalDraft(context: ReaderContext): RefusalDraft? =
-        database.timelines().social(context.key, REFUSAL_DRAFT).firstOrNull()?.metadata
+        dao.social(context.key, REFUSAL_DRAFT).firstOrNull()?.metadata
             ?.let { storeJson().decodeFromString<RefusalDraft>(it) }
 
     override suspend fun keepRefusalDraft(context: ReaderContext, draft: RefusalDraft?) {
         accounts.writeIfSignedIn(context) {
-            val dao = database.timelines()
             if (draft == null) {
                 dao.clearFeed(context.key, REFUSAL_DRAFT)
             } else {
@@ -142,6 +185,9 @@ class ModerationRepository @Inject constructor(
 
 /** The feed that holds the one unsent appeal of an account. */
 private const val REFUSAL_DRAFT = "REFUSAL_DRAFT"
+
+/** The feed of the decisions on an account. */
+private const val HISTORY = "MODERATION"
 
 internal fun ModerationAction.decision() = ModerationDecision(
     id.toString(), kindLabel, listOfNotNull(reasonCategoryLabel, publicReason).joinToString("\n"),

@@ -38,6 +38,7 @@ import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.Writes
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -68,10 +69,11 @@ class NotificationsListTest {
         override fun items(context: ReaderContext) = items
         override fun state(context: ReaderContext) = flowOf(StoredNotifications(loaded = true))
         override suspend fun refresh(context: ReaderContext) = TimelineLoad.Loaded
-        override suspend fun requests(context: ReaderContext, previous: NotificationRequests) = waiting
+        override fun requests(context: ReaderContext) = waiting
+        override suspend fun refreshRequests(context: ReaderContext) = Unit
     }
 
-    private var waiting = NotificationRequests()
+    private val waiting = MutableStateFlow(NotificationRequests())
     private val asked = mutableListOf<List<String>>()
     private var following = FollowedResult(emptyMap())
     private val socials = object : Socials by unused() {
@@ -165,7 +167,7 @@ class NotificationsListTest {
 
     @Test
     fun theListFollowsNewOnesUnlessSomethingIsOpenOverItAlsoBelowWhatWaits() {
-        waiting = NotificationRequests(held = 2)
+        waiting.value = NotificationRequests(held = 2)
         items.tryEmit(listOf(accepted(1).copy(type = "follow_request")))
         row(1).assertIsDisplayed()
         followsUnlessBusy()

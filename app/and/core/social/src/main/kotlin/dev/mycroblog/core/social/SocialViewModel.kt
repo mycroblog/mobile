@@ -176,9 +176,9 @@ class SocialViewModel @Inject constructor(
     fun conversation(context: ReaderContext, id: String, hide: Boolean) =
         change(context, id, hide) { repository.conversation(context, id, hide) }
 
-    /** Opening a conversation reads it. It stays unread when that fails. */
-    fun readConversation(context: ReaderContext, id: String) =
-        writes.send(context, id, "read", { repository.conversation(context, id, hide = false) })
+    /** Opening a conversation reads it up to its newest [message]. It stays unread when that fails. */
+    fun readConversation(context: ReaderContext, id: String, message: String) =
+        writes.send(context, id, "read $message", { repository.conversation(context, id, hide = false) })
 
     fun update(
         context: ReaderContext,

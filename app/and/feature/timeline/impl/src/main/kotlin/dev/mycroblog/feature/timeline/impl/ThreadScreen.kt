@@ -61,6 +61,7 @@ import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
 import dev.mycroblog.core.social.InlineActions
+import dev.mycroblog.core.social.OpenConversation
 import dev.mycroblog.core.social.PostOverflow
 import dev.mycroblog.core.social.SocialViewModel
 import kotlinx.coroutines.flow.flowOf
@@ -97,6 +98,9 @@ internal fun ThreadRoute(
     }.collectAsStateWithLifecycle(OutboxState())
     if (context.accountId != null) OutgoingDialogs(context, outbox)
     val social = hiltViewModel<SocialViewModel>()
+    if (context.accountId != null && focus?.post?.post?.visibility == PostVisibility.DIRECT) {
+        OpenConversation(context, remember(stored.posts) { stored.posts.mapTo(mutableSetOf()) { it.id } }, social)
+    }
     val routes = PostRoutes(
         onOpenProfile,
         onOpenBoard,

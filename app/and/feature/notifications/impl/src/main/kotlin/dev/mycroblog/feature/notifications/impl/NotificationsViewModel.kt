@@ -30,7 +30,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The notifications with what the store knows of their list, which only tell something together. */
-internal data class StoredInbox(val items: List<NotificationItem>, val page: StoredNotifications)
+internal data class StoredInbox(
+    val items: List<NotificationItem>,
+    val page: StoredNotifications,
+    val requests: NotificationRequests,
+)
 
 /** The root owns one instance per reader so the badge keeps following events while another destination is open. */
 @HiltViewModel
@@ -46,12 +50,10 @@ class NotificationsViewModel @Inject constructor(
 
     /** The stored notifications, or null until they were read. They outlive the list being covered or turned. */
     internal fun inbox(context: ReaderContext): StateFlow<StoredInbox?> = inboxes.getOrPut(context) {
-        combine(source.items(context), source.state(context), ::StoredInbox)
+        combine(source.items(context), source.state(context), source.requests(context), ::StoredInbox)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
     }
 
-    internal var requests by mutableStateOf(NotificationRequests())
-        private set
     internal val decisions = mutableStateMapOf<String, Boolean>()
     private val tokens = mutableMapOf<Pair<String, Boolean>, String>()
 
@@ -76,9 +78,7 @@ class NotificationsViewModel @Inject constructor(
     internal var hidden by mutableStateOf(emptySet<String>())
         private set
 
-    internal suspend fun refreshRequests(context: ReaderContext) {
-        requests = source.requests(context, requests)
-    }
+    internal suspend fun refreshRequests(context: ReaderContext) = source.refreshRequests(context)
 
     /** Whether the reader follows a new follower, as far as the server told. */
     internal val followed = mutableStateMapOf<String, Boolean>()
@@ -134,9 +134,7 @@ class NotificationsViewModel @Inject constructor(
     }
 
     suspend fun follow(context: ReaderContext) {
-        source.stream(context, onRequests = { held, senders ->
-            requests = requests.copy(held = held, senders = senders)
-        }) { result -> failure = (result as? TimelineLoad.Failed)?.failure }
+        source.stream(context) { result -> failure = (result as? TimelineLoad.Failed)?.failure }
     }
 
     internal fun load(context: ReaderContext, pulled: Boolean = false) {

@@ -1,5 +1,9 @@
 package dev.mycroblog.core.model
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class VoiceSettings(
     val name: String = "",
     val icon: String = "",
@@ -14,6 +18,7 @@ data class VoiceSettings(
 )
 
 /** The emoji before a room's name: a Unicode one, or the server's own with its image. */
+@Serializable
 data class RoomIcon(val name: String, val emoji: CustomEmoji? = null)
 
 data class RoomMember(
@@ -39,6 +44,7 @@ data class Room(
 )
 
 /** A room of a list. The history knows only its name and times, and a summary has no numbers. */
+@Serializable
 data class RoomEntry(
     val id: String,
     val name: String,
@@ -53,7 +59,14 @@ data class RoomEntry(
     val endedAt: Long? = null,
     val endReason: String? = null,
 )
+
+/** What the lobby lists: the open rooms, narrowed to a hashtag, or the rooms this account was in. */
+data class RoomQuery(val history: Boolean = false, val tag: String = "")
+
 data class RoomPage(val entries: List<RoomEntry>, val next: String?)
+
+/** A room as this account sees it from outside: only its [summary] when it may not enter, or the room has ended. */
+data class RoomView(val room: Room?, val summary: RoomEntry? = null)
 
 data class RoomInvitation(val account: Account, val speaker: Boolean)
 data class RoomInvitations(val entries: List<RoomInvitation>, val next: String?)
@@ -113,13 +126,15 @@ sealed interface RoomEvent {
 class VoiceFailure(val failure: TimelineFailure, val status: Int? = null) : Exception()
 
 interface VoiceRooms {
-    suspend fun list(context: ReaderContext, history: Boolean, tag: String, cursor: String?): RoomPage
-    suspend fun summary(context: ReaderContext, id: String): RoomEntry
-    suspend fun room(context: ReaderContext, id: String): Room
+    /** The rooms as they were read last, or null when they never were. */
+    fun list(context: ReaderContext, query: RoomQuery): Flow<RoomPage?>
+    suspend fun load(context: ReaderContext, query: RoomQuery, older: Boolean = false)
+    fun room(context: ReaderContext, id: String): Flow<RoomView?>
+    suspend fun loadRoom(context: ReaderContext, id: String)
     suspend fun open(context: ReaderContext, settings: VoiceSettings): RoomJoin
 
     /** Sends only the settings that differ from [original], so that a co-host's other changes stay. */
-    suspend fun edit(context: ReaderContext, id: String, original: VoiceSettings, settings: VoiceSettings): Room
+    suspend fun edit(context: ReaderContext, id: String, original: VoiceSettings, settings: VoiceSettings)
     suspend fun join(context: ReaderContext, id: String): RoomJoin
     suspend fun leave(context: ReaderContext, id: String, session: String, nextHost: String? = null)
     suspend fun heartbeat(context: ReaderContext, id: String, session: String)
@@ -130,5 +145,6 @@ interface VoiceRooms {
     suspend fun signal(context: ReaderContext, id: String, json: String, key: String)
     suspend fun stream(context: ReaderContext, id: String, session: String, emit: suspend (RoomEvent) -> Unit)
     suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String = ""): Room?
-    suspend fun invitations(context: ReaderContext, id: String, cursor: String?): RoomInvitations
+    fun invitations(context: ReaderContext, id: String): Flow<RoomInvitations?>
+    suspend fun loadInvitations(context: ReaderContext, id: String, older: Boolean = false)
 }

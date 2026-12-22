@@ -14,6 +14,7 @@ import dev.mycroblog.core.api.models.NotificationRequestSummary
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.NotificationEntity
 import dev.mycroblog.core.data.store.NotificationStateEntity
+import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.HomeTimeline
@@ -64,34 +65,60 @@ class NotificationRepository @Inject constructor(
     private val json = storeJson()
     private val details = DecodedCache(NotificationDetails.serializer())
 
-    override suspend fun requests(context: ReaderContext, previous: NotificationRequests): NotificationRequests =
-        withContext(Dispatchers.Default) {
-            require(context.accountId != null)
-            contextClient(engine, accounts, context).use { client ->
-                coroutineScope {
-                    val held = async { NotificationsClient(client).getNotificationRequestSummary() }
-                    val follows = async { AccountsClient(client).listFollowRequests() }
-                    val interactions = async { StatusesClient(client).listInteractionRequests() }
-                    var requests = previous
-                    (held.await() as? NetworkResult.Success)?.data?.let {
-                        requests = requests.copy(held = it.notificationsCount, senders = it.accountsCount)
-                    }
-                    (follows.await() as? NetworkResult.Success)?.data?.let { page ->
-                        requests = requests.copy(
-                            follows = page.items.mapTo(mutableSetOf()) { it.id.toString() },
-                            moreFollows = page.nextCursor != null,
-                        )
-                    }
-                    (interactions.await() as? NetworkResult.Success)?.data?.let { page ->
-                        requests = requests.copy(
-                            interactions = page.items.mapTo(mutableSetOf()) { it.id.toString() },
-                            moreInteractions = page.nextCursor != null,
-                        )
-                    }
-                    requests
+    override fun requests(context: ReaderContext): Flow<NotificationRequests> =
+        dao.socialRows(context.key, REQUESTS).map { rows -> rows.firstOrNull()?.entry.requests() }
+            .distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun SocialEntity?.requests(): NotificationRequests = try {
+        this?.metadata?.let { json.decodeFromString<NotificationRequests>(it) }
+    } catch (_: IllegalArgumentException) {
+        null
+    } ?: NotificationRequests()
+
+    private suspend fun changeRequests(
+        context: ReaderContext,
+        change: (NotificationRequests) -> NotificationRequests,
+    ) = accounts.writeForContext(context) {
+        val known = dao.social(context.key, REQUESTS).firstOrNull().requests()
+        val row = SocialEntity(
+            context.key,
+            REQUESTS,
+            position = -1,
+            id = "",
+            metadata = json.encodeToString(change(known)),
+            loadedAt = System.currentTimeMillis(),
+        )
+        dao.setSocial(listOf(row))
+    }
+
+    override suspend fun refreshRequests(context: ReaderContext) = withContext(Dispatchers.Default) {
+        require(context.accountId != null)
+        contextClient(engine, accounts, context).use { client ->
+            coroutineScope {
+                val held = async { NotificationsClient(client).getNotificationRequestSummary() }
+                val follows = async { AccountsClient(client).listFollowRequests() }
+                val interactions = async { StatusesClient(client).listInteractionRequests() }
+                val summary = (held.await() as? NetworkResult.Success)?.data
+                val followers = (follows.await() as? NetworkResult.Success)?.data
+                val waiting = (interactions.await() as? NetworkResult.Success)?.data
+                changeRequests(context) { known ->
+                    NotificationRequests(
+                        follows = followers?.items?.mapTo(mutableSetOf()) { it.id.toString() } ?: known.follows,
+                        interactions = waiting?.items?.mapTo(mutableSetOf()) { it.id.toString() }
+                            ?: known.interactions,
+                        moreFollows = if (followers != null) followers.nextCursor != null else known.moreFollows,
+                        moreInteractions = if (waiting != null) {
+                            waiting.nextCursor != null
+                        } else {
+                            known.moreInteractions
+                        },
+                        held = summary?.notificationsCount ?: known.held,
+                        senders = summary?.accountsCount ?: known.senders,
+                    )
                 }
             }
         }
+    }
 
     override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key)
         .combine(dao.exclusions(context)) { rows, exclusions ->
@@ -281,11 +308,7 @@ class NotificationRepository @Inject constructor(
         }
     }
 
-    override suspend fun stream(
-        context: ReaderContext,
-        onRequests: (Long, Long) -> Unit,
-        onRefresh: (TimelineLoad) -> Unit,
-    ) {
+    override suspend fun stream(context: ReaderContext, onRefresh: (TimelineLoad) -> Unit) {
         if (context.accountId == null) return
         timelines.accountStreams.collect(
             context,
@@ -296,7 +319,9 @@ class NotificationRepository @Inject constructor(
 
                     "notification_requests" -> {
                         val summary = ApiJson.decodeFromString<NotificationRequestSummary>(event.data)
-                        onRequests(summary.notificationsCount, summary.accountsCount)
+                        changeRequests(context) {
+                            it.copy(held = summary.notificationsCount, senders = summary.accountsCount)
+                        }
                     }
 
                     "status_update", "delete" -> {
@@ -402,6 +427,9 @@ class NotificationRepository @Inject constructor(
 
     private fun Long.count(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 }
+
+/** The feed whose head holds what waits for a decision. */
+private const val REQUESTS = "REQUESTS"
 
 /** The SSE payload also identifies the notifications read beyond the shared marker, one alone or several together. */
 @Serializable

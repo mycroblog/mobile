@@ -12,6 +12,7 @@ import dev.mycroblog.core.api.models.VoiceReaction
 import dev.mycroblog.core.api.models.VoiceRole
 import dev.mycroblog.core.api.models.VoiceRoom
 import dev.mycroblog.core.api.models.VoiceRoomIcon
+import dev.mycroblog.core.api.models.VoiceRoomInvitation
 import dev.mycroblog.core.api.models.VoiceRoomInvitationCreate
 import dev.mycroblog.core.api.models.VoiceRoomJoin
 import dev.mycroblog.core.api.models.VoiceRoomSettings
@@ -27,6 +28,7 @@ import dev.mycroblog.core.api.models.VoiceStreamEndReason
 import dev.mycroblog.core.api.models.VoiceStreamMic
 import dev.mycroblog.core.api.models.VoiceStreamReaction
 import dev.mycroblog.core.api.queryValue
+import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomAction
@@ -40,6 +42,8 @@ import dev.mycroblog.core.model.RoomInvitations
 import dev.mycroblog.core.model.RoomJoin
 import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.RoomPage
+import dev.mycroblog.core.model.RoomQuery
+import dev.mycroblog.core.model.RoomView
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceRooms
@@ -48,11 +52,15 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 class VoiceRepository @Inject constructor(
     private val engine: HttpClientEngine,
     private val accounts: AccountRepository,
+    database: StoreDatabase,
 ) : VoiceRooms {
+    private val rooms = RoomStore(database.timelines(), accounts)
+
     private suspend fun client(context: ReaderContext, retry: RetryAfterRecorder = RetryAfterRecorder()): HttpClient =
         authorizedClient(engine, accounts.session(context) ?: throw VoiceFailure(TimelineFailure.Unexpected), retry)
 
@@ -71,10 +79,28 @@ class VoiceRepository @Inject constructor(
         )
     }
 
-    override suspend fun list(context: ReaderContext, history: Boolean, tag: String, cursor: String?): RoomPage {
-        val next = cursor?.let(::queryValue)
-        if (history) {
-            val page = call(context) { listVoiceHistory(cursor = next) }
+    override fun list(context: ReaderContext, query: RoomQuery) = rooms.list(context, query)
+
+    override suspend fun load(context: ReaderContext, query: RoomQuery, older: Boolean) {
+        val before = list(context, query).first()
+        val cursor = if (older) before?.next ?: return else null
+        val page = page(context, query, cursor?.let(::queryValue))
+        val known = before?.entries.orEmpty()
+        val overlap = known.indexOfLast { room -> page.entries.any { it.id == room.id } }
+        rooms.keep(
+            context,
+            query,
+            when {
+                older -> RoomPage(known + page.entries, page.next)
+                overlap < 0 || page.next == null -> page
+                else -> RoomPage(page.entries + known.drop(overlap + 1), before?.next)
+            },
+        )
+    }
+
+    private suspend fun page(context: ReaderContext, query: RoomQuery, cursor: String?): RoomPage {
+        if (query.history) {
+            val page = call(context) { listVoiceHistory(cursor = cursor) }
             return RoomPage(
                 page.items.map {
                     RoomEntry(
@@ -89,10 +115,8 @@ class VoiceRepository @Inject constructor(
                 page.nextCursor,
             )
         }
-        val page =
-            call(context) {
-                listVoiceRooms(tag = tag.removePrefix("#").takeIf(String::isNotBlank)?.let(::queryValue), cursor = next)
-            }
+        val tag = query.tag.removePrefix("#").takeIf(String::isNotBlank)?.let(::queryValue)
+        val page = call(context) { listVoiceRooms(tag = tag, cursor = cursor) }
         return RoomPage(
             page.items.map {
                 RoomEntry(
@@ -111,29 +135,40 @@ class VoiceRepository @Inject constructor(
         )
     }
 
-    override suspend fun invitations(context: ReaderContext, id: String, cursor: String?): RoomInvitations {
+    override fun invitations(context: ReaderContext, id: String) = rooms.invitations(context, id)
+
+    override suspend fun loadInvitations(context: ReaderContext, id: String, older: Boolean) {
+        val before = invitations(context, id).first()
+        val cursor = if (older) before?.next ?: return else null
         val page = call(context) { listVoiceInvitations(UUID.fromString(id), cursor = cursor?.let(::queryValue)) }
-        return RoomInvitations(
-            page.items.map { RoomInvitation(it.account.toAccount(), it.role == VoiceRole.SPEAKER) },
-            page.nextCursor,
-        )
+        val entries = page.items.map { it.model() }
+        val known = before?.entries.orEmpty().takeIf { older }.orEmpty()
+        rooms.keep(context, id, RoomInvitations(known + entries, page.nextCursor))
     }
 
-    override suspend fun summary(context: ReaderContext, id: String): RoomEntry {
-        val value = call(context) { getVoiceRoomSummary(UUID.fromString(id)) }
-        return RoomEntry(
-            id,
-            value.name.orEmpty(),
-            available = value.state == VoiceRoomSummaryState.OPEN,
-            icon = value.icon?.model(),
-            host = value.host?.toAccount(),
-            description = value.description.orEmpty(),
-        )
-    }
+    override fun room(context: ReaderContext, id: String) = rooms.room(context, id)
 
-    override suspend fun room(context: ReaderContext, id: String) = call(context) {
-        getVoiceRoom(UUID.fromString(id))
-    }.model()
+    override suspend fun loadRoom(context: ReaderContext, id: String) {
+        val room = UUID.fromString(id)
+        val view = try {
+            RoomView(call(context) { getVoiceRoom(room) }.model())
+        } catch (error: VoiceFailure) {
+            if (error.status !in HIDDEN) throw error
+            val value = call(context) { getVoiceRoomSummary(room) }
+            RoomView(
+                null,
+                RoomEntry(
+                    id,
+                    value.name.orEmpty(),
+                    available = value.state == VoiceRoomSummaryState.OPEN,
+                    icon = value.icon?.model(),
+                    host = value.host?.toAccount(),
+                    description = value.description.orEmpty(),
+                ),
+            )
+        }
+        rooms.keep(context, id, view)
+    }
 
     override suspend fun open(context: ReaderContext, settings: VoiceSettings) = with(settings) {
         val config = VoiceRoomSettings(
@@ -151,8 +186,10 @@ class VoiceRepository @Inject constructor(
         call(context) { openVoiceRoom(config) }.model()
     }
 
-    override suspend fun edit(context: ReaderContext, id: String, original: VoiceSettings, settings: VoiceSettings) =
-        call(context) { updateVoiceRoom(settings.changes(original), UUID.fromString(id), key()) }.model()
+    override suspend fun edit(context: ReaderContext, id: String, original: VoiceSettings, settings: VoiceSettings) {
+        val room = call(context) { updateVoiceRoom(settings.changes(original), UUID.fromString(id), key()) }.model()
+        rooms.keep(context, id, RoomView(room))
+    }
 
     override suspend fun join(context: ReaderContext, id: String) = call(context) {
         joinVoiceRoom(UUID.fromString(id))
@@ -236,10 +273,17 @@ class VoiceRepository @Inject constructor(
                 }
             }
         }
-        return (result as? VoiceRoom)?.model()
+        if (result is VoiceRoomInvitation) rooms.invite(context, id, result.model())
+        if (action == RoomAction.UNINVITE) rooms.uninvite(context, id, value)
+        return (result as? VoiceRoom)?.model()?.also { rooms.keep(context, id, RoomView(it)) }
     }
 
     private fun key() = UUID.randomUUID().toString()
+
+    private companion object {
+        /** How the server answers for a room that this account may not see, or that has ended. */
+        val HIDDEN = listOf(403, 404, 410)
+    }
 }
 
 internal fun voiceEvent(frame: StreamEvent): RoomEvent? = when (frame.name) {
@@ -281,6 +325,7 @@ internal fun VoiceSettings.changes(original: VoiceSettings) = VoiceRoomUpdate(
     maxParticipants = capacity.takeUnless { it == original.capacity },
 )
 
+private fun VoiceRoomInvitation.model() = RoomInvitation(account.toAccount(), role == VoiceRole.SPEAKER)
 private fun VoiceRoomIcon.model() = RoomIcon(name, emoji?.toModel())
 
 private fun VoiceRoom.model() = Room(

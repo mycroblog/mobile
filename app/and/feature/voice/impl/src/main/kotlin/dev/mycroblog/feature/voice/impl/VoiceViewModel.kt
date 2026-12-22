@@ -12,13 +12,13 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ReaderContext
-import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEntry
 import dev.mycroblog.core.model.RoomExit
-import dev.mycroblog.core.model.RoomInvitation
 import dev.mycroblog.core.model.RoomInvitations
 import dev.mycroblog.core.model.RoomPage
+import dev.mycroblog.core.model.RoomQuery
+import dev.mycroblog.core.model.RoomView
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.VoiceFailure
@@ -27,6 +27,9 @@ import dev.mycroblog.core.model.VoiceSettings
 import dev.mycroblog.core.social.FeedLoad
 import dev.mycroblog.core.social.Writes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Runs [request], and gives why it failed. */
@@ -71,9 +74,6 @@ internal class Changes(private val context: ReaderContext, private val id: Strin
     }
 }
 
-/** What the lobby lists: the open rooms, narrowed to a hashtag, or the rooms this account was in. */
-internal data class RoomQuery(val history: Boolean = false, val tag: String = "")
-
 @HiltViewModel(assistedFactory = VoiceLobbyViewModel.Factory::class)
 internal class VoiceLobbyViewModel @AssistedInject constructor(
     @Assisted private val context: ReaderContext,
@@ -89,43 +89,39 @@ internal class VoiceLobbyViewModel @AssistedInject constructor(
     var query by mutableStateOf(RoomQuery(saved["history"] ?: false, saved["tag"] ?: ""))
         private set
 
-    /** The rooms of the present [query], or null until they are read. */
+    /** The rooms of the present [query], or null until they were read once. */
     var page by mutableStateOf<RoomPage?>(null)
         private set
+    private var watching: Job? = null
     val load = FeedLoad(viewModelScope)
+
+    init {
+        watch()
+    }
+
+    private fun watch() {
+        watching?.cancel()
+        page = null
+        watching = viewModelScope.launch { api.list(context, query).collect { page = it } }
+    }
 
     fun show(next: RoomQuery) {
         if (next == query) return
         query = next
         saved["history"] = next.history
         saved["tag"] = next.tag
-        page = null
+        watch()
         refresh(pulled = false)
     }
 
-    fun refresh(pulled: Boolean = true) = load.refresh(pulled) {
+    fun refresh(pulled: Boolean = true) {
         val asked = query
-        outcome {
-            val newest = api.list(context, asked.history, asked.tag, null)
-            val old = page
-            val overlap = old?.entries?.indexOfLast { room -> newest.entries.any { it.id == room.id } } ?: -1
-            page = if (old == null || overlap < 0 || newest.next == null) {
-                newest
-            } else {
-                RoomPage((newest.entries + old.entries.drop(overlap + 1)).distinctBy { it.id }, old.next)
-            }
-        }
+        load.refresh(pulled) { outcome { api.load(context, asked) } }
     }
 
     fun loadOlder() {
-        val old = page ?: return
-        val cursor = old.next ?: return
-        load.older {
-            outcome {
-                val older = api.list(context, query.history, query.tag, cursor)
-                page = RoomPage((old.entries + older.entries).distinctBy { it.id }, older.next)
-            }
-        }
+        val asked = query
+        if (page?.next != null) load.older { outcome { api.load(context, asked, older = true) } }
     }
 }
 
@@ -143,17 +139,16 @@ class VoiceRoomViewModel @AssistedInject constructor(
         fun create(context: ReaderContext, id: String): VoiceRoomViewModel
     }
 
-    private var preview by mutableStateOf<Room?>(null)
+    private var preview by mutableStateOf<RoomView?>(null)
 
     /** What the server tells of a room that this account may not see, or that has ended. */
-    var summary by mutableStateOf<RoomEntry?>(null)
-        private set
+    val summary: RoomEntry? get() = preview?.summary
     private var held by mutableStateOf<VoiceSession?>(null)
 
     /** The call in this room; it stays here after it ended, to tell how. */
     val session: VoiceSession? get() = active.current?.takeIf(::here) ?: held?.takeIf(::here)
     val joined get() = session?.joined == true
-    val room get() = session?.takeIf { it.joined }?.room ?: preview
+    val room get() = session?.takeIf { it.joined }?.room ?: preview?.room
     val load = FeedLoad(viewModelScope)
     internal val changes = Changes(context, id, writes)
 
@@ -166,18 +161,11 @@ class VoiceRoomViewModel @AssistedInject constructor(
         active.current?.takeIf(::here)?.let { held = it }
     }
 
-    fun refresh(pulled: Boolean = true) = load.refresh(pulled) {
-        outcome {
-            try {
-                preview = api.room(context, id)
-                summary = null
-            } catch (error: VoiceFailure) {
-                if (error.status !in HIDDEN) throw error
-                summary = api.summary(context, id)
-                preview = null
-            }
-        }
+    init {
+        viewModelScope.launch { api.room(context, id).collect { preview = it } }
     }
+
+    fun refresh(pulled: Boolean = true) = load.refresh(pulled) { outcome { api.loadRoom(context, id) } }
 
     fun join() {
         if (active.current == null) held = active.start(context, id, null)
@@ -194,17 +182,11 @@ class VoiceRoomViewModel @AssistedInject constructor(
         val updated = api.act(context, id, action, value)
         when {
             action == RoomAction.END -> session?.finish(false, RoomExit.LEFT)
-            updated == null -> Unit
-            joined -> session?.room = updated
-            else -> preview = updated
+            updated != null && joined -> session?.room = updated
         }
     }
 
     fun handOverAndLeave(next: String) = changes.run("leave") { session?.handOverAndLeave(next) }
-
-    private companion object {
-        val HIDDEN = listOf(403, 404, 410)
-    }
 }
 
 /** Who may enter a room besides those its visibility lets in. */
@@ -226,37 +208,23 @@ internal class VoiceInvitationsViewModel @AssistedInject constructor(
     val changes = Changes(context, id, writes)
 
     init {
+        viewModelScope.launch { api.invitations(context, id).collect { page = it } }
         refresh(pulled = false)
     }
 
     override fun onCleared() = changes.close()
 
-    fun refresh(pulled: Boolean = true) = load.refresh(pulled) { outcome { page = api.invitations(context, id, null) } }
+    fun refresh(pulled: Boolean = true) = load.refresh(pulled) { outcome { api.loadInvitations(context, id) } }
 
     fun loadOlder() {
-        val old = page ?: return
-        val cursor = old.next ?: return
-        load.older {
-            outcome {
-                val older = api.invitations(context, id, cursor)
-                page = RoomInvitations((old.entries + older.entries).distinctBy { it.account.id }, older.next)
-            }
-        }
+        if (page?.next != null) load.older { outcome { api.loadInvitations(context, id, older = true) } }
     }
 
     fun invite(person: Account, speaker: Boolean) = changes.run(person.id) {
         api.act(context, id, if (speaker) RoomAction.INVITE_SPEAKER else RoomAction.INVITE, person.id)
-        page = page?.let { old ->
-            old.copy(
-                entries = old.entries.filterNot { it.account.id == person.id } + RoomInvitation(person, speaker),
-            )
-        }
     }
 
-    fun revoke(person: String) = changes.run(person) {
-        api.act(context, id, RoomAction.UNINVITE, person)
-        page = page?.let { old -> old.copy(entries = old.entries.filterNot { it.account.id == person }) }
-    }
+    fun revoke(person: String) = changes.run(person) { api.act(context, id, RoomAction.UNINVITE, person) }
 }
 
 /** The form of a new room, or of the settings of [id]. */
@@ -298,7 +266,15 @@ internal class VoiceEditorViewModel @AssistedInject constructor(
     }
 
     fun read() {
-        if (id != null) load.refresh(pulled = false) { outcome { original = api.room(context, id).settings } }
+        if (id != null) {
+            load.refresh(pulled = false) {
+                outcome {
+                    api.loadRoom(context, id)
+                    val view = api.room(context, id).filterNotNull().first()
+                    original = view.room?.settings ?: throw VoiceFailure(TimelineFailure.Unexpected)
+                }
+            }
+        }
     }
 
     fun submit(settings: VoiceSettings) {

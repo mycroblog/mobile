@@ -90,7 +90,7 @@ private fun Messages(
                     account,
                     enabled = !model.sending(reader, message.id),
                     open = {
-                        if (message.unread) model.readConversation(reader, message.id)
+                        if (message.unread) model.readConversation(reader, message.id, message.post.id)
                         navigate(ThreadKey(reader, message.post.post.id))
                     },
                     markRead = { model.conversation(reader, message.id, hide = false) },

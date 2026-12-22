@@ -1,6 +1,7 @@
 package dev.mycroblog.core.model
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
 /** A notification may come from the server itself, or concern a post the reader can no longer see. */
 data class NotificationItem(
@@ -36,6 +37,7 @@ data class NotificationDetails(
     val followingLost: Int? = null,
 )
 
+@Serializable
 data class NotificationRequests(
     val follows: Set<String> = emptySet(),
     val interactions: Set<String> = emptySet(),
@@ -54,11 +56,11 @@ data class NotificationChange(val failed: Set<String> = emptySet(), val failure:
 interface Notifications {
     fun account(context: ReaderContext, id: String): Flow<Account?>
 
-    /** What waits for the reader's decision. A part that cannot be read stays as in [previous]. */
-    suspend fun requests(
-        context: ReaderContext,
-        previous: NotificationRequests = NotificationRequests(),
-    ): NotificationRequests
+    /** What waits for the reader's decision, as it was read last. */
+    fun requests(context: ReaderContext): Flow<NotificationRequests>
+
+    /** Reads what waits. A part that cannot be read stays as it was. */
+    suspend fun refreshRequests(context: ReaderContext)
 
     fun items(context: ReaderContext): Flow<List<NotificationItem>>
 
@@ -76,9 +78,5 @@ interface Notifications {
     suspend fun markRead(context: ReaderContext, ids: List<String>): NotificationChange
 
     /** The active account owns this subscription while the app is visible, even outside the list. */
-    suspend fun stream(
-        context: ReaderContext,
-        onRequests: (held: Long, senders: Long) -> Unit = { _, _ -> },
-        onRefresh: (TimelineLoad) -> Unit = {},
-    )
+    suspend fun stream(context: ReaderContext, onRefresh: (TimelineLoad) -> Unit = {})
 }
