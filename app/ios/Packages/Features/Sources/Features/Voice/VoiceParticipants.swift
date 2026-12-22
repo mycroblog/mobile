@@ -97,12 +97,20 @@ private struct ReactionBadge: View {
     let catalog: EmojiCatalog
 
     var body: some View {
-        if let code {
-            if let emoji = catalog[code] {
-                RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title).lineLimit(1)
-            } else {
-                Text(verbatim: code).font(code.hasPrefix(":") ? .footnote : .title).lineLimit(1)
-            }
+        if let code { EmojiGlyph(code: code, catalog: catalog) }
+    }
+}
+
+/// A Unicode emoji, or the picture of the server's own that the code names.
+struct EmojiGlyph: View {
+    let code: String
+    let catalog: EmojiCatalog
+
+    var body: some View {
+        if let emoji = catalog[code] {
+            RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title).lineLimit(1)
+        } else {
+            Text(verbatim: code).font(code.hasPrefix(":") ? .footnote : .title).lineLimit(1)
         }
     }
 }

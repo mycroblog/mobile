@@ -58,3 +58,15 @@ extension RoomEntry {
 private func roomTitle(icon: [ContentRun], name: String) -> [ContentRun] {
     icon + [ContentRun(content: .text(icon.isEmpty ? name : " " + name))]
 }
+
+extension RoomOptions {
+    /// Takes an emoji of the picker. The server names its own without the colons that the picker writes.
+    mutating func choose(icon code: String) {
+        icon = code.trimmingCharacters(in: CharacterSet(charactersIn: ":"))
+    }
+
+    /// The icon as the picker writes it.
+    var iconCode: String {
+        icon.unicodeScalars.allSatisfy { $0.isASCII } && !icon.isEmpty ? ":\(icon):" : icon
+    }
+}
