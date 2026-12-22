@@ -49,7 +49,7 @@ extension AccountsFlowTests {
         let react = app.buttons["react-\(id)"]
         XCTAssertTrue(react.waitForExistence(timeout: 20))
         react.tap()
-        let emoji = app.buttons["quick-reaction-👍"]
+        let emoji = app.descendants(matching: .any)["quick-reaction-👍"]
         XCTAssertTrue(emoji.waitForExistence(timeout: 5))
         emoji.tap()
         let reaction = app.buttons["reaction-\(id)-👍"]

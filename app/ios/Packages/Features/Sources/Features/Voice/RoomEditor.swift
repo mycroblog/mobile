@@ -104,7 +104,7 @@ struct RoomEditor: View {
         .buttonStyle(.borderless)
         .task { await model.emoji.load(from: model.service) }
         .sheet(isPresented: $choosingIcon) {
-            EmojiPicker(client: model.service, sharedCatalog: model.emoji) { options.choose(icon: $0) }
+            EmojiPicker(client: model.service, catalog: model.emoji) { options.choose(icon: $0) }
         }
     }
 

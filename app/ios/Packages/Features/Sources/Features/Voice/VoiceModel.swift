@@ -27,7 +27,7 @@ final class VoiceModel {
     private(set) var unmuted: Set<String> = []
     /// The accounts that make sound now.
     private(set) var talking: Set<String> = []
-    let emoji = EmojiCatalog()
+    let emoji: EmojiCatalog
     @ObservationIgnored private var reactionTimers: [String: Task<Void, Never>] = [:]
     private(set) var reactions: [String: String] = [:]
     private(set) var busy = false
@@ -52,6 +52,7 @@ final class VoiceModel {
 
     init(
         service: any VoiceService, account: SignedInAccount, calls: VoiceCalls,
+        emoji: EmojiCatalog = EmojiCatalog(),
         initialStateTimeout: Duration = .seconds(60),
         backoff: @escaping (Int) -> Duration = { .seconds(min(15, 1 << min($0, 4))) },
         factory: @escaping @MainActor () -> any VoiceMedia
@@ -59,6 +60,7 @@ final class VoiceModel {
         self.service = service
         self.account = account
         self.calls = calls
+        self.emoji = emoji
         self.initialStateTimeout = initialStateTimeout
         self.backoff = backoff
         self.factory = factory

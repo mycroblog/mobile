@@ -63,6 +63,7 @@ public final class ReaderSession {
     @ObservationIgnored private let sync: (any ReaderSync)?
     @ObservationIgnored private let serverStore: any ServerSelection
     @ObservationIgnored private var socialModels: [ReaderContext: SocialModel] = [:]
+    @ObservationIgnored private var emojiCatalogs: [ReaderContext: EmojiCatalog] = [:]
     @ObservationIgnored private var notificationModels: [ReaderContext: NotificationsModel] = [:]
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
@@ -293,6 +294,8 @@ public final class ReaderSession {
         try await accountManager?.signOut(account)
         navigationPreferences.save(nil, in: account.context)
         displayPreferences[account.context] = nil
+        emoji(of: account).frequent.forget()
+        emojiCatalogs[account.context] = nil
         accounts = accountManager?.accounts() ?? []
         unavailable[account.context] = nil
         postponedSignIns.remove(account.id)
@@ -340,6 +343,7 @@ public final class ReaderSession {
         timelineModels = timelineModels.filter { $0.key.context != context }
         notificationModels[context] = nil
         socialModels[context] = nil
+        emojiCatalogs[context] = nil
         threadModels = threadModels.filter { $0.key.context != context }
         recentThreads.removeAll { $0.context == context }
     }
@@ -365,11 +369,24 @@ public final class ReaderSession {
         return server?.context == context ? sync : nil
     }
 
+    /// What every picker of `account` chooses from.
+    func emoji(of account: SignedInAccount) -> EmojiCatalog {
+        if let catalog = emojiCatalogs[account.context] { return catalog }
+        let catalog = EmojiCatalog(frequent: FrequentEmoji(key: account.context.key))
+        emojiCatalogs[account.context] = catalog
+        return catalog
+    }
+
+    /// Reads the emoji of Unicode before the first picker opens, behind all other work of the start.
+    public func prepareEmoji() {
+        Task.detached(priority: .utility) { _ = await EmojiLibrary.shared.value }
+    }
+
     func social(in context: ReaderContext?) -> SocialModel? {
         guard let context, let account = account(of: context), !account.needsSignIn else { return nil }
         if let model = socialModels[context] { return model }
         guard let social = (accountManager as? any SocialAccounts)?.social(for: account) else { return nil }
-        let model = SocialModel(account: account, session: social)
+        let model = SocialModel(account: account, session: social, emoji: emoji(of: account))
         socialModels[context] = model
         return model
     }

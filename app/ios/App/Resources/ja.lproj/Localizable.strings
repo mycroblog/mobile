@@ -384,7 +384,6 @@
 "Expiry" = "有効期限";
 "Export Data" = "データを書き出す";
 "Export available until" = "エクスポートのダウンロード期限";
-"Faces" = "顔文字";
 "Failed scheduled posts" = "予約投稿の失敗";
 "Fans" = "支援者";
 "Favourite" = "お気に入り";
@@ -413,7 +412,6 @@
 "Following" = "フォロー中";
 "Follows" = "フォロー";
 "Follows you" = "フォローされています";
-"Food" = "食べ物";
 "For events you answer Going or Maybe. Choose up to three times, or none to turn reminders off." = "「参加」または「未定」と回答したイベントが対象です。最大3つの時刻を選べます。すべて削除するとリマインダーはオフになります。";
 "From the Server" = "サーバーからのお知らせ";
 "Funding" = "運営資金";
@@ -575,7 +573,6 @@
 "Name or @name@server" = "名前または@ユーザー名@サーバー";
 "Name the filter, choose where it applies and add at least one distinct word or phrase." = "フィルター名と適用先を指定し、重複しない単語またはフレーズを1つ以上追加してください。";
 "Name" = "名前";
-"Nature" = "自然";
 "New Event" = "新規イベント";
 "New Filter" = "新規フィルター";
 "New List" = "新規リスト";
@@ -828,7 +825,6 @@
 "Resume" = "再開";
 "Retry Autosave" = "自動保存を再試行";
 "Retry Save" = "保存を再試行";
-"Retry Server Emoji" = "サーバー絵文字を再読み込み";
 "Retry" = "再試行";
 "Return to Voice Chat" = "ボイスチャットに戻る";
 "Revoke Approval" = "承認を取り消す";
@@ -862,7 +858,6 @@
 "Search accounts" = "アカウントを検索";
 "Search accounts, hashtags and posts." = "アカウント、ハッシュタグ、投稿を検索できます。";
 "Search local accounts" = "このサーバーのアカウントを検索";
-"Search or enter emoji" = "絵文字を検索または入力";
 "Search" = "検索";
 "Search cities and time zones" = "都市やタイムゾーンを検索";
 "Search languages" = "言語を検索";
@@ -1049,7 +1044,6 @@
 "Translate" = "翻訳";
 "Translate To" = "翻訳先";
 "Translated by %@" = "翻訳：%@";
-"Travel" = "旅行";
 "Try Again in %@" = "%@後に再試行";
 "Try Again" = "再試行";
 "Try again in %lld seconds." = "%lld秒後にもう一度お試しください。";
@@ -1301,3 +1295,18 @@
 "Discard Your Changes?" = "変更を破棄しますか？";
 "Discard Changes" = "変更を破棄";
 "Keep Editing" = "編集を続ける";
+"Frequently Used" = "よく使う絵文字";
+"Smileys & Emotion" = "スマイリーと感情";
+"People & Body" = "人と体";
+"Animals & Nature" = "動物と自然";
+"Food & Drink" = "食べ物と飲み物";
+"Travel & Places" = "旅行と場所";
+"Objects" = "物";
+"Flags" = "旗";
+"Default Skin Tone" = "標準の肌の色";
+"Light Skin Tone" = "明るい肌の色";
+"Medium-Light Skin Tone" = "やや明るい肌の色";
+"Medium Skin Tone" = "中間の肌の色";
+"Medium-Dark Skin Tone" = "やや濃い肌の色";
+"Dark Skin Tone" = "濃い肌の色";
+"%lld results" = "%lld件の結果";

@@ -211,8 +211,9 @@ private struct PostPresentation: ViewModifier {
                 openSocial?.open(.profile($0))
             }
         case .react:
-            EmojiPicker(client: model.client, forReaction: true) { emoji in worker.act(.react(emoji)) }
-                .presentationDetents([.medium, .large])
+            EmojiPicker(client: model.client, catalog: model.emoji, forReaction: true) { emoji in
+                worker.act(.react(emoji))
+            }
         case .edit:
             if let edit = request.edit { EditPost(edit: edit, model: model, post: worker.post) }
         case .muteAuthor:

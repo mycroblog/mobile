@@ -62,7 +62,9 @@ struct VoiceRoomScreen: View {
             unavailable = true
             return
         }
-        model = VoiceModel(service: service, account: account, calls: session.voiceCalls, factory: factory)
+        model = VoiceModel(
+            service: service, account: account, calls: session.voiceCalls, emoji: session.emoji(of: account),
+            factory: factory)
     }
 }
 

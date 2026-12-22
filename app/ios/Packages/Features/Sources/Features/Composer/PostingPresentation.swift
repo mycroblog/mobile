@@ -30,7 +30,9 @@ struct PostingPresentation: ViewModifier {
         content
             .environment(\.posting, posting)
             .sheet(item: $composer, onDismiss: clearRoute) { model in
-                ComposerScreen(model: model, client: session.social(in: model.account.context)?.client)
+                ComposerScreen(
+                    model: model, client: session.social(in: model.account.context)?.client,
+                    emoji: session.emoji(of: model.account))
             }
             .sheet(
                 item: $list,

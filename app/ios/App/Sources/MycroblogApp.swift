@@ -31,6 +31,7 @@ struct MycroblogApp: App {
             outbox?.start()
             await accounts.resumeSocialActions()
             await session.prune()
+            session.prepareEmoji()
             await session.refreshIfStale()
         }
         delegate.outbox = outbox

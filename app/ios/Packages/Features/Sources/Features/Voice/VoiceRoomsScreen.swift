@@ -83,7 +83,9 @@ struct VoiceRoomsScreen: View {
 
     private func start() {
         guard let service, let factory = session.makeVoiceMedia else { return }
-        starting = VoiceModel(service: service, account: account, calls: session.voiceCalls, factory: factory)
+        starting = VoiceModel(
+            service: service, account: account, calls: session.voiceCalls, emoji: session.emoji(of: account),
+            factory: factory)
     }
 }
 
