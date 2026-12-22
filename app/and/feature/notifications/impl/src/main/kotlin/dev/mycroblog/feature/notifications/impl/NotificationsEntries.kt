@@ -12,7 +12,6 @@ import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.feature.events.api.EventKey
-import dev.mycroblog.feature.notifications.api.NotificationAccountKey
 import dev.mycroblog.feature.notifications.api.NotificationNoticeKey
 import dev.mycroblog.feature.notifications.api.NotificationsKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
@@ -38,9 +37,14 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         if (context == null) {
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
-            NotificationsScreen(context, model, navigateUp(key), requestPush, requests = {
-                openDetail(ProfileFeedKey(it))
-            }) { group ->
+            NotificationsScreen(
+                context,
+                model,
+                navigateUp(key),
+                requestPush,
+                requests = { openDetail(ProfileFeedKey(it)) },
+                profile = { openDetail(AccountProfileKey(it)) },
+            ) { group ->
                 if (group.unread.isNotEmpty()) model.read(context, group.unread)
                 group.latest.destination(context)?.let(openDetail)
             }
@@ -51,16 +55,7 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         if (context == null) {
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = up)
         } else {
-            NotificationNotice(context, key.id, model, up)
-        }
-    }
-    entry<NotificationAccountKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-        val besideList = LocalListDetailSceneScope.current != null
-        val up = navigateUp(key).takeUnless { besideList }
-        if (context == null) {
-            AccountRequired(stringResource(R.string.notifications_account), access(), onUp = up)
-        } else {
-            NotificationAccount(context, key.accountId, model, up) { openDetail(AccountProfileKey(key.accountId)) }
+            NotificationNotice(context, key.id, model, up, openDetail)
         }
     }
 }

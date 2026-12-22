@@ -37,6 +37,7 @@ import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.social.R as SocialR
 import dev.mycroblog.feature.notifications.impl.R as NotificationsR
 import dev.mycroblog.feature.settings.impl.R as SettingsR
 import dev.mycroblog.feature.timeline.impl.R as TimelineR
@@ -221,7 +222,7 @@ class SignInFlowTest {
         try {
             val row = showing(text, substring = true) and hasClickAction()
             waitFor(row, "a mention without refreshing")
-            waitFor(showing(string(NotificationsR.string.notifications_mention, "@ren")), "the notification actor")
+            waitFor(showing(string(SocialR.string.notice_mention, "").trim(), substring = true), "what happened")
             compose.onAllNodes(row).onFirst().performScrollTo().performClick()
             waitFor(threadTitle, "the mentioned post")
             waitFor(showing(text, substring = true), "the mention in the thread")
