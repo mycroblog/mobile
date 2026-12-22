@@ -352,8 +352,8 @@ private fun ThreadItem(
             inlineActions = if (inlineActions == null) null else ({ inlineActions(item) }),
             onVote = onVote?.let { vote -> { choices -> vote(item, choices) } },
             onOpenVoice = onOpenVoice,
-            article = item.post.post.article?.takeIf { focused }?.let { body ->
-                { ArticleBody(id, body, item.post.post.sensitive) }
+            article = item.post.post.article?.takeIf { focused }?.let {
+                { ArticleBody(item.post.post) { index -> onOpenMedia(id, index) } }
             },
             focused = focused,
             // The real depth, not the capped indent.

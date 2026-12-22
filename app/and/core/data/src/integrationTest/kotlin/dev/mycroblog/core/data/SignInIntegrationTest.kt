@@ -234,7 +234,7 @@ class SignInIntegrationTest {
         var published = false
         try {
             val first = drafts.get(reader, created.id)
-            assertTrue(drafts.preview(reader, article).html.contains("Introduction"))
+            assertTrue(drafts.preview(reader, article).body.any { it.plainText.contains("Introduction") })
             drafts.save(reader, first.draft.copy(text = "Revised"), null, key())
             val stale = runCatching { drafts.save(reader, first.draft, null, key()) }.exceptionOrNull()
             assertTrue(stale is DraftConflict)

@@ -8,9 +8,48 @@ import kotlinx.serialization.Serializable
  * `shared/fixtures/post-content/cases.json`). [PostContentParser] makes it from the server's HTML or plain text.
  */
 @Serializable
-data class ContentBlock(val type: BlockType, val runs: List<ContentRun>)
+data class ContentBlock(
+    val type: BlockType,
+    /** The runs of the block, empty only for an image and a table. */
+    val runs: List<ContentRun> = emptyList(),
+    /** The level of a heading, from 1 to 6. */
+    val level: Int? = null,
+    /** The image of an image block. */
+    val image: ContentImage? = null,
+    /** The rows of a table. */
+    val rows: List<List<ContentCell>> = emptyList(),
+) {
+    /** What the block reads as: an image as its description, a table as a line for each row. */
+    val plainText: String
+        get() = when (type) {
+            BlockType.IMAGE -> image?.description.orEmpty()
+            BlockType.TABLE -> rows.joinToString("\n") { row -> row.joinToString(" · ") { it.runs.plainText() } }
+            else -> runs.plainText()
+        }
+}
 
-/** What a block is: a paragraph, a quote, a code block, or one item of a list. */
+/** An image in a text, with its alternative text, or null when the author gave none. */
+@Serializable
+data class ContentImage(
+    val url: String,
+    val description: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+)
+
+/** A cell of a table. */
+@Serializable
+data class ContentCell(val header: Boolean, val runs: List<ContentRun>)
+
+/** What the runs read as, emoji as `:shortcode:`. */
+fun List<ContentRun>.plainText(): String = joinToString("") {
+    when (it) {
+        is TextRun -> it.text
+        is EmojiRun -> ":${it.shortcode}:"
+    }
+}
+
+/** What a block is: a paragraph, a heading, a quote, a code block, one item of a list, an image, or a table. */
 @Serializable
 enum class BlockType {
     @SerialName("paragraph")
@@ -24,6 +63,15 @@ enum class BlockType {
 
     @SerialName("list_item")
     LIST_ITEM,
+
+    @SerialName("heading")
+    HEADING,
+
+    @SerialName("image")
+    IMAGE,
+
+    @SerialName("table")
+    TABLE,
 }
 
 /** A piece of a block: styled text, or a custom emoji; either may be part of a link. */

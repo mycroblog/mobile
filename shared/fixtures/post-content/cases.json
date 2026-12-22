@@ -1,5 +1,5 @@
 {
-  "rule": "How a client turns the sanitized HTML of a status's content (or the plain text of a content warning or a display name) and its custom emoji into blocks of runs. Blocks: p -> paragraph, blockquote -> quote, pre -> code, each li of ul or ol -> list_item; text outside any block is a paragraph. Inside a block, whitespace collapses to one space and is trimmed at both ends, except in code; br is a newline and the whitespace around it is dropped. A run has text, optional styles (strong for b and strong, emphasis for i and em, strikethrough for del and s, underline for u, code for code; in this order), and an optional link: mention for an a with class mention without hashtag, hashtag for an a with class hashtag, url for any other a. A span with class invisible is dropped; a span with class ellipsis keeps its text and adds an ellipsis after it. ruby keeps its base text and rp and rt text in order. Any other element keeps its text, and any other block element (div, for one) is a paragraph. A :shortcode: of the emoji list becomes an emoji run (same link as its surroundings), any other :word: stays text. Adjacent runs with the same styles and link merge. A paragraph with no runs is dropped.",
+  "rule": "How a client turns the sanitized HTML of a status's content (or the plain text of a content warning or a display name) and its custom emoji into blocks of runs. Blocks: p -> paragraph, blockquote -> quote, pre -> code, each li of ul or ol -> list_item; h1 to h6 -> heading with its level; text outside any block is a paragraph. Inside a block, whitespace collapses to one space and is trimmed at both ends, except in code; br is a newline and the whitespace around it is dropped. A run has text, optional styles (strong for b and strong, emphasis for i and em, strikethrough for del and s, underline for u, code for code; in this order), and an optional link: mention for an a with class mention without hashtag, hashtag for an a with class hashtag, url for any other a. A span with class invisible is dropped; a span with class ellipsis keeps its text and adds an ellipsis after it. ruby keeps its base text and rp and rt text in order. Any other element keeps its text, and any other block element (div, for one) is a paragraph. A :shortcode: of the emoji list becomes an emoji run (same link as its surroundings), any other :word: stays text. Adjacent runs with the same styles and link merge. A paragraph with no runs is dropped. An img with an http or https src is an image block of its own, with its src, its alt unless empty, and its width and height when it has both; the text around it is the blocks before and after it. Any other img is dropped. A table is one table block of rows of cells, each with its runs, and header true for a th; what is around a cell is blocks before the table, and inside a cell a block element is a space and an img its alt. A row without cells and a table without runs are dropped.",
   "cases": [
     {
       "name": "plain paragraphs and a line break",
@@ -300,6 +300,219 @@
           ]
         }
       ]
+    },
+    {
+      "name": "headings with their level",
+      "format": "html",
+      "input": "<h2>Two <em>big</em></h2><p>text</p><h6>Six</h6>",
+      "emojis": [],
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 2,
+          "runs": [
+            {
+              "text": "Two "
+            },
+            {
+              "text": "big",
+              "styles": [
+                "emphasis"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "text"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 6,
+          "runs": [
+            {
+              "text": "Six"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "images with their text and size",
+      "format": "html",
+      "input": "<p>before <img src=\"https://my.example/a.webp\" alt=\"a &amp; b\" width=\"800\" height=\"600\" loading=\"lazy\"> after</p><p><a href=\"https://my.example/x\"><img src=\"https://my.example/b.webp\" alt=\"\"></a></p>",
+      "emojis": [],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "before"
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "src": "https://my.example/a.webp",
+          "alt": "a & b",
+          "width": 800,
+          "height": 600
+        },
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "after"
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "src": "https://my.example/b.webp"
+        }
+      ]
+    },
+    {
+      "name": "an image that is not on the web is dropped",
+      "format": "html",
+      "input": "<p>a<img src=\"data:image/png;base64,AA\" alt=\"dot\">b</p>",
+      "emojis": [],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "ab"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a table keeps its rows and cells",
+      "format": "html",
+      "input": "<p>before</p><table>\n<thead>\n<tr>\n<th align=\"left\">Name</th>\n<th>Count</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>Tea</strong></td>\n<td></td>\n</tr>\n<tr><td><p>one</p><p>two</p></td><td><img src=\"https://my.example/a.webp\" alt=\"cup\"></td></tr></tbody>\n</table><p>after</p>",
+      "emojis": [],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "before"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "header": true,
+                "runs": [
+                  {
+                    "text": "Name"
+                  }
+                ]
+              },
+              {
+                "header": true,
+                "runs": [
+                  {
+                    "text": "Count"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "runs": [
+                  {
+                    "text": "Tea",
+                    "styles": [
+                      "strong"
+                    ]
+                  }
+                ]
+              },
+              {
+                "runs": []
+              }
+            ],
+            [
+              {
+                "runs": [
+                  {
+                    "text": "one two"
+                  }
+                ]
+              },
+              {
+                "runs": [
+                  {
+                    "text": "cup"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "after"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a caption is before its table, and an unclosed table ends with the text",
+      "format": "html",
+      "input": "<table><caption>Cups</caption><tr><td>1<td>2<tr></tr>",
+      "emojis": [],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "Cups"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "runs": [
+                  {
+                    "text": "1"
+                  }
+                ]
+              },
+              {
+                "runs": [
+                  {
+                    "text": "2"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a table without text is dropped",
+      "format": "html",
+      "input": "<table><tr><td> </td></tr></table>",
+      "emojis": [],
+      "blocks": []
     },
     {
       "name": "plain text keeps markup characters as text",

@@ -35,21 +35,89 @@ private class HtmlWalker(private val emoji: Set<String>) {
     private val cells = mutableListOf<Cell>()
     private val blocks = mutableListOf<ContentBlock>()
 
+    /** The rows of the table being read, or null outside one. */
+    private var rows: MutableList<MutableList<ContentCell>>? = null
+
+    /** Whether the cell being read is a header, or null outside a cell. */
+    private var headerCell: Boolean? = null
+
     fun walk(html: String): List<ContentBlock> {
         HtmlTokenizer(html).forEach { token ->
             when (token) {
-                is HtmlToken.Text -> if (!invisible()) {
-                    val attributes = attributes()
-                    token.text.forEach { cells += Cell(it, attributes) }
-                }
-
+                is HtmlToken.Text -> text(token.text)
                 is HtmlToken.Start -> start(token)
-
                 is HtmlToken.End -> end(token.name)
             }
         }
+        if (rows != null) endInTable("table")
         flush()
         return blocks
+    }
+
+    private fun text(text: String) {
+        if (invisible()) return
+        val attributes = attributes()
+        text.forEach { cells += Cell(it, attributes) }
+    }
+
+    private fun startInTable(name: String) {
+        when (name) {
+            "tr" -> {
+                endCell()
+                rows?.add(mutableListOf())
+            }
+
+            "td", "th" -> {
+                endCell()
+                if (rows?.isEmpty() == true) rows?.add(mutableListOf())
+                headerCell = name == "th"
+            }
+
+            in BLOCK_ELEMENTS, in VOID_BLOCK_ELEMENTS -> text(" ")
+        }
+    }
+
+    private fun endInTable(name: String) {
+        when (name) {
+            "tr", "td", "th" -> endCell()
+
+            "table" -> {
+                endCell()
+                val read = rows.orEmpty().filter { it.isNotEmpty() }
+                rows = null
+                if (read.any { row -> row.any { it.runs.isNotEmpty() } }) {
+                    blocks += ContentBlock(BlockType.TABLE, rows = read)
+                }
+            }
+
+            in BLOCK_ELEMENTS -> text(" ")
+        }
+    }
+
+    /** Adds the cell being read to its row; what is outside a cell is a block of its own. */
+    private fun endCell() {
+        val header = headerCell ?: return flush()
+        rows?.lastOrNull()?.add(ContentCell(header, splitEmoji(merge(collapse(cells)), emoji)))
+        cells.clear()
+        headerCell = null
+    }
+
+    private fun image(attributes: Map<String, String>) {
+        val source = attributes["src"].orEmpty()
+        if (!source.startsWith("https://", ignoreCase = true) && !source.startsWith("http://", ignoreCase = true)) {
+            return
+        }
+        val description = attributes["alt"]?.takeIf { it.isNotEmpty() }
+        if (rows != null) {
+            text(description.orEmpty())
+            return
+        }
+        flush()
+        val width = attributes["width"]?.toIntOrNull()?.takeIf { it > 0 }
+        val height = attributes["height"]?.toIntOrNull()?.takeIf { it > 0 }
+        val sized = width != null && height != null
+        val image = ContentImage(source, description, width.takeIf { sized }, height.takeIf { sized })
+        blocks += ContentBlock(BlockType.IMAGE, image = image)
     }
 
     private fun start(token: HtmlToken.Start) {
@@ -57,8 +125,15 @@ private class HtmlWalker(private val emoji: Set<String>) {
         when {
             name == "br" -> if (!invisible()) cells += Cell('\n', attributes(), isBreak = true)
 
+            name == "img" -> if (!invisible()) image(token.attributes)
+
             name in BLOCK_ELEMENTS || name in VOID_BLOCK_ELEMENTS -> {
-                flush()
+                if (rows != null) {
+                    startInTable(name)
+                } else {
+                    flush()
+                    if (name == "table") rows = mutableListOf()
+                }
                 if (name !in VOID_BLOCK_ELEMENTS && !token.selfClosing) stack += token.toElement()
             }
 
@@ -71,7 +146,9 @@ private class HtmlWalker(private val emoji: Set<String>) {
     private fun end(name: String) {
         val index = stack.indexOfLast { it.name == name }
         if (index < 0) return
-        if (name in BLOCK_ELEMENTS) {
+        if (rows != null) {
+            endInTable(name)
+        } else if (name in BLOCK_ELEMENTS) {
             flush()
         }
         // Closing an element closes the elements left open inside it.
@@ -109,13 +186,17 @@ private class HtmlWalker(private val emoji: Set<String>) {
         return Attributes(styles.sortedBy { it.ordinal }, link)
     }
 
-    /** The type of a block that the open elements make: the nearest `pre`, `li` or `blockquote`, or a paragraph. */
+    /** The level of the heading that is open, or null outside one. */
+    private fun headingLevel(): Int? = stack.lastOrNull { it.name in HEADINGS }?.name?.drop(1)?.toInt()
+
+    /** The type of a block that the open elements make, by the nearest that makes one, or a paragraph. */
     private fun blockType(): BlockType {
         for (element in stack.asReversed()) {
             when (element.name) {
                 "pre" -> return BlockType.CODE
                 "li" -> return BlockType.LIST_ITEM
                 "blockquote" -> return BlockType.QUOTE
+                in HEADINGS -> return BlockType.HEADING
             }
         }
         return BlockType.PARAGRAPH
@@ -127,7 +208,7 @@ private class HtmlWalker(private val emoji: Set<String>) {
         val text = if (type == BlockType.CODE) cells.toList() else collapse(cells)
         cells.clear()
         val runs = splitEmoji(merge(text), emoji)
-        if (runs.isNotEmpty()) blocks += ContentBlock(type, runs)
+        if (runs.isNotEmpty()) blocks += ContentBlock(type, runs, headingLevel().takeIf { type == BlockType.HEADING })
     }
 
     /** Whitespace collapsed to one space and trimmed at both ends, and dropped around a line break. */
@@ -192,6 +273,8 @@ private class HtmlWalker(private val emoji: Set<String>) {
             "code" to RunStyle.CODE,
         )
 
+        val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
+
         /** The elements that begin and end a block. */
         val BLOCK_ELEMENTS = setOf(
             "p", "blockquote", "pre", "li", "ul", "ol", "div", "section", "article", "aside", "header", "footer",
@@ -204,7 +287,7 @@ private class HtmlWalker(private val emoji: Set<String>) {
 
         /** The elements that have no content and no end tag. */
         val VOID_ELEMENTS = setOf(
-            "img", "input", "meta", "link", "wbr", "area", "base", "col", "embed", "param", "source", "track",
+            "input", "meta", "link", "wbr", "area", "base", "col", "embed", "param", "source", "track",
         )
     }
 }

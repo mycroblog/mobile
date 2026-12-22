@@ -40,7 +40,7 @@ data class PostQuote(
             ) {
                 return PostQuote(state)
             }
-            val body = post.article?.title ?: post.content.take(3).joinToString("\n") { it.runs.plain() }
+            val body = post.article?.title ?: post.content.take(3).joinToString("\n") { it.plainText }
             val end = body.offsetByCodePoints(0, body.codePointCount(0, body.length).coerceAtMost(360))
             return PostQuote(
                 state,
@@ -49,16 +49,9 @@ data class PostQuote(
                 if (end == body.length) body else body.substring(0, end) + "…",
                 post.media.size + post.omittedMediaCount,
                 post.filterLabel,
-                post.contentWarning?.plain(),
+                post.contentWarning?.plainText(),
                 post.sensitive,
             )
-        }
-
-        private fun List<ContentRun>.plain() = joinToString("") {
-            when (it) {
-                is TextRun -> it.text
-                is EmojiRun -> ":${it.shortcode}:"
-            }
         }
     }
 }

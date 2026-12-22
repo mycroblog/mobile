@@ -36,6 +36,7 @@ import dev.mycroblog.core.model.DraftPage
 import dev.mycroblog.core.model.DraftPolicy
 import dev.mycroblog.core.model.DraftRule
 import dev.mycroblog.core.model.EventPoll
+import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
@@ -316,6 +317,7 @@ class DraftRepository @Inject constructor(
     override suspend fun preview(reader: ReaderContext, draft: PostDraft) = request(reader) { client ->
         val body = ArticlePreviewRequest(draft.text, draft.article?.summary)
         val result = StatusesClient(client).previewArticle(body, UUID.randomUUID().toString()).socialResult()
-        ArticlePreview(result.content, result.summary, result.bytes, result.maxBytes, result.images, result.maxImages)
+        val blocks = PostContentParser.parseHtml(result.content, emptyList())
+        ArticlePreview(blocks, result.summary, result.bytes, result.maxBytes, result.images, result.maxImages)
     }
 }

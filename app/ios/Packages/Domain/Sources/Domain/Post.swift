@@ -352,3 +352,15 @@ public struct PostPage: Sendable, Hashable {
         return entryIDs.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) }
     }
 }
+
+extension Post {
+    /// What the media viewer goes through: the media, then the images in the text.
+    public var viewerMedia: [MediaAttachment] {
+        media
+            + content.compactMap(\.image).map {
+                MediaAttachment(
+                    id: $0.url.absoluteString, kind: .image, description: $0.description, preview: $0.url,
+                    blurhash: nil, aspectRatio: $0.aspectRatio, url: $0.url)
+            }
+    }
+}

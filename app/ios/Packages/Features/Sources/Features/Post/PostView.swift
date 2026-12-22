@@ -199,12 +199,24 @@ struct PostView: View {
 
     private var hasActionsBelow: Bool { !isContentHidden && (socialModel != nil || !post.reactions.isEmpty) }
 
+    /// The place in the media viewer of an image of the text.
+    private func viewerIndex(of image: ContentImage) -> Int {
+        post.viewerMedia.lastIndex { $0.id == image.url.absoluteString } ?? 0
+    }
+
     /// One block of the body of an opened article, in a row of its own.
     private func articleBlock(_ index: Int) -> some View {
-        PostContentView(blocks: post.content.indices.contains(index) ? [post.content[index]] : [])
-            .font(.title3)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 4)
+        let block = post.content.indices.contains(index) ? post.content[index] : nil
+        return PostContentView(
+            blocks: block.map { [$0] } ?? [],
+            openImage: openMedia.map { openMedia in
+                { image in openMedia(item, viewerIndex(of: image), from: previews) }
+            }
+        )
+        .font(.title3)
+        .fixedSize(horizontal: false, vertical: true)
+        .matchedTransitionSource(id: block?.image.map(viewerIndex) ?? -1, in: previews)
+        .padding(.vertical, 4)
     }
 
     /// What follows the text of the post.
@@ -321,7 +333,7 @@ struct PostView: View {
         {
             openMedia(item, index, from: previews)
         } else if socialModel != nil, let openSocial, !isContentHidden,
-            let link = post.content.flatMap(\.runs).compactMap(\.link).first(where: { $0.url == url }),
+            let link = post.content.flatMap(\.allRuns).compactMap(\.link).first(where: { $0.url == url }),
             let route = link.route(mentions: post.actions?.mentionLinks)
         {
             openSocial.open(route)
@@ -336,7 +348,7 @@ struct PostView: View {
         var links: [(title: String, url: URL)] = []
         for block in post.content {
             var current: (title: String, link: ContentLink)?
-            for run in block.runs {
+            for run in block.allRuns {
                 if let link = run.link, link == current?.link {
                     current?.title += run.plainText
                     continue

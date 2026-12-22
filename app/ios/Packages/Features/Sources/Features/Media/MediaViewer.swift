@@ -21,8 +21,8 @@ struct MediaViewerRequest: Identifiable, Hashable {
     init(item: TimelineItem, index: Int, previews: Namespace.ID) {
         self.previews = previews
         postID = item.id
-        media = item.post.media
-        self.index = min(max(0, index), max(0, item.post.media.count - 1))
+        media = item.post.viewerMedia
+        self.index = min(max(0, index), max(0, media.count - 1))
     }
 }
 

@@ -51,7 +51,7 @@ public struct PostQuote: Sendable, Hashable, Codable {
                 }
                 runs.append(run)
             }
-            if !runs.isEmpty { result.append(ContentBlock(kind: block.kind, runs: runs)) }
+            if !runs.isEmpty { result.append(ContentBlock(kind: block.kind, runs: runs, level: block.level)) }
             if remaining == 0 { break }
         }
         return result
