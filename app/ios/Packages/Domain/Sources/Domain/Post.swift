@@ -12,6 +12,12 @@ public struct Account: Sendable, Hashable, Codable, Identifiable {
     public var handle: String?
     /// Empty handles are unconfirmed remote accounts, never a reason to relax federation restrictions.
     public var isRemote: Bool { handle?.dropFirst().contains("@") ?? true }
+    /// The other server that the account is on, or nil for one of the reader's own.
+    public var server: String? {
+        guard let handle = handle?.dropFirst(), let separator = handle.lastIndex(of: "@") else { return nil }
+        let server = String(handle[handle.index(after: separator)...])
+        return server.isEmpty ? nil : server
+    }
     /// The small avatar, or nil when the account has none.
     public var avatar: URL?
     /// The profile on the web.

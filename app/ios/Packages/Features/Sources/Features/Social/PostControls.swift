@@ -223,10 +223,7 @@ struct SocialPostControls: View {
     }
 
     private func changeAuthor(_ action: RelationshipAction) {
-        perform {
-            _ = try await model.client.changeRelationship(item.author.id, action: action)
-            await model.changed(.relationship)
-        }
+        perform { try await model.change(action, of: item.author.id) }
     }
 
     private func act(_ action: PostAction) {

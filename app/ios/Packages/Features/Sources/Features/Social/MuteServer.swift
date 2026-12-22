@@ -1,17 +1,22 @@
 import Domain
 import SwiftUI
 
-extension Account {
-    /// The other server that the account is on, or nil for one of the reader's own.
-    var server: String? {
-        guard let handle = handle?.dropFirst(), let separator = handle.lastIndex(of: "@") else { return nil }
-        let server = String(handle[handle.index(after: separator)...])
-        return server.isEmpty ? nil : server
-    }
-}
-
 extension SocialModel {
     var mutesServers: Bool { client is any AccountTools }
+
+    @discardableResult
+    func muteServer(_ domain: String, with tools: any AccountTools) async throws -> MutedDomain {
+        let muted = try await tools.muteDomain(domain)
+        try? await feeds?.save([SocialRecord(id: muted.domain, value: muted)], as: .mutedServers, replacing: false)
+        await changed(.audience)
+        return muted
+    }
+
+    func unmuteServer(_ domain: String, with tools: any AccountTools) async throws {
+        try await tools.unmuteDomain(domain)
+        try? await feeds?.forget(.mutedServers, id: domain)
+        await changed(.audience)
+    }
 }
 
 // Keep presentation on the enclosing screen when the actions menu closes.
@@ -31,8 +36,7 @@ struct MuteServerConfirmation: ViewModifier {
                     guard let tools = model.client as? any AccountTools, !server.isEmpty else { return }
                     Task {
                         do {
-                            _ = try await tools.muteDomain(server)
-                            await model.changed(.relationship)
+                            try await model.muteServer(server, with: tools)
                         } catch { failed = true }
                     }
                 }

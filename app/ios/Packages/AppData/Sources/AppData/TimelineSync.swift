@@ -83,6 +83,12 @@ public final class TimelineSync: ReaderSync {
         }
         // Take the entire overlapping page: a post between two matches may have disappeared offline.
         // At the end of the server's list nothing older should survive in this timeline.
+        if reachedEnd || metAt != nil {
+            let hidden = try await store.hiddenIDs(of: timeline, in: context)
+            let covered = reachedEnd ? stored[...] : stored[...(metAt ?? 0)]
+            newer = TimelineStore.keeping(hidden, of: covered, in: newer)
+            seen.formUnion(newer)
+        }
         if !reachedEnd, let metAt, metAt + 1 < stored.count {
             let paging = try await store.pagingState(of: timeline, in: context)
             try await store.write(

@@ -2,7 +2,6 @@ package dev.mycroblog.core.data
 
 import dev.mycroblog.core.data.store.PostStateEntity
 import dev.mycroblog.core.data.store.StoreDatabase
-import dev.mycroblog.core.data.store.TimelineRow
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostState
@@ -16,6 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -33,7 +33,11 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
     /** The posts of [timeline] in [context], newest first, as the store holds them now and whenever it changes. */
     override fun posts(context: ReaderContext, timeline: Timeline): Flow<List<TimelinePost>> =
         dao.rows(context.key, timeline.apiName)
-            .map { rows -> rows.mapNotNull { it.toPost() } }
+            .combine(dao.exclusions(context)) { rows, exclusions ->
+                rows.mapNotNull { it.toPost(posts, accounts) }
+                    .filterNot { exclusions.hides(it, timeline.place) }
+                    .map(exclusions::applyTo)
+            }
             .flowOn(Dispatchers.Default)
 
     /** Whether [timeline] in [context] was loaded, and whether it has older posts to load. */
@@ -61,14 +65,6 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
     /** Saves what the reader opened of the post [postId] in [context]. */
     override suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) {
         dao.upsertPostState(PostStateEntity(context.key, postId, state.contentOpen, state.mediaShown))
-    }
-
-    private fun TimelineRow.toPost(): TimelinePost? {
-        val entry = posts.decode(post) ?: return null
-        val author = accounts.decode(account) ?: return null
-        val boosted = boost?.let(posts::decode)
-        val boostAuthor = boostAccount?.let(accounts::decode)
-        return timelinePost(entry, author, boosted) { boostAuthor?.takeIf { a -> a.id == it } }
     }
 }
 

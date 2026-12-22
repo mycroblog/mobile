@@ -171,7 +171,7 @@ final class SocialModel {
     func change(_ action: RelationshipAction, of id: String) async throws {
         await keep([id: try await client.changeRelationship(id, action: action)])
         switch action {
-        case .block, .mute: await changed(.relationship)
+        case .block, .mute: await changed(.audience)
         case .unblock: await release(id, from: .blocks)
         case .unmute: await release(id, from: .mutes)
         case .removeFollower: await drop(id, from: .followers(account.accountID))
@@ -187,7 +187,7 @@ final class SocialModel {
 
     private func release(_ id: String, from feed: SocialFeed) async {
         await drop(id, from: feed)
-        await session.changed(.relationship)
+        await session.changed(.audience)
     }
 
     /// Takes one entry out of a feed without reading the feed again.
@@ -260,7 +260,10 @@ final class SocialModel {
     // MARK: Account
 
     func changed(_ change: SocialChange) async {
-        if case .relationship = change { audience += 1 }
+        switch change {
+        case .audience, .filters: audience += 1
+        case .post, .deleted, .profile, .relationship, .notificationRequests: break
+        }
         await session.changed(change)
     }
 
@@ -291,7 +294,7 @@ final class SocialModel {
             touch(.announcements)
         case .saveFilter, .deleteFilter:
             touch(.filters)
-            await changed(.relationship)
+            await changed(.filters)
         }
     }
 }
