@@ -6,28 +6,37 @@ public enum PostDetailRequest: Sendable {
     case reactions, quotes
 }
 
+public struct PostTranslation: Sendable, Hashable {
+    /// The BCP 47 tags of the two languages.
+    public let source: String
+    public let target: String
+    public let provider: String?
+
+    public init(source: String, target: String, provider: String?) {
+        self.source = source
+        self.target = target
+        self.provider = provider
+    }
+}
+
 public struct PostDetailEntry: Sendable {
     public let title: String
     public let body: String
     public let warning: String
     public let date: Date?
-    public let profileID: String?
-    public let postID: String?
-    public let approved: Bool
-    public let reaction: PostReaction?
+    /// Who reacted, with `reaction`.
+    public var account: Account?
+    public var reaction: PostReaction?
+    /// A post that quotes this one, and whether its author let it.
+    public var quote: TimelineItem?
+    public var approved = false
+    public var translation: PostTranslation?
 
-    public init(
-        title: String = "", body: String = "", warning: String = "", date: Date? = nil, profileID: String? = nil,
-        postID: String? = nil, approved: Bool = false, reaction: PostReaction? = nil
-    ) {
+    public init(title: String = "", body: String = "", warning: String = "", date: Date? = nil) {
         self.title = title
         self.body = body
         self.warning = warning
         self.date = date
-        self.profileID = profileID
-        self.postID = postID
-        self.approved = approved
-        self.reaction = reaction
     }
 }
 

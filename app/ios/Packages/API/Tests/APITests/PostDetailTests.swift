@@ -15,7 +15,7 @@ struct PostDetailTests {
         let client = ThreadRequestTests.client(transport)
         let result = try await client.details(ThreadRequestTests.id, request: .translation("en"), cursor: nil)
         let item = try #require(result.entries.first)
-        #expect(item.title == "ja → en · Example")
+        #expect(item.translation == PostTranslation(source: "ja", target: "en", provider: "Example"))
         #expect(item.body == "A & B\nTea\nCoffee")
         #expect(item.warning == "Warning")
         #expect(transport.sent.first?.operationID == "translateStatus")

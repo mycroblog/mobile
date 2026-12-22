@@ -308,17 +308,19 @@ private struct EditPost: View {
     let post: Post
     @Environment(\.dismiss) private var dismiss
     @State private var source = PostSource(text: "", warning: "", language: "")
-    @State private var loaded = false
+    /// What the server has, to tell whether there is something to lose.
+    @State private var original: PostSource?
+    @State private var asking = false
     @State private var updating = false
     @State private var error: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                if loaded {
+                if original != nil {
                     TextField("Post text", text: $source.text, axis: .vertical).lineLimit(3...14)
                     TextField("Content warning", text: $source.warning, axis: .vertical)
-                    TextField("Language", text: $source.language).textInputAutocapitalization(.never)
+                    LanguagePicker(title: "Language", language: $source.language, unset: "Account Default")
                     if let error { Text(verbatim: error).foregroundStyle(.red) }
                 } else if let error {
                     SocialFailure(message: error) { Task { await load() } }
@@ -329,23 +331,32 @@ private struct EditPost: View {
             .disabled(updating)
             .navigationTitle("Edit Post")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(updating) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { asking = true } else { dismiss() } }.disabled(updating)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(
-                            !loaded || updating || source.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            !changed || updating || source.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .interactiveDismissDisabled(updating)
-        .task { if !loaded { await load() } }
+        .discardGuard(changed: changed, sending: updating, asking: $asking) { dismiss() }
+        .task { if original == nil { await load() } }
+    }
+
+    private var changed: Bool {
+        guard let original else { return false }
+        return source.text != original.text || source.warning != original.warning
+            || source.language != original.language
     }
 
     private func load() async {
         error = nil
         do {
-            source = try await model.client.source(post.id)
-            loaded = true
+            let current = try await model.client.source(post.id)
+            source = current
+            original = current
         } catch {
             if !Task.isCancelled { self.error = socialError(error) }
         }
