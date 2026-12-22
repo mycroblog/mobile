@@ -6,7 +6,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings.ACTION_APP_LOCALE_SETTINGS
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +26,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +38,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,9 +50,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -69,9 +76,12 @@ import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
+import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -87,6 +97,9 @@ data class SettingsUiState(
     val reader: dev.mycroblog.core.model.ReaderContext? = null,
     val loaded: Boolean = false,
 )
+
+/** Where signing an account out is. */
+enum class SignOutStatus { Idle, InProgress, Failed, Done }
 
 /** The state of the settings: the accounts, and switching to one or signing one out. */
 @HiltViewModel
@@ -105,18 +118,41 @@ class SettingsViewModel @Inject constructor(private val accounts: Accounts, read
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
-    fun switchGuest(context: ReaderContext) {
-        viewModelScope.launch { accounts.showGuest(context) }
-    }
+    fun switchGuest(context: ReaderContext) = store { accounts.showGuest(context) }
 
     /** Shows [account]. */
-    fun switchTo(account: SignedInAccount) {
-        viewModelScope.launch { accounts.show(account) }
-    }
+    fun switchTo(account: SignedInAccount) = store { accounts.show(account) }
+
+    private val leaving = MutableStateFlow<SignOutStatus>(SignOutStatus.Idle)
+    val signOutStatus: StateFlow<SignOutStatus> = leaving.asStateFlow()
 
     /** Signs [account] out (ADR-0007 §6). */
     fun signOut(account: SignedInAccount) {
-        viewModelScope.launch { accounts.signOut(account) }
+        if (leaving.value == SignOutStatus.InProgress) return
+        leaving.value = SignOutStatus.InProgress
+        viewModelScope.launch {
+            leaving.value = try {
+                accounts.signOut(account)
+                SignOutStatus.Done
+            } catch (_: IOException) {
+                SignOutStatus.Failed
+            }
+        }
+    }
+
+    /** The question about signing out closed. */
+    fun signOutClosed() {
+        leaving.value = SignOutStatus.Idle
+    }
+
+    private fun store(change: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                change()
+            } catch (_: IOException) {
+                // The device's storage refused: what was shown before stays.
+            }
+        }
     }
 
     private companion object {
@@ -284,15 +320,22 @@ fun AccountSwitcher(
         }
     }
     val account = uiState.accounts.firstOrNull { it.context.key == confirming }
+    val signOut by viewModel.signOutStatus.collectAsStateWithLifecycle()
+    LaunchedEffect(signOut) {
+        if (signOut == SignOutStatus.Done) {
+            viewModel.signOutClosed()
+            onDismiss()
+        }
+    }
     if (account != null) {
         SignOutDialog(
             account = account,
-            onConfirm = {
+            status = signOut,
+            onConfirm = { viewModel.signOut(account) },
+            onDismiss = {
                 confirming = null
-                onDismiss()
-                viewModel.signOut(account)
+                viewModel.signOutClosed()
             },
-            onDismiss = { confirming = null },
         )
     }
 }
@@ -393,9 +436,15 @@ private val MinimumTouchTarget = 48.dp
 
 /** Asks before signing [account] out: what it removes from the device. */
 @Composable
-private fun SignOutDialog(account: SignedInAccount, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun SignOutDialog(
+    account: SignedInAccount,
+    status: SignOutStatus,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val busy = status == SignOutStatus.InProgress || status == SignOutStatus.Done
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
         title = {
             // Accessibility services read the title without the word joiners that keep the handle on one line.
             val read = stringResource(R.string.settings_sign_out_title, account.handle.isolated())
@@ -404,9 +453,27 @@ private fun SignOutDialog(account: SignedInAccount, onConfirm: () -> Unit, onDis
                 modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(read) },
             )
         },
-        text = { Text(stringResource(R.string.settings_sign_out_message)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_sign_out)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.settings_sign_out_message))
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (status == SignOutStatus.Failed) {
+                    Text(
+                        stringResource(R.string.settings_sign_out_failed),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !busy) {
+                Text(stringResource(R.string.settings_sign_out), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) }
+        },
     )
 }
 

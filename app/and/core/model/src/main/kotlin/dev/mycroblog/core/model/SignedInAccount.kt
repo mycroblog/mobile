@@ -27,6 +27,8 @@ data class SignedInAccount(
     val needsSignIn: Boolean = false,
     val navigation: ServerNavigation? = null,
     val navigationOrder: NavigationOrder? = null,
+    /** Whether the reader was told of [needsSignIn], and answered. */
+    val signInAsked: Boolean = false,
 ) {
     /** The context of this account: the store keys its records by it, apart from every other account's. */
     val context: ReaderContext
@@ -89,6 +91,15 @@ sealed interface SignInFailure {
 
     /** The server refused, with [reason] when it gave one. */
     data class Refused(val reason: String?) : SignInFailure
+
+    /** This device could not keep the account. */
+    data object NotSaved : SignInFailure
+
+    /**
+     * The server at [host] accepted the sign-in, and only the account could not be read, for [cause]. Trying again
+     * needs no browser.
+     */
+    data class AccountUnread(val host: String, val cause: SignInFailure) : SignInFailure
 }
 
 /**

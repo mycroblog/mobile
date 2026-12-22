@@ -28,4 +28,5 @@
     <string name="choose_server_read">ゲストとして閲覧</string>
     <string name="choose_server_sign_in">ログイン</string>
     <string name="choose_server_signing_in">ログイン中…</string>
+    <string name="settings_sign_out_failed">端末に保存できなかったため、ログアウトできませんでした。ログインしたままです。もう一度お試しください。</string>
 </resources>

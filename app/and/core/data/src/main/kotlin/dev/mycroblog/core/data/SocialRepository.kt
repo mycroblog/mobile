@@ -630,7 +630,7 @@ class SocialRepository @Inject constructor(
             client.profileImageId(header, "header"),
         )
         val own = AccountsClient(client).updateAccountCredentials(request, UUID.randomUUID().toString()).socialResult()
-        accounts.update(context) { it.copy(displayName = own.displayName.ifEmpty { own.username }) }
+        accounts.showOwn(context, own)
         accounts.writeIfSignedIn(context) { store(context, own) }
     }
 

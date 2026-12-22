@@ -1,5 +1,7 @@
 package dev.mycroblog.core.model
 
+import kotlinx.serialization.Serializable
+
 enum class AccountSection {
     RETENTION,
     PUBLISHING,
@@ -57,6 +59,7 @@ data class AccountItem(
     val choices: List<String> = emptyList(),
 )
 
+@Serializable
 data class DisplayOptions(
     val language: String? = null,
     val zone: String? = null,

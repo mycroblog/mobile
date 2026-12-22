@@ -35,4 +35,5 @@
     <string name="choose_server_read">Browse as guest</string>
     <string name="choose_server_sign_in">Sign in</string>
     <string name="choose_server_signing_in">Signing in…</string>
+    <string name="settings_sign_out_failed">Could not sign out: this device’s storage refused the change. You are still signed in. Try again.</string>
 </resources>

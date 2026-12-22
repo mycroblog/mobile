@@ -1,5 +1,6 @@
 package dev.mycroblog.app.navigation
 
+import android.os.SystemClock
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -14,6 +15,7 @@ import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.data.TimelineSync
+import dev.mycroblog.core.model.DisplayOptions
 import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.core.model.ReaderContext
@@ -24,6 +26,7 @@ import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.feature.voice.impl.ActiveVoice
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,8 +38,8 @@ import kotlinx.coroutines.launch
 /**
  * The state of the root: the shown context and the contexts that exist, the ViewModels of each context's screens
  * (ADR-0007 §3), which server-provided timelines the shown context offers (ADR-0002 §6), and how the last sign-in
- * ended. At launch it prunes the store (ADR-0008 §3), reads the instances
- * of the reader's and the accounts' servers again, and sends the revocations still to be sent (ADR-0007 §6).
+ * ended. At launch it prunes the store (ADR-0008 §3) and sends the revocations still to be sent (ADR-0007 §6), and
+ * each time the app comes to the front it reads the servers and the accounts again.
  */
 @HiltViewModel
 class RootViewModel @Inject constructor(
@@ -48,7 +51,6 @@ class RootViewModel @Inject constructor(
     private val pending: PendingPush,
     val voice: ActiveVoice,
     private val notifications: NotificationRepository,
-    private val tools: dev.mycroblog.core.model.AccountTools,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /** A validated request is only a prompt. Restoring the activity must not open the browser. */
@@ -63,17 +65,6 @@ class RootViewModel @Inject constructor(
     }
 
     /** Reflect fast drag steps immediately while DataStore serializes writes in order. */
-    suspend fun displayOptions(context: ReaderContext?): dev.mycroblog.core.model.DisplayOptions? {
-        if (context?.accountId == null) return null
-        return try {
-            tools.page(context, dev.mycroblog.core.model.AccountSection.PUBLISHING).options
-        } catch (cancel: kotlinx.coroutines.CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     class NavigationEdit(val order: NavigationOrder?, val failed: Boolean = false)
 
     private val edits = mutableStateMapOf<String, NavigationEdit>()
@@ -111,6 +102,34 @@ class RootViewModel @Inject constructor(
     val shown: StateFlow<ShownContext?> = accounts.shown
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** How the reader of each context chose to show posts, as last read; null until the stored choices are. */
+    val displays: StateFlow<Map<String, DisplayOptions>?> = accounts.displays
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** An account that must sign in again and whose reader was not told yet: the shown one first. */
+    val expired: StateFlow<SignedInAccount?> = combine(accounts.accounts, accounts.shown) { list, shown ->
+        val untold = list.filter { it.needsSignIn && !it.signInAsked }
+        untold.firstOrNull { it.context == shown.context } ?: untold.firstOrNull()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The reader answered that [account] must sign in again. */
+    fun signInAsked(account: SignedInAccount) {
+        viewModelScope.launch { ignoringStorage { accounts.signInAsked(account.context) } }
+    }
+
+    private var refreshing: Job? = null
+    private var refreshAfter = 0L
+
+    /** Reads the servers and the accounts again when the app comes to the front, but not at every glance. */
+    fun refresh() {
+        if (refreshing?.isActive == true || SystemClock.elapsedRealtime() < refreshAfter) return
+        refreshing = viewModelScope.launch {
+            launch { ignoringStorage { readers.refreshInstance() } }
+            val wait = if (accounts.refresh()) REFRESH_MILLIS else RETRY_MILLIS
+            refreshAfter = SystemClock.elapsedRealtime() + wait
+        }
+    }
+
     /**
      * The keys of the contexts whose server screen a finished sign-in closes: the one each was started from, which
      * may no longer be shown. Saved across process death, as is the context the sign-in under way started from.
@@ -143,17 +162,18 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch { outbox.resume() }
         viewModelScope.launch {
             sync.prune()
-            readers.refreshInstance()
-            accounts.refreshInstances()
             accounts.sendPendingRevocations()
+            signIn.restore()
         }
     }
 
     /** Makes [address] the server the reader reads, which switches every timeline to it. */
     fun readServer(address: ServerAddress) {
         viewModelScope.launch {
-            readers.choose(address)
-            accounts.showGuest(ReaderContext(address.origin))
+            ignoringStorage {
+                readers.choose(address)
+                accounts.showGuest(ReaderContext(address.origin))
+            }
         }
     }
 
@@ -204,14 +224,33 @@ class RootViewModel @Inject constructor(
 
     private fun keys(name: String): Set<String> = saved.get<List<String>>(name).orEmpty().toSet()
 
-    /** The root showed how the last sign-in ended. */
-    fun acknowledgeSignIn() {
-        signIn.acknowledge()
+    /** The root showed how the last sign-in ended, [shown]. */
+    fun acknowledgeSignIn(shown: SignInStatus.Finished) {
+        signIn.acknowledge(shown)
+    }
+
+    fun retryAccount() = signIn.retryAccount()
+
+    fun abandonAccount() = signIn.abandonAccount()
+
+    /** Does [work] whose loss only repeats it later, when the device's storage refuses. */
+    private suspend fun ignoringStorage(work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (_: IOException) {
+            // The next start or refresh does it again.
+        }
     }
 
     private companion object {
         /** The key of the context before any server is chosen or signed in to. */
         const val NO_CONTEXT = ""
+
+        /** How long what the app shows of a server and an account stays as read. */
+        const val REFRESH_MILLIS = 300_000L
+
+        /** The same when something did not answer. */
+        const val RETRY_MILLIS = 30_000L
         const val LOGIN = "loginPrompt"
         const val PUSH = "pendingNotification"
         const val STARTED = "signInStartedFrom"

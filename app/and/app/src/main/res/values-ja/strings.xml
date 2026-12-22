@@ -31,4 +31,11 @@
     <plurals name="message_count">
         <item quantity="other">未読メッセージのある会話%1$d件</item>
     </plurals>
+    <string name="sign_in_not_saved">この端末にアカウントを保存できませんでした。空き容量を確保してから、もう一度ログインしてください。</string>
+    <string name="sign_in_unread_title">%1$sにログインしましたが、アカウントを読み込めませんでした</string>
+    <string name="sign_in_retry">再試行</string>
+    <string name="sign_in_expired_title">再ログインしてください</string>
+    <string name="sign_in_expired_message">%1$sのログインの有効期限が切れたため、通知も停止しています。</string>
+    <string name="sign_in_again">ログイン</string>
+    <string name="sign_in_later">あとで</string>
 </resources>

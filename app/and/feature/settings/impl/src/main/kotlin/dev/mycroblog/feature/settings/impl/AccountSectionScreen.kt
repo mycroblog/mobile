@@ -89,7 +89,6 @@ private fun AccountPageView(
     var unavailable by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val updateDisplay = dev.mycroblog.core.designsystem.LocalUpdateDisplay.current
 
     fun load(cursor: String? = null, before: suspend () -> Unit = {}) {
         if (busy) return
@@ -100,7 +99,6 @@ private fun AccountPageView(
             try {
                 before()
                 val result = tools.page(context, section, cursor)
-                result.options?.let(updateDisplay)
                 page = if (cursor == null) result else AccountPage(page.items + result.items, result.cursor)
             } catch (error: CancellationException) {
                 throw error
