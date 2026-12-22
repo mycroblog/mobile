@@ -193,10 +193,11 @@ struct PostWorker {
             if post.article != nil {
                 draft = try await model.client.articleSource(post)
                 draft.editingArticleID = nil
+                draft.settleLanguage(model.account.postingDefaults)
                 draft.separateDraft = true
                 draft.rules = post.actions?.rules ?? [:]
             } else {
-                draft = PostComposer.redraft(post, source: try await model.client.source(post.id))
+                draft = PostComposer.redraft(post, source: try await model.client.source(post.id), as: model.account)
             }
             // Make the copy durable before asking the server to remove the original.
             try posting.outbox.save(draft, in: model.account.context)

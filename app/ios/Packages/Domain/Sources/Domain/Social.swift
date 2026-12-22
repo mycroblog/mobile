@@ -252,12 +252,13 @@ public enum RelationshipAction: Hashable, Sendable {
 public struct PostSource: Sendable {
     public var text: String
     public var warning: String
+    /// Empty when the post has none.
     public var language: String
 
     public init(text: String, warning: String, language: String) {
         self.text = text
         self.warning = warning
-        self.language = language
+        self.language = LanguageNames.chosen(language) ?? ""
     }
 }
 

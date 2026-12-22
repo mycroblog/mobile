@@ -12,7 +12,7 @@ nonisolated struct ShareInput: Sendable {
 
     let accounts: [SignedInAccount]
     var accountID: String? {
-        didSet { if oldValue != accountID { applyDefaults() } }
+        didSet { if oldValue != accountID { applyDefaults(leaving: oldValue) } }
     }
     var draft = PostDraft()
 
@@ -22,9 +22,15 @@ nonisolated struct ShareInput: Sendable {
         applyDefaults()
     }
 
-    private mutating func applyDefaults() {
+    /// A language that the writer chose stays when the account changes.
+    private mutating func applyDefaults(leaving previous: String? = nil) {
+        let before = accounts.first { $0.id == previous }?.postingDefaults?.language
+        let chosen = LanguageNames.chosen(draft.language).flatMap {
+            $0 == LanguageNames.forNewPosts(before) ? nil : $0
+        }
         let settings = account?.postingDefaults ?? PostingDefaults(visibility: .private)
         draft.apply(settings)
+        if let chosen { draft.language = chosen }
         if !visibilities.contains(draft.visibility) { draft.visibility = visibilities.first ?? .direct }
     }
 

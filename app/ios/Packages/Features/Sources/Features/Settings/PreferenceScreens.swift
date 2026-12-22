@@ -73,7 +73,7 @@ struct PreferenceScreen: View {
                 }
             }
             LanguagePicker(
-                title: "Post language", language: postLanguage(preferences).orEmpty, unset: "Unspecified")
+                title: "Post language", language: postLanguage(preferences).orEmpty, unset: "Use Device Settings")
             Toggle(
                 "Require media descriptions",
                 isOn: binding(\.requiresMediaDescription, of: preferences) { .requiresMediaDescription($0) })
@@ -102,9 +102,9 @@ struct PreferenceScreen: View {
 
     private func postLanguage(_ preferences: AccountPreferences) -> Binding<String?> {
         Binding(
-            get: { preferences.postLanguage == "und" ? nil : preferences.postLanguage },
+            get: { LanguageNames.chosen(preferences.postLanguage) },
             set: { tag in
-                let tag = tag ?? "und"
+                let tag = tag ?? LanguageNames.undetermined
                 guard tag != preferences.postLanguage else { return }
                 send(.postLanguage(tag)) { $0.postLanguage = tag }
             })
@@ -138,7 +138,7 @@ struct PreferenceScreen: View {
                         Text("All Languages")
                     } else {
                         Text(
-                            verbatim: preferences.timelineLanguages.map { LanguageName.name(of: $0, in: locale) }
+                            verbatim: preferences.timelineLanguages.map { LanguageNames.name(of: $0, in: locale) }
                                 .formatted(.list(type: .and, width: .narrow).locale(locale)))
                     }
                 }

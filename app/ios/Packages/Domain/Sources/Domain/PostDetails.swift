@@ -17,6 +17,9 @@ public struct PostTranslation: Sendable, Hashable {
         self.target = target
         self.provider = provider
     }
+
+    /// Whether the server knows the language it translated from.
+    public var knowsSource: Bool { LanguageNames.isKnown(source) }
 }
 
 public struct PostDetailEntry: Sendable {

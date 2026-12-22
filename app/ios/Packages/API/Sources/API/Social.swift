@@ -445,9 +445,10 @@ extension APIClient: SocialService {
                 let attachments = post.media.map {
                     Components.Schemas.StatusMediaItem(id: $0.id, description: $0.description)
                 }
+                // Without a language the server would give the post the account's default.
                 let request = Components.Schemas.EditStatusRequest(
                     text: source.text, spoilerText: source.warning, sensitive: post.isSensitive,
-                    language: source.language.isEmpty ? nil : source.language, media: attachments)
+                    language: LanguageNames.chosen(source.language) ?? LanguageNames.undetermined, media: attachments)
                 switch try await generated.editStatus(
                     path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(request))
                 {

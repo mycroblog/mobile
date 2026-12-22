@@ -95,7 +95,7 @@ public struct DisplayOptions: Equatable, Sendable, Codable {
     }
 
     public func accepts(_ language: String?) -> Bool {
-        guard let language, !language.isEmpty, language != "und", !languages.isEmpty else { return true }
+        guard let language = LanguageNames.chosen(language), !languages.isEmpty else { return true }
         return languages.contains { $0.lowercased() == language.lowercased() }
     }
 }

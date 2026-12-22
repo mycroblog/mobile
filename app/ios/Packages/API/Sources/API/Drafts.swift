@@ -211,11 +211,13 @@ extension APIClient {
         else { throw TimelineLoadError.invalidAnswer }
         try await applyFocus(draft, ids: mediaIDs, key: key)
         let cover = draft.attachments(mediaIDs).first.map { Components.Schemas.ArticleCoverInput(value1: $0) }
-        let language = draft.language.isEmpty ? nil : draft.language
         if let id = draft.editingArticleID {
             let request = Components.Schemas.EditArticleRequest(
                 title: article.title, summary: article.summary, cover: cover,
-                text: draft.text, tags: article.hashtags, language: language, sensitive: draft.sensitive)
+                text: draft.text, tags: article.hashtags,
+                // Without a language the server would give the article the account's default.
+                language: LanguageNames.chosen(draft.language) ?? LanguageNames.undetermined, sensitive: draft.sensitive
+            )
             switch try await generated.editArticle(
                 path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(request))
             {
@@ -225,7 +227,8 @@ extension APIClient {
         }
         let request = Components.Schemas.CreateArticleRequest(
             title: article.title, summary: article.summary, cover: cover,
-            text: draft.text, tags: article.hashtags, language: language, visibility: .init(value1: visibility),
+            text: draft.text, tags: article.hashtags, language: draft.language.isEmpty ? nil : draft.language,
+            visibility: .init(value1: visibility),
             sensitive: draft.sensitive,
             interactionPolicy: try draft.policyJSON.map {
                 .init(value1: try JSONDecoder().decode(Components.Schemas.InteractionPolicyChange.self, from: $0))

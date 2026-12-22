@@ -13,6 +13,11 @@ public struct RoomOptions: Hashable, Sendable {
     public var postLanguage = ""
     public var allowsPost: Bool { ["local", "followers"].contains(visibility) }
     public init() {}
+
+    /// A new room of `account`, whose post takes the language of its other new posts.
+    public init(startedBy account: SignedInAccount) {
+        postLanguage = LanguageNames.forNewPosts(account.postingDefaults?.language)
+    }
 }
 
 public struct RoomMember: Identifiable, Sendable, Hashable {

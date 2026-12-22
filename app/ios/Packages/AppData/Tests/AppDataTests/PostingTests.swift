@@ -19,6 +19,7 @@ struct PostingTests {
         var draft = PostDraft(replyTo: "parent")
         draft.visibility = .private
         draft.text = "First version"
+        draft.language = "en"
         let context = account.context
         do {
             let store = try open()
@@ -51,6 +52,25 @@ struct PostingTests {
         #expect(retried?.isUnsent == false)
         #expect(retried?.key == newKey)
         #expect(retried?.draft == draft)
+    }
+
+    @Test func aRefusedPostWithoutALanguageTakesOneWhenItIsSentAgain() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try open()
+        for (delivery, language) in [(nil, LanguageNames.forNewPosts(nil)), (.save, "und")]
+            as [(DraftDelivery?, String)]
+        {
+            var draft = PostDraft()
+            draft.separateDraft = true
+            draft.text = "Again"
+            draft.language = "und"
+            draft.delivery = delivery
+            let key = try #require(try store.save(draft, in: account.context, sending: true))
+            try store.update(key) { $0.failed(TimelineLoadError.problem(title: "Rejected", status: 422), now: .now) }
+            let again = try #require(try store.retry(draft.id, in: account.context))
+            let sent = try store.writer.read { try StoredPost.read($0, where: "sendKey = ?", [again]).first }
+            #expect(sent?.draft.language == language)
+        }
     }
 
     @Test func aRejectedSendBecomesAnIndependentDraftWithItsMedia() throws {

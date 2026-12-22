@@ -44,6 +44,24 @@ struct ShareInputTests {
         #expect(input.canPost)
     }
 
+    @Test func aSharedPostTakesTheLanguageOfTheDeviceUntilOneIsChosen() {
+        let device = LanguageNames.forNewPosts(nil)
+        var first = account("a.example")
+        first.postingDefaults = PostingDefaults(visibility: .public, language: "und")
+        var second = account("b.example")
+        second.postingDefaults = PostingDefaults(visibility: .public, language: "fr")
+        #expect(ShareInput(accounts: [account("c.example")]).draft.language == device)
+        var input = ShareInput(accounts: [first, second])
+        #expect(input.draft.language == device)
+        input.accountID = first.id
+        #expect(input.draft.language == device)
+        input.accountID = second.id
+        #expect(input.draft.language == "fr")
+        input.draft.language = "de"
+        input.accountID = first.id
+        #expect(input.draft.language == "de")
+    }
+
     @Test func aPhotoNeedsNoCaptionButAnActiveAccount() throws {
         var expired = account("a.example")
         expired.needsSignIn = true

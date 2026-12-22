@@ -7,7 +7,7 @@ import Synchronization
 /// One immutable payload per send. A draft has no key. Only an explicit retry after failure changes the key.
 struct StoredPost: Sendable, Codable, Equatable {
     let context: ReaderContext
-    let draft: PostDraft
+    fileprivate(set) var draft: PostDraft
     var key: String?
     var fromShare: Bool?
     /// A save and scheduling or publishing it are separate server operations.
@@ -226,7 +226,12 @@ final class PostingStore: Sendable {
                 var post = try StoredPost.read(db, where: "context = ? AND id = ?", [context.key, id]).first,
                 post.isUnsent
             else { throw CancellationError() }
-            if post.failure == .canceled, !post.expired(at: .now) { post.resume() } else { post.enqueue(now: .now) }
+            if post.failure == .canceled, !post.expired(at: .now) {
+                post.resume()
+            } else {
+                if post.draft.delivery != .save { post.draft.settleLanguage(account.postingDefaults) }
+                post.enqueue(now: .now)
+            }
             try post.write(db)
             return post.key
         }

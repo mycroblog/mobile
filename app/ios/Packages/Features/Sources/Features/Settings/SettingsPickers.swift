@@ -10,12 +10,8 @@ nonisolated struct LanguageName: Hashable, Identifiable, Sendable {
 
     init(_ tag: String, in locale: Locale) {
         self.tag = tag
-        name = Self.name(of: tag, in: locale)
-        ownName = Self.name(of: tag, in: Locale(identifier: tag))
-    }
-
-    static func name(of tag: String, in locale: Locale) -> String {
-        locale.localizedString(forIdentifier: tag) ?? tag
+        name = LanguageNames.name(of: tag, in: locale)
+        ownName = LanguageNames.name(of: tag, in: Locale(identifier: tag))
     }
 
     func matches(_ query: String) -> Bool {

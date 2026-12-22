@@ -161,9 +161,7 @@ struct PostDetailsScreen: View {
     private func text(_ entry: PostDetailEntry) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let translation = entry.translation {
-                let source = LanguageNames.name(of: translation.source)
-                let target = LanguageNames.name(of: translation.target)
-                Text("\(source) to \(target)").font(.headline)
+                Text(verbatim: translation.title).font(.headline)
                 if let provider = translation.provider {
                     Text("Translated by \(provider)").font(.caption).foregroundStyle(.secondary)
                 }
@@ -317,5 +315,15 @@ extension PostRule.Audience {
         case .followers: "Followers and mentions"
         case .everyone: "Everyone who can see this post"
         }
+    }
+}
+
+extension PostTranslation {
+    /// The languages it was translated from and to, or only the latter when the server does not know the former.
+    var title: String {
+        let target = LanguageNames.name(of: target)
+        guard knowsSource else { return String(localized: "Translated to \(target)") }
+        let source = LanguageNames.name(of: source)
+        return String(localized: "\(source) to \(target)")
     }
 }

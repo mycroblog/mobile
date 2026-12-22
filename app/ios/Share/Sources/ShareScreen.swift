@@ -149,11 +149,7 @@ struct ShareScreen: View {
                         ShareLanguages(language: $model.input.draft.language)
                     } label: {
                         LabeledContent("Language") {
-                            if model.input.draft.language.isEmpty {
-                                Text("Automatic")
-                            } else {
-                                Text(verbatim: LanguageNames.name(of: model.input.draft.language))
-                            }
+                            Text(verbatim: LanguageNames.name(of: model.input.draft.language))
                         }
                     }
                 }
@@ -283,15 +279,14 @@ private struct ShareLanguages: View {
     private var shown: [String] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else {
-            return LanguageNames.unique((language.isEmpty ? [] : [language]) + LanguageNames.preferred + all)
+            return LanguageNames.unique([language] + LanguageNames.preferred + all)
         }
         return all.filter { LanguageNames.name(of: $0).localizedStandardContains(term) }
     }
 
     var body: some View {
         List {
-            if query.isEmpty { row("", Text("Automatic")) }
-            ForEach(shown, id: \.self) { row($0, Text(verbatim: LanguageNames.name(of: $0))) }
+            ForEach(shown, id: \.self) { row($0) }
         }
         .overlay { if !query.isEmpty, shown.isEmpty { ContentUnavailableView.search(text: query) } }
         .searchable(text: $query, prompt: "Search languages")
@@ -300,13 +295,13 @@ private struct ShareLanguages: View {
         .onAppear { if all.isEmpty { all = LanguageNames.all } }
     }
 
-    private func row(_ tag: String, _ name: Text) -> some View {
+    private func row(_ tag: String) -> some View {
         Button {
             language = tag
             dismiss()
         } label: {
             HStack {
-                name.foregroundStyle(Color.primary)
+                Text(verbatim: LanguageNames.name(of: tag)).foregroundStyle(Color.primary)
                 Spacer(minLength: 0)
                 if tag == language { Image(systemName: "checkmark").accessibilityHidden(true) }
             }

@@ -54,7 +54,7 @@ extension PostDraft {
     public mutating func apply(_ defaults: PostingDefaults, requested: PostVisibility? = nil) {
         guard eventID == nil, serverID == nil, editingArticleID == nil else { return }
         visibility = defaults.visibility(for: requested, constrainedBy: quoteVisibility ?? replyVisibility)
-        language = defaults.language
+        language = LanguageNames.forNewPosts(defaults.language)
         rules = defaults.rules
     }
 }
