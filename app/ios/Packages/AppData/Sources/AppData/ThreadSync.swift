@@ -34,23 +34,25 @@ extension TimelineSync {
     ///
     /// - Throws: A `TimelineLoadError` (`.notFound` after recording it), or `CancellationError`.
     @concurrent public func refreshThread(of postID: String, in context: ReaderContext) async throws {
-        try await updates.run(lane: "thread:" + postID) { try await self.readThread(of: postID, in: context) }
+        try await updates.run {
+            try await self.store.journal.asking { try await self.readThread(of: postID, asked: $0, in: context) }
+        }
     }
 
     /// Shows the reader's new reply `page` at once in every thread that has the post it replies to.
     @concurrent func addReply(_ page: PostPage, in context: ReaderContext) async throws {
-        try await updates.run { [store] in try await store.addReply(page, in: context) }
+        try await updates.write { [store] in try await store.addReply(page, in: context) }
     }
 
-    private func readThread(of postID: String, in context: ReaderContext) async throws {
+    private func readThread(of postID: String, asked: Int, in context: ReaderContext) async throws {
         guard let postSource else { throw TimelineLoadError.invalidAnswer }
         do {
             async let post = postSource.post(id: postID, in: context)
             async let thread = postSource.context(of: postID, in: context)
             let (page, around) = try await (post, thread)
-            try await store.write(thread: around, post: page, of: postID, in: context)
+            try await store.write(thread: around, post: page, of: postID, asked: asked, in: context)
         } catch TimelineLoadError.notFound {
-            try await store.writeGone(postID, in: context)
+            try await store.writeGone(postID, asked: asked, in: context)
             throw TimelineLoadError.notFound
         }
     }

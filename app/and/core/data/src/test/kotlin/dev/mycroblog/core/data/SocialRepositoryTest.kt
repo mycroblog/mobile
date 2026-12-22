@@ -289,6 +289,7 @@ class SocialRepositoryTest {
             first.accounts.map { it.toEntity(context) },
             ThreadEntity(context.key, FakeMy.id(1), 0),
             listOf(ThreadEntryEntity(context.key, FakeMy.id(1), 0, FakeMy.id(1), ThreadRole.FOCUS.name, 0)),
+            asked = 0,
         )
         // The list of conversations was not read.
         repeat(2) { repository.applyEvent(context, messages, message(2, parent = 1)) }

@@ -78,6 +78,8 @@ private struct EventList: View {
     let reader: String
     @Binding var scope: EventScope
     @State private var rows = PagedRows<EventInfo>()
+    /// When the newest of the pages was asked for. An event that changed since is not written over.
+    @State private var asked = Date.now
     @Environment(\.keptScreen) private var kept
 
     private var stored: StoredRows<EventInfo> { StoredRows(scope.records) }
@@ -114,6 +116,7 @@ private struct EventList: View {
     }
 
     private func load(_ more: Bool) async {
+        if !more { asked = .now }
         await rows.load(more: more) {
             try await client.events(
                 organizer: scope == .organizing ? reader : nil, ended: scope == .past, cursor: $0)
@@ -121,7 +124,8 @@ private struct EventList: View {
         guard rows.error == nil, !Task.isCancelled, let feeds else { return }
         await rows.save(stored, to: feeds)
         try? await feeds.save(
-            rows.items.map { SocialRecord(id: $0.id, value: $0) }, as: .event, replacing: false)
+            rows.items.map { SocialRecord(id: $0.id, value: $0) }, as: .event, replacing: false,
+            unlessSavedSince: asked)
     }
 }
 

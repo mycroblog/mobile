@@ -80,8 +80,7 @@ struct StoreObservationTests {
             entryIDs: ids("p", count),
             nextCursor: "more")
         try await store.write(
-            pages: [page], entryIDs: page.entryIDs, paging: .init(olderCursor: "more", reachedEnd: false), of: timeline,
-            in: context)
+            .init(pages: [page], before: [], metAt: nil), of: timeline, asked: 0, in: context)
     }
 
     @Test func aListIsCutUnlessAReaderIsInThePartToCut() async throws {
@@ -120,7 +119,7 @@ struct StoreObservationTests {
                 }, nextCursor: "more")
         }
         for feed in [SocialFeed.bookmarks, .favourites] {
-            try await store.writeSocial(page(), feed: feed, cursor: nil, in: context)
+            try await store.writeSocial(page(), feed: feed, cursor: nil, asked: 0, in: context)
         }
         func count(_ feed: SocialFeed) async throws -> Int {
             try await store.writer.read { [context] db in
@@ -132,7 +131,7 @@ struct StoreObservationTests {
                 posts: [StubServer.post(id)], accounts: [StubServer.author], entryIDs: [id], nextCursor: nil)
             try await store.write(
                 thread: ThreadContext(posts: [], accounts: [], ancestorIDs: [], descendantIDs: []), post: post, of: id,
-                in: context)
+                asked: 0, in: context)
         }
         try await store.prune(maxEntries: 20, maxThreads: 1, keeping: [posts[25], "t1"], in: context)
         #expect(try await count(.bookmarks) == 30)

@@ -13,6 +13,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.Collections
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,7 +44,7 @@ class NotificationRepositoryTest {
     private lateinit var timelines: TimelineSync
     private lateinit var notifications: NotificationRepository
     private var count = 37
-    private val read = mutableListOf<String>()
+    private val read = Collections.synchronizedList(mutableListOf<String>())
     private val cursor = FakeMy.cursorAfter(2)
     private var markers = 0
     private val refused = mutableSetOf<String>()

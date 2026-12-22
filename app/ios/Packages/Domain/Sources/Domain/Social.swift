@@ -271,12 +271,18 @@ public enum PostAction: Sendable {
     case edit(PostSource)
 }
 
-public protocol SocialService: CommunityService, DraftService, PostDetailService, ModerationService {
+/// What the server lists for the reader.
+public protocol FeedService: Sendable {
+    func page(_ feed: SocialFeed, cursor: String?) async throws -> SocialPage
+    func conversation(_ id: String, markRead: Bool) async throws -> Conversation
+    func hideConversation(_ id: String) async throws
+}
+
+public protocol SocialService: FeedService, CommunityService, DraftService, PostDetailService, ModerationService {
     func preview(_ id: String) async throws -> TimelineItem
     func featuredTags(_ id: String) async throws -> [ProfileTag]
     func suggestedAccounts() async throws -> [Account]
     func canSearchPosts() async throws -> Bool
-    func page(_ feed: SocialFeed, cursor: String?) async throws -> SocialPage
     func profile(_ id: String?) async throws -> AccountProfile
     func editProfile(_ original: ProfileDraft, changes: ProfileDraft) async throws -> AccountProfile
     func organizedEvents(_ id: String) async throws -> [EventInfo]
@@ -284,8 +290,6 @@ public protocol SocialService: CommunityService, DraftService, PostDetailService
     /// The relationships with `ids`, by account ID. An account the server leaves out has no entry.
     func relationships(_ ids: [String]) async throws -> [String: Relationship]
     func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship
-    func conversation(_ id: String, markRead: Bool) async throws -> Conversation
-    func hideConversation(_ id: String) async throws
     func source(_ id: String) async throws -> PostSource
     func changePost(_ post: Post, action: PostAction) async throws -> PostPage
     func deletePost(_ id: String) async throws
@@ -310,7 +314,7 @@ public enum SocialRefresh: Sendable, Equatable {
     case reconnect, announcements, notificationRequests
 }
 
-extension SocialService {
+extension FeedService {
     /// The newest `count` pages of `feed` as one, and how many of them exist: a refresh keeps the length of the list
     /// the reader had loaded.
     public func newest(_ count: Int, of feed: SocialFeed) async throws -> (page: SocialPage, count: Int) {
@@ -366,14 +370,24 @@ public protocol SocialFeeds: Sendable {
     func records<Value: Codable & Equatable & Sendable>(
         _ kind: SocialRecordKind, id: String?, as type: Value.Type
     ) -> AsyncThrowingStream<[SocialRecord<Value>], any Error>
-    /// Writes `records`. With `replacing`, they are all there is of `kind`.
+    /// Writes `records`, but not over one that was saved after `start`, when these were asked for. With `replacing`, they
+    /// are all there is of `kind`.
     func save<Value: Codable & Equatable & Sendable>(
-        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool, unlessSavedSince start: Date
     ) async throws
     /// Forgets one record, after the server said that it is gone.
     func forget(_ kind: SocialRecordKind, id: String) async throws
     func markRead(_ id: String) async throws -> Conversation
     func hide(_ id: String) async throws
+}
+
+extension SocialFeeds {
+    /// Writes `records` whatever the store has of them.
+    public func save<Value: Codable & Equatable & Sendable>(
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
+    ) async throws {
+        try await save(records, as: kind, replacing: replacing, unlessSavedSince: .distantFuture)
+    }
 }
 
 /// A service bound to a single account and its cache.

@@ -45,7 +45,7 @@ final class StubFeeds: SocialFeeds {
     }
 
     @MainActor func save<Value: Codable & Equatable & Sendable>(
-        _ new: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
+        _ new: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool, unlessSavedSince start: Date
     ) async throws {
         let ids = Set(new.map(\.id))
         let kept = replacing ? [] : (records[kind] ?? []).filter { !ids.contains($0.id) }

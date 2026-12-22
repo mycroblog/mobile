@@ -187,15 +187,14 @@ extension TimelineStore {
     }
 
     /// The entries of `timeline` that a block or a mute hides now.
-    func hiddenIDs(of timeline: PublicTimeline, in context: ReaderContext) async throws -> Set<String> {
-        try await writer.read { db in
-            let exclusions = try Exclusions(db, in: context)
-            guard !exclusions.isEmpty else { return [] }
-            let ids = try Self.entryIDs(db, timeline: timeline, context: context)
-            let (posts, accounts) = try Self.records(db, ids: ids, context: context)
-            let items = ids.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) }
-            return Set(items.filter { exclusions.hides($0, at: timeline.place) }.map(\.id))
-        }
+    static func hiddenIDs(_ db: Database, of timeline: PublicTimeline, in context: ReaderContext) throws -> Set<String>
+    {
+        let exclusions = try Exclusions(db, in: context)
+        guard !exclusions.isEmpty else { return [] }
+        let ids = try entryIDs(db, timeline: timeline, context: context)
+        let (posts, accounts) = try records(db, ids: ids, context: context)
+        let items = ids.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) }
+        return Set(items.filter { exclusions.hides($0, at: timeline.place) }.map(\.id))
     }
 
     /// The entries that the server answered, `fresh`, with those of `stored` that it left out because they are
@@ -253,14 +252,14 @@ extension TimelineSync {
         let start = Date.now
         if !known.accounts.isEmpty, let answer = try? await source.relationships(known.accounts, in: context) {
             let records = answer.map { SocialRecord(id: $0.key, value: $0.value) }
-            try? await updates.run { [store] in
+            try? await updates.write { [store] in
                 try await store.saveSocial(
                     records, as: .relationship, replacing: false, unlessSavedSince: start, in: context)
             }
         }
         if !known.servers.isEmpty, let muted = try? await source.mutedServers(in: context) {
             let ended = Set(known.servers).subtracting(muted)
-            try? await updates.run { [store] in
+            try? await updates.write { [store] in
                 for server in ended {
                     try await store.forgetSocial(.mutedServers, id: server, unlessSavedSince: start, in: context)
                 }

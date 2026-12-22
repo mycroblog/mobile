@@ -22,6 +22,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -57,7 +58,7 @@ class SocialListsTest {
     private lateinit var preferences: ReaderPreferences
     private lateinit var repository: SocialRepository
     private lateinit var moderation: ModerationRepository
-    private val requests = mutableListOf<String>()
+    private val requests = Collections.synchronizedList(mutableListOf<String>())
 
     private fun person(n: Int) = JsonObject(
         FakeMy.status(1).getValue("account").jsonObject + mapOf(
@@ -211,6 +212,25 @@ class SocialListsTest {
         assertEquals("New name", shown.name)
         assertEquals("New bio", shown.source)
         assertEquals(listOf("accounts/update_credentials"), requests.drop(before))
+    }
+
+    @Test
+    fun aSlowReadOfTheOwnProfileKeepsAnEditMadeMeanwhile() = runBlocking {
+        assertEquals(TimelineLoad.Loaded, repository.load(context, profile))
+        val draft = checkNotNull(repository.observe(context, profile).first().profile?.editor)
+        val path = "accounts/${FakeMy.id(20)}"
+        held[path] = CompletableDeferred()
+        requests.clear()
+        withTimeout(10_000) {
+            val reading = async { repository.load(context, profile) }
+            while (path !in requests) yield()
+            repository.updateProfile(context, draft, draft.copy(name = "New name"), null, null)
+            held.getValue(path).complete(Unit)
+            assertEquals(TimelineLoad.Loaded, reading.await())
+        }
+        val shown = checkNotNull(repository.observe(context, profile).first().profile)
+        assertEquals("New name", shown.name)
+        assertEquals("New name", shown.editor?.name)
     }
 
     @Test

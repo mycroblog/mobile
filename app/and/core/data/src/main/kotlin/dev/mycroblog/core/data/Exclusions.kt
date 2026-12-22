@@ -15,6 +15,7 @@ import dev.mycroblog.core.model.PostQuote
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.SocialRelation
 import dev.mycroblog.core.model.Timeline
 import dev.mycroblog.core.model.TimelinePost
 import io.ktor.client.HttpClient
@@ -76,6 +77,10 @@ internal data class Exclusions(
             ?: return (place == Place.OPEN || post.post.followedTags.isNotEmpty()) && mutesServerOf(post.author)
         return names(booster) || (booster.id != readerId && mutesServerOf(post.author))
     }
+
+    /** [relation] to the account [id] without a mute that ended since it was read. */
+    fun applyTo(relation: SocialRelation, id: String) =
+        if (relation.muting && id in cleared) relation.copy(muting = false) else relation
 
     fun hidesNotification(actor: Account) = actor.id in blocked || muted[actor.id] == true || mutesServerOf(actor)
 
@@ -225,10 +230,12 @@ internal suspend fun HttpClient.refreshExclusions(
 
 /** The server counts no unread notification that a block or a mute hides. The next refresh brings what fails here. */
 internal suspend fun HttpClient.refreshUnread(context: ReaderContext, dao: TimelineDao, accounts: AccountRepository) {
-    val marker = (NotificationsClient(this).getNotificationMarker() as? NetworkResult.Success)?.data ?: return
-    val unread = marker.unreadCount.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
-    accounts.writeForContext(context) {
-        dao.readNotifications(context.key, emptyList(), marker.lastReadId?.toString(), unread)
+    dao.journal.asking { asked ->
+        val marker = (NotificationsClient(this).getNotificationMarker() as? NetworkResult.Success)?.data ?: return
+        val unread = marker.unreadCount.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        accounts.writeForContext(context) {
+            dao.readNotifications(context.key, emptyList(), marker.lastReadId?.toString(), unread, asked)
+        }
     }
 }
 
