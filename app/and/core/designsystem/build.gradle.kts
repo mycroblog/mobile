@@ -10,5 +10,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.coil.compose)
+    // What a row opened is saved with its screen.
+    api(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity.compose)
 }

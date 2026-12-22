@@ -45,7 +45,7 @@ import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.core.designsystem.post.ReactionChips
 import dev.mycroblog.core.designsystem.post.compactCount
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
@@ -76,17 +76,7 @@ fun InlineActions(
     }
     val favourite = pending?.let { it.action.kind == ActionKind.FAVOURITE } ?: post.favourited
     fun send(action: SocialAction) = model.act(context, action)
-    val pick = rememberRowDialog("react:${post.id}") { close ->
-        EmojiDialog(context, close) { code ->
-            send(
-                if (code.trim(':') == post.reaction) {
-                    SocialAction(ActionKind.UNREACT, post.id)
-                } else {
-                    SocialAction(ActionKind.REACT, post.id, code)
-                },
-            )
-        }
-    }
+    val dialogs = rowDialogs()
     // Another change of this post waits for the one on its way. Those of other posts do not.
     val ready = !model.sending(context, post.id)
     ReactionChips(post, ready && pending == null, ::send)
@@ -121,8 +111,7 @@ fun InlineActions(
             Modifier.testTag("react-${post.id}"),
             active = post.reaction != null,
             allowed = ready && pending == null,
-            onClick = pick,
-        )
+        ) { dialogs.open(ReactionPicker, Reacting(context, post.id, post.reaction)) }
         menu(savingActions(context, post, onQuote, ::send))
     }
 }

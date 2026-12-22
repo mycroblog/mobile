@@ -34,7 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.RowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.OutgoingPost
@@ -44,6 +46,8 @@ import dev.mycroblog.core.social.SocialPost
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
+
+private val DiscardQuestion = rowDialogKind<String>("discard")
 
 /** The posts between the organizers and those who come. */
 @Composable
@@ -58,6 +62,18 @@ internal fun EventScreen.Board(id: String) {
     LaunchedEffect(waiting.size) {
         if (waiting.size < before) model.refresh(feed, pulled = false)
         before = waiting.size
+    }
+    RowDialog(DiscardQuestion) { post, close ->
+        ConfirmDialog(
+            title = stringResource(R.string.event_discard_title),
+            confirm = stringResource(R.string.event_discard),
+            onConfirm = {
+                close()
+                model.discard(post)
+            },
+            onDismiss = close,
+            destructive = true,
+        )
     }
     val writes = event?.boardWritable == true
     val compose = { recovery: OutgoingPost? ->
@@ -112,18 +128,7 @@ internal fun EventScreen.Board(id: String) {
 private fun EventScreen.WaitingPost(post: OutgoingPost, edit: () -> Unit) {
     val failed = post.failure != null
     val enabled = post.id !in model.pending
-    val discard = rememberRowDialog("discard:${post.id}") { close ->
-        ConfirmDialog(
-            title = stringResource(R.string.event_discard_title),
-            confirm = stringResource(R.string.event_discard),
-            onConfirm = {
-                close()
-                model.discard(post)
-            },
-            onDismiss = close,
-            destructive = true,
-        )
-    }
+    val dialogs = rowDialogs()
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 4.dp)) {
         Row {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,8 +152,7 @@ private fun EventScreen.WaitingPost(post: OutgoingPost, edit: () -> Unit) {
                             stringResource(R.string.event_discard),
                             enabled = enabled,
                             destructive = true,
-                            onClick = discard,
-                        ),
+                        ) { dialogs.open(DiscardQuestion, post.id) },
                     ),
                 )
             } else {

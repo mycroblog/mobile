@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.mycroblog.android.library)
     alias(libs.plugins.mycroblog.android.compose)
     alias(libs.plugins.mycroblog.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {

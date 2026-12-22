@@ -70,6 +70,7 @@ private fun Messages(
             onDismiss = { hiding = null },
         )
     }
+    DiscardQuestion { messages.discard(reader, it) }
     val label = stringResource(R.string.messages_new)
     SocialList(
         title = stringResource(R.string.messages_title),
@@ -123,7 +124,6 @@ private fun Messages(
                             )
                         },
                         retry = { messages.retry(reader, post.id) },
-                        discard = { messages.discard(reader, post.id) },
                     )
                 }
             }

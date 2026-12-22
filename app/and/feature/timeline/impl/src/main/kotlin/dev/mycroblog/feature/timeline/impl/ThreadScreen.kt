@@ -95,6 +95,7 @@ internal fun ThreadRoute(
     val unsent by remember(context, outbox) {
         if (context.accountId == null) flowOf(OutboxState()) else outbox.observe(context)
     }.collectAsStateWithLifecycle(OutboxState())
+    if (context.accountId != null) OutgoingDialogs(context, outbox)
     val social = hiltViewModel<SocialViewModel>()
     val routes = PostRoutes(
         onOpenProfile,
@@ -103,6 +104,7 @@ internal fun ThreadRoute(
         onEdit,
         onCompose,
     )
+    PostMenuDialogs(context, focus?.post, stored.loaded || uiState.gone, social, routes)
     ThreadScreen(
         uiState = uiState,
         compose = {

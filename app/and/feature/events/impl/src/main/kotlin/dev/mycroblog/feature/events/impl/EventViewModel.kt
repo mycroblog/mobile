@@ -159,19 +159,19 @@ internal class EventViewModel @AssistedInject constructor(
         outbox.observe(context).map { posts -> posts.filter { it.draft.eventId == event } }.held(emptyList())
     }
 
-    fun retry(post: OutgoingPost) = queue(post, "retry") { outbox.retry(context, post.id) }
-    fun cancel(post: OutgoingPost) = queue(post, "cancel") { outbox.cancel(context, post.id) }
-    fun discard(post: OutgoingPost) = queue(post, "discard") { outbox.discard(context, post.id) }
+    fun retry(post: OutgoingPost) = queue(post.id, "retry") { outbox.retry(context, post.id) }
+    fun cancel(post: OutgoingPost) = queue(post.id, "cancel") { outbox.cancel(context, post.id) }
+    fun discard(post: String) = queue(post, "discard") { outbox.discard(context, post) }
 
-    private fun queue(post: OutgoingPost, change: String, block: suspend () -> Unit): Unit = write(
-        post.id,
-        post.id,
+    private fun queue(post: String, change: String, block: suspend () -> Unit): Unit = write(
+        post,
+        post,
         change,
         {
             block()
             TimelineLoad.Loaded
         },
-    ) { failure -> if (failure != null) writes.tell(context, post.id, failure) { queue(post, change, block) } }
+    ) { failure -> if (failure != null) writes.tell(context, post, failure) { queue(post, change, block) } }
 
     private fun run(name: String, block: suspend () -> Unit) {
         if (name in pending) return

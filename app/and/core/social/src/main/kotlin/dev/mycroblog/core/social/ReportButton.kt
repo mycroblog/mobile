@@ -44,7 +44,7 @@ import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.RadioRow
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.readerDate
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ModerationFailure
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportDraft
@@ -155,28 +155,39 @@ internal class ReportModel @Inject constructor(private val service: Reports, pri
     }
 }
 
-/** Reports [target] in a form that this shows; nothing for the reader's own things. */
+/** Reports [target] in a form; nothing for the reader's own things. */
 @Composable
 fun reportAction(context: ReaderContext, target: ReportTarget): List<MenuAction> {
     if (context.accountId == null || context.accountId == target.accountId) return emptyList()
-    val label = stringResource(
-        when (target) {
-            is ReportTarget.Event -> R.string.report_event
-            is ReportTarget.Voice -> R.string.report_voice
-            is ReportTarget.Person -> if (target.post == null) R.string.report_account else R.string.report_post
+    val dialogs = rowDialogs()
+    return listOf(
+        MenuAction(stringResource(target.label), Icons.Outlined.Flag, destructive = true) {
+            dialogs.open(ReportForm, Reporting(context, target.excerpt()))
         },
     )
-    val about = when (target) {
-        is ReportTarget.Event -> target.id
-        is ReportTarget.Voice -> target.id
-        is ReportTarget.Person -> target.post?.post?.id ?: target.accountId
+}
+
+private val ReportTarget.label: Int
+    get() = when (this) {
+        is ReportTarget.Event -> R.string.report_event
+        is ReportTarget.Voice -> R.string.report_voice
+        is ReportTarget.Person -> if (post == null) R.string.report_account else R.string.report_post
     }
-    val open = rememberRowDialog("report:$about") { close -> ReportForm(context, target, label, close) }
-    return listOf(MenuAction(label, Icons.Outlined.Flag, destructive = true, onClick = open))
+
+/** The state of a screen has no room for an article, and the form shows only the start of a post. */
+private fun ReportTarget.excerpt(): ReportTarget = when (this) {
+    is ReportTarget.Person -> copy(
+        evidence = post?.let {
+            val record = it.post
+            it.copy(post = record.copy(article = record.article?.copy(body = emptyList()), quote = null, card = null))
+        },
+    )
+
+    is ReportTarget.Event, is ReportTarget.Voice -> this
 }
 
 @Composable
-private fun ReportForm(context: ReaderContext, target: ReportTarget, label: String, close: () -> Unit) {
+internal fun ReportForm(context: ReaderContext, target: ReportTarget, close: () -> Unit) {
     val model = hiltViewModel<ReportModel>()
     val blank = ReportDraft(target)
     var reason by rememberSaveable { mutableStateOf(blank.reason) }
@@ -208,7 +219,7 @@ private fun ReportForm(context: ReaderContext, target: ReportTarget, label: Stri
     val enabled = !model.sending
     FormDialog(finish) {
         FormScreen(
-            title = label,
+            title = stringResource(target.label),
             confirm = stringResource(R.string.report_submit),
             changed = draft != blank,
             canConfirm = draft.valid(),

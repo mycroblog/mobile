@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.FollowedResult
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
@@ -28,6 +30,7 @@ import dev.mycroblog.core.model.SocialActions
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TextRun
+import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.model.TimelineStore
@@ -65,11 +68,12 @@ class NotificationsListTest {
         override fun items(context: ReaderContext) = items
         override fun state(context: ReaderContext) = flowOf(StoredNotifications(loaded = true))
         override suspend fun refresh(context: ReaderContext) = TimelineLoad.Loaded
-        override suspend fun requests(context: ReaderContext, previous: NotificationRequests) = previous
+        override suspend fun requests(context: ReaderContext, previous: NotificationRequests) = waiting
     }
 
+    private var waiting = NotificationRequests()
     private val asked = mutableListOf<List<String>>()
-    private var following: Set<String>? = emptySet()
+    private var following = FollowedResult(emptyMap())
     private val socials = object : Socials by unused() {
         override suspend fun followed(context: ReaderContext, ids: List<String>) = following.also { asked += ids }
     }
@@ -138,11 +142,47 @@ class NotificationsListTest {
 
     @Test
     fun followingBackIsOfferedOnlyForPeopleWhoAreNotFollowed() {
-        following = setOf("1")
+        following = FollowedResult(mapOf("1" to true, "2" to false))
         items.tryEmit(listOf(2, 1).map { accepted(it).copy(type = "follow") })
         compose.onNodeWithText("Follow back").assertIsDisplayed()
         compose.onNodeWithText("Following").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(listOf("2", "1")), asked) }
+    }
+
+    @Test
+    fun followingBackIsNotOfferedWhileItIsUnknownWhetherTheyAreFollowed() {
+        following = FollowedResult(emptyMap(), TimelineFailure.NoAnswer)
+        items.tryEmit(listOf(accepted(1).copy(type = "follow")))
+        compose.onNodeWithText("Follow back").assertDoesNotExist()
+        following = FollowedResult(mapOf("1" to true))
+        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("Following").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    @Test
+    fun theListFollowsNewOnesUnlessSomethingIsOpenOverIt() = followsUnlessBusy()
+
+    @Test
+    fun theListFollowsNewOnesUnlessSomethingIsOpenOverItAlsoBelowWhatWaits() {
+        waiting = NotificationRequests(held = 2)
+        items.tryEmit(listOf(accepted(1).copy(type = "follow_request")))
+        row(1).assertIsDisplayed()
+        followsUnlessBusy()
+    }
+
+    private fun followsUnlessBusy() {
+        items.tryEmit((100 downTo 2).map(::accepted) + favourite(1))
+        row(100).assertIsDisplayed()
+        items.tryEmit((120 downTo 2).map(::accepted) + favourite(1))
+        row(120).assertIsDisplayed()
+        items.tryEmit(listOf(favourite(121)) + (120 downTo 2).map(::accepted))
+        row(121).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("More options")[0].performClick()
+        compose.onNodeWithText("Dismiss").assertExists()
+        items.tryEmit((160 downTo 122).map(::accepted) + favourite(121) + (120 downTo 2).map(::accepted))
+        row(121).assertIsDisplayed()
+        row(160).assertIsNotDisplayed()
     }
 
     @Test

@@ -1,22 +1,29 @@
 package dev.mycroblog.core.model
 
+import kotlinx.serialization.Serializable
+
 enum class ReportReason { SPAM, LEGAL, VIOLATION, OTHER }
 
 data class ReportRule(val id: String, val text: String, val hint: String?)
 data class ReportPosts(val posts: List<TimelinePost>, val next: String?)
 
+@Serializable
 sealed interface ReportTarget {
     val accountId: String
     val title: String
 
-    data class Person(val account: Account, private val evidence: TimelinePost? = null) : ReportTarget {
-        val post = evidence?.takeIf { it.post.accountId == account.id }
-        override val accountId = account.id
-        override val title = account.handle ?: account.id
-        val remote = account.handle?.removePrefix("@")?.substringAfter('@', "")?.takeIf { it.isNotEmpty() }
+    @Serializable
+    data class Person(val account: Account, val evidence: TimelinePost? = null) : ReportTarget {
+        val post get() = evidence?.takeIf { it.post.accountId == account.id }
+        override val accountId get() = account.id
+        override val title get() = account.handle ?: account.id
+        val remote get() = account.handle?.removePrefix("@")?.substringAfter('@', "")?.takeIf { it.isNotEmpty() }
     }
 
+    @Serializable
     data class Event(override val accountId: String, override val title: String, val id: String) : ReportTarget
+
+    @Serializable
     data class Voice(override val accountId: String, override val title: String, val id: String) : ReportTarget
 }
 

@@ -1,6 +1,7 @@
 package dev.mycroblog.feature.notifications.impl
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -79,16 +80,33 @@ class NotificationsViewModel @Inject constructor(
         requests = source.requests(context, requests)
     }
 
-    /** Whether the reader follows a new follower. Nothing is offered before it was asked. */
+    /** Whether the reader follows a new follower, as far as the server told. */
     internal val followed = mutableStateMapOf<String, Boolean>()
+
+    /** Why it is not known of the others. */
+    internal var followedFailure by mutableStateOf<TimelineFailure?>(null)
+        private set
+    private var checks by mutableIntStateOf(0)
+    internal val checkingFollowed get() = checks > 0
+    private var followers = emptyList<String>()
 
     /** Asks about the [people] who are not known to be followed, as the reader may have followed them elsewhere. */
     internal suspend fun checkFollowed(context: ReaderContext, people: List<String>) {
+        followers = people
         val asked = people.filter { followed[it] != true }
         if (asked.isEmpty()) return
-        val answer = social.followed(context, asked)
-        // Without an answer the offer does no harm: following twice is following once.
-        for (id in asked) followed[id] = if (answer == null) followed[id] == true else id in answer
+        checks++
+        try {
+            val answer = social.followed(context, asked)
+            followed += answer.known
+            followedFailure = answer.failure
+        } finally {
+            checks--
+        }
+    }
+
+    internal fun retryFollowed(context: ReaderContext) {
+        if (!checkingFollowed) viewModelScope.launch { checkFollowed(context, followers) }
     }
 
     /** What a request asks to decide on. */

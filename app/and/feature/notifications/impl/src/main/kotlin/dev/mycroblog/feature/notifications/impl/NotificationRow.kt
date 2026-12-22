@@ -68,10 +68,14 @@ import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.R as DesignR
+import dev.mycroblog.core.designsystem.RowDialog
+import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.relativeTime
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.NotificationItem
@@ -308,7 +312,17 @@ private fun FollowBack(
     val followed = known == true || model.decisions[id] == true || change?.failed == false
     if (followed) {
         Text(stringResource(R.string.notifications_following), style = MaterialTheme.typography.labelLarge)
-    } else if (change == null && known != null) {
+    } else if (change == null && known == null) {
+        val failure = model.followedFailure ?: return
+        Text(
+            failureMessage(failure),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = { model.retryFollowed(context) }, enabled = !model.checkingFollowed) {
+            Text(stringResource(DesignR.string.state_retry))
+        }
+    } else if (change == null) {
         FilledTonalButton(onClick = {
             social.act(context, SocialAction(ActionKind.FOLLOW, actor.id))
         }) { Text(stringResource(R.string.notifications_follow_back)) }
@@ -316,25 +330,32 @@ private fun FollowBack(
     FollowFailure(context, actor.id, social)
 }
 
+private val DeclineQuestion = rowDialogKind<String>("decline")
+
+/** The question that the rows ask before a request is turned down. */
 @Composable
-private fun Decide(item: NotificationItem, enabled: Boolean, decide: (Boolean) -> Unit) {
-    val ask = rememberRowDialog("decline:${item.id}") { close ->
+internal fun DeclineQuestion(context: ReaderContext, model: NotificationsViewModel, items: List<NotificationItem>?) =
+    RowDialog(DeclineQuestion, items != null, { id -> items?.find { it.id == id } }) { item, close ->
         ConfirmDialog(
             title = stringResource(R.string.notifications_decline_question),
             confirm = stringResource(R.string.notifications_decline),
             destructive = true,
             onConfirm = {
                 close()
-                decide(false)
+                model.decide(context, item, false)
             },
             onDismiss = close,
         )
     }
+
+@Composable
+private fun Decide(item: NotificationItem, enabled: Boolean, decide: (Boolean) -> Unit) {
+    val dialogs = rowDialogs()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { decide(true) }, enabled = enabled) {
             Text(stringResource(R.string.notifications_approve))
         }
-        OutlinedButton(onClick = ask, enabled = enabled) {
+        OutlinedButton(onClick = { dialogs.open(DeclineQuestion, item.id) }, enabled = enabled) {
             Text(stringResource(R.string.notifications_decline))
         }
     }

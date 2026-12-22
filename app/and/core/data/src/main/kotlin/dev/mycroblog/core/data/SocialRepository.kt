@@ -27,6 +27,7 @@ import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentBlock
+import dev.mycroblog.core.model.FollowedResult
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ProfileDetails
@@ -351,15 +352,15 @@ class SocialRepository @Inject constructor(
         return SearchOptionsResult(options[context], (result as? TimelineLoad.Failed)?.failure)
     }
 
-    override suspend fun followed(context: ReaderContext, ids: List<String>): Set<String>? {
-        val found = mutableSetOf<String>()
+    override suspend fun followed(context: ReaderContext, ids: List<String>): FollowedResult {
+        val known = mutableMapOf<String, Boolean>()
         val result = request(context) { client ->
-            for (some in ids.map(UUID::fromString).chunked(40)) {
-                val relations = AccountsClient(client).getRelationships(some).socialResult().items
-                found += relations.filter { it.following == true || it.requested == true }.map { it.id.toString() }
+            for (some in ids.chunked(MAX_RELATIONSHIPS)) {
+                val relations = AccountsClient(client).getRelationships(some.map(UUID::fromString)).socialResult().items
+                relations.associateTo(known) { it.id.toString() to (it.following == true || it.requested == true) }
             }
         }
-        return found.takeIf { result == TimelineLoad.Loaded }
+        return FollowedResult(known, (result as? TimelineLoad.Failed)?.failure)
     }
 
     /** Why a page is read: the reader asked for the newest or for the next one, or the stream may have missed some. */

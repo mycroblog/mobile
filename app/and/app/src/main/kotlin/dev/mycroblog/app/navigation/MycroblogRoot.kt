@@ -102,6 +102,7 @@ import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.navigation
+import dev.mycroblog.core.social.SocialDialogs
 import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.events.impl.eventsEntries
@@ -434,7 +435,12 @@ private fun ContextRoot(
     }
     // Inside the other two, so that what the rows of a screen open keeps its state and models with it.
     val rowDialogs = remember {
-        NavEntryDecorator<NavKey>(decorate = { entry -> RowDialogHost { entry.Content() } })
+        NavEntryDecorator<NavKey>(decorate = { entry ->
+            RowDialogHost {
+                SocialDialogs()
+                entry.Content()
+            }
+        })
     }
     // Each back stack keeps the saved state and the ViewModels of its entries while another one is shown.
     val entries = (state.stacks.values + listOf(state.moreStack)).associateWith { stack ->

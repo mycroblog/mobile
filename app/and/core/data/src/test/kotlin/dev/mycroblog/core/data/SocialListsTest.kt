@@ -22,6 +22,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -54,10 +55,12 @@ class SocialListsTest {
     private var failing = emptySet<String>()
     private val held = mutableMapOf<String, CompletableDeferred<Unit>>()
     private var slow: CompletableDeferred<Unit>? = null
+    private val asked = mutableListOf<List<String>>()
+    private var answered = Int.MAX_VALUE
     private lateinit var preferences: ReaderPreferences
     private lateinit var repository: SocialRepository
     private lateinit var moderation: ModerationRepository
-    private val requests = mutableListOf<String>()
+    private val requests = Collections.synchronizedList(mutableListOf<String>())
 
     private fun person(n: Int) = JsonObject(
         FakeMy.status(1).getValue("account").jsonObject + mapOf(
@@ -121,8 +124,17 @@ class SocialListsTest {
 
             path == "accounts/${FakeMy.id(21)}/statuses" -> """{"items":[${FakeMy.status(1)}]}"""
 
-            path == "accounts/relationships" ->
-                """{"items":[{"id":"${FakeMy.queryValue(request, "id")}","following":true}]}"""
+            path == "accounts/relationships" -> {
+                val ids = request.url.parameters.names().flatMap { request.url.parameters.getAll(it).orEmpty() }
+                asked += ids
+                if (ids.size > 1 && asked.size > answered) {
+                    return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
+                }
+                ids.joinToString(prefix = """{"items":[""", postfix = "]}") {
+                    val number = it.takeLast(3).toInt(radix = 16)
+                    """{"id":"$it","following":${number % 3 == 0},"requested":${number % 3 == 2}}"""
+                }
+            }
 
             path == "events" -> """{"items":[]}"""
 
@@ -168,6 +180,21 @@ class SocialListsTest {
         blocked = listOf(1, 2)
         repository.load(context, blocks)
         assertEquals(listOf(1, 2).map(FakeMy::id), blockedIds())
+    }
+
+    @Test
+    fun whoIsFollowedIsKnownOnlyAsFarAsTheServerTold() = runBlocking {
+        val ids = (1..50).map(FakeMy::id)
+        val all = repository.followed(context, ids)
+        assertEquals(listOf(ids.take(40), ids.drop(40)), asked)
+        assertNull(all.failure)
+        assertEquals(ids.toSet(), all.known.keys)
+        assertEquals(listOf(false, true, true), listOf(1, 2, 3).map { all.known[FakeMy.id(it)] })
+        asked.clear()
+        answered = 1
+        val some = repository.followed(context, ids)
+        assertTrue(some.failure != null)
+        assertEquals(ids.take(40).toSet(), some.known.keys)
     }
 
     @Test

@@ -115,6 +115,7 @@ internal fun NotificationsScreen(
     val page = inbox?.page ?: StoredNotifications()
     val rows = remember(stored, model.hidden) { stored.filterNot { it.id in model.hidden } }
     LaunchedEffect(context) { model.load(context) }
+    DeclineQuestion(context, model, inbox?.items)
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
     LaunchedEffect(latestRequest?.id) { if (latestRequest != null) model.refreshRequests(context) }
     DisposableEffect(context) { onDispose { model.sendDismissal(context) } }
@@ -217,12 +218,22 @@ private fun Inbox(
     val list = rememberTabListState()
     val newest = groups.firstOrNull()?.latest?.id
     // Capture the position before lazy layout anchors the old first notification by key. The list knows its position
-    // also before it is measured, as on coming back to it.
+    // also before it is measured, as on coming back to it. The first row is the top when nothing waits above it.
     val followNewest = remember(context, newest, mentions) {
-        Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+        Snapshot.withoutReadObservation { list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0 }
     }
     val busy by rememberUpdatedState(LocalRowDialogs.current?.busy == true)
     LaunchedEffect(context, newest) { if (followNewest && !busy && newest != null) list.scrollToItem(0) }
+    // What waits for a decision stays at the top, and new rows would push away the one that has something open.
+    DisposableEffect(context, newest) {
+        if (followNewest && busy) {
+            val row = list.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                groups.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let { it + 1 to item.offset }
+            }
+            if (row != null) list.requestScrollToItem(row.first, -row.second)
+        }
+        onDispose {}
+    }
     val followers = groups.filter { it.latest.type == "follow" }.mapNotNull { it.latest.account?.id }.distinct()
     LaunchedEffect(context, followers) { model.checkFollowed(context, followers) }
     LoadOlderAtEnd(

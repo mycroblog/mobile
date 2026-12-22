@@ -1,5 +1,6 @@
 package dev.mycroblog.core.model
 
+@kotlinx.serialization.Serializable
 enum class PostDetail { HISTORY, TRANSLATION, REACTIONS, QUOTES }
 
 data class PostDetailRequest(
