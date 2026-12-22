@@ -75,6 +75,13 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
 /** The JSON of the records in the store. */
 internal fun storeJson(): Json = Json { ignoreUnknownKeys = true }
 
+/** A record of the store, which is a cache: one that another build wrote in a way unknown here is as if not there. */
+internal inline fun <reified T> Json.stored(data: String?): T? = try {
+    data?.let { decodeFromString<T>(it) }
+} catch (_: SerializationException) {
+    null
+}
+
 /**
  * The records decoded from their JSON, kept by the JSON, so that a timeline that the store emits again decodes only
  * the records that changed.

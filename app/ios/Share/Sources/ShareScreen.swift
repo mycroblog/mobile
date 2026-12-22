@@ -8,6 +8,16 @@ struct ShareScreen: View {
     @ScaledMetric(relativeTo: .body) private var textHeight: CGFloat = 108
     @ScaledMetric(relativeTo: .body) private var thumbnailSize: CGFloat = 56
 
+    /// The description of `media`, which may be removed while its field has the keyboard.
+    private func description(of media: DraftMedia) -> Binding<String> {
+        Binding(
+            get: { model.input.draft.media.first { $0.id == media.id }?.description ?? media.description },
+            set: { text in
+                guard let index = model.input.draft.media.firstIndex(where: { $0.id == media.id }) else { return }
+                model.input.draft.media[index].description = text
+            })
+    }
+
     var body: some View {
         NavigationStack {
             content
@@ -110,7 +120,7 @@ struct ShareScreen: View {
             }
             if !model.input.draft.media.isEmpty {
                 Section("Media") {
-                    ForEach($model.input.draft.media) { $media in
+                    ForEach(model.input.draft.media) { media in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 preview(of: media)
@@ -118,7 +128,7 @@ struct ShareScreen: View {
                                 Button("Remove", role: .destructive) { model.remove(media) }
                                     .buttonStyle(.borderless)
                             }
-                            TextField("Media description", text: $media.description, axis: .vertical)
+                            TextField("Media description", text: description(of: media), axis: .vertical)
                         }
                     }
                     Toggle("Sensitive media", isOn: $model.input.draft.sensitive)

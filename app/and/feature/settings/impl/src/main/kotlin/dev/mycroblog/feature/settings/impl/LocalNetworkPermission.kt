@@ -25,7 +25,7 @@ internal fun Context.needsLocalNetworkPermission(text: String): Boolean {
     val host = ServerAddress.parse(text)?.host ?: return false
     // A numeric host is read without a lookup of the name.
     if (!Ipv4Literal.matches(host)) return false
-    val address = InetAddress.getByName(host)
+    val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
     if (!address.isSiteLocalAddress && !address.isLinkLocalAddress) return false
     if (checkSelfPermission(ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
     val requested = packageManager

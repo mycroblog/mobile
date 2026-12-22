@@ -93,15 +93,15 @@ class EventRepository @Inject constructor(
         val dates = mutableListOf<EventCandidateInfo>()
         val board = mutableListOf<TimelinePost>()
         for (row in rows.drop(1)) {
-            val member = row.entry.relation?.let { json.decodeFromString<Membership>(it) }
+            val member = json.stored<Membership>(row.entry.relation)
             row.person?.let(authors::decode)?.let {
                 people += EventMember(it, member?.answer, member?.approved == true, member?.organizer == true)
             }
             row.status?.decode()?.let(board::add)
-            val data = row.entry.metadata ?: continue
+            val data = row.entry.metadata
             when (feed.section) {
-                EventSection.LIST, EventSection.DETAILS -> events += json.decodeFromString<EventInfo>(data)
-                EventSection.DATES -> dates += json.decodeFromString<EventCandidateInfo>(data)
+                EventSection.LIST, EventSection.DETAILS -> json.stored<EventInfo>(data)?.let(events::add)
+                EventSection.DATES -> json.stored<EventCandidateInfo>(data)?.let(dates::add)
                 else -> Unit
             }
         }
@@ -112,9 +112,7 @@ class EventRepository @Inject constructor(
             people,
             dates,
             board,
-            header.metadata?.let {
-                json.decodeFromString<EventReminderSettings>(it)
-            },
+            json.stored<EventReminderSettings>(header.metadata),
         )
     }
 

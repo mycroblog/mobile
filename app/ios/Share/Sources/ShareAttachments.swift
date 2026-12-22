@@ -74,7 +74,8 @@ private nonisolated enum ShareFile {
             }
             let mimeType = try ShareInput.mimeType(forFileExtension: imageType.preferredFilenameExtension ?? "")
             return SharedMedia(
-                media: try delivery.stage(url, mimeType: mimeType), total: total, thumbnail: thumbnail(of: source))
+                media: try delivery.stage(url, mimeType: mimeType), total: total,
+                thumbnail: imageType.conforms(to: .jpeg) || isSmall(source) ? thumbnail(of: source) : nil)
         }
         let suffix = url.pathExtension.isEmpty ? (type.preferredFilenameExtension ?? "") : url.pathExtension
         let mimeType = try ShareInput.mimeType(forFileExtension: suffix)
@@ -94,6 +95,15 @@ private nonisolated enum ShareFile {
         let total = try ShareInput.totalBytes(staged: staged, adding: size)
         return SharedMedia(
             media: try delivery.stage(output, mimeType: "image/jpeg"), total: total, thumbnail: thumbnail(of: source))
+    }
+
+    /// Whether `source` can be decoded whole, as a PNG is for its thumbnail, in the little memory an extension has.
+    private static func isSmall(_ source: CGImageSource) -> Bool {
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        guard let width = properties?[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties?[kCGImagePropertyPixelHeight] as? Int
+        else { return false }
+        return width * height <= 16_000_000
     }
 
     private static func thumbnail(of source: CGImageSource) -> Data? {

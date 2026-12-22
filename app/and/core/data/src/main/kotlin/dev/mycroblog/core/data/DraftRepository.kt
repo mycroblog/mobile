@@ -182,7 +182,7 @@ class DraftRepository @Inject constructor(
     override fun observe(reader: ReaderContext) = dao.socialRows(reader.key, FEED).map { rows ->
         val header = rows.firstOrNull { it.entry.position == -1 }?.entry ?: return@map DraftPage()
         DraftPage(
-            rows.drop(1).map { json.decodeFromString<ServerDraft>(checkNotNull(it.entry.metadata)) },
+            rows.drop(1).mapNotNull { json.stored<ServerDraft>(it.entry.metadata) },
             true,
             header.cursor != null,
         )

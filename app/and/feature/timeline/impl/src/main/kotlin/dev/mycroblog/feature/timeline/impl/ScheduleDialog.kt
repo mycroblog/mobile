@@ -34,8 +34,9 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** The zone that the account schedules in. */
-internal val PostingDefaults.scheduleZone: ZoneId get() = zone?.let { ZoneId.of(it) } ?: ZoneId.systemDefault()
+/** The zone that the account schedules in, or that of the device when it does not know the account's. */
+internal val PostingDefaults.scheduleZone: ZoneId
+    get() = zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
 
 /** The date and time of [time] in [zone], which it names only when it is not the zone of the [device]. */
 internal fun scheduleTime(time: Long, zone: ZoneId, reader: Locale, device: ZoneId = ZoneId.systemDefault()): String {

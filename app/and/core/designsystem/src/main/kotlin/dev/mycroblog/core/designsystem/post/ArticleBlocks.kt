@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -79,7 +80,13 @@ private fun ArticleImage(image: ContentImage, onOpen: ((ContentImage) -> Unit)?)
         modifier = Modifier
             .fillMaxWidth()
             // Its place is kept before it loads, so that the text under it stays where it is read.
-            .then(if (width != null && height != null) Modifier.aspectRatio(width.toFloat() / height) else Modifier)
+            .then(
+                if (width != null && height != null) {
+                    Modifier.aspectRatio((width.toFloat() / height).coerceIn(MIN_RATIO, MAX_RATIO))
+                } else {
+                    Modifier.heightIn(max = MAX_HEIGHT)
+                },
+            )
             .clip(RoundedCornerShape(12.dp))
             .then(
                 if (onOpen != null) {
@@ -90,6 +97,12 @@ private fun ArticleImage(image: ContentImage, onOpen: ((ContentImage) -> Unit)?)
             ),
     )
 }
+
+// What an author writes has no limits, and Compose cannot measure a side of more than 262,142 pixels.
+private const val MIN_RATIO = 0.1f
+private const val MAX_RATIO = 10f
+private val MAX_HEIGHT = 4000.dp
+private val MAX_WIDTH = 20_000.dp
 
 /** A table whose columns share the width, and which scrolls sideways when they would be too narrow to read. */
 @Composable
@@ -111,7 +124,7 @@ private fun ArticleTable(rows: List<List<ContentCell>>, emojis: List<CustomEmoji
                         )
                     }
                 }
-                HorizontalDivider(Modifier.width(column * columns))
+                HorizontalDivider(Modifier.width(minOf(column * columns, MAX_WIDTH)))
             }
         }
     }

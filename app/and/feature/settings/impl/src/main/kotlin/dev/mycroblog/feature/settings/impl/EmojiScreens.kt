@@ -58,6 +58,7 @@ import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.failureMessage
+import dev.mycroblog.core.designsystem.pick
 import dev.mycroblog.core.model.EmojiChange
 import dev.mycroblog.core.model.EmojiQuota
 import dev.mycroblog.core.model.EmojiRequestState
@@ -325,7 +326,7 @@ private fun EmojiRequestForm(
                     )
                 }
             }
-            OutlinedButton(onClick = { picker.launch(emojiImageTypes) }, enabled = !sending) {
+            OutlinedButton(onClick = { picker.pick(emojiImageTypes) }, enabled = !sending) {
                 Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.padding(end = 8.dp).size(18.dp))
                 Text(stringResource(if (picked == null) R.string.emoji_pick else R.string.emoji_pick_other))
             }

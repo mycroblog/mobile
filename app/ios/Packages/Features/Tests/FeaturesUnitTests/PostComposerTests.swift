@@ -271,6 +271,24 @@ struct PostComposerTests {
         #expect(model.canSend)
     }
 
+    @Test func theFocalPointFollowsACoverThatAnAutosaveUploads() async throws {
+        var draft = PostDraft()
+        draft.article = ArticleDraft(title: "Article")
+        draft.media = [DraftMedia(id: "staged", name: "Image", mimeType: "image/png")]
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: draft) {}
+        var point = AttachmentFocus()
+        point.x = 0.5
+        model.setFocus(point, of: "staged")
+        await model.autosave(using: ArticleWriter())
+        #expect(model.draft.media.isEmpty)
+        #expect(model.focus(of: "staged") == point)
+        model.setFocus(nil, of: "staged")
+        #expect(try #require(model.draft.savedMedia?.first).focus == nil)
+        model.draft.savedMedia = nil
+        model.setFocus(point, of: "staged")
+        #expect(model.focus(of: "staged") == nil)
+    }
+
     @Test func redraftingPreservesPollAndAudienceWithoutStartingAReplyToTheDeletedPost() {
         var post = Post(id: "deleted", accountID: "alice", visibility: .private, createdAt: .now, content: [])
         post.inReplyToID = "parent"

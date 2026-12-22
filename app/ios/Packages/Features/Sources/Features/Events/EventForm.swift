@@ -4,7 +4,7 @@ import Foundation
 /// What the event editor holds: a new event, or the changes to `base` as the server had it when the editor opened.
 struct EventForm: Equatable {
     /// A date in the list, which keeps its identity while the ones before it are removed.
-    struct DateRow: Identifiable, Equatable {
+    nonisolated struct DateRow: Identifiable, Equatable {
         let id = UUID()
         var dates: EventTime
     }

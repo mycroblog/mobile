@@ -87,7 +87,9 @@ class AndroidVoiceHost @Inject constructor(@param:ApplicationContext private val
         pending = null
         val current = service
         service = null
-        if (current != null) current.remove() else app.stopService(Intent(app, VoiceCallService::class.java))
+        // The system crashes an app that stops a service before it is in the foreground: one that is still starting
+        // finds the call gone, and ends by itself.
+        current?.remove()
     }
 
     internal fun detached(service: VoiceCallService): Boolean {
@@ -112,6 +114,14 @@ class VoiceCallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val call = voice.current
         if (call == null) {
+            if (intent?.action == START) {
+                try {
+                    show(intent.getStringExtra(TOKEN).orEmpty(), false)
+                } catch (_: RuntimeException) {
+                    // The system does not let it start any more.
+                }
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
             stopSelf(startId)
             return START_NOT_STICKY
         }

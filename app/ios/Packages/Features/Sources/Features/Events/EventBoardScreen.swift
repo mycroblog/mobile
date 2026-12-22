@@ -45,9 +45,9 @@ struct PollEditor: View {
 
     var body: some View {
         Section("Poll") {
-            if let value = Binding($poll) {
-                ForEach(value.wrappedValue.options.indices, id: \.self) { index in
-                    TextField("Choice \(index + 1)", text: value.options[index])
+            if let value = Binding(lasting: $poll) {
+                ForEach(Array(value.wrappedValue.options.enumerated()), id: \.offset) { index, option in
+                    TextField("Choice \(index + 1)", text: value.options.lasting(at: index, option))
                 }
                 if value.wrappedValue.options.count < 4 {
                     Button("Add Choice", systemImage: "plus") { value.wrappedValue.options.append("") }

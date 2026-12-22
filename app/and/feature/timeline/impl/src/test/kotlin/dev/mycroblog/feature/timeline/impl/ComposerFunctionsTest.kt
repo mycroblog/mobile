@@ -131,4 +131,10 @@ class ComposerFunctionsTest {
         assertEquals(0f, pushed.offset.y, 0.01f)
         assertEquals(Zoom(), zoomed.by(0.1f, Offset(50f, 100f), Offset.Zero, page, image))
     }
+
+    @Test
+    fun aZoneThatTheDeviceDoesNotKnowIsThatOfTheDevice() {
+        assertEquals(ZoneId.of("Asia/Tokyo"), PostingDefaults(zone = "Asia/Tokyo").scheduleZone)
+        assertEquals(ZoneId.systemDefault(), PostingDefaults(zone = "Mars/Olympus").scheduleZone)
+    }
 }

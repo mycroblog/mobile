@@ -36,7 +36,8 @@ struct ComposerScreen: View {
     /// The attachment whose focal point is being set.
     private struct FocalPoint: Identifiable {
         let source: DraftThumbnail.Source
-        let point: Binding<AttachmentFocus?>
+        /// The attachment, which an autosave may give another ID meanwhile.
+        let attachment: String
         var id: String { source.id }
     }
 
@@ -46,7 +47,7 @@ struct ComposerScreen: View {
                 VStack(alignment: .leading, spacing: 14) {
                     author
                     context
-                    if let article = Binding($model.draft.article) {
+                    if let article = Binding(lasting: $model.draft.article) {
                         TextField("Article Title", text: article.title, axis: .vertical)
                             .font(.title2.bold()).focused($field, equals: .title)
                     } else if showingWarning || !model.draft.spoilerText.isEmpty {
@@ -136,7 +137,11 @@ struct ComposerScreen: View {
             }
         }
         .sheet(item: $placing) { focal in
-            FocalPointEditor(source: focal.source, outbox: model.outbox, client: client, point: focal.point)
+            FocalPointEditor(
+                source: focal.source, outbox: model.outbox, client: client,
+                point: Binding(
+                    get: { model.focus(of: focal.attachment) },
+                    set: { model.setFocus($0, of: focal.attachment) }))
         }
         .interactiveDismissDisabled(model.hasUnsavedChanges || model.isAddingMedia || uploadingImage)
         .task(id: previewRequest) {
@@ -519,7 +524,7 @@ struct ComposerScreen: View {
     }
 
     @ViewBuilder private var articleTools: some View {
-        if let article = Binding($model.draft.article) {
+        if let article = Binding(lasting: $model.draft.article) {
             HStack {
                 Button("Bold", systemImage: "bold") { insert(prefix: "**", suffix: "**") }
                     .keyboardShortcut("b", modifiers: .command)
@@ -572,28 +577,29 @@ struct ComposerScreen: View {
     @ViewBuilder private var media: some View {
         if model.draft.article != nil { Text("Cover Image").font(.headline) }
         let saved = model.draft.savedMedia?.count ?? 0
-        if let attachments = Binding($model.draft.savedMedia) {
-            ForEach(Array(attachments.enumerated()), id: \.element.id) { index, $attachment in
+        if let attachments = Binding(lasting: $model.draft.savedMedia) {
+            ForEach(Array(attachments.wrappedValue.enumerated()), id: \.element.id) { index, attachment in
                 AttachmentRow(
                     source: .server(attachment), name: "Attachment \(index + 1)", outbox: model.outbox, client: client,
-                    description: $attachment.description, field: $field, focusValue: .description(attachment.id),
+                    description: attachments.lasting(attachment).description, field: $field,
+                    focusValue: .description(attachment.id),
                     move: movement(from: index, in: \.savedMedia, count: saved),
                     placeFocus: attachment.fromPost != true && model.draft.editingArticleID == nil
-                        ? { placing = FocalPoint(source: .server(attachment), point: $attachment.focus) } : nil
+                        ? { placing = FocalPoint(source: .server(attachment), attachment: attachment.id) } : nil
                 ) {
                     let id = attachment.id
                     model.draft.savedMedia?.removeAll { $0.id == id }
                 }
             }
         }
-        ForEach(Array($model.draft.media.enumerated()), id: \.element.id) { index, $attachment in
+        ForEach(Array(model.draft.media.enumerated()), id: \.element.id) { index, attachment in
             AttachmentRow(
                 source: .staged(attachment), name: name(of: attachment, at: saved + index + 1), outbox: model.outbox,
-                client: client, description: $attachment.description, field: $field,
+                client: client, description: $model.draft.media.lasting(attachment).description, field: $field,
                 focusValue: .description(attachment.id),
                 move: movement(from: index, in: \.stagedMedia, count: model.draft.media.count),
                 placeFocus: attachment.mimeType.hasPrefix("image/")
-                    ? { placing = FocalPoint(source: .staged(attachment), point: $attachment.focus) } : nil
+                    ? { placing = FocalPoint(source: .staged(attachment), attachment: attachment.id) } : nil
             ) {
                 let id = attachment.id
                 model.draft.media.removeAll { $0.id == id }

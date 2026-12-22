@@ -131,9 +131,9 @@ private struct EventFields: View {
                 Toggle("Poll for a Date", isOn: $form.polling)
             }
             if form.changingDate || event == nil {
-                ForEach($form.dates) { $row in
+                ForEach(form.dates) { row in
                     if form.polling || row.id == form.dates.first?.id {
-                        EventDateFields(dates: $row.dates, zone: form.draft.zone)
+                        EventDateFields(dates: $form.dates.lasting(row).dates, zone: form.draft.zone)
                         if form.polling && form.dates.count > 1 {
                             Button("Remove Date", role: .destructive) { form.dates.removeAll { $0.id == row.id } }
                         }
@@ -182,10 +182,11 @@ private struct EventFields: View {
 
     private var places: some View {
         Section("Places") {
-            ForEach($form.draft.places) { $place in
+            ForEach(form.draft.places) { place in
+                let edited = $form.draft.places.lasting(place)
                 Text(place.kind.label).font(.headline)
                 if place.kind == .voice {
-                    Picker("Speakers", selection: $place.speakers) {
+                    Picker("Speakers", selection: edited.speakers) {
                         Text("Ask to Speak").tag(EventSpeakerPolicy.manual)
                         Text("Everyone").tag(EventSpeakerPolicy.everyone)
                         Text("Followers").tag(EventSpeakerPolicy.followers)
@@ -193,10 +194,10 @@ private struct EventFields: View {
                         Text("Mutuals").tag(EventSpeakerPolicy.mutuals)
                     }
                 } else {
-                    TextField("Name", text: $place.name)
-                    if place.kind == .physical { TextField("Address", text: $place.address, axis: .vertical) }
+                    TextField("Name", text: edited.name)
+                    if place.kind == .physical { TextField("Address", text: edited.address, axis: .vertical) }
                     TextField(
-                        place.kind == .physical ? LocalizedStringKey("Map link (optional)") : "Link", text: $place.url
+                        place.kind == .physical ? LocalizedStringKey("Map link (optional)") : "Link", text: edited.url
                     )
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }

@@ -75,6 +75,7 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.pick
 import dev.mycroblog.core.designsystem.post.ArticleBlocks
 import dev.mycroblog.core.designsystem.post.QuotePreview
 import dev.mycroblog.core.model.EventPoll
@@ -372,7 +373,7 @@ private fun Toolbar(view: ComposeViewModel, draft: PostDraft, enabled: Boolean, 
             }
             PhotoButton(attach, takePhoto)
             if (!article) {
-                Tool(Icons.Outlined.AudioFile, R.string.compose_audio, attach) { audio.launch(arrayOf("audio/*")) }
+                Tool(Icons.Outlined.AudioFile, R.string.compose_audio, attach) { audio.pick(arrayOf("audio/*")) }
                 if (!view.editing) {
                     IconToggleButton(
                         checked = draft.poll != null,

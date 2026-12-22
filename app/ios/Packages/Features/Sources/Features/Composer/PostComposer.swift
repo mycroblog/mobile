@@ -227,6 +227,26 @@ final class PostComposer: Identifiable {
         account.postingDefaults?.restrictedArticles != true || account.articlePermission == true
     }
 
+    /// The cover that an autosave uploaded last, and the ID that it has on the server.
+    @ObservationIgnored private var savedCover: (staged: String, saved: String)?
+
+    /// The focal point of the attachment that was added as `id`.
+    func focus(of id: String) -> AttachmentFocus? {
+        if let staged = draft.media.first(where: { $0.id == id }) { return staged.focus }
+        let id = savedCover?.staged == id ? savedCover?.saved : id
+        return draft.savedMedia?.first { $0.id == id }?.focus
+    }
+
+    func setFocus(_ focus: AttachmentFocus?, of id: String) {
+        if let index = draft.media.firstIndex(where: { $0.id == id }) {
+            draft.media[index].focus = focus
+            return
+        }
+        let id = savedCover?.staged == id ? savedCover?.saved : id
+        guard let index = draft.savedMedia?.firstIndex(where: { $0.id == id }) else { return }
+        draft.savedMedia?[index].focus = focus
+    }
+
     func autosave(using client: any ArticleSaving) async {
         guard draft.article != nil, draft.scheduledAt == nil, canSaveOnServer, draft != lastSaved,
             !draft.text.isEmpty || draft.article?.title.isEmpty == false
@@ -243,6 +263,7 @@ final class PostComposer: Identifiable {
                 var saved = SavedMedia(id: uploaded, description: current.description)
                 saved.focus = current.focus
                 updated.savedMedia = [saved]
+                savedCover = (cover.id, uploaded)
                 draft = updated
                 guard !hasUnsavedChanges else { return }
             }

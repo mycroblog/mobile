@@ -217,7 +217,7 @@ private struct KeywordEditor: View {
                             set: { enabled in
                                 rule.expires = enabled ? Date.now.addingTimeInterval(86400) : nil
                             }))
-                    if let expires = Binding($rule.expires) {
+                    if let expires = Binding(lasting: $rule.expires) {
                         DatePicker("Expiry", selection: expires, in: Date.now...)
                         if expired {
                             Text("This filter has expired. Choose a new date or turn off Expires.")
@@ -237,10 +237,11 @@ private struct KeywordEditor: View {
                     }
                 }
                 Section("Words and Phrases") {
-                    ForEach($rule.words) { $word in
+                    ForEach(rule.words) { word in
+                        let edited = $rule.words.lasting(word)
                         VStack(alignment: .leading) {
-                            TextField("Word or phrase", text: $word.text)
-                            Toggle("Whole Word", isOn: $word.whole)
+                            TextField("Word or phrase", text: edited.text)
+                            Toggle("Whole Word", isOn: edited.whole)
                         }
                     }
                     .onDelete { rule.words.remove(atOffsets: $0) }
