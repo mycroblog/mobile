@@ -61,6 +61,7 @@ import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
 import dev.mycroblog.core.social.InlineActions
+import dev.mycroblog.core.social.OpenConversation
 import dev.mycroblog.core.social.PostOverflow
 import dev.mycroblog.core.social.SocialViewModel
 import kotlinx.coroutines.flow.flowOf
@@ -95,14 +96,17 @@ internal fun ThreadRoute(
     val unsent by remember(context, outbox) {
         if (context.accountId == null) flowOf(OutboxState()) else outbox.observe(context)
     }.collectAsStateWithLifecycle(OutboxState())
+    if (context.accountId != null) OutgoingDialogs(context, outbox)
     val social = hiltViewModel<SocialViewModel>()
-    val routes = PostRoutes(
-        onOpenProfile,
-        onOpenBoard,
-        onOpenPost,
-        onEdit,
-        onCompose,
-    )
+    if (context.accountId != null && focus?.post?.post?.visibility == PostVisibility.DIRECT) {
+        OpenConversation(context, remember(stored.posts) { stored.posts.mapTo(mutableSetOf()) { it.id } }, social)
+    }
+    val routes = remember(onOpenProfile, onOpenBoard, onOpenPost, onEdit, onCompose) {
+        PostRoutes(onOpenProfile, onOpenBoard, onOpenPost, onEdit, onCompose)
+    }
+    // Not the post itself: a change of it draws only its own row again.
+    val focusId = focus?.id
+    PostMenuDialogs(context, focus?.post, stored.loaded || uiState.gone, social, routes)
     ThreadScreen(
         uiState = uiState,
         compose = {
@@ -119,10 +123,10 @@ internal fun ThreadRoute(
         inlineActions = if (context.accountId == null) {
             null
         } else {
-            { item ->
+            { item, contentOpen ->
                 val post = item.post.post
                 val focused = item.role == ThreadRole.FOCUS
-                val readable = post.filterLabel == null || item.id in uiState.openContent
+                val readable = post.filterLabel == null || contentOpen
                 InlineActions(
                     context,
                     post,
@@ -154,7 +158,7 @@ internal fun ThreadRoute(
         },
         onRefresh = viewModel::refresh,
         onToggleContent = { id ->
-            if (filter != null && id == focus.id) revealed = !revealed else viewModel.toggleContent(id)
+            if (filter != null && id == focusId) revealed = !revealed else viewModel.toggleContent(id)
         },
         onToggleMedia = viewModel::toggleMedia,
         onOpenPost = onOpenPost,
@@ -185,7 +189,7 @@ fun ThreadScreen(
     onVote: ((ThreadPost, List<Int>) -> Unit)? = null,
     ownId: String? = null,
     onOpenVoice: ((String) -> Unit)? = null,
-    inlineActions: (@Composable (ThreadPost) -> Unit)? = null,
+    inlineActions: (@Composable (ThreadPost, contentOpen: Boolean) -> Unit)? = null,
     onProfile: ((String) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
 ) {
@@ -254,7 +258,7 @@ private fun ThreadPosts(
     onVote: ((ThreadPost, List<Int>) -> Unit)?,
     ownId: String?,
     onOpenVoice: ((String) -> Unit)?,
-    inlineActions: (@Composable (ThreadPost) -> Unit)?,
+    inlineActions: (@Composable (ThreadPost, Boolean) -> Unit)?,
     onProfile: ((String) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
@@ -291,7 +295,8 @@ private fun ThreadPosts(
                         inlineActions = inlineActions,
                         onProfile = onProfile,
                         item = item,
-                        uiState = uiState,
+                        contentOpen = item.id in uiState.openContent,
+                        mediaShown = item.id in uiState.shownMedia,
                         maxDepth = maxIndent,
                         onToggleContent = onToggleContent,
                         onToggleMedia = onToggleMedia,
@@ -311,9 +316,10 @@ private fun ThreadPosts(
 @Composable
 private fun ThreadItem(
     onProfile: ((String) -> Unit)?,
-    inlineActions: (@Composable (ThreadPost) -> Unit)?,
+    inlineActions: (@Composable (ThreadPost, Boolean) -> Unit)?,
     item: ThreadPost,
-    uiState: ThreadUiState,
+    contentOpen: Boolean,
+    mediaShown: Boolean,
     maxDepth: Int,
     onToggleContent: (String) -> Unit,
     onToggleMedia: (String) -> Unit,
@@ -329,9 +335,9 @@ private fun ThreadItem(
     val post = @Composable {
         PostItem(
             post = item.post,
-            contentOpen = id in uiState.openContent,
+            contentOpen = contentOpen,
             onToggleContent = { onToggleContent(id) },
-            mediaShown = id in uiState.shownMedia,
+            mediaShown = mediaShown,
             onToggleMedia = { onToggleMedia(id) },
             // A reply is indented by its depth, with a line at each level, on the side its language starts from.
             modifier = Modifier
@@ -349,7 +355,7 @@ private fun ThreadItem(
             onOpenMedia = { index -> onOpenMedia(id, index) },
             onOpenQuote = onOpenPost,
             onProfile = onProfile?.let { profile -> { profile(item.post.post.accountId) } },
-            inlineActions = if (inlineActions == null) null else ({ inlineActions(item) }),
+            inlineActions = if (inlineActions == null) null else ({ inlineActions(item, contentOpen) }),
             onVote = onVote?.let { vote -> { choices -> vote(item, choices) } },
             onOpenVoice = onOpenVoice,
             article = item.post.post.article?.takeIf { focused }?.let {

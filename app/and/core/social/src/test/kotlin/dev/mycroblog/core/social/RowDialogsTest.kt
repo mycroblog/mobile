@@ -20,12 +20,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.RowDialog
 import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.designsystem.RowDialogs
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,6 +43,8 @@ class RowDialogsTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val report = rowDialogKind<String>("report")
+    private val delete = rowDialogKind<String>("delete")
     private var posts by mutableStateOf(listOf("a", "b"))
     private val sent = mutableListOf<String>()
     private lateinit var dialogs: RowDialogs
@@ -49,27 +52,35 @@ class RowDialogsTest {
     @Composable
     private fun Screen() = MaterialTheme {
         RowDialogHost {
-            dialogs = checkNotNull(LocalRowDialogs.current)
+            dialogs = rowDialogs()
+            RowDialog(report) { id, close -> Report(id, close) }
+            RowDialog(delete, loaded = true, { id -> id.takeIf { it in posts } }) { id, _ -> Text("Delete $id?") }
             LazyColumn { items(posts, key = { it }) { Row(it) } }
         }
     }
 
     @Composable
+    private fun Report(id: String, close: () -> Unit) {
+        var text by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = close,
+            text = { OutlinedTextField(text, { text = it }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    close()
+                    sent += "$id: $text"
+                }) { Text("Send") }
+            },
+        )
+    }
+
+    @Composable
     private fun Row(id: String) {
-        val report = rememberRowDialog("report:$id") { close ->
-            var text by rememberSaveable { mutableStateOf("") }
-            AlertDialog(
-                onDismissRequest = close,
-                text = { OutlinedTextField(text, { text = it }) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        close()
-                        sent += "$id: $text"
-                    }) { Text("Send") }
-                },
-            )
-        }
-        OverflowMenu(listOf(MenuAction("Report $id", onClick = report)), label = "More $id") { open ->
+        val actions = listOf(
+            MenuAction("Report $id") { dialogs.open(report, id) },
+            MenuAction("Delete $id") { dialogs.open(delete, id) },
+        )
+        OverflowMenu(actions, label = "More $id") { open ->
             TextButton(open) { Text("More $id") }
         }
     }
@@ -108,5 +119,28 @@ class RowDialogsTest {
         screen.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("spam").assertIsDisplayed()
         send()
+    }
+
+    @Test
+    fun aHalfWrittenReportStaysWhenTheScreenIsMadeAgainWithoutItsPost() {
+        val screen = StateRestorationTester(compose)
+        screen.setContent { Screen() }
+        write()
+        posts = listOf("b")
+        screen.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("More a").assertDoesNotExist()
+        compose.onNodeWithText("spam").assertIsDisplayed()
+        send()
+    }
+
+    @Test
+    fun aQuestionAboutAnEntryThatIsGoneAsksNothing() {
+        compose.setContent { Screen() }
+        compose.onNodeWithText("More a").performClick()
+        compose.onNodeWithText("Delete a").performClick()
+        compose.onNodeWithText("Delete a?").assertIsDisplayed()
+        posts = listOf("b")
+        compose.onNodeWithText("Delete a?").assertDoesNotExist()
+        compose.runOnIdle { assertFalse(dialogs.busy) }
     }
 }

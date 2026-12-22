@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.OpenList
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostRecord
@@ -73,6 +75,7 @@ class SocialViewModel @Inject constructor(
     private val actions: SocialActions,
     private val writes: Writes,
     private val timelines: TimelineStore,
+    private val lists: OpenLists = OpenLists(),
 ) : ViewModel() {
     private val loads = mutableMapOf<Pair<ReaderContext, SocialFeed>, FeedLoad>()
     private val shown = mutableMapOf<String, Pair<ReaderContext, SocialFeed>>()
@@ -93,13 +96,20 @@ class SocialViewModel @Inject constructor(
         private set
 
     private val pages = mutableMapOf<Pair<ReaderContext, SocialFeed>, StateFlow<SocialPage?>>()
+    private val held = mutableMapOf<Pair<ReaderContext, SocialFeed>, OpenList>()
 
     /**
      * What the store holds of [feed], or null until it was read. It outlives the screen being covered or turned, so
      * that a list has its entries in the first frame after that, and keeps its place.
      */
     fun observe(context: ReaderContext, feed: SocialFeed): StateFlow<SocialPage?> = pages.getOrPut(context to feed) {
+        held[context to feed] = lists.open(context, feed.key)
         repository.observe(context, feed).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
+    }
+
+    /** The reader of [feed] sees the entries [ids]. */
+    fun reading(context: ReaderContext, feed: SocialFeed, ids: List<String>) {
+        held[context to feed]?.place = ids
     }
 
     fun load(context: ReaderContext, feed: SocialFeed): FeedLoad =
@@ -118,6 +128,7 @@ class SocialViewModel @Inject constructor(
             if (previous.second.kind != SocialKind.PROFILE) {
                 loads.remove(previous)
                 pages.remove(previous)
+                held.remove(previous)?.close()
             }
         }
         if (feed == null) return
@@ -176,9 +187,9 @@ class SocialViewModel @Inject constructor(
     fun conversation(context: ReaderContext, id: String, hide: Boolean) =
         change(context, id, hide) { repository.conversation(context, id, hide) }
 
-    /** Opening a conversation reads it. It stays unread when that fails. */
-    fun readConversation(context: ReaderContext, id: String) =
-        writes.send(context, id, "read", { repository.conversation(context, id, hide = false) })
+    /** Opening a conversation reads it up to its newest [message]. It stays unread when that fails. */
+    fun readConversation(context: ReaderContext, id: String, message: String) =
+        writes.send(context, id, "read $message", { repository.conversation(context, id, hide = false) })
 
     fun update(
         context: ReaderContext,
@@ -216,7 +227,10 @@ class SocialViewModel @Inject constructor(
         forms -= form
     }
 
-    override fun onCleared() = forms.clear()
+    override fun onCleared() {
+        forms.clear()
+        held.values.forEach(OpenList::close)
+    }
 
     /** The [form] tells of a failure while it is open. Otherwise the app does, wherever the reader is by then. */
     private fun change(

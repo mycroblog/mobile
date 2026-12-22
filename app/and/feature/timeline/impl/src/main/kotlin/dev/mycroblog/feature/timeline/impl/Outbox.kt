@@ -51,8 +51,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.RowDialog
 import dev.mycroblog.core.designsystem.SectionHeader
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftMedia
@@ -70,6 +72,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 /** What waits to reach the server, and what did not. A tapped favourite shows on its own button, unless it failed. */
 data class OutboxState(val posts: List<OutgoingPost> = emptyList(), val actions: List<PendingAction> = emptyList()) {
@@ -102,7 +105,7 @@ class OutboxViewModel @Inject constructor(
 
     fun retry(context: ReaderContext, post: OutgoingPost) = change { outbox.retry(context, post.id) }
     fun cancel(context: ReaderContext, post: OutgoingPost) = change { outbox.cancel(context, post.id) }
-    fun discard(context: ReaderContext, post: OutgoingPost) = change { outbox.discard(context, post.id) }
+    fun discard(context: ReaderContext, post: String) = change { outbox.discard(context, post) }
     fun retry(context: ReaderContext, action: PendingAction) = change { actions.retry(context, action.id) }
     fun discard(context: ReaderContext, action: PendingAction) = change { actions.discard(context, action.id) }
 
@@ -125,8 +128,10 @@ class OutboxViewModel @Inject constructor(
 @Composable
 internal fun Outbox(context: ReaderContext, edit: (ComposeKey) -> Unit, viewModel: OutboxViewModel = hiltViewModel()) {
     val flow = remember(context, viewModel) { viewModel.observe(context) }
-    val state by flow.collectAsStateWithLifecycle(OutboxState())
+    val stored by flow.collectAsStateWithLifecycle(null)
     var open by rememberSaveable { mutableStateOf(false) }
+    OutgoingDialogs(context, viewModel)
+    val state = stored ?: return
     LaunchedEffect(state.empty) { if (state.empty) open = false }
     if (state.empty) return
     val failed = state.failed > 0
@@ -204,17 +209,17 @@ private val DeliveryKind.label: Int
         DeliveryKind.DELETE_DRAFT -> R.string.outbox_deleting
     }
 
-/** One post of the queue: how far it is and a way to stop it, or why it was not sent and what to do about it. */
+/** The refusal to appeal against, with the text of its post. */
+@Serializable
+private data class Appealing(val refusal: String, val text: String)
+
+private val DiscardQuestion = rowDialogKind<String>("discard")
+private val AppealForm = rowDialogKind<Appealing>("appeal")
+
+/** What the rows of the queue open. */
 @Composable
-internal fun OutgoingRow(
-    context: ReaderContext,
-    post: OutgoingPost,
-    viewModel: OutboxViewModel,
-    edit: (ComposeKey) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val failure = post.failure
-    val discard = rememberRowDialog("discard:${post.id}") { close ->
+internal fun OutgoingDialogs(context: ReaderContext, viewModel: OutboxViewModel) {
+    RowDialog(DiscardQuestion) { post, close ->
         ConfirmDialog(
             title = stringResource(R.string.outbox_discard_title),
             message = stringResource(R.string.outbox_discard_message),
@@ -227,9 +232,22 @@ internal fun OutgoingRow(
             onDismiss = close,
         )
     }
-    val appeal = rememberRowDialog("appeal:${post.id}") { close ->
-        post.draft.refusalId?.let { AppealDialog(viewModel.moderation, context, it, post.draft.text, close) }
+    RowDialog(AppealForm) { about, close ->
+        AppealDialog(viewModel.moderation, context, about.refusal, about.text, close)
     }
+}
+
+/** One post of the queue: how far it is and a way to stop it, or why it was not sent and what to do about it. */
+@Composable
+internal fun OutgoingRow(
+    context: ReaderContext,
+    post: OutgoingPost,
+    viewModel: OutboxViewModel,
+    edit: (ComposeKey) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val failure = post.failure
+    val dialogs = rowDialogs()
     // A draft to delete is not one to write on.
     val editable = failure != null && post.delivery.kind != DeliveryKind.DELETE_DRAFT
     val open = {
@@ -278,9 +296,13 @@ internal fun OutgoingRow(
                 OverflowMenu(
                     listOfNotNull(
                         post.draft.refusalId?.let {
-                            MenuAction(stringResource(R.string.compose_appeal), onClick = appeal)
+                            MenuAction(stringResource(R.string.compose_appeal)) {
+                                dialogs.open(AppealForm, Appealing(it, post.draft.text))
+                            }
                         },
-                        MenuAction(stringResource(R.string.compose_discard), destructive = true, onClick = discard),
+                        MenuAction(stringResource(R.string.compose_discard), destructive = true) {
+                            dialogs.open(DiscardQuestion, post.id)
+                        },
                     ),
                 )
             }

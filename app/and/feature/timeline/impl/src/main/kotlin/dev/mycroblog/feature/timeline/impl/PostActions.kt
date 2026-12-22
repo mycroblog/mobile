@@ -25,13 +25,21 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.RowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PostDetail
 import dev.mycroblog.core.model.PostRecord
@@ -46,6 +54,7 @@ import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.muteServerAction
 import dev.mycroblog.core.social.reportAction
 import dev.mycroblog.feature.timeline.api.ComposeKey
+import kotlinx.serialization.Serializable
 
 /** Where the menu of a post leads. */
 internal class PostRoutes(
@@ -57,7 +66,45 @@ internal class PostRoutes(
 )
 
 /** A dialog that the menu opened. */
+@Serializable
 private enum class PostDialog { POLICY, REDRAFT, DELETE, MUTE, BLOCK }
+
+private val PostQuestion = rowDialogKind<PostDialog>("post")
+private val PostSheet = rowDialogKind<PostDetail>("post detail")
+
+/** What the menu of the opened post opens. The [post] is kept while something is open, also when it is deleted. */
+@Composable
+internal fun PostMenuDialogs(
+    context: ReaderContext,
+    post: TimelinePost?,
+    loaded: Boolean,
+    model: SocialViewModel,
+    routes: PostRoutes,
+) {
+    var last by remember { mutableStateOf(post) }
+    SideEffect { if (post != null) last = post }
+    val known = post ?: last
+    RowDialog(PostQuestion) { kind, close ->
+        Known(known, loaded, close) { PostDialogs(context, it, kind, model, routes, close) }
+    }
+    RowDialog(PostSheet) { kind, close ->
+        Known(known, loaded, close) { DetailSheet(context, model, it, kind, routes, close) }
+    }
+}
+
+@Composable
+private fun Known(
+    post: TimelinePost?,
+    loaded: Boolean,
+    close: () -> Unit,
+    content: @Composable (TimelinePost) -> Unit,
+) {
+    if (post != null) {
+        content(post)
+    } else if (loaded) {
+        LaunchedEffect(Unit) { close() }
+    }
+}
 
 /** What an editor of this app can send back without losing a part of the post. */
 internal val PostRecord.editable: Boolean get() = article != null || (poll == null && omittedMediaCount == 0)
@@ -73,18 +120,13 @@ internal fun PostMenu(
 ) {
     val post = item.post
     val own = post.accountId == context.accountId
-    val dialogs = PostDialog.entries.associateWith { kind ->
-        rememberRowDialog("$kind:${post.id}") { close -> PostDialogs(context, item, kind, model, routes, close) }
-    }
-    val details = PostDetail.entries.associateWith { kind ->
-        rememberRowDialog("$kind:${post.id}") { close -> DetailSheet(context, model, item, kind, routes, close) }
-    }
-    val ask = { kind: PostDialog -> dialogs.getValue(kind)() }
+    val dialogs = rowDialogs()
+    val ask = { kind: PostDialog -> dialogs.open(PostQuestion, kind) }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, post.id))
     PostOverflow(
         saving,
         post.url?.let { linkActions(it) }.orEmpty(),
-        aboutActions(post, own, routes, { details.getValue(it)() }) { act(ActionKind.UNREACT) },
+        aboutActions(post, own, routes, { dialogs.open(PostSheet, it) }) { act(ActionKind.UNREACT) },
         if (own) ownActions(post, routes, ::act, ask) else otherActions(post, ::act),
         if (own) deleteActions(post, ask) else authorActions(context, item, ask),
     )

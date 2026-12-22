@@ -77,7 +77,7 @@ class EventRepository @Inject constructor(
     @Serializable
     private data class Membership(val answer: String?, val approved: Boolean, val organizer: Boolean)
 
-    override fun observe(context: ReaderContext, feed: EventFeed) = dao.socialRows(context.key, feed.key)
+    override fun observe(context: ReaderContext, feed: EventFeed) = dao.socialRows(context.key, feed.key).paced()
         .map { page(feed, it) }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     private fun TimelineRow.decode(): TimelinePost? {

@@ -21,7 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The decisions on one account. The page and the requests outlive a rotation. */
+/** The decisions on one account. The requests outlive a rotation. */
 @HiltViewModel
 class ModerationViewModel @Inject constructor(private val service: Moderation) : ViewModel() {
     internal var page by mutableStateOf<ModerationPage?>(null)
@@ -52,6 +52,7 @@ class ModerationViewModel @Inject constructor(private val service: Moderation) :
         private set
 
     private var context: ReaderContext? = null
+    private var watching: Job? = null
     private var saving: Job? = null
     private var token: Pair<Any, String>? = null
 
@@ -59,6 +60,8 @@ class ModerationViewModel @Inject constructor(private val service: Moderation) :
         if (this.context == context) return
         this.context = context
         page = null
+        watching?.cancel()
+        watching = viewModelScope.launch { service.history(context).collect { page = it } }
         refresh(context, pulled = false)
         viewModelScope.launch { refusal = service.refusalDraft(context) ?: RefusalDraft() }
     }
@@ -69,27 +72,24 @@ class ModerationViewModel @Inject constructor(private val service: Moderation) :
         refreshing = pulled
         failure = null
         olderFailure = null
-        attempt({ failure = it }) { page = service.history(context, null) }.invokeOnCompletion {
+        attempt({ failure = it }) { service.loadHistory(context) }.invokeOnCompletion {
             loading = false
             refreshing = false
         }
     }
 
     internal fun loadOlder(context: ReaderContext) {
-        val shown = page ?: return
-        if (loading || loadingOlder) return
+        if (page == null || loading || loadingOlder) return
         loadingOlder = true
         olderFailure = null
-        attempt({ olderFailure = it }) {
-            val next = service.history(context, shown.cursor)
-            page = next.copy(items = (shown.items + next.items).distinctBy { it.id })
-        }.invokeOnCompletion { loadingOlder = false }
+        attempt({ olderFailure = it }) { service.loadHistory(context, older = true) }.invokeOnCompletion {
+            loadingOlder =
+                false
+        }
     }
 
     internal fun appeal(context: ReaderContext, decision: ModerationDecision, reason: String) = work {
-        val updated = service.appeal(context, decision.id, reason, tokenFor(decision.id to reason))
-        page = page?.let { shown -> shown.copy(items = shown.items.map { if (it.id == updated.id) updated else it }) }
-        appealed = updated.id
+        appealed = service.appeal(context, decision.id, reason, tokenFor(decision.id to reason)).id
     }
 
     internal fun edit(context: ReaderContext, draft: RefusalDraft) {

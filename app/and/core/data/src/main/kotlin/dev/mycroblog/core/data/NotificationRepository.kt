@@ -18,7 +18,9 @@ import dev.mycroblog.core.data.store.NOTIFICATIONS
 import dev.mycroblog.core.data.store.NotificationEntity
 import dev.mycroblog.core.data.store.NotificationStateEntity
 import dev.mycroblog.core.data.store.PostEntity
+import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.NotificationChange
@@ -68,36 +70,86 @@ class NotificationRepository @Inject constructor(
     private val json = storeJson()
     private val details = DecodedCache(NotificationDetails.serializer())
 
-    override suspend fun requests(context: ReaderContext, previous: NotificationRequests): NotificationRequests =
-        withContext(Dispatchers.Default) {
-            require(context.accountId != null)
+    override fun requests(context: ReaderContext): Flow<NotificationRequests> =
+        dao.socialRows(context.key, REQUESTS).holding(dao.open, context, REQUESTS).map { rows ->
+            rows.firstOrNull()?.entry.requests()
+        }
+            .distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun SocialEntity?.requests(): NotificationRequests = try {
+        this?.metadata?.let { json.decodeFromString<NotificationRequests>(it) }
+    } catch (_: IllegalArgumentException) {
+        null
+    } ?: NotificationRequests()
+
+    private suspend fun writeRequests(context: ReaderContext, value: NotificationRequests) {
+        val row = SocialEntity(
+            context.key,
+            REQUESTS,
+            position = -1,
+            id = "",
+            metadata = json.encodeToString(value),
+            loadedAt = System.currentTimeMillis(),
+        )
+        dao.insertSocial(listOf(row))
+    }
+
+    private suspend fun storedRequests(context: ReaderContext) =
+        dao.social(context.key, REQUESTS).firstOrNull().requests()
+
+    /** Writes how many notifications are held back, as an event told. */
+    private suspend fun hold(context: ReaderContext, summary: NotificationRequestSummary) =
+        accounts.writeForContext(context) {
+            dao.atomically {
+                val known = storedRequests(context)
+                writeRequests(
+                    context,
+                    known.copy(held = summary.notificationsCount, senders = summary.accountsCount),
+                )
+                dao.journal.wrote(context.key, HELD)
+            }
+        }
+
+    override suspend fun refreshRequests(context: ReaderContext) = withContext(Dispatchers.Default) {
+        require(context.accountId != null)
+        dao.journal.asking { asked ->
             contextClient(engine, accounts, context).use { client ->
                 coroutineScope {
                     val held = async { NotificationsClient(client).getNotificationRequestSummary() }
                     val follows = async { AccountsClient(client).listFollowRequests() }
                     val interactions = async { StatusesClient(client).listInteractionRequests() }
-                    var requests = previous
-                    (held.await() as? NetworkResult.Success)?.data?.let {
-                        requests = requests.copy(held = it.notificationsCount, senders = it.accountsCount)
+                    val summary = (held.await() as? NetworkResult.Success)?.data
+                    val followers = (follows.await() as? NetworkResult.Success)?.data
+                    val waiting = (interactions.await() as? NetworkResult.Success)?.data
+                    accounts.writeForContext(context) {
+                        dao.atomically {
+                            val order = Part.Order(REQUESTS)
+                            if (dao.journal.isNewer(context.key, order, asked)) return@atomically
+                            dao.journal.answered(context.key, order, asked)
+                            val known = storedRequests(context)
+                            val count = summary.takeUnless { dao.journal.isChanged(context.key, HELD, asked) }
+                            writeRequests(
+                                context,
+                                NotificationRequests(
+                                    follows = followers?.items?.mapTo(mutableSetOf()) { it.id.toString() }
+                                        ?: known.follows,
+                                    interactions = waiting?.items?.mapTo(mutableSetOf()) { it.id.toString() }
+                                        ?: known.interactions,
+                                    moreFollows = followers?.let { it.nextCursor != null } ?: known.moreFollows,
+                                    moreInteractions = waiting?.let { it.nextCursor != null }
+                                        ?: known.moreInteractions,
+                                    held = count?.notificationsCount ?: known.held,
+                                    senders = count?.accountsCount ?: known.senders,
+                                ),
+                            )
+                        }
                     }
-                    (follows.await() as? NetworkResult.Success)?.data?.let { page ->
-                        requests = requests.copy(
-                            follows = page.items.mapTo(mutableSetOf()) { it.id.toString() },
-                            moreFollows = page.nextCursor != null,
-                        )
-                    }
-                    (interactions.await() as? NetworkResult.Success)?.data?.let { page ->
-                        requests = requests.copy(
-                            interactions = page.items.mapTo(mutableSetOf()) { it.id.toString() },
-                            moreInteractions = page.nextCursor != null,
-                        )
-                    }
-                    requests
                 }
             }
         }
+    }
 
-    override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key)
+    override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key).paced()
         .combine(dao.exclusions(context)) { rows, exclusions ->
             rows.mapNotNull { row ->
                 val actor = row.actor?.let(authors::decode)
@@ -296,11 +348,7 @@ class NotificationRepository @Inject constructor(
     }
 
     /** The stream waits neither for the catch-up nor for the number of unread ones, which a burst reads once. */
-    override suspend fun stream(
-        context: ReaderContext,
-        onRequests: (Long, Long) -> Unit,
-        onRefresh: (TimelineLoad) -> Unit,
-    ) {
+    override suspend fun stream(context: ReaderContext, onRefresh: (TimelineLoad) -> Unit) {
         if (context.accountId == null) return
         coroutineScope {
             val opened = Channel<Unit>(Channel.CONFLATED)
@@ -327,8 +375,7 @@ class NotificationRepository @Inject constructor(
                             "notification", "notifications_read" -> applyEvent(context, event)
 
                             "notification_requests" -> {
-                                val summary = ApiJson.decodeFromString<NotificationRequestSummary>(event.data)
-                                onRequests(summary.notificationsCount, summary.accountsCount)
+                                hold(context, ApiJson.decodeFromString<NotificationRequestSummary>(event.data))
                             }
 
                             "status_update", "delete" -> timelines.applyEvent(context, HomeTimeline, event)
@@ -442,6 +489,12 @@ class NotificationRepository @Inject constructor(
 
     private fun Long.count(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 }
+
+/** The feed whose head holds what waits for a decision. */
+private const val REQUESTS = "REQUESTS"
+
+/** The number of notifications held back, which events tell. */
+private val HELD = Part.Entry(REQUESTS, "held")
 
 /** The SSE payload also identifies the notifications read beyond the shared marker, one alone or several together. */
 @Serializable

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.FollowedResult
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
@@ -28,6 +30,7 @@ import dev.mycroblog.core.model.SocialActions
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TextRun
+import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.model.TimelineStore
@@ -35,6 +38,7 @@ import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.Writes
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -48,7 +52,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class NotificationsListTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val drawn = Drawn()
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     private val context = ReaderContext("https://example.social", "me")
@@ -65,11 +72,13 @@ class NotificationsListTest {
         override fun items(context: ReaderContext) = items
         override fun state(context: ReaderContext) = flowOf(StoredNotifications(loaded = true))
         override suspend fun refresh(context: ReaderContext) = TimelineLoad.Loaded
-        override suspend fun requests(context: ReaderContext, previous: NotificationRequests) = previous
+        override fun requests(context: ReaderContext) = waiting
+        override suspend fun refreshRequests(context: ReaderContext) = Unit
     }
 
+    private val waiting = MutableStateFlow(NotificationRequests())
     private val asked = mutableListOf<List<String>>()
-    private var following: Set<String>? = emptySet()
+    private var following = FollowedResult(emptyMap())
     private val socials = object : Socials by unused() {
         override suspend fun followed(context: ReaderContext, ids: List<String>) = following.also { asked += ids }
     }
@@ -138,11 +147,57 @@ class NotificationsListTest {
 
     @Test
     fun followingBackIsOfferedOnlyForPeopleWhoAreNotFollowed() {
-        following = setOf("1")
+        following = FollowedResult(mapOf("1" to true, "2" to false))
         items.tryEmit(listOf(2, 1).map { accepted(it).copy(type = "follow") })
         compose.onNodeWithText("Follow back").assertIsDisplayed()
         compose.onNodeWithText("Following").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(listOf("2", "1")), asked) }
+    }
+
+    @Test
+    fun followingBackIsNotOfferedWhileItIsUnknownWhetherTheyAreFollowed() {
+        following = FollowedResult(emptyMap(), TimelineFailure.NoAnswer)
+        items.tryEmit(listOf(accepted(1).copy(type = "follow")))
+        compose.onNodeWithText("Follow back").assertDoesNotExist()
+        following = FollowedResult(mapOf("1" to true))
+        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("Following").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    @Test
+    fun theListFollowsNewOnesUnlessSomethingIsOpenOverIt() = followsUnlessBusy()
+
+    @Test
+    fun theListFollowsNewOnesUnlessSomethingIsOpenOverItAlsoBelowWhatWaits() {
+        waiting.value = NotificationRequests(held = 2)
+        items.tryEmit(listOf(accepted(1).copy(type = "follow_request")))
+        row(1).assertIsDisplayed()
+        followsUnlessBusy()
+    }
+
+    private fun followsUnlessBusy() {
+        items.tryEmit((100 downTo 2).map(::accepted) + favourite(1))
+        row(100).assertIsDisplayed()
+        items.tryEmit((120 downTo 2).map(::accepted) + favourite(1))
+        row(120).assertIsDisplayed()
+        items.tryEmit(listOf(favourite(121)) + (120 downTo 2).map(::accepted))
+        row(121).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("More options")[0].performClick()
+        compose.onNodeWithText("Dismiss").assertExists()
+        items.tryEmit((160 downTo 122).map(::accepted) + favourite(121) + (120 downTo 2).map(::accepted))
+        row(121).assertIsDisplayed()
+        row(160).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun aChangeOfOneNotificationDrawsOnlyItsRow() {
+        items.tryEmit((3 downTo 1).map(::accepted))
+        row(3).assertIsDisplayed()
+        drawn.reset()
+        items.tryEmit((3 downTo 1).map { accepted(it).copy(read = it != 2) })
+        compose.waitForIdle()
+        assertEquals(1, drawn.count("NotificationRow"))
     }
 
     @Test

@@ -1,6 +1,7 @@
 // The screens of the timeline feature (ADR-0010 §6): the timelines, a post's thread, and the viewer of its media.
 plugins {
     alias(libs.plugins.mycroblog.feature.impl)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {

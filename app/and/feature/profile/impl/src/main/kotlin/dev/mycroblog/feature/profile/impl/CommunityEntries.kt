@@ -199,6 +199,7 @@ private fun CommunityFeed(
             model.manage(reader, feed, action)
         }
     }
+    CommunityDialogs(feed, reader, model, submit)
     val tool = tools.getValue(feed.kind)
     val create = when (feed.kind) {
         SocialKind.LISTS -> R.string.community_new_list

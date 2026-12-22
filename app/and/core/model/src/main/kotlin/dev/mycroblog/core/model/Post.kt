@@ -136,6 +136,7 @@ data class PostRecord(
  * A post of a timeline as it is shown (`shared/fixtures/timeline-page/expected.json`): for a boost, the boosted
  * [post] by its [author], with the booster as [boostedBy]. [id] is the timeline's own entry, the boost's for a boost.
  */
+@Serializable
 data class TimelinePost(val id: String, val boostedBy: Account?, val author: Account, val post: PostRecord) {
     val contentWarning: List<ContentRun>? get() = post.contentWarning
     val content: List<ContentBlock> get() = post.content

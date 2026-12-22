@@ -37,9 +37,11 @@ import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.RowDialog
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.relativeTime
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.OutgoingPost
@@ -150,21 +152,27 @@ private fun Faces(people: List<Account>) {
     }
 }
 
+private val DiscardQuestion = rowDialogKind<String>("discard")
+
+/** The question that the rows ask before an unsent message is thrown away. */
+@Composable
+internal fun DiscardQuestion(discard: (String) -> Unit) = RowDialog(DiscardQuestion) { id, close ->
+    ConfirmDialog(
+        title = stringResource(R.string.messages_discard_question),
+        confirm = stringResource(R.string.messages_discard),
+        destructive = true,
+        onConfirm = {
+            close()
+            discard(id)
+        },
+        onDismiss = close,
+    )
+}
+
 /** A message that waits in the queue, or that could not be sent, with the ways out of it. */
 @Composable
-internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, discard: () -> Unit) {
-    val ask = rememberRowDialog("discard:${post.id}") { close ->
-        ConfirmDialog(
-            title = stringResource(R.string.messages_discard_question),
-            confirm = stringResource(R.string.messages_discard),
-            destructive = true,
-            onConfirm = {
-                close()
-                discard()
-            },
-            onDismiss = close,
-        )
-    }
+internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit) {
+    val dialogs = rowDialogs()
     val failure = post.failure
     Column {
         ListItem(
@@ -202,7 +210,9 @@ internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, 
                     TextButton(onClick = retry) { Text(stringResource(R.string.messages_retry)) }
                 }
                 TextButton(onClick = edit) { Text(stringResource(R.string.messages_edit)) }
-                TextButton(onClick = ask) { Text(stringResource(R.string.messages_discard)) }
+                TextButton(onClick = {
+                    dialogs.open(DiscardQuestion, post.id)
+                }) { Text(stringResource(R.string.messages_discard)) }
             }
         }
         HorizontalDivider()

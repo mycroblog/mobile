@@ -55,10 +55,12 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.RowDialog
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.readerDate
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ComposerSource
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftPage
@@ -163,6 +165,7 @@ internal fun DraftList(reader: ReaderContext, up: (() -> Unit)?, edit: (String) 
     val model = hiltViewModel<DraftListModel>()
     val page by remember(reader) { model.drafts.observe(reader) }.collectAsStateWithLifecycle(DraftPage())
     LaunchedEffect(reader) { model.open(reader) }
+    DraftDialogs(page, model.defaults) { id, action -> model.apply(reader, id, action) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val failed = stringResource(R.string.drafts_failed)
@@ -292,6 +295,42 @@ internal fun scheduleFailure(reason: String): Int = when (reason) {
     else -> R.string.schedule_unknown
 }
 
+private val PublishDialog = rowDialogKind<String>("publish")
+private val ScheduleDialog = rowDialogKind<String>("schedule")
+private val DeleteDialog = rowDialogKind<String>("delete")
+
+/** What the drafts of [page] open. */
+@Composable
+private fun DraftDialogs(page: DraftPage, defaults: PostingDefaults, act: (String, DraftAction) -> Unit) {
+    val find = { id: String -> page.rows.find { it.id == id } }
+    RowDialog(ScheduleDialog, page.loaded, find) { item, close ->
+        ScheduleDialog(defaults, item.scheduled, { act(item.id, DraftAction.Schedule(it)) }, close)
+    }
+    RowDialog(PublishDialog, page.loaded, find) { item, close ->
+        ConfirmDialog(
+            title = stringResource(R.string.drafts_confirm_publish),
+            confirm = stringResource(R.string.drafts_publish),
+            onConfirm = {
+                close()
+                act(item.id, DraftAction.Publish)
+            },
+            onDismiss = close,
+        )
+    }
+    RowDialog(DeleteDialog, page.loaded, find) { item, close ->
+        ConfirmDialog(
+            title = stringResource(R.string.drafts_confirm_delete),
+            confirm = stringResource(R.string.drafts_delete),
+            destructive = true,
+            onConfirm = {
+                close()
+                act(item.id, DraftAction.Delete)
+            },
+            onDismiss = close,
+        )
+    }
+}
+
 @Composable
 private fun DraftRow(
     item: ServerDraft,
@@ -301,32 +340,7 @@ private fun DraftRow(
     act: (DraftAction) -> Unit,
 ) {
     val scheduled = item.scheduled
-    val schedule = rememberRowDialog("schedule:${item.id}") { close ->
-        ScheduleDialog(defaults, scheduled, { act(DraftAction.Schedule(it)) }, close)
-    }
-    val publish = rememberRowDialog("publish:${item.id}") { close ->
-        ConfirmDialog(
-            title = stringResource(R.string.drafts_confirm_publish),
-            confirm = stringResource(R.string.drafts_publish),
-            onConfirm = {
-                close()
-                act(DraftAction.Publish)
-            },
-            onDismiss = close,
-        )
-    }
-    val delete = rememberRowDialog("delete:${item.id}") { close ->
-        ConfirmDialog(
-            title = stringResource(R.string.drafts_confirm_delete),
-            confirm = stringResource(R.string.drafts_delete),
-            destructive = true,
-            onConfirm = {
-                close()
-                act(DraftAction.Delete)
-            },
-            onDismiss = close,
-        )
-    }
+    val dialogs = rowDialogs()
     ListItem(
         modifier = Modifier.clickable(enabled = enabled, onClick = edit),
         leadingContent = { Icon(item.draft.kindIcon, null) },
@@ -359,16 +373,14 @@ private fun DraftRow(
                             stringResource(R.string.drafts_publish),
                             Icons.AutoMirrored.Outlined.Send,
                             enabled,
-                            onClick = publish,
-                        ),
+                        ) { dialogs.open(PublishDialog, item.id) },
                         MenuAction(
                             stringResource(
                                 if (scheduled == null) R.string.drafts_schedule else R.string.drafts_reschedule,
                             ),
                             Icons.Outlined.Schedule,
                             enabled,
-                            onClick = schedule,
-                        ),
+                        ) { dialogs.open(ScheduleDialog, item.id) },
                         MenuAction(
                             stringResource(R.string.drafts_unschedule),
                             Icons.Outlined.CancelScheduleSend,
@@ -381,8 +393,7 @@ private fun DraftRow(
                             Icons.Outlined.Delete,
                             enabled,
                             destructive = true,
-                            onClick = delete,
-                        ),
+                        ) { dialogs.open(DeleteDialog, item.id) },
                     ),
                 )
             }

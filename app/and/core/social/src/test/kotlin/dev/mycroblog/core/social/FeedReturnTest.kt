@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialActions
 import dev.mycroblog.core.model.SocialFeed
@@ -24,6 +25,7 @@ import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelineStore
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableSharedFlow
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +42,7 @@ class FeedReturnTest {
 
     private val context = ReaderContext("https://example.social", "me")
     private val stored = MutableSharedFlow<SocialPage>(replay = 1)
+    private val lists = OpenLists()
     private var shown by mutableStateOf(true)
 
     private inline fun <reified T : Any> unused(): T = T::class.java.cast(
@@ -57,7 +60,7 @@ class FeedReturnTest {
     fun open() {
         // The entry of the back stack keeps the model while another screen covers it.
         val model =
-            SocialViewModel(socials, unused<SocialActions>(), Writes(SignedIn(context)), unused<TimelineStore>())
+            SocialViewModel(socials, unused<SocialActions>(), Writes(SignedIn(context)), unused<TimelineStore>(), lists)
         val empty = EmptyFeed("Nothing here", Icons.Outlined.Tag)
         compose.setContent {
             MaterialTheme {
@@ -78,6 +81,9 @@ class FeedReturnTest {
         compose.onNodeWithText("#tag60").assertIsDisplayed()
         shown = false
         compose.waitForIdle()
+        // The store does not cut the part that is covered.
+        val place = lists.places(context.key, SocialFeed(SocialKind.FOLLOWED_TAGS).key).single()
+        assertTrue("tag60" in place && "tag0" !in place)
         shown = true
         compose.onNodeWithText("#tag60").assertIsDisplayed()
     }

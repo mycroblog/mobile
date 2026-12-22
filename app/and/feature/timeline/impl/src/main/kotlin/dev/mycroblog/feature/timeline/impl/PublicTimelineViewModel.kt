@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.OpenList
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
@@ -41,12 +43,14 @@ abstract class PublicTimelineViewModel(
     private val accounts: Accounts,
     private val repository: TimelineStore,
     private val sync: TimelineLoader,
+    private val lists: OpenLists,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val state = MutableStateFlow(PublicTimelineUiState())
     val uiState: StateFlow<PublicTimelineUiState> = state.asStateFlow()
 
     private var context: ReaderContext? = null
+    private var held: OpenList? = null
     private var blockedUntil = 0L
     private var refreshJob: Job? = null
     private var olderJob: Job? = null
@@ -65,6 +69,8 @@ abstract class PublicTimelineViewModel(
                 blockedUntil = 0L
                 state.value = PublicTimelineUiState(server = shown?.origin?.let(ServerAddress::parse), context = shown)
                 context = shown
+                held?.close()
+                held = shown?.let { lists.open(it, timeline.apiName) }
             }
             if (shown != null) {
                 try {
@@ -113,6 +119,15 @@ abstract class PublicTimelineViewModel(
                 state.update { it.copy(refreshFailure = failure) }
             }
         }
+    }
+
+    /** The reader sees the posts [ids]. */
+    fun reading(ids: List<String>) {
+        held?.place = ids
+    }
+
+    override fun onCleared() {
+        held?.close()
     }
 
     /** Loads the newest posts, as on open and on pull to refresh. */
@@ -215,13 +230,21 @@ private fun Set<String>.with(id: String, present: Boolean): Set<String> = if (pr
 
 /** The home timeline of the signed-in account. */
 @HiltViewModel
-class HomeTimelineViewModel @Inject constructor(accounts: Accounts, repository: TimelineStore, sync: TimelineLoader) :
-    PublicTimelineViewModel(HomeTimeline, accounts, repository, sync)
+class HomeTimelineViewModel @Inject constructor(
+    accounts: Accounts,
+    repository: TimelineStore,
+    sync: TimelineLoader,
+    lists: OpenLists = OpenLists(),
+) : PublicTimelineViewModel(HomeTimeline, accounts, repository, sync, lists)
 
 /** The local timeline's screen state. */
 @HiltViewModel
-class LocalTimelineViewModel @Inject constructor(accounts: Accounts, repository: TimelineStore, sync: TimelineLoader) :
-    PublicTimelineViewModel(PublicTimeline.LOCAL, accounts, repository, sync)
+class LocalTimelineViewModel @Inject constructor(
+    accounts: Accounts,
+    repository: TimelineStore,
+    sync: TimelineLoader,
+    lists: OpenLists = OpenLists(),
+) : PublicTimelineViewModel(PublicTimeline.LOCAL, accounts, repository, sync, lists)
 
 /** The federated timeline's screen state. */
 @HiltViewModel
@@ -229,4 +252,5 @@ class FederatedTimelineViewModel @Inject constructor(
     accounts: Accounts,
     repository: TimelineStore,
     sync: TimelineLoader,
-) : PublicTimelineViewModel(PublicTimeline.FEDERATED, accounts, repository, sync)
+    lists: OpenLists = OpenLists(),
+) : PublicTimelineViewModel(PublicTimeline.FEDERATED, accounts, repository, sync, lists)

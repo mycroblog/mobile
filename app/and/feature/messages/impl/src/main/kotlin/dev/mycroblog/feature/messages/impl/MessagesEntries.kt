@@ -70,6 +70,7 @@ private fun Messages(
             onDismiss = { hiding = null },
         )
     }
+    DiscardQuestion { messages.discard(reader, it) }
     val label = stringResource(R.string.messages_new)
     SocialList(
         title = stringResource(R.string.messages_title),
@@ -89,7 +90,7 @@ private fun Messages(
                     account,
                     enabled = !model.sending(reader, message.id),
                     open = {
-                        if (message.unread) model.readConversation(reader, message.id)
+                        if (message.unread) model.readConversation(reader, message.id, message.post.id)
                         navigate(ThreadKey(reader, message.post.post.id))
                     },
                     markRead = { model.conversation(reader, message.id, hide = false) },
@@ -123,7 +124,6 @@ private fun Messages(
                             )
                         },
                         retry = { messages.retry(reader, post.id) },
-                        discard = { messages.discard(reader, post.id) },
                     )
                 }
             }

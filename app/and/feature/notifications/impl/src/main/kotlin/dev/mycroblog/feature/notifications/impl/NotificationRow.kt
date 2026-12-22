@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,13 +69,18 @@ import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.R as DesignR
+import dev.mycroblog.core.designsystem.RowDialog
+import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.relativeTime
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.NotificationItem
+import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
@@ -83,6 +89,7 @@ import dev.mycroblog.core.social.FollowFailure
 import dev.mycroblog.core.social.PostPreview
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.noticeText
+import dev.mycroblog.core.social.pendingAction
 import dev.mycroblog.core.social.reportAction
 
 /** A group of notifications, which a swipe takes out of the list. */
@@ -91,6 +98,7 @@ import dev.mycroblog.core.social.reportAction
 internal fun NotificationRow(
     context: ReaderContext,
     group: NotificationGroup,
+    requests: NotificationRequests,
     model: NotificationsViewModel,
     social: SocialViewModel,
     profile: (String) -> Unit,
@@ -117,7 +125,7 @@ internal fun NotificationRow(
         onDismiss = { dismiss() },
     ) {
         Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-            Notification(context, group, model, social, dismiss, open)
+            Notification(context, group, requests, model, social, dismiss, open)
             if (group.items.size > 1) People(group, profile)
         }
     }
@@ -127,6 +135,7 @@ internal fun NotificationRow(
 private fun Notification(
     context: ReaderContext,
     group: NotificationGroup,
+    requests: NotificationRequests,
     model: NotificationsViewModel,
     social: SocialViewModel,
     dismiss: () -> Unit,
@@ -155,7 +164,7 @@ private fun Notification(
         supportingContent = if (filter != null) {
             null
         } else {
-            { Contents(context, item, model, social) }
+            { Contents(context, item, requests, model, social) }
         },
         trailingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -256,6 +265,7 @@ private fun iconOf(type: String): ImageVector = when (type) {
 private fun Contents(
     context: ReaderContext,
     item: NotificationItem,
+    requests: NotificationRequests,
     model: NotificationsViewModel,
     social: SocialViewModel,
 ) {
@@ -268,20 +278,22 @@ private fun Contents(
         item.post?.let { PostPreview(it, maxLines = 2) }
         val actor = item.account ?: return@Column
         val waiting = if (item.type == "follow_request") {
-            actor.id in model.requests.follows
+            actor.id in requests.follows
         } else {
-            item.type.endsWith("_request") && item.details.interactionId in model.requests.interactions
+            item.type.endsWith("_request") && item.details.interactionId in requests.interactions
         }
-        val decision = model.decisions[item.id]
+        // What is decided or followed elsewhere in the list does not draw this row again.
+        val decision by remember(model, item.id) { derivedStateOf { model.decisions[item.id] } }
+        val deciding by remember(model, context, item) { derivedStateOf { model.deciding(context, item) } }
         when {
             item.type == "follow" -> FollowBack(context, actor, item.id, model, social)
 
             decision != null -> Text(
-                stringResource(if (decision) R.string.notifications_done else R.string.notifications_declined),
+                stringResource(if (decision == true) R.string.notifications_done else R.string.notifications_declined),
                 style = MaterialTheme.typography.labelLarge,
             )
 
-            waiting -> Decide(item, !model.deciding(context, item)) { model.decide(context, item, it) }
+            waiting -> Decide(item, !deciding) { model.decide(context, item, it) }
         }
     }
 }
@@ -295,8 +307,9 @@ private fun FollowBack(
     model: NotificationsViewModel,
     social: SocialViewModel,
 ) {
-    val queue by social.pending(context).collectAsStateWithLifecycle()
-    val change = queue.lastOrNull { it.action.id == actor.id && it.action.kind == ActionKind.FOLLOW }
+    val change by pendingAction(context, social, actor.id) { queue ->
+        queue.lastOrNull { it.action.id == actor.id && it.action.kind == ActionKind.FOLLOW }
+    }
     LaunchedEffect(change?.failed) {
         when (change?.failed) {
             true -> model.decisions.remove(id)
@@ -304,11 +317,22 @@ private fun FollowBack(
             null -> Unit
         }
     }
-    val known = model.followed[actor.id]
-    val followed = known == true || model.decisions[id] == true || change?.failed == false
+    val known by remember(model, actor.id) { derivedStateOf { model.followed[actor.id] } }
+    val decided by remember(model, id) { derivedStateOf { model.decisions[id] } }
+    val followed = known == true || decided == true || change?.failed == false
     if (followed) {
         Text(stringResource(R.string.notifications_following), style = MaterialTheme.typography.labelLarge)
-    } else if (change == null && known != null) {
+    } else if (change == null && known == null) {
+        val failure = model.followedFailure ?: return
+        Text(
+            failureMessage(failure),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = { model.retryFollowed(context) }, enabled = !model.checkingFollowed) {
+            Text(stringResource(DesignR.string.state_retry))
+        }
+    } else if (change == null) {
         FilledTonalButton(onClick = {
             social.act(context, SocialAction(ActionKind.FOLLOW, actor.id))
         }) { Text(stringResource(R.string.notifications_follow_back)) }
@@ -316,25 +340,32 @@ private fun FollowBack(
     FollowFailure(context, actor.id, social)
 }
 
+private val DeclineQuestion = rowDialogKind<String>("decline")
+
+/** The question that the rows ask before a request is turned down. */
 @Composable
-private fun Decide(item: NotificationItem, enabled: Boolean, decide: (Boolean) -> Unit) {
-    val ask = rememberRowDialog("decline:${item.id}") { close ->
+internal fun DeclineQuestion(context: ReaderContext, model: NotificationsViewModel, items: List<NotificationItem>?) =
+    RowDialog(DeclineQuestion, items != null, { id -> items?.find { it.id == id } }) { item, close ->
         ConfirmDialog(
             title = stringResource(R.string.notifications_decline_question),
             confirm = stringResource(R.string.notifications_decline),
             destructive = true,
             onConfirm = {
                 close()
-                decide(false)
+                model.decide(context, item, false)
             },
             onDismiss = close,
         )
     }
+
+@Composable
+private fun Decide(item: NotificationItem, enabled: Boolean, decide: (Boolean) -> Unit) {
+    val dialogs = rowDialogs()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { decide(true) }, enabled = enabled) {
             Text(stringResource(R.string.notifications_approve))
         }
-        OutlinedButton(onClick = ask, enabled = enabled) {
+        OutlinedButton(onClick = { dialogs.open(DeclineQuestion, item.id) }, enabled = enabled) {
             Text(stringResource(R.string.notifications_decline))
         }
     }

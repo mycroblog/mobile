@@ -9,7 +9,7 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.AccountToolFailure
 import dev.mycroblog.core.model.AccountTools
@@ -36,29 +36,31 @@ internal class ServerMuteModel @Inject constructor(private val tools: AccountToo
 private fun serverOf(account: Account) =
     account.handle?.removePrefix("@")?.substringAfter('@', "")?.takeIf { it.isNotBlank() }
 
-/** Mutes the server of [account], after a question that this shows; nothing for an account of the reader's server. */
+/** Mutes the server of [account], after a question; nothing for an account of the reader's server. */
 @Composable
 fun muteServerAction(context: ReaderContext, account: Account): List<MenuAction> {
     val host = serverOf(account) ?: return emptyList()
-    val model = hiltViewModel<ServerMuteModel>()
-    val confirm = rememberRowDialog("mute server:$host") { close ->
-        ConfirmDialog(
-            title = stringResource(R.string.social_mute_domain, host),
-            message = stringResource(R.string.social_mute_server_help),
-            confirm = stringResource(R.string.social_mute_server),
-            onConfirm = {
-                close()
-                model.mute(context, host)
-            },
-            onDismiss = close,
-        )
-    }
+    val dialogs = rowDialogs()
     return listOf(
         MenuAction(
             stringResource(R.string.social_mute_server),
             Icons.Outlined.PublicOff,
             destructive = true,
-            onClick = confirm,
-        ),
+        ) { dialogs.open(ServerMuteQuestion, MutingServer(context, host)) },
+    )
+}
+
+@Composable
+internal fun ServerMuteQuestion(context: ReaderContext, host: String, close: () -> Unit) {
+    val model = hiltViewModel<ServerMuteModel>()
+    ConfirmDialog(
+        title = stringResource(R.string.social_mute_domain, host),
+        message = stringResource(R.string.social_mute_server_help),
+        confirm = stringResource(R.string.social_mute_server),
+        onConfirm = {
+            close()
+            model.mute(context, host)
+        },
+        onDismiss = close,
     )
 }

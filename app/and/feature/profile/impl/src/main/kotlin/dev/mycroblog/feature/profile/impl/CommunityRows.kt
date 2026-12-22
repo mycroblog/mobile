@@ -38,10 +38,13 @@ import dev.mycroblog.core.designsystem.HandleText
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.RowDialog
+import dev.mycroblog.core.designsystem.RowDialogs
 import dev.mycroblog.core.designsystem.post.BlocksText
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.readerDate
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogKind
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.CommunityItem
@@ -60,6 +63,78 @@ import dev.mycroblog.feature.search.api.HashtagKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
+import kotlinx.serialization.Serializable
+
+/** An entry as it was when its editor or question was opened. */
+@Serializable
+private data class Entry(val id: String, val details: CommunityDetails)
+
+private val EditEntry = rowDialogKind<Entry>("edit")
+private val DeleteEntry = rowDialogKind<Entry>("delete")
+private val DeclineRequest = rowDialogKind<String>("decline")
+
+/** What the entries of [feed] open. */
+@Composable
+internal fun CommunityDialogs(
+    feed: SocialFeed,
+    reader: ReaderContext,
+    model: SocialViewModel,
+    submit: (CommunityAction) -> Unit,
+) {
+    RowDialog(EditEntry) { entry, close ->
+        when (val info = entry.details) {
+            is CommunityDetails.NamedList -> NameDialog(info.name, model, close) { name, form ->
+                model.manage(reader, feed, CommunityAction.NameList(entry.id, name), form)
+            }
+
+            is CommunityDetails.Filter -> FilterEditor(info, model, close) { filter, form ->
+                model.manage(reader, feed, CommunityAction.SaveFilter(entry.id, filter), form)
+            }
+
+            else -> Unit
+        }
+    }
+    RowDialog(DeleteEntry) { entry, close ->
+        val info = entry.details
+        ConfirmDialog(
+            title = stringResource(
+                R.string.community_confirm,
+                (info as? CommunityDetails.NamedList)?.name ?: (info as? CommunityDetails.Filter)?.title.orEmpty(),
+            ),
+            confirm = stringResource(R.string.community_delete),
+            destructive = true,
+            onConfirm = {
+                close()
+                submit(
+                    if (info is CommunityDetails.Filter) {
+                        CommunityAction.DeleteFilter(entry.id)
+                    } else {
+                        CommunityAction.DeleteList(entry.id)
+                    },
+                )
+            },
+            onDismiss = close,
+        )
+    }
+    RowDialog(DeclineRequest) { id, close ->
+        val held = feed.holdsNotifications
+        ConfirmDialog(
+            title = stringResource(
+                if (held) R.string.community_dismiss_question else R.string.community_reject_question,
+            ),
+            confirm = stringResource(if (held) R.string.community_dismiss else R.string.community_reject),
+            destructive = true,
+            onConfirm = {
+                close()
+                submit(CommunityAction.Decide(id, false))
+            },
+            onDismiss = close,
+        )
+    }
+}
+
+private val SocialFeed.holdsNotifications
+    get() = kind == SocialKind.NOTIFICATION_REQUESTS || kind == SocialKind.REQUEST_ITEMS
 
 /** One entry of an account tool, with the actions of its kind. */
 @Composable
@@ -71,7 +146,7 @@ internal fun CommunityRow(
     navigate: (NavKey) -> Unit,
     submit: (CommunityAction) -> Unit,
 ) {
-    val row = Rows(item, feed, reader, model, navigate, submit)
+    val row = Rows(item, feed, reader, model, rowDialogs(), navigate, submit)
     when (val info = item.details) {
         CommunityDetails.Member -> row.Member()
         is CommunityDetails.Mute -> row.Mute(info)
@@ -92,6 +167,7 @@ private class Rows(
     private val feed: SocialFeed,
     private val reader: ReaderContext,
     private val model: SocialViewModel,
+    private val dialogs: RowDialogs,
     private val navigate: (NavKey) -> Unit,
     private val submit: (CommunityAction) -> Unit,
 ) {
@@ -150,14 +226,6 @@ private class Rows(
 
     @Composable
     fun NamedList(info: CommunityDetails.NamedList) {
-        val edit = rememberRowDialog("rename:$id") { close ->
-            NameDialog(info.name, model, close) { name, form ->
-                model.manage(reader, feed, CommunityAction.NameList(id, name), form)
-            }
-        }
-        val delete = rememberRowDialog("delete:$id") { close ->
-            Delete(info.name, close) { submit(CommunityAction.DeleteList(id)) }
-        }
         ListItem(
             modifier = Modifier.clickable { navigate(ProfileFeedKey(SocialKind.LIST_POSTS, id)) },
             leadingContent = { Icon(Icons.AutoMirrored.Outlined.List, null) },
@@ -171,9 +239,11 @@ private class Rows(
                         MenuAction(stringResource(R.string.community_members), Icons.Outlined.Group) {
                             navigate(ProfileFeedKey(SocialKind.LIST_ACCOUNTS, id))
                         },
-                        MenuAction(stringResource(R.string.community_rename), Icons.Outlined.Edit, onClick = edit),
+                        MenuAction(stringResource(R.string.community_rename), Icons.Outlined.Edit, onClick = {
+                            edit(info)
+                        }),
                     ),
-                    listOf(deleteAction(delete)),
+                    listOf(deleteAction(info)),
                 )
             },
         )
@@ -181,16 +251,8 @@ private class Rows(
 
     @Composable
     fun Filter(info: CommunityDetails.Filter) {
-        val edit = rememberRowDialog("filter:$id") { close ->
-            FilterEditor(info, model, close) { filter, form ->
-                model.manage(reader, feed, CommunityAction.SaveFilter(id, filter), form)
-            }
-        }
-        val delete = rememberRowDialog("delete:$id") { close ->
-            Delete(info.title, close) { submit(CommunityAction.DeleteFilter(id)) }
-        }
         ListItem(
-            modifier = Modifier.clickable(onClick = edit),
+            modifier = Modifier.clickable { edit(info) },
             leadingContent = { Icon(Icons.Outlined.FilterAlt, null) },
             content = { Text(info.title) },
             supportingContent = {
@@ -207,34 +269,25 @@ private class Rows(
             trailingContent = {
                 OverflowMenu(
                     listOf(
-                        MenuAction(stringResource(R.string.community_edit), Icons.Outlined.Edit, onClick = edit),
+                        MenuAction(stringResource(R.string.community_edit), Icons.Outlined.Edit, onClick = {
+                            edit(info)
+                        }),
                     ),
-                    listOf(deleteAction(delete)),
+                    listOf(deleteAction(info)),
                 )
             },
         )
     }
 
     @Composable
-    private fun deleteAction(onClick: () -> Unit) = MenuAction(
+    private fun deleteAction(info: CommunityDetails) = MenuAction(
         stringResource(R.string.community_delete),
         Icons.Outlined.Delete,
         enabled,
         destructive = true,
-        onClick = onClick,
-    )
+    ) { dialogs.open(DeleteEntry, Entry(id, info)) }
 
-    @Composable
-    private fun Delete(name: String, close: () -> Unit, delete: () -> Unit) = ConfirmDialog(
-        title = stringResource(R.string.community_confirm, name),
-        confirm = stringResource(R.string.community_delete),
-        destructive = true,
-        onConfirm = {
-            close()
-            delete()
-        },
-        onDismiss = close,
-    )
+    private fun edit(info: CommunityDetails) = dialogs.open(EditEntry, Entry(id, info))
 
     @Composable
     fun Hashtag(info: CommunityDetails.Hashtag) {
@@ -426,22 +479,8 @@ private class Rows(
     /** Accepts a request, or turns it down after a question: the other side is not asked again. */
     @Composable
     private fun Decide() {
-        val held = feed.kind == SocialKind.NOTIFICATION_REQUESTS || feed.kind == SocialKind.REQUEST_ITEMS
+        val held = feed.holdsNotifications
         val decline = stringResource(if (held) R.string.community_dismiss else R.string.community_reject)
-        val ask = rememberRowDialog("decline:$id") { close ->
-            ConfirmDialog(
-                title = stringResource(
-                    if (held) R.string.community_dismiss_question else R.string.community_reject_question,
-                ),
-                confirm = decline,
-                destructive = true,
-                onConfirm = {
-                    close()
-                    submit(CommunityAction.Decide(id, false))
-                },
-                onDismiss = close,
-            )
-        }
         FlowRow(
             Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -449,7 +488,7 @@ private class Rows(
             FilledTonalButton(onClick = { submit(CommunityAction.Decide(id, true)) }, enabled = enabled) {
                 Text(stringResource(R.string.community_accept))
             }
-            OutlinedButton(onClick = ask, enabled = enabled) { Text(decline) }
+            OutlinedButton(onClick = { dialogs.open(DeclineRequest, id) }, enabled = enabled) { Text(decline) }
         }
         HorizontalDivider()
     }

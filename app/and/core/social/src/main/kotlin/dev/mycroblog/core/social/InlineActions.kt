@@ -24,7 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,8 +48,9 @@ import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.core.designsystem.post.ReactionChips
 import dev.mycroblog.core.designsystem.post.compactCount
-import dev.mycroblog.core.designsystem.rememberRowDialog
+import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ActionKind
+import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
@@ -68,27 +72,29 @@ fun InlineActions(
         ReactionChips(post)
         return
     }
-    val model = hiltViewModel<SocialViewModel>()
-    val queue by model.pending(context).collectAsStateWithLifecycle()
-    val pending = queue.firstOrNull {
-        it.action.id == post.id && !it.failed &&
-            (it.action.kind == ActionKind.FAVOURITE || it.action.kind == ActionKind.UNFAVOURITE)
+    Actions(context, post, hiltViewModel(), onQuote, onReply, menu)
+}
+
+@Composable
+internal fun Actions(
+    context: ReaderContext,
+    post: PostRecord,
+    model: SocialViewModel,
+    onQuote: (() -> Unit)? = null,
+    onReply: (() -> Unit)? = null,
+    menu: @Composable (List<MenuAction>) -> Unit = { PostOverflow(it) },
+) {
+    val pending by pendingAction(context, model, post.id) { queue ->
+        queue.firstOrNull {
+            it.action.id == post.id && !it.failed &&
+                (it.action.kind == ActionKind.FAVOURITE || it.action.kind == ActionKind.UNFAVOURITE)
+        }
     }
     val favourite = pending?.let { it.action.kind == ActionKind.FAVOURITE } ?: post.favourited
     fun send(action: SocialAction) = model.act(context, action)
-    val pick = rememberRowDialog("react:${post.id}") { close ->
-        EmojiDialog(context, close) { code ->
-            send(
-                if (code.trim(':') == post.reaction) {
-                    SocialAction(ActionKind.UNREACT, post.id)
-                } else {
-                    SocialAction(ActionKind.REACT, post.id, code)
-                },
-            )
-        }
-    }
+    val dialogs = rowDialogs()
     // Another change of this post waits for the one on its way. Those of other posts do not.
-    val ready = !model.sending(context, post.id)
+    val ready by remember(context, model, post.id) { derivedStateOf { !model.sending(context, post.id) } }
     ReactionChips(post, ready && pending == null, ::send)
     val counts = post.counts
     val boosted = post.boosted || post.pendingBoost
@@ -121,10 +127,21 @@ fun InlineActions(
             Modifier.testTag("react-${post.id}"),
             active = post.reaction != null,
             allowed = ready && pending == null,
-            onClick = pick,
-        )
+        ) { dialogs.open(ReactionPicker, Reacting(context, post.id, post.reaction)) }
         menu(savingActions(context, post, onQuote, ::send))
     }
+}
+
+/** The change on its way that [find] picks for [target]. Those of others do not draw its reader again. */
+@Composable
+fun pendingAction(
+    context: ReaderContext,
+    model: SocialViewModel,
+    target: String,
+    find: (List<PendingAction>) -> PendingAction?,
+): State<PendingAction?> {
+    val queue = model.pending(context).collectAsStateWithLifecycle()
+    return remember(queue, target) { derivedStateOf { find(queue.value) } }
 }
 
 @Composable

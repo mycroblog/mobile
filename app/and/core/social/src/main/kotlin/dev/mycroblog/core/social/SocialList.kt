@@ -52,6 +52,7 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.pageFooter
@@ -113,11 +114,12 @@ fun SocialPost(
     context: ReaderContext,
     showDivider: Boolean = true,
     actions: Boolean = true,
+    model: SocialViewModel = hiltViewModel(),
 ) {
-    val model = hiltViewModel<SocialViewModel>()
     val id = item.post.id
-    val states by model.postStates(context).collectAsStateWithLifecycle()
-    val state = states[id] ?: PostState()
+    val states = model.postStates(context).collectAsStateWithLifecycle()
+    // Only what is opened of this post draws it again.
+    val state by remember(states, id) { derivedStateOf { states.value[id] ?: PostState() } }
     FeedPost(
         item,
         context,
@@ -299,6 +301,7 @@ fun FeedPane(
         list,
         canLoad = page.hasOlder && !load.loading && !load.loadingOlder && load.olderFailure == null,
     ) { model.loadOlder(context, feed) }
+    ReadingPlace(list) { model.reading(context, feed, it) }
     Column(modifier.fillMaxSize()) {
         if (failure != null && !page.empty) FailureBanner(failure, onRetry = { model.refresh(context, feed, false) })
         PullToRefreshBox(isRefreshing = load.refreshing, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
@@ -351,7 +354,7 @@ private fun LazyListScope.entries(context: ReaderContext, page: SocialPage, mode
     items(page.messages, key = { it.id }, contentType = { "message" }) { rows.message(it) }
     items(page.posts, key = { it.id }, contentType = { "post" }) { post ->
         if (post.id in page.pinnedIds) PinnedLabel()
-        SocialPost(post, rows.open, rows.media, context)
+        SocialPost(post, rows.open, rows.media, context, model = model)
     }
 }
 

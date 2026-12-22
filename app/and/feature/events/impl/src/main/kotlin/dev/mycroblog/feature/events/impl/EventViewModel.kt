@@ -20,6 +20,7 @@ import dev.mycroblog.core.model.EventReminderSettings
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.Events
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.OutgoingPost
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.ReaderContext
@@ -45,6 +46,7 @@ internal class EventViewModel @AssistedInject constructor(
     private val events: Events,
     private val outbox: PostOutbox,
     private val writes: Writes,
+    private val lists: OpenLists = OpenLists(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -74,8 +76,10 @@ internal class EventViewModel @AssistedInject constructor(
     private val pages = mutableMapOf<EventFeed, StateFlow<EventPage?>>()
 
     /** What the store holds of [feed], or null until it was read; it outlives the screen being covered or turned. */
-    fun observe(feed: EventFeed): StateFlow<EventPage?> =
-        pages.getOrPut(feed) { events.observe(context, feed).held(null) }
+    fun observe(feed: EventFeed): StateFlow<EventPage?> = pages.getOrPut(feed) {
+        addCloseable(lists.open(context, feed.key))
+        events.observe(context, feed).held(null)
+    }
 
     private fun <T> Flow<T>.held(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), initial)
@@ -159,19 +163,19 @@ internal class EventViewModel @AssistedInject constructor(
         outbox.observe(context).map { posts -> posts.filter { it.draft.eventId == event } }.held(emptyList())
     }
 
-    fun retry(post: OutgoingPost) = queue(post, "retry") { outbox.retry(context, post.id) }
-    fun cancel(post: OutgoingPost) = queue(post, "cancel") { outbox.cancel(context, post.id) }
-    fun discard(post: OutgoingPost) = queue(post, "discard") { outbox.discard(context, post.id) }
+    fun retry(post: OutgoingPost) = queue(post.id, "retry") { outbox.retry(context, post.id) }
+    fun cancel(post: OutgoingPost) = queue(post.id, "cancel") { outbox.cancel(context, post.id) }
+    fun discard(post: String) = queue(post, "discard") { outbox.discard(context, post) }
 
-    private fun queue(post: OutgoingPost, change: String, block: suspend () -> Unit): Unit = write(
-        post.id,
-        post.id,
+    private fun queue(post: String, change: String, block: suspend () -> Unit): Unit = write(
+        post,
+        post,
         change,
         {
             block()
             TimelineLoad.Loaded
         },
-    ) { failure -> if (failure != null) writes.tell(context, post.id, failure) { queue(post, change, block) } }
+    ) { failure -> if (failure != null) writes.tell(context, post, failure) { queue(post, change, block) } }
 
     private fun run(name: String, block: suspend () -> Unit) {
         if (name in pending) return

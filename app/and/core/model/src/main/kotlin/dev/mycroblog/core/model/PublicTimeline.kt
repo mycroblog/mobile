@@ -1,5 +1,7 @@
 package dev.mycroblog.core.model
 
+import kotlinx.serialization.Serializable
+
 /** Timelines share storage and paging. Only the public ones are offered by the server's instance. */
 sealed interface Timeline {
     val apiName: String
@@ -46,6 +48,7 @@ fun offeredPublicTimelines(
  * [accountId] is null, or as the account [accountId] of that server. The store keys its records by [key], so that the
  * posts of two servers, or of two accounts, never mix.
  */
+@Serializable
 data class ReaderContext(val origin: String, val accountId: String? = null) {
     /** The key of the context's records in the store: the origin alone without an account. */
     val key: String

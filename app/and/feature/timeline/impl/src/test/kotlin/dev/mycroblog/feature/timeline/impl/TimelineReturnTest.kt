@@ -33,6 +33,8 @@ import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.StoredTimeline
+import dev.mycroblog.core.model.ThreadPost
+import dev.mycroblog.core.model.ThreadRole
 import dev.mycroblog.core.model.Timeline
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelineLoader
@@ -56,7 +58,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class TimelineReturnTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val drawn = Drawn()
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     private val author = Account("author", emptyList(), "@author", null, emptyList(), null)
@@ -188,6 +193,46 @@ class TimelineReturnTest {
         post(100).assertIsDisplayed()
         post(103).assertDoesNotExist()
         compose.onNodeWithText("3 new posts").assertIsDisplayed()
+    }
+
+    @Test
+    fun aChangeOfOnePostDrawsOnlyItsRow() {
+        store.posts.tryEmit(posts(3 downTo 1))
+        open()
+        post(3).assertIsDisplayed()
+        assertEquals(3, drawn.count("FeedPost"))
+        drawn.reset()
+        val changed = posts(3 downTo 1).map {
+            if (it.id == "2") it.copy(post = it.post.copy(counts = PostCounts(5, 0, 0))) else it
+        }
+        store.posts.tryEmit(changed)
+        compose.waitForIdle()
+        assertEquals(1, drawn.count("FeedPost"))
+    }
+
+    @Test
+    fun aChangeOfOnePostDrawsOnlyItsRowOfAThread() {
+        fun thread(text: String) = ThreadUiState(
+            "3",
+            posts = posts(3 downTo 1).mapIndexed { index, post ->
+                val changed = if (index == 1) {
+                    post.copy(post = post.post.copy(content = PostContentParser.parsePlainText(text, emptyList())))
+                } else {
+                    post
+                }
+                ThreadPost(changed, if (index == 0) ThreadRole.FOCUS else ThreadRole.DESCENDANT, index)
+            },
+            loaded = true,
+        )
+        var state by mutableStateOf(thread("before"))
+        compose.setContent {
+            MaterialTheme { RowDialogHost { ThreadScreen(state, {}, {}, {}, {}, { _, _ -> }, {}) } }
+        }
+        compose.onNodeWithText("before").assertIsDisplayed()
+        drawn.reset()
+        state = thread("after")
+        compose.onNodeWithText("after").assertIsDisplayed()
+        assertEquals(1, drawn.count("ThreadItem"))
     }
 
     private class Store : TimelineStore {

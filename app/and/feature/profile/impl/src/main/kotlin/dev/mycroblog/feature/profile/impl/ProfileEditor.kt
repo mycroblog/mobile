@@ -1,9 +1,5 @@
 package dev.mycroblog.feature.profile.impl
 
-import android.content.ContentResolver
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,8 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mycroblog.core.designsystem.FormDialog
 import dev.mycroblog.core.designsystem.FormScreen
@@ -60,23 +55,18 @@ import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ProfileFieldInput
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialProfile
-import dev.mycroblog.core.model.profileMimeType
 import dev.mycroblog.core.social.SocialViewModel
-import java.io.ByteArrayOutputStream
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.io.File
 
-/** The entered text and choices, which outlive the process, and the photos, which only outlive a rotation. */
+/** The entered text and choices, and the photos. */
 private class Changes(
     val original: ProfileDraft,
     entered: MutableState<ProfileDraft>,
     private val photos: ProfilePhotos,
 ) {
     var draft by entered
-    var avatar by photos::avatar
-    var header by photos::header
+    val avatar get() = photos.avatar
+    val header get() = photos.header
     val dirty get() = draft != original || avatar != null || header != null
 
     fun replace(index: Int, field: ProfileFieldInput) {
@@ -84,74 +74,10 @@ private class Changes(
     }
 }
 
-private class ProfilePhotos : ViewModel() {
-    var avatar by mutableStateOf<ByteArray?>(null)
-    var header by mutableStateOf<ByteArray?>(null)
-    var decoding by mutableStateOf(false)
-        private set
-    var failed by mutableStateOf(false)
-        private set
-
-    fun select(resolver: ContentResolver, uri: Uri, isHeader: Boolean) {
-        failed = false
-        decoding = true
-        viewModelScope.launch {
-            try {
-                val bytes = withContext(Dispatchers.IO) { crop(resolver, uri, if (isHeader) 3 else 1) }
-                if (isHeader) header = bytes else avatar = bytes
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                failed = true
-            } finally {
-                decoding = false
-            }
-        }
-    }
-
-    fun forget() {
-        avatar = null
-        header = null
-        failed = false
-    }
-}
-
-private fun crop(resolver: ContentResolver, uri: Uri, ratio: Int): ByteArray {
-    require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-    resolver.openInputStream(uri)?.buffered()?.use { input ->
-        val prefix = ByteArray(6)
-        if (input.read(prefix) == prefix.size && prefix.profileMimeType() == "image/gif") {
-            val output = ByteArrayOutputStream()
-            output.write(prefix)
-            val buffer = ByteArray(8192)
-            while (true) {
-                val length = input.read(buffer)
-                if (length < 0) break
-                require(output.size() + length <= 32 * 1024 * 1024)
-                output.write(buffer, 0, length)
-            }
-            return output.toByteArray()
-        }
-    }
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-        val w = info.size.width
-        val h = info.size.height
-        require(w > 0 && h > 0 && w.toLong() * h <= 150_000_000)
-        val divisor = maxOf(w, h, 2048)
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        decoder.setTargetSize(maxOf(1, w * 2048 / divisor), maxOf(1, h * 2048 / divisor))
-    }
-    val h = minOf(bitmap.height, bitmap.width / ratio)
-    val w = h * ratio
-    val cropped = Bitmap.createBitmap(bitmap, (bitmap.width - w) / 2, (bitmap.height - h) / 2, w, h)
-    val output = ByteArrayOutputStream()
-    check(cropped.compress(Bitmap.CompressFormat.JPEG, 90, output))
-    return output.toByteArray()
-}
-
 @Composable
 internal fun EditProfile(profile: SocialProfile, context: ReaderContext, model: SocialViewModel, close: () -> Unit) {
-    val photos = viewModel<ProfilePhotos>(key = context.key) { ProfilePhotos() }
+    val files = File(LocalContext.current.noBackupFilesDir, "profile-photos")
+    val photos = viewModel<ProfilePhotos>(key = context.key) { ProfilePhotos(createSavedStateHandle(), files) }
     val shown = checkNotNull(profile.editor)
     // What the reader changed is told from what the profile was when they opened it, also after a restart.
     val original = rememberSerializable(serializer = ProfileDraft.serializer()) { shown }
@@ -196,8 +122,8 @@ internal fun EditProfile(profile: SocialProfile, context: ReaderContext, model: 
                             .background(MaterialTheme.colorScheme.surface, CircleShape)
                             .padding(4.dp).size(88.dp).clip(CircleShape)
                     }
-                    EditablePhoto(header, bytes, url, modifier, busy, { change ->
-                        if (header) changes.header = change else changes.avatar = change
+                    EditablePhoto(header, bytes, url, modifier, busy, { remove ->
+                        if (remove) photos.remove(header) else photos.undo(header)
                     }) {
                         pickingHeader = header
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -217,7 +143,7 @@ private fun EditablePhoto(
     url: String?,
     modifier: Modifier,
     busy: Boolean,
-    change: (ByteArray?) -> Unit,
+    change: (remove: Boolean) -> Unit,
     choose: () -> Unit,
 ) {
     val label = stringResource(if (header) R.string.profile_header else R.string.profile_avatar)
@@ -245,13 +171,13 @@ private fun EditablePhoto(
                 if (bytes != null) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.profile_undo_photo)) }, onClick = {
                         menu = false
-                        change(null)
+                        change(false)
                     })
                 }
                 if (url != null && bytes == null) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.profile_remove, label)) }, onClick = {
                         menu = false
-                        change(byteArrayOf())
+                        change(true)
                     })
                 }
             }

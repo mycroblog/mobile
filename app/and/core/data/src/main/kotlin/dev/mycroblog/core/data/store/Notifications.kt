@@ -5,7 +5,10 @@ import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.Index
 
-/** References the same actor and post records as timelines and threads (ADR-0008 §2). */
+/**
+ * References the same actor and post records as timelines and threads (ADR-0008 §2). The [cursor] of
+ * an entry that a page ended with continues after it.
+ */
 @Entity(tableName = "notifications", primaryKeys = ["context", "id"], indices = [Index("context", "post_id")])
 data class NotificationEntity(
     val context: String,
@@ -18,6 +21,7 @@ data class NotificationEntity(
     @ColumnInfo(name = "actor_id") val actorId: String?,
     @ColumnInfo(name = "post_id") val postId: String?,
     val details: String? = null,
+    @ColumnInfo(name = "next_cursor") val cursor: String? = null,
 )
 
 @Entity(tableName = "notification_states", primaryKeys = ["context"])

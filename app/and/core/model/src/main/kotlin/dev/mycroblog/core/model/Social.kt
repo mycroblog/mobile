@@ -113,6 +113,9 @@ data class SearchOptions(
 /** What the server offers a search. A [failure] leaves the last known [options], or null when none was ever read. */
 data class SearchOptionsResult(val options: SearchOptions?, val failure: TimelineFailure? = null)
 
+/** Whether the reader follows each of the accounts the server told of. A [failure] leaves the others unknown. */
+data class FollowedResult(val known: Map<String, Boolean>, val failure: TimelineFailure? = null)
+
 interface Socials {
     /**
      * Sends a change and applies it to the stored lists. Its result is the server's answer to the change alone: load
@@ -131,8 +134,8 @@ interface Socials {
     suspend fun conversation(context: ReaderContext, id: String, hide: Boolean): TimelineLoad
     suspend fun searchOptions(context: ReaderContext): SearchOptionsResult
 
-    /** Which of the accounts [ids] the reader follows or asked to follow, or null when the server does not tell. */
-    suspend fun followed(context: ReaderContext, ids: List<String>): Set<String>?
+    /** Which of the accounts [ids] the reader follows or asked to follow. */
+    suspend fun followed(context: ReaderContext, ids: List<String>): FollowedResult
 
     /** How many of the stored conversations are unread. */
     fun unreadConversations(context: ReaderContext): Flow<Int>

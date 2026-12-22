@@ -14,6 +14,8 @@ import dev.mycroblog.core.model.RoomGrant
 import dev.mycroblog.core.model.RoomJoin
 import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.RoomPage
+import dev.mycroblog.core.model.RoomQuery
+import dev.mycroblog.core.model.RoomView
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.TimelineFailure
@@ -29,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -438,10 +441,12 @@ class VoiceSessionTest {
             leaves++
             refuse?.let { throw it }
         }
-        override suspend fun room(context: ReaderContext, id: String) = room
-        override suspend fun summary(context: ReaderContext, id: String) = error("summary")
-        override suspend fun list(context: ReaderContext, history: Boolean, tag: String, cursor: String?) =
-            RoomPage(emptyList(), null).also { lists += tag }
+        override fun room(context: ReaderContext, id: String) = flowOf(RoomView(room))
+        override suspend fun loadRoom(context: ReaderContext, id: String) = Unit
+        override fun list(context: ReaderContext, query: RoomQuery) = flowOf(RoomPage(emptyList(), null))
+        override suspend fun load(context: ReaderContext, query: RoomQuery, older: Boolean) {
+            lists += query.tag
+        }
         val lists = mutableListOf<String>()
         override suspend fun open(context: ReaderContext, settings: VoiceSettings) = error("open")
         override suspend fun edit(
@@ -466,6 +471,7 @@ class VoiceSessionTest {
             if (json == "expired") throw VoiceFailure(TimelineFailure.Unexpected, 404)
         }
         override suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String) = error("act")
-        override suspend fun invitations(context: ReaderContext, id: String, cursor: String?) = error("invitations")
+        override fun invitations(context: ReaderContext, id: String) = error("invitations")
+        override suspend fun loadInvitations(context: ReaderContext, id: String, older: Boolean) = error("load")
     }
 }

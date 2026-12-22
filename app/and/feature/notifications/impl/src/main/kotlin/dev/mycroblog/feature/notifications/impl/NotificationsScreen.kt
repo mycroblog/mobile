@@ -75,6 +75,7 @@ import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
@@ -115,6 +116,7 @@ internal fun NotificationsScreen(
     val page = inbox?.page ?: StoredNotifications()
     val rows = remember(stored, model.hidden) { stored.filterNot { it.id in model.hidden } }
     LaunchedEffect(context) { model.load(context) }
+    DeclineQuestion(context, model, inbox?.items)
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
     LaunchedEffect(latestRequest?.id) { if (latestRequest != null) model.refreshRequests(context) }
     DisposableEffect(context) { onDispose { model.sendDismissal(context) } }
@@ -179,8 +181,8 @@ internal fun NotificationsScreen(
                 Tab(mentions, { mentions = true }, text = { Text(stringResource(R.string.notifications_mentions)) })
             }
             // A list without its entries would lose the place it comes back to.
-            if (inbox != null) {
-                Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
+            inbox?.requests?.let { waiting ->
+                Inbox(context, model, social, rows, page, waiting, mentions, requestPush, requests, profile, open)
             }
         }
     }
@@ -207,6 +209,7 @@ private fun Inbox(
     social: SocialViewModel,
     rows: List<NotificationItem>,
     page: StoredNotifications,
+    waiting: NotificationRequests,
     mentions: Boolean,
     requestPush: (() -> Unit)?,
     requests: (SocialKind) -> Unit,
@@ -217,18 +220,33 @@ private fun Inbox(
     val list = rememberTabListState()
     val newest = groups.firstOrNull()?.latest?.id
     // Capture the position before lazy layout anchors the old first notification by key. The list knows its position
-    // also before it is measured, as on coming back to it.
+    // also before it is measured, as on coming back to it. The first row is the top when nothing waits above it.
     val followNewest = remember(context, newest, mentions) {
-        Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+        Snapshot.withoutReadObservation { list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0 }
     }
     val busy by rememberUpdatedState(LocalRowDialogs.current?.busy == true)
     LaunchedEffect(context, newest) { if (followNewest && !busy && newest != null) list.scrollToItem(0) }
+    // What waits for a decision stays at the top, and new rows would push away the one that has something open.
+    DisposableEffect(context, newest) {
+        if (followNewest && busy) {
+            val row = list.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                groups.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let { it + 1 to item.offset }
+            }
+            if (row != null) list.requestScrollToItem(row.first, -row.second)
+        }
+        onDispose {}
+    }
     val followers = groups.filter { it.latest.type == "follow" }.mapNotNull { it.latest.account?.id }.distinct()
     LaunchedEffect(context, followers) { model.checkFollowed(context, followers) }
     LoadOlderAtEnd(
         list,
         page.hasOlder && !model.loading && !model.loadingOlder && model.olderFailure == null,
     ) { model.loadOlder(context) }
+    val shownGroups by rememberUpdatedState(groups)
+    ReadingPlace(list) { keys ->
+        val shown = keys.toSet()
+        model.reading(context, shownGroups.filter { it.key in shown }.flatMap { group -> group.items.map { it.id } })
+    }
     val failure = model.failure
     val reload = { model.load(context) }
     if (failure != null && rows.isNotEmpty()) FailureBanner(failure, reload)
@@ -241,7 +259,7 @@ private fun Inbox(
             item(key = "waiting") {
                 Column {
                     if (requestPush != null) AlertCard(requestPush)
-                    PendingRequests(model.requests, requests)
+                    PendingRequests(waiting, requests)
                 }
             }
             // A page without a mention goes on to the next one.
@@ -268,7 +286,7 @@ private fun Inbox(
                 }
             }
             items(groups, key = { it.key }, contentType = { "notification" }) { group ->
-                NotificationRow(context, group, model, social, profile) { open(group) }
+                NotificationRow(context, group, waiting, model, social, profile) { open(group) }
                 HorizontalDivider()
             }
             pageFooter(model.loadingOlder, model.olderFailure) { model.loadOlder(context) }

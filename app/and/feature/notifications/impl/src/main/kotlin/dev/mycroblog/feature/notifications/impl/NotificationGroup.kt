@@ -1,8 +1,10 @@
 package dev.mycroblog.feature.notifications.impl
 
+import androidx.compose.runtime.Immutable
 import dev.mycroblog.core.model.NotificationItem
 
 /** Notifications shown as one. Its [key] stays the same when others join it. */
+@Immutable
 internal data class NotificationGroup(val key: String, val items: List<NotificationItem>) {
     val latest = items.first()
     val unread = items.filterNot { it.read }.map { it.id }

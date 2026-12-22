@@ -6,6 +6,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
@@ -59,6 +60,7 @@ class ThreadViewModel @AssistedInject constructor(
     repository: ThreadStore,
     private val timelines: TimelineStore,
     private val sync: ThreadLoader,
+    lists: OpenLists = OpenLists(),
 ) : ViewModel() {
     private val now: () -> Long = System::currentTimeMillis
 
@@ -76,6 +78,7 @@ class ThreadViewModel @AssistedInject constructor(
     private var refreshJob: Job? = null
 
     init {
+        addCloseable(lists.open(context, OpenLists.thread(postId)))
         viewModelScope.launch {
             repository.thread(context, postId).collect { stored ->
                 state.update {

@@ -48,8 +48,8 @@ fun FollowButton(
     locked: Boolean = false,
     allowed: Boolean = true,
 ) {
-    val pending by model.pending(context).collectAsStateWithLifecycle()
-    val change = pending.follow(account.id)?.takeUnless { it.failed }
+    val pending by pendingAction(context, model, account.id) { it.follow(account.id) }
+    val change = pending?.takeUnless { it.failed }
     val following = change?.let { it.action.kind == ActionKind.FOLLOW } ?: (relation.following || relation.requested)
     // The server tells whether a queued follow became one or a request.
     val requested = following && if (change == null) relation.requested else locked && !relation.following
@@ -94,8 +94,8 @@ fun FollowButton(
 /** Why following or unfollowing [accountId] did not work, with the ways out of it. */
 @Composable
 fun FollowFailure(context: ReaderContext, accountId: String, model: SocialViewModel, modifier: Modifier = Modifier) {
-    val pending by model.pending(context).collectAsStateWithLifecycle()
-    val change = pending.follow(accountId)?.takeIf { it.failed } ?: return
+    val pending by pendingAction(context, model, accountId) { it.follow(accountId) }
+    val change = pending?.takeIf { it.failed } ?: return
     Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         val label = if (change.action.kind == ActionKind.FOLLOW) {
             R.string.follow_failed

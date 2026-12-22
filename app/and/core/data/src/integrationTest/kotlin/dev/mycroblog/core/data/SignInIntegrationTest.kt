@@ -41,8 +41,12 @@ import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.PreferenceChange
 import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.RoomAction
+import dev.mycroblog.core.model.RoomEntry
 import dev.mycroblog.core.model.RoomEvent
+import dev.mycroblog.core.model.RoomQuery
+import dev.mycroblog.core.model.RoomView
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInResult
@@ -472,12 +476,20 @@ class SignInIntegrationTest {
     fun voiceSessionsReceiveRoomStateAndRespectTheCurrentSessionOnLeave() = runBlocking<Unit> {
         val host = add(HeadlessMy.Person("hana")).first.context
         val guest = add(HeadlessMy.ren).first.context
-        val rooms = VoiceRepository(engine, accounts)
+        val rooms = VoiceRepository(engine, accounts, database)
         val settings = VoiceSettings("Listening together", speakers = "manual", capacity = 4)
+        suspend fun listed(context: ReaderContext, query: RoomQuery): List<RoomEntry> {
+            rooms.load(context, query)
+            return checkNotNull(rooms.list(context, query).first()).entries
+        }
+        suspend fun seen(context: ReaderContext, id: String): RoomView {
+            rooms.loadRoom(context, id)
+            return checkNotNull(rooms.room(context, id).first())
+        }
         val opened = rooms.open(host, settings)
         val id = opened.room.id
         try {
-            assertTrue(rooms.list(guest, false, "", null).entries.any { it.id == id })
+            assertTrue(listed(guest, RoomQuery()).any { it.id == id })
             rooms.edit(host, id, settings, settings.copy(description = "Music"))
             val joined = rooms.join(guest, id)
             assertEquals("Music", joined.room.settings.description)
@@ -511,7 +523,7 @@ class SignInIntegrationTest {
                 rooms.act(guest, id, RoomAction.RAISE)
                 rooms.act(host, id, RoomAction.GRANT, checkNotNull(guest.accountId))
                 rooms.act(guest, id, RoomAction.SPEAK)
-                assertTrue(rooms.room(host, id).people.single { it.id == guest.accountId }.speaker)
+                assertTrue(checkNotNull(seen(host, id).room).people.single { it.id == guest.accountId }.speaker)
                 rooms.act(guest, id, RoomAction.LISTEN)
             } finally {
                 stream.cancelAndJoin()
@@ -520,12 +532,12 @@ class SignInIntegrationTest {
             rooms.leave(guest, id, joined.session)
             rooms.heartbeat(guest, id, replacement.session)
             rooms.leave(guest, id, replacement.session)
-            assertEquals(1, rooms.room(host, id).count)
+            assertEquals(1, seen(host, id).room?.count)
         } finally {
             rooms.act(host, id, RoomAction.END)
         }
-        assertFalse(rooms.summary(guest, id).available)
-        val history = rooms.list(host, true, "", null).entries.single { it.id == id }
+        assertEquals(false, seen(guest, id).summary?.available)
+        val history = listed(host, RoomQuery(history = true)).single { it.id == id }
         assertFalse(history.available)
         assertTrue(history.endedAt != null)
         assertEquals("host", history.endReason)

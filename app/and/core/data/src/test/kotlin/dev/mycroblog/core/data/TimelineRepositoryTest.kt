@@ -1,14 +1,23 @@
 package dev.mycroblog.core.data
 
+import dev.mycroblog.core.model.PostCounts
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.TimelinePosition
+import dev.mycroblog.core.model.TimelinePost
+import java.util.Collections
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -85,5 +94,35 @@ class TimelineRepositoryTest {
         repository.savePosition(context, PublicTimeline.LOCAL, null)
 
         assertNull(repository.position(context, PublicTimeline.LOCAL))
+    }
+
+    @Test
+    fun aChangeOfOnePostLeavesTheOthersAsTheyWereAndSaysOnceWhatABurstCameTo() = runBlocking {
+        readLocal()
+        val repository = TimelineRepository(database)
+        val dao = database.timelines()
+        val told = Collections.synchronizedList(mutableListOf<List<TimelinePost>>())
+        val reading = launch(Dispatchers.Default) {
+            repository.posts(context, PublicTimeline.LOCAL).collect { told += it }
+        }
+        withTimeout(10_000) { while (told.isEmpty()) delay(10) }
+        val before = told.single()
+        repeat(50) { count ->
+            val changed = before[1].post.copy(counts = PostCounts(count, 0, 0))
+            dao.upsertPosts(listOf(changed.toEntity(context)))
+        }
+        withTimeout(10_000) { while (told.last()[1].post.counts.replies != 49) delay(10) }
+        assertTrue("50 changes were told as ${told.size}", told.size < 20)
+        val after = told.last()
+        for (index in before.indices.filter { it != 1 }) {
+            assertEquals(before[index], after[index])
+            assertSame(before[index].post, after[index].post)
+        }
+        // What is written of another timeline changes nothing here.
+        val size = told.size
+        dao.upsertPosts(listOf(before[0].post.copy(id = "elsewhere").toEntity(context)))
+        delay(500)
+        assertEquals(size, told.size)
+        reading.cancelAndJoin()
     }
 }

@@ -3,6 +3,7 @@ package dev.mycroblog.core.social
 import androidx.lifecycle.ViewModelStore
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.FollowedResult
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ProfileDraft
@@ -72,7 +73,7 @@ class SocialViewModelTest {
         override suspend fun searchOptions(context: ReaderContext) = SearchOptionsResult(SearchOptions())
         override fun unreadConversations(context: ReaderContext) = flowOf(0)
         override suspend fun followConversations(context: ReaderContext) = Unit
-        override suspend fun followed(context: ReaderContext, ids: List<String>) = emptySet<String>()
+        override suspend fun followed(context: ReaderContext, ids: List<String>) = FollowedResult(emptyMap())
     }
 
     private val actions = object : SocialActions {

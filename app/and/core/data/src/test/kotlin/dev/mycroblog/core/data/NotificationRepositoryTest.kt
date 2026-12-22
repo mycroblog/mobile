@@ -268,13 +268,14 @@ class NotificationRepositoryTest {
 
     @Test
     fun aRequestListThatCannotBeReadStaysAsItWas() = runBlocking {
-        val known = notifications.requests(context)
+        assertEquals(NotificationRequests(), notifications.requests(context).first())
+        notifications.refreshRequests(context)
+        val known = notifications.requests(context).first()
         assertEquals(1, known.follows.size)
         assertEquals(5L, known.held)
         refused += REQUEST_PATHS
-        assertEquals(known, notifications.requests(context, known))
-        refused -= "/api/v1/notifications/requests/summary"
-        assertEquals(NotificationRequests(held = 5, senders = 2), notifications.requests(context))
+        notifications.refreshRequests(context)
+        assertEquals(known, notifications.requests(context).first())
     }
 
     @Test

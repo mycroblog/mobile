@@ -2,13 +2,16 @@ package dev.mycroblog.core.data
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.InstanceSource
 import dev.mycroblog.core.model.MediaFiles
 import dev.mycroblog.core.model.Notifications
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.SignInSource
 import dev.mycroblog.core.model.Socials
@@ -60,4 +63,9 @@ abstract class ScreenDataModule {
 
     @Binds
     abstract fun bindThreadLoader(source: ThreadSync): ThreadLoader
+
+    companion object {
+        @Provides
+        fun openLists(database: StoreDatabase): OpenLists = database.timelines().open
+    }
 }

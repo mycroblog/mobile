@@ -1,6 +1,7 @@
 package dev.mycroblog.feature.notifications.impl
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,8 @@ import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
+import dev.mycroblog.core.model.OpenList
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
@@ -29,7 +32,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The notifications with what the store knows of their list, which only tell something together. */
-internal data class StoredInbox(val items: List<NotificationItem>, val page: StoredNotifications)
+internal data class StoredInbox(
+    val items: List<NotificationItem>,
+    val page: StoredNotifications,
+    val requests: NotificationRequests,
+)
 
 /** The root owns one instance per reader so the badge keeps following events while another destination is open. */
 @HiltViewModel
@@ -37,20 +44,26 @@ class NotificationsViewModel @Inject constructor(
     private val source: Notifications,
     private val social: Socials,
     private val writes: Writes,
+    private val lists: OpenLists = OpenLists(),
 ) : ViewModel() {
     fun state(context: ReaderContext) = source.state(context)
     internal fun items(context: ReaderContext) = source.items(context)
 
+    private val held = mutableMapOf<ReaderContext, OpenList>()
     private val inboxes = mutableMapOf<ReaderContext, StateFlow<StoredInbox?>>()
 
     /** The stored notifications, or null until they were read. They outlive the list being covered or turned. */
     internal fun inbox(context: ReaderContext): StateFlow<StoredInbox?> = inboxes.getOrPut(context) {
-        combine(source.items(context), source.state(context), ::StoredInbox)
+        held[context] = lists.open(context, OpenLists.NOTIFICATIONS).also(::addCloseable)
+        combine(source.items(context), source.state(context), source.requests(context), ::StoredInbox)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
     }
 
-    internal var requests by mutableStateOf(NotificationRequests())
-        private set
+    /** The reader sees the notifications [ids]. */
+    internal fun reading(context: ReaderContext, ids: List<String>) {
+        held[context]?.place = ids
+    }
+
     internal val decisions = mutableStateMapOf<String, Boolean>()
     private val tokens = mutableMapOf<Pair<String, Boolean>, String>()
 
@@ -75,20 +88,35 @@ class NotificationsViewModel @Inject constructor(
     internal var hidden by mutableStateOf(emptySet<String>())
         private set
 
-    internal suspend fun refreshRequests(context: ReaderContext) {
-        requests = source.requests(context, requests)
-    }
+    internal suspend fun refreshRequests(context: ReaderContext) = source.refreshRequests(context)
 
-    /** Whether the reader follows a new follower. Nothing is offered before it was asked. */
+    /** Whether the reader follows a new follower, as far as the server told. */
     internal val followed = mutableStateMapOf<String, Boolean>()
+
+    /** Why it is not known of the others. */
+    internal var followedFailure by mutableStateOf<TimelineFailure?>(null)
+        private set
+    private var checks by mutableIntStateOf(0)
+    internal val checkingFollowed get() = checks > 0
+    private var followers = emptyList<String>()
 
     /** Asks about the [people] who are not known to be followed, as the reader may have followed them elsewhere. */
     internal suspend fun checkFollowed(context: ReaderContext, people: List<String>) {
+        followers = people
         val asked = people.filter { followed[it] != true }
         if (asked.isEmpty()) return
-        val answer = social.followed(context, asked)
-        // Without an answer the offer does no harm: following twice is following once.
-        for (id in asked) followed[id] = if (answer == null) followed[id] == true else id in answer
+        checks++
+        try {
+            val answer = social.followed(context, asked)
+            followed += answer.known
+            followedFailure = answer.failure
+        } finally {
+            checks--
+        }
+    }
+
+    internal fun retryFollowed(context: ReaderContext) {
+        if (!checkingFollowed) viewModelScope.launch { checkFollowed(context, followers) }
     }
 
     /** What a request asks to decide on. */
@@ -116,9 +144,7 @@ class NotificationsViewModel @Inject constructor(
     }
 
     suspend fun follow(context: ReaderContext) {
-        source.stream(context, onRequests = { held, senders ->
-            requests = requests.copy(held = held, senders = senders)
-        }) { result -> failure = (result as? TimelineLoad.Failed)?.failure }
+        source.stream(context) { result -> failure = (result as? TimelineLoad.Failed)?.failure }
     }
 
     internal fun load(context: ReaderContext, pulled: Boolean = false) {
