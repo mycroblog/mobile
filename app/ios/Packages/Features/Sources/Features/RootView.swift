@@ -337,7 +337,10 @@ public struct RootView: View {
                                 tab: .destination(.voice),
                                 in: session.navigationLayout(in: call.account.context, compact: isCompact))
                         } label: {
-                            Label("Return to Voice Chat", systemImage: "phone.fill").lineLimit(1)
+                            Label(
+                                call.reconnecting ? "Reconnecting…" : "Return to Voice Chat",
+                                systemImage: "phone.fill"
+                            ).lineLimit(1)
                         }
                         Spacer()
                         if call.mic {

@@ -24,6 +24,8 @@ extension APIClient {
                 )
                 result.followsNobody = account.followingCount.map { $0 == 0 }
                 result.articlePermission = credentials.value2.permissions.contains(.createArticles)
+                result.createsEvents = credentials.value2.permissions.contains(.createEvents)
+                result.startsVoiceRooms = credentials.value2.permissions.contains(.startVoiceRooms)
                 result.permittedVisibilities = credentials.value2.posting.visibilities.compactMap {
                     PostVisibility(rawValue: $0.rawValue)
                 }

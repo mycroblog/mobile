@@ -63,6 +63,7 @@ nonisolated struct MediaSignal: Codable {
     var type: String?
     var code: String?
     var tracks: [Track]?
+    var participants: [String]?
     var sdp: String?
     var candidate: String?
     var candidates: [String]?

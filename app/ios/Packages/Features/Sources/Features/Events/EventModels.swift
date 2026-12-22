@@ -49,6 +49,17 @@ final class PagedRows<Item: Identifiable & Sendable> {
         }
     }
 
+    /// Empties the list for another question, whose answer is loaded next.
+    func reset() {
+        generation += 1
+        items = []
+        cursor = nil
+        loading = false
+        error = nil
+        retryMore = false
+        pages = 0
+    }
+
     func replace(_ item: Item) {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index] = item

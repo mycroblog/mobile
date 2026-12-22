@@ -220,6 +220,7 @@ public final class AccountManager: ReaderAccounts {
             account.publicTimelines = instance.publicTimelinesForAccounts
             account.remoteFollowing = instance.remoteFollowing
             account.navigation = instance.navigation
+            account.applyRestrictions(of: instance)
             account.postingDefaults = try? await client.postingDefaults(using: instance)
         }
         do {
@@ -246,6 +247,12 @@ public final class AccountManager: ReaderAccounts {
             do {
                 var updated = try await client.signedInAccount()
                 let instance = try? await client.instance()
+                if let instance {
+                    updated.applyRestrictions(of: instance)
+                } else {
+                    updated.createsEvents = account.createsEvents
+                    updated.startsVoiceRooms = account.startsVoiceRooms
+                }
                 updated.publicTimelines = instance?.publicTimelinesForAccounts ?? account.publicTimelines
                 updated.remoteFollowing = instance?.remoteFollowing ?? account.remoteFollowing
                 updated.navigation = instance?.navigation ?? account.navigation

@@ -6,6 +6,7 @@
 "%@ and %lld more favourited your post" = "%@さんとほか%lld人があなたの投稿をお気に入りに登録しました";
 "%@ approved your interaction" = "%@さんがあなたのリクエストを承認しました";
 "%@ boosted your post" = "%@さんがあなたの投稿をブーストしました";
+"%@ cannot be invited to this room again." = "%@をこのルームに再び招待することはできません。";
 "%@ category" = "%@のカテゴリー";
 "%@ days" = "%@日";
 "%@ declined your interaction" = "%@さんがあなたのリクエストを拒否しました";
@@ -45,6 +46,8 @@
 "%lld notifications from %lld accounts" = "%2$lldアカウントからの通知%1$lld件";
 "%lld of %lld bytes · %lld of %lld images" = "%lld／%lldバイト · 画像%lld／%lld枚";
 "%lld of %lld going" = "参加%lld人／定員%lld人";
+"%lld of %lld people" = "%2$lld人中%1$lld人";
+"%lld people" = "%lld人";
 "%lld posts · %lld follow requests" = "投稿%lld件 · フォローリクエスト%lld件";
 "%lld posts" = "投稿%lld件";
 "%lld unsent posts" = "未送信の投稿%lld件";
@@ -59,6 +62,7 @@
 "A boost needs approval from the author." = "ブーストには投稿者の承認が必要です。";
 "A newer draft exists on the server. Your edits are still on this device." = "サーバーに新しい下書きがあります。編集中の内容はこのデバイスに残っています。";
 "A restricted account moved to another account" = "制限中のアカウントが別のアカウントに引っ越しました";
+"A room holds at least two people." = "定員は2人以上にしてください。";
 "A server you read without an account." = "ログインせずに閲覧するサーバーです。";
 "A subscribed block list could not be updated" = "購読中のブロックリストを更新できませんでした";
 "A webhook was turned off" = "Webhookが無効になりました";
@@ -159,6 +163,7 @@
 "Audience" = "公開範囲";
 "Audio" = "音声";
 "Audio %lld" = "音声%lld";
+"Audio Output" = "音声の出力先";
 "Author credit domains" = "著者表示を許可するドメイン";
 "Authorized apps" = "認証済みアプリ";
 "Automated account" = "自動投稿アカウント";
@@ -238,6 +243,7 @@
 "Confirmed" = "確定済み";
 "Connected Apps" = "連携アプリ";
 "Connecting…" = "接続中…";
+"Connection Lost" = "接続が切れました";
 "Content warning" = "閲覧注意";
 "Content warning: %@" = "閲覧注意：%@";
 "Copy Link" = "リンクをコピー";
@@ -363,6 +369,7 @@
 "Empty draft" = "空の下書き";
 "Enable" = "有効にする";
 "End Room" = "ルームを終了";
+"End Room for Everyone" = "全員のルームを終了";
 "End the room for everyone?" = "全員の通話を終了しますか？";
 "Ended %@" = "%@に終了";
 "Ended" = "終了";
@@ -458,6 +465,7 @@
 "In Effect" = "措置中";
 "In Person" = "現地開催";
 "In the App" = "アプリ内";
+"In the Room" = "参加中";
 "In timelines" = "タイムラインでの表示";
 "Include Replies" = "返信を含める";
 "Include each recipient’s @handle in your message." = "メッセージに宛先全員のユーザー名（@から始まる名前）を含めてください。";
@@ -472,6 +480,7 @@
 "Invitation links" = "招待リンク";
 "Invitation" = "招待";
 "Invitations" = "招待";
+"Invite As" = "招待する役割";
 "Invite Listener" = "リスナーを招待";
 "Invite Speaker" = "スピーカーを招待";
 "Invite" = "招待";
@@ -514,6 +523,8 @@
 "List" = "リスト";
 "Listen Only" = "聞くだけで参加";
 "Listener" = "リスナー";
+"Listeners" = "リスナー";
+"Listeners raise their hand, and you allow them to speak." = "リスナーが手を挙げ、ホストが発言を許可します。";
 "Lists" = "リスト";
 "Lists, Requests and Filters" = "リスト、リクエスト、フィルター";
 "Live · %@ · %@ (%lld)" = "通話中 · %@ · %@（%lld人）";
@@ -562,6 +573,8 @@
 "Mentioned accounts" = "メンションしたアカウント";
 "Mentions" = "メンション";
 "Messages" = "メッセージ";
+"Microphone Access Is Off" = "マイクへのアクセスがオフです";
+"Microphone off" = "マイクがオフ";
 "Microphone on" = "マイクがオン";
 "Migration" = "アカウント移行";
 "Minutes Before" = "開始何分前";
@@ -647,6 +660,7 @@
 "No permitted audience is available for this post." = "この投稿に設定できる公開範囲がありません。";
 "No posts to show." = "表示する投稿はありません。";
 "No results." = "該当する結果はありません。";
+"No rooms with this hashtag." = "このハッシュタグのルームはありません。";
 "No scheduled posts" = "予約投稿はありません";
 "No subscription" = "契約中のプランはありません";
 "No suggestions right now." = "おすすめのアカウントは今はありません。";
@@ -654,6 +668,7 @@
 "No" = "いいえ";
 "Nobody Else" = "ほかの人は許可しない";
 "Nobody" = "誰も許可しない";
+"Nobody is invited yet. Search for a name to invite someone." = "まだ誰も招待していません。名前を検索して招待しましょう。";
 "None" = "なし";
 "Not Now" = "今はしない";
 "Not published at the scheduled time." = "予約した時刻に公開されませんでした。";
@@ -700,6 +715,7 @@
 "Open Media" = "メディアを開く";
 "Open My Post" = "自分の投稿を開く";
 "Open Original" = "元の投稿を開く";
+"Open Room" = "ルームを開く";
 "Open Rooms" = "開催中のルーム";
 "Open Settings" = "設定を開く";
 "Open Voice Room" = "ボイスルームを開く";
@@ -721,6 +737,7 @@
 "Original post" = "元の投稿";
 "Other" = "その他";
 "Outbox" = "送信トレイ";
+"Participant" = "参加者";
 "Participants" = "参加者";
 "Passkeys" = "パスキー";
 "Password" = "パスワード";
@@ -794,6 +811,7 @@
 "Reason (optional)" = "理由（任意）";
 "Reason for appeal" = "異議申し立ての理由";
 "Reason" = "理由";
+"Reconnecting…" = "再接続中…";
 "Reduce" = "減らす";
 "Reference" = "参照";
 "Refresh" = "更新";
@@ -859,6 +877,8 @@
 "Revoke Speaking" = "発言権を取り消す";
 "Revoke access" = "アクセス権を取り消す";
 "Revoke" = "取り消す";
+"Revoke this invitation?" = "この招待を取り消しますか？";
+"Role" = "役割";
 "Room closed" = "ルームは終了しました";
 "Room unavailable (%@)." = "ルームを利用できません（%@）。";
 "Rooms" = "ルーム";
@@ -961,7 +981,9 @@
 "Speaker" = "スピーカー";
 "Speakers" = "スピーカー";
 "Stars" = "お気に入り";
+"Start" = "開始";
 "Start a Room" = "ルームを開始";
+"Start a room to talk with others." = "ルームを開始して、みんなと話しましょう。";
 "Starts" = "開始日時";
 "Stop Post Notifications" = "投稿の通知を停止";
 "Stop Sending" = "送信を中止";
@@ -1023,6 +1045,7 @@
 "The server’s closing date has passed" = "サーバーの閉鎖予定日を過ぎました";
 "The server’s closure dates have changed" = "サーバー閉鎖の日程が変更されました";
 "The server’s closure was called off" = "サーバーの閉鎖は取りやめになりました";
+"The voice chat has ended." = "ボイスチャットは終了しました。";
 "The voice room of an event is not available" = "イベントのボイスルームを利用できません";
 "The voice room opens at the start of the event." = "イベントの開始時にボイスルームが開きます。";
 "These actions affect %@ on the server." = "サーバー上の %@ に対する操作です。";
@@ -1058,6 +1081,7 @@
 "Timeline" = "タイムライン";
 "Tip amounts" = "チップの金額";
 "Title" = "タイトル";
+"To leave without ending the room, open a participant and choose Transfer and Leave." = "ルームを終了せずに退出するには、参加者を開いて「譲渡して退出」を選んでください。";
 "Too Many Requests" = "リクエストが多すぎます";
 "Too many attempts. Wait a moment, then try again." = "試行回数が上限に達しました。しばらく待ってからもう一度お試しください。";
 "Too many requests. Try again later." = "リクエストが多すぎます。時間をおいてお試しください。";
@@ -1114,6 +1138,9 @@
 "Use a title of 1–200 characters, a summary up to 500 characters and up to 10 hashtags." = "タイトルは1～200文字、概要は500文字以内、ハッシュタグは10個以内で入力してください。";
 "Use at most 35 characters for the language tag." = "言語タグは35文字以内で入力してください。";
 "Use up to 100 characters for the name, 500 for the description and five hashtags." = "名前は100文字以内、説明は500文字以内、ハッシュタグは5個以内で入力してください。";
+"Use up to 100 characters." = "100文字以内で入力してください。";
+"Use up to 500 characters." = "500文字以内で入力してください。";
+"Use up to five hashtags." = "ハッシュタグは5個までです。";
 "Video" = "ビデオ";
 "View Announcement" = "お知らせを表示";
 "Video %lld" = "動画%lld";
@@ -1161,12 +1188,16 @@
 "Write the article body in Markdown." = "記事の本文をMarkdownで入力してください。";
 "Writing" = "投稿と公開範囲";
 "Yes" = "はい";
+"You are no longer in the room." = "このルームから外れました。";
+"You are the host" = "あなたはホストです";
 "You block the new account, so you still follow the old one." = "引っ越し先をブロックしているため、元のアカウントのフォローを続けています。";
 "You can add only accounts you follow." = "追加できるのはフォロー中のアカウントだけです。";
 "You can appeal once. Moderators will receive the text you submit." = "異議申し立ては1回のみ可能です。送信した内容はモデレーターに届きます。";
 "You can post again. The original post was not published." = "再び投稿できるようになりました。元の投稿は公開されていません。";
 "You don’t follow this account." = "フォローしていないアカウントです。";
+"You have not hosted a room yet." = "まだルームを開いたことがありません。";
 "You have reached the oldest post." = "最も古い投稿に到達しました。";
+"You joined this room on another device." = "別のデバイスでこのルームに参加しました。";
 "You lost follows to a suspension by the moderators" = "モデレーターによる停止措置で、フォロー関係の一部が解除されました";
 "You mute the new account’s server, so you still follow the old one." = "引っ越し先のサーバーをミュートしているため、元のアカウントのフォローを続けています。";
 "You now follow the new account." = "引っ越し先のアカウントをフォローしました。";

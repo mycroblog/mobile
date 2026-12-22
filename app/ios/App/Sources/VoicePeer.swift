@@ -12,6 +12,7 @@ import Foundation
     private var track: LKRTCAudioTrack?
     private var speakers: [String: String] = [:]
     private let emit: (String) -> Void
+    private let connected: (Bool) -> Void
     private let failed: () -> Void
     private var pending: [LKRTCIceCandidate] = []
     private var outgoing: [String] = []
@@ -22,7 +23,7 @@ import Foundation
 
     init(
         factory: LKRTCPeerConnectionFactory, config: LKRTCConfiguration, roster: VoiceRoster, remote: String,
-        emit: @escaping (String) -> Void, failed: @escaping () -> Void
+        emit: @escaping (String) -> Void, connected: @escaping (Bool) -> Void, failed: @escaping () -> Void
     ) throws {
         guard let connection = factory.peerConnection(with: config, constraints: constraints, delegate: nil) else {
             throw VoiceFailure.invalid
@@ -31,6 +32,7 @@ import Foundation
         self.roster = roster
         self.remote = remote
         self.emit = emit
+        self.connected = connected
         self.failed = failed
         super.init()
         pc.delegate = self
@@ -202,6 +204,24 @@ import Foundation
         outgoing.removeAll()
     }
 
+    /// Whether the last moment of the received audio and of the microphone was more than room noise.
+    func sound() async -> (received: Bool, sent: Bool) {
+        await withCheckedContinuation { continuation in
+            // WebRTC answers on its own thread.
+            pc.statistics { @Sendable report in
+                func loud(_ type: String) -> Bool {
+                    report.statistics.values.contains { entry in
+                        guard entry.type == type, let level = entry.values["audioLevel"] as? NSNumber else {
+                            return false
+                        }
+                        return level.doubleValue > 0.02
+                    }
+                }
+                continuation.resume(returning: (received: loud("inbound-rtp"), sent: loud("media-source")))
+            }
+        }
+    }
+
     func close() {
         closed = true
         watchdog?.cancel()
@@ -224,9 +244,15 @@ extension VoicePeer: LKRTCPeerConnectionDelegate {
         Task { @MainActor [weak self] in
             guard let self, !self.closed else { return }
             switch state {
-            case .failed: self.restart()
-            case .disconnected: self.watch()
-            case .connected, .completed: self.watchdog?.cancel()
+            case .failed:
+                self.connected(false)
+                self.restart()
+            case .disconnected:
+                self.connected(false)
+                self.watch()
+            case .connected, .completed:
+                self.connected(true)
+                self.watchdog?.cancel()
             default: break
             }
         }

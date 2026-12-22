@@ -9,13 +9,18 @@ struct VoiceCallTests {
     let account = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "me", username: "me", displayName: "Me")
 
+    private func person(_ id: String) -> Account {
+        Account(id: id, displayName: [ContentRun(content: .text(id))], handle: "@" + id, avatar: nil)
+    }
+
     private func entry(_ session: String = "session") -> RoomJoin {
         var options = RoomOptions()
         options.name = "Book club"
         let me = RoomMember(
-            id: "me", handle: "@me", speaker: true, host: false, cohost: false, hand: false, blocked: false,
-            session: session)
-        let room = RoomInfo(id: "room", options: options, host: "@host", count: 2, people: [me], canSpeak: true)
+            account: person("me"), speaker: true, session: session)
+        let peer = RoomMember(account: person("peer"), speaker: true, session: "peer")
+        let room = RoomInfo(
+            id: "room", options: options, host: person("host"), count: 2, people: [me, peer], canSpeak: true)
         return RoomJoin(
             room: room, session: session, grant: .init(json: "{}", expiry: Date.now.addingTimeInterval(3600)))
     }
@@ -36,8 +41,9 @@ struct VoiceCallTests {
         await call.emoji.load(from: api)
         #expect(await api.emojiLoads == 1)
         let item = try #require(call.emoji.items.first)
-        call.perform(.react(item.code))
-        for _ in 0..<100 where call.busy { try await Task.sleep(for: .milliseconds(5)) }
+        call.react(item.code)
+        #expect(!call.busy)
+        for _ in 0..<100 where await api.sentReactions.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         #expect(await api.sentReactions == [":wave_cat:"])
         call.stop(notify: false)
         #expect(call.reactions.isEmpty)
@@ -53,7 +59,8 @@ struct VoiceCallTests {
         call.receive(.state(entry("stale").room), session: "stale")
         await api.waitForLeave()
         #expect(await api.departures == ["session"])
-        #expect(call.disconnected && call.failure != nil && !call.connected)
+        guard case .lost = call.end else { return #expect(Bool(false), "The call did not break") }
+        #expect(calls.interrupted?.room.id == "room" && !call.connected)
         #expect(engine.closed && calls.current == nil)
         let retry = VoiceModel(
             service: api, account: account, calls: calls, initialStateTimeout: .zero, factory: { TestVoiceMedia() })
@@ -76,13 +83,13 @@ struct VoiceCallTests {
         #expect(!engine.closed)
         #expect(!engine.capturing)
         call.receive(.state(entry().room), session: "session")
-        engine.mute?(false)
+        engine.events?.setMuted(false)
         await engine.waitForCapture()
         #expect(engine.capturing)
-        engine.mute?(true)
+        engine.events?.setMuted(true)
         #expect(!engine.capturing)
         #expect(!call.mic)
-        engine.hangUp?()
+        engine.events?.ended()
         #expect(calls.current == nil)
         #expect(engine.closed)
         #expect(call.join == nil)
@@ -103,14 +110,17 @@ struct VoiceCallTests {
         } catch TimelineLoadError.invalidAnswer {}
         calls.keepSignedIn([account])
         #expect(calls.current === call)
-        let oldHangUp = engine.hangUp
+        let oldHangUp = engine.events?.ended
         calls.keepSignedIn([])
         #expect(engine.closed && calls.current == nil)
         try await other.enter { entry("second") }
         oldHangUp?()
         #expect(calls.current === other)
-        other.receive(.closed, session: "second")
+        other.receive(.closed(.ended), session: "second")
         #expect(calls.current == nil)
+        #expect(other.end == .closed(.ended) && calls.interrupted?.end == .closed(.ended))
+        calls.dismissInterrupted()
+        #expect(calls.interrupted == nil)
     }
 
     @Test func switchRequiresCurrentConsentAndReleasesOldMediaOnFailure() async throws {
@@ -141,14 +151,14 @@ struct VoiceCallTests {
         let call = VoiceModel(service: api, account: account, calls: calls, factory: { engine })
         try await call.enter { entry() }
         call.receive(.state(entry().room), session: "session")
-        engine.send?("departed")
-        engine.send?("current")
+        engine.events?.send("departed")
+        engine.events?.send("current")
         for _ in 0..<100 where await api.signals.count < 2 {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await api.signals == ["departed", "current"])
         #expect(call.connected && calls.current === call && !engine.closed)
-        engine.send?("expired")
+        engine.events?.send("expired")
         await api.waitForLeave()
         #expect(engine.closed && calls.current == nil)
     }
@@ -196,6 +206,112 @@ struct VoiceCallTests {
         #expect(!engine.capturing && !call.mic)
         call.stop(notify: false)
     }
+
+    private func joined(
+        _ api: TestVoiceService, _ engine: TestVoiceMedia, calls: VoiceCalls
+    ) async throws -> VoiceModel {
+        let call = VoiceModel(
+            service: api, account: account, calls: calls, backoff: { _ in .milliseconds(20) }, factory: { engine })
+        try await call.enter { entry() }
+        call.receive(.state(entry().room), session: "session")
+        return call
+    }
+
+    private func settled(_ condition: () async -> Bool) async throws {
+        for _ in 0..<200 {
+            if await condition() { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test func aSignalSurvivesAnOutageOfTheServerWithOneKey() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        await api.setOutages(3)
+        engine.events?.send(#"{"to":"peer"}"#)
+        try await settled { call.reconnecting }
+        #expect(call.reconnecting && call.connected)
+        try await settled { await !api.signals.isEmpty && !call.reconnecting }
+        #expect(await api.signals == [#"{"to":"peer"}"#])
+        let keys = await api.keys
+        #expect(keys.count == 4 && Set(keys).count == 1)
+        #expect(!call.reconnecting && calls.current === call && !engine.closed)
+        call.stop(notify: false)
+    }
+
+    @Test func aRenewalSurvivesAnOutageOfTheServer() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        await api.grant(.init(json: "new", expiry: .now.addingTimeInterval(3600)))
+        await api.setOutages(2)
+        engine.events?.renew()
+        try await settled { !engine.grants.isEmpty }
+        #expect(engine.grants == ["new"] && call.connected && calls.current === call)
+        call.stop(notify: false)
+    }
+
+    @Test func aRefusedRenewalEndsTheCall() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        engine.events?.renew()
+        try await settled { call.join == nil }
+        #expect(engine.closed && calls.current == nil && calls.interrupted?.accountID == account.id)
+    }
+
+    @Test func aSignalForAPeerThatLeftIsNotSent() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        engine.events?.send(#"{"to":"gone"}"#)
+        engine.events?.send(#"{"to":"peer"}"#)
+        try await settled { await !api.signals.isEmpty }
+        #expect(await api.signals == [#"{"to":"peer"}"#])
+        call.stop(notify: false)
+    }
+
+    @Test func lostPartsShowAsReconnectingUntilTheyAreBack() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        #expect(!call.reconnecting)
+        call.receive(.interrupted, session: "session")
+        engine.events?.reachable(false)
+        call.receive(.state(entry().room), session: "session")
+        #expect(call.reconnecting)
+        engine.events?.reachable(true)
+        #expect(!call.reconnecting && call.connected)
+        call.stop(notify: false)
+    }
+
+    @Test func leavingEndsTheCallAtOnceWithoutTheServer() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        await api.setOutages(100)
+        call.leave()
+        #expect(call.end == .left && engine.closed && calls.current == nil && calls.interrupted == nil)
+    }
+
+    @Test func anotherHashtagEmptiesTheLobbyAndTheSameOneKeepsIt() async throws {
+        let api = TestVoiceService()
+        func room(_ id: String) -> RoomEntry { RoomEntry(id: id, name: id, open: true) }
+        await api.open([
+            "": ItemsPage([room("one"), room("two")]),
+            "books": ItemsPage([room("two")]),
+        ])
+        let lobby = VoiceLobby(service: api)
+        await lobby.load()
+        #expect(lobby.rows.items.map(\.id) == ["one", "two"])
+        lobby.choose(.init())
+        #expect(lobby.rows.items.count == 2)
+        lobby.choose(.init(tag: "books"))
+        #expect(lobby.rows.items.isEmpty && lobby.rows.pages == 0)
+        await lobby.load()
+        #expect(lobby.rows.items.map(\.id) == ["two"])
+    }
 }
 
 @MainActor
@@ -203,21 +319,12 @@ private final class TestVoiceMedia: VoiceMedia {
     var closed = false
     var capturing = false
     var refuseCapture = false
-    var mute: (@MainActor (Bool) -> Void)?
-    var send: (@MainActor (String) -> Void)?
-    var hangUp: (@MainActor () -> Void)?
+    var events: VoiceMediaEvents?
+    var grants: [String] = []
 
-    func start(
-        name: String, session: String, grant: String, send: @escaping @MainActor (String) -> Void,
-        renew: @escaping @MainActor () -> Void, failed: @escaping @MainActor () -> Void,
-        setMuted: @escaping @MainActor (Bool) -> Void, ended: @escaping @MainActor () -> Void
-    ) {
-        self.send = send
-        mute = setMuted
-        hangUp = ended
-    }
+    func start(name: String, session: String, grant: String, events: VoiceMediaEvents) { self.events = events }
 
-    func updateGrant(_ grant: String) {}
+    func updateGrant(_ grant: String) { grants.append(grant) }
     func state(_ sessions: [String: String], blocked: [String], speakers: [String]) {}
     func receive(_ signal: String) {}
     func microphone(_ enabled: Bool) -> Bool {
@@ -249,10 +356,21 @@ private actor TestVoiceService: VoiceService {
 
     func leaveRoom(_ id: String, session: String, next: String?) async throws { departures.append(session) }
     func heartbeat(_ id: String, session: String) async throws {}
+    /// Requests that fail before the server is reachable.
+    var outages = 0
+    func setOutages(_ count: Int) { outages = count }
+    private func reach() throws {
+        guard outages > 0 else { return }
+        outages -= 1
+        throw TimelineLoadError.unreachable
+    }
     var microphoneChanges: [Bool] = []
     func mic(_ id: String, session: String, on: Bool) async throws { microphoneChanges.append(on) }
     var signals: [String] = []
-    func signal(_ id: String, json: String) async throws {
+    var keys: [String] = []
+    func signal(_ id: String, json: String, key: String) async throws {
+        keys.append(key)
+        try reach()
         signals.append(json)
         if json == "departed" { throw TimelineLoadError.problem(title: "Invalid recipient", status: 422) }
         if json == "expired" { throw TimelineLoadError.notFound }
@@ -260,14 +378,26 @@ private actor TestVoiceService: VoiceService {
     func voiceStream(
         _ id: String, session: String, receive: @escaping @Sendable (VoiceEvent) async throws -> Void
     ) async throws { try await Task.sleep(for: .seconds(60)) }
-    func rooms(history: Bool, tag: String, cursor: String?) async throws -> RoomPage { RoomPage() }
-    func invitations(_ id: String, cursor: String?) async throws -> RoomPage { RoomPage() }
-    func roomSummary(_ id: String) async throws -> RoomPage.Entry { throw TimelineLoadError.notFound }
+    func rooms(history: Bool, tag: String, cursor: String?) async throws -> ItemsPage<RoomEntry> {
+        lobbies[tag] ?? ItemsPage([])
+    }
+    func invitations(_ id: String, cursor: String?) async throws -> ItemsPage<RoomInvitation> {
+        ItemsPage([])
+    }
+    func roomSummary(_ id: String) async throws -> RoomEntry { throw TimelineLoadError.notFound }
     func room(_ id: String) async throws -> RoomInfo { throw TimelineLoadError.notFound }
     func startRoom(_ options: RoomOptions) async throws -> RoomJoin { throw TimelineLoadError.notFound }
     func editRoom(_ id: String, options: RoomOptions) async throws -> RoomInfo { throw TimelineLoadError.notFound }
     func joinRoom(_ id: String) async throws -> RoomJoin { throw TimelineLoadError.notFound }
-    func renewGrant(_ id: String, session: String) async throws -> RoomGrant { throw TimelineLoadError.notFound }
+    var lobbies: [String: ItemsPage<RoomEntry>] = [:]
+    func open(_ rooms: [String: ItemsPage<RoomEntry>]) { lobbies = rooms }
+    var grant: RoomGrant?
+    func grant(_ value: RoomGrant) { grant = value }
+    func renewGrant(_ id: String, session: String) async throws -> RoomGrant {
+        try reach()
+        guard let grant else { throw TimelineLoadError.notFound }
+        return grant
+    }
     var sentReactions: [String] = []
     func perform(_ command: VoiceCommand, in id: String) async throws -> RoomInfo? {
         if case .react(let code) = command { sentReactions.append(code) }

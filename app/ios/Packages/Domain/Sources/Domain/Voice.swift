@@ -16,8 +16,8 @@ public struct RoomOptions: Hashable, Sendable {
 }
 
 public struct RoomMember: Identifiable, Sendable, Hashable {
-    public let id: String
-    public let handle: String
+    public var id: String { account.id }
+    public let account: Account
     public let speaker: Bool
     public let host: Bool
     public let cohost: Bool
@@ -26,10 +26,10 @@ public struct RoomMember: Identifiable, Sendable, Hashable {
     public let session: String?
 
     public init(
-        id: String, handle: String, speaker: Bool, host: Bool, cohost: Bool, hand: Bool, blocked: Bool, session: String?
+        account: Account, speaker: Bool, host: Bool = false, cohost: Bool = false, hand: Bool = false,
+        blocked: Bool = false, session: String? = nil
     ) {
-        self.id = id
-        self.handle = handle
+        self.account = account
         self.speaker = speaker
         self.host = host
         self.cohost = cohost
@@ -42,55 +42,57 @@ public struct RoomMember: Identifiable, Sendable, Hashable {
 public struct RoomInfo: Identifiable, Sendable, Hashable {
     public let id: String
     public let options: RoomOptions
-    public let host: String
+    /// The emoji before the name, empty when the room has none.
+    public let icon: [ContentRun]
+    public let host: Account
     public let count: Int
     public let people: [RoomMember]
     public let canSpeak: Bool
-    public let hostID: String?
 
     public init(
-        id: String, options: RoomOptions, host: String, count: Int, people: [RoomMember], canSpeak: Bool,
-        hostID: String? = nil
+        id: String, options: RoomOptions, icon: [ContentRun] = [], host: Account, count: Int, people: [RoomMember],
+        canSpeak: Bool
     ) {
         self.id = id
         self.options = options
+        self.icon = icon
         self.host = host
         self.count = count
         self.people = people
         self.canSpeak = canSpeak
-        self.hostID = hostID
     }
 }
 
-public struct RoomPage: Sendable {
-    public struct Entry: Identifiable, Sendable {
-        public let id: String
-        public let title: String
-        public let subtitle: String
-        public let available: Bool
-        public let openedAt: Date?
-        public let endedAt: Date?
-        public let endReason: String?
+/// A room as a list or its summary tells of it. History has no host or counts, since every room in it is one's own.
+public struct RoomEntry: Identifiable, Sendable, Hashable {
+    public let id: String
+    public let name: String
+    public var icon: [ContentRun] = []
+    public var description = ""
+    public var hashtags: [String] = []
+    public var host: Account?
+    public var count: Int?
+    public var capacity: Int?
+    public var open: Bool
+    public var openedAt: Date?
+    public var endedAt: Date?
+    public var endReason: String?
 
-        public init(
-            id: String, title: String, subtitle: String, available: Bool = true, openedAt: Date? = nil,
-            endedAt: Date? = nil,
-            endReason: String? = nil
-        ) {
-            self.openedAt = openedAt
-            self.endedAt = endedAt
-            self.endReason = endReason
-            self.id = id
-            self.title = title
-            self.subtitle = subtitle
-            self.available = available
-        }
+    public init(id: String, name: String, open: Bool) {
+        self.id = id
+        self.name = name
+        self.open = open
     }
-    public var entries: [Entry]
-    public let cursor: String?
-    public init(_ entries: [Entry] = [], cursor: String? = nil) {
-        self.entries = entries
-        self.cursor = cursor
+}
+
+public struct RoomInvitation: Identifiable, Sendable, Hashable {
+    public var id: String { account.id }
+    public let account: Account
+    public let speaker: Bool
+
+    public init(account: Account, speaker: Bool) {
+        self.account = account
+        self.speaker = speaker
     }
 }
 
@@ -134,13 +136,26 @@ public enum VoiceEvent: Sendable {
     case signal(String)
     case mic(String, Bool)
     case reaction(String, String)
-    case muted, closed
+    case muted
+    case closed(RoomClosure)
+    /// The stream was lost and is being opened again. The next state tells that it is back.
+    case interrupted
+}
+
+/// Why the server ended one's session in a room.
+public enum RoomClosure: Sendable, Hashable {
+    /// The room ended for everyone.
+    case ended
+    /// A host or a moderator removed one, or one's session was let go.
+    case removed
+    /// One joined from another device.
+    case replaced
 }
 
 public protocol VoiceService: ServerEmojiSource {
-    func rooms(history: Bool, tag: String, cursor: String?) async throws -> RoomPage
-    func invitations(_ id: String, cursor: String?) async throws -> RoomPage
-    func roomSummary(_ id: String) async throws -> RoomPage.Entry
+    func rooms(history: Bool, tag: String, cursor: String?) async throws -> ItemsPage<RoomEntry>
+    func invitations(_ id: String, cursor: String?) async throws -> ItemsPage<RoomInvitation>
+    func roomSummary(_ id: String) async throws -> RoomEntry
     func room(_ id: String) async throws -> RoomInfo
     func startRoom(_ options: RoomOptions) async throws -> RoomJoin
     func editRoom(_ id: String, options: RoomOptions) async throws -> RoomInfo
@@ -149,7 +164,8 @@ public protocol VoiceService: ServerEmojiSource {
     func heartbeat(_ id: String, session: String) async throws
     func renewGrant(_ id: String, session: String) async throws -> RoomGrant
     func mic(_ id: String, session: String, on: Bool) async throws
-    func signal(_ id: String, json: String) async throws
+    /// `key` stays the same when the same signal is sent again.
+    func signal(_ id: String, json: String, key: String) async throws
     func voiceStream(_ id: String, session: String, receive: @escaping @Sendable (VoiceEvent) async throws -> Void)
         async throws
     func perform(_ command: VoiceCommand, in id: String) async throws -> RoomInfo?
