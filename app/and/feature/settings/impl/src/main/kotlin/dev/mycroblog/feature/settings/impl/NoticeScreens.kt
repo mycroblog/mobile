@@ -27,11 +27,11 @@ import dev.mycroblog.core.model.NoticeSender
 
 /** What a notification is about, as the delivery settings group it. */
 internal enum class NoticeGroup(@param:StringRes val label: Int) {
-    POSTS(R.string.notice_group_posts),
-    PEOPLE(R.string.notice_group_people),
-    EVENTS(R.string.notice_group_events),
-    SERVER(R.string.notice_group_server),
-    STAFF(R.string.notice_group_staff),
+    POSTS(R.string.pref_notice_group_posts),
+    PEOPLE(R.string.pref_notice_group_people),
+    EVENTS(R.string.pref_notice_group_events),
+    SERVER(R.string.pref_notice_group_server),
+    STAFF(R.string.pref_notice_group_staff),
 }
 
 @Composable
@@ -167,35 +167,35 @@ internal val NoticeKind.group: NoticeGroup
 
 private val NoticeKind.label: Int
     @StringRes get() = when (this) {
-        NoticeKind.MENTION -> R.string.notice_mention
-        NoticeKind.QUOTE -> R.string.notice_quote
-        NoticeKind.BOOST -> R.string.notice_boost
-        NoticeKind.FAVOURITE -> R.string.notice_favourite
-        NoticeKind.REACTION -> R.string.notice_reaction
-        NoticeKind.INTERACTION_REQUEST -> R.string.notice_interaction_request
-        NoticeKind.STATUS -> R.string.notice_status
-        NoticeKind.POLL_CLOSED -> R.string.notice_poll_closed
-        NoticeKind.SCHEDULED_STATUS_FAILED -> R.string.notice_scheduled_status_failed
-        NoticeKind.AUTO_DELETE_LIMIT -> R.string.notice_auto_delete_limit
-        NoticeKind.FOLLOW -> R.string.notice_follow
-        NoticeKind.FOLLOW_REQUEST -> R.string.notice_follow_request
-        NoticeKind.FOLLOW_ACCEPTED -> R.string.notice_follow_accepted
-        NoticeKind.ACCOUNT_MOVED -> R.string.notice_account_moved
-        NoticeKind.EVENT -> R.string.notice_event
-        NoticeKind.VOICE -> R.string.notice_voice
-        NoticeKind.ANNOUNCEMENT -> R.string.notice_announcement
-        NoticeKind.MODERATION -> R.string.notice_moderation
-        NoticeKind.SUPPORTER -> R.string.notice_supporter
-        NoticeKind.SERVICE_CLOSURE -> R.string.notice_service_closure
-        NoticeKind.ADMIN_REPORT -> R.string.notice_admin_report
-        NoticeKind.ADMIN_SIGN_UP -> R.string.notice_admin_sign_up
-        NoticeKind.ADMIN_APPEAL -> R.string.notice_admin_appeal
-        NoticeKind.ADMIN_CUSTOM_EMOJI_REQUEST -> R.string.notice_admin_custom_emoji_request
-        NoticeKind.ADMIN_ACCOUNT_MOVED -> R.string.notice_admin_account_moved
-        NoticeKind.ADMIN_WEBHOOK_DISABLED -> R.string.notice_admin_webhook_disabled
-        NoticeKind.ADMIN_HOOK_FAILING -> R.string.notice_admin_hook_failing
-        NoticeKind.ADMIN_HOOK_APPEAL -> R.string.notice_admin_hook_appeal
-        NoticeKind.ADMIN_DOMAIN_LIST_FAILING -> R.string.notice_admin_domain_list_failing
-        NoticeKind.ADMIN_SERVICE_CLOSURE_DUE -> R.string.notice_admin_service_closure_due
-        NoticeKind.ADMIN_ERROR_GROUP -> R.string.notice_admin_error_group
+        NoticeKind.MENTION -> R.string.pref_notice_mention
+        NoticeKind.QUOTE -> R.string.pref_notice_quote
+        NoticeKind.BOOST -> R.string.pref_notice_boost
+        NoticeKind.FAVOURITE -> R.string.pref_notice_favourite
+        NoticeKind.REACTION -> R.string.pref_notice_reaction
+        NoticeKind.INTERACTION_REQUEST -> R.string.pref_notice_interaction_request
+        NoticeKind.STATUS -> R.string.pref_notice_status
+        NoticeKind.POLL_CLOSED -> R.string.pref_notice_poll_closed
+        NoticeKind.SCHEDULED_STATUS_FAILED -> R.string.pref_notice_scheduled_status_failed
+        NoticeKind.AUTO_DELETE_LIMIT -> R.string.pref_notice_auto_delete_limit
+        NoticeKind.FOLLOW -> R.string.pref_notice_follow
+        NoticeKind.FOLLOW_REQUEST -> R.string.pref_notice_follow_request
+        NoticeKind.FOLLOW_ACCEPTED -> R.string.pref_notice_follow_accepted
+        NoticeKind.ACCOUNT_MOVED -> R.string.pref_notice_account_moved
+        NoticeKind.EVENT -> R.string.pref_notice_event
+        NoticeKind.VOICE -> R.string.pref_notice_voice
+        NoticeKind.ANNOUNCEMENT -> R.string.pref_notice_announcement
+        NoticeKind.MODERATION -> R.string.pref_notice_moderation
+        NoticeKind.SUPPORTER -> R.string.pref_notice_supporter
+        NoticeKind.SERVICE_CLOSURE -> R.string.pref_notice_service_closure
+        NoticeKind.ADMIN_REPORT -> R.string.pref_notice_admin_report
+        NoticeKind.ADMIN_SIGN_UP -> R.string.pref_notice_admin_sign_up
+        NoticeKind.ADMIN_APPEAL -> R.string.pref_notice_admin_appeal
+        NoticeKind.ADMIN_CUSTOM_EMOJI_REQUEST -> R.string.pref_notice_admin_custom_emoji_request
+        NoticeKind.ADMIN_ACCOUNT_MOVED -> R.string.pref_notice_admin_account_moved
+        NoticeKind.ADMIN_WEBHOOK_DISABLED -> R.string.pref_notice_admin_webhook_disabled
+        NoticeKind.ADMIN_HOOK_FAILING -> R.string.pref_notice_admin_hook_failing
+        NoticeKind.ADMIN_HOOK_APPEAL -> R.string.pref_notice_admin_hook_appeal
+        NoticeKind.ADMIN_DOMAIN_LIST_FAILING -> R.string.pref_notice_admin_domain_list_failing
+        NoticeKind.ADMIN_SERVICE_CLOSURE_DUE -> R.string.pref_notice_admin_service_closure_due
+        NoticeKind.ADMIN_ERROR_GROUP -> R.string.pref_notice_admin_error_group
     }

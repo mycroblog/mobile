@@ -44,7 +44,7 @@
     <string name="voice_opening_post">ルーム開始時の投稿</string>
     <string name="voice_save">保存</string>
     <string name="voice_restricted">このルームは開催中ですが、このアカウントでは利用できません。</string>
-    <string name="voice_ended">このルームは終了しました</string>
+    <string name="voice_room_ended">このルームは終了しました</string>
     <string name="voice_controls">通知をオンにして、アプリの外からも通話を操作</string>
     <string name="voice_return">ルームに戻る</string>
     <string name="voice_other_account">別のアカウントでボイスチャットに参加中です。</string>
@@ -71,7 +71,7 @@
     <string name="voice_react">リアクション</string>
     <string name="voice_view_profile">プロフィールを見る</string>
     <string name="voice_unmute">ミュートを解除</string>
-    <string name="voice_join">参加</string>
+    <string name="voice_room_join">参加</string>
     <string name="voice_join_muted">マイクはオフの状態で参加します。</string>
     <string name="voice_output">音声の出力先</string>
     <string name="voice_output_speaker">スピーカー</string>

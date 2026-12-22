@@ -72,11 +72,11 @@
     <string name="pref_retention">投稿の削除</string>
     <string name="pref_retention_boosts">ブースト数で残す投稿</string>
     <string name="pref_retention_favourites">お気に入り数で残す投稿</string>
-    <string name="notice_group_posts">投稿</string>
-    <string name="notice_group_people">人</string>
-    <string name="notice_group_events">イベントと音声</string>
-    <string name="notice_group_server">サーバーからのお知らせ</string>
-    <string name="notice_group_staff">サーバーの管理</string>
+    <string name="pref_notice_group_posts">投稿</string>
+    <string name="pref_notice_group_people">人</string>
+    <string name="pref_notice_group_events">イベントと音声</string>
+    <string name="pref_notice_group_server">サーバーからのお知らせ</string>
+    <string name="pref_notice_group_staff">サーバーの管理</string>
     <string name="tags_add">ハッシュタグを追加</string>
     <string name="tags_label">ハッシュタグ</string>
     <string name="tags_empty">注目のハッシュタグはありません</string>

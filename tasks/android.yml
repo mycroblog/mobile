@@ -17,12 +17,13 @@ tasks:
       - scripts/check/run.sh android-verify
 
   check:
-    desc: Build the Android app and every module, failing on a dependency between modules that ADR-0010 §6 forbids, on Kotlin that ktlint or Android Lint rejects, and on layout by device, orientation or screen (ADR-0010 §4)
+    desc: Build the Android app and every module, failing on a dependency between modules that ADR-0010 §6 forbids, on Kotlin that ktlint or Android Lint rejects, on layout by device, orientation or screen (ADR-0010 §4), and on a resource name that two modules define
     dir: "{{.ROOT_DIR}}"
     cmds:
       - scripts/check/run.sh android-build
       - scripts/check/run.sh android-lint
       - scripts/check/run.sh android-layout
+      - scripts/check/run.sh android-resources
 
   format:
     desc: Format the hand-written Kotlin of app/and with ktlint, as .editorconfig says

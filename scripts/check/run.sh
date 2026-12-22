@@ -858,8 +858,22 @@ check_android_verify() {
   local failed=0
   android_ktlint || { echo 'android:check failed: run task android:format and fix remaining ktlint errors.' >&2; failed=1; }
   (check_android_layout) || failed=1
+  (check_android_resources) || failed=1
   check_android_test assembleDebug lint || failed=1
   return "$failed"
+}
+
+# The resources of every module end in one table, where a name that two modules define keeps the value of one of them.
+check_android_resources() {
+  local twice
+  twice="$(cd "$ANDROID_APP" && find . -path '*/src/main/res/values/*.xml' -not -path '*/build/*' \
+    -exec grep -HoE '<(string|plurals|string-array|color|dimen|style|bool|integer) name="[^"]+"' {} + |
+    sed -E 's#^\./(.*)/src/main/res/[^:]*:<([a-z-]+) name="([^"]+)"#\2 \3 \1#' | sort -u |
+    awk '{ key = $1 " " $2; count[key]++; modules[key] = modules[key] " " $3 }
+      END { for (key in count) if (count[key] > 1) print key ":" modules[key] }' | sort)"
+  [[ -z "$twice" ]] && return
+  printf '%s\n' "$twice" >&2
+  fail 'the modules above define a resource of the same name, and the app shows the text of only one of them: rename it in one module, with the prefix of that module.'
 }
 
 check_android_test() {
@@ -953,6 +967,7 @@ case "${1:-}" in
   android-lint) check_android_lint ;;
   android-format) check_android_format ;;
   android-layout) check_android_layout ;;
+  android-resources) check_android_resources ;;
   android-verify) check_android_verify ;;
   android-quick) android_gradle :core:model:test :feature:timeline:impl:testDebugUnitTest :feature:settings:impl:compileDebugKotlin ;;
   android-test) check_android_test ;;
