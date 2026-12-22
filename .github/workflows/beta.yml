@@ -20,7 +20,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # the login to Firebase, which takes no key
+  id-token: write # the login to Google Cloud, which takes no key
 
 concurrency:
   group: beta-${{ inputs.platform }}
@@ -39,6 +39,7 @@ jobs:
       BETA_BUILD_NUMBER: ${{ inputs.build_number }}
       BETA_LANE: ${{ inputs.destination == 'firebase' && 'firebase' || inputs.destination == 'store' && 'beta' || 'package_beta' }}
       FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+      IOS_PROFILE_KIND: ${{ inputs.destination == 'firebase' && 'adhoc' || 'appstore' }}
       FASTLANE_SKIP_UPDATE_CHECK: '1'
       FASTLANE_OPT_OUT_USAGE: '1'
     steps:
@@ -63,6 +64,45 @@ jobs:
           bundler-cache: true
       - name: Check beta settings
         run: bundle exec ruby fastlane/test_beta.rb
+      # The environment itself may read its own secrets of Secret Manager (mycroblog/infra, service/gcp/mobile-secrets.tf).
+      - name: Log in to read the signing files
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+      # One step has one encoding. Text stays text: the log hides a value only in the form that it was read in.
+      - id: ios-files
+        if: inputs.platform == 'ios'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          encoding: base64
+          secrets: |-
+            certificate:mycroblog/mobile-ios-distribution-p12
+            app-profile:mycroblog/mobile-ios-${{ env.IOS_PROFILE_KIND }}-app-profile
+            share-profile:mycroblog/mobile-ios-${{ env.IOS_PROFILE_KIND }}-share-profile
+            notification-profile:mycroblog/mobile-ios-${{ env.IOS_PROFILE_KIND }}-notification-profile
+            ${{ inputs.destination == 'store' && 'asc-key:mycroblog/mobile-asc-key' || '' }}
+      - id: ios-text
+        if: inputs.platform == 'ios'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            password:mycroblog/mobile-ios-distribution-password
+            ${{ inputs.destination == 'store' && 'asc-key-id:mycroblog/mobile-asc-key-id' || '' }}
+            ${{ inputs.destination == 'store' && 'asc-issuer-id:mycroblog/mobile-asc-issuer-id' || '' }}
+      - id: android-files
+        if: inputs.platform == 'android'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          encoding: base64
+          secrets: keystore:mycroblog/mobile-android-keystore
+      - id: android-text
+        if: inputs.platform == 'android'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            key-alias:mycroblog/mobile-android-key-alias
+            store-password:mycroblog/mobile-android-store-password
+            key-password:mycroblog/mobile-android-key-password
       - id: google
         if: inputs.destination == 'firebase'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -72,24 +112,24 @@ jobs:
       - name: Build for iOS
         if: inputs.platform == 'ios'
         env:
-          IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
-          IOS_DISTRIBUTION_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
-          IOS_APP_PROFILE_BASE64: ${{ inputs.destination == 'firebase' && secrets.IOS_ADHOC_APP_PROFILE_BASE64 || inputs.destination != 'firebase' && secrets.IOS_APP_PROFILE_BASE64 || '' }}
-          IOS_SHARE_PROFILE_BASE64: ${{ inputs.destination == 'firebase' && secrets.IOS_ADHOC_SHARE_PROFILE_BASE64 || inputs.destination != 'firebase' && secrets.IOS_SHARE_PROFILE_BASE64 || '' }}
-          IOS_NOTIFICATION_PROFILE_BASE64: ${{ inputs.destination == 'firebase' && secrets.IOS_ADHOC_NOTIFICATION_PROFILE_BASE64 || inputs.destination != 'firebase' && secrets.IOS_NOTIFICATION_PROFILE_BASE64 || '' }}
-          ASC_KEY_ID: ${{ inputs.destination == 'store' && secrets.ASC_KEY_ID || '' }}
-          ASC_ISSUER_ID: ${{ inputs.destination == 'store' && secrets.ASC_ISSUER_ID || '' }}
-          ASC_KEY_BASE64: ${{ inputs.destination == 'store' && secrets.ASC_KEY_BASE64 || '' }}
+          IOS_DISTRIBUTION_P12_BASE64: ${{ steps.ios-files.outputs.certificate }}
+          IOS_DISTRIBUTION_PASSWORD: ${{ steps.ios-text.outputs.password }}
+          IOS_APP_PROFILE_BASE64: ${{ steps.ios-files.outputs.app-profile }}
+          IOS_SHARE_PROFILE_BASE64: ${{ steps.ios-files.outputs.share-profile }}
+          IOS_NOTIFICATION_PROFILE_BASE64: ${{ steps.ios-files.outputs.notification-profile }}
+          ASC_KEY_ID: ${{ steps.ios-text.outputs.asc-key-id }}
+          ASC_ISSUER_ID: ${{ steps.ios-text.outputs.asc-issuer-id }}
+          ASC_KEY_BASE64: ${{ steps.ios-files.outputs.asc-key }}
           FIREBASE_CREDENTIALS_PATH: ${{ steps.google.outputs.credentials_file_path }}
           IOS_BETA_PUSH: ${{ vars.IOS_BETA_PUSH }}
         run: ruby fastlane/ci.rb ios "$BETA_LANE"
       - name: Build for Android
         if: inputs.platform == 'android'
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ steps.android-files.outputs.keystore }}
+          ANDROID_KEY_ALIAS: ${{ steps.android-text.outputs.key-alias }}
+          ANDROID_STORE_PASSWORD: ${{ steps.android-text.outputs.store-password }}
+          ANDROID_KEY_PASSWORD: ${{ steps.android-text.outputs.key-password }}
           FIREBASE_CREDENTIALS_PATH: ${{ steps.google.outputs.credentials_file_path }}
           PLAY_SERVICE_ACCOUNT_BASE64: ${{ inputs.destination == 'store' && secrets.PLAY_SERVICE_ACCOUNT_BASE64 || '' }}
         run: ruby fastlane/ci.rb android "$BETA_LANE"
