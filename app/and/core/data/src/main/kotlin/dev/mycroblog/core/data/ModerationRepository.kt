@@ -20,6 +20,7 @@ import dev.mycroblog.core.api.models.ReportCategory
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.model.AppealResult
 import dev.mycroblog.core.model.Moderation
 import dev.mycroblog.core.model.ModerationDecision
@@ -98,12 +99,9 @@ class ModerationRepository @Inject constructor(
             ModerationPage(rows.drop(1).mapNotNull { it.entry.decision() }, head.entry.cursor)
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
-    override suspend fun loadHistory(context: ReaderContext, older: Boolean) {
-        val before = if (older) dao.social(context.key, HISTORY) else emptyList()
-        val cursor = before.firstOrNull()?.cursor
-        if (older && cursor == null) return
+    override suspend fun loadHistory(context: ReaderContext, older: Boolean) = dao.journal.asking { asked ->
+        val cursor = if (older) dao.social(context.key, HISTORY).firstOrNull()?.cursor ?: return else null
         val page = load(context) { ModerationClient(it).listOwnModerationActions(cursor = cursor?.let(::queryValue)) }
-        val rows = before.drop(1) + page.items.map { it.decision().entry(context) }
         val head = SocialEntity(
             context.key,
             HISTORY,
@@ -113,7 +111,18 @@ class ModerationRepository @Inject constructor(
             loadedAt = System.currentTimeMillis(),
         )
         accounts.writeIfSignedIn(context) {
-            dao.writeSocial(head, rows.distinctBy { it.id }, emptyList(), emptyList())
+            dao.atomically {
+                val stored = dao.social(context.key, HISTORY)
+                if (dao.journal.takesPage(context.key, HISTORY, cursor, stored.firstOrNull()?.cursor, asked)) {
+                    // An appeal sent meanwhile is known to the store alone.
+                    val appealed = stored.drop(1).filter {
+                        dao.journal.isChanged(context.key, Part.Entry(HISTORY, it.id), asked)
+                    }.associateBy { it.id }
+                    val answered = page.items.map { it.decision().entry(context) }.map { appealed[it.id] ?: it }
+                    val rows = if (older) stored.drop(1) + answered else answered
+                    dao.writeSocial(head, rows.distinctBy { it.id }, emptyList(), emptyList())
+                }
+            }
         }
     }
 
@@ -122,8 +131,10 @@ class ModerationRepository @Inject constructor(
             ModerationClient(it).appealModerationAction(AppealModerationActionRequest(text), UUID.fromString(id), key)
         }.decision()
         accounts.writeIfSignedIn(context) {
-            val row = dao.social(context.key, HISTORY).find { it.id == updated.id }
-            if (row != null) dao.setSocial(listOf(updated.entry(context).copy(position = row.position)))
+            dao.atomically {
+                val row = dao.social(context.key, HISTORY).find { it.id == updated.id }
+                if (row != null) dao.setSocial(listOf(updated.entry(context).copy(position = row.position)))
+            }
         }
         return updated
     }

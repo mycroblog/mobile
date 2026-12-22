@@ -63,6 +63,8 @@ class StoreOrderTest {
 
     @Volatile private var notices = emptyList<Int>()
 
+    @Volatile private var heldBack = 1
+
     @Volatile private var conversations = emptyList<JsonObject>()
 
     /** The requests that wait until the test lets them go, and those that arrived. */
@@ -91,7 +93,9 @@ class StoreOrderTest {
 
             "conversations" -> items(conversations)
 
-            "accounts/relationships", "events" -> items(emptyList())
+            "notifications/requests/summary" -> """{"notifications_count":$heldBack,"accounts_count":1}"""
+
+            "accounts/relationships", "events", "follow_requests", "interaction_requests" -> items(emptyList())
 
             else -> when {
                 path.endsWith("/context") -> """{"ancestors":[],"descendants":[]}"""
@@ -406,5 +410,29 @@ class StoreOrderTest {
         eventually { notifications.state(context).first().unreadCount == 3 }
         assertEquals(1, asked.count { it == "notifications/marker" })
         following.cancelAndJoin()
+    }
+
+    @Test
+    fun whatAnEventSaysOfTheRequestsStays() = test {
+        val following = launch { notifications.stream(context) {} }
+        eventually { notifications.state(context).first().loaded }
+        hold(SUMMARY)
+        val loading = launch { notifications.refreshRequests(context) }
+        waitFor(SUMMARY)
+        val data = """{"notifications_count":5,"accounts_count":2}"""
+        events.writeStringUtf8("event: notification_requests\ndata: $data\n\n")
+        events.flush()
+        eventually { notifications.requests(context).first().held == 5L }
+        release(SUMMARY)
+        loading.join()
+        assertEquals(5L, notifications.requests(context).first().held)
+        heldBack = 3
+        notifications.refreshRequests(context)
+        assertEquals(3L, notifications.requests(context).first().held)
+        following.cancelAndJoin()
+    }
+
+    private companion object {
+        const val SUMMARY = "notifications/requests/summary"
     }
 }

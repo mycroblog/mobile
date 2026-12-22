@@ -102,6 +102,19 @@ internal class WriteJournal {
     fun isNewer(context: String, part: Part, asked: Long): Boolean =
         isChanged(context, part, asked) || (answered[context to part] ?: 0) > asked
 
+    /**
+     * Whether a page asked for at [asked] is to be written into the list [name], whose stored cursor is [stored]: one
+     * that follows the cursor [after] only while the list still ends there, and the newest one unless a newer answer
+     * or a change of the whole list is there.
+     */
+    fun takesPage(context: String, name: String, after: String?, stored: String?, asked: Long): Boolean {
+        if (after != null) return after == stored
+        val order = Part.Order(name)
+        if (isNewer(context, order, asked)) return false
+        answered(context, order, asked)
+        return true
+    }
+
     @Synchronized
     fun removedPosts(context: String, asked: Long): List<String> = removed.mapNotNull { (key, time) ->
         (key.second as? Part.Post)?.id?.takeIf { key.first == context && time > asked }

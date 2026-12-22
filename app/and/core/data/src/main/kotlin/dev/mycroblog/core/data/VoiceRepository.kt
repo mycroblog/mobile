@@ -81,21 +81,9 @@ class VoiceRepository @Inject constructor(
 
     override fun list(context: ReaderContext, query: RoomQuery) = rooms.list(context, query)
 
-    override suspend fun load(context: ReaderContext, query: RoomQuery, older: Boolean) {
-        val before = list(context, query).first()
-        val cursor = if (older) before?.next ?: return else null
-        val page = page(context, query, cursor?.let(::queryValue))
-        val known = before?.entries.orEmpty()
-        val overlap = known.indexOfLast { room -> page.entries.any { it.id == room.id } }
-        rooms.keep(
-            context,
-            query,
-            when {
-                older -> RoomPage(known + page.entries, page.next)
-                overlap < 0 || page.next == null -> page
-                else -> RoomPage(page.entries + known.drop(overlap + 1), before?.next)
-            },
-        )
+    override suspend fun load(context: ReaderContext, query: RoomQuery, older: Boolean) = rooms.asking { asked ->
+        val after = if (older) list(context, query).first()?.next ?: return else null
+        rooms.keep(context, query, page(context, query, after?.let(::queryValue)), after, asked)
     }
 
     private suspend fun page(context: ReaderContext, query: RoomQuery, cursor: String?): RoomPage {
@@ -137,18 +125,15 @@ class VoiceRepository @Inject constructor(
 
     override fun invitations(context: ReaderContext, id: String) = rooms.invitations(context, id)
 
-    override suspend fun loadInvitations(context: ReaderContext, id: String, older: Boolean) {
-        val before = invitations(context, id).first()
-        val cursor = if (older) before?.next ?: return else null
-        val page = call(context) { listVoiceInvitations(UUID.fromString(id), cursor = cursor?.let(::queryValue)) }
-        val entries = page.items.map { it.model() }
-        val known = before?.entries.orEmpty().takeIf { older }.orEmpty()
-        rooms.keep(context, id, RoomInvitations(known + entries, page.nextCursor))
+    override suspend fun loadInvitations(context: ReaderContext, id: String, older: Boolean) = rooms.asking { asked ->
+        val after = if (older) invitations(context, id).first()?.next ?: return else null
+        val page = call(context) { listVoiceInvitations(UUID.fromString(id), cursor = after?.let(::queryValue)) }
+        rooms.keep(context, id, RoomInvitations(page.items.map { it.model() }, page.nextCursor), after, asked)
     }
 
     override fun room(context: ReaderContext, id: String) = rooms.room(context, id)
 
-    override suspend fun loadRoom(context: ReaderContext, id: String) {
+    override suspend fun loadRoom(context: ReaderContext, id: String) = rooms.asking { asked ->
         val room = UUID.fromString(id)
         val view = try {
             RoomView(call(context) { getVoiceRoom(room) }.model())
@@ -167,7 +152,7 @@ class VoiceRepository @Inject constructor(
                 ),
             )
         }
-        rooms.keep(context, id, view)
+        rooms.keep(context, id, view, asked)
     }
 
     override suspend fun open(context: ReaderContext, settings: VoiceSettings) = with(settings) {

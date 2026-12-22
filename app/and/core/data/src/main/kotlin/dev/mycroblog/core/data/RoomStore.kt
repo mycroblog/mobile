@@ -3,6 +3,7 @@ package dev.mycroblog.core.data
 import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.SocialRow
 import dev.mycroblog.core.data.store.TimelineDao
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
@@ -40,9 +41,12 @@ private data class MemberRecord(
  * The voice rooms as they were read last, among the ordered references of [SocialEntity]: the lists of the lobby, each
  * room with the people in it, and who is invited.
  */
-internal class RoomStore(private val dao: TimelineDao, private val accounts: AccountRepository) {
+internal class RoomStore(val dao: TimelineDao, private val accounts: AccountRepository) {
     private val json = storeJson()
     private val people = DecodedCache(Account.serializer())
+
+    /** Runs [block], which reads what it writes here, with the time at which it asked. */
+    suspend inline fun asking(block: suspend (Long) -> Unit) = dao.journal.asking(block)
 
     private val RoomQuery.feed get() = if (history) "VOICE_HISTORY" else "VOICE_ROOMS:${tag.removePrefix("#")}"
     private fun room(id: String) = "VOICE_ROOM:$id"
@@ -55,12 +59,49 @@ internal class RoomStore(private val dao: TimelineDao, private val accounts: Acc
         )
     }
 
-    suspend fun keep(context: ReaderContext, query: RoomQuery, page: RoomPage) = write(
-        context,
-        head(context, query.feed).copy(cursor = page.next),
-        page.entries.distinctBy { it.id }.map { it.row(context, query.feed) },
-        page.entries.mapNotNull { it.host },
-    )
+    /** Puts the page asked for at [asked] above the rooms it does not reach, or after the cursor [after]. */
+    suspend fun keep(context: ReaderContext, query: RoomQuery, page: RoomPage, after: String?, asked: Long) {
+        val feed = query.feed
+        keepPage(context, feed, page.entries.mapNotNull { it.host }, after, page.next, asked) { stored, tail ->
+            val answered = page.entries.map { it.row(context, feed) }
+            if (after != null) {
+                stored + answered to page.next
+            } else {
+                val listed = answered.mapTo(mutableSetOf()) { it.id }
+                val overlap = stored.indexOfLast { it.id in listed }
+                val older = if (overlap < 0 || page.next == null) emptyList() else stored.drop(overlap + 1)
+                answered + older to if (older.isEmpty()) page.next else tail
+            }
+        }
+    }
+
+    /** Writes a page of [feed] with what [merge] makes of the stored entries and their cursor. */
+    private suspend fun keepPage(
+        context: ReaderContext,
+        feed: String,
+        known: List<Account>,
+        after: String?,
+        next: String?,
+        asked: Long,
+        merge: (List<SocialEntity>, String?) -> Pair<List<SocialEntity>, String?>,
+    ) = accounts.writeIfSignedIn(context) {
+        dao.atomically {
+            val stored = dao.social(context.key, feed)
+            val cursor = stored.firstOrNull()?.cursor
+            if (!dao.journal.takesPage(context.key, feed, after, cursor, asked)) return@atomically
+            upsert(context, known, asked)
+            val (rows, end) = merge(stored.drop(1), cursor)
+            dao.writeSocial(
+                head(context, feed).copy(cursor = end),
+                rows.distinctBy { it.id },
+                emptyList(),
+                emptyList(),
+            )
+        }
+    }
+
+    private suspend fun upsert(context: ReaderContext, known: List<Account>, asked: Long?) =
+        dao.upsertAccounts(known.distinctBy { it.id }.map { it.toEntity(context) }, asked)
 
     fun invitations(context: ReaderContext, id: String): Flow<RoomInvitations?> =
         observe(context, guests(id)) { head, rows ->
@@ -70,25 +111,35 @@ internal class RoomStore(private val dao: TimelineDao, private val accounts: Acc
             )
         }
 
-    suspend fun keep(context: ReaderContext, id: String, invitations: RoomInvitations) {
-        val entries = invitations.entries.distinctBy { it.account.id }
-        write(
-            context,
-            head(context, guests(id)).copy(cursor = invitations.next),
-            entries.map { guest(context, id, it.account.id, it.speaker) },
-            entries.map { it.account },
-        )
+    /** Writes a page of the invitations of the room [id]. Who was invited or not any more since [asked] stays so. */
+    suspend fun keep(context: ReaderContext, id: String, page: RoomInvitations, after: String?, asked: Long) {
+        val feed = guests(id)
+        keepPage(context, feed, page.entries.map { it.account }, after, page.next, asked) { stored, _ ->
+            val answered = page.entries.map { guest(context, id, it.account.id, it.speaker) }.filterNot {
+                dao.journal.isRemoved(context.key, Part.Entry(feed, it.id), asked)
+            }
+            val kept = if (after != null) {
+                stored
+            } else {
+                stored.filter { dao.journal.isChanged(context.key, Part.Entry(feed, it.id), asked) }
+            }
+            kept + answered to page.next
+        }
     }
 
     suspend fun invite(context: ReaderContext, id: String, invitation: RoomInvitation) {
         val person = invitation.account
         change(context, id, listOf(person)) { rows ->
+            dao.journal.wrote(context.key, Part.Entry(guests(id), person.id))
             rows.filterNot { it.id == person.id } + guest(context, id, person.id, invitation.speaker)
         }
     }
 
     suspend fun uninvite(context: ReaderContext, id: String, person: String) =
-        change(context, id, emptyList()) { rows -> rows.filterNot { it.id == person } }
+        change(context, id, emptyList()) { rows ->
+            dao.journal.removed(context.key, Part.Entry(guests(id), person))
+            rows.filterNot { it.id == person }
+        }
 
     private suspend fun change(
         context: ReaderContext,
@@ -96,9 +147,12 @@ internal class RoomStore(private val dao: TimelineDao, private val accounts: Acc
         known: List<Account>,
         change: (List<SocialEntity>) -> List<SocialEntity>,
     ) = accounts.writeIfSignedIn(context) {
-        val stored = dao.social(context.key, guests(id))
-        val head = stored.firstOrNull() ?: return@writeIfSignedIn
-        dao.writeSocial(head, change(stored.drop(1)), emptyList(), known.map { it.toEntity(context) })
+        dao.atomically {
+            val stored = dao.social(context.key, guests(id))
+            val rows = change(stored.drop(1))
+            val head = stored.firstOrNull() ?: return@atomically
+            dao.writeSocial(head, rows, emptyList(), known.map { it.toEntity(context) })
+        }
     }
 
     fun room(context: ReaderContext, id: String): Flow<RoomView?> = observe(context, room(id)) { head, rows ->
@@ -116,14 +170,17 @@ internal class RoomStore(private val dao: TimelineDao, private val accounts: Acc
         RoomView(Room(id, record.settings, host, record.count, members, record.canSpeak, record.icon))
     }
 
-    /** The head of a room holds the room itself, with its ID; that of a summary has none. */
-    suspend fun keep(context: ReaderContext, id: String, view: RoomView) {
+    /**
+     * Writes the room as an action of the reader left it, or, with [asked], as it was read then: that never takes the
+     * place of a newer one. The head of a room holds the room itself, with its ID; that of a summary has none.
+     */
+    suspend fun keep(context: ReaderContext, id: String, view: RoomView, asked: Long? = null) {
         val feed = room(id)
         val room = view.room
         if (room == null) {
             val summary = view.summary ?: return
             val head = summary.row(context, feed).copy(id = "", position = -1, loadedAt = System.currentTimeMillis())
-            return write(context, head, emptyList(), listOfNotNull(summary.host))
+            return write(context, head, emptyList(), listOfNotNull(summary.host), asked)
         }
         val record = RoomRecord(room.settings, room.count, room.canSpeak, room.icon)
         write(
@@ -138,6 +195,7 @@ internal class RoomStore(private val dao: TimelineDao, private val accounts: Acc
                 reference(context, feed, it.id, it.id, json.encodeToString(member))
             },
             room.people.map { it.account } + room.host,
+            asked,
         )
     }
 
@@ -158,8 +216,17 @@ internal class RoomStore(private val dao: TimelineDao, private val accounts: Acc
         head: SocialEntity,
         rows: List<SocialEntity>,
         known: List<Account>,
+        asked: Long?,
     ) = accounts.writeIfSignedIn(context) {
-        dao.writeSocial(head, rows, emptyList(), known.distinctBy { it.id }.map { it.toEntity(context) })
+        dao.atomically {
+            if (asked == null) {
+                dao.journal.wrote(context.key, Part.Order(head.feed))
+            } else if (!dao.journal.takesPage(context.key, head.feed, null, null, asked)) {
+                return@atomically
+            }
+            upsert(context, known, asked)
+            dao.writeSocial(head, rows, emptyList(), emptyList())
+        }
     }
 
     private fun <T : Any> observe(

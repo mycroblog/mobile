@@ -15,7 +15,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -100,7 +104,28 @@ class StoredScreensTest {
 
             else -> error(path)
         }
+        gate?.takeIf { request.method == HttpMethod.Get }?.let {
+            gate = null
+            reached.complete(Unit)
+            it.await()
+        }
         respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+    }
+
+    /** Holds back the next answer to a request that reads. */
+    @Volatile private var gate: CompletableDeferred<Unit>? = null
+    private var reached = CompletableDeferred<Unit>()
+
+    /** Runs [body] between the answer to what [load] asks and its writing. */
+    private suspend fun during(load: suspend () -> Unit, body: suspend () -> Unit) = coroutineScope {
+        val answer = CompletableDeferred<Unit>()
+        reached = CompletableDeferred()
+        gate = answer
+        val loading = launch(Dispatchers.Default) { load() }
+        reached.await()
+        body()
+        answer.complete(Unit)
+        loading.join()
     }
 
     // Each is new, as after a restart.
@@ -199,5 +224,40 @@ class StoredScreensTest {
         assertEquals(listOf(first.id, FakeMy.id(9)), page.items.map { it.id })
         assertEquals(listOf("lifted", "active"), page.items.map { it.state })
         assertNull(page.cursor)
+    }
+
+    @Test
+    fun aSlowAnswerLeavesWhatTheReaderChangedMeanwhile() = runBlocking {
+        val carol = host.getValue("id").let { (it as JsonPrimitive).content }
+        rooms.loadInvitations(context, id)
+        during({ rooms.loadInvitations(context, id) }) { rooms.act(context, id, RoomAction.UNINVITE, carol) }
+        assertEquals(0, rooms.invitations(context, id).first()?.entries?.size)
+
+        rooms.loadRoom(context, id)
+        val settings = checkNotNull(rooms.room(context, id).first()?.room).settings
+        during({ rooms.loadRoom(context, id) }) {
+            rooms.edit(context, id, settings, settings.copy(description = "Music"))
+        }
+        assertEquals("Music", rooms.room(context, id).first()?.room?.settings?.description)
+
+        moderation.loadHistory(context)
+        val first = checkNotNull(moderation.history(context).first()).items.first()
+        during({ moderation.loadHistory(context) }) { moderation.appeal(context, first.id, "Please look again", "key") }
+        assertEquals("lifted", moderation.history(context).first()?.items?.single()?.state)
+    }
+
+    @Test
+    fun aPageThatFollowsNothingAnyMoreIsLeftOut() = runBlocking {
+        rooms.load(context, RoomQuery())
+        moderation.loadHistory(context)
+        suspend fun endsHere(feed: String) {
+            val head = database.timelines().social(context.key, feed).first()
+            database.timelines().setSocial(listOf(head.copy(cursor = "another")))
+        }
+        during({ rooms.load(context, RoomQuery(), older = true) }) { endsHere("VOICE_ROOMS:") }
+        during({ moderation.loadHistory(context, older = true) }) { endsHere("MODERATION") }
+        assertEquals(listOf(1, 2).map(FakeMy::id), lobby()?.entries?.map { it.id })
+        assertEquals("another", lobby()?.next)
+        assertEquals(1, moderation.history(context).first()?.items?.size)
     }
 }
