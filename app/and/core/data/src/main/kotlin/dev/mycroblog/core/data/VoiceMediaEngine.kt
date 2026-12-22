@@ -10,7 +10,11 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Handler
 import android.os.Looper
+import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.VoiceMedia
+import dev.mycroblog.core.model.VoiceSound
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -28,6 +32,7 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     private val main = Handler(Looper.getMainLooper())
     private val audio = checkNotNull(context.getSystemService(AudioManager::class.java))
     private val networks = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
+    override val sound = MutableStateFlow(VoiceSound())
     private var playback = true
     private var pauseMic: (() -> Unit)? = null
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -39,11 +44,11 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
                 when (change) {
                     AudioManager.AUDIOFOCUS_GAIN -> playback(true)
 
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> playback(
-                        false,
-                    )
-
-                    AudioManager.AUDIOFOCUS_LOSS -> fail()
+                    // The call goes on without sound. Only a passing loss ends by itself; the reader ends another.
+                    AudioManager.AUDIOFOCUS_LOSS,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+                    -> playback(false)
                 }
             }
         }, main).build()
@@ -52,6 +57,21 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
         playback = enabled
         if (!enabled) pauseMic?.invoke()
         peers.values.toList().forEach { it.playback(enabled) }
+        sound.update { it.copy(paused = !enabled) }
+    }
+
+    override fun resume() {
+        if (active === lease && audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            playback(true)
+        }
+    }
+
+    private val route = VoiceRoute(audio, main) { outputs, output ->
+        sound.update { it.copy(outputs = outputs, output = output) }
+    }
+
+    override fun play(output: AudioOutput) {
+        if (active === lease) route.choose(output)
     }
 
     override fun interrupted(action: () -> Unit) {
@@ -72,13 +92,29 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     private var socket: WebSocket? = null
     private val peers = mutableMapOf<String, VoicePeer>()
     private val early = mutableListOf<MediaSignal>()
-    private lateinit var send: (String) -> Unit
+    private lateinit var send: (String, String) -> Unit
     private lateinit var renew: () -> Unit
     private var failed: (() -> Unit)? = null
     private lateinit var roster: VoiceRoster
     private var current: MediaGrant? = null
 
-    override fun start(session: String, grant: String, send: (String) -> Unit, renew: () -> Unit, failed: () -> Unit) {
+    /** How often in a row the media node was lost, for the pause before the next attempt. */
+    private var losses = 0
+    private val renewal = Runnable { renew() }
+    private val levels = object : Runnable {
+        override fun run() {
+            measure()
+            main.postDelayed(this, LEVEL_MILLIS)
+        }
+    }
+
+    override fun start(
+        session: String,
+        grant: String,
+        send: (to: String, signal: String) -> Unit,
+        renew: () -> Unit,
+        failed: () -> Unit,
+    ) {
         if (active != null || session.isBlank()) return failed()
         active = lease
         this.send = send
@@ -89,9 +125,11 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
             check(audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
             previousMode = audio.mode
             audio.mode = AudioManager.MODE_IN_COMMUNICATION
+            route.open()
             networks.registerDefaultNetworkCallback(monitor, main)
             factory = PeerConnectionFactory.builder().createPeerConnectionFactory()
             updateGrant(grant)
+            main.postDelayed(levels, LEVEL_MILLIS)
         } catch (_: RuntimeException) {
             fail()
         }
@@ -116,6 +154,24 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
             fail()
         }
     }
+
+    /** Tells whose voice is heard. A level that arrives after a peer closed counts for nobody. */
+    private fun measure() {
+        val heard = peers.toMap()
+        if (heard.isEmpty()) return talk(emptySet())
+        val talking = mutableSetOf<String>()
+        var waiting = heard.size
+        heard.values.forEach { peer ->
+            peer.talking { accounts ->
+                main.post {
+                    talking += accounts
+                    if (--waiting == 0 && active === lease) talk(talking)
+                }
+            }
+        }
+    }
+
+    private fun talk(accounts: Set<String>) = sound.update { it.copy(talking = accounts) }
 
     private fun configuration(): PeerConnection.RTCConfiguration {
         val grant = checkNotNull(current)
@@ -217,7 +273,13 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
             if (id == NODE) {
                 if (socket?.send(message) == false) reconnect()
             } else {
-                send(message)
+                send(id, message)
+            }
+        },
+        connected = {
+            if (id == NODE) {
+                losses = 0
+                sound.update { it.copy(reconnecting = false) }
             }
         },
         failed = ::fail,
@@ -248,7 +310,12 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
 
     private fun reconnect() {
         disconnect()
-        renew()
+        sound.update { it.copy(reconnecting = true) }
+        // A node that refuses every socket must not be asked for again and again at once.
+        val pause = if (losses == 0) 0L else (1000L shl (losses - 1).coerceAtMost(4))
+        losses++
+        main.removeCallbacks(renewal)
+        main.postDelayed(renewal, pause)
     }
 
     private fun disconnect() {
@@ -277,6 +344,8 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
         active = null
         failed = null
         pauseMic = null
+        main.removeCallbacks(renewal)
+        main.removeCallbacks(levels)
         track?.setEnabled(false)
         disconnect()
         releaseMic()
@@ -284,6 +353,7 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
         factory = null
         current = null
         runCatching { networks.unregisterNetworkCallback(monitor) }
+        route.close()
         previousMode?.let { audio.mode = it }
         previousMode = null
         audio.abandonAudioFocusRequest(focus)
@@ -292,5 +362,6 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     private companion object {
         var active: Any? = null
         const val NODE = ""
+        const val LEVEL_MILLIS = 400L
     }
 }

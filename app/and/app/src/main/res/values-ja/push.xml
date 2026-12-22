@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="push_new">新しい通知</string>
+    <string name="push_mentions">メンションと投稿</string>
+    <string name="push_reactions">リアクション・お気に入り・ブースト</string>
+    <string name="push_follows">フォロー</string>
+    <string name="push_events">イベント</string>
+    <string name="push_voice">ボイスチャット</string>
+    <string name="push_other">その他</string>
 </resources>

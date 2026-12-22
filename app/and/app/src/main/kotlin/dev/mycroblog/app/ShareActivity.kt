@@ -10,29 +10,38 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.core.data.SharedContent
+import dev.mycroblog.core.designsystem.Avatar
+import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MycroblogTheme
+import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.feature.timeline.impl.PostEditor
 
 /** A standard activity returns to the sending app on finish. It never navigates the main activity's stacks. */
@@ -76,7 +85,10 @@ private fun Intent.readShare(app: Context): SharedContent {
     val first = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
     val text = getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: first?.text?.toString()
         ?: first?.uri?.takeIf { it.scheme == "http" || it.scheme == "https" }?.toString().orEmpty()
-    if (mime.startsWith("text/")) return SharedContent(mime, text, emptyList(), multiple)
+    if (mime.startsWith("text/")) {
+        val titled = withTitle(getStringExtra(Intent.EXTRA_SUBJECT), text)
+        return SharedContent(mime, titled, emptyList(), multiple)
+    }
 
     require(flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     val files: List<*> = when {
@@ -100,6 +112,15 @@ private fun Intent.readShare(app: Context): SharedContent {
     return SharedContent(mime, text, uris, multiple)
 }
 
+/** A browser sends the title of a page beside its link. Any other text already says what it is. */
+internal fun withTitle(subject: String?, text: String): String {
+    val title = subject?.trim().orEmpty()
+    val link = text.trim()
+    val bare = Regex("https?://\\S+", RegexOption.IGNORE_CASE).matches(link)
+    return if (bare && title.isNotEmpty() && title != link) "$title\n$link" else text
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShareScreen(model: ShareViewModel, onClose: () -> Unit) {
     val destination = model.destination
@@ -107,30 +128,68 @@ private fun ShareScreen(model: ShareViewModel, onClose: () -> Unit) {
         PostEditor(destination, onClose = onClose)
         return
     }
+    val context = LocalContext.current
+    var opensApp by rememberSaveable { mutableStateOf(false) }
     BackHandler { model.cancel() }
-    LaunchedEffect(model.closed) { if (model.closed) onClose() }
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        ) {
-            val error = model.error
-            when {
-                error != null -> Text(stringResource(error))
-
-                model.choices.isEmpty() -> CircularProgressIndicator()
-
-                else -> {
-                    Text(stringResource(R.string.share_choose_account), style = MaterialTheme.typography.titleLarge)
-                    model.choices.forEach { account ->
-                        Button(onClick = { model.choose(account) }, enabled = !account.needsSignIn) {
-                            Text(account.handle)
-                        }
+    LaunchedEffect(model.closed) {
+        if (!model.closed) return@LaunchedEffect
+        if (opensApp) context.startActivity(Intent(context, MainActivity::class.java).addFlags(NEW_TASK))
+        onClose()
+    }
+    val open = { account: SignedInAccount? ->
+        opensApp = true
+        model.cancel(account)
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (model.choices.isNotEmpty()) Text(stringResource(R.string.share_choose_account))
+                },
+                navigationIcon = {
+                    IconButton({ model.cancel() }) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.share_close))
                     }
+                },
+            )
+        },
+    ) { padding ->
+        val modifier = Modifier.padding(padding)
+        val error = model.error
+        when {
+            error == R.string.share_sign_in -> StateMessage(
+                stringResource(error),
+                modifier,
+                Icons.AutoMirrored.Outlined.Login,
+                action = stringResource(R.string.share_open),
+                onAction = { open(null) },
+            )
+
+            error != null -> StateMessage(stringResource(error), modifier, Icons.Outlined.ErrorOutline)
+
+            model.choices.isEmpty() -> LoadingState(modifier)
+
+            else -> LazyColumn(modifier) {
+                items(model.choices, key = { it.context.key }) { account ->
+                    ShareAccount(account) { if (account.needsSignIn) open(account) else model.choose(account) }
                 }
             }
-            TextButton(onClick = model::cancel) { Text(stringResource(R.string.share_close)) }
         }
     }
 }
+
+@Composable
+private fun ShareAccount(account: SignedInAccount, choose: () -> Unit) {
+    ListItem(
+        onClick = choose,
+        leadingContent = { Avatar(account.avatar) },
+        supportingContent = { Text(account.handle) },
+        trailingContent = if (account.needsSignIn) {
+            { Text(stringResource(R.string.share_sign_in_again), color = MaterialTheme.colorScheme.primary) }
+        } else {
+            null
+        },
+    ) { Text(account.displayName) }
+}
+
+private const val NEW_TASK = Intent.FLAG_ACTIVITY_NEW_TASK

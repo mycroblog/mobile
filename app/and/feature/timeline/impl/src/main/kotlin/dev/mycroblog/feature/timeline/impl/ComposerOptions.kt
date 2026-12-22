@@ -186,7 +186,7 @@ internal fun ComposerOptions(view: ComposeViewModel, draft: PostDraft, close: ()
                 R.string.compose_language,
                 if (draft.language.isBlank()) stringResource(R.string.drafts_default) else languageName(draft.language),
             ) { language = true }
-            if (!view.editing) {
+            if (!view.editing && !view.board) {
                 if (!view.conflict && draft.scheduledAt == null) {
                     OptionRow(Icons.Outlined.Schedule, R.string.drafts_schedule, stringResource(R.string.compose_now)) {
                         schedule = true

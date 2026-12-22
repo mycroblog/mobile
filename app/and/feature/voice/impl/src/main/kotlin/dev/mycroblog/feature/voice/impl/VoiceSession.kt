@@ -4,9 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomEvent
+import dev.mycroblog.core.model.RoomExit
 import dev.mycroblog.core.model.RoomGrant
 import dev.mycroblog.core.model.RoomJoin
 import dev.mycroblog.core.model.TimelineFailure
@@ -14,6 +16,7 @@ import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceMediaFactory
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
+import dev.mycroblog.core.model.VoiceSound
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +41,9 @@ interface VoiceForeground {
     fun stop(token: String)
 }
 
+/** Shows the call [token], and turns its microphone on once the app may use it when [unmute]. */
+data class CallReturn(val token: String, val unmute: Boolean)
+
 @Singleton
 class ActiveVoice @Inject constructor(
     private val api: VoiceRooms,
@@ -47,14 +53,21 @@ class ActiveVoice @Inject constructor(
 ) {
     var current by mutableStateOf<VoiceSession?>(null)
         private set
-    val returnToCall = MutableStateFlow<String?>(null)
+
+    /** A request to show the call, from outside its screen. */
+    val returnToCall = MutableStateFlow<CallReturn?>(null)
+
+    /** Shows the screen of the current call. */
+    fun show(unmute: Boolean = false) {
+        returnToCall.value = current?.let { CallReturn(it.token, unmute) }
+    }
 
     internal fun start(context: ReaderContext, target: String?, create: VoiceSettings?): VoiceSession {
         check(current == null)
         val session = VoiceSession(context, target, api, factory, foreground) { ended ->
             if (current === ended) {
                 current = null
-                returnToCall.compareAndSet(ended.token, null)
+                returnToCall.value = null
             }
         }
         current = session
@@ -89,6 +102,16 @@ class VoiceSession internal constructor(
     var live by mutableStateOf(emptySet<String>())
     var reactions by mutableStateOf(emptyMap<String, String>())
     var connected by mutableStateOf(false)
+    var sound by mutableStateOf(VoiceSound())
+        private set
+    private var interrupted by mutableStateOf(false)
+
+    /** The room is not left, and its connection is made again. */
+    val reconnecting get() = connected && (interrupted || sound.reconnecting)
+
+    /** How the call ended, once it is [closed]. */
+    var exit by mutableStateOf<RoomExit?>(null)
+        private set
 
     private var call by mutableStateOf<Call?>(null)
     val joined get() = call != null
@@ -110,7 +133,7 @@ class VoiceSession internal constructor(
         get() {
             val current = call ?: return null
             val state = room ?: return null
-            if (state.hostId == context.accountId || starting || closed) return null
+            if (state.host.id == context.accountId || starting || closed) return null
             return current.session.takeIf { session ->
                 state.people.firstOrNull { it.session == session && it.id == context.accountId }?.hosting == false
             }
@@ -129,6 +152,8 @@ class VoiceSession internal constructor(
         old.scope.cancel()
         old.media.close()
         connected = false
+        interrupted = false
+        sound = VoiceSound()
         live = emptySet()
         reactions = emptyMap()
         failure = null
@@ -143,7 +168,7 @@ class VoiceSession internal constructor(
         connect(create, true)
         lifetime.launch {
             accounts.accounts.first { list -> list.none { it.context == context && !it.needsSignIn } }
-            finish(false)
+            finish(false, RoomExit.LEFT)
         }
     }
 
@@ -155,29 +180,44 @@ class VoiceSession internal constructor(
                 departing = null
                 if (!closed) begin(context, entry)
             } catch (e: CancellationException) {
-                finish(true)
+                finish(true, RoomExit.LEFT)
                 throw e
             } catch (e: Exception) {
                 failure = (e as? VoiceFailure)?.failure ?: TimelineFailure.Unexpected
-                finish(true)
+                finish(true, RoomExit.LOST)
             } finally {
                 starting = false
             }
         }
     }
 
-    suspend fun leave(nextHost: String?) {
+    /**
+     * Makes [nextHost] the host and leaves. Unlike [hangUp] it waits for the server, which can refuse the new host:
+     * the call then goes on.
+     */
+    suspend fun handOverAndLeave(nextHost: String) {
         val current = call ?: return
-        silence()
         api.leave(context, current.id, current.session, nextHost)
-        if (call === current) finish(false)
+        if (call === current) finish(false, RoomExit.LEFT)
+    }
+
+    /** Takes the audio back from the app that paused it. */
+    fun resume() {
+        call?.media?.resume()
+    }
+
+    fun play(output: AudioOutput) {
+        call?.media?.play(output)
     }
 
     val session get() = call?.session
 
+    /** Whether the person may talk now. */
+    val speaking get() = call?.let { call -> room?.people?.any { it.session == call.session && it.speaker } } == true
+
     fun microphone(on: Boolean) {
         val current = call ?: return
-        if (on && (!connected || room?.people?.any { it.session == current.session && it.speaker } != true)) return
+        if (on && (!connected || !speaking)) return
         if (!on) {
             silence()
         } else {
@@ -237,14 +277,19 @@ class VoiceSession internal constructor(
         call = current
         with(current) {
             media.interrupted { if (call === current && capturing) microphone(false) }
-            media.start(session, entry.grant.json, { signal ->
+            scope.launch { media.sound.collect { sound = it } }
+            media.start(session, entry.grant.json, { recipient, signal ->
+                val key = UUID.randomUUID().toString()
                 launchSafe {
                     signals.withLock {
                         try {
-                            api.signal(context, id, signal)
+                            // A signal for someone who left meanwhile is of no use to anyone.
+                            retrying({ room?.people?.any { it.session == recipient } == true }, { it.passing }) {
+                                api.signal(context, id, signal, key)
+                            }
                         } catch (e: VoiceFailure) {
-                            // A signal rejected after its recipient left does not end our session.
-                            if (e.status != 422) throw e
+                            // A refused signal is about its recipient alone. The peers negotiate again by themselves.
+                            if (e.endsCall) throw e
                         }
                     }
                 }
@@ -256,7 +301,7 @@ class VoiceSession internal constructor(
                     try {
                         api.heartbeat(context, id, session)
                     } catch (e: VoiceFailure) {
-                        if (e.status in listOf(401, 403, 404)) throw e
+                        if (e.endsCall) throw e
                     }
                 }
             }
@@ -285,8 +330,31 @@ class VoiceSession internal constructor(
     }
 
     private fun fail() {
-        finish(true)
+        finish(true, RoomExit.LOST)
         failure = TimelineFailure.NoAnswer
+    }
+
+    /**
+     * Runs [request] until it succeeds, with longer and longer pauses after each failure that [again] accepts. A call
+     * outlives a network that comes and goes. It gives up once nothing is [wanted] any more.
+     */
+    private suspend fun <T> retrying(
+        wanted: () -> Boolean,
+        again: (VoiceFailure) -> Boolean,
+        request: suspend () -> T,
+    ): T? {
+        var pause = 1000L
+        while (wanted()) {
+            try {
+                return request()
+            } catch (e: VoiceFailure) {
+                if (!again(e)) throw e
+                val limit = (e.failure as? TimelineFailure.RateLimited)?.retryAtMillis
+                delay(maxOf(pause, limit?.minus(System.currentTimeMillis()) ?: 0L))
+                pause = (pause * 2).coerceAtMost(MAX_PAUSE)
+            }
+        }
+        return null
     }
 
     private fun Call.schedule(grant: RoomGrant) {
@@ -300,7 +368,8 @@ class VoiceSession internal constructor(
         val active = this
         renewal?.cancel()
         renewal = launchSafe {
-            val grant = api.renew(context, id, session)
+            // The old grant still works for minutes, so only an answer that ends the session ends the call.
+            val grant = checkNotNull(retrying({ true }, { !it.endsCall }) { api.renew(context, id, session) })
             if (call === active) {
                 media.updateGrant(grant.json)
                 schedule(grant)
@@ -314,7 +383,7 @@ class VoiceSession internal constructor(
                 val people = event.room.people
                 val me = people.find { it.session == session && it.id == context.accountId }
                 if (me == null) {
-                    finish(false)
+                    finish(false, RoomExit.LOST)
                     return
                 }
                 if (!me.speaker) silence()
@@ -322,6 +391,7 @@ class VoiceSession internal constructor(
                 waitingForState?.cancel()
                 waitingForState = null
                 connected = true
+                interrupted = false
                 media.state(
                     people.filterNot { it.blocked }.mapNotNull { user -> user.session?.let { it to user.id } }.toMap(),
                     people.filter { it.blocked }.map { it.id },
@@ -346,15 +416,19 @@ class VoiceSession internal constructor(
 
             RoomEvent.Muted -> silence()
 
-            RoomEvent.Closed -> finish(false)
+            RoomEvent.Interrupted -> interrupted = true
+
+            is RoomEvent.Closed -> finish(false, event.exit)
         }
     }
 
-    fun hangUp() = finish(true)
+    /** Leaves at once, whatever the network does, and tells the server in the background. */
+    fun hangUp() = finish(true, RoomExit.LEFT)
 
-    internal fun finish(notify: Boolean) {
+    internal fun finish(notify: Boolean, exit: RoomExit) {
         if (closed) return
         closed = true
+        this.exit = exit
         starting = false
         val old = call
         call = null
@@ -376,14 +450,28 @@ class VoiceSession internal constructor(
         departing = null
         if (notify && retiring != null) {
             CoroutineScope(Dispatchers.IO).launch {
-                withTimeoutOrNull(5000) {
+                withTimeoutOrNull(LEAVE_MILLIS) {
                     try {
-                        api.leave(retiring.context, retiring.id, retiring.session)
+                        retrying({ true }, { it.passing }) {
+                            api.leave(retiring.context, retiring.id, retiring.session)
+                        }
                     } catch (_: VoiceFailure) {
-                        // A disconnected host gets the server grace period to return.
+                        // The server ends a silent session by itself.
                     }
                 }
             }
         }
     }
+
+    private companion object {
+        const val MAX_PAUSE = 10_000L
+        const val LEAVE_MILLIS = 60_000L
+    }
 }
+
+/** The server no longer knows this session or its account. */
+private val VoiceFailure.endsCall get() = status == 401 || status == 403 || status == 404
+
+/** The same request can succeed later. */
+private val VoiceFailure.passing
+    get() = failure == TimelineFailure.NoAnswer || status == 429 || (status ?: 0) >= 500

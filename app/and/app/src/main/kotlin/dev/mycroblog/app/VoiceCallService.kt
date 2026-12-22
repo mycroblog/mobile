@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Person
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.os.Bundle
 import android.os.IBinder
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.lifecycleScope
 import dagger.Binds
 import dagger.Module
@@ -23,9 +25,14 @@ import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.feature.voice.impl.ActiveVoice
 import dev.mycroblog.feature.voice.impl.VoiceForeground
+import dev.mycroblog.feature.voice.impl.VoiceSession
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -34,6 +41,7 @@ private const val TOKEN = "voice.token"
 private const val START = "voice.start"
 private const val MUTE = "voice.mute"
 private const val END = "voice.end"
+private const val UNMUTE = "voice.unmute"
 private const val CHANNEL = "active_voice"
 private const val CALL = 719
 
@@ -95,6 +103,10 @@ class VoiceCallService : Service() {
 
     @Inject lateinit var voice: ActiveVoice
 
+    private val scope = MainScope()
+    private var following: Job? = null
+    private var started = 0L
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -106,7 +118,9 @@ class VoiceCallService : Service() {
         if (intent?.getStringExtra(TOKEN) != call.token) return START_NOT_STICKY
         when (intent.action) {
             START -> try {
+                started = System.currentTimeMillis()
                 show(call.token, false)
+                follow(call)
                 host.attach(call.token, this)
             } catch (_: RuntimeException) {
                 call.hangUp()
@@ -120,44 +134,76 @@ class VoiceCallService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Shows the call and holds what it needs: the sound, and with [mic] the microphone. */
     internal fun show(token: String, mic: Boolean) {
-        val manager = checkNotNull(getSystemService(NotificationManager::class.java))
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.call_channel), NotificationManager.IMPORTANCE_LOW),
-        )
-        val immutable = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, VoiceEntryActivity::class.java).setAction(token),
-            immutable,
-        )
-        fun button(action: String, label: Int): Notification.Action {
-            val intent = Intent(this, VoiceCallService::class.java).setAction(action).putExtra(TOKEN, token)
-                .setIdentifier(token)
-            return Notification.Action.Builder(
-                null,
-                getString(label),
-                PendingIntent.getService(this, 0, intent, immutable),
-            ).build()
-        }
-        val notice = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_voice)
-            .setContentTitle(getString(R.string.call_title))
-            .setContentText(getString(if (mic) R.string.call_live else R.string.call_listening))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        if (mic) notice.addAction(button(MUTE, R.string.call_mute))
-        notice.addAction(button(END, R.string.call_leave))
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         if (mic) {
             check(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
-        startForeground(CALL, notice.build(), types)
+        startForeground(CALL, notice(token, mic, room()), types)
+    }
+
+    /** Follows the room's name and whether this person may talk, which come after the service started. */
+    private fun follow(call: VoiceSession) {
+        following?.cancel()
+        following = scope.launch {
+            snapshotFlow { room() }.drop(1).collect { room ->
+                if (voice.current === call) {
+                    val manager = checkNotNull(getSystemService(NotificationManager::class.java))
+                    manager.notify(CALL, notice(call.token, call.mutingAvailable, room))
+                }
+            }
+        }
+    }
+
+    private data class RoomState(val name: String?, val speaker: Boolean)
+
+    private fun room() = RoomState(voice.current?.room?.settings?.name, voice.current?.speaking == true)
+
+    private fun notice(token: String, mic: Boolean, room: RoomState): Notification {
+        val manager = checkNotNull(getSystemService(NotificationManager::class.java))
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.call_channel), NotificationManager.IMPORTANCE_LOW),
+        )
+        val immutable = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        fun open(unmute: Boolean) = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, VoiceEntryActivity::class.java).setAction(token).setIdentifier("$token/$unmute")
+                .putExtra(UNMUTE, unmute),
+            immutable,
+        )
+        fun service(action: String) = PendingIntent.getService(
+            this,
+            0,
+            Intent(this, VoiceCallService::class.java).setAction(action).putExtra(TOKEN, token).setIdentifier(token),
+            immutable,
+        )
+        val name = room.name?.ifBlank { null } ?: getString(R.string.call_title)
+        val notice = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_voice)
+            .setContentTitle(name)
+            .setContentText(getString(if (mic) R.string.call_live else R.string.call_listening))
+            .setContentIntent(open(unmute = false))
+            .setStyle(
+                Notification.CallStyle.forOngoingCall(Person.Builder().setName(name).build(), service(END)),
+            )
+            .setCategory(Notification.CATEGORY_CALL)
+            .setWhen(started)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        // Only the app in front may start to record, so unmuting opens the room.
+        if (mic || room.speaker) {
+            val label = getString(if (mic) R.string.call_mute else R.string.call_unmute)
+            val intent = if (mic) service(MUTE) else open(unmute = true)
+            notice.addAction(Notification.Action.Builder(null, label, intent).build())
+        }
+        return notice.build()
     }
 
     internal fun remove() {
@@ -166,6 +212,7 @@ class VoiceCallService : Service() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
         if (host.detached(this)) voice.current?.hangUp()
         super.onDestroy()
     }
@@ -188,7 +235,7 @@ class VoiceEntryActivity : ComponentActivity() {
                 if (voice.current !== call) return@launch
                 accounts.show(account)
                 if (voice.current !== call) return@launch
-                voice.returnToCall.value = call.token
+                voice.show(intent.getBooleanExtra(UNMUTE, false))
                 startActivity(
                     Intent(this@VoiceEntryActivity, MainActivity::class.java)
                         .addFlags(

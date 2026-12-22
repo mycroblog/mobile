@@ -2,7 +2,6 @@ package dev.mycroblog.core.data
 
 import dev.mycroblog.core.api.ApiJson
 import dev.mycroblog.core.api.RetryAfterRecorder
-import dev.mycroblog.core.api.client.AccountsClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.VoiceClient
@@ -12,15 +11,19 @@ import dev.mycroblog.core.api.models.VoiceMic
 import dev.mycroblog.core.api.models.VoiceReaction
 import dev.mycroblog.core.api.models.VoiceRole
 import dev.mycroblog.core.api.models.VoiceRoom
+import dev.mycroblog.core.api.models.VoiceRoomIcon
 import dev.mycroblog.core.api.models.VoiceRoomInvitationCreate
 import dev.mycroblog.core.api.models.VoiceRoomJoin
 import dev.mycroblog.core.api.models.VoiceRoomSettings
 import dev.mycroblog.core.api.models.VoiceRoomSpeakers
+import dev.mycroblog.core.api.models.VoiceRoomSummaryState
 import dev.mycroblog.core.api.models.VoiceRoomUpdate
 import dev.mycroblog.core.api.models.VoiceRoomVisibility
 import dev.mycroblog.core.api.models.VoiceSession
 import dev.mycroblog.core.api.models.VoiceSignal
 import dev.mycroblog.core.api.models.VoiceStartPost
+import dev.mycroblog.core.api.models.VoiceStreamEnd
+import dev.mycroblog.core.api.models.VoiceStreamEndReason
 import dev.mycroblog.core.api.models.VoiceStreamMic
 import dev.mycroblog.core.api.models.VoiceStreamReaction
 import dev.mycroblog.core.api.queryValue
@@ -29,7 +32,11 @@ import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEntry
 import dev.mycroblog.core.model.RoomEvent
+import dev.mycroblog.core.model.RoomExit
 import dev.mycroblog.core.model.RoomGrant
+import dev.mycroblog.core.model.RoomIcon
+import dev.mycroblog.core.model.RoomInvitation
+import dev.mycroblog.core.model.RoomInvitations
 import dev.mycroblog.core.model.RoomJoin
 import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.RoomPage
@@ -41,7 +48,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.delay
 
 class VoiceRepository @Inject constructor(
     private val engine: HttpClientEngine,
@@ -65,14 +71,6 @@ class VoiceRepository @Inject constructor(
         )
     }
 
-    override suspend fun search(context: ReaderContext, query: String) = client(context).use {
-        AccountsClient(
-            it,
-        ).searchAccounts(queryValue(query.removePrefix("@"))).value(RetryAfterRecorder()).items.map { user ->
-            user.toAccount()
-        }
-    }
-
     override suspend fun list(context: ReaderContext, history: Boolean, tag: String, cursor: String?): RoomPage {
         val next = cursor?.let(::queryValue)
         if (history) {
@@ -82,11 +80,10 @@ class VoiceRepository @Inject constructor(
                     RoomEntry(
                         it.id.toString(),
                         it.name,
-                        "",
-                        it.endedAt == null,
-                        it.endedAt?.toEpochMilliseconds(),
-                        it.endReason?.value,
-                        it.openedAt.toEpochMilliseconds(),
+                        available = it.endedAt == null,
+                        openedAt = it.openedAt.toEpochMilliseconds(),
+                        endedAt = it.endedAt?.toEpochMilliseconds(),
+                        endReason = it.endReason?.value,
                     )
                 },
                 page.nextCursor,
@@ -101,20 +98,23 @@ class VoiceRepository @Inject constructor(
                 RoomEntry(
                     it.id.toString(),
                     it.name,
-                    "@${it.host.acct} · ${it.participantsCount}/${it.maxParticipants}",
-                    true,
+                    available = true,
+                    icon = it.icon?.model(),
+                    host = it.host.toAccount(),
+                    count = it.participantsCount,
+                    capacity = it.maxParticipants,
+                    description = it.description,
+                    tags = it.hashtags,
                 )
             },
             page.nextCursor,
         )
     }
 
-    override suspend fun invitations(context: ReaderContext, id: String, cursor: String?): RoomPage {
+    override suspend fun invitations(context: ReaderContext, id: String, cursor: String?): RoomInvitations {
         val page = call(context) { listVoiceInvitations(UUID.fromString(id), cursor = cursor?.let(::queryValue)) }
-        return RoomPage(
-            page.items.map {
-                RoomEntry(it.account.id.toString(), "@${it.account.acct}", it.role.value, true)
-            },
+        return RoomInvitations(
+            page.items.map { RoomInvitation(it.account.toAccount(), it.role == VoiceRole.SPEAKER) },
             page.nextCursor,
         )
     }
@@ -124,8 +124,10 @@ class VoiceRepository @Inject constructor(
         return RoomEntry(
             id,
             value.name.orEmpty(),
-            listOfNotNull(value.host?.let { "@${it.acct}" }, value.description).joinToString(" · "),
-            value.state.value == "open",
+            available = value.state == VoiceRoomSummaryState.OPEN,
+            icon = value.icon?.model(),
+            host = value.host?.toAccount(),
+            description = value.description.orEmpty(),
         )
     }
 
@@ -149,18 +151,8 @@ class VoiceRepository @Inject constructor(
         call(context) { openVoiceRoom(config) }.model()
     }
 
-    override suspend fun edit(context: ReaderContext, id: String, settings: VoiceSettings) = with(settings) {
-        val config = VoiceRoomUpdate(
-            name,
-            icon,
-            description,
-            tags,
-            VoiceRoomVisibility.valueOf(visibility.uppercase()),
-            VoiceRoomSpeakers.valueOf(speakers.uppercase()),
-            capacity,
-        )
-        call(context) { updateVoiceRoom(config, UUID.fromString(id), key()) }.model()
-    }
+    override suspend fun edit(context: ReaderContext, id: String, original: VoiceSettings, settings: VoiceSettings) =
+        call(context) { updateVoiceRoom(settings.changes(original), UUID.fromString(id), key()) }.model()
 
     override suspend fun join(context: ReaderContext, id: String) = call(context) {
         joinVoiceRoom(UUID.fromString(id))
@@ -187,17 +179,8 @@ class VoiceRepository @Inject constructor(
         setVoiceMic(VoiceMic(session, on), UUID.fromString(id), key())
     }
 
-    override suspend fun signal(context: ReaderContext, id: String, json: String) {
-        val signal = ApiJson.decodeFromString<VoiceSignal>(json)
-        val request = key()
-        while (true) {
-            try {
-                return call(context) { sendVoiceSignal(signal, UUID.fromString(id), request) }
-            } catch (e: VoiceFailure) {
-                val limited = e.failure as? TimelineFailure.RateLimited ?: throw e
-                delay(limited.retryAtMillis?.let { (it - System.currentTimeMillis()).coerceAtLeast(250) } ?: 1000L)
-            }
-        }
+    override suspend fun signal(context: ReaderContext, id: String, json: String, key: String) = call(context) {
+        sendVoiceSignal(ApiJson.decodeFromString<VoiceSignal>(json), UUID.fromString(id), key)
     }
 
     override suspend fun stream(
@@ -207,7 +190,9 @@ class VoiceRepository @Inject constructor(
         emit: suspend (RoomEvent) -> Unit,
     ) {
         val path = "/api/v1/voice/rooms/${UUID.fromString(id)}/stream?session=${queryValue(session)}"
-        readAccountStream({ client(context) }, path, {}, {}) { event -> voiceEvent(event)?.let { emit(it) } }
+        readAccountStream({ client(context) }, path, {}, {}, { emit(RoomEvent.Interrupted) }) { event ->
+            voiceEvent(event)?.let { emit(it) }
+        }
     }
 
     override suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String): Room? {
@@ -270,20 +255,50 @@ internal fun voiceEvent(frame: StreamEvent): RoomEvent? = when (frame.name) {
 
     "muted" -> RoomEvent.Muted
 
-    "ended", "replaced", "removed" -> RoomEvent.Closed
+    "ended" -> RoomEvent.Closed(RoomExit.ENDED)
+
+    "replaced" -> RoomEvent.Closed(RoomExit.REPLACED)
+
+    "removed" -> RoomEvent.Closed(
+        when (runCatching { ApiJson.decodeFromString<VoiceStreamEnd>(frame.data).reason }.getOrNull()) {
+            VoiceStreamEndReason.LEFT, VoiceStreamEndReason.MOVED -> RoomExit.LEFT
+            VoiceStreamEndReason.DISCONNECTED -> RoomExit.LOST
+            VoiceStreamEndReason.ROOM_ENDED -> RoomExit.ENDED
+            else -> RoomExit.REMOVED
+        },
+    )
 
     else -> null
 }
 
+internal fun VoiceSettings.changes(original: VoiceSettings) = VoiceRoomUpdate(
+    name = name.takeUnless { it == original.name },
+    icon = icon.takeUnless { it == original.icon },
+    description = description.takeUnless { it == original.description },
+    hashtags = tags.takeUnless { it == original.tags },
+    visibility = visibility.takeUnless { it == original.visibility }?.let(VoiceRoomVisibility::fromValue),
+    speakers = speakers.takeUnless { it == original.speakers }?.let(VoiceRoomSpeakers::fromValue),
+    maxParticipants = capacity.takeUnless { it == original.capacity },
+)
+
+private fun VoiceRoomIcon.model() = RoomIcon(name, emoji?.toModel())
+
 private fun VoiceRoom.model() = Room(
-    id.toString(),
-    VoiceSettings(name, icon?.name.orEmpty(), description, hashtags, visibility.value, speakers.value, maxParticipants),
-    "@${host.acct}",
-    participantsCount,
-    participants.map {
+    id = id.toString(),
+    settings = VoiceSettings(
+        name,
+        icon?.name.orEmpty(),
+        description,
+        hashtags,
+        visibility.value,
+        speakers.value,
+        maxParticipants,
+    ),
+    host = host.toAccount(),
+    count = participantsCount,
+    people = participants.map {
         RoomMember(
-            it.account.id.toString(),
-            "@${it.account.acct}",
+            it.account.toAccount(),
             it.role == VoiceRole.SPEAKER,
             it.hosting,
             it.cohosting,
@@ -292,8 +307,8 @@ private fun VoiceRoom.model() = Room(
             it.session,
         )
     },
-    canSpeak,
-    host.id.toString(),
+    canSpeak = canSpeak,
+    icon = icon?.model(),
 )
 
 private fun VoiceRoomJoin.model() = RoomJoin(room.model(), session, grant.model())

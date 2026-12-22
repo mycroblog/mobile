@@ -87,6 +87,9 @@ abstract class OutboxDao {
     @Query("SELECT * FROM drafts WHERE context = :context AND reply = :reply")
     abstract suspend fun draft(context: String, reply: String): DraftEntity?
 
+    @Query("SELECT context FROM drafts WHERE context LIKE :prefix || '%'")
+    abstract suspend fun draftOwners(prefix: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun save(draft: DraftEntity)
 

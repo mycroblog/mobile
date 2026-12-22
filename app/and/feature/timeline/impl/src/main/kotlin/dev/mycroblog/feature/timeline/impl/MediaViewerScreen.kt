@@ -102,6 +102,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.material3.Player
 import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.LocalInCall
 import dev.mycroblog.core.designsystem.LocalReduceMotion
 import dev.mycroblog.core.designsystem.imageModel
 import dev.mycroblog.core.model.Media
@@ -377,12 +378,17 @@ private fun PlayerPage(url: String, loop: Boolean) {
                 volume = 0f
                 playWhenReady = true
             } else {
-                val attributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).build()
-                setAudioAttributes(attributes, true)
                 setHandleAudioBecomingNoisy(true)
             }
             setMediaItem(MediaItem.fromUri(url))
             prepare()
+        }
+    }
+    val inCall = LocalInCall.current
+    if (!loop) {
+        // A player that asks for the audio focus would pause the call; it plays beside it instead.
+        LaunchedEffect(player, inCall) {
+            player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).build(), !inCall)
         }
     }
     var failed by remember(player) { mutableStateOf(false) }

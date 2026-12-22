@@ -13,6 +13,7 @@ import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.data.NotificationRepository
 import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
+import dev.mycroblog.core.data.ShareRepository
 import dev.mycroblog.core.data.SignInRepository
 import dev.mycroblog.core.data.TimelineSync
 import dev.mycroblog.core.model.DisplayOptions
@@ -38,8 +39,9 @@ import kotlinx.coroutines.launch
 /**
  * The state of the root: the shown context and the contexts that exist, the ViewModels of each context's screens
  * (ADR-0007 §3), which server-provided timelines the shown context offers (ADR-0002 §6), and how the last sign-in
- * ended. At launch it prunes the store (ADR-0008 §3) and sends the revocations still to be sent (ADR-0007 §6), and
- * each time the app comes to the front it reads the servers and the accounts again.
+ * ended. At launch it prunes the store (ADR-0008 §3), sends the revocations still to be sent (ADR-0007 §6) and
+ * deletes the shares that were left, and each time the app comes to the front it reads the servers and the accounts
+ * again.
  */
 @HiltViewModel
 class RootViewModel @Inject constructor(
@@ -48,6 +50,7 @@ class RootViewModel @Inject constructor(
     private val signIn: SignInRepository,
     sync: TimelineSync,
     outbox: PostRepository,
+    shares: ShareRepository,
     private val pending: PendingPush,
     val voice: ActiveVoice,
     private val notifications: NotificationRepository,
@@ -160,6 +163,7 @@ class RootViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { outbox.resume() }
+        viewModelScope.launch { shares.sweep() }
         viewModelScope.launch {
             sync.prune()
             accounts.sendPendingRevocations()
@@ -174,6 +178,16 @@ class RootViewModel @Inject constructor(
                 readers.choose(address)
                 accounts.showGuest(ReaderContext(address.origin))
             }
+        }
+    }
+
+    /** Shows the call, with the account that is in it. */
+    fun returnToCall() {
+        val call = voice.current ?: return
+        viewModelScope.launch {
+            val account = accounts.accounts.first().find { it.context == call.context } ?: return@launch
+            accounts.show(account)
+            if (voice.current === call) voice.show()
         }
     }
 

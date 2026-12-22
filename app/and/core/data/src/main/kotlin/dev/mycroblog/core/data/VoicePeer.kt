@@ -18,6 +18,7 @@ import org.webrtc.MediaStream
 import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RTCStats
 import org.webrtc.RtpTransceiver
 import org.webrtc.RtpTransceiver.RtpTransceiverDirection
 import org.webrtc.SdpObserver
@@ -30,6 +31,7 @@ internal class VoicePeer(
     private var roster: VoiceRoster,
     private val remote: String,
     private val emit: (String) -> Unit,
+    private val connected: () -> Unit,
     private val failed: () -> Unit,
 ) : PeerConnection.Observer {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
@@ -233,12 +235,29 @@ internal class VoicePeer(
 
                 PeerConnection.IceConnectionState.CONNECTED,
                 PeerConnection.IceConnectionState.COMPLETED,
-                -> watchdog?.cancel()
+                -> {
+                    watchdog?.cancel()
+                    connected()
+                }
 
                 else -> Unit
             }
         }
     }
+
+    /** Tells, on any thread, the accounts whose voice this connection carries now. */
+    fun talking(found: (Set<String>) -> Unit) {
+        if (closed) return found(emptySet())
+        val accounts = if (node) speakers else mapOf("" to roster.account(remote))
+        pc.getStats { report ->
+            found(
+                report.statsMap.values.filter { it.type == "inbound-rtp" && it.level() > VOICE_LEVEL }
+                    .mapNotNull { accounts[if (node) it.members["mid"] else ""] }.toSet(),
+            )
+        }
+    }
+
+    private fun RTCStats.level() = (members["audioLevel"] as? Double) ?: 0.0
 
     fun close() {
         closed = true
@@ -255,6 +274,11 @@ internal class VoicePeer(
     override fun onRemoveStream(stream: MediaStream) = Unit
     override fun onDataChannel(channel: DataChannel) = Unit
     override fun onRenegotiationNeeded() = Unit
+
+    private companion object {
+        /** Between the noise of a quiet room and speech, on WebRTC's scale from 0 to 1. */
+        const val VOICE_LEVEL = 0.02
+    }
 
     private abstract class DescriptionCallback : SdpObserver {
         override fun onCreateSuccess(description: SessionDescription) = Unit

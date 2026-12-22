@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_search">このサーバーの人を検索</string>
+    <string name="people_none">見つかりませんでした</string>
+    <string name="people_none_hint">入力した名前を確認してください。招待できるのはこのサーバーの人だけです。</string>
+</resources>

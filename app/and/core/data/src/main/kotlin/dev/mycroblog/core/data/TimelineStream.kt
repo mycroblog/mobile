@@ -118,7 +118,7 @@ internal suspend fun readTimelineStream(
     }
     readAccountStream(client, path, onOpen, {
         if (timeline is PublicTimeline) onNotOffered()
-    }, onEvent)
+    }, onEvent = onEvent)
 }
 
 internal suspend fun readAccountStream(
@@ -126,6 +126,7 @@ internal suspend fun readAccountStream(
     path: String,
     onOpen: suspend () -> Unit,
     onNotOffered: suspend () -> Unit,
+    onLost: suspend () -> Unit = {},
     onEvent: suspend (StreamEvent) -> Unit,
 ) {
     var attempt = 0
@@ -172,6 +173,7 @@ internal suspend fun readAccountStream(
             onOpen()
         }
         if (status in 400..499 && status != 429) return
+        onLost()
         delay(streamRetryMillis(status, retryAfter, attempt++, System.currentTimeMillis()))
     }
 }

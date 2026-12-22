@@ -1,11 +1,11 @@
 package dev.mycroblog.core.social
 
+import android.content.res.Resources
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.TextStyle
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.model.ContentRun
@@ -24,13 +24,17 @@ fun PostPreview(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
 ) {
-    val runs = post.post.filterLabel?.let { listOf(TextRun(stringResource(R.string.social_filtered, it))) }
-        ?: post.contentWarning
-        ?: post.words()
-        ?: listOf(TextRun(post.attached()))
+    val runs = LocalResources.current.preview(post)
     val shown = if (prefix.isEmpty()) runs else listOf(TextRun(prefix)) + runs
     RunsText(shown, post.post.emojis, modifier, style, color, maxLines)
 }
+
+/** What [PostPreview] says, also where nothing is composed, as in a system notification. */
+fun Resources.preview(post: TimelinePost): List<ContentRun> =
+    post.post.filterLabel?.let { listOf(TextRun(getString(R.string.social_filtered, it))) }
+        ?: post.contentWarning
+        ?: post.words()
+        ?: listOf(TextRun(attached(post)))
 
 /** The text of a post in one paragraph, whose links do nothing here. */
 private fun TimelinePost.words(): List<ContentRun>? {
@@ -46,13 +50,12 @@ private fun TimelinePost.words(): List<ContentRun>? {
     return runs.takeUnless { it.plain().isBlank() }
 }
 
-@Composable
-private fun TimelinePost.attached(): String {
-    val count = media.size + omittedMediaCount
-    val images = omittedMediaCount == 0 && media.all { it.type == MediaType.IMAGE }
+private fun Resources.attached(post: TimelinePost): String {
+    val count = post.media.size + post.omittedMediaCount
+    val images = post.omittedMediaCount == 0 && post.media.all { it.type == MediaType.IMAGE }
     return when {
-        count == 0 -> post.article?.title ?: stringResource(R.string.social_post_empty)
-        images -> pluralStringResource(R.plurals.social_post_images, count, count)
-        else -> pluralStringResource(R.plurals.social_post_files, count, count)
+        count == 0 -> post.post.article?.title ?: getString(R.string.social_post_empty)
+        images -> getQuantityString(R.plurals.social_post_images, count, count)
+        else -> getQuantityString(R.plurals.social_post_files, count, count)
     }
 }

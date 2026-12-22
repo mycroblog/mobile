@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import dev.mycroblog.feature.settings.api.ChooseServerKey
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
 
 /** Every destination has one saved stack, independent of where it appears in the current layout. */
 class RootNavigationState(
@@ -126,12 +127,15 @@ class RootNavigationState(
         TopLevelDestination.entries.firstOrNull { it.key == key }?.let(::select) ?: navigate(key)
     }
 
-    /** Return to the active call, keeping the other destinations in place. */
-    fun showVoice() {
+    /** Returns to the lobby, or to [room] over it, keeping the other destinations in place. */
+    fun showVoice(room: String? = null) {
         val destination = TopLevelDestination.VOICE
         select(destination)
         val stack = stacks.getValue(destination)
+        val key = room?.let(::VoiceRoomKey)
+        if (key != null && stack.last() == key) return
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (key != null) stack.add(key)
     }
 
     /** Back from a push detail returns to this account's list. Leave every other tab alone. */

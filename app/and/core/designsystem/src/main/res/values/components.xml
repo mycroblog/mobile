@@ -35,4 +35,7 @@
     <string name="poll_own">Your vote</string>
     <string name="language_search">Search languages</string>
     <string name="language_none">No matching languages</string>
+    <!-- How many characters were typed, and how many the server takes. -->
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">Clear</string>
 </resources>

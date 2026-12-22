@@ -32,6 +32,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -266,6 +267,28 @@ class PostRepositoryTest {
         assertTrue(large.exceptionOrNull() is ShareTooLarge)
         assertTrue(parent.walk().none { it.isFile })
         assertTrue(scheduled.isEmpty())
+    }
+
+    @Test
+    fun aShareLeftForADayIsDeletedAndNothingElse() = runBlocking<Unit> {
+        val shares = ShareRepository(storage, accounts)
+        val photo = SharedContent("image/png", "", listOf("content://photos/one"), false)
+        val left = shares.receive(photo)
+        val text = shares.receive(SharedContent("text/plain", "A link", emptyList(), false))
+        val now = System.currentTimeMillis()
+        val chosen = shares.receive(photo)
+        shares.assign(chosen, context)
+        posts.save(context, null, PostDraft("unfinished"))
+        shares.sweep(now)
+        assertNotNull(queue.posts().draft(left, ""))
+        shares.sweep(now + 25 * 60 * 60 * 1000)
+        for (key in listOf(left, text)) {
+            assertNull(queue.posts().draft(key, ""))
+            assertFalse(storage.directory(key).exists())
+        }
+        val draft = checkNotNull(posts.load(context, chosen))
+        assertTrue(storage.file(context.key, draft.media.single().id).isFile)
+        assertNotNull(posts.load(context, null))
     }
 
     @Test

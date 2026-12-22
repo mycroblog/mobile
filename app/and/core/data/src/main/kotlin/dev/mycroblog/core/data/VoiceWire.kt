@@ -78,5 +78,7 @@ internal class VoiceRoster(
 
     fun audible(account: String?) = account in speakers && account !in blocked && account in remotes.values
 
+    fun account(remote: String) = remotes[remote]
+
     fun hears(remote: String) = audible(remotes[remote])
 }

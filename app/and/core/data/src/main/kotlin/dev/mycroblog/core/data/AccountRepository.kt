@@ -14,7 +14,10 @@ import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.PreferencesClient
 import dev.mycroblog.core.api.models.CredentialAccount
 import dev.mycroblog.core.api.models.Instance
+import dev.mycroblog.core.api.models.InstanceEventCreators
+import dev.mycroblog.core.api.models.InstanceVoiceRoomStarters
 import dev.mycroblog.core.api.models.LinkCardSize
+import dev.mycroblog.core.api.models.Permission
 import dev.mycroblog.core.api.models.Preferences as ApiPreferences
 import dev.mycroblog.core.api.problem
 import dev.mycroblog.core.data.auth.AccountSession
@@ -24,6 +27,7 @@ import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.TokenVault
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.model.AccountRights
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.DisplayOptions
 import dev.mycroblog.core.model.NavigationOrder
@@ -146,7 +150,7 @@ class AccountRepository @Inject constructor(
         }
         val instance = instance(origin)
         val account = try {
-            withContext(NonCancellable) { save(credential.toAccount(origin), tokens, instance) }
+            withContext(NonCancellable) { save(credential, tokens, instance, origin) }
         } catch (_: IOException) {
             oauth.revoke(origin, tokens.refreshToken)
             vault.delete(HELD_PREFIX + origin)
@@ -163,8 +167,13 @@ class AccountRepository @Inject constructor(
     }
 
     /** Keeps [tokens] and lists [signedIn] as the shown account; a list that cannot be saved leaves things as before. */
-    private suspend fun save(signedIn: SignedInAccount, tokens: Tokens, instance: Instance?): SignedInAccount {
-        var account = signedIn
+    private suspend fun save(
+        credential: CredentialAccount,
+        tokens: Tokens,
+        instance: Instance?,
+        origin: String,
+    ): SignedInAccount {
+        var account = credential.toAccount(origin)
         val key = account.context.key
         val replaced = vault.read(key)
         vault.write(key, tokens)
@@ -177,6 +186,7 @@ class AccountRepository @Inject constructor(
                     timelines = instance?.offeredTimelines() ?: previous?.timelines.orEmpty(),
                     navigation = instance?.serverNavigation(signedIn = true) ?: previous?.navigation,
                     navigationOrder = previous?.navigationOrder,
+                    rights = instance?.let { credential.rights(it) } ?: previous?.rights,
                 )
                 prefs.setAccounts(
                     if (index < 0) accounts + account else accounts.toMutableList().also { it[index] = account },
@@ -328,7 +338,10 @@ class AccountRepository @Inject constructor(
         list.flatMap { account ->
             listOf(
                 async { store { refreshInstance(account.context, instances.getValue(account.origin).await()) } },
-                async { account.needsSignIn || store { refreshOwn(account.context) } },
+                async {
+                    account.needsSignIn ||
+                        store { refreshOwn(account.context, instances.getValue(account.origin).await()) }
+                },
                 async { account.needsSignIn || store { refreshDisplay(account.context) } },
             )
         }.awaitAll().all { it }
@@ -352,10 +365,12 @@ class AccountRepository @Inject constructor(
         return true
     }
 
-    private suspend fun refreshOwn(context: ReaderContext): Boolean {
+    private suspend fun refreshOwn(context: ReaderContext, instance: Instance?): Boolean {
         val result = contextClient(engine, this, context).use { AccountsClient(it).verifyAccountCredentials() }
-        if (result is NetworkResult.Success) showOwn(context, result.data)
-        return result is NetworkResult.Success
+        if (result !is NetworkResult.Success) return false
+        showOwn(context, result.data)
+        if (instance != null) update(context) { it.copy(rights = result.data.rights(instance)) }
+        return true
     }
 
     private suspend fun refreshDisplay(context: ReaderContext): Boolean {
@@ -472,6 +487,15 @@ private fun CredentialAccount.toAccount(origin: String) = SignedInAccount(
     username = username,
     displayName = displayName.ifEmpty { username },
     avatar = (avatar?.animated?.small ?: avatar?.small)?.url?.toString(),
+)
+
+private fun CredentialAccount.rights(instance: Instance) = AccountRights(
+    createsEvents = instance.eventCreators == InstanceEventCreators.EVERYONE ||
+        Permission.CREATE_EVENTS in permissions,
+    startsRooms = instance.voiceEnabled && (
+        instance.voiceRoomStarters == InstanceVoiceRoomStarters.EVERYONE ||
+            Permission.START_VOICE_ROOMS in permissions
+        ),
 )
 
 private fun NetworkError.toSignInFailure(): SignInFailure = when (this) {
