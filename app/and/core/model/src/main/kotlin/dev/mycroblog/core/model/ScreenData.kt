@@ -41,6 +41,9 @@ interface TimelineLoader {
 
     suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad
     suspend fun loadOlder(context: ReaderContext, timeline: Timeline): TimelineLoad
+
+    /** Starts the timeline again from its newest page. */
+    suspend fun reload(context: ReaderContext, timeline: Timeline): TimelineLoad
 }
 
 interface ThreadStore {

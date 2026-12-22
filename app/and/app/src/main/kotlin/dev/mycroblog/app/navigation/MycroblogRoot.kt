@@ -114,6 +114,7 @@ import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
 import dev.mycroblog.feature.voice.impl.voiceEntries
 import kotlinx.coroutines.launch
 
@@ -444,6 +445,7 @@ private fun ContextRoot(
                     }
                 },
                 profile = { state.navigate(AccountProfileKey(it)) },
+                voice = { state.navigate(VoiceRoomKey(it)) },
                 reselected = state.reselections,
             )
         }

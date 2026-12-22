@@ -15,6 +15,8 @@ import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
+import dev.mycroblog.core.model.Delivery
+import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.EventChange
@@ -204,8 +206,15 @@ class SignInIntegrationTest {
                 storage,
                 database,
                 TimelineSync(engine, database, readers, accounts),
-                ThreadSync(engine, database, accounts),
             )
+        val posts = PostRepository(
+            engine,
+            accounts,
+            TimelineSync(engine, database, readers, accounts),
+            ThreadSync(engine, database, accounts),
+            storage,
+            drafts,
+        )
         fun key() = UUID.randomUUID().toString()
         val title = "Draft " + key().take(7)
         val article =
@@ -220,8 +229,8 @@ class SignInIntegrationTest {
         try {
             val first = drafts.get(reader, created.id)
             assertTrue(drafts.preview(reader, article).html.contains("Introduction"))
-            drafts.save(reader, article.copy(text = "Revised"), null, key(), first)
-            val stale = runCatching { drafts.save(reader, article, null, key(), first) }.exceptionOrNull()
+            drafts.save(reader, first.draft.copy(text = "Revised"), null, key())
+            val stale = runCatching { drafts.save(reader, first.draft, null, key()) }.exceptionOrNull()
             assertTrue(stale is DraftConflict)
             drafts.act(reader, created.id, DraftAction.Schedule(System.currentTimeMillis() + 86400000), key())
             drafts.refresh(reader)
@@ -234,10 +243,11 @@ class SignInIntegrationTest {
                     title
             }
             try {
-                val source = drafts.article(reader, status.id)
+                val source = drafts.source(reader, status.id)
                 assertEquals("Revised", source.text)
-                drafts.edit(reader, status.id, source.copy(text = "Edited"), key())
-                assertEquals("Edited", drafts.article(reader, status.id).text)
+                val edit = source.copy(text = "Edited")
+                assertTrue(posts.send(posts.enqueue(reader, null, edit, delivery = Delivery(DeliveryKind.EDIT))))
+                assertEquals("Edited", drafts.source(reader, status.id).text)
             } finally {
                 HeadlessMy.changePost(token.accessToken, status.id)
             }
@@ -608,7 +618,6 @@ class SignInIntegrationTest {
                 assertEquals(scope in listOf(ProfileScope.POSTS, ProfileScope.REPLIES), posts.any { it.id == id })
             }
             assertTrue(page(SocialKind.PROFILE, reader.id).posts.any { it.id == id })
-            assertEquals("A saved post", actions.source(context, id))
             suspend fun change(kind: ActionKind, text: String = "") {
                 assertEquals(kind.name, TimelineLoad.Loaded, actions.act(context, SocialAction(kind, id, text)))
                 for (pending in actions.pending(context).first()) assertTrue(actions.send(pending.id))
@@ -620,8 +629,6 @@ class SignInIntegrationTest {
             assertEquals(1, pinned.posts.count { it.id == id })
             change(ActionKind.UNPIN)
             assertFalse(id in page(SocialKind.PROFILE, reader.id).pinnedIds)
-            change(ActionKind.EDIT, "Edited")
-            assertEquals("Edited", actions.source(context, id))
             change(ActionKind.BOOKMARK)
             assertTrue(page(SocialKind.BOOKMARKS).posts.any { it.id == id && it.post.bookmarked })
             change(ActionKind.FAVOURITE)

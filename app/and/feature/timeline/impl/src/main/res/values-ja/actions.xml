@@ -2,23 +2,17 @@
 <resources>
     <string name="action_favourite">お気に入り</string>
     <string name="action_unfavourite">お気に入りを解除</string>
-    <string name="action_boost">ブースト</string>
-    <string name="action_unboost">ブーストを取り消す</string>
-    <string name="action_bookmark">ブックマーク</string>
-    <string name="action_unbookmark">ブックマークを解除</string>
     <string name="action_follow">フォロー</string>
     <string name="action_unfollow">フォローを解除</string>
-    <string name="action_profile">プロフィール</string>
     <string name="action_edit">投稿を編集</string>
     <string name="action_delete">投稿を削除</string>
     <string name="action_delete_question">この投稿を完全に削除しますか？</string>
-    <string name="action_report">投稿を通報</string>
-    <string name="action_reason">この投稿を通報する理由を選んでください</string>
-    <string name="action_save">保存</string>
-    <string name="action_vote">投票</string>
-    <string name="action_closed">投票は終了しました</string>
     <string name="action_board">イベント掲示板</string>
     <string name="action_block_author">投稿者をブロック</string>
     <string name="action_block_question">投稿者をブロックし、お互いのフォローを解除しますか？</string>
     <string name="action_mute_author">投稿者をミュート</string>
+    <string name="action_share">共有</string>
+    <string name="action_copy_link">リンクをコピー</string>
+    <string name="action_open_link">元のページを開く</string>
+    <string name="action_no_browser">このリンクを開けるアプリがありません。</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.room3.Transaction
 import dev.mycroblog.core.data.storeJson
 import dev.mycroblog.core.model.PostQuote
 import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.ThreadRole
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -34,8 +35,8 @@ import kotlinx.coroutines.flow.Flow
         ThreadEntity::class,
         ThreadEntryEntity::class,
     ],
-    version = 7,
-    autoMigrations = [AutoMigration(from = 6, to = 7)],
+    version = 8,
+    autoMigrations = [AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)],
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -70,7 +71,8 @@ data class TimelineEntryEntity(
 
 /**
  * The state of a timeline of a context: the cursor of its next older page (null at its end or before the first
- * load), and the reading position as an anchor post and the offset from it (ADR-0008 §3).
+ * load), and the reading position as an anchor post and the offset from it (ADR-0008 §3). A [trimmed] timeline lost its
+ * oldest entries here, and with them the place its cursor continues from.
  */
 @Entity(tableName = "timelines", primaryKeys = ["context", "timeline"])
 data class TimelineEntity(
@@ -80,6 +82,7 @@ data class TimelineEntity(
     @ColumnInfo(name = "next_cursor") val nextCursor: String?,
     @ColumnInfo(name = "anchor_id") val anchorId: String?,
     @ColumnInfo(name = "anchor_offset") val anchorOffset: Int,
+    @ColumnInfo(name = "trimmed", defaultValue = "0") val trimmed: Boolean = false,
 )
 
 /**
@@ -362,6 +365,7 @@ abstract class TimelineDao {
         timeline: String,
         ids: List<String>,
         nextCursor: String?,
+        trimmed: Boolean = false,
     ) {
         upsertAccounts(accounts)
         upsertPosts(posts)
@@ -376,6 +380,7 @@ abstract class TimelineDao {
                 nextCursor = nextCursor,
                 anchorId = current?.anchorId,
                 anchorOffset = current?.anchorOffset ?: 0,
+                trimmed = trimmed,
             ),
         )
     }
@@ -467,6 +472,7 @@ abstract class TimelineDao {
     open suspend fun prune(max: Int, maxThreads: Int) {
         pruneSocial(max, maxThreads)
         pruneNotifications(max)
+        markTrimmed(max)
         deleteEntriesFrom(max)
         deleteOldThreads(maxThreads)
         deleteUnheldThreadEntries()
@@ -483,6 +489,17 @@ abstract class TimelineDao {
         """,
     )
     abstract suspend fun deleteUnheldPostStates()
+
+    /** The cursor of a timeline continues after its last entry: it must not outlive that entry. */
+    @Query(
+        """
+        UPDATE timelines SET next_cursor = NULL, trimmed = 1 WHERE (
+            SELECT COUNT(*) FROM timeline_entries e
+            WHERE e.context = timelines.context AND e.timeline = timelines.timeline
+        ) > :max
+        """,
+    )
+    abstract suspend fun markTrimmed(max: Int)
 
     @Query(
         """
@@ -584,6 +601,41 @@ abstract class TimelineDao {
         deleteThreadEntries(thread.context, thread.postId)
         insertThreadEntries(entries)
         upsertThread(thread)
+    }
+
+    @Query(
+        """
+        SELECT * FROM thread_entries WHERE context = :context AND thread_id IN (
+            SELECT thread_id FROM thread_entries WHERE context = :context AND post_id = :postId
+        ) ORDER BY thread_id, position
+        """,
+    )
+    abstract suspend fun threadsHolding(context: String, postId: String): List<ThreadEntryEntity>
+
+    /** Puts a new reply (the first of [posts]) after the other replies to [parent] in every thread that holds them. */
+    @Transaction
+    open suspend fun addReply(
+        context: String,
+        parent: String,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+    ) {
+        upsertAccounts(accounts)
+        upsertPosts(posts)
+        val id = posts.first().id
+        for ((thread, entries) in threadsHolding(context, parent).groupBy { it.threadId }) {
+            val index = entries.indexOfFirst { it.postId == parent }
+            val holder = entries[index]
+            // The thread of a post does not include other replies to the posts above it.
+            if (holder.role == ThreadRole.ANCESTOR.name || entries.any { it.postId == id }) continue
+            var end = index + 1
+            while (end < entries.size && entries[end].depth > holder.depth) end++
+            val reply = ThreadEntryEntity(context, thread, 0, id, ThreadRole.DESCENDANT.name, holder.depth + 1)
+            deleteThreadEntries(context, thread)
+            insertThreadEntries(
+                (entries.take(end) + reply + entries.drop(end)).mapIndexed { at, entry -> entry.copy(position = at) },
+            )
+        }
     }
 
     /** Forgets the thread read for the post [threadId], as when the server says the post is gone. */

@@ -50,6 +50,7 @@ import dev.mycroblog.core.model.PostFailure
 import dev.mycroblog.core.model.SocialMessage
 import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.social.PostPreview
+import dev.mycroblog.core.social.message
 
 /** A conversation: who takes part, its last post in one line, and when that was. */
 @Composable
@@ -181,7 +182,7 @@ internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, 
             supportingContent = failure?.let {
                 {
                     Text(
-                        post.reason ?: stringResource(it.reason),
+                        post.reason ?: stringResource(it.message),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -189,7 +190,7 @@ internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, 
         )
         if (failure != null) {
             FlowRow(Modifier.fillMaxWidth().padding(start = 44.dp, end = 16.dp)) {
-                if (failure != PostFailure.DRAFT) {
+                if (failure !in setOf(PostFailure.DRAFT, PostFailure.CONFLICT, PostFailure.SCHEDULE)) {
                     TextButton(onClick = retry) { Text(stringResource(R.string.messages_retry)) }
                 }
                 TextButton(onClick = edit) { Text(stringResource(R.string.messages_edit)) }
@@ -211,15 +212,6 @@ internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, 
         )
     }
 }
-
-private val PostFailure.reason: Int
-    get() = when (this) {
-        PostFailure.EXPIRED -> R.string.messages_expired
-        PostFailure.SIGN_IN -> R.string.messages_sign_in
-        PostFailure.REJECTED -> R.string.messages_rejected
-        PostFailure.DRAFT -> R.string.messages_recovered
-        PostFailure.MEDIA -> R.string.messages_failed_media
-    }
 
 @Composable
 internal fun UnsentFailure() {

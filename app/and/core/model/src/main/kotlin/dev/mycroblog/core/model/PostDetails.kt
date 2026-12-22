@@ -10,15 +10,22 @@ data class PostDetailRequest(
 )
 
 data class PostDetailEntry(
+    /** The title of an article as it was in an earlier version. */
     val title: String = "",
     val body: String = "",
     val warning: String = "",
     val date: Long? = null,
-    val profileId: String? = null,
-    val postId: String? = null,
-    val approved: Boolean = false,
+    /** Who reacted. */
+    val account: Account? = null,
     val reaction: PostReaction? = null,
+    /** A post that quotes this one, and whether its author may still take the approval back. */
+    val post: TimelinePost? = null,
+    val approved: Boolean = false,
+    val translation: PostTranslation? = null,
 )
+
+/** The languages of a translation as BCP 47 tags, and the name of who made it. */
+data class PostTranslation(val source: String, val target: String, val provider: String?)
 
 data class PostDetailPage(
     val entries: List<PostDetailEntry> = emptyList(),

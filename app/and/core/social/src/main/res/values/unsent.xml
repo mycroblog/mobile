@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why a post was not sent, or a draft not saved. -->
+    <string name="unsent_expired">Delivery could not be confirmed within 24 hours. Check your timeline before sending again.</string>
+    <string name="unsent_sign_in">Sign in again to send this post.</string>
+    <string name="unsent_rejected">The server declined this post.</string>
+    <string name="unsent_draft">Local draft. Open the editor to review and post.</string>
+    <string name="unsent_media">Could not process the attachment.</string>
+    <string name="unsent_conflict">The server draft has changed. Save your edits as a copy or discard them and reload.</string>
+    <string name="unsent_gone">The original is no longer on the server.</string>
+    <string name="unsent_schedule">The scheduled time has passed or is not accepted. Choose another time.</string>
+</resources>

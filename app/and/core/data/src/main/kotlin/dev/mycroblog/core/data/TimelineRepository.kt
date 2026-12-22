@@ -39,7 +39,7 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
     /** Whether [timeline] in [context] was loaded, and whether it has older posts to load. */
     override fun state(context: ReaderContext, timeline: Timeline): Flow<StoredTimeline> =
         dao.observeTimeline(context.key, timeline.apiName)
-            .map { StoredTimeline(loaded = it?.loaded == true, hasOlder = it?.nextCursor != null) }
+            .map { StoredTimeline(it?.loaded == true, it?.nextCursor != null, it?.trimmed == true) }
             .distinctUntilChanged()
 
     /** The saved reading position of [timeline] in [context], or null when none was saved. */

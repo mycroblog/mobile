@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -14,8 +16,11 @@ import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.ArticlePreview
 import dev.mycroblog.core.model.ComposerSource
-import dev.mycroblog.core.model.DraftAction
+import dev.mycroblog.core.model.Delivery
+import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftConflict
+import dev.mycroblog.core.model.DraftGone
+import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostOutbox
@@ -35,12 +40,38 @@ import dev.mycroblog.core.model.narrowTo
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** The editor belongs to the stack entry, including while the system document picker is on top. */
+/** What closing the editor asks about what it holds. */
+internal enum class Leaving {
+    /** Keep it as the draft of this device, or delete it. */
+    DRAFT,
+
+    /** Save the changes to the server draft, or drop them. */
+    SERVER_DRAFT,
+
+    /** Nothing keeps it: drop it or go on. */
+    CHANGES,
+}
+
+/** The people found for [query]. [people] is null until the answer. */
+internal data class RecipientSearch(
+    val query: String = "",
+    val people: List<Account>? = null,
+    val failed: Boolean = false,
+)
+
+/**
+ * The editor belongs to the stack entry, including while a system picker is on top. Nothing it reads from the network
+ * holds up typing, closing or sending: what the person confirms goes to the durable outbox (ADR-0008 §6).
+ */
 @HiltViewModel(assistedFactory = ComposeViewModel.Factory::class)
 class ComposeViewModel @AssistedInject constructor(
     @Assisted private val key: ComposeKey,
@@ -57,92 +88,161 @@ class ComposeViewModel @AssistedInject constructor(
         fun create(key: ComposeKey): ComposeViewModel
     }
 
-    private val writes = Mutex()
     val context = key.context
-    var defaults by mutableStateOf(PostingDefaults())
+
+    /** A draft opened from the server's list. */
+    val remote = key.serverDraftId != null
+    var editing by mutableStateOf(key.editPostId != null)
         private set
-    var matches by mutableStateOf<List<Account>?>(null)
-        private set
-    var needsApproval by mutableStateOf(false)
-        private set
-    private var replyId = key.replyId
     val direct = key.direct || key.directTo != null
     private val draftId = when {
         key.recoveryId != null -> key.recoveryId
         key.serverDraftId != null -> "server:${key.serverDraftId}"
-        key.editArticleId != null -> "article:${key.editArticleId}"
+        key.editPostId != null -> "edit:${key.editPostId}"
         key.quotedStatusId != null -> "quote:${key.quotedStatusId}"
         direct -> "direct:${key.directTo.orEmpty()}"
         else -> key.shareId ?: key.replyId
     }
-    val remote = key.serverDraftId != null
-    val editingArticle = key.editArticleId != null
-    val replying get() = replyId != null
-    val mayWriteArticle get() = existing == null && defaults.canWriteArticle && !replying && !direct &&
-        key.shareId == null &&
-        key.quotedStatusId == null &&
-        !editingArticle &&
-        !remote
-    private var existing by mutableStateOf<ServerDraft?>(null)
-    var autoSaved by mutableStateOf(false)
-        private set
+
+    /** Guards what is written on this device. No request to the server runs while it is held. */
+    private val writes = Mutex()
+    private var loading: Job? = null
+    private var searching: Job? = null
+    private var autosave: Job? = null
+
+    /** Whether the autosave has started its request, so that its answer says what the server holds. */
+    private var saving = false
     private var requestKey = UUID.randomUUID().toString()
-    var preview by mutableStateOf<ArticlePreview?>(null)
+
+    /** What the editor started from, or null when it opened with a draft that was kept earlier. */
+    private var original: PostDraft? = null
+    private var ceiling by mutableStateOf(PostVisibility.PUBLIC)
+
+    var defaults by mutableStateOf(PostingDefaults())
         private set
-    var conflict by mutableStateOf(false)
+    var draft by mutableStateOf<PostDraft?>(null)
+        private set
+
+    /** The text of the draft with its cursor. */
+    var body by mutableStateOf(TextFieldValue())
+        private set
+    private var replyId by mutableStateOf(key.replyId)
+    val replying get() = replyId != null
+    var needsApproval by mutableStateOf(false)
         private set
     var handle by mutableStateOf("")
         private set
     var recipient by mutableStateOf<String?>(null)
         private set
-    private var choices: List<PostVisibility> = PostVisibility.entries
-    val audiences get() = draft?.let { current -> choices.filter { it in current.quoteAudiences } } ?: choices
+    internal var search by mutableStateOf(RecipientSearch())
+        private set
     var quotePreview by mutableStateOf<PostQuote?>(null)
         private set
     var quoteApproval by mutableStateOf(false)
         private set
-    var draft by mutableStateOf<PostDraft?>(null)
+    var quoteLoading by mutableStateOf(false)
         private set
-    var busy by mutableStateOf(false)
+
+    /** Whether the server draft changed since this one was read, so that saving would drop the other change. */
+    var conflict by mutableStateOf(false)
+        private set
+
+    /** Whether the draft waits on the server for its time already. */
+    var scheduledOnServer by mutableStateOf(false)
+        private set
+    var autoSaved by mutableStateOf(false)
+        private set
+    var preview by mutableStateOf<ArticlePreview?>(null)
+        private set
+
+    /** A request or a copy that the person waits for and can cancel. */
+    internal var work by mutableStateOf<Job?>(null)
+        private set
+
+    /** The local write that ends the editor. */
+    var finishing by mutableStateOf(false)
         private set
     var closed by mutableStateOf(false)
         private set
-    var error by mutableStateOf<Int?>(null)
+    internal var leaving by mutableStateOf<Leaving?>(null)
         private set
+
+    /** Why there is no draft to edit. */
+    var failure by mutableStateOf<Int?>(null)
+        private set
+
+    /** Something to tell once, over the editor. */
+    var notice by mutableStateOf<Int?>(null)
+        private set
+
+    val audiences get() = allowedAudiences(ceiling, defaults.audiences)
+        .filter { audience -> draft?.let { audience in it.quoteAudiences } != false }
+    val mayWriteArticle get() = draft?.let {
+        defaults.canWriteArticle && !replying && !direct && !editing && key.shareId == null &&
+            it.quotedStatusId == null && it.poll == null && it.media.isEmpty() && it.spoilerText.isEmpty() &&
+            it.visibility != PostVisibility.DIRECT
+    } == true
+    internal val problem get() = draft?.problem(defaults, audiences, System.currentTimeMillis())
 
     init {
         load()
     }
 
-    fun load() = runExclusive(R.string.compose_read_error) {
+    fun load() {
+        if (loading?.isActive == true) return
+        failure = null
+        loading = viewModelScope.launch {
+            try {
+                open()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.compose_read_error
+            }
+        }
+    }
+
+    private suspend fun open() {
         val account = accounts.accounts.first().first { it.context == context && !it.needsSignIn }
         handle = account.handle
         val saved = outbox.load(context, draftId)
-        defaults = composer.defaults(context)
-        if (key.recoveryId != null && saved == null) {
+        defaults = composer.cached(context)
+        if ((key.recoveryId != null || key.shareId != null) && saved == null) {
+            // A previous process may have committed the share or the unsent post just before the activity was restored.
             closed = true
-            return@runExclusive
+            return
         }
         key.serverDraftId?.let { id ->
-            val result = server.get(context, id)
-            existing = result
-            replyId = result.reply
-            draft = prepareQuote(saved ?: result.draft)
-            choices =
-                if (result.reply == null) {
-                    defaults.audiences
-                } else {
-                    replyAudiences(result.draft.visibility).filter { it in defaults.audiences }
-                }
-            return@runExclusive
+            val stored = try {
+                server.get(context, id)
+            } catch (e: Exception) {
+                // Without an answer, the changes kept on this device can still be edited.
+                if (e is CancellationException || saved == null) throw e
+                null
+            }
+            start(saved ?: checkNotNull(stored).draft, stored?.draft)
+            if (stored != null) {
+                belongTo(stored)
+                conflict = checkNotNull(draft).serverVersion.let { it != null && it != stored.draft.serverVersion }
+            }
+            updateDefaults(null)
+            return
         }
-        key.editArticleId?.let { id ->
-            draft = saved ?: server.article(context, id)
-            return@runExclusive
+        key.editPostId?.let { id ->
+            val source = saved ?: server.source(context, id)
+            start(source, source.takeIf { saved == null })
+            return
         }
-        saved?.savedArticleId?.let { id ->
-            existing = ServerDraft(id, saved, null, 0, null, null, saved.serverVersion)
+        if (saved?.editedPostId != null) {
+            editing = true
+            start(saved, null)
+            return
         }
+        create(account.id, saved)
+    }
+
+    /** Opens a new post, reply, quote, message or share, or continues the one [saved] on this device. */
+    private suspend fun create(accountId: String, saved: PostDraft?) {
         val incoming = saved?.takeIf { key.shareId != null && it.incoming }
         val share = incoming?.takeIf { it.media.isEmpty() }?.let { parseShareLink(context.origin, it.text) }
         val target = share?.takeIf { it.id != null || it.uri != null }?.let {
@@ -151,307 +251,465 @@ class ComposeViewModel @AssistedInject constructor(
             }
         }
         replyId = key.replyId ?: saved?.sharedReply ?: target?.takeIf { share.reply }?.post?.id
-        val original = target ?: replyId?.let { threads.post(context, it).first() }
-        needsApproval = replying && original?.post?.approvalRequired == true
-        val ceiling = when {
+        val parent = target ?: replyId?.let { threads.post(context, it).first() }
+        needsApproval = replying && parent?.post?.approvalRequired == true
+        ceiling = when {
             direct -> PostVisibility.DIRECT
             key.quotedStatusId != null -> key.quotedVisibility ?: PostVisibility.DIRECT
             target != null -> target.post.visibility ?: PostVisibility.DIRECT
             saved?.sharedAudience != null -> checkNotNull(saved.sharedAudience)
-            replying -> original?.post?.visibility ?: saved?.visibility ?: PostVisibility.DIRECT
+            replying -> parent?.post?.visibility ?: saved?.visibility ?: PostVisibility.DIRECT
             else -> PostVisibility.PUBLIC
         }
-        choices = ceiling.audiences().filter { it in defaults.audiences }
-        val preferred = share?.visibility ?: if (replying) ceiling else defaults.visibility
-        val visibility = preferred.audiences().firstOrNull { it in choices } ?: preferred.narrowTo(ceiling)
+        fun template() = PostDraft(
+            visibility = firstAudience(
+                share?.visibility ?: if (replying) ceiling else defaults.visibility,
+                ceiling,
+                defaults.audiences,
+            ),
+            language = defaults.language,
+            policy = defaults.policy,
+        )
+        val first = template()
         val recipients = buildList {
             key.directTo?.let { add(checkNotNull(people.account(context, it).first()?.handle)) }
-            if (visibility == PostVisibility.DIRECT && original != null) {
+            if (first.visibility == PostVisibility.DIRECT && parent != null) {
                 addAll(
-                    directRecipients(
-                        account.id,
-                        original.author.id,
-                        original.author.handle,
-                        original.post.mentionedHandles,
-                    ),
+                    directRecipients(accountId, parent.author.id, parent.author.handle, parent.post.mentionedHandles),
                 )
             }
         }.distinct()
-        recipient = if (recipients.isEmpty()) original?.author?.handle else recipients.joinToString(" ")
+        recipient = if (recipients.isEmpty()) parent?.author?.handle else recipients.joinToString(" ")
         val mention = recipients.joinToString("") { "$it " }
-        if (key.shareId != null && saved == null) {
-            // A previous process may have committed the share just before the activity was restored.
-            closed = true
-            return@runExclusive
+        when {
+            incoming != null -> {
+                val value = incoming.copy(
+                    text = mention + (share?.text ?: incoming.text),
+                    incoming = false,
+                    sharedReply = replyId,
+                    sharedAudience = ceiling,
+                    missingTarget = target == null && (share?.id != null || share?.uri != null),
+                    visibility = first.visibility,
+                    policy = first.policy,
+                    language = first.language,
+                    quotedStatusId = target?.takeUnless { replying }?.post?.id,
+                )
+                start(value, null, target)
+                writes.withLock { outbox.save(context, draftId, checkNotNull(draft)) }
+                updateDefaults(first, ::template)
+            }
+
+            saved == null -> {
+                val value = first.copy(text = mention, quotedStatusId = key.quotedStatusId)
+                start(value, value)
+                updateDefaults(first, ::template)
+            }
+
+            else -> {
+                val visibility = replyAudiences(saved.visibility).firstOrNull { it in audiences } ?: saved.visibility
+                start(if (saved.quotedStatusId != null) saved else saved.copy(visibility = visibility), null)
+                if (saved.serverDraftId != null) compare(saved)
+                updateDefaults(null)
+            }
         }
-        val initial = when {
-            incoming != null -> incoming.copy(
-                text = mention + (share?.text ?: incoming.text),
-                incoming = false,
-                sharedReply = replyId,
-                sharedAudience = ceiling,
-                missingTarget = target == null && (share?.id != null || share?.uri != null),
-                visibility = visibility, policy = defaults.policy, language = defaults.language,
-                quotedStatusId = target?.takeUnless { replying }?.post?.id,
-            )
-
-            saved == null -> PostDraft(
-                text = mention,
-                visibility = visibility,
-                quotedStatusId = key.quotedStatusId,
-                language = defaults.language,
-                policy = defaults.policy,
-            )
-
-            saved.quotedStatusId != null || saved.visibility in choices -> saved
-
-            else -> saved.copy(
-                visibility = replyAudiences(saved.visibility).firstOrNull { it in choices } ?: saved.visibility,
-            )
-        }
-        val restored = prepareQuote(initial, target, fresh = saved == null || incoming != null)
-        draft = restored
-        if (incoming != null) outbox.save(context, draftId, restored)
     }
 
-    private suspend fun prepareQuote(value: PostDraft, known: TimelinePost? = null, fresh: Boolean = false): PostDraft {
-        quotePreview = null
-        quoteApproval = false
-        val id = value.quotedStatusId ?: return value
-        val item = try {
-            known ?: composer.target(context, id, null)
+    /** A reply stays a reply on the server, for at most the people it could reach. */
+    private fun belongTo(stored: ServerDraft) {
+        scheduledOnServer = stored.scheduled != null
+        replyId = stored.reply
+        ceiling = if (stored.reply == null) PostVisibility.PUBLIC else stored.draft.visibility
+    }
+
+    private fun start(value: PostDraft, from: PostDraft?, target: TimelinePost? = null) {
+        original = from
+        draft = value
+        body = TextFieldValue(value.text, TextRange(value.text.length))
+        if (value.quotedStatusId != null) findQuote(target)
+    }
+
+    /**
+     * Reads the account's current defaults behind the open editor. Those of a new draft take the place of the ones it
+     * was opened with ([first]), where the person has not chosen something else.
+     */
+    private suspend fun updateDefaults(first: PostDraft?, template: () -> PostDraft = { PostDraft() }) {
+        try {
+            defaults = composer.defaults(context)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            return
         }
-        val source = item?.post
-        if (item == null || source == null || source.id != id || !source.canQuote(context.accountId)) {
-            return value.copy(quoteRemote = null, quoteVisibility = null)
+        if (first == null || finishing || closed) return
+        fun fresh(value: PostDraft): PostDraft {
+            val next = value.withDefaults(first, template())
+            val limit = next.quoteVisibility ?: return next
+            return next.copy(visibility = next.visibility.narrowTo(limit))
         }
-        val limit = checkNotNull(source.visibility)
-        quotePreview = PostQuote.from("accepted", source, item.author)
-        quoteApproval = source.quoteApprovalRequired
-        return value.copy(
-            quoteRemote = item.author.handle?.drop(1)?.contains('@') != false,
-            quoteVisibility = limit,
-            visibility = if (fresh) value.visibility.narrowTo(limit) else value.visibility,
-        )
+        draft = draft?.let(::fresh)
+        original = original?.let(::fresh)
     }
 
-    fun retryQuote() = runExclusive(R.string.compose_read_error) {
-        draft = prepareQuote(checkNotNull(draft))
+    /** Finds out whether the server draft moved on while this copy waited here. */
+    private suspend fun compare(saved: PostDraft) {
+        try {
+            val stored = server.get(context, checkNotNull(saved.serverDraftId))
+            conflict = saved.serverVersion != null && stored.draft.serverVersion != saved.serverVersion
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: DraftGone) {
+            draft = draft?.copy(serverDraftId = null, serverVersion = null)
+        } catch (_: Exception) {
+            // The queue compares the versions again when it saves.
+            return
+        }
     }
 
-    fun search(query: String) = runExclusive(R.string.compose_read_error) {
-        val feed = SocialFeed(SocialKind.ACCOUNTS, query.trim(), resolve = true)
-        check(social.load(context, feed) == TimelineLoad.Loaded)
-        matches =
-            social.observe(context, feed).first().accounts.filter { it.id != context.accountId && it.handle != null }
+    fun findQuote() = findQuote(null)
+
+    private fun findQuote(known: TimelinePost?) {
+        val id = draft?.quotedStatusId ?: return
+        if (quoteLoading) return
+        quoteLoading = true
+        viewModelScope.launch {
+            val item = try {
+                known ?: composer.target(context, id, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } finally {
+                quoteLoading = false
+            }
+            val source = item?.post?.takeIf { it.id == id && it.canQuote(context.accountId) }
+            quotePreview = source?.let { PostQuote.from("accepted", it, item.author) }
+            quoteApproval = source?.quoteApprovalRequired == true
+            // A draft that nobody has changed follows the quoted post's audience. A chosen one is left to the person.
+            val fresh = draft?.visibility == original?.visibility
+            fun resolved(value: PostDraft): PostDraft {
+                if (value.quotedStatusId != id) return value
+                val limit = source?.visibility ?: return value.copy(quoteRemote = null, quoteVisibility = null)
+                return value.copy(
+                    quoteRemote = item.author.handle?.drop(1)?.contains('@') != false,
+                    quoteVisibility = limit,
+                    visibility = if (fresh) value.visibility.narrowTo(limit) else value.visibility,
+                )
+            }
+            draft = draft?.let(::resolved)
+            original = original?.let(::resolved)
+        }
     }
 
-    fun valid(value: PostDraft): Boolean =
-        value.validQuote && value.visibility in audiences && value.canSend() && !defaults.requiresAlt(value) &&
-            (defaults.remaining(value) ?: 0) >= 0 &&
-            (value.visibility != PostVisibility.DIRECT || directHandles(value.text).isNotEmpty())
+    /** Finds people as the [query] is typed. An answer never shows under another query. */
+    fun search(query: String) {
+        searching?.cancel()
+        search = RecipientSearch(query)
+        val term = query.trim()
+        if (term.isEmpty()) return
+        searching = viewModelScope.launch {
+            delay(SEARCH_PAUSE)
+            // Only a full address is worth asking another server for.
+            val feed = SocialFeed(SocialKind.ACCOUNTS, term, resolve = term.removePrefix("@").contains('@'))
+            search = if (social.load(context, feed) == TimelineLoad.Loaded) {
+                val found = social.observe(context, feed).first().accounts
+                RecipientSearch(query, found.filter { it.id != context.accountId && it.handle != null })
+            } else {
+                RecipientSearch(query, failed = true)
+            }
+        }
+    }
+
+    /** The text field changed: its text, or only its cursor. */
+    fun type(value: TextFieldValue) {
+        val current = draft ?: return
+        if (finishing || closed) return
+        body = value
+        if (value.text != current.text) edit(current.copy(text = value.text))
+    }
+
+    /** Puts [text] in the place of the selection. */
+    fun insert(text: String) = type(body.inserted(text))
 
     fun edit(value: PostDraft) {
-        if (busy || closed) return
+        if (finishing || closed || value == draft) return
+        if (value.text != body.text) body = TextFieldValue(value.text, TextRange(value.text.length))
         requestKey = UUID.randomUUID().toString()
         preview = null
         draft = value
+        keep()
         scheduleAutosave()
+    }
+
+    private fun keep() {
         viewModelScope.launch {
             writes.withLock {
-                attempt(R.string.compose_write_error) { outbox.save(context, draftId, checkNotNull(draft)) }
+                val value = draft
+                if (value == null || finishing || closed) return@withLock
+                try {
+                    outbox.save(context, draftId, value)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    notice = R.string.compose_write_error
+                }
             }
         }
     }
+
+    fun noticeShown() {
+        notice = null
+    }
+
+    /** The copy on this device of an attachment, for its picture. */
+    fun file(media: DraftMedia) = outbox.file(context, media)
 
     fun attach(uris: List<String>, onFinished: () -> Unit = {}) {
-        val before = draft
-        if (uris.isEmpty() || before == null || closed || busy) {
+        val current = draft
+        val room = (if (current?.article == null) MEDIA_LIMIT else 1) - (current?.media?.size ?: 0)
+        if (uris.isEmpty() || current == null || room <= 0) {
+            if (room <= 0) notice = R.string.compose_max
             onFinished()
             return
         }
-        if (before.media.size + uris.size > (if (before.article == null) 4 else 1)) {
-            onFinished()
-            error = R.string.compose_max
-            return
-        }
-        runExclusive(R.string.compose_attach_error) {
-            try {
-                for (uri in uris) {
-                    val media = outbox.importMedia(context, uri)
-                    val current = checkNotNull(draft)
-                    val updated = current.copy(media = current.media + media)
-                    outbox.save(context, draftId, updated)
-                    requestKey = UUID.randomUUID().toString()
-                    draft = updated
-                    scheduleAutosave()
-                }
-            } finally {
-                onFinished()
+        if (uris.size > room) notice = R.string.compose_max
+        wait(R.string.compose_attach_error, onFinished) {
+            for (uri in uris.take(room)) {
+                val media = outbox.importMedia(context, uri)
+                draft?.let { edit(it.copy(media = it.media + media)) }
             }
         }
     }
 
-    // Closing drains writes. A send and the last keystroke must not race and recreate an already sent draft.
-    fun close() = runExclusive(R.string.compose_write_error) {
-        val empty = draft?.let {
-            it.text.isEmpty() && it.spoilerText.isEmpty() && it.media.isEmpty() && it.poll == null &&
-                it.article == null && it.quotedStatusId == null
-        } == true
-        if (key.shareId != null || autoSaved || (empty && key.recoveryId == null && !remote)) {
-            outbox.discardDraft(context, draftId)
-        } else {
-            if (key.recoveryId == null) draft?.let { outbox.save(context, draftId, it) }
-        }
-        closed = true
-    }
-
-    fun send() = runExclusive(R.string.compose_queue_error) {
-        val value = checkNotNull(draft)
-        require(valid(value) && value.visibility in audiences && !remote)
-        val articleId = key.editArticleId
-        if (articleId != null) {
-            server.edit(context, articleId, value, requestKey)
-            outbox.discardDraft(context, draftId)
-        } else if (existing != null) {
-            publishOrSave(value, false, DraftAction.Publish)
-            return@runExclusive
-        } else {
-            outbox.enqueue(context, replyId, value.copy(refusalId = null, sharedAudience = value.visibility), draftId)
-        }
-        closed = true
-    }
-
-    // Each edit gets a new request id. Only the last pause starts a save, and an in-flight
-    // response advances the ETag without replacing anything typed while the request was running.
-    private fun scheduleAutosave() {
-        autoSaved = false
-        if (draft?.article == null || editingArticle || existing?.scheduled != null || conflict) return
-        val key = requestKey
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(1400)
-            if (key != requestKey) return@launch
-            writes.withLock {
-                if (key != requestKey || closed || busy || conflict) return@withLock
-                attempt(R.string.compose_autosave_failed) {
-                    try {
-                        save(checkNotNull(draft), false, autosave = true)
-                    } catch (_: DraftConflict) {
-                        conflict = true
-                        requestKey = UUID.randomUUID().toString()
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun save(value: PostDraft, copy: Boolean, autosave: Boolean = false): ServerDraft {
-        val key = requestKey
-        val result = server.save(context, value, existing?.reply ?: replyId, key, if (copy) null else existing)
-        existing = result
-        if (requestKey == key) {
-            autoSaved = autosave
-            requestKey = UUID.randomUUID().toString()
-        }
-        val current = checkNotNull(draft)
-        val updated = current.copy(
-            serverVersion = result.etag,
-            savedArticleId = result.id.takeIf { current.article != null },
-            media = current.media.map { item ->
-                val position = value.media.indexOfFirst { it.id == item.id }
-                val remote = result.draft.media.getOrNull(position)?.remoteId
-                if (remote != null) {
-                    item.copy(remoteId = remote, storedFocus = value.media[position].focus)
-                } else {
-                    item
-                }
-            },
-        )
-        draft = updated
-        outbox.save(context, draftId, updated)
-        return result
-    }
-
-    fun saveRemote(copy: Boolean = false, after: DraftAction? = null) = runExclusive(R.string.drafts_failed) {
-        publishOrSave(checkNotNull(draft), copy, after)
-    }
-
-    private suspend fun publishOrSave(value: PostDraft, copy: Boolean, after: DraftAction?) {
-        if (conflict && !copy) return
-        require(value.validQuote && (value.quotedStatusId == null || value.visibility in audiences))
-        autoSaved = false
-        try {
-            if (after != null) {
-                require(valid(value) && value.visibility in audiences)
-                if (after is DraftAction.Schedule) {
-                    require(defaults.canSchedule(checkNotNull(after.time), System.currentTimeMillis()))
-                }
-            }
-            val saved = save(value, copy)
-            if (after != null) server.act(context, saved.id, after, requestKey)
-        } catch (_: DraftConflict) {
-            conflict = true
-            requestKey = UUID.randomUUID().toString()
-            return
-        }
-        outbox.discardDraft(context, draftId)
-        closed = true
-    }
-
-    fun reload() = runExclusive(R.string.drafts_failed) {
-        val result = server.get(context, checkNotNull(existing?.id))
-        outbox.discardDraft(context, draftId)
-        existing = result
-        replyId = result.reply
-        choices = defaults.audiences.filter { result.reply == null || it in result.draft.visibility.audiences() }
-        draft = prepareQuote(result.draft.copy(savedArticleId = result.id.takeIf { result.draft.article != null }))
-        autoSaved = true
-        requestKey = UUID.randomUUID().toString()
-        conflict = false
-    }
-
-    fun previewArticle() = runExclusive(R.string.drafts_failed) {
+    fun previewArticle() = wait(R.string.drafts_failed) {
         preview = server.preview(context, checkNotNull(draft))
     }
 
-    fun insertImage(uri: String) = runExclusive(R.string.compose_attach_error) {
-        val old = checkNotNull(draft)
-        val id = server.insertImage(context, outbox.importMedia(context, uri))
-        val next = old.copy(text = old.text + "\n\n![](media:$id)")
-        outbox.save(context, draftId, next)
+    fun previewShown() {
         preview = null
-        requestKey = UUID.randomUUID().toString()
-        draft = next
-        scheduleAutosave()
     }
 
-    private fun runExclusive(@StringRes message: Int, block: suspend () -> Unit) {
-        if (closed || busy) return
-        busy = true
-        viewModelScope.launch {
+    fun insertImage(uri: String) = wait(R.string.compose_attach_error) {
+        val id = server.insertImage(context, outbox.importMedia(context, uri))
+        insert("\n\n![](media:$id)\n\n")
+    }
+
+    /** Drops the changes and continues with the draft as the server has it. */
+    fun reload() = wait(R.string.drafts_failed) {
+        val stored = server.get(context, checkNotNull(draft?.serverDraftId))
+        writes.withLock { outbox.save(context, draftId, stored.draft) }
+        belongTo(stored)
+        conflict = false
+        autoSaved = false
+        requestKey = UUID.randomUUID().toString()
+        start(stored.draft, stored.draft)
+    }
+
+    private fun wait(@StringRes message: Int, onFinished: () -> Unit = {}, block: suspend () -> Unit) {
+        if (work != null || finishing || closed || draft == null) {
+            onFinished()
+            return
+        }
+        val job = viewModelScope.launch {
             try {
-                writes.withLock { attempt(message, block) }
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                notice = message
+            }
+        }
+        work = job
+        job.invokeOnCompletion {
+            work = null
+            onFinished()
+        }
+    }
+
+    fun cancelWork() {
+        work?.cancel()
+    }
+
+    // An article is long work: a pause in the typing keeps it on the server too. An answer that arrives later advances
+    // the version without replacing what was typed meanwhile.
+    private fun scheduleAutosave() {
+        autoSaved = false
+        if (draft?.article == null || editing || remote || conflict) return
+        if (!saving) autosave?.cancel()
+        val previous = autosave
+        autosave = viewModelScope.launch {
+            delay(AUTOSAVE_PAUSE)
+            previous?.join()
+            saving = true
+            try {
+                saveOnServer(checkNotNull(draft))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: DraftConflict) {
+                conflict = true
+            } catch (_: DraftGone) {
+                draft = draft?.copy(serverDraftId = null, serverVersion = null)
+            } catch (_: Exception) {
+                notice = R.string.compose_autosave_failed
             } finally {
-                busy = false
+                saving = false
             }
         }
     }
 
-    private suspend fun attempt(@StringRes message: Int, block: suspend () -> Unit) {
-        error = null
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            error = message
+    private suspend fun saveOnServer(value: PostDraft) {
+        val key = requestKey
+        val stored = server.save(context, value, replyId, key)
+        if (requestKey == key) autoSaved = true
+        draft = draft?.savedAs(value, stored)
+        keep()
+    }
+
+    /** Waits a moment for an autosave on its way, whose answer says which version the queue replaces. */
+    private suspend fun settleAutosave() {
+        val job = autosave ?: return
+        if (saving) withTimeoutOrNull(SETTLE_TIME) { joinAll(job) }
+        val unknown = saving
+        job.cancel()
+        // The version that a lost answer left on the server is this person's own.
+        if (unknown) draft = draft?.copy(serverVersion = null)
+    }
+
+    /** Whether closing would lose something. */
+    private val changed: Boolean
+        get() {
+            val value = draft ?: return false
+            val from = original ?: return editing || remote || value.hasContent || key.recoveryId != null
+            return value != from && (editing || remote || value.hasContent)
+        }
+
+    /** Closes the editor at once when it holds nothing, and asks what to do with it otherwise. */
+    fun close() {
+        if (finishing || closed) return
+        if (!changed) {
+            loading?.cancel()
+            work?.cancel()
+            if (draft == null) closed = true else leave(keep = false)
+            return
+        }
+        leaving = when {
+            editing || key.shareId != null -> Leaving.CHANGES
+            remote -> Leaving.SERVER_DRAFT
+            else -> Leaving.DRAFT
         }
     }
+
+    fun stay() {
+        leaving = null
+    }
+
+    /** Leaves the editor. With [keep] the draft stays: on the server when that is where it lives, or on this device. */
+    fun leave(keep: Boolean) {
+        leaving = null
+        finish(R.string.compose_write_error) {
+            val value = checkNotNull(draft)
+            when {
+                keep && value.serverDraftId != null && !conflict && !autoSaved ->
+                    outbox.enqueue(context, replyId, value, draftId, Delivery(DeliveryKind.SAVE))
+
+                keep && !autoSaved -> outbox.save(context, draftId, value)
+
+                !keep && !remote && key.recoveryId == null && value.serverDraftId != null ->
+                    outbox.enqueue(context, replyId, value, draftId, Delivery(DeliveryKind.DELETE_DRAFT))
+
+                else -> outbox.discardDraft(context, draftId)
+            }
+        }
+    }
+
+    /** Sends the draft: publishes it, schedules it, or replaces the post that it edits. */
+    fun send() {
+        problem?.let {
+            notice = it.message
+            return
+        }
+        if (conflict) {
+            notice = R.string.drafts_conflict
+            return
+        }
+        val time = draft?.scheduledAt
+        deliver(
+            when {
+                editing -> Delivery(DeliveryKind.EDIT)
+                time != null -> Delivery(DeliveryKind.SCHEDULE, time)
+                else -> Delivery()
+            },
+        )
+    }
+
+    /** Keeps the draft on the server, as a new one with [copy]. */
+    fun saveRemote(copy: Boolean = false) {
+        if (draft?.validQuote != true) {
+            notice = DraftProblem.QUOTE.message
+            return
+        }
+        if (copy) {
+            draft = draft?.copy(serverDraftId = null, serverVersion = null, scheduledAt = null)
+        }
+        deliver(Delivery(DeliveryKind.SAVE))
+    }
+
+    private fun deliver(delivery: Delivery) = finish(R.string.compose_queue_error) {
+        val value = checkNotNull(draft).copy(refusalId = null)
+        val shared = if (editing) value else value.copy(sharedAudience = value.visibility)
+        outbox.enqueue(context, replyId, shared, draftId, delivery)
+    }
+
+    /** Ends the editor with one local write. A send and the last keystroke must not race and bring the draft back. */
+    private fun finish(@StringRes message: Int, block: suspend () -> Unit) {
+        if (finishing || closed || draft == null) return
+        finishing = true
+        loading?.cancel()
+        work?.cancel()
+        searching?.cancel()
+        viewModelScope.launch {
+            try {
+                settleAutosave()
+                writes.withLock { block() }
+                closed = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                notice = message
+            } finally {
+                finishing = false
+            }
+        }
+    }
+
+    private companion object {
+        const val SEARCH_PAUSE = 300L
+        const val AUTOSAVE_PAUSE = 1400L
+        const val SETTLE_TIME = 3000L
+    }
 }
+
+/** This draft once the server has [stored] what it was a moment ago ([sent]). */
+internal fun PostDraft.savedAs(sent: PostDraft, stored: ServerDraft): PostDraft = copy(
+    serverVersion = stored.draft.serverVersion,
+    serverDraftId = stored.id,
+    media = media.map { item ->
+        val position = sent.media.indexOfFirst { it.id == item.id }
+        val id = stored.draft.media.getOrNull(position)?.remoteId
+        if (id == null) item else item.copy(remoteId = id, storedFocus = sent.media[position].focus)
+    },
+)
+
+/** The field with [text] in the place of the selection, and the cursor after it. */
+internal fun TextFieldValue.inserted(text: String): TextFieldValue = TextFieldValue(
+    this.text.replaceRange(selection.min, selection.max, text),
+    TextRange(selection.min + text.length),
+)
+
+/** The field with the selection between [before] and [after], and still selected. */
+internal fun TextFieldValue.wrapped(before: String, after: String): TextFieldValue = TextFieldValue(
+    text.replaceRange(selection.min, selection.max, before + text.substring(selection.min, selection.max) + after),
+    TextRange(selection.min + before.length, selection.max + before.length),
+)
 
 /** Local and unlisted have different audiences. A reply can narrow either one to followers or mentions. */
 internal fun replyAudiences(original: PostVisibility): List<PostVisibility> = original.audiences()

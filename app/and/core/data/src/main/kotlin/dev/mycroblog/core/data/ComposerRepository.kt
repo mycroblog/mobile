@@ -15,7 +15,6 @@ import dev.mycroblog.core.api.models.Permission
 import dev.mycroblog.core.api.models.Visibility
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.model.ComposerSource
-import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.DraftPolicy
 import dev.mycroblog.core.model.EventPoll
 import dev.mycroblog.core.model.PickerEmoji
@@ -33,7 +32,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -54,57 +52,57 @@ class ComposerRepository @Inject constructor(
             authorizedClient(engine, checkNotNull(accounts.session(reader))).use { block(it) }
         }
 
+    override suspend fun cached(reader: ReaderContext) = accounts.posting(reader) ?: PostingDefaults()
+
     override suspend fun defaults(reader: ReaderContext): PostingDefaults {
-        val cached = accounts.posting(reader) ?: PostingDefaults()
-        val latest = withTimeoutOrNull(2500) {
-            request(reader) { client ->
-                coroutineScope {
-                    val credentials = async { AccountsClient(client).verifyAccountCredentials().value() }
-                    val instance = async { InstanceClient(client).getInstance().value() }
-                    val prefs = PreferencesClient(client).getPreferences().value()
-                    val me = credentials.await()
-                    val server = instance.await()
-                    val limits = server?.limits
-                    val policy = me?.posting
-                    val choices = policy?.visibilities?.mapNotNull { it.model() }?.ifEmpty { null } ?: cached.audiences
-                    val visibility = prefs?.defaultVisibility?.model() ?: cached.visibility
-                    PostingDefaults(
-                        visibility = when {
-                            visibility in choices -> visibility
+        val cached = cached(reader)
+        val latest = request(reader) { client ->
+            coroutineScope {
+                val credentials = async { AccountsClient(client).verifyAccountCredentials().value() }
+                val instance = async { InstanceClient(client).getInstance().value() }
+                val prefs = PreferencesClient(client).getPreferences().value()
+                val me = credentials.await()
+                val server = instance.await()
+                val limits = server?.limits
+                val policy = me?.posting
+                val choices = policy?.visibilities?.mapNotNull { it.model() }?.ifEmpty { null } ?: cached.audiences
+                val visibility = prefs?.defaultVisibility?.model() ?: cached.visibility
+                PostingDefaults(
+                    visibility = when {
+                        visibility in choices -> visibility
 
-                            visibility == PostVisibility.LOCAL && PostVisibility.PRIVATE in choices ->
-                                PostVisibility.PRIVATE
+                        visibility == PostVisibility.LOCAL && PostVisibility.PRIVATE in choices ->
+                            PostVisibility.PRIVATE
 
-                            else -> policy?.visibilityCeiling?.model() ?: choices.last()
-                        },
-                        audiences = choices,
-                        language = prefs?.defaultPostLanguage ?: cached.language,
-                        policy = prefs?.defaultInteractionPolicy?.draft() ?: cached.policy,
-                        requireDescriptions = (limits?.requireMediaDescription ?: cached.requireDescriptions) ||
-                            (prefs?.requireMediaDescription ?: cached.requireDescriptions),
-                        maxCharacters = limits?.maxPostCharacters ?: cached.maxCharacters,
-                        canWriteArticle = when (server?.articleAuthoring) {
-                            InstanceArticleAuthoring.EVERYONE -> true
+                        else -> policy?.visibilityCeiling?.model() ?: choices.last()
+                    },
+                    audiences = choices,
+                    language = prefs?.defaultPostLanguage ?: cached.language,
+                    policy = prefs?.defaultInteractionPolicy?.draft() ?: cached.policy,
+                    requireDescriptions = (limits?.requireMediaDescription ?: cached.requireDescriptions) ||
+                        (prefs?.requireMediaDescription ?: cached.requireDescriptions),
+                    maxCharacters = limits?.maxPostCharacters ?: cached.maxCharacters,
+                    canWriteArticle = when (server?.articleAuthoring) {
+                        InstanceArticleAuthoring.EVERYONE -> true
 
-                            InstanceArticleAuthoring.PERMISSION ->
-                                Permission.CREATE_ARTICLES in
-                                    me?.permissions.orEmpty()
+                        InstanceArticleAuthoring.PERMISSION ->
+                            Permission.CREATE_ARTICLES in
+                                me?.permissions.orEmpty()
 
-                            else -> cached.canWriteArticle
-                        },
-                        zone = if (prefs ==
-                            null
-                        ) {
-                            cached.zone
-                        } else {
-                            prefs.timeZone.takeUnless { prefs.timeZoneFollowsBrowser }
-                        },
-                        minMinutes = limits?.drafts?.scheduledPostMinLeadMinutes ?: cached.minMinutes,
-                        maxDays = limits?.drafts?.scheduledPostMaxLeadDays ?: cached.maxDays,
-                    )
-                }
+                        else -> cached.canWriteArticle
+                    },
+                    zone = if (prefs ==
+                        null
+                    ) {
+                        cached.zone
+                    } else {
+                        prefs.timeZone.takeUnless { prefs.timeZoneFollowsBrowser }
+                    },
+                    minMinutes = limits?.drafts?.scheduledPostMinLeadMinutes ?: cached.minMinutes,
+                    maxDays = limits?.drafts?.scheduledPostMaxLeadDays ?: cached.maxDays,
+                )
             }
-        } ?: return cached
+        }
         if (latest != cached) accounts.cachePosting(reader, latest)
         return latest
     }
@@ -167,7 +165,7 @@ class ComposerRepository @Inject constructor(
             visibility = checkNotNull(current.visibility.model()),
             sensitive = current.sensitive,
             media = current.mediaAttachments.map { item ->
-                DraftMedia(item.id.toString(), item.type.value, item.description.orEmpty(), item.id.toString())
+                item.draft()
             },
             quotedStatusId = current.quote?.quotedStatus?.id?.toString(),
             policy = current.interactionPolicy?.draft(),

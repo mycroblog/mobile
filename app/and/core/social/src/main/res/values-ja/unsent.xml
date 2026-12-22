@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unsent_expired">24時間以内に送信を確認できませんでした。再送する前にタイムラインを確認してください。</string>
+    <string name="unsent_sign_in">この投稿を送信するには、もう一度ログインしてください。</string>
+    <string name="unsent_rejected">サーバーがこの投稿を拒否しました。</string>
+    <string name="unsent_draft">この端末に下書きがあります。編集画面で内容を確認して投稿できます。</string>
+    <string name="unsent_media">添付ファイルを処理できませんでした。</string>
+    <string name="unsent_conflict">サーバー上の下書きが更新されています。編集内容をコピーとして保存するか、破棄して読み込み直してください。</string>
+    <string name="unsent_gone">元の投稿または下書きはサーバーにありません。</string>
+    <string name="unsent_schedule">予約した日時を過ぎたか、受け付けられない日時です。別の日時を選んでください。</string>
+</resources>

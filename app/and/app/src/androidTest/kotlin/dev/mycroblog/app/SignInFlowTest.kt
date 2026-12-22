@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -266,6 +267,7 @@ class SignInFlowTest {
         click(TimelineR.string.compose_new)
         write(body)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        click(TimelineR.string.compose_save_draft)
         waitForNone(hasSetTextAction(), "the closed editor")
         click(TimelineR.string.compose_new)
         waitFor(hasText(body) and hasSetTextAction(), "the saved draft")
@@ -337,7 +339,7 @@ class SignInFlowTest {
         val photo = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
         val choose = string(R.string.share_choose_account)
         val send = string(TimelineR.string.compose_send)
-        val attachment = string(TimelineR.string.compose_file, 1, "image/png")
+        val attachment = string(TimelineR.string.attachment_photo, 1)
         try {
             checkNotNull(resolver.openOutputStream(photo)).use { output ->
                 InstrumentationRegistry.getInstrumentation().context.assets.open("sky.png").use { it.copyTo(output) }
@@ -362,7 +364,7 @@ class SignInFlowTest {
             waitFor(account, "the posting account")
             compose.onAllNodes(account).onFirst().performClick()
             waitFor(hasText(text) and hasSetTextAction(), "the shared link")
-            waitFor(hasText(attachment), "the copied PNG")
+            waitFor(hasContentDescription(attachment), "the copied PNG")
         } finally {
             // The original no longer exists when the person confirms the post.
             resolver.delete(photo, null, null)

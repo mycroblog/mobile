@@ -18,10 +18,5 @@
     <string name="messages_edit">Edit</string>
     <string name="messages_discard">Discard</string>
     <string name="messages_discard_question">Discard this message?</string>
-    <string name="messages_expired">Delivery could not be confirmed. Check the conversation before sending it again.</string>
-    <string name="messages_sign_in">Sign in again to send it.</string>
-    <string name="messages_rejected">The server did not accept it.</string>
-    <string name="messages_recovered">Saved without sending.</string>
-    <string name="messages_failed_media">An attachment could not be sent.</string>
     <string name="messages_queue_failed">That did not work. Try again.</string>
 </resources>

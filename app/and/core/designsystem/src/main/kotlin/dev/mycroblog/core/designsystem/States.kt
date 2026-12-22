@@ -72,6 +72,8 @@ fun StateMessage(
     action: String? = null,
     actionEnabled: Boolean = true,
     onAction: () -> Unit = {},
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -95,6 +97,7 @@ fun StateMessage(
             )
         }
         if (action != null) Button(onClick = onAction, enabled = actionEnabled) { Text(action) }
+        if (secondary != null) OutlinedButton(onClick = onSecondary) { Text(secondary) }
     }
 }
 

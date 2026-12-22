@@ -63,7 +63,6 @@ class SocialViewModelTest {
     private val actions = object : SocialActions {
         override suspend fun details(context: ReaderContext, request: PostDetailRequest) = error("Not asked for")
         override suspend fun act(context: ReaderContext, action: SocialAction) = answer
-        override suspend fun source(context: ReaderContext, id: String) = null
         override fun pending(context: ReaderContext) = flowOf(emptyList<Nothing>())
         override suspend fun retry(context: ReaderContext, id: String) = Unit
         override suspend fun discard(context: ReaderContext, id: String) = Unit

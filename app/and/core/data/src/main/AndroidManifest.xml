@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- A large upload that the person starts runs as a user-initiated data transfer job (ADR-0008 §6). -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+
+    <application>
+        <!-- Only scheduled from API 34 on. -->
+        <service
+            android:name=".PostTransferService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            tools:targetApi="34" />
+        <receiver
+            android:name=".CancelPostReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

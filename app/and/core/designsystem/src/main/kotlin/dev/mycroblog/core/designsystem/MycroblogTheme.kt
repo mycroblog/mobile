@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import dev.mycroblog.core.model.DisplayOptions
 import java.util.TimeZone
@@ -109,20 +110,30 @@ fun readerDate(timestamp: Long): String {
     }
 }
 
-/** How long ago [timestamp] was, short enough for the end of a row; the date once it is more than a week old. */
+/** The current time, read again every minute while the caller is shown, and at once for another [key]. */
 @Composable
-fun relativeTime(timestamp: Long): String {
-    val zone = LocalTimeZone.current
-    val locale = LocalConfiguration.current.locales[0]
-    var now by remember(timestamp) { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(timestamp) {
+fun rememberMinute(key: Any?): Long {
+    var now by remember(key) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(key) {
         while (true) {
             delay(DateUtils.MINUTE_IN_MILLIS)
             now = System.currentTimeMillis()
         }
     }
+    return now
+}
+
+/** How long ago [timestamp] was, short enough for the end of a row; the date once it is more than a week old. */
+@Composable
+fun relativeTime(timestamp: Long): String {
+    val zone = LocalTimeZone.current
+    val locale = LocalConfiguration.current.locales[0]
+    val now = rememberMinute(timestamp)
+    val moment = stringResource(R.string.time_now)
     return remember(timestamp, now, zone, locale) {
-        if (now - timestamp in 0..DateUtils.WEEK_IN_MILLIS) {
+        if (now - timestamp in 0 until DateUtils.MINUTE_IN_MILLIS) {
+            moment
+        } else if (now - timestamp in 0..DateUtils.WEEK_IN_MILLIS) {
             DateUtils.getRelativeTimeSpanString(
                 timestamp,
                 now,
