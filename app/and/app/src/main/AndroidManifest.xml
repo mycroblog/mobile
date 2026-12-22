@@ -203,7 +203,8 @@
             </intent-filter>
         </activity>
 
-        <!-- WorkManager is initialized on demand with Hilt's worker factory (MycroblogApplication). -->
+        <!-- WorkManager is initialized on demand with Hilt's worker factory, and EmojiCompat gets the font of the app
+             and not the one that the device offers (MycroblogApplication). -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -211,6 +212,10 @@
             tools:node="merge">
             <meta-data
                 android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
