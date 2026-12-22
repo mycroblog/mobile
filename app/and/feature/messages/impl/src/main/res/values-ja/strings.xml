@@ -4,6 +4,24 @@
     <string name="messages_new">新規メッセージ</string>
     <string name="messages_unread">未読</string>
     <string name="messages_read">既読にする</string>
-    <string name="messages_hide">非表示</string>
-    <string name="messages_confirm">メッセージ一覧からこの会話を隠しますか？</string>
+    <string name="messages_hide">非表示にする</string>
+    <string name="messages_confirm">この会話を非表示にしますか？</string>
+    <string name="messages_none">メッセージはまだありません</string>
+    <string name="messages_none_help">自分とメンションした相手だけが見られる投稿が、ここに表示されます。</string>
+    <string name="messages_confirm_help">新しいメッセージが届くと、再び表示されます。</string>
+    <string name="messages_alone">自分のみ</string>
+    <string name="messages_you">自分：</string>
+    <string name="messages_sending">送信中…</string>
+    <string name="messages_unsent">未送信</string>
+    <string name="messages_media">添付ファイル</string>
+    <string name="messages_retry">再試行</string>
+    <string name="messages_edit">編集</string>
+    <string name="messages_discard">破棄</string>
+    <string name="messages_discard_question">このメッセージを破棄しますか？</string>
+    <string name="messages_expired">送信を確認できませんでした。会話を確かめてから、もう一度送信してください。</string>
+    <string name="messages_sign_in">送信するには、もう一度サインインしてください。</string>
+    <string name="messages_rejected">サーバーに受け付けられませんでした。</string>
+    <string name="messages_recovered">送信せずに保存しました。</string>
+    <string name="messages_failed_media">添付ファイルを送信できませんでした。</string>
+    <string name="messages_queue_failed">操作できませんでした。もう一度お試しください。</string>
 </resources>

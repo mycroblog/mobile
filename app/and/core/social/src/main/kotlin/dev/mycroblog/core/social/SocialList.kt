@@ -1,25 +1,34 @@
 package dev.mycroblog.core.social
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -29,10 +38,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,9 +51,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.AccountRequired
+import dev.mycroblog.core.designsystem.FailureBanner
+import dev.mycroblog.core.designsystem.FailureState
+import dev.mycroblog.core.designsystem.LoadOlderAtEnd
+import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.LocalReaderActions
-import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.failureMessage
+import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.Account
@@ -54,7 +71,7 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialMessage
 import dev.mycroblog.core.model.SocialPage
-import dev.mycroblog.core.model.SocialProfile
+import dev.mycroblog.core.model.SocialRelation
 import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
@@ -83,28 +100,13 @@ fun List<ContentRun>.plain(): String = joinToString("") {
 
 @Composable
 fun AccountRow(account: Account, trailing: (@Composable () -> Unit)? = null, select: (() -> Unit)? = null) {
-    ListItem(
-        modifier = if (select == null) Modifier else Modifier.clickable(onClick = select),
-        content = { Text(account.displayName.plain()) },
-        supportingContent = { account.handle?.let { Text(it) } },
-        trailingContent = trailing,
-        leadingContent = {
-            account.avatar?.let { MotionImage(it, null, Modifier.size(48.dp).clip(CircleShape)) }
-        },
-    )
+    PersonRow(account, trailing = trailing, onClick = select)
 }
 
 @Composable
 fun SocialError(failure: TimelineFailure?) {
     if (failure == null) return
-    val message = when (failure) {
-        is TimelineFailure.Problem -> failure.title
-        TimelineFailure.NoAnswer -> stringResource(R.string.social_network)
-        is TimelineFailure.RateLimited -> stringResource(R.string.social_limited)
-        TimelineFailure.NotOffered -> stringResource(R.string.social_gone)
-        TimelineFailure.Unexpected -> stringResource(R.string.social_failed)
-    }
-    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+    Text(failureMessage(failure), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
 }
 
 @Composable
@@ -168,115 +170,221 @@ fun FeedPost(
     if (showDivider) HorizontalDivider()
 }
 
+/** What a screen says when its feed holds nothing, and the way on when there is one. */
+class EmptyFeed(
+    val title: String,
+    val icon: ImageVector,
+    val message: String? = null,
+    val action: String? = null,
+    val onAction: () -> Unit = {},
+)
+
+/** How the entries of a feed are shown, by their kind. A feed has only some of them. */
+class FeedRows(
+    val open: (String) -> Unit = {},
+    val media: (String, Int) -> Unit = { _, _ -> },
+    val person: (String) -> Unit = {},
+    val personAction: (@Composable (Account, SocialRelation?) -> Unit)? = null,
+    val hashtag: (String) -> Unit = {},
+    val tool: @Composable (CommunityItem) -> Unit = {},
+    val message: @Composable (SocialMessage) -> Unit = {},
+)
+
+/** A screen of one feed of the account: its bar, what stays [below] it, and the feed. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SocialList(
     title: String,
     context: ReaderContext,
-    feed: SocialFeed?,
+    feed: SocialFeed,
     model: SocialViewModel,
     up: (() -> Unit)?,
-    header: @Composable () -> Unit = {},
-    profile: @Composable (SocialProfile) -> Unit = {},
-    message: @Composable (SocialMessage) -> Unit = {},
-    open: (String) -> Unit = {},
-    media: (String, Int) -> Unit = { _, _ -> },
-    person: (String) -> Unit = {},
-    personAction: (@Composable (Account, dev.mycroblog.core.model.SocialRelation?) -> Unit)? = null,
-    hashtag: (String) -> Unit = {},
-    tool: @Composable (CommunityItem) -> Unit = {},
-    titleAction: @Composable () -> Unit = {},
+    empty: EmptyFeed,
+    rows: FeedRows,
+    actions: @Composable RowScope.() -> Unit = {},
+    below: @Composable () -> Unit = {},
+    floatingActionButton: (@Composable () -> Unit)? = null,
+    header: (LazyListScope.() -> Unit)? = null,
 ) {
-    LaunchedEffect(context, feed) { model.open(context, feed) }
-    val page = key(context, feed) {
-        if (feed == null) {
-            SocialPage()
-        } else {
-            val flow = remember { model.observe(context, feed) }
-            flow.collectAsStateWithLifecycle(SocialPage()).value
-        }
-    }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        page.profile?.account?.handle ?: title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                actions = { titleAction() },
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                actions = actions,
                 navigationIcon = { if (up != null) NavigateUpButton(onClick = up) },
             )
         },
+        floatingActionButton = { floatingActionButton?.invoke() },
+        snackbarHost = { WriteFailures(context, model) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            header()
-            SocialError(model.writeFailure)
-            if (feed == null) return@Column
-            key(context, feed) {
-                if (model.loading && !page.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
-                PullToRefreshBox(
-                    isRefreshing = model.loading && page.loaded,
-                    onRefresh = { model.load(context, feed) },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    val list = rememberTabListState()
-                    LazyColumn(Modifier.fillMaxSize(), state = list) {
-                        if (model.failure != null) {
-                            item {
-                                SocialError(model.failure)
-                                TextButton(onClick = { model.load(context, feed) }) {
-                                    Text(stringResource(R.string.social_retry))
-                                }
-                            }
-                        }
-                        page.profile?.let { item { profile(it) } }
-                        if (page.empty && page.loaded && model.failure == null) {
-                            item { Text(stringResource(R.string.social_empty), Modifier.padding(24.dp)) }
-                        }
-                        items(page.accounts, key = { it.id }) { item ->
-                            AccountRow(item, trailing = {
-                                personAction?.invoke(item, page.relationships[item.id])
-                            }) { person(item.id) }
-                        }
-                        items(page.tags, key = { it.name }) { tag ->
-                            ListItem(
-                                modifier = Modifier.clickable { hashtag(tag.name) },
-                                content = { Text("#${tag.name}") },
-                                supportingContent = {
-                                    Text(
-                                        pluralStringResource(
-                                            R.plurals.social_tag_count,
-                                            tag.count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                                            tag.count,
-                                        ),
-                                    )
-                                },
-                            )
-                        }
-                        items(page.tools, key = { it.id }) { tool(it) }
-                        items(page.messages, key = { it.id }) { message(it) }
-                        items(page.posts, key = { it.id }) {
-                            if (it.id in page.pinnedIds) {
-                                Text(stringResource(R.string.social_pinned), Modifier.padding(horizontal = 16.dp))
-                            }
-                            SocialPost(it, open, media, context)
-                        }
-                        if (page.hasOlder) {
-                            item {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                    TextButton(
-                                        enabled = !model.loading,
-                                        onClick = { model.load(context, feed, older = true) },
-                                    ) { Text(stringResource(R.string.social_more)) }
-                                }
+            below()
+            FeedPane(
+                context,
+                feed,
+                model,
+                empty,
+                rows,
+                // The last row can be scrolled clear of the button.
+                contentPadding = PaddingValues(bottom = if (floatingActionButton == null) 0.dp else 88.dp),
+                header = header,
+            )
+        }
+    }
+}
+
+/** Tells of a change that failed and was sent by a button; a form tells of its own, and so does a post's row. */
+@Composable
+fun WriteFailures(context: ReaderContext, model: SocialViewModel, rowsTell: Boolean = false) {
+    val snackbars = remember { SnackbarHostState() }
+    val failure = model.writeFailure?.takeIf {
+        model.writingForm == null && !(rowsTell && model.lastTarget?.first == context)
+    }
+    val message = failure?.let { failureMessage(it) }
+    val retry = stringResource(R.string.social_retry)
+    LaunchedEffect(failure) {
+        if (message == null) return@LaunchedEffect
+        val result = snackbars.showSnackbar(message, retry, withDismissAction = true, SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) model.retryWrite() else model.forgetWriteFailure()
+    }
+    SnackbarHost(snackbars)
+}
+
+/** The entries of [feed]. Each kind of feed that a screen switches between keeps its own reading position. */
+@Composable
+fun FeedPane(
+    context: ReaderContext,
+    feed: SocialFeed,
+    model: SocialViewModel,
+    empty: EmptyFeed,
+    rows: FeedRows,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    header: (LazyListScope.() -> Unit)? = null,
+) {
+    rememberSaveableStateHolder().SaveableStateProvider(feed.kind) {
+        key(context, feed) {
+            FeedPane(context, feed, model, empty, rows, rememberTabListState(), modifier, contentPadding, header)
+        }
+    }
+}
+
+/**
+ * The entries of [feed] below the [header] items. Without entries it says why in their place: they are on their way,
+ * they could not be read, or there are none.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FeedPane(
+    context: ReaderContext,
+    feed: SocialFeed,
+    model: SocialViewModel,
+    empty: EmptyFeed,
+    rows: FeedRows,
+    list: LazyListState,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    header: (LazyListScope.() -> Unit)? = null,
+    onRefresh: () -> Unit = { model.refresh(context, feed) },
+) {
+    LaunchedEffect(context, feed) { model.open(context, feed) }
+    val load = remember(context, feed) { model.load(context, feed) }
+    val flow = remember(context, feed) { model.observe(context, feed) }
+    val page by flow.collectAsStateWithLifecycle(SocialPage())
+    val failure = load.failure
+    LoadOlderAtEnd(
+        list,
+        canLoad = page.hasOlder && !load.loading && !load.loadingOlder && load.olderFailure == null,
+    ) { model.loadOlder(context, feed) }
+    Column(modifier.fillMaxSize()) {
+        if (failure != null && !page.empty) FailureBanner(failure, onRetry = { model.refresh(context, feed, false) })
+        PullToRefreshBox(isRefreshing = load.refreshing, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = contentPadding) {
+                header?.invoke(this)
+                // A page that the server filtered to nothing goes on to the next one.
+                if (page.empty && !(page.loaded && page.hasOlder && failure == null)) {
+                    item(key = "state") {
+                        Box(Modifier.fillParentMaxHeight(if (header == null) 1f else HEADED_STATE).fillMaxWidth()) {
+                            when {
+                                failure != null -> FailureState(failure, { model.refresh(context, feed, false) })
+
+                                !page.loaded -> LoadingState()
+
+                                else -> StateMessage(
+                                    empty.title,
+                                    icon = empty.icon,
+                                    message = empty.message,
+                                    action = empty.action,
+                                    onAction = empty.onAction,
+                                )
                             }
                         }
                     }
                 }
+                entries(context, page, model, rows)
+                pageFooter(load.loadingOlder, load.olderFailure) { model.loadOlder(context, feed) }
             }
         }
+    }
+}
+
+/** The height of a state's message under a header, as a part of the list's. */
+private const val HEADED_STATE = 0.6f
+
+private fun LazyListScope.entries(context: ReaderContext, page: SocialPage, model: SocialViewModel, rows: FeedRows) {
+    items(page.accounts, key = { it.id }, contentType = { "account" }) { account ->
+        Column {
+            PersonRow(
+                account,
+                trailing = rows.personAction?.let { action -> { action(account, page.relationships[account.id]) } },
+            ) { rows.person(account.id) }
+            FollowFailure(context, account.id, model, Modifier.padding(horizontal = 16.dp))
+        }
+    }
+    items(page.tags, key = { it.name }, contentType = { "tag" }) { tag ->
+        HashtagRow(tag.name, tag.count) { rows.hashtag(tag.name) }
+    }
+    items(page.tools, key = { it.id }, contentType = { it.details::class }) { rows.tool(it) }
+    items(page.messages, key = { it.id }, contentType = { "message" }) { rows.message(it) }
+    items(page.posts, key = { it.id }, contentType = { "post" }) { post ->
+        if (post.id in page.pinnedIds) PinnedLabel()
+        SocialPost(post, rows.open, rows.media, context)
+    }
+}
+
+/** A hashtag of a list, which opens on a tap. */
+@Composable
+fun HashtagRow(
+    name: String,
+    count: Long?,
+    modifier: Modifier = Modifier,
+    more: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val posts = count?.let {
+        pluralStringResource(R.plurals.social_tag_count, it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), it)
+    }
+    val details = listOfNotNull(posts, more).joinToString(" · ")
+    ListItem(
+        modifier = modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(Icons.Outlined.Tag, null) },
+        content = { Text("#$name") },
+        supportingContent = if (details.isEmpty()) null else ({ Text(details) }),
+        trailingContent = trailing,
+    )
+}
+
+@Composable
+private fun PinnedLabel() {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        Icon(Icons.Filled.PushPin, null, Modifier.size(16.dp), tint = color)
+        Text(
+            stringResource(R.string.social_pinned),
+            Modifier.padding(start = 8.dp),
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }

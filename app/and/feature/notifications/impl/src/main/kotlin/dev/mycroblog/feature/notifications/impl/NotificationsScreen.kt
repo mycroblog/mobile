@@ -1,31 +1,49 @@
 package dev.mycroblog.feature.notifications.impl
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,70 +52,52 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.mycroblog.core.designsystem.MotionImage
+import androidx.navigation3.runtime.NavKey
+import dev.mycroblog.core.designsystem.ComposeButton
+import dev.mycroblog.core.designsystem.ConfirmDialog
+import dev.mycroblog.core.designsystem.FailureBanner
+import dev.mycroblog.core.designsystem.FailureState
+import dev.mycroblog.core.designsystem.LoadOlderAtEnd
+import dev.mycroblog.core.designsystem.LoadingState
+import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.failureMessage
+import dev.mycroblog.core.designsystem.pageFooter
+import dev.mycroblog.core.designsystem.post.ReactionGlyph
+import dev.mycroblog.core.designsystem.post.RunsText
+import dev.mycroblog.core.designsystem.readerDate
 import dev.mycroblog.core.designsystem.rememberTabListState
-import dev.mycroblog.core.model.ContentRun
-import dev.mycroblog.core.model.EmojiRun
 import dev.mycroblog.core.model.NotificationItem
+import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.ReaderContext
-import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TextRun
-import dev.mycroblog.core.social.ReportButton
-import java.text.DateFormat
-import java.util.Date
+import dev.mycroblog.core.social.PostPreview
+import dev.mycroblog.core.social.SocialViewModel
+import dev.mycroblog.core.social.WriteFailures
+import dev.mycroblog.core.social.noticeText
+import dev.mycroblog.feature.profile.api.AccountProfileKey
+import dev.mycroblog.feature.timeline.api.ThreadKey
 
 @Composable
 internal fun ChooseNotification() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(stringResource(R.string.notifications_choose))
-    }
+    StateMessage(stringResource(R.string.notifications_choose), icon = Icons.Outlined.Notifications)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NotificationPane(
-    title: String,
-    up: (() -> Unit)?,
-    inbox: ReaderContext? = null,
-    content: @Composable (Modifier) -> Unit,
-) {
-    val actions = dev.mycroblog.core.designsystem.LocalReaderActions.current
-    Scaffold(
-        floatingActionButton = {
-            if (actions != null && inbox != null &&
-                actions.account?.takeUnless { it.needsSignIn }?.context == inbox
-            ) {
-                dev.mycroblog.core.designsystem.ComposeButton { actions.compose(null) }
-            }
-        },
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                actions = {
-                    if (up != null && inbox != null) dev.mycroblog.core.designsystem.ReaderControls()
-                },
-                navigationIcon = {
-                    if (up != null) {
-                        NavigateUpButton(up)
-                    } else if (inbox != null) {
-                        dev.mycroblog.core.designsystem.ReaderControls()
-                    }
-                },
-            )
-        },
-    ) { padding -> content(Modifier.fillMaxSize().padding(padding)) }
-}
-
 @Composable
 internal fun NotificationsScreen(
     context: ReaderContext,
@@ -105,372 +105,335 @@ internal fun NotificationsScreen(
     up: (() -> Unit)?,
     requestPush: (() -> Unit)?,
     requests: (SocialKind) -> Unit,
+    profile: (String) -> Unit,
     open: (NotificationGroup) -> Unit,
 ) {
-    val rows by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
+    val social = hiltViewModel<SocialViewModel>()
+    val stored by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
     val page by remember(context) { model.state(context) }.collectAsStateWithLifecycle(StoredNotifications())
-    var mentions by rememberSaveable(context.key) { mutableStateOf(false) }
-    val groups = remember(rows, mentions) { groupNotifications(rows, mentions) }
+    val rows = remember(stored, model.hidden) { stored.filterNot { it.id in model.hidden } }
     LaunchedEffect(context) { model.load(context) }
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
-    LaunchedEffect(latestRequest?.id) {
-        if (latestRequest != null) model.refreshRequests(context)
-    }
-    NotificationPane(stringResource(R.string.notifications_title), up, context) { modifier ->
-        PullToRefreshBox(isRefreshing = model.busy && page.loaded, onRefresh = {
-            model.load(context)
-        }, modifier = modifier) {
-            val list = rememberTabListState()
-            val newest = groups.firstOrNull()?.latest?.id
-            // Capture the position before lazy layout anchors the old first notification by key.
-            val followNewest = remember(context, newest, mentions) { !list.canScrollBackward }
-            LaunchedEffect(context, newest) {
-                if (followNewest && newest != null) list.scrollToItem(0)
-            }
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                state = list,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                item {
-                    FlowRow {
-                        FilterChip(selected = !mentions, onClick = {
-                            mentions = false
-                        }, label = { Text(stringResource(R.string.notifications_all)) })
-                        FilterChip(selected = mentions, onClick = {
-                            mentions = true
-                        }, label = { Text(stringResource(R.string.notifications_mentions)) })
-                        val pending = model.requests
-                        TextButton(onClick = { requests(SocialKind.NOTIFICATION_REQUESTS) }) {
-                            Text(
-                                if (pending.held ==
-                                    0L
-                                ) {
-                                    stringResource(R.string.notifications_requests)
-                                } else {
-                                    pluralStringResource(
-                                        R.plurals.notifications_held,
-                                        pending.senders.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                                        pending.held,
-                                        pending.senders,
-                                    )
-                                },
-                            )
-                        }
-                        if (pending.follows.isNotEmpty()) {
-                            TextButton(onClick = { requests(SocialKind.FOLLOW_REQUESTS) }) {
-                                Text(
-                                    stringResource(
-                                        R.string.notifications_follows,
-                                        pending.follows.size.toString() + if (pending.moreFollows) "+" else "",
-                                    ),
-                                )
-                            }
-                        }
-                        if (pending.interactions.isNotEmpty()) {
-                            TextButton(onClick = { requests(SocialKind.INTERACTION_REQUESTS) }) {
-                                Text(
-                                    stringResource(
-                                        R.string.notifications_interactions,
-                                        pending.interactions.size.toString() +
-                                            if (pending.moreInteractions) "+" else "",
-                                    ),
-                                )
-                            }
-                        }
-                        if (!mentions && newest != null && page.unreadCount > 0) {
-                            ConfirmAction(
-                                R.string.notifications_mark_all,
-                                R.string.notifications_confirm_all,
-                                !model.busy,
-                            ) {
-                                model.markThrough(context, newest)
-                            }
-                        }
-                        if (requestPush !=
-                            null
-                        ) {
-                            TextButton(onClick = requestPush) {
-                                Text(stringResource(R.string.notifications_enable))
-                            }
-                        }
-                    }
-                }
-                if (model.failed) {
-                    item { Retry(stringResource(R.string.notifications_failed)) { model.load(context) } }
-                }
-                model.readFailure?.let { id ->
-                    item {
-                        Retry(stringResource(R.string.notifications_mark_failed)) { model.read(context, listOf(id)) }
-                    }
-                }
-                if (groups.isEmpty() && !model.failed) {
-                    item {
-                        if (page.loaded) {
-                            Text(stringResource(R.string.notifications_none), Modifier.padding(24.dp))
-                        } else {
-                            CircularProgressIndicator(Modifier.padding(24.dp))
-                        }
-                    }
-                }
-                items(groups, key = { it.latest.id }) { group ->
-                    NotificationRow(context, group, model) { open(group) }
-                    HorizontalDivider()
-                }
-                if (page.hasOlder) {
-                    item {
-                        TextButton(enabled = !model.busy, onClick = { model.load(context, older = true) }) {
-                            Text(stringResource(R.string.notifications_older))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Retry(message: String, retry: () -> Unit) {
-    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = retry) { Text(stringResource(R.string.notifications_retry)) }
-    }
-}
-
-@Composable
-private fun ConfirmAction(label: Int, confirmation: Int, enabled: Boolean, click: () -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, enabled = enabled) { Text(stringResource(label)) }
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(stringResource(confirmation)) },
-            confirmButton = {
-                TextButton(enabled = enabled, onClick = {
-                    open = false
-                    click()
-                }) { Text(stringResource(label)) }
+    LaunchedEffect(latestRequest?.id) { if (latestRequest != null) model.refreshRequests(context) }
+    DisposableEffect(context) { onDispose { model.sendDismissal(context) } }
+    var mentions by rememberSaveable(context.key) { mutableStateOf(false) }
+    var marking by rememberSaveable { mutableStateOf(false) }
+    val newest = stored.firstOrNull()?.id
+    if (marking && newest != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.notifications_confirm_all),
+            confirm = stringResource(R.string.notifications_mark_all),
+            onConfirm = {
+                marking = false
+                model.markThrough(context, newest)
             },
-            dismissButton = {
-                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
+            onDismiss = { marking = false },
         )
     }
-}
-
-@Composable
-private fun NotificationRow(
-    context: ReaderContext,
-    group: NotificationGroup,
-    model: NotificationsViewModel,
-    open: () -> Unit,
-) {
-    val item = group.latest
-    val read = group.unread.isEmpty()
-    val enabled = !model.busy
-    val filter = item.post?.post?.filterLabel
-    val actor = item.account.takeIf { filter == null }
-    val date = dev.mycroblog.core.designsystem.readerDate(item.createdAt)
-    val excerpt = item.post?.takeIf { filter == null }?.let { post ->
-        post.contentWarning?.plain() ?: post.content.joinToString(" ") { it.runs.plain() }
-    }
-    ListItem(
-        modifier = Modifier.clickable(
-            enabled = item.destination(context) != null || !read,
-            onClick = open,
-        ),
-
-        leadingContent = actor?.avatar?.let { url ->
-            { MotionImage(url, contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape)) }
+    val snackbars = remember { SnackbarHostState() }
+    Messages(context, model, snackbars)
+    val actions = LocalReaderActions.current
+    Scaffold(
+        snackbarHost = {
+            SnackbarHost(snackbars)
+            WriteFailures(context, social, rowsTell = true)
         },
-        overlineContent = {
-            val time = if (read) date else stringResource(R.string.notifications_unread) + " · " + date
-            val colors = MaterialTheme.colorScheme
-            Text(
-                time,
-                color = if (read) colors.onSurfaceVariant else colors.primary,
+        floatingActionButton = {
+            if (actions?.account?.takeUnless { it.needsSignIn }?.context == context) {
+                ComposeButton { actions.compose(null) }
+            }
+        },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.notifications_title)) },
+                navigationIcon = { if (up != null) NavigateUpButton(up) else ReaderControls() },
+                actions = {
+                    if (up != null) ReaderControls()
+                    OverflowMenu(
+                        listOf(
+                            MenuAction(
+                                stringResource(R.string.notifications_mark_all),
+                                Icons.Outlined.DoneAll,
+                                enabled = newest != null && page.unreadCount > 0 && !model.changing,
+                            ) { marking = true },
+                            MenuAction(stringResource(R.string.notifications_requests), Icons.Outlined.Inbox) {
+                                requests(SocialKind.NOTIFICATION_REQUESTS)
+                            },
+                        ),
+                        listOfNotNull(
+                            requestPush?.let {
+                                MenuAction(
+                                    stringResource(R.string.notifications_enable),
+                                    Icons.Outlined.NotificationsActive,
+                                    onClick = it,
+                                )
+                            },
+                        ),
+                    )
+                },
             )
         },
-        supportingContent = {
-            Column {
-                if (filter == null) {
-                    val reaction = item.details.reaction
-                    if (reaction != null) {
-                        dev.mycroblog.core.designsystem.post.ReactionGlyph(reaction)
-                    } else {
-                        item.details.description?.let { Text(it) }
-                    }
-                    if (!excerpt.isNullOrBlank()) Text(excerpt, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-                FlowRow {
-                    val decision = model.decisions[item.id]
-                    val pending = model.requests
-                    if (decision != null) {
-                        Text(
-                            stringResource(
-                                when {
-                                    item.type == "follow" -> R.string.notifications_follow_queued
-                                    decision -> R.string.notifications_done
-                                    else -> R.string.notifications_declined
-                                },
-                            ),
-                        )
-                    } else if (actor != null && item.type == "follow") {
-                        TextButton(enabled = enabled, onClick = { model.followBack(context, item) }) {
-                            Text(stringResource(R.string.notifications_follow_back))
-                        }
-                    } else if (actor != null && (
-                            (item.type == "follow_request" && actor.id in pending.follows) ||
-                                (item.type.endsWith("_request") && item.details.interactionId in pending.interactions)
-                            )
-                    ) {
-                        TextButton(enabled = enabled, onClick = { model.decide(context, item, true) }) {
-                            Text(stringResource(R.string.notifications_approve))
-                        }
-                        TextButton(enabled = enabled, onClick = { model.decide(context, item, false) }) {
-                            Text(stringResource(R.string.notifications_decline))
-                        }
-                    }
-                    if (actor != null && actor.id != context.accountId) {
-                        ReportButton(
-                            context,
-                            ReportTarget.Person(
-                                actor,
-                                item.post?.takeIf {
-                                    it.author.id == actor.id
-                                },
-                            ),
-                        )
-                    }
-                    ConfirmAction(
-                        R.string.notifications_dismiss,
-                        if (group.items.size >
-                            1
-                        ) {
-                            R.string.notifications_confirm_group
-                        } else {
-                            R.string.notifications_confirm_dismiss
-                        },
-                        enabled,
-                    ) { model.dismiss(context, group.items) }
-                }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            PrimaryTabRow(if (mentions) 1 else 0) {
+                Tab(!mentions, { mentions = false }, text = { Text(stringResource(R.string.notifications_all)) })
+                Tab(mentions, { mentions = true }, text = { Text(stringResource(R.string.notifications_mentions)) })
             }
-        },
-    ) {
-        Text(
-            if (filter ==
-                null
-            ) {
-                summary(item, group.otherActors)
-            } else {
-                stringResource(R.string.notifications_filtered, filter)
-            },
-            fontWeight = if (read) FontWeight.Normal else FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
-private fun summary(item: NotificationItem, others: Int): String {
-    val actor = item.account?.handle ?: item.account?.displayName?.plain()
-    val first = actor ?: stringResource(R.string.notifications_unknown)
-    val name = if (others == 0) {
-        first
-    } else {
-        pluralStringResource(R.plurals.notifications_group, others, first, others)
-    }
-    val title = when (item.type) {
-        "mention" -> R.string.notifications_mention
-
-        "favourite" -> R.string.notifications_favourite
-
-        "boost" -> R.string.notifications_boost
-
-        "follow" -> R.string.notifications_follow
-
-        "follow_request" -> R.string.notifications_follow_request
-
-        "follow_accepted" -> R.string.notifications_follow_accepted
-
-        "quote" -> R.string.notifications_quote
-
-        "reaction" -> R.string.notifications_reaction
-
-        "status" -> R.string.notifications_status
-
-        else -> {
-            val kind = stringResource(notificationKind(item.type))
-            return if (actor != null) stringResource(R.string.notifications_other, name, kind) else kind
+            Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
         }
     }
-    return stringResource(title, name)
 }
 
-private fun List<ContentRun>.plain(): String = joinToString("") {
-    when (it) {
-        is TextRun -> it.text
-        is EmojiRun -> ":${it.shortcode}:"
+/** Offers to take a dismissal back for a while before it is sent, and to try again what the server did not take. */
+@Composable
+private fun Messages(context: ReaderContext, model: NotificationsViewModel, snackbars: SnackbarHostState) {
+    val dismissed = stringResource(R.string.notifications_dismissed)
+    val undo = stringResource(R.string.notifications_undo)
+    val retry = stringResource(R.string.notifications_retry)
+    val dismissing = model.dismissing
+    LaunchedEffect(dismissing) {
+        if (dismissing == null) return@LaunchedEffect
+        val result = snackbars.showSnackbar(dismissed, undo, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) model.undoDismissal() else model.sendDismissal(context)
+    }
+    val failed = model.failedChange
+    val message = failed?.let { failureMessage(it.failure) }
+    LaunchedEffect(failed) {
+        if (failed == null || message == null) return@LaunchedEffect
+        val result = snackbars.showSnackbar(message, retry, withDismissAction = true, SnackbarDuration.Long)
+        model.forgetFailure()
+        if (result == SnackbarResult.ActionPerformed) failed.again()
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NotificationAccount(
+private fun Inbox(
+    context: ReaderContext,
+    model: NotificationsViewModel,
+    social: SocialViewModel,
+    rows: List<NotificationItem>,
+    page: StoredNotifications,
+    mentions: Boolean,
+    requestPush: (() -> Unit)?,
+    requests: (SocialKind) -> Unit,
+    profile: (String) -> Unit,
+    open: (NotificationGroup) -> Unit,
+) {
+    val groups = remember(rows, mentions) { groupNotifications(rows, mentions) }
+    val list = rememberTabListState()
+    val newest = groups.firstOrNull()?.latest?.id
+    // Capture the position before lazy layout anchors the old first notification by key.
+    val followNewest = remember(context, newest, mentions) { !list.canScrollBackward }
+    LaunchedEffect(context, newest) { if (followNewest && newest != null) list.scrollToItem(0) }
+    LoadOlderAtEnd(
+        list,
+        page.hasOlder && !model.loading && !model.loadingOlder && model.olderFailure == null,
+    ) { model.loadOlder(context) }
+    val failure = model.failure
+    val reload = { model.load(context) }
+    if (failure != null && rows.isNotEmpty()) FailureBanner(failure, reload)
+    PullToRefreshBox(model.refreshing, { model.load(context, pulled = true) }, Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = list,
+            contentPadding = PaddingValues(bottom = 88.dp),
+        ) {
+            item(key = "waiting") {
+                Column {
+                    if (requestPush != null) AlertCard(requestPush)
+                    PendingRequests(model.requests, requests)
+                }
+            }
+            // A page without a mention goes on to the next one.
+            if (groups.isEmpty() && !(page.hasOlder && page.loaded && failure == null)) {
+                item(key = "state") {
+                    Box(Modifier.fillParentMaxHeight(STATE_HEIGHT).fillMaxWidth()) {
+                        when {
+                            failure != null && rows.isEmpty() -> FailureState(failure, reload)
+
+                            !page.loaded -> LoadingState()
+
+                            else -> StateMessage(
+                                stringResource(
+                                    if (mentions) {
+                                        R.string.notifications_no_mentions
+                                    } else {
+                                        R.string.notifications_none
+                                    },
+                                ),
+                                icon = Icons.Outlined.Notifications,
+                            )
+                        }
+                    }
+                }
+            }
+            items(groups, key = { it.latest.id }, contentType = { "notification" }) { group ->
+                NotificationRow(context, group, model, social, profile) { open(group) }
+                HorizontalDivider()
+            }
+            pageFooter(model.loadingOlder, model.olderFailure) { model.loadOlder(context) }
+        }
+    }
+}
+
+private const val STATE_HEIGHT = 0.7f
+
+/** Offers alerts until the reader takes the offer or puts it away; the menu of the screen keeps it. */
+@Composable
+private fun AlertCard(enable: () -> Unit) {
+    val store = LocalContext.current.run { remember { getSharedPreferences("notifications", Context.MODE_PRIVATE) } }
+    var shown by remember { mutableStateOf(!store.getBoolean(ALERTS_DECLINED, false)) }
+    if (!shown) return
+    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.notifications_enable), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.notifications_enable_help))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = enable) { Text(stringResource(R.string.notifications_turn_on)) }
+                TextButton(onClick = {
+                    store.edit { putBoolean(ALERTS_DECLINED, true) }
+                    shown = false
+                }) { Text(stringResource(R.string.notifications_not_now)) }
+            }
+        }
+    }
+}
+
+private const val ALERTS_DECLINED = "alertsDeclined"
+
+/** What waits for a decision, in one row. It opens the only kind there is, or asks which. */
+@Composable
+private fun PendingRequests(pending: NotificationRequests, open: (SocialKind) -> Unit) {
+    val follows = pending.follows.size
+    val interactions = pending.interactions.size
+    val held = pending.held.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    val waiting = buildList {
+        if (follows > 0) {
+            val count = follows.toString() + if (pending.moreFollows) "+" else ""
+            add(
+                SocialKind.FOLLOW_REQUESTS to
+                    pluralStringResource(R.plurals.notifications_follow_requests, follows, count),
+            )
+        }
+        if (interactions > 0) {
+            val count = interactions.toString() + if (pending.moreInteractions) "+" else ""
+            add(
+                SocialKind.INTERACTION_REQUESTS to
+                    pluralStringResource(R.plurals.notifications_interaction_requests, interactions, count),
+            )
+        }
+        if (held > 0) {
+            add(SocialKind.NOTIFICATION_REQUESTS to pluralStringResource(R.plurals.notifications_held, held, held))
+        }
+    }
+    if (waiting.isEmpty()) return
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        ListItem(
+            modifier = Modifier.clickable { waiting.singleOrNull()?.let { open(it.first) } ?: run { choosing = true } },
+            leadingContent = { Icon(Icons.Outlined.Inbox, null) },
+            content = { Text(stringResource(R.string.notifications_waiting)) },
+            supportingContent = { Text(waiting.joinToString(" · ") { it.second }) },
+            trailingContent = if (waiting.size > 1) ({ Icon(Icons.Outlined.ArrowDropDown, null) }) else null,
+        )
+        DropdownMenu(choosing, { choosing = false }) {
+            for ((kind, label) in waiting) {
+                DropdownMenuItem(text = { Text(label) }, onClick = {
+                    choosing = false
+                    open(kind)
+                })
+            }
+        }
+    }
+    HorizontalDivider()
+}
+
+/** A notification that has no other place to open: all it tells, and the pages where the reader can act on it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NotificationNotice(
     context: ReaderContext,
     id: String,
     model: NotificationsViewModel,
     up: (() -> Unit)?,
-    profile: () -> Unit,
+    open: (NavKey) -> Unit,
 ) {
-    val account by remember(context, id) { model.account(context, id) }.collectAsStateWithLifecycle(null)
-    NotificationPane(stringResource(R.string.notifications_account), up) { modifier ->
-        Column(
-            modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val actor = account
-            if (actor == null) {
-                Text(stringResource(R.string.notifications_gone))
-            } else {
-                actor.avatar?.let { MotionImage(it, null, Modifier.size(88.dp).clip(CircleShape)) }
-                Text(actor.displayName.plain(), style = MaterialTheme.typography.headlineSmall)
-                actor.handle?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                TextButton(onClick = profile) { Text(stringResource(R.string.notifications_profile)) }
-            }
+    val rows by remember(context) { model.items(context) }.collectAsStateWithLifecycle(null)
+    val item = rows?.firstOrNull { it.id == id }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.notifications_title)) },
+                navigationIcon = { if (up != null) NavigateUpButton(up) },
+            )
+        },
+    ) { padding ->
+        when {
+            item != null -> Notice(context, item, open, Modifier.padding(padding))
+
+            rows == null -> LoadingState(Modifier.padding(padding))
+
+            else -> StateMessage(
+                stringResource(R.string.notifications_notice_unavailable),
+                Modifier.padding(padding),
+                Icons.Outlined.Notifications,
+            )
         }
     }
 }
 
 @Composable
-internal fun NotificationNotice(context: ReaderContext, id: String, model: NotificationsViewModel, up: (() -> Unit)?) {
-    val rows by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
-    val item = rows.firstOrNull { it.id == id }
-    NotificationPane(stringResource(R.string.notifications_title), up) { modifier ->
-        Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            if (item == null) {
-                Text(stringResource(R.string.notifications_notice_unavailable))
+private fun Notice(context: ReaderContext, item: NotificationItem, open: (NavKey) -> Unit, modifier: Modifier) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val filter = item.post?.post?.filterLabel
+        RunsText(
+            if (filter == null) {
+                noticeText(item.type, item.account)
             } else {
-                val filter = item.post?.post?.filterLabel
-                if (filter == null) {
-                    Text(summary(item, 0), style = MaterialTheme.typography.titleLarge)
-                    val reaction = item.details.reaction
-                    if (reaction != null) {
-                        dev.mycroblog.core.designsystem.post.ReactionGlyph(reaction)
-                    } else {
-                        item.details.description?.let { Text(it) }
-                    }
-                } else {
-                    Text(stringResource(R.string.notifications_filtered, filter))
-                }
-                Text(dev.mycroblog.core.designsystem.readerDate(item.createdAt))
-                val links = androidx.compose.ui.platform.LocalUriHandler.current
-                if (item.type == "auto_delete_limit") {
-                    TextButton(onClick = { links.openUri("${context.origin}/settings/account/auto-delete") }) {
-                        Text(stringResource(R.string.notifications_retention))
-                    }
-                }
+                listOf(TextRun(stringResource(R.string.notifications_filtered, filter)))
+            },
+            item.account?.emojis.orEmpty(),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Text(
+            readerDate(item.createdAt),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (filter == null) {
+            item.details.reaction?.let { ReactionGlyph(it) }
+            for (line in noticeLines(item)) Text(line)
+        }
+        item.post?.let { post ->
+            Card(onClick = { open(ThreadKey(context, post.post.id)) }, Modifier.fillMaxWidth()) {
+                PostPreview(post, Modifier.padding(16.dp), maxLines = 6)
             }
         }
+        item.account?.let { account ->
+            OutlinedButton(onClick = { open(AccountProfileKey(account.id)) }) {
+                Text(stringResource(R.string.notifications_profile))
+            }
+        }
+        when (item.type) {
+            "auto_delete_limit" -> WebPage(context, "auto-delete", R.string.notifications_retention)
+
+            "service_closure" -> if (item.details.reason != "withdrawn") {
+                WebPage(context, "export", R.string.notifications_export)
+            }
+        }
+    }
+}
+
+/** A page of the account's settings on the server. */
+@Composable
+private fun WebPage(context: ReaderContext, page: String, label: Int) {
+    val links = LocalUriHandler.current
+    FilledTonalButton(onClick = { links.openUri("${context.origin}/settings/account/$page") }) {
+        Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.align(Alignment.CenterVertically))
+        Text(stringResource(label), Modifier.padding(start = 8.dp))
     }
 }

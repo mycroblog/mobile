@@ -35,4 +35,8 @@
     <string name="share_too_large">Shared files must total 512 MiB or less. Choose smaller files and share again.</string>
     <string name="destination_events">Events</string>
     <string name="destination_voice">Voice chat</string>
+    <plurals name="message_count">
+        <item quantity="one">%1$d conversation with unread messages</item>
+        <item quantity="other">%1$d conversations with unread messages</item>
+    </plurals>
 </resources>

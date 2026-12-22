@@ -11,6 +11,9 @@ enum class SocialKind {
     TAGS,
     HASHTAG,
     MESSAGES,
+
+    /** The person of a profile, apart from the lists of their posts. */
+    ACCOUNT,
     PROFILE,
     FOLLOWERS,
     FOLLOWING,
@@ -74,7 +77,7 @@ data class SocialProfile(
 )
 
 data class SocialTag(val name: String, val count: Long)
-data class SocialMessage(val id: String, val participants: List<String>, val post: TimelinePost, val unread: Boolean)
+data class SocialMessage(val id: String, val participants: List<Account>, val post: TimelinePost, val unread: Boolean)
 
 data class SocialPage(
     val loaded: Boolean = false,
@@ -98,18 +101,30 @@ data class SearchOptions(
     val remoteFollows: Boolean = true,
 )
 
+/** What the server offers a search. A [failure] leaves the last known [options], or null when none was ever read. */
+data class SearchOptionsResult(val options: SearchOptions?, val failure: TimelineFailure? = null)
+
 interface Socials {
+    /**
+     * Sends a change and applies it to the stored lists. Its result is the server's answer to the change alone: load
+     * the feed again for one that [adds][CommunityAction.adds] an entry.
+     */
     suspend fun manage(context: ReaderContext, feed: SocialFeed, action: CommunityAction, key: String): TimelineLoad
     fun observe(context: ReaderContext, feed: SocialFeed): Flow<SocialPage>
     suspend fun load(context: ReaderContext, feed: SocialFeed, older: Boolean = false): TimelineLoad
     suspend fun updateProfile(
         context: ReaderContext,
-        feed: SocialFeed,
         original: ProfileDraft,
         changes: ProfileDraft,
         avatar: ByteArray?,
         header: ByteArray?,
     ): TimelineLoad
     suspend fun conversation(context: ReaderContext, id: String, hide: Boolean): TimelineLoad
-    suspend fun searchOptions(context: ReaderContext): SearchOptions
+    suspend fun searchOptions(context: ReaderContext): SearchOptionsResult
+
+    /** How many of the stored conversations are unread. */
+    fun unreadConversations(context: ReaderContext): Flow<Int>
+
+    /** Keeps the stored conversations current while the app is visible, also outside their list. */
+    suspend fun followConversations(context: ReaderContext)
 }

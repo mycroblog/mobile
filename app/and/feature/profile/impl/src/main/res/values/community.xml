@@ -1,6 +1,5 @@
 <resources>
     <string name="community_accept">Accept</string>
-    <string name="community_account">Account name</string>
     <string name="community_add">Add a member</string>
     <string name="community_add_filter">New keyword filter</string>
     <string name="community_alerts">Notifications</string>
@@ -9,13 +8,12 @@
     <string name="community_boost">Boost request</string>
     <string name="community_confirm">Delete %1$s?</string>
     <string name="community_contexts">Filter in</string>
-    <string name="community_count">Pending notifications %1$d</string>
     <string name="community_delete">Delete</string>
     <string name="community_dismiss">Dismiss</string>
     <string name="community_edit">Edit</string>
     <string name="community_event">Reported event</string>
     <string name="community_expired">Expired</string>
-    <string name="community_expiry">Set expiration</string>
+    <string name="community_expiry">Choose a date</string>
     <string name="community_filter">Keyword filter</string>
     <string name="community_filters">Keyword filters</string>
     <string name="community_follow">Follow</string>
@@ -27,7 +25,6 @@
     <string name="community_keyword">Word or phrase</string>
     <string name="community_lists">Lists</string>
     <string name="community_members">List members</string>
-    <string name="community_members_count">Members %1$d</string>
     <string name="community_more">Add a keyword</string>
     <string name="community_mutes">Muted accounts</string>
     <string name="community_name">List name</string>
@@ -44,12 +41,11 @@
     <string name="community_read">Mark as read</string>
     <string name="community_reject">Reject</string>
     <string name="community_remove">Remove</string>
-    <string name="community_rename">Rename</string>
+    <string name="community_rename">Rename list</string>
     <string name="community_reply">Reply request</string>
     <string name="community_reports">My reports</string>
     <string name="community_resolved">Resolved</string>
     <string name="community_room">Reported voice room</string>
-    <string name="community_search">Search</string>
     <string name="community_seen">Read</string>
     <string name="community_silenced">Notifications muted</string>
     <string name="community_tag">Hashtag</string>
@@ -58,20 +54,18 @@
     <string name="community_timeline">List timeline</string>
     <string name="community_title">Title</string>
     <string name="community_tools">Account tools</string>
-    <string name="community_unfollow">Unfollow hashtag</string>
     <string name="community_until">Until %1$s</string>
     <string name="community_warn">Show a warning</string>
     <string name="community_whole">Whole word</string>
     <string name="community_suggestions">Suggested accounts</string>
     <string name="community_featured">Featured hashtags</string>
-    <string name="community_note_saved">Private note · %1$s</string>
     <string name="community_note">Private note</string>
     <string name="community_subscribe">Notify me about posts</string>
     <string name="community_unsubscribe">Stop post notifications</string>
     <string name="community_remove_follower">Remove follower</string>
     <string name="community_remove_confirm">Remove this follower?</string>
     <string name="community_request_items">View pending notifications</string>
-    <string name="community_request_total">Accounts %1$d · Pending notifications %2$d</string>
+    <string name="community_request_total">%1$s from %2$s</string>
     <string name="community_open_room">Open voice room</string>
     <string name="community_open_event">Open event</string>
     <string name="community_favourites">Favourites</string>

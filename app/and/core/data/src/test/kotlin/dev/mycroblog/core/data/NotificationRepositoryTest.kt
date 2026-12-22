@@ -1,6 +1,8 @@
 package dev.mycroblog.core.data
 
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.NotificationChange
+import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TimelineLoad
@@ -10,8 +12,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -39,8 +43,11 @@ class NotificationRepositoryTest {
     private var count = 37
     private val read = mutableListOf<String>()
     private val cursor = FakeMy.cursorAfter(2)
+    private var markers = 0
+    private val refused = mutableSetOf<String>()
     private val engine = MockEngine { request ->
         val path = request.url.encodedPath
+        if (path in refused) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
         val body = when (path) {
             "/api/v1/notifications/${FakeMy.id(4)}" -> item(4, "mention").toString()
 
@@ -52,8 +59,15 @@ class NotificationRepositoryTest {
                 count = 1
                 """{"unread_count":1,"last_read_id":"${FakeMy.id(2)}"}"""
             } else {
+                markers++
                 """{"unread_count":$count}"""
             }
+
+            "/api/v1/notifications/requests/summary" -> """{"notifications_count":5,"accounts_count":2}"""
+
+            "/api/v1/follow_requests" -> """{"items":[${FakeMy.status(1).getValue("account")}]}"""
+
+            "/api/v1/interaction_requests" -> """{"items":[]}"""
 
             "/api/v1/notifications" -> if (FakeMy.queryValue(request, "cursor") == cursor) {
                 """{"items":[${item(1, "follow")}]}"""
@@ -118,7 +132,7 @@ class NotificationRepositoryTest {
         assertFalse(items.first().read)
         assertTrue(items.drop(1).all { it.read })
         assertEquals(1, notifications.state(context).first().unreadCount)
-        assertEquals(TimelineLoad.Loaded, notifications.dismiss(context, FakeMy.id(3)))
+        assertEquals(NotificationChange(), notifications.dismiss(context, listOf(FakeMy.id(3))))
         assertTrue(notifications.items(context).first().none { it.id == FakeMy.id(3) })
         assertEquals(0, notifications.state(context).first().unreadCount)
         assertEquals("/api/v1/notifications/${FakeMy.id(3)}/dismiss", read.single())
@@ -136,7 +150,7 @@ class NotificationRepositoryTest {
         assertNull(before.last().post)
         val actor = FakeMy.status(1).getValue("account").jsonObject.getValue("id").jsonPrimitive.content
         assertEquals(before.last().account, notifications.account(context, actor).first())
-        assertEquals(TimelineLoad.Loaded, notifications.markRead(context, FakeMy.id(2)))
+        assertEquals(NotificationChange(), notifications.markRead(context, listOf(FakeMy.id(2))))
         assertEquals(listOf("/api/v1/notifications/${FakeMy.id(2)}/read"), read)
         assertEquals(listOf(false, true, false), notifications.items(context).first().map { it.read })
         assertEquals(36, notifications.state(context).first().unreadCount)
@@ -170,5 +184,56 @@ class NotificationRepositoryTest {
         database.timelines().deleteContext(context.key)
         assertEquals(StoredNotifications(), notifications.state(context).first())
         assertTrue(stream.first().isEmpty())
+    }
+
+    @Test
+    fun aGroupIsReadWithOneMarkerAndOnlyWhatFailedShowsAsUnreadAgain() = runBlocking {
+        notifications.refresh(context)
+        notifications.loadOlder(context)
+        markers = 0
+        refused += "/api/v1/notifications/${FakeMy.id(2)}/read"
+        val change = notifications.markRead(context, listOf(3, 2, 1).map(FakeMy::id))
+        assertEquals(setOf(FakeMy.id(2)), change.failed)
+        assertTrue(change.failure != null)
+        assertEquals(1, markers)
+        assertEquals(listOf(true, false, true), notifications.items(context).first().map { it.read })
+        refused.clear()
+        assertEquals(NotificationChange(), notifications.markRead(context, change.failed.toList()))
+        assertTrue(notifications.items(context).first().all { it.read })
+    }
+
+    @Test
+    fun aRequestListThatCannotBeReadStaysAsItWas() = runBlocking {
+        val known = notifications.requests(context)
+        assertEquals(1, known.follows.size)
+        assertEquals(5L, known.held)
+        refused += REQUEST_PATHS
+        assertEquals(known, notifications.requests(context, known))
+        refused -= "/api/v1/notifications/requests/summary"
+        assertEquals(NotificationRequests(held = 5, senders = 2), notifications.requests(context))
+    }
+
+    @Test
+    fun aNoticeKeepsItsValuesForTheScreenToWord() = runBlocking {
+        val failure = """{"draft_id":"${FakeMy.id(9)}","reason":"media_unavailable",
+            "publish_at":"2026-12-24T09:00:00Z"}"""
+        val message = JsonObject(
+            item(6, "scheduled_status_failed") + ("scheduled_status_failure" to Json.parseToJsonElement(failure)),
+        )
+        notifications.refresh(context)
+        notifications.applyEvent(context, StreamEvent("notification", message.toString()))
+        val details = notifications.items(context).first().first { it.id == FakeMy.id(6) }.details
+        assertEquals("media_unavailable", details.reason)
+        assertEquals(Instant.parse("2026-12-24T09:00:00Z").toEpochMilliseconds(), details.date)
+        assertEquals(FakeMy.id(9), details.draftId)
+        assertNull(details.note)
+    }
+
+    private companion object {
+        val REQUEST_PATHS = listOf(
+            "/api/v1/notifications/requests/summary",
+            "/api/v1/follow_requests",
+            "/api/v1/interaction_requests",
+        )
     }
 }

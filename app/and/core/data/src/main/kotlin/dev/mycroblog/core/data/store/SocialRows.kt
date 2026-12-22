@@ -5,7 +5,10 @@ import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.Index
 
-/** Ordered references. The page cursor and profile header are stored at position -1, even for an empty page. */
+/**
+ * Ordered references. The page cursor and a person's profile are stored at position -1, even for an empty page. The
+ * metadata of a conversation is the JSON list of the IDs of its other accounts.
+ */
 @Entity(
     tableName = "social",
     primaryKeys = ["context", "feed", "position"],

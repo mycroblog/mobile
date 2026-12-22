@@ -8,11 +8,12 @@ dependencies {
     implementation(project(":feature:voice:api"))
     implementation(project(":feature:settings:api"))
     implementation(project(":core:social"))
+    implementation(libs.androidx.compose.material.icons.extended)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     implementation(project(":core:model"))
     implementation(project(":feature:timeline:api"))
     implementation(project(":feature:profile:api"))
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.compose.material3.adaptive.navigation3)
-    implementation(libs.coil.compose)
 }

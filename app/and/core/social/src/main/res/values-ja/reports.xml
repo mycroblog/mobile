@@ -10,11 +10,10 @@
     <string name="report_legal">違法なコンテンツ</string>
     <string name="report_violation">サーバーのルール違反</string>
     <string name="report_other">その他</string>
-    <string name="report_include">ほかの投稿を選択（合計20件まで）</string>
+    <string name="report_include">通報に含める投稿（20件まで）</string>
     <string name="report_forward">名前を伏せて、コメントと選択した投稿を%1$sにも転送する</string>
-    <string name="report_comment">コメント（任意、1,000文字以内）</string>
+    <string name="report_comment">コメント（任意）</string>
     <string name="report_submit">通報を送信</string>
     <string name="report_success">通報を送信しました。</string>
-    <string name="report_error">送信を確認できませんでした。もう一度お試しください。</string>
     <string name="report_load_error">ほかの投稿を読み込めませんでした。</string>
 </resources>

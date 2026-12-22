@@ -1,5 +1,3 @@
 <resources>
     <string name="search_suggestions">Suggested accounts</string>
-    <string name="search_reload">Retry hashtag details</string>
-    <string name="search_follow_account">Follow</string>
 </resources>

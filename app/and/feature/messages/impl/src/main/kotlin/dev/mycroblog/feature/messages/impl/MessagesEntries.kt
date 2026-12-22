@@ -1,31 +1,35 @@
 package dev.mycroblog.feature.messages.impl
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.social.EmptyFeed
+import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.SocialList
-import dev.mycroblog.core.social.SocialPost
+import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.WithAccount
 import dev.mycroblog.feature.messages.api.MessagesKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
-import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 
 fun EntryProviderScope<NavKey>.messagesEntries(
@@ -35,74 +39,94 @@ fun EntryProviderScope<NavKey>.messagesEntries(
     navigate: (NavKey) -> Unit,
 ) {
     entry<MessagesKey> { key ->
-        val title = stringResource(R.string.messages_title)
         val up = navigateUp(key)
-        WithAccount(title, context, access, up) { reader, model ->
-            var hiding by rememberSaveable { mutableStateOf<String?>(null) }
-            hiding?.let { id ->
-                AlertDialog(
-                    onDismissRequest = { hiding = null },
-                    title = { Text(stringResource(R.string.messages_confirm)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            model.conversation(reader, id, hide = true)
-                            hiding = null
-                        }) { Text(stringResource(R.string.messages_hide)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { hiding = null }) { Text(stringResource(android.R.string.cancel)) }
-                    },
-                )
-            }
-            SocialList(
-                title,
-                reader,
-                SocialFeed(SocialKind.MESSAGES),
-                model,
-                up,
-                header = {
-                    Button(
-                        onClick = {
-                            navigate(ComposeKey(reader.origin, checkNotNull(reader.accountId), direct = true))
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    ) { Text(stringResource(R.string.messages_new)) }
-                },
-                message = { message ->
-                    Row(Modifier.padding(horizontal = 16.dp)) {
-                        Text(
-                            message.participants.joinToString(", "),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        if (message.unread) {
-                            Text(
-                                stringResource(R.string.messages_unread),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    Row(Modifier.padding(horizontal = 8.dp)) {
-                        if (message.unread) {
-                            TextButton(
-                                onClick = { model.conversation(reader, message.id, hide = false) },
-                                enabled = !model.writing,
-                            ) { Text(stringResource(R.string.messages_read)) }
-                        }
-                        TextButton(onClick = { hiding = message.id }, enabled = !model.writing) {
-                            Text(stringResource(R.string.messages_hide))
-                        }
-                    }
-                    SocialPost(
-                        message.post,
-                        open = { id ->
-                            model.conversation(reader, message.id, hide = false)
-                            navigate(ThreadKey(reader, id))
-                        },
-                        media = { id, index -> navigate(MediaViewerKey(reader, id, index)) },
-                    )
-                },
-            )
+        WithAccount(stringResource(R.string.messages_title), context, access, up) { reader, model ->
+            Messages(reader, model, up, navigate)
         }
     }
+}
+
+@Composable
+private fun Messages(
+    reader: ReaderContext,
+    model: SocialViewModel,
+    up: (() -> Unit)?,
+    navigate: (NavKey) -> Unit,
+    messages: MessagesViewModel = hiltViewModel(),
+) {
+    val account = checkNotNull(reader.accountId)
+    val compose = { navigate(ComposeKey(reader.origin, account, direct = true)) }
+    val unsent by remember(reader) { messages.unsent(reader) }.collectAsStateWithLifecycle(emptyList())
+    var hiding by rememberSaveable { mutableStateOf<String?>(null) }
+    hiding?.let { id ->
+        ConfirmDialog(
+            title = stringResource(R.string.messages_confirm),
+            message = stringResource(R.string.messages_confirm_help),
+            confirm = stringResource(R.string.messages_hide),
+            onConfirm = {
+                hiding = null
+                model.conversation(reader, id, hide = true)
+            },
+            onDismiss = { hiding = null },
+        )
+    }
+    val label = stringResource(R.string.messages_new)
+    SocialList(
+        title = stringResource(R.string.messages_title),
+        context = reader,
+        feed = SocialFeed(SocialKind.MESSAGES),
+        model = model,
+        up = up,
+        empty = EmptyFeed(
+            stringResource(R.string.messages_none),
+            Icons.Outlined.MailOutline,
+            stringResource(R.string.messages_none_help),
+        ),
+        rows = FeedRows(
+            message = { message ->
+                ConversationRow(
+                    message,
+                    account,
+                    enabled = !model.writing,
+                    open = {
+                        if (message.unread) model.readConversation(reader, message.id)
+                        navigate(ThreadKey(reader, message.post.post.id))
+                    },
+                    markRead = { model.conversation(reader, message.id, hide = false) },
+                    hide = { hiding = message.id },
+                )
+            },
+        ),
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                text = { Text(label) },
+                icon = { Icon(Icons.Outlined.Edit, null) },
+                onClick = compose,
+            )
+        },
+        header = if (unsent.isEmpty()) {
+            null
+        } else {
+            {
+                if (messages.failed) item(key = "unsent-failed") { UnsentFailure() }
+                items(unsent, key = { "unsent:${it.id}" }, contentType = { "unsent" }) { post ->
+                    UnsentRow(
+                        post,
+                        edit = {
+                            navigate(
+                                ComposeKey(
+                                    reader.origin,
+                                    account,
+                                    replyId = post.replyId,
+                                    recoveryId = "unsent:${post.id}",
+                                ),
+                            )
+                        },
+                        retry = { messages.retry(reader, post.id) },
+                        discard = { messages.discard(reader, post.id) },
+                    )
+                }
+            }
+        },
+    )
 }

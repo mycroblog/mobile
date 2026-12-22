@@ -5,5 +5,23 @@
     <string name="messages_unread">Unread</string>
     <string name="messages_read">Mark as read</string>
     <string name="messages_hide">Hide</string>
-    <string name="messages_confirm">Hide this conversation from your messages?</string>
+    <string name="messages_confirm">Hide this conversation?</string>
+    <string name="messages_none">No messages yet</string>
+    <string name="messages_none_help">Posts that only you and the people you mention can see appear here.</string>
+    <string name="messages_confirm_help">It comes back when a new message arrives.</string>
+    <string name="messages_alone">Just you</string>
+    <string name="messages_you">"You: "</string>
+    <string name="messages_sending">Sending…</string>
+    <string name="messages_unsent">Not sent</string>
+    <string name="messages_media">Attachment</string>
+    <string name="messages_retry">Try again</string>
+    <string name="messages_edit">Edit</string>
+    <string name="messages_discard">Discard</string>
+    <string name="messages_discard_question">Discard this message?</string>
+    <string name="messages_expired">Delivery could not be confirmed. Check the conversation before sending it again.</string>
+    <string name="messages_sign_in">Sign in again to send it.</string>
+    <string name="messages_rejected">The server did not accept it.</string>
+    <string name="messages_recovered">Saved without sending.</string>
+    <string name="messages_failed_media">An attachment could not be sent.</string>
+    <string name="messages_queue_failed">That did not work. Try again.</string>
 </resources>
