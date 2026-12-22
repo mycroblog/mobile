@@ -46,4 +46,6 @@
     <string name="media_saved">保存しました</string>
     <string name="media_save_failed">ファイルを保存できませんでした。</string>
     <string name="media_share_failed">ファイルを共有できませんでした。</string>
+    <string name="compose_board_title">掲示板に投稿</string>
+    <string name="compose_board_hint">このイベントの掲示板を読める人にだけ表示されます。</string>
 </resources>

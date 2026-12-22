@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.ConfirmDialog
+import dev.mycroblog.core.designsystem.FailureSnackbar
 import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
@@ -55,7 +56,7 @@ internal fun VoiceInvitations(
                 navigationIcon = { if (up != null) NavigateUpButton(onClick = up) },
             )
         },
-        snackbarHost = { ChangeFailures(model.changes.failure) { model.changes.failure = null } },
+        snackbarHost = { FailureSnackbar(model.changes.failure) { model.changes.failure = null } },
     ) { padding ->
         PeopleSearch(
             context,

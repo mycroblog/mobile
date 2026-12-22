@@ -94,6 +94,19 @@ class ComposeViewModelTest {
     }
 
     @Test
+    fun aBoardPostKeepsItsEventAndItsOwnDraft() = editing(ComposeKey(origin, "me", eventId = "party")) { editor ->
+        composer.answer.complete(PostingDefaults(language = "ja", canWriteArticle = true))
+        assertTrue(editor.board)
+        assertFalse(editor.mayWriteArticle)
+        assertEquals("party", editor.draft?.eventId)
+        editor.type(TextFieldValue("Bring cake"))
+        assertEquals("Bring cake", outbox.drafts["board:party:null"]?.text)
+        editor.send()
+        assertTrue(editor.closed)
+        assertEquals("party", outbox.sent.last().eventId)
+    }
+
+    @Test
     fun whatThePersonChoseSurvivesTheDefaults() = editing { editor ->
         editor.edit(checkNotNull(editor.draft).copy(visibility = PostVisibility.DIRECT))
         composer.answer.complete(PostingDefaults(visibility = PostVisibility.PUBLIC, language = "ja"))
@@ -247,6 +260,7 @@ class ComposeViewModelTest {
 
     private class FakeOutbox : PostOutbox {
         val drafts = mutableMapOf<String?, PostDraft>()
+        val sent = mutableListOf<PostDraft>()
         val queue = mutableListOf<Pair<String, Delivery>>()
         var importing: suspend (String) -> DraftMedia = { DraftMedia(it, "image/png") }
 
@@ -269,6 +283,7 @@ class ComposeViewModelTest {
             delivery: Delivery,
         ): String {
             drafts -= draftId
+            sent += draft
             queue += draft.text to delivery
             return "queued"
         }

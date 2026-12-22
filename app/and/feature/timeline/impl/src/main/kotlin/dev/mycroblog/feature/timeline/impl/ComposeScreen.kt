@@ -145,6 +145,7 @@ private fun ComposeBar(view: ComposeViewModel, draft: PostDraft?, enabled: Boole
                         view.remote -> R.string.compose_draft_title
                         view.direct -> R.string.compose_direct_title
                         view.replying -> R.string.compose_reply
+                        view.board -> R.string.compose_board_title
                         draft?.quotedStatusId != null -> R.string.compose_quote_title
                         else -> R.string.compose_new
                     },
@@ -153,7 +154,7 @@ private fun ComposeBar(view: ComposeViewModel, draft: PostDraft?, enabled: Boole
             )
         },
         actions = {
-            if (!view.editing) {
+            if (!view.editing && !view.board) {
                 OverflowMenu(
                     listOfNotNull(
                         MenuAction(
@@ -230,7 +231,9 @@ private fun LeavingDialog(view: ComposeViewModel) {
 private fun ComposeFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean) {
     val article = draft.article
     if (view.conflict) Conflict(view, draft, enabled)
-    if (!view.editing) {
+    if (view.board) {
+        Hint(stringResource(R.string.compose_board_hint))
+    } else if (!view.editing) {
         AudienceButton(
             view.handle,
             draft.visibility,

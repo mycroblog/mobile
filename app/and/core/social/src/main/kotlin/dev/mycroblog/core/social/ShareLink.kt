@@ -42,7 +42,7 @@ private fun Context.copyLink(url: String) {
     getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, url))
 }
 
-private fun Context.openLink(url: String) {
+fun Context.openLink(url: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
     } catch (_: ActivityNotFoundException) {
@@ -50,7 +50,7 @@ private fun Context.openLink(url: String) {
     }
 }
 
-private fun Context.shareLink(url: String) {
+fun Context.shareLink(url: String) {
     val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
     startActivity(Intent.createChooser(share, null))
 }

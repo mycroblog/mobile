@@ -23,8 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +49,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.FailureBanner
+import dev.mycroblog.core.designsystem.FailureSnackbar
 import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MenuAction
@@ -67,7 +66,6 @@ import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEntry
 import dev.mycroblog.core.model.RoomExit
 import dev.mycroblog.core.model.RoomMember
-import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.social.rememberEmojiCatalog
 import dev.mycroblog.core.social.reportAction
 import dev.mycroblog.feature.profile.api.AccountProfileKey
@@ -130,7 +128,7 @@ internal fun VoiceRoomScreen(
         },
         snackbarHost = {
             val call = session?.takeIf { it.joined }
-            ChangeFailures(model.changes.failure ?: call?.failure) {
+            FailureSnackbar(model.changes.failure ?: call?.failure) {
                 model.changes.failure = null
                 call?.failure = null
             }
@@ -389,19 +387,6 @@ private fun CallNotices(session: VoiceSession) {
         Modifier.padding(16.dp, 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-/** Tells once why a change was refused. */
-@Composable
-internal fun ChangeFailures(failure: TimelineFailure?, told: () -> Unit) {
-    val snackbars = remember { SnackbarHostState() }
-    val message = failure?.let { failureMessage(it) }
-    LaunchedEffect(failure) {
-        if (message == null) return@LaunchedEffect
-        snackbars.showSnackbar(message, withDismissAction = true)
-        told()
-    }
-    SnackbarHost(snackbars)
 }
 
 private const val PREVIEW_MILLIS = 15_000L

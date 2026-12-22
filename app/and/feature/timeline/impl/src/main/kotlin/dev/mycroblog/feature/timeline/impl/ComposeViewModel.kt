@@ -101,6 +101,7 @@ class ComposeViewModel @AssistedInject constructor(
         key.editPostId != null -> "edit:${key.editPostId}"
         key.quotedStatusId != null -> "quote:${key.quotedStatusId}"
         direct -> "direct:${key.directTo.orEmpty()}"
+        key.eventId != null -> "board:${key.eventId}:${key.replyId}"
         else -> key.shareId ?: key.replyId
     }
 
@@ -128,6 +129,10 @@ class ComposeViewModel @AssistedInject constructor(
         private set
     private var replyId by mutableStateOf(key.replyId)
     val replying get() = replyId != null
+
+    /** Whether the post is for the board of an event, which has an audience of its own. */
+    var board by mutableStateOf(key.eventId != null)
+        private set
     var needsApproval by mutableStateOf(false)
         private set
     var handle by mutableStateOf("")
@@ -178,7 +183,7 @@ class ComposeViewModel @AssistedInject constructor(
     val audiences get() = allowedAudiences(ceiling, defaults.audiences)
         .filter { audience -> draft?.let { audience in it.quoteAudiences } != false }
     val mayWriteArticle get() = draft?.let {
-        defaults.canWriteArticle && !replying && !direct && !editing && key.shareId == null &&
+        defaults.canWriteArticle && !replying && !direct && !board && !editing && key.shareId == null &&
             it.quotedStatusId == null && it.poll == null && it.media.isEmpty() && it.spoilerText.isEmpty() &&
             it.visibility != PostVisibility.DIRECT
     } == true
@@ -252,8 +257,11 @@ class ComposeViewModel @AssistedInject constructor(
         }
         replyId = key.replyId ?: saved?.sharedReply ?: target?.takeIf { share.reply }?.post?.id
         val parent = target ?: replyId?.let { threads.post(context, it).first() }
+        val event = key.eventId ?: parent?.post?.eventId ?: saved?.eventId
+        board = event != null
         needsApproval = replying && parent?.post?.approvalRequired == true
         ceiling = when {
+            board -> PostVisibility.PUBLIC
             direct -> PostVisibility.DIRECT
             key.quotedStatusId != null -> key.quotedVisibility ?: PostVisibility.DIRECT
             target != null -> target.post.visibility ?: PostVisibility.DIRECT
@@ -268,7 +276,8 @@ class ComposeViewModel @AssistedInject constructor(
                 defaults.audiences,
             ),
             language = defaults.language,
-            policy = defaults.policy,
+            policy = defaults.policy.takeUnless { board },
+            eventId = event,
         )
         val first = template()
         val recipients = buildList {

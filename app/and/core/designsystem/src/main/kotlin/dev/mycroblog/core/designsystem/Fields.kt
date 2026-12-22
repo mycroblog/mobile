@@ -1,6 +1,8 @@
 package dev.mycroblog.core.designsystem
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -149,6 +155,36 @@ fun <T> ChoiceField(
                 )
             }
         }
+    }
+}
+
+/** A field whose [value] is chosen elsewhere, such as in a picker that a tap opens. */
+@Composable
+fun PickerField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    onClick: () -> Unit,
+) {
+    Box(modifier.fillMaxWidth()) {
+        // The whole field is one button, which says what is chosen.
+        OutlinedTextField(
+            value,
+            {},
+            Modifier.fillMaxWidth().clearAndSetSemantics {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            singleLine = true,
+        )
+        Box(
+            Modifier.matchParentSize().clickable(role = Role.Button, onClick = onClick).semantics {
+                contentDescription = listOfNotNull(label, value, error).joinToString()
+            },
+        )
     }
 }
 
