@@ -41,3 +41,4 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
 | `controls-and-hit-area.md` | HIG control sizes and spacing, enlarging a hit area with contentShape, icon scaling |
 | `screen-transitions.md` | Tab switch, push and swipe back, sheet dismissal, Reduce Motion |
 | `zoom-transition.md` | Zoom transition: covers and sheets, dismissal gestures, sourceID, namespace |
+| `gestures-and-scrolling.md` | Row gestures and ScrollView, UIGestureRecognizerRepresentable, root transaction |
