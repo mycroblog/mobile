@@ -17,11 +17,11 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `nav-rail-and-bar.md` | NavigationRail layout, NavigationBarItem labels and icons |
 | `test-layers.md` | Robolectric SDK support, Roborazzi setup and output dirs, dynamic color under Robolectric |
 | `test-instrumented-jvm.md` | androidTest with Compose and Hilt, androidx.test versions, Ktor JVM engine, Gradle Test inputs |
-| `lint-and-format.md` | ktlint CLI and styles, ktlint-gradle with built-in Kotlin, Android Lint DSL, lint on JVM modules |
+| `lint-and-format.md` | ktlint CLI and Gradle, Android Lint DSL, lint on JVM modules |
 | `layout-by-window.md` | Window size classes, lint checks on orientation and screen size, containerSize |
 | `network-and-text-input.md` | Ktor engines and timeout exceptions, network security config and cleartext, INTERNET, state-based TextField, UI state saving |
 | `local-network.md` | Android 17 ACCESS_LOCAL_NETWORK: scope, addresses, failure mode |
-| `ui-automation.md` | UiAutomation windows, Compose accessibility node info, shell commands from an instrumented runner |
+| `ui-automation.md` | UiAutomation windows, Compose a11y node info, runner shell commands |
 | `text-and-media.md` | HTML to AnnotatedString, links and TalkBack, inline emoji, text premeasure |
 | `lists-and-prefs.md` | LazyColumn keys and position saving, PullToRefreshBox, DataStore |
 | `ime-and-focus.md` | windowSoftInputMode and IME insets, extract UI, hiding the keyboard |
@@ -34,6 +34,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `touch-targets.md` | Controls under 48dp: hit expansion, parent gestures, accessibility bounds, M3 button minimums |
 | `media-viewer-media3.md` | transformable zoom, immersive bars, Media3 Compose player, audio focus, repeat |
 | `screen-transitions.md` | M3 transition patterns, motion springs, Navigation 3 transition specs, reduced motion |
+| `entry-lifecycle-nav3.md` | Nav3 entry lifecycle, disposal |
 
 ## Rules for a line
 
