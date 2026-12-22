@@ -68,6 +68,8 @@ jobs:
       - name: Log in to read the signing files
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
+          # Without it the next steps ask Google for the project of the provider, which this identity may not read.
+          project_id: mycroblog
           workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
       # One step has one encoding. Text stays text: the log hides a value only in the form that it was read in.
       - id: ios-files
