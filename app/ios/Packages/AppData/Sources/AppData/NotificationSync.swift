@@ -53,35 +53,45 @@ extension TimelineSync {
     /// As for timelines, read through the first overlapping page and replace the whole range it covers.
     @concurrent public func refreshNotifications(in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        try await updates.run(lane: "notifications") { [store] in
-            let existing = try await store.notificationIDs(in: context)
-            let positions = Dictionary(uniqueKeysWithValues: existing.enumerated().map { ($1, $0) })
-            var matched: Int?
-            var items = [ServerNotification]()
-            var cursor: String?
-            var seen = Set<String>()
-            for _ in 0..<Self.maxPagesToMeet {
-                let page = try await source.notifications(in: context, cursor: cursor)
-                for item in page.items where seen.insert(item.id).inserted {
-                    items.append(item)
-                    if let index = positions[item.id] { matched = max(matched ?? 0, index) }
+        try await updates.run { [store] in
+            try await store.journal.asking { asked in
+                let before = try await store.notificationIDs(in: context)
+                let positions = Dictionary(uniqueKeysWithValues: before.enumerated().map { ($1, $0) })
+                var metAt: Int?
+                var items = [ServerNotification]()
+                var cursor: String?
+                var seen = Set<String>()
+                for _ in 0..<Self.maxPagesToMeet {
+                    let page = try await source.notifications(in: context, cursor: cursor)
+                    items += page.items.filter { seen.insert($0.id).inserted }
+                    metAt = page.items.compactMap { positions[$0.id] }.max()
+                    cursor = page.nextCursor
+                    if before.isEmpty || metAt != nil || cursor == nil { break }
                 }
-                cursor = page.nextCursor
-                if existing.isEmpty || matched != nil || cursor == nil { break }
+                let marker = try await source.notificationMarker(in: context)
+                try await store.refreshNotifications(
+                    NotificationPage(items: items, nextCursor: cursor), before: before, metAt: metAt, marker: marker,
+                    asked: asked, in: context)
             }
-            let marker = try await source.notificationMarker(in: context)
-            try await store.writeNotifications(
-                NotificationPage(items: items, nextCursor: cursor),
-                at: .refresh(through: matched.map { existing[$0] }), marker: marker, in: context)
         }
     }
 
     @concurrent public func loadOlderNotifications(in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        try await updates.run(lane: "notifications") { [store] in
-            guard let cursor = try await store.notificationCursor(in: context) else { return }
-            let page = try await source.notifications(in: context, cursor: cursor)
-            try await store.writeNotifications(page, at: .older, marker: nil, in: context)
+        try await updates.run { [store] in
+            try await store.journal.asking { asked in
+                guard let cursor = try await store.notificationCursor(in: context) else { return }
+                let page = try await source.notifications(in: context, cursor: cursor)
+                try await store.writeOlderNotifications(page, than: cursor, asked: asked, in: context)
+            }
+        }
+    }
+
+    /// Reads how many are unread. What an event says meanwhile is newer.
+    private func readMarker(from source: any NotificationSource, in context: ReaderContext) async throws {
+        try await store.journal.asking { asked in
+            let marker = try await source.notificationMarker(in: context)
+            try await store.markNotifications(marker, asked: asked, in: context)
         }
     }
 
@@ -105,8 +115,10 @@ extension TimelineSync {
     @concurrent public func markNotifications(through id: String, in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
         try await updates.run { [store] in
-            let marker = try await source.updateNotificationMarker(through: id, in: context)
-            try await store.markNotifications(marker, in: context)
+            try await store.journal.asking { asked in
+                let marker = try await source.updateNotificationMarker(through: id, in: context)
+                try await store.markNotifications(marker, asked: asked, in: context)
+            }
         }
     }
 
@@ -119,10 +131,8 @@ extension TimelineSync {
         }
         let gone = ids.filter { failures[$0] == nil }
         if !gone.isEmpty {
-            let marker = try? await source.notificationMarker(in: context)
-            try await updates.run { [store] in
-                try await store.removeNotifications(gone, marker: marker, in: context)
-            }
+            try await updates.write { [store] in try await store.removeNotifications(gone, in: context) }
+            try? await updates.run { try await self.readMarker(from: source, in: context) }
         }
         if let failure = failures.values.first { throw failure }
     }
@@ -138,13 +148,12 @@ extension TimelineSync {
         }
         let failed = Set(failures.keys)
         let read = ids.filter { !failed.contains($0) }
-        let marker = read.isEmpty ? nil : try? await source.notificationMarker(in: context)
-        try await updates.run { [store] in
+        try await updates.write { [store] in
             // A page read meanwhile may have brought back the old state.
             try await store.setNotifications(read, read: true, in: context)
             try await store.setNotifications(Array(failed), read: false, in: context)
-            if let marker { try await store.markNotifications(marker, in: context) }
         }
+        if !read.isEmpty { try? await updates.run { try await self.readMarker(from: source, in: context) } }
         return failed
     }
 
@@ -169,7 +178,7 @@ extension TimelineSync {
         return failures
     }
 
-    /// One request per notification. A few run side by side, and the account's queue stays free.
+    /// One request per notification. A few run side by side.
     private static func send(
         _ ids: [String], _ request: @escaping @Sendable (String) async throws -> Void
     ) async -> [String: any Error] {
@@ -197,31 +206,24 @@ extension TimelineSync {
         }
     }
 
-    /// A server that refuses notification access must not stop the Home stream. A temporary failure
-    /// follows the stream's usual reconnect and catch-up path. The tab reports its own refresh errors.
-    func applyNotificationStream(_ item: ServerNotification? = nil, in context: ReaderContext) async throws {
+    /// Stores the notification of an event. The number of unread ones is read once for a burst of them, and neither the
+    /// stream nor the list waits for it.
+    func receive(_ item: ServerNotification, in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        do {
-            guard let item else {
-                try await refreshNotifications(in: context)
-                return
+        try await updates.write { [store] in try await store.receive(item, in: context) }
+        await updates.soon("marker:" + context.key) { try await self.readMarker(from: source, in: context) }
+    }
+
+    /// A server that refuses notification access must not stop the Home stream, nor keep what the stream brings from the
+    /// list. A temporary failure is tried again. The tab reports its own refresh errors.
+    func catchUpNotifications(in context: ReaderContext) async throws {
+        try await store.journal.asking { asked in
+            do {
+                return try await refreshNotifications(in: context)
+            } catch TimelineLoadError.notFound, TimelineLoadError.invalidAnswer {
+            } catch TimelineLoadError.problem(_, let status) where status < 500 {
             }
-            try await updates.run { [store] in
-                let page = NotificationPage(items: [item], nextCursor: nil)
-                let marker: NotificationMarker
-                do {
-                    marker = try await source.notificationMarker(in: context)
-                } catch {
-                    try Task.checkCancellation()
-                    try await store.writeNotifications(page, at: .live, marker: nil, in: context)
-                    throw error
-                }
-                try await store.writeNotifications(page, at: .live, marker: marker, in: context)
-            }
-        } catch TimelineLoadError.notFound, TimelineLoadError.invalidAnswer {
-            return
-        } catch TimelineLoadError.problem(_, let status) where status < 500 {
-            return
+            try await updates.write { [store] in try await store.releaseNotifications(asked: asked, in: context) }
         }
     }
 }

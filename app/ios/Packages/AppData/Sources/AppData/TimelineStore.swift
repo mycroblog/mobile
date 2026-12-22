@@ -12,6 +12,7 @@ public final class TimelineStore: ReaderStore {
     public static let maxThreads = 50
 
     let writer: any DatabaseWriter
+    let journal = WriteJournal()
 
     private init(writer: any DatabaseWriter) throws {
         self.writer = writer
@@ -388,41 +389,79 @@ public final class TimelineStore: ReaderStore {
     }
 
     func pagingState(of timeline: PublicTimeline, in context: ReaderContext) async throws -> PagingState? {
-        try await writer.read { db in
-            try Row.fetchOne(
-                db,
-                sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
-                arguments: [context.key, timeline.rawValue]
-            ).map {
-                PagingState(
-                    olderCursor: $0["olderCursor"], reachedEnd: $0["reachedEnd"], isCutShort: $0["isCutShort"])
-            }
+        try await writer.read { db in try Self.pagingState(db, of: timeline, in: context) }
+    }
+
+    private static func pagingState(
+        _ db: Database, of timeline: PublicTimeline, in context: ReaderContext
+    ) throws -> PagingState? {
+        try Row.fetchOne(
+            db,
+            sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
+            arguments: [context.key, timeline.rawValue]
+        ).map {
+            PagingState(olderCursor: $0["olderCursor"], reachedEnd: $0["reachedEnd"], isCutShort: $0["isCutShort"])
         }
     }
 
-    static func replace(
-        _ db: Database, posts: [(Post, Data)], accounts: [(Account, Data)], in context: ReaderContext
+    /// Writes the records of an event or of an action of the reader, or, with `asked`, those of the answer to a request
+    /// made then: it leaves what is newer as it is, and what was deleted since stays deleted.
+    func replace(
+        _ db: Database, posts: [(Post, Data)], accounts: [(Account, Data)], asked: Int? = nil,
+        in context: ReaderContext
     ) throws {
-        for (post, record) in posts {
+        func takes(_ part: WriteJournal.Part) -> Bool {
+            guard let asked else {
+                journal.wrote(part, in: context)
+                return true
+            }
+            guard !journal.isNewer(part, than: asked, in: context) else { return false }
+            journal.answered(part, asked: asked, in: context)
+            return true
+        }
+        for (post, record) in posts where !isRemoved(post, since: asked, in: context) && takes(.post(post.id)) {
             try db.execute(
                 sql: "INSERT OR REPLACE INTO post (context, id, accountID, boostOf, record) VALUES (?, ?, ?, ?, ?)",
                 arguments: [context.key, post.id, post.accountID, post.boostOf, record])
         }
-        for (account, record) in accounts {
+        for (account, record) in accounts where takes(.account(account.id)) {
             try db.execute(
                 sql: "INSERT OR REPLACE INTO account (context, id, record) VALUES (?, ?, ?)",
                 arguments: [context.key, account.id, record])
         }
+        guard let asked else { return }
+        for id in journal.removedPosts(since: asked, in: context) { try clearQuotes(db, source: id, in: context) }
+    }
+
+    /// Whether `post`, or the post it boosts, was deleted after `asked`.
+    func isRemoved(_ post: Post, since asked: Int?, in context: ReaderContext) -> Bool {
+        guard let asked else { return false }
+        return [post.id, post.boostOf].compactMap(\.self)
+            .contains { journal.isRemoved(.post($0), since: asked, in: context) }
+    }
+
+    /// The same for the entry `id` that shows `post`, which is a boost of it when the two differ.
+    func isRemoved(_ post: Post, id: String, since asked: Int, in context: ReaderContext) -> Bool {
+        isRemoved(post, since: asked, in: context) || journal.isRemoved(.post(id), since: asked, in: context)
+    }
+
+    /// The entries of `page` whose posts are still there, by what was deleted after `asked`.
+    func remaining(_ page: PostPage, since asked: Int, in context: ReaderContext) -> [String] {
+        let removed = Set(page.posts.filter { isRemoved($0, since: asked, in: context) }.map(\.id))
+        return page.entryIDs.filter { !removed.contains($0) }
     }
 
     /// A live edit replaces the canonical records only. A new entry goes before the first position, leaving
     /// older cursors and the order of already known entries intact, even when a catch-up page included it.
-    func receive(_ page: PostPage, addingTo timeline: PublicTimeline?, in context: ReaderContext) async throws {
+    /// While the timeline is on hold, an entry of the stream waits in the journal. The reader's `own` post never does.
+    func receive(
+        _ page: PostPage, addingTo timeline: PublicTimeline?, own: Bool = false, in context: ReaderContext
+    ) async throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let posts = try page.posts.map { ($0, try encoder.encode($0)) }
         let accounts = try page.accounts.map { ($0, try encoder.encode($0)) }
-        try await writer.write { db in
+        try await writer.write { [self] db in
             if timeline == nil {
                 guard let id = page.entryIDs.first,
                     try String.fetchOne(
@@ -430,9 +469,14 @@ public final class TimelineStore: ReaderStore {
                         arguments: [context.key, id]) != nil
                 else { return }
             }
-            try Self.replace(db, posts: posts, accounts: accounts, in: context)
+            try replace(db, posts: posts, accounts: accounts, in: context)
             guard let timeline else { return }
             for id in page.entryIDs.reversed() {
+                if own {
+                    journal.addedOwn(id, to: timeline.rawValue, in: context)
+                } else if journal.holds(id, for: timeline.rawValue, in: context) {
+                    continue
+                }
                 try db.execute(
                     sql: """
                         INSERT INTO timelineEntry (context, timeline, position, postID)
@@ -441,12 +485,13 @@ public final class TimelineStore: ReaderStore {
                         HAVING COUNT(CASE WHEN postID = ? THEN 1 END) = 0
                         """,
                     arguments: [context.key, timeline.rawValue, id, context.key, timeline.rawValue, id])
+                if db.changesCount > 0 { journal.wrote(.entry(timeline.rawValue, id), in: context) }
             }
         }
     }
 
     /// The embedded preview belongs to its quoting post and may be the only copy of a deleted source.
-    private static func clearQuotes(_ db: Database, source: String?, in context: ReaderContext) throws {
+    private func clearQuotes(_ db: Database, source: String?, in context: ReaderContext) throws {
         let decoder = JSONDecoder()
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
@@ -463,22 +508,24 @@ public final class TimelineStore: ReaderStore {
             try db.execute(
                 sql: "UPDATE post SET record = ? WHERE context = ? AND id = ?",
                 arguments: [try encoder.encode(post), context.key, post.id])
+            journal.wrote(.post(post.id), in: context)
         }
     }
 
     /// Only the server knows which quote previews a new keyword filter matches: none shows until it is read again.
     func expireQuotes(in context: ReaderContext) async throws {
-        try await writer.write { db in try Self.clearQuotes(db, source: nil, in: context) }
+        try await writer.write { db in try clearQuotes(db, source: nil, in: context) }
     }
 
     /// Drop the post and all its boosts from every list in this account. A thread opened on the deleted
     /// post becomes unavailable. Other threads resolve their IDs against the remaining post records.
     func deletePost(_ id: String, in context: ReaderContext) async throws {
         try await writer.write { db in
-            try Self.clearQuotes(db, source: id, in: context)
+            try clearQuotes(db, source: id, in: context)
             let boosts = try String.fetchAll(
                 db, sql: "SELECT id FROM post WHERE context = ? AND boostOf = ?", arguments: [context.key, id])
             for removed in [id] + boosts {
+                journal.removed(.post(removed), in: context)
                 try db.execute(
                     sql: """
                         UPDATE notificationState SET unreadCount = MAX(0, unreadCount - (
@@ -504,89 +551,180 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
-    /// Writes the records of `pages`, then sets the entries of `timeline` to `entryIDs` and its paging to `paging`.
-    func write(
-        pages: [PostPage],
-        entryIDs: [String],
-        paging: PagingState,
-        of timeline: PublicTimeline,
-        in context: ReaderContext
-    ) async throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let posts = try pages.flatMap(\.posts).map { ($0, try encoder.encode($0)) }
-        let accounts = try pages.flatMap(\.accounts).map { ($0, try encoder.encode($0)) }
-        try await writer.write { db in
-            try Self.replace(db, posts: posts, accounts: accounts, in: context)
-            try db.execute(
-                sql: "DELETE FROM timelineEntry WHERE context = ? AND timeline = ?",
-                arguments: [context.key, timeline.rawValue])
-            for (position, id) in entryIDs.enumerated() {
-                try db.execute(
-                    sql: "INSERT INTO timelineEntry (context, timeline, position, postID) VALUES (?, ?, ?, ?)",
-                    arguments: [context.key, timeline.rawValue, position, id])
-            }
-            try db.execute(
-                sql: """
-                    INSERT OR REPLACE INTO timelineState (context, timeline, olderCursor, reachedEnd, isCutShort)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                arguments: [
-                    context.key, timeline.rawValue, paging.olderCursor, paging.reachedEnd, paging.isCutShort,
-                ])
+    /// The answer to a refresh: its pages, and where they met the list as it was `before`.
+    struct Refresh: Sendable {
+        let pages: [PostPage]
+        let before: [String]
+        let metAt: Int?
+
+        var cursor: String? { pages.last?.nextCursor }
+        /// What of the list `before` the pages take the place of. At the end of the server's list nothing older
+        /// survives, and a list they do not meet leaves a gap.
+        var covered: ArraySlice<String> {
+            guard cursor != nil, let metAt else { return before[...] }
+            return before[...metAt]
         }
     }
 
-    /// Writes the records of the post `postID` and of its thread, and the order of the thread.
-    func write(thread: ThreadContext, post: PostPage, of postID: String, in context: ReaderContext) async throws {
+    /// Writes the pages of a refresh of `timeline` that began at `asked`. What arrived since stays above them, and what
+    /// a block or a mute hides stays in its place.
+    func write(_ refresh: Refresh, of timeline: PublicTimeline, asked: Int, in context: ReaderContext) async throws {
+        let (posts, accounts) = try Self.encoded(refresh.pages)
+        let name = timeline.rawValue
+        try await writer.write { [self] db in
+            try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
+            guard !journal.isNewer(.order(name), than: asked, in: context) else { return }
+            journal.answered(.order(name), asked: asked, in: context)
+            var seen = Set<String>()
+            let answered = refresh.pages.flatMap { remaining($0, since: asked, in: context) }
+                .filter { seen.insert($0).inserted }
+            let current = try Self.entryIDs(db, timeline: timeline, context: context)
+            let new = Set(journal.arrivals(in: name, since: asked, in: context))
+                .union(journal.ownPosts(in: name, of: context))
+            journal.joinOwn(to: name, asked: asked, in: context)
+            let released = journal.release(name, asked: asked, in: context).map(\.id)
+            let stored = Set(try Self.fetchPosts(db, ids: released, context: context, decoder: JSONDecoder()).map(\.id))
+            let held = released.filter { stored.contains($0) && !seen.contains($0) }
+            let arrived = held + current.filter { new.contains($0) && !seen.contains($0) && !held.contains($0) }
+            let covered = Set(refresh.covered)
+            let older =
+                refresh.cursor == nil || refresh.metAt == nil
+                ? [] : current.filter { !covered.contains($0) && !new.contains($0) && !seen.contains($0) }
+            let hidden = try Self.hiddenIDs(db, of: timeline, in: context).subtracting(arrived)
+            let entries =
+                arrived + Self.keeping(hidden, of: current.filter { covered.contains($0) }, in: answered) + older
+            let paging = older.isEmpty ? nil : try Self.pagingState(db, of: timeline, in: context)
+            try Self.write(
+                db, entryIDs: entries,
+                paging: paging ?? .init(olderCursor: refresh.cursor, reachedEnd: refresh.cursor == nil),
+                of: timeline, in: context)
+        }
+    }
+
+    /// Writes the `page` older than `cursor` under the entries of `timeline`, unless the list was replaced since
+    /// `asked`.
+    func writeOlder(
+        _ page: PostPage, than cursor: String, of timeline: PublicTimeline, asked: Int, in context: ReaderContext
+    ) async throws {
+        let (posts, accounts) = try Self.encoded([page])
+        try await writer.write { [self] db in
+            guard try Self.pagingState(db, of: timeline, in: context)?.olderCursor == cursor else { return }
+            try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
+            let current = try Self.entryIDs(db, timeline: timeline, context: context)
+            var seen = Set(current)
+            let older = remaining(page, since: asked, in: context).filter { seen.insert($0).inserted }
+            try Self.write(
+                db, entryIDs: current + older,
+                paging: .init(olderCursor: page.nextCursor, reachedEnd: page.nextCursor == nil),
+                of: timeline, in: context)
+        }
+    }
+
+    private static func encoded(_ pages: [PostPage]) throws -> (posts: [(Post, Data)], accounts: [(Account, Data)]) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let posts = try (post.posts + thread.posts).map { ($0, try encoder.encode($0)) }
-        let accounts = try (post.accounts + thread.accounts).map { ($0, try encoder.encode($0)) }
-        let ancestors = String(decoding: try encoder.encode(thread.ancestorIDs), as: UTF8.self)
-        let descendants = String(decoding: try encoder.encode(thread.descendantIDs), as: UTF8.self)
-        try await writer.write { db in
-            try Self.replace(db, posts: posts, accounts: accounts, in: context)
+        return (
+            try pages.flatMap(\.posts).map { ($0, try encoder.encode($0)) },
+            try pages.flatMap(\.accounts).map { ($0, try encoder.encode($0)) }
+        )
+    }
+
+    private static func write(
+        _ db: Database, entryIDs: [String], paging: PagingState, of timeline: PublicTimeline, in context: ReaderContext
+    ) throws {
+        try db.execute(
+            sql: "DELETE FROM timelineEntry WHERE context = ? AND timeline = ?",
+            arguments: [context.key, timeline.rawValue])
+        for (position, id) in entryIDs.enumerated() {
+            try db.execute(
+                sql: "INSERT INTO timelineEntry (context, timeline, position, postID) VALUES (?, ?, ?, ?)",
+                arguments: [context.key, timeline.rawValue, position, id])
+        }
+        try db.execute(
+            sql: """
+                INSERT OR REPLACE INTO timelineState (context, timeline, olderCursor, reachedEnd, isCutShort)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+            arguments: [context.key, timeline.rawValue, paging.olderCursor, paging.reachedEnd, paging.isCutShort])
+    }
+
+    /// Writes the records of the post `postID` and of its thread, and the order of the thread, as they were asked for at
+    /// `asked`. A reply that came since stays in it.
+    func write(
+        thread: ThreadContext, post: PostPage, of postID: String, asked: Int, in context: ReaderContext
+    ) async throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let around = PostPage(
+            posts: thread.posts, accounts: thread.accounts, entryIDs: thread.ancestorIDs + thread.descendantIDs,
+            nextCursor: nil)
+        let (posts, accounts) = try Self.encoded([post, around])
+        let name = Self.threadName(postID)
+        try await writer.write { [self] db in
+            try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
+            guard !journal.isNewer(.order(name), than: asked, in: context),
+                !journal.isRemoved(.post(postID), since: asked, in: context)
+            else { return }
+            journal.answered(.order(name), asked: asked, in: context)
+            let remaining = Set(remaining(around, since: asked, in: context))
+            let lists = try [thread.ancestorIDs, thread.descendantIDs].map { ids in
+                String(decoding: try encoder.encode(ids.filter(remaining.contains)), as: UTF8.self)
+            }
             try db.execute(
                 sql: """
                     INSERT OR REPLACE INTO thread (context, focusID, ancestors, descendants, isGone, readAt)
                     VALUES (?, ?, ?, ?, 0, ?)
                     """,
-                arguments: [context.key, postID, ancestors, descendants, Date.now.timeIntervalSince1970])
+                arguments: [context.key, postID, lists[0], lists[1], Date.now.timeIntervalSince1970])
+            let replies = journal.arrivals(in: name, since: asked, in: context)
+            let known = try Self.fetchPosts(db, ids: replies, context: context, decoder: JSONDecoder())
+            for id in replies {
+                guard let parent = known.first(where: { $0.id == id })?.inReplyToID else { continue }
+                try insertReply(db, id, to: parent, inThreadOf: postID, in: context)
+            }
         }
     }
+
+    private static func threadName(_ postID: String) -> String { "thread:" + postID }
 
     /// Writes the records of the reply `page`, and puts it into every stored thread that shows the post it replies to:
     /// after the replies that post already has, as the server orders them.
     func addReply(_ page: PostPage, in context: ReaderContext) async throws {
         guard let id = page.entryIDs.first, let parent = page.posts.first(where: { $0.id == id })?.inReplyToID
         else { return }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let decoder = JSONDecoder()
-        let posts = try page.posts.map { ($0, try encoder.encode($0)) }
-        let accounts = try page.accounts.map { ($0, try encoder.encode($0)) }
-        try await writer.write { db in
-            try Self.replace(db, posts: posts, accounts: accounts, in: context)
-            let threads = try Row.fetchAll(
+        let (posts, accounts) = try Self.encoded([page])
+        try await writer.write { [self] db in
+            try replace(db, posts: posts, accounts: accounts, in: context)
+            let threads = try String.fetchAll(
                 db,
                 sql: """
-                    SELECT focusID, descendants FROM thread WHERE context = ? AND isGone = 0 AND (
+                    SELECT focusID FROM thread WHERE context = ? AND isGone = 0 AND (
                         focusID = ? OR EXISTS (SELECT 1 FROM json_each(descendants) d WHERE d.value = ?))
                     """, arguments: [context.key, parent, parent])
-            for thread in threads {
-                let focus: String = thread["focusID"]
-                let json: String = thread["descendants"]
-                var ids = try decoder.decode([String].self, from: Data(json.utf8))
-                guard focus != id, !ids.contains(id) else { continue }
-                let known = try Self.fetchPosts(db, ids: ids, context: context, decoder: decoder)
-                let parents = Dictionary(known.map { ($0.id, $0.inReplyToID) }, uniquingKeysWith: { first, _ in first })
-                ids.insert(id, at: Self.end(ofReplies: parent, in: ids, parents: parents))
-                try db.execute(
-                    sql: "UPDATE thread SET descendants = ? WHERE context = ? AND focusID = ?",
-                    arguments: [String(decoding: try encoder.encode(ids), as: UTF8.self), context.key, focus])
+            for focus in threads where focus != id {
+                try insertReply(db, id, to: parent, inThreadOf: focus, in: context)
+                journal.wrote(.entry(Self.threadName(focus), id), in: context)
             }
         }
+    }
+
+    private func insertReply(
+        _ db: Database, _ id: String, to parent: String, inThreadOf focus: String, in context: ReaderContext
+    ) throws {
+        let decoder = JSONDecoder()
+        guard
+            let json = try String.fetchOne(
+                db, sql: "SELECT descendants FROM thread WHERE context = ? AND focusID = ?",
+                arguments: [context.key, focus])
+        else { return }
+        var ids = try decoder.decode([String].self, from: Data(json.utf8))
+        guard !ids.contains(id) else { return }
+        let known = try Self.fetchPosts(db, ids: ids, context: context, decoder: decoder)
+        let parents = Dictionary(known.map { ($0.id, $0.inReplyToID) }, uniquingKeysWith: { first, _ in first })
+        ids.insert(id, at: Self.end(ofReplies: parent, in: ids, parents: parents))
+        try db.execute(
+            sql: "UPDATE thread SET descendants = ? WHERE context = ? AND focusID = ?",
+            arguments: [String(decoding: try JSONEncoder().encode(ids), as: UTF8.self), context.key, focus])
     }
 
     /// Where the replies of `parent`, and the replies to those, end in the descendants `ids`.
@@ -601,9 +739,13 @@ public final class TimelineStore: ReaderStore {
         return end
     }
 
-    /// Records that the post `postID` is gone or that the reader may not see it.
-    func writeGone(_ postID: String, in context: ReaderContext) async throws {
-        try await writer.write { db in
+    /// Records that the post `postID` is gone or that the reader may not see it, as the server said to who asked at
+    /// `asked`.
+    func writeGone(_ postID: String, asked: Int, in context: ReaderContext) async throws {
+        let name = Self.threadName(postID)
+        try await writer.write { [self] db in
+            guard !journal.isNewer(.order(name), than: asked, in: context) else { return }
+            journal.answered(.order(name), asked: asked, in: context)
             try db.execute(
                 sql: """
                     INSERT OR REPLACE INTO thread (context, focusID, ancestors, descendants, isGone, readAt)

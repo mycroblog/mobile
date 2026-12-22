@@ -94,7 +94,7 @@ struct ExclusionsTests {
         try await sync.refreshNotifications(in: context)
         for feed in Self.feeds {
             try await store.writeSocial(
-                SocialPage(entries: Self.entries.map(SocialEntry.post)), feed: feed, cursor: nil, in: context)
+                SocialPage(entries: Self.entries.map(SocialEntry.post)), feed: feed, cursor: nil, asked: 0, in: context)
         }
     }
 
@@ -263,10 +263,15 @@ struct ExclusionsTests {
         await server.omit(["bobs", "boost-by-bob", "tagged"])
         try await sync.refreshNotifications(in: context)
         #expect(try await notified() == ["carols", "boost-of-bob", "quoting", "own-boost", "alike"])
+        let left = ["carols", "quoting", "alike"]
+        for feed in Self.feeds.prefix(2) {
+            try await store.writeSocial(
+                SocialPage(entries: Self.entries.filter { left.contains($0.id) }.map(SocialEntry.post)),
+                feed: feed, cursor: nil, asked: 0, in: context)
+        }
 
         try await save(Self.relationship())
-        #expect(try await home() == Self.all)
-        #expect(try await notified() == Self.all)
+        try await expectUntouched()
     }
 
     @Test func aRefreshDropsWhatTheServerNoLongerHas() async throws {

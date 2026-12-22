@@ -5,7 +5,7 @@ import GeneratedAPI
 import Synchronization
 
 public enum TimelineEvent: Sendable {
-    /// An open stream replays nothing. Read the latest page before applying the events that follow.
+    /// An open stream replays nothing. What was missed before it is between the latest page and the events that follow.
     case connected
     case update(PostPage)
     case edit(PostPage)

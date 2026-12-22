@@ -9,11 +9,15 @@ import dev.mycroblog.core.api.client.NotificationsClient
 import dev.mycroblog.core.api.client.StatusesClient
 import dev.mycroblog.core.api.models.Notification
 import dev.mycroblog.core.api.models.NotificationIdsRequest
+import dev.mycroblog.core.api.models.NotificationMarker
 import dev.mycroblog.core.api.models.NotificationMarkerUpdate
 import dev.mycroblog.core.api.models.NotificationRequestSummary
 import dev.mycroblog.core.api.queryValue
+import dev.mycroblog.core.data.store.AccountEntity
+import dev.mycroblog.core.data.store.NOTIFICATIONS
 import dev.mycroblog.core.data.store.NotificationEntity
 import dev.mycroblog.core.data.store.NotificationStateEntity
+import dev.mycroblog.core.data.store.PostEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.HomeTimeline
@@ -36,15 +40,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -60,7 +65,6 @@ class NotificationRepository @Inject constructor(
     private val dao = database.timelines()
     private val posts = DecodedCache(PostRecord.serializer())
     private val authors = DecodedCache(Account.serializer())
-    private val writing = Mutex()
     private val json = storeJson()
     private val details = DecodedCache(NotificationDetails.serializer())
 
@@ -120,63 +124,68 @@ class NotificationRepository @Inject constructor(
         return items(context).first().find { it.id == id }
     }
 
-    suspend fun fetchOne(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
+    suspend fun fetchOne(context: ReaderContext, id: String): TimelineLoad = load(context) { api, asked ->
         val uuid = UUID.fromString(id)
         val notification = api.getNotification(uuid).result()
         require(notification.id == uuid)
-        write(context, listOf(notification))
+        // The list may not have been read down to it.
+        dao.journal.addLoose(context.key, NOTIFICATIONS, id)
+        val (rows, posts, people) = records(context, listOf(notification))
+        accounts.writeForContext(context) { dao.addNotifications(context.key, rows, posts, people, asked) }
     }
 
-    override suspend fun refresh(context: ReaderContext): TimelineLoad = load(context) { api ->
-        val stored = dao.notifications(context.key)
-        val positions = stored.withIndex().associate { it.value.id to it.index }
+    override suspend fun refresh(context: ReaderContext): TimelineLoad = load(context) { api, asked ->
+        val stored = dao.notifications(context.key).map { it.id }
+        val loose = dao.journal.loose(context.key, NOTIFICATIONS)
+        val positions = stored.withIndex().filter { it.value !in loose }.associate { it.value to it.index }
         val newest = mutableListOf<Notification>()
-        var tail = emptyList<NotificationEntity>()
-        var covered = emptyList<NotificationEntity>()
+        var last: Int? = null
         var cursor: String? = null
         for (pageNumber in 1..TimelineSync.MAX_PAGES) {
             val page = api.listNotifications(cursor = cursor?.let(::queryValue)).result()
             newest += page.items
             cursor = page.nextCursor
-            if (cursor == null) covered = stored
-            if (stored.isEmpty() || cursor == null) break
-            val last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull() ?: continue
-            covered = stored.take(last + 1)
-            tail = stored.drop(last + 1)
-            if (tail.isNotEmpty()) cursor = dao.notificationState(context.key)?.nextCursor
-            break
+            last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull()
+            if (positions.isEmpty() || cursor == null || last != null) break
         }
         val marker = api.getNotificationMarker().result()
         val state = NotificationStateEntity(context.key, true, cursor, marker.unreadCount.count())
-        val through = marker.lastReadId?.toString()
-        val kept = hidden(context, covered) + tail
-        val older = if (through == null) kept else kept.map { if (it.id <= through) it.copy(seen = true) else it }
-        write(context, newest, state, replace = true, tail = older)
+        val covered = when {
+            cursor == null -> stored
+            last == null -> emptyList()
+            else -> stored.take(last + 1)
+        }
+        val older = if (cursor == null || last == null) emptySet() else stored.drop(last + 1).toSet()
+        val hidden = hidden(context, covered)
+        val (rows, posts, people) = records(context, newest)
+        accounts.writeForContext(context) {
+            val through = marker.lastReadId?.toString()
+            dao.refreshNotifications(state, through, rows, posts, people, older, hidden, asked)
+        }
     }
 
-    /** Those of [rows] that the server leaves out of a page because of a block or a mute, which stay for its end. */
-    private suspend fun hidden(context: ReaderContext, rows: List<NotificationEntity>): List<NotificationEntity> {
+    /** Those of [ids] that the server leaves out of a page because of a block or a mute, which stay for its end. */
+    private suspend fun hidden(context: ReaderContext, ids: List<String>): Set<String> {
         val exclusions = dao.exclusions(context).first()
-        if (exclusions.isEmpty) return emptyList()
-        val ids = dao.notificationRows(context.key).first()
+        if (exclusions.isEmpty) return emptySet()
+        return dao.notificationRows(context.key).first()
             .filter { it.actor?.let(authors::decode)?.let(exclusions::hidesNotification) == true }
-            .mapTo(mutableSetOf()) { it.id }
-        return rows.filter { it.id in ids }
+            .mapTo(mutableSetOf()) { it.id }.apply { retainAll(ids.toSet()) }
     }
 
-    override suspend fun loadOlder(context: ReaderContext): TimelineLoad = load(context) { api ->
-        val state = dao.notificationState(context.key) ?: return@load
-        val cursor = state.nextCursor ?: return@load
+    override suspend fun loadOlder(context: ReaderContext): TimelineLoad = load(context) { api, asked ->
+        val cursor = dao.notificationState(context.key)?.nextCursor ?: return@load
         val page = api.listNotifications(cursor = queryValue(cursor)).result()
-        write(context, page.items, state.copy(nextCursor = page.nextCursor))
+        val (rows, posts, people) = records(context, page.items)
+        accounts.writeForContext(context) {
+            dao.addNotifications(context.key, rows, posts, people, asked, after = cursor, next = page.nextCursor)
+        }
     }
 
-    override suspend fun markThrough(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
+    override suspend fun markThrough(context: ReaderContext, id: String): TimelineLoad = load(context) { api, asked ->
         val body = NotificationMarkerUpdate(UUID.fromString(id))
         val marker = api.updateNotificationMarker(body, UUID.randomUUID().toString()).result()
-        accounts.writeForContext(context) {
-            dao.readNotifications(context.key, emptyList(), marker.lastReadId?.toString(), marker.unreadCount.count())
-        }
+        write(context, marker, asked)
     }
 
     override suspend fun dismiss(context: ReaderContext, ids: List<String>): NotificationChange = change(
@@ -274,49 +283,78 @@ class NotificationRepository @Inject constructor(
         return sent
     }
 
-    private suspend fun updateMarker(context: ReaderContext, api: NotificationsClient) {
-        val marker = api.getNotificationMarker().result()
+    /** Reads how many are unread. What an event says meanwhile is newer. */
+    private suspend fun updateMarker(context: ReaderContext, api: NotificationsClient) = dao.journal.asking { asked ->
+        write(context, api.getNotificationMarker().result(), asked)
+    }
+
+    private suspend fun write(context: ReaderContext, marker: NotificationMarker, asked: Long) {
         accounts.writeForContext(context) {
-            dao.readNotifications(context.key, emptyList(), marker.lastReadId?.toString(), marker.unreadCount.count())
+            val through = marker.lastReadId?.toString()
+            dao.readNotifications(context.key, emptyList(), through, marker.unreadCount.count(), asked)
         }
     }
 
+    /** The stream waits neither for the catch-up nor for the number of unread ones, which a burst reads once. */
     override suspend fun stream(
         context: ReaderContext,
         onRequests: (Long, Long) -> Unit,
         onRefresh: (TimelineLoad) -> Unit,
     ) {
         if (context.accountId == null) return
-        timelines.accountStreams.collect(
-            context,
-            onOpen = { onRefresh(refresh(context)) },
-            onEvent = { event ->
-                when (event.kind) {
-                    "notification", "notifications_read" -> applyEvent(context, event)
-
-                    "notification_requests" -> {
-                        val summary = ApiJson.decodeFromString<NotificationRequestSummary>(event.data)
-                        onRequests(summary.notificationsCount, summary.accountsCount)
-                    }
-
-                    "status_update", "delete" -> {
-                        timelines.applyEvent(context, HomeTimeline, event)
-                        if (event.kind == "delete") load(context) { updateMarker(context, it) }
-                    }
+        coroutineScope {
+            val opened = Channel<Unit>(Channel.CONFLATED)
+            val arrived = Channel<Unit>(Channel.CONFLATED)
+            launch { for (open in opened) onRefresh(refresh(context)) }
+            launch {
+                for (arrival in arrived) {
+                    delay(BURST_MILLIS)
+                    // The request sees all that came until now.
+                    arrived.tryReceive()
+                    load(context) { api, _ -> updateMarker(context, api) }
                 }
-            },
-        )
+            }
+            var hold: Long? = null
+            try {
+                timelines.accountStreams.collect(
+                    context,
+                    onOpen = {
+                        hold = dao.journal.hold(context.key, NOTIFICATIONS)
+                        opened.send(Unit)
+                    },
+                    onEvent = { event ->
+                        when (event.kind) {
+                            "notification", "notifications_read" -> applyEvent(context, event)
+
+                            "notification_requests" -> {
+                                val summary = ApiJson.decodeFromString<NotificationRequestSummary>(event.data)
+                                onRequests(summary.notificationsCount, summary.accountsCount)
+                            }
+
+                            "status_update", "delete" -> timelines.applyEvent(context, HomeTimeline, event)
+                        }
+                        if (event.kind == "notification" || event.kind == "delete") arrived.send(Unit)
+                    },
+                )
+            } finally {
+                hold?.let { dao.journal.drop(context.key, NOTIFICATIONS, it) }
+            }
+        }
     }
 
-    internal suspend fun applyEvent(context: ReaderContext, event: StreamEvent): TimelineLoad = load(context) { api ->
+    internal suspend fun applyEvent(context: ReaderContext, event: StreamEvent) = withContext(Dispatchers.Default) {
         when (event.kind) {
             "notification" -> {
                 val notification = ApiJson.decodeFromString(Notification.serializer(), event.data)
-                // The catch-up page can already contain this event, including a newer read flag.
-                if (!dao.hasNotification(context.key, notification.id.toString())) {
-                    write(context, listOf(notification))
+                val (rows, posts, people) = records(context, listOf(notification))
+                accounts.writeForContext(context) {
+                    // Until the list caught up with the stream, something may be missing below it.
+                    val id = rows.single().id
+                    if (dao.journal.holds(context.key, NOTIFICATIONS, id)) {
+                        dao.journal.addLoose(context.key, NOTIFICATIONS, id)
+                    }
+                    dao.receiveNotification(rows.single(), posts, people)
                 }
-                updateMarker(context, api)
             }
 
             "notifications_read" -> {
@@ -334,17 +372,12 @@ class NotificationRepository @Inject constructor(
     }
 
     /** Keep the status and actor records separate from the notification that refers to them. */
-    private suspend fun write(
+    private fun records(
         context: ReaderContext,
         notifications: List<Notification>,
-        state: NotificationStateEntity? = null,
-        replace: Boolean = false,
-        tail: List<NotificationEntity> = emptyList(),
-    ) {
+    ): Triple<List<NotificationEntity>, List<PostEntity>, List<AccountEntity>> {
         val records = notifications.mapNotNull { it.status?.toRecords() }
-        val postRows = records.flatMap { it.posts }.distinctBy { it.id }.map { it.toEntity(context) }
         val actors = notifications.mapNotNull { it.account?.toAccount() }
-        val accountRows = (actors + records.flatMap { it.accounts }).distinctBy { it.id }.map { it.toEntity(context) }
         val rows = notifications.map {
             NotificationEntity(
                 context.key,
@@ -359,29 +392,33 @@ class NotificationRepository @Inject constructor(
                 it.details().takeUnless { extra -> extra == NotificationDetails() }?.let(json::encodeToString),
             )
         }
-        val uniqueRows = (rows + tail).distinctBy { it.id }
-        accounts.writeForContext(context) {
-            dao.writeNotifications(context.key, postRows, accountRows, uniqueRows, replace, state)
-        }
+        return Triple(
+            rows.distinctBy { it.id },
+            records.flatMap { it.posts }.distinctBy { it.id }.map { it.toEntity(context) },
+            (actors + records.flatMap { it.accounts }).distinctBy { it.id }.map { it.toEntity(context) },
+        )
     }
 
-    private suspend fun load(context: ReaderContext, block: suspend (NotificationsClient) -> Unit): TimelineLoad =
-        withContext(Dispatchers.Default) {
-            if (context.accountId == null) return@withContext TimelineLoad.Failed(TimelineFailure.Unexpected)
-            writing.withLock {
-                val retry = RetryAfterRecorder()
-                try {
-                    contextClient(engine, accounts, context, retry).use { block(NotificationsClient(it)) }
-                    TimelineLoad.Loaded
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: FetchFailed) {
-                    TimelineLoad.Failed(e.error.toFailure(retry.value))
-                } catch (_: Exception) {
-                    TimelineLoad.Failed(TimelineFailure.Unexpected)
-                }
+    /** Runs [block] with the time at which it asks. */
+    private suspend fun load(
+        context: ReaderContext,
+        block: suspend (NotificationsClient, Long) -> Unit,
+    ): TimelineLoad = withContext(Dispatchers.Default) {
+        if (context.accountId == null) return@withContext TimelineLoad.Failed(TimelineFailure.Unexpected)
+        val retry = RetryAfterRecorder()
+        try {
+            dao.journal.asking { asked ->
+                contextClient(engine, accounts, context, retry).use { block(NotificationsClient(it), asked) }
             }
+            TimelineLoad.Loaded
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchFailed) {
+            TimelineLoad.Failed(e.error.toFailure(retry.value))
+        } catch (_: Exception) {
+            TimelineLoad.Failed(TimelineFailure.Unexpected)
         }
+    }
 
     private class FetchFailed(val error: NetworkError) : Exception()
 
@@ -392,6 +429,9 @@ class NotificationRepository @Inject constructor(
 
     private companion object {
         const val PARALLEL_CHANGES = 5
+
+        /** How long the first notification of a burst waits for the others before their number is read. */
+        const val BURST_MILLIS = 300L
 
         /** As many as the server takes in one request. */
         const val MAX_CHANGES = 100

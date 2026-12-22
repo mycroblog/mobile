@@ -53,9 +53,9 @@ extension TimelineStore {
             db, sql: "SELECT id FROM notification WHERE context = ? ORDER BY position", arguments: [context.key])
     }
 
-    /// The rows among `ids` that the server leaves out of a page because of a block or a mute.
+    /// Those of `ids` that the server leaves out of a page because of a block or a mute.
     private static func hiddenNotifications(_ db: Database, among ids: Set<String>, in context: ReaderContext) throws
-        -> [Row]
+        -> Set<String>
     {
         let exclusions = try Exclusions(db, in: context)
         guard !exclusions.isEmpty else { return [] }
@@ -63,29 +63,8 @@ extension TimelineStore {
             db, sql: "SELECT * FROM notification WHERE context = ? AND accountID IS NOT NULL", arguments: [context.key]
         ).filter { ids.contains($0["id"]) }
         let (_, accounts) = try records(db, ids: [], extraAccounts: rows.map { $0["accountID"] }, context: context)
-        return rows.filter { row in
-            accounts[row["accountID"]].map(exclusions.hidesNotification(from:)) ?? false
-        }
-    }
-
-    /// Puts the `hidden` rows back where they were in the order `before`.
-    private static func keep(_ db: Database, _ hidden: [Row], before: [String], in context: ReaderContext) throws {
-        guard !hidden.isEmpty else { return }
-        let fresh = try notificationIDs(db, in: context)
-        for row in hidden {
-            let columns = Array(row.columnNames)
-            try db.execute(
-                sql: """
-                    INSERT OR IGNORE INTO notification (\(columns.joined(separator: ",")))
-                    VALUES (\(columns.map { _ in "?" }.joined(separator: ",")))
-                    """, arguments: StatementArguments(Array(row.databaseValues)))
-        }
-        let order = keeping(Set(hidden.map { $0["id"] }), of: before, in: fresh)
-        for (position, id) in order.enumerated() {
-            try db.execute(
-                sql: "UPDATE notification SET position = ? WHERE context = ? AND id = ?",
-                arguments: [position, context.key, id])
-        }
+        let hidden = rows.filter { accounts[$0["accountID"]].map(exclusions.hidesNotification(from:)) ?? false }
+        return Set(hidden.map { $0["id"] })
     }
 
     func notificationCursor(in context: ReaderContext) async throws -> String? {
@@ -95,129 +74,212 @@ extension TimelineStore {
         }
     }
 
-    enum NotificationPlacement: Sendable {
-        case refresh(through: String?)
-        case older
-        case live
-    }
+    static let notificationList = "notifications"
 
-    /// Preserve the server's order even for opaque IDs. A replayed stream event never moves an item or resets its read flag.
-    func writeNotifications(
-        _ page: NotificationPage, at placement: NotificationPlacement, marker: NotificationMarker?,
-        in context: ReaderContext
-    ) async throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let posts = try page.items.flatMap { $0.status?.posts ?? [] }.map { ($0, try encoder.encode($0)) }
-        let accounts = try (page.items.flatMap { $0.status?.accounts ?? [] } + page.items.compactMap(\.account))
-            .map { ($0, try encoder.encode($0)) }
-        try await writer.write { db in
-            var append = false
-            var changeCursor = true
-            var hidden: [Row] = []
-            let before = try Self.notificationIDs(db, in: context)
-            switch placement {
-            case .refresh(let last):
-                let covered = page.nextCursor == nil ? before[...] : before.prefix(through: last)
-                hidden = try Self.hiddenNotifications(db, among: Set(covered), in: context)
-                if let last, page.nextCursor != nil {
-                    try db.execute(
-                        sql: """
-                            DELETE FROM notification WHERE context = ? AND position <= (
-                                SELECT position FROM notification WHERE context = ? AND id = ?)
-                            """, arguments: [context.key, context.key, last])
-                    changeCursor =
-                        try String.fetchOne(
-                            db, sql: "SELECT id FROM notification WHERE context = ? LIMIT 1",
-                            arguments: [context.key]) == nil
-                } else {
-                    try db.execute(sql: "DELETE FROM notification WHERE context = ?", arguments: [context.key])
-                }
-            case .older: append = true
-            case .live:
-                changeCursor = false
-                if let id = page.items.first?.id,
-                    try String.fetchOne(
-                        db,
-                        sql: "SELECT id FROM notification WHERE context = ? AND id = ?", arguments: [context.key, id])
-                        != nil
-                {
-                    if let marker { try Self.mark(db, marker, in: context) }
-                    return
-                }
-            }
-            try Self.replace(db, posts: posts, accounts: accounts, in: context)
-            let edge = append ? "MAX" : "MIN"
-            let position =
-                try Int.fetchOne(
-                    db, sql: "SELECT \(edge)(position) FROM notification WHERE context = ?",
-                    arguments: [context.key]) ?? 0
-            let first = position + (append ? 1 : -page.items.count)
-            for (offset, item) in page.items.enumerated() {
-                try db.execute(
-                    sql: """
-                        INSERT OR IGNORE INTO notification (context, id, position, kind, createdAt, isRead, accountID, postID, eventID, voiceRoomID, details)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                    arguments: [
-                        context.key, item.id, first + offset, item.kind, item.createdAt.timeIntervalSince1970,
-                        item.isRead, item.account?.id, item.status?.entryIDs.first, item.eventID, item.voiceRoomID,
-                        try encoder.encode(item.details),
-                    ])
-            }
-            try Self.keep(db, hidden, before: before, in: context)
-            if changeCursor {
-                try db.execute(
-                    sql: """
-                        INSERT INTO notificationState (context, olderCursor, wasLoaded) VALUES (?, ?, 1)
-                        ON CONFLICT(context) DO UPDATE SET olderCursor = excluded.olderCursor, wasLoaded = 1
-                        """, arguments: [context.key, page.nextCursor])
-            }
-            if let marker { try Self.mark(db, marker, in: context) }
+    /// Writes the notification of an event. One that is known stays where it is, with what is known of it.
+    func receive(_ item: ServerNotification, in context: ReaderContext) async throws {
+        let (posts, accounts) = try Self.records(of: [item])
+        let row = try Self.columns(of: item)
+        try await writer.write { [self] db in
+            guard try !Self.notificationIDs(db, in: context).contains(item.id) else { return }
+            try replace(db, posts: posts, accounts: accounts, in: context)
+            if journal.holds(item.id, notification: item, for: Self.notificationList, in: context) { return }
+            let first = try Int.fetchOne(
+                db, sql: "SELECT MIN(position) FROM notification WHERE context = ?", arguments: [context.key])
+            try Self.insert(db, row, at: (first ?? 0) - 1, in: context)
+            journal.wrote(.entry(Self.notificationList, item.id), in: context)
         }
     }
 
-    func removeNotifications(_ ids: [String], marker: NotificationMarker?, in context: ReaderContext) async throws {
-        try await writer.write { db in
+    /// Puts what came since `asked` into the list, which the server did not let the reader read again.
+    func releaseNotifications(asked: Int, in context: ReaderContext) async throws {
+        for held in journal.release(Self.notificationList, asked: asked, in: context).reversed() {
+            guard let item = held.notification, remaining([item], since: asked, in: context).count == 1 else {
+                continue
+            }
+            try await receive(item, in: context)
+        }
+    }
+
+    /// Writes the page older than `cursor`, unless the list was replaced since `asked`.
+    func writeOlderNotifications(
+        _ page: NotificationPage, than cursor: String, asked: Int, in context: ReaderContext
+    ) async throws {
+        let (posts, accounts) = try Self.records(of: page.items)
+        try await writer.write { [self] db in
+            let state = try String.fetchOne(
+                db, sql: "SELECT olderCursor FROM notificationState WHERE context = ?", arguments: [context.key])
+            guard state == cursor else { return }
+            try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
+            var seen = Set(try Self.notificationIDs(db, in: context))
+            let last = try Int.fetchOne(
+                db, sql: "SELECT MAX(position) FROM notification WHERE context = ?", arguments: [context.key])
+            var position = last ?? 0
+            for item in remaining(page.items, since: asked, in: context) where seen.insert(item.id).inserted {
+                position += 1
+                try Self.insert(db, try Self.columns(of: item), at: position, in: context)
+            }
+            try Self.setNotificationCursor(db, page.nextCursor, in: context)
+        }
+    }
+
+    /// Writes the answer to a refresh that began at `asked`. Its `page` met the list as it was `before` at `metAt`.
+    /// Preserve the server's order even for opaque IDs. What arrived since stays above, what was read stays read, and
+    /// what a block or a mute hides stays in its place.
+    func refreshNotifications(
+        _ page: NotificationPage, before: [String], metAt: Int?, marker: NotificationMarker, asked: Int,
+        in context: ReaderContext
+    ) async throws {
+        let (posts, accounts) = try Self.records(of: page.items)
+        let list = Self.notificationList
+        try await writer.write { [self] db in
+            try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
+            guard !journal.isNewer(.order(list), than: asked, in: context) else { return }
+            journal.answered(.order(list), asked: asked, in: context)
+            let current = try Row.fetchAll(
+                db, sql: "SELECT * FROM notification WHERE context = ? ORDER BY position", arguments: [context.key])
+            let order: [String] = current.map { $0["id"] }
+            var rows = Dictionary(
+                current.map { ($0["id"] as String, Self.columns(of: $0)) }, uniquingKeysWith: { first, _ in first })
+            let items = remaining(page.items, since: asked, in: context)
+            for item in items
+            where rows[item.id] == nil || !journal.isChanged(.notification(item.id), since: asked, in: context) {
+                rows[item.id] = try Self.columns(of: item)
+            }
+            let answered = items.map(\.id)
+            let listed = Set(answered)
+            let arrivals = Set(journal.arrivals(in: list, since: asked, in: context))
+            let held = remaining(
+                journal.release(list, asked: asked, in: context).compactMap(\.notification), since: asked, in: context
+            ).filter { !listed.contains($0.id) }
+            for item in held { rows[item.id] = try Self.columns(of: item) }
+            let arrived = held.map(\.id) + order.filter { arrivals.contains($0) && !listed.contains($0) }
+            let meets = page.nextCursor != nil && metAt != nil
+            let covered = Set(meets ? before[...(metAt ?? 0)] : before[...])
+            let older =
+                meets ? order.filter { !covered.contains($0) && !arrivals.contains($0) && !listed.contains($0) } : []
+            let hidden = try Self.hiddenNotifications(db, among: covered.subtracting(arrived), in: context)
+            let entries =
+                arrived + Self.keeping(hidden, of: order.filter { covered.contains($0) }, in: answered) + older
+            try db.execute(sql: "DELETE FROM notification WHERE context = ?", arguments: [context.key])
+            for (position, id) in entries.enumerated() {
+                guard let row = rows[id] else { continue }
+                try Self.insert(db, row, at: position, in: context)
+            }
+            if older.isEmpty { try Self.setNotificationCursor(db, page.nextCursor, in: context) }
+            // The marker may not know of what arrived since. It is read again for that.
+            if arrived.isEmpty { try mark(db, marker, asked: asked, in: context) }
+        }
+    }
+
+    /// Those of `items` that were neither dismissed nor lost their post since `asked`.
+    private func remaining(_ items: [ServerNotification], since asked: Int, in context: ReaderContext)
+        -> [ServerNotification]
+    {
+        items.filter { item in
+            !journal.isRemoved(.notification(item.id), since: asked, in: context)
+                && item.status.map { remaining($0, since: asked, in: context) == $0.entryIDs } ?? true
+        }
+    }
+
+    private static func records(of items: [ServerNotification]) throws
+        -> (posts: [(Post, Data)], accounts: [(Account, Data)])
+    {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (
+            try items.flatMap { $0.status?.posts ?? [] }.map { ($0, try encoder.encode($0)) },
+            try (items.flatMap { $0.status?.accounts ?? [] } + items.compactMap(\.account))
+                .map { ($0, try encoder.encode($0)) }
+        )
+    }
+
+    /// The columns of a row of `notification` besides where it is.
+    private static func columns(of item: ServerNotification) throws -> [String: DatabaseValue] {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let values: [String: (any DatabaseValueConvertible)?] = [
+            "id": item.id, "kind": item.kind, "createdAt": item.createdAt.timeIntervalSince1970,
+            "isRead": item.isRead, "accountID": item.account?.id, "postID": item.status?.entryIDs.first,
+            "eventID": item.eventID, "voiceRoomID": item.voiceRoomID, "details": try encoder.encode(item.details),
+        ]
+        return values.mapValues { $0?.databaseValue ?? .null }
+    }
+
+    private static func columns(of row: Row) -> [String: DatabaseValue] {
+        Dictionary(zip(row.columnNames, row.databaseValues), uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func insert(
+        _ db: Database, _ row: [String: DatabaseValue], at position: Int, in context: ReaderContext
+    ) throws {
+        let columns = [
+            "id", "kind", "createdAt", "isRead", "accountID", "postID", "eventID", "voiceRoomID", "details",
+        ]
+        try db.execute(
+            sql: """
+                INSERT INTO notification (context, position, \(columns.joined(separator: ", ")))
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [context.key, position] + StatementArguments(columns.map { row[$0] ?? .null }))
+    }
+
+    private static func setNotificationCursor(_ db: Database, _ cursor: String?, in context: ReaderContext) throws {
+        try db.execute(
+            sql: """
+                INSERT INTO notificationState (context, olderCursor, wasLoaded) VALUES (?, ?, 1)
+                ON CONFLICT(context) DO UPDATE SET olderCursor = excluded.olderCursor, wasLoaded = 1
+                """, arguments: [context.key, cursor])
+    }
+
+    func removeNotifications(_ ids: [String], in context: ReaderContext) async throws {
+        try await writer.write { [self] db in
             for id in ids {
                 try db.execute(
                     sql: "DELETE FROM notification WHERE context = ? AND id = ?", arguments: [context.key, id])
+                journal.removed(.notification(id), in: context)
             }
-            if let marker { try Self.mark(db, marker, in: context) }
         }
     }
 
     func setNotifications(_ ids: [String], read: Bool, in context: ReaderContext) async throws {
         guard !ids.isEmpty else { return }
-        try await writer.write { db in
+        try await writer.write { [self] db in
             for id in ids {
                 try db.execute(
                     sql: "UPDATE notification SET isRead = ? WHERE context = ? AND id = ?",
                     arguments: [read, context.key, id])
+                journal.wrote(.notification(id), in: context)
             }
         }
     }
 
-    func markNotifications(_ marker: NotificationMarker, in context: ReaderContext) async throws {
-        try await writer.write { db in try Self.mark(db, marker, in: context) }
+    /// Writes the marker of an event, or with `asked` that of the answer to a request made then.
+    func markNotifications(_ marker: NotificationMarker, asked: Int? = nil, in context: ReaderContext) async throws {
+        try await writer.write { [self] db in try mark(db, marker, asked: asked, in: context) }
     }
 
-    private static func mark(_ db: Database, _ marker: NotificationMarker, in context: ReaderContext) throws {
+    private func mark(_ db: Database, _ marker: NotificationMarker, asked: Int?, in context: ReaderContext) throws {
+        if let asked {
+            guard !journal.isNewer(.marker, than: asked, in: context) else { return }
+            journal.answered(.marker, asked: asked, in: context)
+        } else {
+            journal.wrote(.marker, in: context)
+        }
         try db.execute(
             sql: """
                 INSERT INTO notificationState (context, unreadCount) VALUES (?, ?)
                 ON CONFLICT(context) DO UPDATE SET unreadCount = excluded.unreadCount
                 """, arguments: [context.key, marker.unreadCount])
-        try db.execute(
+        let beyond = try String.fetchAll(
+            db,
             sql: """
-                UPDATE notification SET isRead = 1
-                WHERE context = ? AND isRead = 0 AND (
-                    ? = 0 OR position >= (
-                        SELECT position FROM notification WHERE context = ? AND id = ?))
+                SELECT id FROM notification WHERE context = ? AND isRead = 0 AND (
+                    ? = 0 OR position >= (SELECT position FROM notification WHERE context = ? AND id = ?))
                 """, arguments: [context.key, marker.unreadCount, context.key, marker.lastReadID])
-        for id in (marker.ids ?? []) + [marker.id].compactMap({ $0 }) {
+        for id in beyond + (marker.ids ?? []) + [marker.id].compactMap(\.self) {
             try db.execute(
                 sql: "UPDATE notification SET isRead = 1 WHERE context = ? AND id = ?", arguments: [context.key, id])
+            journal.wrote(.notification(id), in: context)
         }
     }
 }

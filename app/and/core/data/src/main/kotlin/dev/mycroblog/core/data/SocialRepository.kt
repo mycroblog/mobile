@@ -21,6 +21,8 @@ import dev.mycroblog.core.data.store.RelationshipEntity
 import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.SocialRow
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.data.store.WriteJournal
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
@@ -52,11 +54,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -101,6 +105,21 @@ class SocialRepository @Inject constructor(
                 page.copy(posts = page.posts.filterNot { exclusions.hides(it, place) }.map(exclusions::applyTo))
             }
 
+            feed.kind == SocialKind.ACCOUNT || feed.kind == SocialKind.SEARCH_ACCOUNTS ->
+                rows.combine(dao.exclusions(context)) { stored, exclusions ->
+                    val page = page(feed, stored)
+                    page.copy(
+                        profile = page.profile?.let { profile ->
+                            profile.copy(
+                                relation = profile.relation?.let {
+                                    exclusions.applyTo(it, profile.account.id)
+                                },
+                            )
+                        },
+                        relationships = page.relationships.mapValues { (id, value) -> exclusions.applyTo(value, id) },
+                    )
+                }
+
             else -> rows.map { page(feed, it) }
         }
         val cached = pages.distinctUntilChanged().flowOn(Dispatchers.Default)
@@ -117,17 +136,27 @@ class SocialRepository @Inject constructor(
         }.flowOn(Dispatchers.Default)
     }
 
-    private suspend fun followEvents(context: ReaderContext, feed: SocialFeed) {
-        accounts.accountStreams.socialEvents.collect { (reader, event) ->
-            if (reader != context) return@collect
-            try {
-                applyEvent(context, feed, event)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Recover a malformed update from the authoritative page.
-                read(context, feed, Read.CATCH_UP)
+    /** Whoever sends the events waits for each to be written, but not for a page that has to be read again. */
+    private suspend fun followEvents(context: ReaderContext, feed: SocialFeed): Unit = coroutineScope {
+        val stale = Channel<Unit>(Channel.CONFLATED)
+        launch { for (reason in stale) read(context, feed, Read.CATCH_UP) }
+        var hold: Long? = null
+        try {
+            accounts.accountStreams.socialEvents.collect { (reader, event) ->
+                if (reader != context) return@collect
+                if (event == null) hold = dao.journal.hold(context.key, feed.key)
+                val again = try {
+                    applyEvent(context, feed, event)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Recover a malformed update from the authoritative page.
+                    true
+                }
+                if (again) stale.send(Unit)
             }
+        } finally {
+            hold?.let { dao.journal.drop(context.key, feed.key, it) }
         }
     }
 
@@ -145,9 +174,10 @@ class SocialRepository @Inject constructor(
     @Serializable
     private data class ListUpdate(@SerialName("list_id") val listId: String, val status: Status)
 
-    internal suspend fun applyEvent(context: ReaderContext, feed: SocialFeed, event: StreamEvent?) {
+    /** Writes what [event] tells of [feed]. It returns whether the feed has to be read again. */
+    internal suspend fun applyEvent(context: ReaderContext, feed: SocialFeed, event: StreamEvent?): Boolean {
         when {
-            event == null -> read(context, feed, Read.CATCH_UP)
+            event == null -> return true
 
             event.kind == "conversation" && feed.kind == SocialKind.MESSAGES -> {
                 val message = ApiJson.decodeFromString<Conversation>(event.data)
@@ -157,31 +187,36 @@ class SocialRepository @Inject constructor(
 
             event.kind == "list_update" && feed.kind == SocialKind.LIST_POSTS -> {
                 val update = ApiJson.decodeFromString<ListUpdate>(event.data)
-                if (update.listId != feed.value) return
+                if (update.listId != feed.value) return false
                 val id = update.status.id.toString()
                 receive(context, SocialEntity(context.key, feed.key, 0, id, postId = id), update.status, emptyList())
             }
 
             event.kind == "notification_requests" &&
-                (feed.kind == SocialKind.NOTIFICATION_REQUESTS || feed.kind == SocialKind.REQUEST_ITEMS) ->
-                read(context, feed, Read.CATCH_UP)
+                (feed.kind == SocialKind.NOTIFICATION_REQUESTS || feed.kind == SocialKind.REQUEST_ITEMS) -> return true
 
             (event.kind == "announcement" || event.kind == "announcement_removed") &&
-                feed.kind == SocialKind.ANNOUNCEMENTS -> read(context, feed, Read.CATCH_UP)
+                feed.kind == SocialKind.ANNOUNCEMENTS -> return true
         }
+        return false
     }
 
     private suspend fun receive(context: ReaderContext, row: SocialEntity, status: Status, people: List<Account>) {
         val records = status.toRecords()
-        accounts.writeIfSignedIn(context) {
+        write(context) {
             val stored = dao.social(context.key, row.feed)
-            val header = stored.firstOrNull() ?: return@writeIfSignedIn
+            val header = stored.firstOrNull() ?: return@write
             val previous = stored.drop(1)
             val current = previous.find { it.id == row.id }
+            dao.journal.wrote(context.key, Part.Entry(row.feed, row.id))
             val rows = if (current?.postId == row.postId) {
                 // A read receipt or a duplicate must not reorder the feed.
                 previous.map { if (it.id == row.id) row else it }
             } else {
+                // Until the feed caught up with the stream, something may be missing below it.
+                if (dao.journal.holds(context.key, row.feed, row.id)) {
+                    dao.journal.addLoose(context.key, row.feed, row.id)
+                }
                 listOf(row) + previous.filterNot { it.id == row.id }
             }
             dao.writeSocial(
@@ -282,6 +317,7 @@ class SocialRepository @Inject constructor(
     internal suspend fun relationship(context: ReaderContext, value: Relationship, mute: MuteSettings?) {
         dao.saveRelationships(listOf(value.toEntity(context, mute, System.currentTimeMillis())))
         dao.relationship(context.key, value.id.toString(), value.encoded())
+        dao.journal.wrote(context.key, Part.Relation(value.id.toString()))
         val id = value.id.toString()
         if (value.blocking != true) dao.removeSocial(context.key, SocialFeed(SocialKind.BLOCKS).key, id)
         if (value.muting != true) dao.removeSocial(context.key, SocialFeed(SocialKind.MUTES).key, id)
@@ -318,59 +354,117 @@ class SocialRepository @Inject constructor(
     override suspend fun load(context: ReaderContext, feed: SocialFeed, older: Boolean): TimelineLoad =
         read(context, feed, if (older) Read.OLDER else Read.REFRESH)
 
+    private suspend fun write(context: ReaderContext, block: suspend () -> Unit) =
+        accounts.writeIfSignedIn(context) { dao.atomically(block) }
+
     /**
      * Reads pages without holding any lock, and merges them with what the store holds once they are here: a slow
      * request keeps nothing else waiting, and a change made meanwhile stays.
      */
     private suspend fun read(context: ReaderContext, feed: SocialFeed, reason: Read): TimelineLoad =
         request(context) { client ->
-            val before = dao.social(context.key, feed.key)
-            val known = before.drop(1).mapTo(mutableSetOf()) { it.id }
-            val older = reason == Read.OLDER
-            val requested = if (older) before.firstOrNull()?.cursor ?: return@request else null
-            val header = SocialEntity(context.key, feed.key, -1, "", loadedAt = System.currentTimeMillis())
-            val incoming = Batch(client, context, feed, header)
-            // Entries of a list the reader manages leave it anywhere, so a refresh does not trust the older ones.
-            val keepsTail = when (feed.kind) {
-                SocialKind.PROFILE -> false
-                in managed -> reason == Read.CATCH_UP
-                else -> true
-            }
-            var cursor = requested
-            for (number in 1..TimelineSync.MAX_PAGES) {
-                cursor = incoming.fetch(cursor?.let(::queryValue))
-                if (older || !keepsTail || known.isEmpty() || cursor == null) break
-                if (incoming.rows.any { it.id in known }) break
-            }
-            accounts.writeIfSignedIn(context) {
-                val stored = dao.social(context.key, feed.key)
-                // The list started again during the request: this page no longer follows its last one.
-                if (older && stored.firstOrNull()?.cursor != requested) return@writeIfSignedIn
-                val current = stored.drop(1)
-                val present = current.mapTo(mutableSetOf()) { it.id }
-                val fetched = incoming.rows.filterNot { it.id in known && it.id !in present }.distinctBy { it.id }
-                val ids = fetched.mapTo(mutableSetOf()) { it.id }
-                val (rows, next) = if (older) {
-                    current + fetched to cursor
-                } else {
-                    val arrived = current.filter { it.id !in known && it.id !in ids }
-                    val overlap = current.indexOfLast { it.id in ids }
-                    val tail = if (keepsTail && cursor != null && overlap >= 0) {
-                        current.drop(overlap + 1) - arrived.toSet()
+            dao.journal.asking { asked ->
+                val before = dao.social(context.key, feed.key)
+                val known = before.drop(1).mapTo(mutableSetOf()) { it.id }
+                val joined = known - dao.journal.loose(context.key, feed.key)
+                val older = reason == Read.OLDER
+                val requested = if (older) before.firstOrNull()?.cursor ?: return@request else null
+                val header = SocialEntity(context.key, feed.key, -1, "", loadedAt = System.currentTimeMillis())
+                val incoming = Batch(client, context, feed, header)
+                // Entries of a list the reader manages leave it anywhere, so a refresh does not trust the older ones.
+                val keepsTail = when (feed.kind) {
+                    SocialKind.PROFILE -> false
+                    in managed -> reason == Read.CATCH_UP
+                    else -> true
+                }
+                var cursor = requested
+                for (number in 1..TimelineSync.MAX_PAGES) {
+                    cursor = incoming.fetch(cursor?.let(::queryValue))
+                    if (older || !keepsTail || joined.isEmpty() || cursor == null) break
+                    if (incoming.rows.any { it.id in joined }) break
+                }
+                val hidden = hidden(context, feed)
+                write(context) {
+                    val stored = dao.social(context.key, feed.key)
+                    // The list started again during the request: this page no longer follows its last one.
+                    if (older && stored.firstOrNull()?.cursor != requested) return@write
+                    dao.saveRelationships(incoming.relationships, header.loadedAt)
+                    dao.upsertAccounts(incoming.people.distinctBy { it.id }.map { it.toEntity(context) }, asked)
+                    dao.upsertPosts(incoming.posts.distinctBy { it.id }.map { it.toEntity(context) }, asked)
+                    val order = Part.Order(feed.key)
+                    if (!older) {
+                        if (dao.journal.isNewer(context.key, order, asked)) return@write
+                        dao.journal.answered(context.key, order, asked)
+                        dao.journal.release(context.key, feed.key, asked)
+                    }
+                    val current = stored.drop(1).associateBy { it.id }
+                    val answered = incoming.rows.distinctBy { it.id }.filterNot { row ->
+                        (row.id in known && row.id !in current) || dao.journal.isGone(context, feed, row, asked)
+                    }
+                    if (older) {
+                        val rows = current.values + answered.filter { it.id !in current }
+                        dao.writeSocial(stored.first().copy(cursor = cursor), rows, emptyList(), emptyList())
+                        return@write
+                    }
+                    // A conversation with a newer message than the answer has moved up.
+                    val (changed, fresh) = answered.partition { row ->
+                        row.id in current && dao.journal.isChanged(context.key, Part.Entry(feed.key, row.id), asked)
+                    }
+                    val moved = changed.filter { current.getValue(it.id).postId != it.postId }.map { it.id }.toSet()
+                    val rows = current + fresh.associateBy { it.id }
+                    val ids = answered.map { it.id } - moved
+                    val arrived = current.keys.filter { it in moved || (it !in known && it !in ids) }
+                    val settled = current.keys - arrived.toSet()
+                    val overlap = settled.indexOfLast { it in ids && it in joined }
+                    val tail = if (keepsTail && cursor != null &&
+                        overlap >= 0
+                    ) {
+                        settled.drop(overlap + 1)
                     } else {
                         emptyList()
                     }
-                    arrived + fetched + tail to if (tail.isEmpty()) cursor else stored.first().cursor
+                    val covered = when {
+                        cursor == null -> settled.toList()
+                        overlap >= 0 -> settled.take(overlap + 1)
+                        else -> emptyList()
+                    }
+                    val list = arrived + keeping(hidden - arrived.toSet(), covered, ids) + tail
+                    dao.writeSocial(
+                        incoming.header.keeping(stored.firstOrNull(), asked)
+                            .copy(cursor = if (tail.isEmpty()) cursor else stored.first().cursor),
+                        list.distinct().map(rows::getValue),
+                        emptyList(),
+                        emptyList(),
+                    )
                 }
-                dao.saveRelationships(incoming.relationships, header.loadedAt)
-                dao.writeSocial(
-                    (if (older) stored.first() else incoming.header).copy(cursor = next),
-                    rows.distinctBy { it.id },
-                    incoming.posts.distinctBy { it.id }.map { it.toEntity(context) },
-                    incoming.people.distinctBy { it.id }.map { it.toEntity(context) },
-                )
             }
         }
+
+    /** Whether the entry [row] of an answer asked for at [asked] left the feed since, or its post was deleted. */
+    private fun WriteJournal.isGone(context: ReaderContext, feed: SocialFeed, row: SocialEntity, asked: Long) =
+        isRemoved(context.key, Part.Entry(feed.key, row.id), asked) ||
+            row.postId?.let { isRemoved(context.key, Part.Post(it), asked) } == true
+
+    /** The answered header with what the reader changed of the [stored] profile after [asked]. */
+    private fun SocialEntity.keeping(stored: SocialEntity?, asked: Long): SocialEntity {
+        if (stored == null) return this
+        val edited = dao.journal.isChanged(context, Part.Entry(feed, id), asked)
+        val related = accountId?.let { dao.journal.isChanged(context, Part.Relation(it), asked) } == true
+        return copy(
+            metadata = if (edited) stored.metadata else metadata,
+            relation = if (related) stored.relation else relation,
+        )
+    }
+
+    /** The entries of [feed] that a block or a mute hides now. */
+    private suspend fun hidden(context: ReaderContext, feed: SocialFeed): Set<String> {
+        val place = feed.kind.place ?: return emptySet()
+        val exclusions = dao.exclusions(context).first()
+        if (exclusions.isEmpty) return emptySet()
+        return dao.socialRows(context.key, feed.key).first()
+            .filter { row -> row.status?.toPost(posts, authors)?.let { exclusions.hides(it, place) } == true }
+            .mapTo(mutableSetOf()) { it.entry.id }
+    }
 
     private inner class Batch(
         val client: HttpClient,
@@ -602,31 +696,35 @@ class SocialRepository @Inject constructor(
     )
 
     override suspend fun conversation(context: ReaderContext, id: String, hide: Boolean) = request(context) { client ->
-        val api = ConversationsClient(client)
-        val feed = conversations.key
-        val uuid = UUID.fromString(id)
-        val key = UUID.randomUUID().toString()
-        if (hide) {
-            api.hideConversation(uuid, key).socialResult()
-            accounts.writeIfSignedIn(context) { dao.removeSocial(context.key, feed, id) }
-        } else {
-            val row = dao.social(context.key, feed).find { it.id == id } ?: return@request
-            val latest = if (row.unread) {
-                api.markConversationRead(
-                    uuid,
-                    key,
-                ).socialResult()
+        dao.journal.asking { asked ->
+            val api = ConversationsClient(client)
+            val feed = conversations.key
+            val uuid = UUID.fromString(id)
+            val key = UUID.randomUUID().toString()
+            val row = dao.social(context.key, feed).find { it.id == id }
+
+            // With a message that came during the request it is unread, and in the list again.
+            suspend fun hasNewer() =
+                dao.social(context.key, feed).find { it.id == id }.let { it != null && it.postId != row?.postId }
+            if (hide) {
+                api.hideConversation(uuid, key).socialResult()
+                write(context) { if (!hasNewer()) dao.removeSocial(context.key, feed, id) }
             } else {
-                api.getConversation(uuid).socialResult()
-            }
-            val records = latest.lastStatus.toRecords()
-            accounts.writeIfSignedIn(context) {
-                val people = records.accounts + latest.accounts.map { it.toAccount() }
-                dao.upsertAccounts(people.distinctBy { it.id }.map { it.toEntity(context) })
-                dao.upsertPosts(records.posts.map { it.toEntity(context) })
-                // The conversation may have moved or left the list during the request.
-                val present = dao.social(context.key, feed).find { it.id == id }
-                if (present != null) dao.setSocial(listOf(latest.entry(present)))
+                if (row == null) return@request
+                val latest = if (row.unread) {
+                    api.markConversationRead(uuid, key).socialResult()
+                } else {
+                    api.getConversation(uuid).socialResult()
+                }
+                val records = latest.lastStatus.toRecords()
+                write(context) {
+                    val people = records.accounts + latest.accounts.map { it.toAccount() }
+                    dao.upsertAccounts(people.distinctBy { it.id }.map { it.toEntity(context) }, asked)
+                    dao.upsertPosts(records.posts.map { it.toEntity(context) }, asked)
+                    // The conversation may have moved or left the list during the request.
+                    val present = dao.social(context.key, feed).find { it.id == id }
+                    if (present != null && !hasNewer()) dao.setSocial(listOf(latest.entry(present)))
+                }
             }
         }
     }

@@ -11,6 +11,8 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
+import dev.mycroblog.core.data.keeping
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.data.storeJson
 import dev.mycroblog.core.model.PostQuote
 import dev.mycroblog.core.model.PostRecord
@@ -140,6 +142,12 @@ data class TimelineRow(
 
 @Dao
 abstract class TimelineDao {
+    internal val journal = WriteJournal()
+
+    /** Runs [block] as one change: no other write comes between what it reads and what it writes. */
+    @Transaction
+    open suspend fun atomically(block: suspend () -> Unit) = block()
+
     @Query("SELECT * FROM relationships WHERE context = :context")
     abstract fun relationships(context: String): Flow<List<RelationshipEntity>>
 
@@ -223,7 +231,13 @@ abstract class TimelineDao {
     abstract suspend fun deleteSocialPost(context: String, id: String)
 
     @Query("DELETE FROM social WHERE context = :context AND feed = :feed AND id = :id")
-    abstract suspend fun removeSocial(context: String, feed: String, id: String)
+    abstract suspend fun deleteSocialEntry(context: String, feed: String, id: String)
+
+    @Transaction
+    open suspend fun removeSocial(context: String, feed: String, id: String) {
+        deleteSocialEntry(context, feed, id)
+        journal.removed(context, Part.Entry(feed, id))
+    }
 
     @Query(
         "SELECT COUNT(*) FROM social WHERE context = :context AND feed = :feed AND position >= 0 AND unread = 1",
@@ -242,7 +256,14 @@ abstract class TimelineDao {
     abstract fun participants(context: String): Flow<List<AccountEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun setSocial(rows: List<SocialEntity>)
+    abstract suspend fun insertSocial(rows: List<SocialEntity>)
+
+    /** Changes entries where they are. */
+    @Transaction
+    open suspend fun setSocial(rows: List<SocialEntity>) {
+        insertSocial(rows)
+        for (row in rows) journal.wrote(row.context, Part.Entry(row.feed, row.id))
+    }
 
     @Transaction
     open suspend fun writeSocial(
@@ -254,7 +275,7 @@ abstract class TimelineDao {
         upsertAccounts(accounts)
         upsertPosts(posts)
         clearFeed(header.context, header.feed)
-        setSocial(listOf(header) + rows.mapIndexed { index, entry -> entry.copy(position = index) })
+        insertSocial(listOf(header) + rows.mapIndexed { index, entry -> entry.copy(position = index) })
     }
 
     @Query(
@@ -307,7 +328,13 @@ abstract class TimelineDao {
     abstract suspend fun clearNotifications(context: String)
 
     @Query("DELETE FROM notifications WHERE context = :context AND id = :id")
-    abstract suspend fun deleteNotification(context: String, id: String)
+    abstract suspend fun deleteNotificationRow(context: String, id: String)
+
+    @Transaction
+    open suspend fun deleteNotification(context: String, id: String) {
+        deleteNotificationRow(context, id)
+        journal.removed(context, Part.Notification(id))
+    }
 
     @Query("DELETE FROM notification_states WHERE context = :context")
     abstract suspend fun clearNotificationState(context: String)
@@ -316,30 +343,135 @@ abstract class TimelineDao {
     abstract suspend fun deletePostNotifications(context: String, id: String)
 
     @Query("UPDATE notifications SET seen = :seen WHERE context = :context AND id IN (:ids)")
-    abstract suspend fun setNotificationsSeen(context: String, ids: List<String>, seen: Boolean)
+    abstract suspend fun updateNotificationsSeen(context: String, ids: List<String>, seen: Boolean)
+
+    @Transaction
+    open suspend fun setNotificationsSeen(context: String, ids: List<String>, seen: Boolean) {
+        updateNotificationsSeen(context, ids, seen)
+        for (id in ids) journal.wrote(context, Part.Notification(id))
+    }
 
     @Query("UPDATE notifications SET seen = 1 WHERE context = :context AND (id IN (:ids) OR id <= :through)")
     abstract suspend fun markNotifications(context: String, ids: List<String>, through: String?)
 
+    /** Writes the notification of an event. One that is known stays with what is known of it. */
     @Transaction
-    open suspend fun writeNotifications(
-        context: String,
+    open suspend fun receiveNotification(
+        row: NotificationEntity,
         posts: List<PostEntity>,
         accounts: List<AccountEntity>,
-        rows: List<NotificationEntity>,
-        replace: Boolean,
-        state: NotificationStateEntity?,
     ) {
+        if (hasNotification(row.context, row.id)) return
         upsertAccounts(accounts)
         upsertPosts(posts)
-        if (replace) clearNotifications(context)
-        upsertNotifications(rows)
-        if (state != null) setNotificationState(state)
+        upsertNotifications(listOf(row))
+        journal.wrote(row.context, Part.Entry(NOTIFICATIONS, row.id))
     }
 
-    /** An individual read leaves all the other rows beyond the shared marker untouched. */
+    /** Those of [rows] that were neither dismissed nor lost their post after [asked], each as it was changed since. */
+    private suspend fun remaining(
+        context: String,
+        rows: List<NotificationEntity>,
+        posts: List<PostEntity>,
+        asked: Long,
+    ): List<NotificationEntity> {
+        val gone = removedAmong(posts, asked)
+        val stored = notifications(context).associateBy { it.id }
+        return rows.filterNot { it.postId in gone || journal.isRemoved(context, Part.Notification(it.id), asked) }
+            .map { row ->
+                stored[row.id]?.takeIf { journal.isChanged(context, Part.Notification(row.id), asked) } ?: row
+            }
+    }
+
+    /**
+     * Writes [rows] among the others, as the answer to a request made at [asked]. A page says [after] which cursor it
+     * comes and what the [next] one is; it is left out when the list was read again since.
+     */
     @Transaction
-    open suspend fun readNotifications(context: String, ids: List<String>, through: String?, unread: Int) {
+    open suspend fun addNotifications(
+        context: String,
+        rows: List<NotificationEntity>,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+        asked: Long,
+        after: String? = null,
+        next: String? = null,
+    ) {
+        if (after != null) {
+            val state = notificationState(context)
+            if (state?.nextCursor != after) return
+            setNotificationState(state.copy(nextCursor = next))
+        }
+        upsertAccounts(accounts, asked)
+        upsertPosts(posts, asked)
+        upsertNotifications(remaining(context, rows, posts, asked))
+    }
+
+    /**
+     * Writes the answer to a refresh that began at [asked]. Of the stored notifications that it does not have, it keeps
+     * the [older] ones, those that a block or a mute [hidden] from it, and those that came since.
+     */
+    @Transaction
+    open suspend fun refreshNotifications(
+        state: NotificationStateEntity,
+        through: String?,
+        rows: List<NotificationEntity>,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+        older: Set<String>,
+        hidden: Set<String>,
+        asked: Long,
+    ) {
+        val context = state.context
+        upsertAccounts(accounts, asked)
+        upsertPosts(posts, asked)
+        if (journal.isNewer(context, Part.Order(NOTIFICATIONS), asked)) return
+        journal.answered(context, Part.Order(NOTIFICATIONS), asked)
+        journal.release(context, NOTIFICATIONS, asked)
+        val answered = remaining(context, rows, posts, asked)
+        val listed = answered.mapTo(mutableSetOf()) { it.id }
+        val arrived = journal.arrivals(context, NOTIFICATIONS, asked).toSet() - listed
+        val kept = notifications(context).filter { it.id !in listed }.mapNotNull { row ->
+            when (row.id) {
+                in arrived -> row
+                in older, in hidden -> if (through != null && row.id <= through) row.copy(seen = true) else row
+                else -> null
+            }
+        }
+        val current = notificationState(context)
+        clearNotifications(context)
+        upsertNotifications(answered + kept)
+        // The marker may not know of what arrived since. It is read again for that.
+        val counted = arrived.isEmpty() && !journal.isNewer(context, Part.Marker, asked)
+        if (counted) journal.answered(context, Part.Marker, asked)
+        setNotificationState(
+            state.copy(
+                nextCursor = if (kept.any { it.id in older }) current?.nextCursor else state.nextCursor,
+                unread = if (counted) state.unread else current?.unread ?: 0,
+            ),
+        )
+    }
+
+    /**
+     * Writes the marker of an event, or with [asked] that of the answer to a request made then. An individual read
+     * leaves all the other rows beyond the shared marker untouched.
+     */
+    @Transaction
+    open suspend fun readNotifications(
+        context: String,
+        ids: List<String>,
+        through: String?,
+        unread: Int,
+        asked: Long? = null,
+    ) {
+        if (asked != null) {
+            if (journal.isNewer(context, Part.Marker, asked)) return
+            journal.answered(context, Part.Marker, asked)
+        } else {
+            journal.wrote(context, Part.Marker)
+        }
+        val read = notifications(context).filter { !it.seen && (it.id in ids || (through != null && it.id <= through)) }
+        for (row in read) journal.wrote(context, Part.Notification(row.id))
         markNotifications(context, ids, through)
         val state = notificationState(context) ?: NotificationStateEntity(context)
         setNotificationState(state.copy(unread = unread))
@@ -384,10 +516,58 @@ abstract class TimelineDao {
     // A record replaces the one of its key whole (ADR-0008 §2). INSERT OR REPLACE, rather than @Upsert, which tells a
     // conflict from another failure by the message of the driver's exception, and that message can be missing.
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun upsertPosts(posts: List<PostEntity>)
+    abstract suspend fun insertPosts(posts: List<PostEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun upsertAccounts(accounts: List<AccountEntity>)
+    abstract suspend fun insertAccounts(accounts: List<AccountEntity>)
+
+    /** Whether the answer to a request made at [asked] may write [part], or without it an event or an action. */
+    private fun takes(context: String, part: Part, asked: Long?): Boolean {
+        if (asked == null) {
+            journal.wrote(context, part)
+            return true
+        }
+        if (journal.isNewer(context, part, asked)) return false
+        journal.answered(context, part, asked)
+        return true
+    }
+
+    /** The IDs of those of [posts] that were deleted after [asked], alone or with the post that they boost. */
+    internal fun removedAmong(posts: List<PostEntity>, asked: Long): Set<String> = posts.filter { post ->
+        listOfNotNull(post.id, post.boostId).any { journal.isRemoved(post.context, Part.Post(it), asked) }
+    }.mapTo(mutableSetOf()) { it.id }
+
+    /**
+     * Writes the records of an event or of an action of the reader, or, with [asked], those of the answer to a request
+     * made then: it leaves what is newer as it is, and what was deleted since stays deleted.
+     */
+    @Transaction
+    open suspend fun upsertPosts(posts: List<PostEntity>, asked: Long? = null) {
+        val gone = if (asked == null) emptySet() else removedAmong(posts, asked)
+        insertPosts(posts.filter { it.id !in gone && takes(it.context, Part.Post(it.id), asked) })
+        if (asked == null || posts.isEmpty()) return
+        val context = posts.first().context
+        for (source in journal.removedPosts(context, asked)) expireQuotes(context, source)
+    }
+
+    @Transaction
+    open suspend fun upsertAccounts(accounts: List<AccountEntity>, asked: Long? = null) {
+        insertAccounts(accounts.filter { takes(it.context, Part.Account(it.id), asked) })
+    }
+
+    /** The answer to an action on the post [id] that was sent at [asked]. A post deleted since stays deleted. */
+    @Transaction
+    open suspend fun changePost(
+        context: String,
+        id: String,
+        posts: List<PostEntity>,
+        accounts: List<AccountEntity>,
+        asked: Long,
+    ) {
+        if (journal.isRemoved(context, Part.Post(id), asked)) return
+        upsertAccounts(accounts)
+        upsertPosts(posts)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertTimeline(timeline: TimelineEntity)
@@ -411,21 +591,60 @@ abstract class TimelineDao {
     abstract suspend fun updatePosition(context: String, timeline: String, anchorId: String?, offset: Int)
 
     /**
-     * Writes a page's records and the timeline's new order and state at once, so that a screen never sees the order
-     * without its posts.
+     * Writes the answer to a refresh that began at [asked], records and order at once, so that a screen never sees the
+     * order without its posts. The page takes the place of the entries it [covered]. With [meets], older ones follow
+     * it. What arrived since stays above it, and what a block or a mute [hidden] stays in its place.
      */
     @Transaction
-    open suspend fun write(
-        posts: List<PostEntity>,
-        accounts: List<AccountEntity>,
+    open suspend fun refreshTimeline(
+        context: String,
+        timeline: String,
+        page: PageEntity,
+        covered: Set<String>,
+        meets: Boolean,
+        hidden: Set<String>,
+        asked: Long,
+    ) {
+        upsertAccounts(page.accounts, asked)
+        upsertPosts(page.posts, asked)
+        if (journal.isNewer(context, Part.Order(timeline), asked)) return
+        journal.answered(context, Part.Order(timeline), asked)
+        val gone = removedAmong(page.posts, asked)
+        val answered = page.ids.distinct() - gone
+        val current = ids(context, timeline)
+        val new = journal.arrivals(context, timeline, asked) + journal.loose(context, timeline)
+        val held = journal.release(context, timeline, asked).filter { it !in current && hasPost(context, it) }
+        val arrived = (held + current.filter { it in new }) - answered.toSet()
+        val listed = (answered + arrived).toSet()
+        val older = if (meets) current.filter { it !in covered && it !in listed } else emptyList()
+        val order = arrived + keeping(hidden - listed, current.filter { it in covered }, answered) + older
+        val state = timeline(context, timeline)
+        writeOrder(
+            context,
+            timeline,
+            order,
+            if (older.isEmpty()) page.nextCursor else state?.nextCursor,
+            older.isNotEmpty() && state?.trimmed == true,
+        )
+    }
+
+    /** Writes the [page] after the cursor [after], unless the timeline was read again since [asked]. */
+    @Transaction
+    open suspend fun addOlder(context: String, timeline: String, page: PageEntity, after: String, asked: Long) {
+        if (timeline(context, timeline)?.nextCursor != after) return
+        upsertAccounts(page.accounts, asked)
+        upsertPosts(page.posts, asked)
+        val order = (ids(context, timeline) + (page.ids - removedAmong(page.posts, asked))).distinct()
+        writeOrder(context, timeline, order, page.nextCursor, trimmed = false)
+    }
+
+    private suspend fun writeOrder(
         context: String,
         timeline: String,
         ids: List<String>,
         nextCursor: String?,
-        trimmed: Boolean = false,
+        trimmed: Boolean,
     ) {
-        upsertAccounts(accounts)
-        upsertPosts(posts)
         deleteEntries(context, timeline)
         insertEntries(ids.mapIndexed { index, id -> TimelineEntryEntity(context, timeline, index, id) })
         val current = timeline(context, timeline)
@@ -454,7 +673,10 @@ abstract class TimelineDao {
     @Query("SELECT EXISTS(SELECT 1 FROM posts WHERE context = :context AND id = :id)")
     abstract suspend fun hasPost(context: String, id: String): Boolean
 
-    /** A duplicate event after catch-up must neither duplicate a row nor reorder the page just fetched. */
+    /**
+     * A duplicate event after catch-up must neither duplicate a row nor reorder the page just fetched. While the timeline
+     * is on hold, an entry of the stream waits in the journal. The reader's [own] post never does.
+     */
     @Transaction
     open suspend fun applyStatus(
         context: String,
@@ -462,12 +684,16 @@ abstract class TimelineDao {
         posts: List<PostEntity>,
         accounts: List<AccountEntity>,
         prepend: Boolean,
+        own: Boolean = false,
     ) {
         val id = posts.first().id
         if (!prepend && !hasPost(context, id)) return
         upsertAccounts(accounts)
         upsertPosts(posts)
-        if (prepend && !hasEntry(context, timeline, id)) {
+        if (!prepend || hasEntry(context, timeline, id)) return
+        if (own) journal.addLoose(context, timeline, id)
+        if (own || !journal.holds(context, timeline, id)) {
+            journal.wrote(context, Part.Entry(timeline, id))
             val position = (newestPosition(context, timeline) ?: 0) - 1
             insertEntries(listOf(TimelineEntryEntity(context, timeline, position, id)))
         }
@@ -520,6 +746,7 @@ abstract class TimelineDao {
             deleteThread(context, entry)
             deletePostState(context, entry)
             deletePost(context, entry)
+            journal.removed(context, Part.Post(entry))
         }
     }
 
@@ -648,29 +875,49 @@ abstract class TimelineDao {
     @Query("DELETE FROM threads WHERE context = :context AND post_id = :threadId")
     abstract suspend fun deleteThreadRecord(context: String, threadId: String)
 
-    /** Writes a thread's records and its order at once, so that a screen never sees the order without its posts. */
+    /**
+     * Writes a thread's records and its order at once, so that a screen never sees the order without its posts. A reply
+     * that came after [asked] stays in it.
+     */
     @Transaction
     open suspend fun writeThread(
         posts: List<PostEntity>,
         accounts: List<AccountEntity>,
         thread: ThreadEntity,
         entries: List<ThreadEntryEntity>,
+        asked: Long,
     ) {
-        upsertAccounts(accounts)
-        upsertPosts(posts)
-        deleteThreadEntries(thread.context, thread.postId)
-        insertThreadEntries(entries)
+        val context = thread.context
+        val name = threadName(thread.postId)
+        upsertAccounts(accounts, asked)
+        upsertPosts(posts, asked)
+        val gone = removedAmong(posts, asked)
+        if (thread.postId in gone || journal.isNewer(context, Part.Order(name), asked)) return
+        journal.answered(context, Part.Order(name), asked)
+        val replies = journal.arrivals(context, name, asked).associateWith { replyParent(context, thread.postId, it) }
+        replaceThread(context, thread.postId, entries.filter { it.postId !in gone })
         upsertThread(thread)
+        for ((id, parent) in replies) if (parent != null) insertReply(context, thread.postId, parent, id)
     }
 
-    @Query(
-        """
-        SELECT * FROM thread_entries WHERE context = :context AND thread_id IN (
-            SELECT thread_id FROM thread_entries WHERE context = :context AND post_id = :postId
-        ) ORDER BY thread_id, position
-        """,
-    )
-    abstract suspend fun threadsHolding(context: String, postId: String): List<ThreadEntryEntity>
+    private suspend fun replaceThread(context: String, threadId: String, entries: List<ThreadEntryEntity>) {
+        deleteThreadEntries(context, threadId)
+        insertThreadEntries(entries.mapIndexed { index, entry -> entry.copy(position = index) })
+    }
+
+    @Query("SELECT * FROM thread_entries WHERE context = :context AND thread_id = :threadId ORDER BY position")
+    abstract suspend fun threadEntries(context: String, threadId: String): List<ThreadEntryEntity>
+
+    /** The post that the reply [id] of a stored thread answers: the nearest one above it that is less deep. */
+    private suspend fun replyParent(context: String, threadId: String, id: String): String? {
+        val entries = threadEntries(context, threadId)
+        val index = entries.indexOfFirst { it.postId == id }
+        if (index < 0) return null
+        return entries.take(index).lastOrNull { it.depth < entries[index].depth }?.postId
+    }
+
+    @Query("SELECT DISTINCT thread_id FROM thread_entries WHERE context = :context AND post_id = :postId")
+    abstract suspend fun threadsHolding(context: String, postId: String): List<String>
 
     /** Puts a new reply (the first of [posts]) after the other replies to [parent] in every thread that holds them. */
     @Transaction
@@ -683,26 +930,36 @@ abstract class TimelineDao {
         upsertAccounts(accounts)
         upsertPosts(posts)
         val id = posts.first().id
-        for ((thread, entries) in threadsHolding(context, parent).groupBy { it.threadId }) {
-            val index = entries.indexOfFirst { it.postId == parent }
-            val holder = entries[index]
-            // The thread of a post does not include other replies to the posts above it.
-            if (holder.role == ThreadRole.ANCESTOR.name || entries.any { it.postId == id }) continue
-            var end = index + 1
-            while (end < entries.size && entries[end].depth > holder.depth) end++
-            val reply = ThreadEntryEntity(context, thread, 0, id, ThreadRole.DESCENDANT.name, holder.depth + 1)
-            deleteThreadEntries(context, thread)
-            insertThreadEntries(
-                (entries.take(end) + reply + entries.drop(end)).mapIndexed { at, entry -> entry.copy(position = at) },
-            )
-        }
+        for (thread in threadsHolding(context, parent)) insertReply(context, thread, parent, id)
     }
 
-    /** Forgets the thread read for the post [threadId], as when the server says the post is gone. */
+    private suspend fun insertReply(context: String, thread: String, parent: String, id: String) {
+        val entries = threadEntries(context, thread)
+        val index = entries.indexOfFirst { it.postId == parent }
+        val holder = entries.getOrNull(index) ?: return
+        // The thread of a post does not include other replies to the posts above it.
+        if (holder.role == ThreadRole.ANCESTOR.name || entries.any { it.postId == id }) return
+        var end = index + 1
+        while (end < entries.size && entries[end].depth > holder.depth) end++
+        val reply = ThreadEntryEntity(context, thread, 0, id, ThreadRole.DESCENDANT.name, holder.depth + 1)
+        replaceThread(context, thread, entries.take(end) + reply + entries.drop(end))
+        journal.wrote(context, Part.Entry(threadName(thread), id))
+    }
+
+    /** Forgets the thread read for the post [threadId], as when the post is deleted. */
     @Transaction
     open suspend fun deleteThread(context: String, threadId: String) {
         deleteThreadEntries(context, threadId)
         deleteThreadRecord(context, threadId)
+    }
+
+    /** Forgets the thread of a post that is gone, as the server said to who asked at [asked]. */
+    @Transaction
+    open suspend fun threadGone(context: String, threadId: String, asked: Long) {
+        val order = Part.Order(threadName(threadId))
+        if (journal.isNewer(context, order, asked)) return
+        journal.answered(context, order, asked)
+        deleteThread(context, threadId)
     }
 
     /** Drops every record of the context [context], as when its account signs out (ADR-0007 §6). */
@@ -759,3 +1016,16 @@ abstract class TimelineDao {
     )
     abstract suspend fun deleteUnheldAccounts()
 }
+
+/** The records of an answered page, and the entries it lists. */
+class PageEntity(
+    val posts: List<PostEntity>,
+    val accounts: List<AccountEntity>,
+    val ids: List<String>,
+    val nextCursor: String?,
+)
+
+/** The name of the notifications as a list. */
+internal const val NOTIFICATIONS = "notifications"
+
+private fun threadName(postId: String) = "thread:$postId"

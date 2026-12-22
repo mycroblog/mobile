@@ -25,6 +25,7 @@ import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.SocialRow
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.data.store.TimelineRow
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.EventCandidateInfo
 import dev.mycroblog.core.model.EventChange
@@ -53,8 +54,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
@@ -72,7 +71,6 @@ class EventRepository @Inject constructor(
 ) : Events {
     private val dao = database.timelines()
     private val json = storeJson()
-    private val loading = Mutex()
     private val authors = DecodedCache(Account.serializer())
     private val posts = DecodedCache(PostRecord.serializer())
 
@@ -214,39 +212,58 @@ class EventRepository @Inject constructor(
             }
         }
 
-        suspend fun save(cursor: String? = null) {
+        /** Writes what the server answered to a change: nothing newer is known. */
+        suspend fun save() {
             accounts.writeIfSignedIn(context) {
-                dao.writeSocial(
-                    header.copy(cursor = cursor),
-                    rows.distinctBy { it.id },
-                    board.distinctBy {
-                        it.id
-                    }.map { it.toEntity(context) },
-                    people.distinctBy { it.id }.map { it.toEntity(context) },
-                )
+                dao.atomically {
+                    upsert(null)
+                    dao.writeSocial(header, rows.distinctBy { it.id }, emptyList(), emptyList())
+                    dao.journal.wrote(context.key, Part.Order(feed.key))
+                }
+            }
+        }
+
+        private suspend fun upsert(asked: Long?) {
+            dao.upsertAccounts(people.distinctBy { it.id }.map { it.toEntity(context) }, asked)
+            dao.upsertPosts(board.distinctBy { it.id }.map { it.toEntity(context) }, asked)
+        }
+
+        /** Writes the page after [requested], or without it the newest, as it was asked for at [asked]. */
+        suspend fun merge(requested: String?, cursor: String?, asked: Long) = accounts.writeIfSignedIn(context) {
+            dao.atomically {
+                val stored = dao.social(context.key, feed.key)
+                val previous = stored.drop(1)
+                val order = Part.Order(feed.key)
+                // The list started again during the request: this page no longer follows its last one.
+                if (requested != null && stored.firstOrNull()?.cursor != requested) return@atomically
+                upsert(asked)
+                if (dao.journal.isNewer(context.key, order, asked)) return@atomically
+                if (requested == null) dao.journal.answered(context.key, order, asked)
+                val answered = rows.filterNot { row ->
+                    row.postId?.let { dao.journal.isRemoved(context.key, Part.Post(it), asked) } == true
+                }
+                val seen = answered.mapTo(mutableSetOf()) { it.id }
+                val overlap = previous.indexOfLast { it.id in seen }
+                val tail = if (cursor != null && overlap >= 0) previous.drop(overlap + 1) else emptyList()
+                val (list, next) = when {
+                    requested != null -> previous + answered to cursor
+                    tail.isEmpty() -> answered to cursor
+                    else -> answered + tail to stored.first().cursor
+                }
+                dao.writeSocial(header.copy(cursor = next), list.distinctBy { it.id }, emptyList(), emptyList())
             }
         }
     }
 
     override suspend fun load(context: ReaderContext, feed: EventFeed, older: Boolean) = request(context) { client ->
-        val batch = Batch(context, feed)
-        val stored = dao.social(context.key, feed.key)
-        val previous = stored.drop(1)
-        if (older) {
-            val cursor = stored.firstOrNull()?.cursor ?: return@request
-            batch.rows += previous
-            batch.save(batch.fetch(client, queryValue(cursor)))
-        } else {
-            var cursor = batch.fetch(client, null)
-            if (cursor != null && previous.isNotEmpty()) {
-                val seen = batch.rows.mapTo(mutableSetOf()) { it.id }
-                val overlap = previous.indexOfLast { it.id in seen }
-                if (overlap >= 0 && overlap < previous.lastIndex) {
-                    batch.rows += previous.drop(overlap + 1)
-                    cursor = stored.first().cursor
-                }
+        dao.journal.asking { asked ->
+            val requested = if (older) {
+                dao.social(context.key, feed.key).firstOrNull()?.cursor ?: return@request
+            } else {
+                null
             }
-            batch.save(cursor)
+            val batch = Batch(context, feed)
+            batch.merge(requested, batch.fetch(client, requested?.let(::queryValue)), asked)
         }
     }
 
@@ -359,20 +376,18 @@ class EventRepository @Inject constructor(
 
     private suspend fun request(context: ReaderContext, block: suspend (HttpClient) -> Unit): TimelineLoad =
         withContext(Dispatchers.Default) {
-            loading.withLock {
-                val retry = RetryAfterRecorder()
-                try {
-                    val session =
-                        accounts.session(context) ?: return@withLock TimelineLoad.Failed(TimelineFailure.Unexpected)
-                    authorizedClient(engine, session, retry).use { block(it) }
-                    TimelineLoad.Loaded
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Failed) {
-                    TimelineLoad.Failed(e.error.toFailure(retry.value))
-                } catch (_: Exception) {
-                    TimelineLoad.Failed(TimelineFailure.Unexpected)
-                }
+            val retry = RetryAfterRecorder()
+            try {
+                val session =
+                    accounts.session(context) ?: return@withContext TimelineLoad.Failed(TimelineFailure.Unexpected)
+                authorizedClient(engine, session, retry).use { block(it) }
+                TimelineLoad.Loaded
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Failed) {
+                TimelineLoad.Failed(e.error.toFailure(retry.value))
+            } catch (_: Exception) {
+                TimelineLoad.Failed(TimelineFailure.Unexpected)
             }
         }
 

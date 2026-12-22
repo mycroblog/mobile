@@ -39,6 +39,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -93,6 +94,8 @@ class ExclusionsTest {
             -> items(listed)
 
             "notifications" -> items(listed.map(::notification))
+
+            "accounts/search" -> items(listOf(bob))
 
             "notifications/marker" -> """{"unread_count":5}"""
 
@@ -320,11 +323,23 @@ class ExclusionsTest {
         omitted = all.toSet() - LEFT.toSet()
         assertEquals(TimelineLoad.Loaded, sync.refresh(context, HomeTimeline))
         assertEquals(LEFT, shown(HomeTimeline))
+        for (feed in feeds.take(2)) assertEquals(TimelineLoad.Loaded, social.load(context, feed))
         omitted = setOf("bobs", "boost by bob", "tagged")
         assertEquals(TimelineLoad.Loaded, notifications.refresh(context))
         save()
-        assertEquals(all, shown(HomeTimeline))
-        assertEquals(all, notified())
+        assertUntouched()
+    }
+
+    @Test
+    fun aPersonIsNoLongerShownAsMutedAfterATimedMute() = runBlocking {
+        relationship = """"muting":true"""
+        val feed = SocialFeed(SocialKind.SEARCH_ACCOUNTS, "bob")
+        assertEquals(TimelineLoad.Loaded, social.load(context, feed))
+        suspend fun isMuted() = social.observe(context, feed).first().relationships.getValue(bobId).muting
+        save(muting = true, hides = true, until = System.currentTimeMillis() + 60_000)
+        assertTrue(isMuted())
+        save(muting = true, hides = true, until = System.currentTimeMillis() - 1)
+        assertFalse(isMuted())
     }
 
     @Test

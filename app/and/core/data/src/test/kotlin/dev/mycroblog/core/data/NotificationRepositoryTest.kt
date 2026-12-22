@@ -43,7 +43,7 @@ class NotificationRepositoryTest {
     private lateinit var timelines: TimelineSync
     private lateinit var notifications: NotificationRepository
     private var count = 37
-    private val read = mutableListOf<String>()
+    private val read = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val cursor = FakeMy.cursorAfter(2)
     private var markers = 0
     private val refused = mutableSetOf<String>()

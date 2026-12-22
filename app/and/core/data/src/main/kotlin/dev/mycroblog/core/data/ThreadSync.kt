@@ -45,37 +45,43 @@ class ThreadSync @Inject constructor(
      * When the server says the post is gone (404), the stored thread is forgotten.
      */
     override suspend fun refresh(context: ReaderContext, postId: String): ThreadLoad = try {
-        refreshGuarded(context, postId)
+        dao.journal.asking { asked -> refreshGuarded(context, postId, asked) }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         ThreadLoad.Failed(ThreadFailure.Unexpected)
     }
 
-    private suspend fun refreshGuarded(context: ReaderContext, postId: String): ThreadLoad {
+    private suspend fun refreshGuarded(context: ReaderContext, postId: String, asked: Long): ThreadLoad {
         val id = try {
             UUID.fromString(postId)
         } catch (_: IllegalArgumentException) {
-            return gone(context, postId)
+            return gone(context, postId, asked)
         }
         val retryAfter = RetryAfterRecorder()
         val (status, thread) = contextClient(engine, accounts, context, retryAfter).use { client ->
             val api = StatusesClient(client)
             val status = when (val result = api.getStatus(id)) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Failure -> return failed(context, postId, result.error, retryAfter.value)
+                is NetworkResult.Failure -> return failed(context, postId, result.error, retryAfter.value, asked)
             }
             val thread = when (val result = api.getStatusContext(id)) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Failure -> return failed(context, postId, result.error, retryAfter.value)
+                is NetworkResult.Failure -> return failed(context, postId, result.error, retryAfter.value, asked)
             }
             status to thread
         }
-        write(context, postId, status, thread)
+        write(context, postId, status, thread, asked)
         return ThreadLoad.Loaded
     }
 
-    private suspend fun write(context: ReaderContext, postId: String, status: Status, thread: StatusContext) {
+    private suspend fun write(
+        context: ReaderContext,
+        postId: String,
+        status: Status,
+        thread: StatusContext,
+        asked: Long,
+    ) {
         val (posts, accounts, entries) = withContext(Dispatchers.Default) {
             val statuses = thread.ancestors + status + thread.descendants
             val records = statuses.map { it.toRecords() }
@@ -88,7 +94,7 @@ class ThreadSync @Inject constructor(
             Triple(posts, accounts, entries)
         }
         this.accounts.writeForContext(context) {
-            dao.writeThread(posts, accounts, ThreadEntity(context.key, postId, now()), entries)
+            dao.writeThread(posts, accounts, ThreadEntity(context.key, postId, now()), entries, asked)
         }
     }
 
@@ -111,13 +117,14 @@ class ThreadSync @Inject constructor(
         postId: String,
         error: NetworkError,
         retryAfter: String?,
+        asked: Long,
     ): ThreadLoad {
-        if (error is NetworkError.Http && error.statusCode == HTTP_NOT_FOUND) return gone(context, postId)
+        if (error is NetworkError.Http && error.statusCode == HTTP_NOT_FOUND) return gone(context, postId, asked)
         return ThreadLoad.Failed(error.toThreadFailure(retryAfter))
     }
 
-    private suspend fun gone(context: ReaderContext, postId: String): ThreadLoad {
-        dao.deleteThread(context.key, postId)
+    private suspend fun gone(context: ReaderContext, postId: String, asked: Long): ThreadLoad {
+        accounts.writeForContext(context) { dao.threadGone(context.key, postId, asked) }
         return ThreadLoad.Failed(ThreadFailure.Gone)
     }
 }
