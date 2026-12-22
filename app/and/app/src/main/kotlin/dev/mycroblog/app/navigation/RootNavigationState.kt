@@ -62,6 +62,13 @@ class RootNavigationState(
             if (!showingMore && selected != first) add(stacks.getValue(selected))
         }
 
+    /**
+     * Whether the last move was to another destination of the navigation, rather than deeper into the one shown or back
+     * in it. The "More" list and what it opens are one destination.
+     */
+    var switched by mutableStateOf(false)
+        private set
+
     val reselections = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     fun tap(destination: TopLevelDestination) {
@@ -73,11 +80,13 @@ class RootNavigationState(
         if (stack.size == 1) {
             reselections.tryEmit(Unit)
         } else {
+            switched = false
             while (stack.size > 1) stack.removeAt(stack.lastIndex)
         }
     }
 
     fun select(destination: TopLevelDestination) {
+        switched = (showingMore || selected != destination) && !(moreSelected && destination in moreItems)
         selected = destination
         showingMore = false
         if (destination in moreItems) moreDestination = destination
@@ -92,6 +101,7 @@ class RootNavigationState(
 
     /** Shows the "More" list, which the "More" item then reopens until a destination is opened from it. */
     private fun showMoreList() {
+        switched = !moreSelected
         showingMore = true
         moreDestination = null
     }
@@ -109,6 +119,7 @@ class RootNavigationState(
 
     /** Opens [key] over the screen shown, on the back stack of the selected destination. */
     fun navigate(key: NavKey) {
+        switched = false
         showingMore = false
         stacks.getValue(selected).add(key)
     }
@@ -118,6 +129,7 @@ class RootNavigationState(
      * place of the screens over the root, so that one detail sits above the list.
      */
     fun openDetail(key: NavKey) {
+        switched = false
         showingMore = false
         val stack = stacks.getValue(selected)
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
@@ -179,6 +191,7 @@ class RootNavigationState(
 
     /** One step back, as the back gesture or button asks. */
     fun back() {
+        switched = false
         val stack = stacks.getValue(selected)
         when {
             !showingMore && stack.size > 1 -> stack.removeAt(stack.lastIndex)

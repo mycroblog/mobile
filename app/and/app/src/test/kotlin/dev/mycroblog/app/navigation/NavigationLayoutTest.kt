@@ -92,7 +92,7 @@ class NavigationLayoutTest {
     }
 
     @Test
-    fun theRootOfABarDestinationHasNoUpWhileItLeavesTheScreen() {
+    fun movingBetweenDestinationsIsToldFromMovingInOneAndLeavesTheirBarsAsTheyAre() {
         val layout = resolve()
         val state = RootNavigationState(
             TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
@@ -103,12 +103,25 @@ class NavigationLayoutTest {
             mutableStateOf(true),
             mutableStateOf(layout),
         )
-        state.select(layout.compact[1])
+        state.tap(layout.compact[1])
+        assertTrue(state.switched)
         assertNull(state.navigateUp(layout.compact[0].key))
         assertNull(state.navigateUp(layout.compact[1].key))
         val detail = ProfileFeedKey(SocialKind.FOLLOW_REQUESTS)
         state.navigate(detail)
         assertNotNull(state.navigateUp(detail))
+        assertFalse(state.switched)
+        state.back()
+        assertFalse(state.switched)
+        state.openMore()
+        assertTrue(state.switched)
+        state.select(layout.overflow[0])
+        assertFalse(state.switched)
+        state.back()
+        assertTrue(state.showingMore)
+        assertFalse(state.switched)
+        state.back()
+        assertTrue(state.switched)
         state.select(layout.overflow[0])
         assertNotNull(state.navigateUp(layout.overflow[0].key))
         state.select(layout.compact[0])

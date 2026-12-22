@@ -4,9 +4,6 @@ import android.Manifest.permission.RECORD_AUDIO
 import android.content.pm.PackageManager
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,12 +66,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
@@ -466,12 +465,18 @@ private fun ContextRoot(
                     predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
                 )
             } else {
+                val reading = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
                 NavDisplay(
                     shown,
                     sceneStrategies = listOf(listDetail),
                     onBack = state::back,
-                    transitionSpec = { fadeThrough() },
-                    popTransitionSpec = { fadeThrough() },
+                    transitionSpec = {
+                        if (state.switched) ScreenTransitions.fadeThrough() else ScreenTransitions.forward(reading)
+                    },
+                    popTransitionSpec = {
+                        if (state.switched) ScreenTransitions.fadeThrough() else ScreenTransitions.backward(reading)
+                    },
+                    predictivePopTransitionSpec = { ScreenTransitions.predictiveBack() },
                 )
             }
         }
@@ -528,13 +533,6 @@ private fun ContextRoot(
         )
     }
 }
-
-/** One screen fades out before the next fades in, so that what stands in the same place never shows through. */
-private fun fadeThrough() =
-    fadeIn(tween(FADE_IN_MILLIS, delayMillis = FADE_OUT_MILLIS)) togetherWith fadeOut(tween(FADE_OUT_MILLIS))
-
-private const val FADE_OUT_MILLIS = 90
-private const val FADE_IN_MILLIS = 210
 
 /** The sign-in that waits only for its account to be read, when this is how it ended. */
 private val SignInStatus.Finished.accountUnread: SignInFailure.AccountUnread?

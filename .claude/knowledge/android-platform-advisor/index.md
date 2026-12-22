@@ -32,6 +32,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `list-item-touch-target.md` | Material3 ListItem trailing slot and minimum interactive size |
 | `touch-targets.md` | Controls under 48dp: hit expansion, parent gestures, accessibility bounds, M3 button minimums |
 | `media-viewer-media3.md` | transformable zoom, immersive bars, Media3 Compose player, audio focus, repeat |
+| `screen-transitions.md` | M3 transition patterns, motion springs, Navigation 3 transition specs, reduced motion |
 
 ## Rules for a line
 
