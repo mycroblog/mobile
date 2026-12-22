@@ -33,9 +33,18 @@ final class UploadDelegate: NSObject, URLSessionDataDelegate {
         }
     }
 
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        guard let identifier = task.taskDescription, totalBytesExpectedToSend > 0 else { return }
+        store.progress.report(Double(totalBytesSent) / Double(totalBytesExpectedToSend), of: identifier)
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         let data = bodies.withLock { $0.removeValue(forKey: task.taskIdentifier) } ?? Data()
         guard let identifier = task.taskDescription, let key = identifier.split(separator: ".").first else { return }
+        defer { store.progress.forget(identifier) }
         try? store.update(String(key)) { post in
             guard post.uploadKey == identifier else { return }
             do {

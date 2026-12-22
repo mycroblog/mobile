@@ -454,6 +454,7 @@ private struct PostLinkPreview: View {
     let card: PostLinkCard
     let hidden: Bool
     @Environment(\.displayOptions) private var options
+    @ScaledMetric private var thumbnailSize: CGFloat = 72
 
     var body: some View {
         let preview = card.preview(small: options.smallCards, hideImage: hidden)
@@ -467,7 +468,7 @@ private struct PostLinkPreview: View {
                 HStack(alignment: .top, spacing: 10) {
                     if let image = preview.thumbnail {
                         MotionImage(url: image, pixels: 216) { Color.clear }
-                            .frame(width: 72, height: 72)
+                            .frame(width: thumbnailSize, height: thumbnailSize)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                             .accessibilityLabel(Text(verbatim: card.alt ?? ""))
                     }

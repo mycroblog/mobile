@@ -1,7 +1,8 @@
-import AppData
 import Domain
 import Foundation
 import Testing
+
+@testable import AppData
 
 /// A thread is read into the store as the same post records the timelines use (ADR-0008 §2): a post changed in the
 /// thread shows changed in the timeline. Refreshing reads the thread again, since a remote one may grow; a post that is
@@ -125,6 +126,32 @@ struct ThreadSyncTests {
         try await sync.refreshThread(of: "f", in: .test)
 
         #expect(try await thread(of: "f").items.map(\.id) == ["f", "d2"])
+    }
+
+    /// The reader's reply shows at once in the thread it was written in, below the replies its parent already has.
+    @Test func aDeliveredReplyEntersEveryThreadThatShowsItsParent() async throws {
+        posts.setThread(of: "f", descendants: ["d1", "d2", "d3"], replies: ["d2": "d1"])
+        posts.setThread(of: "d1", ancestors: ["f"], descendants: ["d2"])
+        posts.setThread(of: "other", descendants: ["o1"])
+        for id in ["f", "d1", "other"] { try await sync.refreshThread(of: id, in: .test) }
+
+        func reply(_ id: String, to parent: String) -> PostPage {
+            PostPage(
+                posts: [StubPostSource.post(id, replyingTo: parent)], accounts: [StubServer.author], entryIDs: [id],
+                nextCursor: nil)
+        }
+        try await sync.addReply(reply("mine", to: "d1"), in: .test)
+        try await sync.addReply(reply("mine", to: "d1"), in: .test)
+        try await sync.addReply(reply("last", to: "f"), in: .test)
+
+        let whole = try await shown("f")
+        #expect(
+            whole == [
+                "f focus 0", "d1 descendant 1", "d2 descendant 2", "mine descendant 2", "d3 descendant 1",
+                "last descendant 1",
+            ])
+        #expect(try await shown("d1") == ["f ancestor 0", "d1 focus 0", "d2 descendant 1", "mine descendant 1"])
+        #expect(try await shown("other") == ["other focus 0", "o1 descendant 1"])
     }
 
     @Test func aPostThatIsGoneIsRecordedAsGone() async throws {

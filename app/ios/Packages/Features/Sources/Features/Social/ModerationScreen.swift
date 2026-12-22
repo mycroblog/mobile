@@ -92,12 +92,12 @@ private struct AppealSummary: View {
     }
 }
 
-private struct AppealForm: View {
+struct AppealForm: View {
     let model: SocialModel
     let action: ModerationDecision?
     @Environment(\.dismiss) private var dismiss
-    @State private var decision = ""
-    @State private var post = ""
+    @State private var decision: String
+    @State private var post: String
     @State private var comment = ""
     @State private var key = UUID().uuidString
     @State private var result: AppealResult?
@@ -105,6 +105,14 @@ private struct AppealForm: View {
     @State private var working = false
     @State private var confirming = false
     @State private var browserFallback = false
+
+    /// An appeal against `action`, or against the refusal `decision` of the text `post`.
+    init(model: SocialModel, action: ModerationDecision?, decision: String = "", post: String = "") {
+        self.model = model
+        self.action = action
+        _decision = State(initialValue: decision)
+        _post = State(initialValue: post)
+    }
 
     private var id: String { decision.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool {

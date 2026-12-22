@@ -26,7 +26,7 @@ struct EventBoardScreen: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let posting, posting.account.id == account.id {
-                OutboxRows(context: account.context, threadID: nil, outbox: posting.outbox, eventID: detail.id) {
+                OutboxRows(context: account.context, outbox: posting.outbox, eventID: detail.id) {
                     Task { await load(false) }
                 }
             }

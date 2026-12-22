@@ -238,6 +238,7 @@ final class SocialResults {
 func socialError(_ error: any Error) -> String {
     switch error {
     case TimelineLoadError.problem(let title, _): title
+    case let rejection as PostRejection: rejection.text
     case TimelineLoadError.notFound: String(localized: "This item is no longer available.")
     case TimelineLoadError.rateLimited(let seconds?): String(localized: "Try again in \(seconds) seconds.")
     case TimelineLoadError.rateLimited: String(localized: "Too many requests. Try again later.")

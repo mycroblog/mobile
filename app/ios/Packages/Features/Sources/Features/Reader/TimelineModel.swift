@@ -12,6 +12,8 @@ public final class TimelineModel {
         case idle
         /// The newest posts are being read.
         case refreshing
+        /// An older page is being read, by a list that reads one thing at a time.
+        case loadingOlder
         /// Reading failed for `error`; trying again is allowed from `retryAt` on, or at once when it is nil.
         case failed(TimelineLoadError, retryAt: Date?)
     }

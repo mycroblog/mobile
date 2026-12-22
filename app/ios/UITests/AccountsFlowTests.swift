@@ -250,6 +250,9 @@ final class AccountsFlowTests: XCTestCase {
         editor.tap()
         editor.typeText(text)
         app.buttons["Close"].tap()
+        let keep = app.buttons["Save Draft"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 10))
+        keep.tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
         open("New Post")
         XCTAssertEqual(editor.value as? String, text)

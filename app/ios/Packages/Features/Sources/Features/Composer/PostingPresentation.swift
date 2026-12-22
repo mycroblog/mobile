@@ -11,13 +11,19 @@ struct PostingPresentation: ViewModifier {
     @SceneStorage("RootView.draftAccount") private var draftAccount = ""
     @SceneStorage("RootView.draftTarget") private var draftTarget = ""
     @State private var composer: PostComposer?
-    @State private var browsing = false
+    @State private var list: PostingList?
     @State private var selected: PostDraft?
     @State private var activeAccountID: String?
     @State private var failedToOpen = false
     @State private var pendingMessage: String?
     @State private var preparingLink = false
     @State private var failedLink = false
+
+    /// The lists that lead to a draft.
+    private enum PostingList: String, Identifiable {
+        case drafts, outbox
+        var id: String { rawValue }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -26,22 +32,15 @@ struct PostingPresentation: ViewModifier {
                 ComposerScreen(model: model, client: session.social(in: model.account.context)?.client)
             }
             .sheet(
-                isPresented: $browsing,
+                item: $list,
                 onDismiss: {
                     if let selected, let posting, posting.account.id == draftAccount {
                         posting.present(selected)
                     }
                     selected = nil
                 }
-            ) {
-                if let posting, let client = session.social(in: posting.account.context)?.client {
-                    SavedDraftsScreen(client: client, account: posting.account, outbox: posting.outbox) { draft in
-                        guard activeAccountID == posting.account.id else { return }
-                        selected = draft
-                        browsing = false
-                    }
-                    .id(posting.account.id)
-                }
+            ) { list in
+                if let posting { sheet(of: list, posting: posting).id(posting.account.id) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .displaySettingsChanged)) { _ in
                 Task { await session.refreshAccounts() }
@@ -69,7 +68,7 @@ struct PostingPresentation: ViewModifier {
                 activeAccountID = account?.id
                 if account?.id != draftAccount || account?.needsSignIn == true {
                     selected = nil
-                    browsing = false
+                    list = nil
                     composer = nil
                 } else if let account {
                     if let composer { composer.updateAccount(account) } else { restore() }
@@ -82,8 +81,25 @@ struct PostingPresentation: ViewModifier {
             }
     }
 
+    @ViewBuilder private func sheet(of list: PostingList, posting: Posting) -> some View {
+        let social = session.social(in: posting.account.context)
+        let open: (PostDraft) -> Void = { draft in
+            guard activeAccountID == posting.account.id else { return }
+            selected = draft
+            self.list = nil
+        }
+        switch list {
+        case .drafts:
+            if let client = social?.client {
+                SavedDraftsScreen(client: client, account: posting.account, outbox: posting.outbox, open: open)
+            }
+        case .outbox:
+            OutboxScreen(account: posting.account, outbox: posting.outbox, social: social, open: open)
+        }
+    }
+
     private func useLink(_ link: SharedLink) {
-        guard composer == nil, !browsing, !preparingLink, let account,
+        guard composer == nil, list == nil, !preparingLink, let account,
             let client = session.social(in: account.context)?.client
         else { return }
         preparingLink = true
@@ -92,7 +108,7 @@ struct PostingPresentation: ViewModifier {
             do {
                 let draft = try await client.sharedDraft(
                     link, as: account, defaults: account.postingDefaults ?? PostingDefaults(visibility: .private))
-                guard activeAccountID == account.id, composer == nil, !browsing else { return }
+                guard activeAccountID == account.id, composer == nil, list == nil else { return }
                 posting?.present(draft)
             } catch { if activeAccountID == account.id { failedLink = true } }
         }
@@ -104,7 +120,11 @@ struct PostingPresentation: ViewModifier {
             account: account, outbox: outbox, share: useLink,
             browse: {
                 draftAccount = account.id
-                browsing = true
+                list = .drafts
+            },
+            showOutbox: {
+                draftAccount = account.id
+                list = .outbox
             },
             presentWithSource: { proposed, source in
                 guard activeAccountID == account.id, let current = session.account(of: account.context),
@@ -160,6 +180,7 @@ struct Posting {
     let outbox: any PostOutbox
     let share: (SharedLink) -> Void
     let browse: () -> Void
+    var showOutbox: () -> Void = {}
     let presentWithSource: (PostDraft, TimelineItem?) -> Void
 
     func present(_ draft: PostDraft) { presentWithSource(draft, nil) }

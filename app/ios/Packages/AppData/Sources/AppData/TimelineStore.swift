@@ -552,6 +552,51 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
+    /// Writes the records of the reply `page`, and puts it into every stored thread that shows the post it replies to:
+    /// after the replies that post already has, as the server orders them.
+    func addReply(_ page: PostPage, in context: ReaderContext) async throws {
+        guard let id = page.entryIDs.first, let parent = page.posts.first(where: { $0.id == id })?.inReplyToID
+        else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let decoder = JSONDecoder()
+        let posts = try page.posts.map { ($0, try encoder.encode($0)) }
+        let accounts = try page.accounts.map { ($0, try encoder.encode($0)) }
+        try await writer.write { db in
+            try Self.replace(db, posts: posts, accounts: accounts, in: context)
+            let threads = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT focusID, descendants FROM thread WHERE context = ? AND isGone = 0 AND (
+                        focusID = ? OR EXISTS (SELECT 1 FROM json_each(descendants) d WHERE d.value = ?))
+                    """, arguments: [context.key, parent, parent])
+            for thread in threads {
+                let focus: String = thread["focusID"]
+                let json: String = thread["descendants"]
+                var ids = try decoder.decode([String].self, from: Data(json.utf8))
+                guard focus != id, !ids.contains(id) else { continue }
+                let known = try Self.fetchPosts(db, ids: ids, context: context, decoder: decoder)
+                let parents = Dictionary(known.map { ($0.id, $0.inReplyToID) }, uniquingKeysWith: { first, _ in first })
+                ids.insert(id, at: Self.end(ofReplies: parent, in: ids, parents: parents))
+                try db.execute(
+                    sql: "UPDATE thread SET descendants = ? WHERE context = ? AND focusID = ?",
+                    arguments: [String(decoding: try encoder.encode(ids), as: UTF8.self), context.key, focus])
+            }
+        }
+    }
+
+    /// Where the replies of `parent`, and the replies to those, end in the descendants `ids`.
+    private static func end(ofReplies parent: String, in ids: [String], parents: [String: String?]) -> Int {
+        guard let start = ids.firstIndex(of: parent) else { return ids.count }
+        var branch: Set = [parent]
+        var end = start + 1
+        while end < ids.count, let above = parents[ids[end]] ?? nil, branch.contains(above) {
+            branch.insert(ids[end])
+            end += 1
+        }
+        return end
+    }
+
     /// Records that the post `postID` is gone or that the reader may not see it.
     func writeGone(_ postID: String, in context: ReaderContext) async throws {
         try await writer.write { db in

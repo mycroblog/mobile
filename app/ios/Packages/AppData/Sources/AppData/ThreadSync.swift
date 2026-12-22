@@ -37,6 +37,11 @@ extension TimelineSync {
         try await updates.run { try await self.readThread(of: postID, in: context) }
     }
 
+    /// Shows the reader's new reply `page` at once in every thread that has the post it replies to.
+    @concurrent func addReply(_ page: PostPage, in context: ReaderContext) async throws {
+        try await updates.run { [store] in try await store.addReply(page, in: context) }
+    }
+
     private func readThread(of postID: String, in context: ReaderContext) async throws {
         guard let postSource else { throw TimelineLoadError.invalidAnswer }
         do {

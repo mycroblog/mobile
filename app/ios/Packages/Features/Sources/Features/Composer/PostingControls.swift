@@ -52,7 +52,7 @@ struct TimelineComposerEntry: View {
 
 struct PostingControls: ViewModifier {
     let context: ReaderContext
-    var threadID: String?
+    var isThread = false
     var reply: TimelineItem?
     @Environment(\.posting) private var posting
 
@@ -76,10 +76,8 @@ struct PostingControls: ViewModifier {
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    OutboxRows(
-                        context: context, threadID: threadID, outbox: posting.outbox, eventID: reply?.post.eventID
-                    )
-                    .id(context)
+                    // A thread shows the replies that are on their way below the posts they answer.
+                    if !isThread { OutboxRows(context: context, outbox: posting.outbox).id(context) }
                 }
         } else {
             content
@@ -87,107 +85,94 @@ struct PostingControls: ViewModifier {
     }
 }
 
-/// Pending posts stay visible even over an empty or offline timeline. The server's posts keep their own scroll position.
+/// One line over a list for what the server does not have yet, which opens the outbox. It stays visible over an empty
+/// or offline timeline, and the server's posts keep their own scroll position.
 struct OutboxRows: View {
     let context: ReaderContext
-    let threadID: String?
     let outbox: any PostOutbox
     var eventID: String?
     var messagesOnly = false
     @Environment(\.posting) private var posting
     var onRemoval: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .body) private var maximumHeight: CGFloat = 150
     @State private var entries: [QueuedPost] = []
-    @State private var failed = false
-    @State private var observation = 0
+
+    private var failed: Int { entries.filter(\.isUnsent).count }
+    private var sending: [QueuedPost] { entries.filter { !$0.isUnsent && !$0.editable } }
+
+    /// The progress of everything that is being uploaded, together.
+    private var progress: Double? {
+        let parts = sending.compactMap(\.progress)
+        return parts.isEmpty ? nil : parts.reduce(0, +) / Double(parts.count)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            if !entries.isEmpty {
-                ViewThatFits(in: .vertical) {
-                    rows.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { rows }
-                }
-                .frame(maxHeight: maximumHeight)
-                .background(.bar)
-            }
-        }
-        .task(id: observation) {
-            do {
-                for try await posts in outbox.observe(in: context) {
-                    let current = posts.filter {
-                        $0.draft.eventID == eventID && (!messagesOnly || $0.draft.visibility == .direct)
-                            && (threadID == nil || $0.draft.replyTo == threadID)
-                    }
-                    if !Set(entries.map(\.id)).isSubset(of: current.map(\.id)) { onRemoval?() }
-                    entries = current
-                }
-            } catch {
-                if !Task.isCancelled { failed = true }
-            }
-        }
-        .alert("Could Not Update Unsent Posts", isPresented: $failed) {
-            Button("Try Again") { observation += 1 }
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    private var rows: some View {
-        VStack(spacing: 0) {
-            ForEach(entries) { post in
-                VStack(alignment: .leading, spacing: 4) {
-                    if post.editable {
-                        Label("Draft", systemImage: "doc")
-                    } else if post.isUnsent {
-                        Label("Unsent", systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.red)
-                    } else if post.draft.delivery == .save {
-                        Label("Saving Draft…", systemImage: "doc")
-                    } else if case .schedule = post.draft.delivery {
-                        Label("Scheduling…", systemImage: "calendar")
-                    } else {
-                        Label("Sending…", systemImage: "paperplane")
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(verbatim: post.draft.spoilerText.isEmpty ? post.draft.text : post.draft.spoilerText)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
-                    if let reason = post.reason {
-                        Text(verbatim: reason).font(.footnote).textSelection(.enabled)
-                    } else if post.isUnsent {
-                        Text("The server did not confirm delivery. Check your timeline before retrying.")
-                            .font(.footnote)
-                    }
-                    if post.isUnsent || post.editable {
-                        HStack {
-                            if !post.editable {
-                                Button("Retry") {
-                                    do { try outbox.retry(post.id, in: context) } catch { failed = true }
-                                }
-                            }
-                            if let posting, posting.account.context == context {
-                                Button(post.editable ? "Resume" : "Edit as New") {
-                                    do {
-                                        let draft =
-                                            post.editable ? post.draft : try outbox.recover(post.id, in: context)
-                                        posting.present(draft)
-                                    } catch { failed = true }
-                                }
-                            }
-                            Button("Discard", role: .destructive) {
-                                do { try outbox.discard(post.id, in: context) } catch { failed = true }
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
+            if !entries.isEmpty, let posting, posting.account.context == context {
+                Button(action: posting.showOutbox) { line }
+                    .buttonStyle(.plain)
+                    .background(.bar)
                 Divider()
             }
         }
+        .followsOutbox(outbox, in: context) { posts in
+            let current = posts.filter {
+                $0.draft.eventID == eventID && (!messagesOnly || $0.draft.visibility == .direct)
+            }
+            if !Set(entries.map(\.id)).isSubset(of: current.map(\.id)) { onRemoval?() }
+            entries = current
+        }
+    }
+
+    private var line: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if failed > 0 {
+                        Label("\(failed) unsent posts", systemImage: "exclamationmark.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    if !sending.isEmpty {
+                        Label("Sending \(sending.count) posts", systemImage: "paperplane")
+                    } else if failed == 0 {
+                        Label("\(entries.count) drafts to finish", systemImage: "doc")
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            if let progress { ProgressView(value: progress) }
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the outbox.")
+    }
+}
+
+/// A reply on its way, under the post of the thread that it answers.
+struct PendingReply: View {
+    let post: QueuedPost
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 4) {
+                OutboxStatus(post: post).font(.subheadline.weight(.medium))
+                post.draft.summary.lineLimit(3)
+                if let progress = post.progress { ProgressView(value: progress) }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the outbox.")
     }
 }

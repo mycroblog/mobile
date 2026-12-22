@@ -128,6 +128,63 @@ struct PostingTests {
         #expect(post.expired(at: now.addingTimeInterval(86400)))
     }
 
+    /// The server may have taken a post that was stopped, so it goes on with the same key while the key is good.
+    @Test func aCanceledPostKeepsItsKeyWhenItGoesOn() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try open()
+        var draft = PostDraft()
+        draft.text = "Stop"
+        let key = try #require(try store.save(draft, in: account.context, sending: true))
+        #expect(try store.cancel(draft.id, in: account.context) == key)
+        let stopped = try store.writer.read { try StoredPost.read($0).first }
+        #expect(stopped?.isUnsent == true)
+        #expect(stopped?.failure == .canceled)
+        #expect(try store.cancel(draft.id, in: account.context) == nil)
+        #expect(try store.retry(draft.id, in: account.context) == key)
+        let resumed = try store.writer.read { try StoredPost.read($0).first }
+        #expect(resumed?.isUnsent == false)
+        #expect(resumed?.failure == nil)
+    }
+
+    @Test func aFailureKeepsItsKindAndTheDecisionToAppeal() {
+        func outcome(of error: any Error, replyTo: String? = nil) -> StoredPost {
+            var post = StoredPost(context: account.context, draft: PostDraft(replyTo: replyTo))
+            post.enqueue(now: .now)
+            post.failed(error, now: .now)
+            return post
+        }
+        let refused = outcome(of: PostRejection(text: "Against the rules", decisionID: "decision"))
+        #expect(refused.failure == .refused)
+        #expect(refused.reason == "Against the rules")
+        #expect(refused.decisionID == "decision")
+        #expect(outcome(of: TimelineLoadError.notFound, replyTo: "parent").failure == .targetGone)
+        #expect(outcome(of: AttachmentProblem.missing).failure == .missingFile)
+        #expect(outcome(of: AttachmentProblem.failed).failure == .media)
+        #expect(outcome(of: TimelineLoadError.invalidAnswer).failure == .unconfirmed)
+        let offline = outcome(of: TimelineLoadError.unreachable)
+        #expect(offline.failure == nil)
+        #expect(!offline.isUnsent)
+    }
+
+    @Test func progressCountsTheAttachmentsAndTheOneOnItsWay() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var draft = PostDraft()
+        draft.media = ["one", "two"].map { DraftMedia(id: $0, name: $0, mimeType: "image/png") }
+        var post = StoredPost(context: account.context, draft: draft)
+        #expect(post.presentation(transfer: 0).progress == nil)
+        post.enqueue(now: .now)
+        post.uploaded = ["first"]
+        #expect(post.presentation(transfer: 0.5).progress == 0.75)
+        post.uploaded.append("second")
+        #expect(post.presentation(transfer: 0).progress == nil)
+        let progress = UploadProgress()
+        progress.report(0.4, of: "key")
+        progress.report(0.401, of: "key")
+        #expect(progress.fraction(of: "key") == 0.4)
+        progress.report(0, of: "key")
+        #expect(progress.fraction(of: "key") == 0)
+    }
+
     @Test func uploadResultReachesTheSenderEvenIfItArrivedBeforeObservation() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try open()
@@ -162,6 +219,9 @@ struct PostingTests {
         let second = directory.appending(component: "second")
         try APIClient.stageUpload(media, from: source, to: second)
         #expect(try Data(contentsOf: file) == Data(contentsOf: second))
+        let copy = directory.appending(component: "copy")
+        try APIClient.unstageUpload(media, from: file, to: copy)
+        #expect(try Data(contentsOf: copy) == Data([1, 2, 3]))
         try store.register(media, in: account.context)
         var draft = PostDraft()
         draft.media = [media]

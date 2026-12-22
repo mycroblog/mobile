@@ -7,6 +7,9 @@ struct ThreadScreen: View {
     @Bindable var model: ThreadModel
     @State private var revealedFilter: String?
     @Environment(\.socialModel) private var socialModel
+    @Environment(\.posting) private var posting
+    /// The replies of the reader that the server does not have yet.
+    @State private var pending: [QueuedPost] = []
     /// Opens a post of the thread over it.
     let open: (String) -> Void
     /// Closes the thread.
@@ -30,7 +33,7 @@ struct ThreadScreen: View {
         content
             .modifier(
                 PostingControls(
-                    context: model.context, threadID: model.postID,
+                    context: model.context, isThread: true,
                     reply: model.isGone ? nil : model.focus.flatMap { folded($0) ? nil : $0.timelineItem })
             )
             .navigationTitle("Post")
@@ -40,6 +43,7 @@ struct ThreadScreen: View {
                 if phase == .active { Task { await model.refresh() } }
             }
             .onDisappear { revealedFilter = nil }
+            .modifier(PendingReplies(context: model.context, posts: $pending))
     }
 
     @ViewBuilder private var content: some View {
@@ -112,6 +116,7 @@ struct ThreadScreen: View {
                         .frame(maxWidth: readableWidth)
                         .frame(maxWidth: .infinity)
                     Divider()
+                    replies(to: item)
                 }
                 .measuredPost(item.id, in: geometry)
             }
@@ -121,6 +126,17 @@ struct ThreadScreen: View {
             }
         }
         .refreshable { await model.refresh() }
+    }
+
+    @ViewBuilder private func replies(to item: ThreadItem) -> some View {
+        ForEach(pending.filter { $0.draft.replyTo == item.id }) { post in
+            PendingReply(post: post) { posting?.showOutbox() }
+                .padding(.leading, CGFloat(min(item.entry.depth + 1, maxIndentedDepth)) * indentStep)
+                .padding(.horizontal)
+                .frame(maxWidth: readableWidth)
+                .frame(maxWidth: .infinity)
+            Divider()
+        }
     }
 
     private func row(_ item: ThreadItem, remember: @escaping (String) -> Void) -> some View {
@@ -186,6 +202,23 @@ extension TimelineLoadError {
         case .rateLimited(nil): String(localized: "The server asked to wait before trying again.")
         case .problem(let title, _): title
         case .invalidAnswer: String(localized: "The server answered with something that is not a post.")
+        }
+    }
+}
+
+/// Follows the outbox of the account that reads, and shows nothing where nobody can post.
+private struct PendingReplies: ViewModifier {
+    let context: ReaderContext
+    @Binding var posts: [QueuedPost]
+    @Environment(\.posting) private var posting
+
+    func body(content: Content) -> some View {
+        content.background {
+            if let posting, posting.account.context == context {
+                Color.clear.followsOutbox(posting.outbox, in: context) { queued in
+                    posts = queued.filter { $0.draft.replyTo != nil }
+                }
+            }
         }
     }
 }
