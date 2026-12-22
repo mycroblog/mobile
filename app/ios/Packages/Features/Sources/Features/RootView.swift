@@ -235,8 +235,8 @@ public struct RootView: View {
         )
         .environment(
             \.openMedia,
-            OpenMediaAction { item, index in
-                mediaViewer = MediaViewerRequest(item: item, index: index)
+            OpenMediaAction { item, index, previews in
+                mediaViewer = MediaViewerRequest(item: item, index: index, previews: previews)
             }
         )
         .environment(\.socialModel, session.social(in: shownContext))
@@ -247,6 +247,10 @@ public struct RootView: View {
                 media: request.media, index: mediaIndex, calls: session.voiceCalls, close: { mediaViewer = nil }
             )
             .opensLinksInAppBrowser()
+            // It returns to the preview of the medium shown last.
+            .navigationTransition(.zoom(sourceID: request.index, in: request.previews))
+            // The viewer closes with its own swipe, which knows of a zoomed image.
+            .interactiveDismissDisabled()
         }
         .sheet(isPresented: $switchingAccounts, onDismiss: finishAccountChoice) {
             AccountSwitcher(session: session, context: shownContext, actions: actions) { choice in

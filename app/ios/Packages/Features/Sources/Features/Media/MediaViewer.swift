@@ -12,11 +12,14 @@ struct MediaViewerRequest: Identifiable, Hashable {
     let media: [MediaAttachment]
     /// The medium shown.
     var index: Int
+    /// Where the previews of the media are, by their index: the viewer grows out of the one tapped.
+    let previews: Namespace.ID
 
     var id: String { postID }
 
     /// The request of the media of `item` at `index`.
-    init(item: TimelineItem, index: Int) {
+    init(item: TimelineItem, index: Int, previews: Namespace.ID) {
+        self.previews = previews
         postID = item.id
         media = item.post.media
         self.index = min(max(0, index), max(0, item.post.media.count - 1))
@@ -25,10 +28,10 @@ struct MediaViewerRequest: Identifiable, Hashable {
 
 /// Opens the media viewer at a medium of a post.
 struct OpenMediaAction {
-    let action: (TimelineItem, Int) -> Void
+    let action: (TimelineItem, Int, Namespace.ID) -> Void
 
-    func callAsFunction(_ item: TimelineItem, _ index: Int) {
-        action(item, index)
+    func callAsFunction(_ item: TimelineItem, _ index: Int, from previews: Namespace.ID) {
+        action(item, index, previews)
     }
 }
 
@@ -71,6 +74,11 @@ struct MediaViewer: View {
                 .tag(position)
             }
         }
+        .opacity(isReady ? 1 : 0)
+        // What the preview grows into until the pager has its pages.
+        .overlay {
+            if !isReady, media.indices.contains(index) { MediaPlaceholder(attachment: media[index]).ignoresSafeArea() }
+        }
         .tabViewStyle(.page(indexDisplayMode: media.count > 1 ? .always : .never))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
         .offset(y: dragOffset)
@@ -111,7 +119,6 @@ struct MediaViewer: View {
         .statusBarHidden(isChromeHidden)
         .environment(\.colorScheme, .dark)
         .accessibilityAction(.escape, close)
-        .opacity(isReady ? 1 : 0)
         .task {
             // A pager shows its first page when its selection is set before its pages exist: set it once they do.
             try? await Task.sleep(for: .milliseconds(50))
