@@ -95,11 +95,11 @@
 "Add Recipient" = "宛先を追加";
 "Add Reminder" = "リマインダーを追加";
 "Add Word" = "単語を追加";
-"Add a caption before posting." = "投稿するには本文を入力してください。";
 "Add a title, check the places and use unique future dates lasting up to seven days." = "タイトルを入力して場所を確認し、今後の重複しない日程をそれぞれ7日以内の期間で指定してください。";
 "Add Account or Server" = "アカウントまたはサーバーを追加";
 "Add Hashtag" = "ハッシュタグを追加";
 "Add media" = "メディアを追加";
+"Add text or media before posting." = "投稿するには本文かメディアを追加してください。";
 "Add to Calendar" = "カレンダーに追加";
 "Add to List" = "リストに追加";
 "Adding media… %lld of %lld" = "メディアを追加中… %lld／%lld";
@@ -200,6 +200,7 @@
 "Change Date" = "日程を変更";
 "Change Languages" = "言語を変更";
 "Change Profile Picture" = "プロフィール画像を変更";
+"Characters over the limit: %lld" = "%lld文字超過しています";
 "Characters remaining: %lld" = "残り%lld文字";
 "Check that the post is available and allows this interaction." = "投稿が閲覧可能で、この操作が許可されているか確認してください。";
 "Check that you are signed in and have space on this device, then try again." = "ログイン状態と端末の空き容量を確認して、もう一度お試しください。";
@@ -760,7 +761,6 @@
 "Quoted post unavailable" = "引用元の投稿を表示できません";
 "Quotes of posts from another server must be Public or Unlisted. Choose an audience in Visibility to continue." = "他のサーバーの投稿を引用するには、公開範囲で「公開」か「未収載」を選んでください。";
 "Quotes" = "引用";
-"Quoting post %@" = "投稿%@を引用";
 "Quoting" = "引用元";
 "RSVP" = "出欠確認";
 "Raise Hand" = "手を挙げる";
@@ -801,7 +801,6 @@
 "Replies" = "返信";
 "Reply" = "返信";
 "Reply, level %lld" = "返信、階層%lld";
-"Replying to post %@" = "投稿%@に返信";
 "Replying to" = "返信先";
 "Report Account" = "アカウントを通報";
 "Report Event" = "イベントを通報";
@@ -977,6 +976,7 @@
 "The original post is unavailable. This will be a separate post." = "元の投稿を表示できないため、独立した投稿になります。";
 "The original post is unavailable." = "元の投稿を表示できません。";
 "The post does not meet the server’s rules for posts, such as the length." = "文字数など、サーバーの投稿条件を満たしていません。";
+"The post in the link" = "リンク先の投稿";
 "The post it quotes is not available." = "引用元の投稿を利用できません。";
 "The post it replies to is not available." = "返信先の投稿を利用できません。";
 "The post or event it belongs to is gone, or you can no longer see it." = "返信・引用先の投稿またはイベントが削除されたか、表示できなくなりました。";
@@ -1008,6 +1008,7 @@
 "These actions affect %@ on the server." = "サーバー上の %@ に対する操作です。";
 "These public domains and their subdomains can credit your handle through fediverse:creator." = "これらの公開ドメインとそのサブドメインでは、fediverse:creatorを使ってあなたのユーザー名を著者として表示できます。";
 "These settings are stored on %@ for this account." = "このアカウントの設定は %@ に保存されます。";
+"This account cannot send the post with these settings." = "このアカウントでは、この設定で投稿できません。";
 "This account is blocked." = "このアカウントをブロックしています。";
 "This attachment cannot be shown in the app." = "この添付ファイルはアプリで表示できません。";
 "This board is read-only." = "この掲示板は閲覧専用です。";
@@ -1092,7 +1093,6 @@
 "Use Server Order" = "サーバーの並び順に戻す";
 "Use Share Link Details" = "共有リンクの詳細を使用";
 "Use a title of 1–200 characters, a summary up to 500 characters and up to 10 hashtags." = "タイトルは1～200文字、概要は500文字以内、ハッシュタグは10個以内で入力してください。";
-"Use at most 35 characters for the language tag." = "言語タグは35文字以内で入力してください。";
 "Use up to 100 characters." = "100文字以内で入力してください。";
 "Use up to 500 characters." = "500文字以内で入力してください。";
 "Use up to five hashtags." = "ハッシュタグは5個までです。";

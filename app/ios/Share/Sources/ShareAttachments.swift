@@ -36,9 +36,7 @@ extension NSItemProvider {
         }
     }
 
-    @MainActor func copyMedia(_ type: UTType, staged: Int, using delivery: ShareDelivery) async throws -> (
-        DraftMedia, Int
-    ) {
+    @MainActor func copyMedia(_ type: UTType, staged: Int, using delivery: ShareDelivery) async throws -> SharedMedia {
         try await withCheckedThrowingContinuation { continuation in
             _ = loadFileRepresentation(forTypeIdentifier: type.identifier) { @Sendable file, _ in
                 // The system deletes the file as soon as this callback returns. Only the durable ID crosses it.
@@ -49,9 +47,17 @@ extension NSItemProvider {
     }
 }
 
+/// The app's own copy of one attachment.
+nonisolated struct SharedMedia: Sendable {
+    let media: DraftMedia
+    /// The bytes staged for the whole share, this one included.
+    let total: Int
+    /// A small JPEG of an image.
+    var thumbnail: Data?
+}
+
 private nonisolated enum ShareFile {
-    static func copy(_ url: URL?, type: UTType, staged: Int, using delivery: ShareDelivery) throws -> (DraftMedia, Int)
-    {
+    static func copy(_ url: URL?, type: UTType, staged: Int, using delivery: ShareDelivery) throws -> SharedMedia {
         guard let url, url.isFileURL else { throw ShareInput.Failure.unsupported }
         let properties = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard properties.isRegularFile == true, properties.isSymbolicLink != true, let size = properties.fileSize
@@ -67,35 +73,52 @@ private nonisolated enum ShareFile {
                 return try copyJPEG(source, staged: staged, using: delivery)
             }
             let mimeType = try ShareInput.mimeType(forFileExtension: imageType.preferredFilenameExtension ?? "")
-            return (try delivery.stage(url, mimeType: mimeType), total)
+            return SharedMedia(
+                media: try delivery.stage(url, mimeType: mimeType), total: total, thumbnail: thumbnail(of: source))
         }
         let suffix = url.pathExtension.isEmpty ? (type.preferredFilenameExtension ?? "") : url.pathExtension
         let mimeType = try ShareInput.mimeType(forFileExtension: suffix)
         guard mimeType.hasPrefix("video/") || mimeType.hasPrefix("audio/") else {
             throw ShareInput.Failure.unsupported
         }
-        return (try delivery.stage(url, mimeType: mimeType), total)
+        return SharedMedia(media: try delivery.stage(url, mimeType: mimeType), total: total)
     }
 
     /// Camera images can be HEIF. Decode a bounded, oriented version for the server's JPEG upload.
-    private static func copyJPEG(_ source: CGImageSource, staged: Int, using delivery: ShareDelivery) throws -> (
-        DraftMedia, Int
-    ) {
-        let output = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString + ".jpg")
+    private static func copyJPEG(
+        _ source: CGImageSource, staged: Int, using delivery: ShareDelivery
+    ) throws -> SharedMedia {
+        let output = try jpeg(of: source, within: 2048)
         defer { try? FileManager.default.removeItem(at: output) }
+        let size = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        let total = try ShareInput.totalBytes(staged: staged, adding: size)
+        return SharedMedia(
+            media: try delivery.stage(output, mimeType: "image/jpeg"), total: total, thumbnail: thumbnail(of: source))
+    }
+
+    private static func thumbnail(of source: CGImageSource) -> Data? {
+        guard let file = try? jpeg(of: source, within: 240) else { return nil }
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try? Data(contentsOf: file)
+    }
+
+    /// A temporary file, which the caller removes.
+    private static func jpeg(of source: CGImageSource, within pixels: Int) throws -> URL {
+        let output = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString + ".jpg")
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 2048,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
             let destination = CGImageDestinationCreateWithURL(
                 output as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
         else { throw ShareInput.Failure.unsupported }
         CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw ShareInput.Failure.unsupported }
-        let size = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        let total = try ShareInput.totalBytes(staged: staged, adding: size)
-        return (try delivery.stage(output, mimeType: "image/jpeg"), total)
+        guard CGImageDestinationFinalize(destination) else {
+            try? FileManager.default.removeItem(at: output)
+            throw ShareInput.Failure.unsupported
+        }
+        return output
     }
 }

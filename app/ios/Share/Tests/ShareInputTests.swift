@@ -44,7 +44,7 @@ struct ShareInputTests {
         #expect(input.canPost)
     }
 
-    @Test func aPhotoNeedsACaptionAndAnActiveAccount() throws {
+    @Test func aPhotoNeedsNoCaptionButAnActiveAccount() throws {
         var expired = account("a.example")
         expired.needsSignIn = true
         let active = account("b.example")
@@ -53,12 +53,30 @@ struct ShareInputTests {
         let photo = DraftMedia(id: "copy", name: "file.JPG", mimeType: "image/jpeg")
         input.draft.media = [photo]
         try input.add(text: "   \n")
-        #expect(!input.canPost)
-        try input.add(text: "A city at night")
         #expect(input.canPost)
+        input.draft.media = []
+        #expect(input.obstacle == .empty)
+        input.draft.media = [photo]
         input.draft.media = Array(repeating: photo, count: 5)
         #expect(!input.canPost)
         #expect(ShareInput(accounts: [expired]).account == nil)
+    }
+
+    @Test func whatKeepsAPostFromBeingSentIsNamed() throws {
+        var writer = account("a.example")
+        writer.postingDefaults = PostingDefaults(visibility: .public, limit: 10)
+        var input = ShareInput(accounts: [writer, account("b.example")])
+        try input.add(text: "0123456")
+        #expect(input.obstacle == .account && input.remaining == nil)
+        input.accountID = writer.id
+        #expect(input.obstacle == nil && input.remaining == 3)
+        input.draft.spoilerText = "1234"
+        #expect(input.obstacle == .tooLong && input.remaining == -1)
+        input.draft.spoilerText = ""
+        input.draft.visibility = .direct
+        #expect(input.obstacle == .recipient)
+        input.draft.text = "@aki hey"
+        #expect(input.obstacle == nil)
     }
 
     @Test func linksArePlainTextAndAppearOnce() throws {

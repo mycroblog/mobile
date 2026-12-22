@@ -47,4 +47,37 @@ struct ShareInboxTests {
         #expect(throws: (any Error).self) { try inbox.submit(SharedPost(context: context, draft: draft)) }
         #expect(inbox.pending().isEmpty)
     }
+
+    @Test func aPhotoIsSharedWithoutText() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let inbox = ShareInbox(directory: directory, appGroup: nil)
+        #expect(throws: (any Error).self) {
+            try inbox.submit(SharedPost(context: context, draft: PostDraft()))
+        }
+        var draft = PostDraft()
+        draft.media = [DraftMedia(id: UUID().uuidString, name: "photo.jpg", mimeType: "image/jpeg")]
+        try Data([1]).write(to: inbox.file(draft.media[0]))
+        try inbox.submit(SharedPost(context: context, draft: draft))
+        #expect(inbox.pending().count == 1)
+    }
+
+    @Test func onlyOldFilesThatNoShareNamesAreRemoved() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let inbox = ShareInbox(directory: directory, appGroup: nil)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let named = DraftMedia(id: UUID().uuidString, name: "photo.jpg", mimeType: "image/jpeg")
+        let abandoned = DraftMedia(id: UUID().uuidString, name: "photo.jpg", mimeType: "image/jpeg")
+        for media in [named, abandoned] { try Data([1]).write(to: inbox.file(media)) }
+        var draft = PostDraft()
+        draft.media = [named]
+        try inbox.submit(SharedPost(context: context, draft: draft))
+        func exists(_ media: DraftMedia) -> Bool {
+            FileManager.default.fileExists(atPath: inbox.file(media).path(percentEncoded: false))
+        }
+        inbox.removeAbandoned()
+        #expect(exists(named) && exists(abandoned))
+        inbox.removeAbandoned(now: .now.addingTimeInterval(25 * 3600))
+        #expect(exists(named) && !exists(abandoned))
+        #expect(inbox.pending().count == 1)
+    }
 }

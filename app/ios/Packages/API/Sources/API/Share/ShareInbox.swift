@@ -55,7 +55,8 @@ public struct ShareInbox: Sendable {
 
     public func submit(_ post: SharedPost) throws {
         try prepare()
-        guard post.context.isSignedIn, !post.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard post.context.isSignedIn,
+            !post.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !post.draft.media.isEmpty,
             post.draft.media.allSatisfy({ UUID(uuidString: $0.id) != nil && exists(file($0)) })
         else { throw CocoaError(.fileReadCorruptFile) }
         try JSONEncoder().encode(post).write(
@@ -83,7 +84,7 @@ public struct ShareInbox: Sendable {
             to: result(uploadKey), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    func fail(_ post: SharedPost) {
+    public func fail(_ post: SharedPost) {
         guard exists(record(post.key)) else { return }
         try? Data().write(to: failure(post.key), options: .atomic)
     }
@@ -101,6 +102,27 @@ public struct ShareInbox: Sendable {
             ids.append(id)
         }
         return ids
+    }
+
+    /// Deletes the files that no submitted share names and that nobody wrote to for a day: those of a sheet that the
+    /// system ended before the person posted or canceled.
+    public func removeAbandoned(now: Date = .now) {
+        let manager = FileManager.default
+        var kept = Set<String>()
+        for post in pending() {
+            kept.formUnion([post.key + ".json", post.key + ".failed"])
+            for (index, media) in post.draft.media.enumerated() {
+                kept.formUnion([media.id, post.uploadKey(index) + ".upload"])
+            }
+        }
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let files = (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))) ?? []
+        for file in files where !kept.contains(file.lastPathComponent) {
+            guard let written = try? file.resourceValues(forKeys: keys).contentModificationDate,
+                now.timeIntervalSince(written) > 24 * 3600
+            else { continue }
+            try? manager.removeItem(at: file)
+        }
     }
 
     public func remove(_ post: SharedPost, keepingMedia: Bool = false) {
