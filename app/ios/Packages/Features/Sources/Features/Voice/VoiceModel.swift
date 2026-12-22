@@ -143,6 +143,12 @@ final class VoiceModel {
 
     // MARK: The call
 
+    /// Whether the account hosts others here, whom it would leave without a host.
+    var hostsOthers: Bool {
+        guard join != nil, let room else { return false }
+        return room.host.id == account.accountID && room.count > 1
+    }
+
     var movableSession: String? {
         guard let join, !busy, room?.host.id != account.accountID,
             room?.people.first(where: { $0.session == join.session })?.host == false

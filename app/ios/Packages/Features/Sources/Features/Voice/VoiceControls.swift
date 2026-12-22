@@ -53,12 +53,7 @@ struct VoiceControls: View {
         } message: {
             Text("Allow microphone access to speak. You can still listen.")
         }
-        .confirmationDialog("You are the host", isPresented: $handingOver, titleVisibility: .visible) {
-            Button("End Room for Everyone", role: .destructive) { model.perform(.end) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("To leave without ending the room, open a participant and choose Transfer and Leave.")
-        }
+        .hostLeavePrompt(isPresented: $handingOver, call: model)
     }
 
     private func status(_ title: LocalizedStringKey) -> some View {
@@ -89,7 +84,7 @@ struct VoiceControls: View {
     }
 
     private func leave() {
-        if me?.host == true, (model.room?.count ?? 1) > 1 { handingOver = true } else { model.leave() }
+        if model.hostsOthers { handingOver = true } else { model.leave() }
     }
 
     private func toggleMicrophone() {

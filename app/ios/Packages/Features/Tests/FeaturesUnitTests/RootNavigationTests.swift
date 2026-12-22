@@ -34,6 +34,18 @@ struct RootNavigationTests {
         #expect(visible(context))
     }
 
+    @Test func theCallBarShowsWhereverTheCallIsNotOnTheScreen() throws {
+        let origin = try #require(URL(string: "https://one.example"))
+        let caller = ReaderContext(origin: origin, accountID: "1")
+        let other = ReaderContext(origin: origin, accountID: "2")
+        #expect(!CallBar.isNeeded(for: nil, in: caller, at: .destination(.home)))
+        #expect(!CallBar.isNeeded(for: caller, in: caller, at: .destination(.voice)))
+        #expect(CallBar.isNeeded(for: caller, in: caller, at: .destination(.home)))
+        #expect(CallBar.isNeeded(for: caller, in: caller, at: .overflowList))
+        #expect(CallBar.isNeeded(for: caller, in: other, at: .destination(.voice)))
+        #expect(CallBar.isNeeded(for: caller, in: nil, at: .destination(.home)))
+    }
+
     @Test func onlyTheActiveDirectTabRequestsScrollingToTheTop() {
         var navigation = RootNavigation(selection: .destination(.home))
         #expect(navigation.reselectedDestination(.destination(.home), in: compact) == .home)
