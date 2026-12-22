@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="post_more">More actions</string>
     <string name="post_pin">Pin to profile</string>
     <string name="post_unpin">Unpin from profile</string>
     <string name="post_mute">Mute thread</string>
@@ -10,7 +9,6 @@
     <string name="post_history">Edit history</string>
     <string name="post_translate">Translate</string>
     <string name="post_translate_info">Your server may send the text to a translation provider. Monthly limits apply.</string>
-    <string name="post_quote">Quote post</string>
     <string name="post_quoted">View quoted post</string>
     <string name="post_quotes">Quotes</string>
     <string name="post_revoke">Revoke approval</string>

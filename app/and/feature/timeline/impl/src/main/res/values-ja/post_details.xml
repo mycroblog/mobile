@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="post_more">その他の操作</string>
     <string name="post_pin">プロフィールに固定</string>
     <string name="post_unpin">プロフィールの固定を解除</string>
     <string name="post_mute">スレッドをミュート</string>
@@ -10,7 +9,6 @@
     <string name="post_history">編集履歴</string>
     <string name="post_translate">翻訳</string>
     <string name="post_translate_info">翻訳サービスに本文が送信される場合があります。月ごとの利用上限があります。</string>
-    <string name="post_quote">引用する</string>
     <string name="post_quoted">引用元の投稿を表示</string>
     <string name="post_quotes">引用</string>
     <string name="post_revoke">承認を取り消す</string>

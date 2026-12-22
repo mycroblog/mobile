@@ -30,6 +30,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `images-links-motion.md` | Coil 3 artifacts and GIF, Custom Tabs and package visibility, Remove animations |
 | `list-detail-nav3.md` | adaptive-navigation3 ListDetailSceneStrategy, entry state, shared elements, PullToRefreshBox |
 | `list-item-touch-target.md` | Material3 ListItem trailing slot and minimum interactive size |
+| `touch-targets.md` | Controls under 48dp: hit expansion, parent gestures, accessibility bounds, M3 button minimums |
 | `media-viewer-media3.md` | transformable zoom, immersive bars, Media3 Compose player, audio focus, repeat |
 
 ## Rules for a line

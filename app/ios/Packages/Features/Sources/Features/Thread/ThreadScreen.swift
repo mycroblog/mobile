@@ -92,7 +92,9 @@ struct ThreadScreen: View {
     }
 
     private var list: some View {
-        PostList(ids: model.items.map(\.id), saved: savedPosition, focus: model.postID, save: savePosition) {
+        let rows = ThreadRow.rows(
+            of: model.items, isOpen: expanded, isMediaShown: { model.shownMedia.contains($0.id) })
+        return PostList(ids: rows.map(\.id), saved: savedPosition, focus: model.postID, save: savePosition) {
             geometry, remember in
             if case .failed(let error, let retryAt) = model.status {
                 VStack(alignment: .leading, spacing: 8) {
@@ -109,16 +111,18 @@ struct ThreadScreen: View {
                 .padding()
                 .background(.fill.quaternary)
             }
-            ForEach(model.items) { item in
+            ForEach(rows) { entry in
                 VStack(spacing: 0) {
-                    row(item, remember: remember)
+                    row(entry, remember: remember)
                         .padding(.horizontal)
                         .frame(maxWidth: readableWidth)
                         .frame(maxWidth: .infinity)
-                    Divider()
-                    replies(to: item)
+                    if entry.part.isLast {
+                        Divider()
+                        replies(to: entry.item)
+                    }
                 }
-                .measuredPost(item.id, in: geometry)
+                .measuredPost(entry.id, in: geometry)
             }
             if model.status == .refreshing, model.wasLoaded == false {
                 ProgressView()
@@ -139,7 +143,8 @@ struct ThreadScreen: View {
         }
     }
 
-    private func row(_ item: ThreadItem, remember: @escaping (String) -> Void) -> some View {
+    private func row(_ entry: ThreadRow, remember: @escaping (String) -> Void) -> some View {
+        let item = entry.item
         let depth = min(item.entry.depth, maxIndentedDepth)
         let indent = CGFloat(depth) * indentStep
         let isFocus = item.entry.role == .focus
@@ -158,19 +163,20 @@ struct ThreadScreen: View {
             open: isFocus
                 ? nil
                 : {
-                    remember(item.id)
+                    remember(entry.id)
                     open(item.id)
                 },
             isFocused: isFocus,
             openRelated: { id in
-                remember(item.id)
+                remember(entry.id)
                 open(id)
             },
-            rowIdentifier: "thread-post-\(item.id)"
+            rowIdentifier: "thread-post-\(item.id)",
+            part: entry.part
         )
         .environment(\.socialModel, socialModel?.account.context == model.context ? socialModel : nil)
         .accessibilityValue(item.entry.depth > 0 ? Text("Reply, level \(item.entry.depth)") : Text(verbatim: ""))
-        .accessibilityAddTraits(isFocus ? .isHeader : [])
+        .accessibilityAddTraits(isFocus && (entry.part == .whole || entry.part == .opening) ? .isHeader : [])
         .padding(.leading, indent)
         .overlay(alignment: .leading) {
             if depth > 0 {

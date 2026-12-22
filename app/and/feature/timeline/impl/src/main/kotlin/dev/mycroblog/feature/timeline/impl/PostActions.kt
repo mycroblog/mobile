@@ -35,7 +35,6 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
-import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PostDetail
 import dev.mycroblog.core.model.PostRecord
@@ -45,6 +44,7 @@ import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.AccountMuteDialog
+import dev.mycroblog.core.social.PostOverflow
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.muteServerAction
@@ -56,7 +56,6 @@ internal class PostRoutes(
     val profile: (String) -> Unit,
     val board: (String) -> Unit,
     val open: (String) -> Unit,
-    val quote: (PostRecord) -> Unit,
     val edit: (String) -> Unit,
     val compose: (ComposeKey) -> Unit,
 )
@@ -67,12 +66,13 @@ private enum class PostDialog { POLICY, REDRAFT, DELETE, MUTE, BLOCK }
 /** What an editor of this app can send back without losing a part of the post. */
 internal val PostRecord.editable: Boolean get() = article != null || (poll == null && omittedMediaCount == 0)
 
-/** Everything about the opened post that is not in its row of icons. */
+/** Everything about the opened post that is not in its row of icons, after the actions [saving] or quoting it. */
 @Composable
 internal fun PostMenu(
     context: ReaderContext,
     item: TimelinePost,
     routes: PostRoutes,
+    saving: List<MenuAction>,
     model: SocialViewModel = hiltViewModel(),
 ) {
     val post = item.post
@@ -80,12 +80,12 @@ internal fun PostMenu(
     var dialog by rememberSaveable(context.key, post.id) { mutableStateOf<PostDialog?>(null) }
     var detail by rememberSaveable(context.key, post.id) { mutableStateOf<PostDetail?>(null) }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, post.id))
-    OverflowMenu(
+    PostOverflow(
+        saving,
         post.url?.let { linkActions(it) }.orEmpty(),
-        aboutActions(context, post, own, routes, { detail = it }) { act(ActionKind.UNREACT) },
+        aboutActions(post, own, routes, { detail = it }) { act(ActionKind.UNREACT) },
         if (own) ownActions(post, routes, ::act) { dialog = it } else otherActions(post, ::act),
         if (own) deleteActions(post) { dialog = it } else authorActions(context, item) { dialog = it },
-        label = stringResource(R.string.post_more),
     )
     // A failure of the post itself shows below its actions already.
     if (model.lastTarget == (context to item.author.id)) SocialError(model.writeFailure)
@@ -120,16 +120,12 @@ private fun Context.shareLink(url: String) {
 
 @Composable
 private fun aboutActions(
-    context: ReaderContext,
     post: PostRecord,
     own: Boolean,
     routes: PostRoutes,
     detail: (PostDetail) -> Unit,
     unreact: () -> Unit,
 ): List<MenuAction> = buildList {
-    if (post.canQuote(context.accountId)) {
-        add(MenuAction(stringResource(R.string.post_quote), Icons.Outlined.FormatQuote) { routes.quote(post) })
-    }
     val quoted = post.quotedPostId
     if (quoted != null && post.quote == null) {
         // The preview of a hidden quote is left out, and says why.

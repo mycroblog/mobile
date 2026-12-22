@@ -1,0 +1,9 @@
+# Control size, hit area, icon scaling
+
+- HIG iOS/iPadOS control size: default 44x44 pt, minimum 28x28 pt; about 12 pt padding around bezeled elements, about 24 pt around the visible edges of bezel-less ones -> a smaller visible control still needs spacing [https://developer.apple.com/design/human-interface-guidelines/accessibility, checked 2026-12-22]
+- HIG Buttons: "a button needs a hit region of at least 44x44 pt" (general rule) -> keep 44 as the touch target even when the drawing is smaller [https://developer.apple.com/design/human-interface-guidelines/buttons, checked 2026-12-22]
+- contentShape(.interaction, _) sets the shape for hit testing and accessibility (iOS 15+); shapes may be adjusted with inset(by:) [https://developer.apple.com/documentation/swiftui/view/contentshape(_:_:eofill:), checked 2026-12-22]
+- A DTS engineer: contentShape(Rectangle().inset(by: -20)) enlarges the hit area without affecting layout (shown on a TextField with onTapGesture, not Button or Menu) (Apple forums) [https://developer.apple.com/forums/thread/703257, checked 2026-12-22]
+- UIKit hitTest never reports points outside a view's bounds, even inside a subview -> expect a UIKit-backed container (scroll view) to cap an enlarged area; SwiftUI's own parent-bounds rule is not documented [https://developer.apple.com/documentation/uikit/uiview/hittest(_:with:), checked 2026-12-22]
+- HIG: increase meaningful interface icons as font size increases; SF Symbols scale automatically with Dynamic Type [https://developer.apple.com/design/human-interface-guidelines/typography, checked 2026-12-22]
+- Large content viewer (iOS 15+) is only for items that must stay small by design, like tab bar buttons, not a replacement for Dynamic Type [https://developer.apple.com/documentation/swiftui/view/accessibilityshowslargecontentviewer(_:), checked 2026-12-22]

@@ -61,6 +61,7 @@ import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
 import dev.mycroblog.core.social.InlineActions
+import dev.mycroblog.core.social.PostOverflow
 import dev.mycroblog.core.social.SocialViewModel
 import kotlinx.coroutines.flow.flowOf
 
@@ -99,7 +100,6 @@ internal fun ThreadRoute(
         onOpenProfile,
         onOpenBoard,
         onOpenPost,
-        { onQuote(it.id, it.visibility) },
         onEdit,
         onCompose,
     )
@@ -126,10 +126,11 @@ internal fun ThreadRoute(
                 InlineActions(
                     context,
                     post,
-                    // The opened post quotes from its menu.
-                    onQuote = if (focused) null else ({ onQuote(post.id, post.visibility) }),
+                    onQuote = if (readable) ({ onQuote(post.id, post.visibility) }) else null,
                     onReply = { onReply(post.id) },
-                    trailing = if (focused && readable) ({ PostMenu(context, item.post, routes) }) else null,
+                    menu = { saving ->
+                        if (focused && readable) PostMenu(context, item.post, routes, saving) else PostOverflow(saving)
+                    },
                 )
             }
         },

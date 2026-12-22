@@ -26,6 +26,9 @@ struct SocialPostControls: View {
     @State private var error: String?
 
     private var post: Post { confirmed ?? item.post }
+    private var writer: Posting? {
+        posting.flatMap { $0.account.context == model.account.context ? $0 : nil }
+    }
     private var pending: PendingSocialItem? { model.pending(.favourite(post, enabled: true)) }
     private var favourite: Bool { pending?.enabled ?? (post.actions?.favourited == true) }
     private var boosted: Bool { post.actions?.boosted == true || post.actions?.pendingBoost == true }
@@ -53,8 +56,11 @@ struct SocialPostControls: View {
             }
             .buttonStyle(.borderless)
             .labelStyle(.iconOnly)
+            .font(.subheadline)
             .foregroundStyle(.secondary)
             .disabled(updating)
+            // The targets are taller than the room the row takes: they reach into the margins above and below it.
+            .padding(.vertical, -5)
             if post.actions?.approval == "pending" { Text("Waiting for the author to approve your reply.") }
             if post.actions?.approval == "rejected" { Text("The author declined your reply.") }
             if post.actions?.pendingBoost == true {
@@ -116,8 +122,9 @@ struct SocialPostControls: View {
         .sheet(isPresented: $reporting) { ReportScreen(model: model, target: .person(item.author), post: post) }
     }
 
+    /// An action that the post does not allow keeps its place, dimmed, so that each one stays where the reader expects it.
     private func action(
-        _ name: LocalizedStringKey, _ symbol: String, count: Int? = nil, active: Bool = false,
+        _ name: LocalizedStringKey, _ symbol: String, count: Int? = nil, active: Bool = false, allowed: Bool = true,
         perform: @escaping () -> Void
     ) -> some View {
         Button(action: perform) {
@@ -128,30 +135,31 @@ struct SocialPostControls: View {
                 }
             }
             .foregroundStyle(active ? Color.accentColor : Color.secondary)
-            .frame(minWidth: max(targetSize, 44), maxWidth: .infinity, minHeight: max(targetSize, 44))
+            .opacity(allowed ? 1 : 0.4)
+            .frame(
+                minWidth: max(targetSize, 44), maxWidth: .infinity, minHeight: max(targetSize, 44), alignment: .leading
+            )
             .contentShape(Rectangle())
         }
+        .disabled(!allowed)
         .accessibilityLabel(Text(name))
         .accessibilityValue(Text(verbatim: count.map { String($0) } ?? ""))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
+    /// What answers the post, by its weight: a reply, passing it on, then the lighter ones. The rest is in the menu.
     @ViewBuilder private var buttons: some View {
-        let writer = posting.flatMap { $0.account.context == model.account.context ? $0 : nil }
-        if let writer, post.actions?.allowsReply != false, post.unshownParts?.contains(.eventBoard) != true {
-            action("Reply", "arrowshape.turn.up.left", count: post.counts.replies) {
-                writer.open(item, false)
-            }
-            .accessibilityIdentifier("reply-\(post.id)")
+        let mayReply =
+            writer != nil && post.actions?.allowsReply != false && post.unshownParts?.contains(.eventBoard) != true
+        action("Reply", "arrowshape.turn.up.left", count: post.counts.replies, allowed: mayReply) {
+            writer?.open(item, false)
         }
-        if boosted || post.canBoost(by: model.account.accountID) {
-            action(boosted ? "Undo Boost" : "Boost", "arrow.2.squarepath", count: post.counts.boosts, active: boosted) {
-                act(boosted ? .unboost : .boost)
-            }
-        }
-        if let writer, post.canQuote(by: model.account.accountID) {
-            action("Quote Post", "quote.opening") { writer.openQuote(item) }
-                .accessibilityIdentifier("quote-\(post.id)")
+        .accessibilityIdentifier("reply-\(post.id)")
+        action(
+            boosted ? "Undo Boost" : "Boost", "arrow.2.squarepath", count: post.counts.boosts, active: boosted,
+            allowed: boosted || post.canBoost(by: model.account.accountID)
+        ) {
+            act(boosted ? .unboost : .boost)
         }
         action(
             favourite ? "Remove Favourite" : "Favourite", favourite ? "star.fill" : "star",
@@ -163,6 +171,10 @@ struct SocialPostControls: View {
             .accessibilityIdentifier("react-\(post.id)")
             .disabled(pending != nil)
         Menu {
+            if let writer, post.canQuote(by: model.account.accountID) {
+                Button("Quote Post", systemImage: "quote.opening") { writer.openQuote(item) }
+                    .accessibilityIdentifier("quote-\(post.id)")
+            }
             if post.eventID == nil {
                 Button(
                     saved ? LocalizedStringKey("Remove Bookmark") : "Bookmark",
@@ -200,9 +212,10 @@ struct SocialPostControls: View {
             }
         } label: {
             Label("More Actions", systemImage: "ellipsis")
-                .frame(minWidth: max(targetSize, 44), maxWidth: .infinity, minHeight: max(targetSize, 44))
+                .frame(minWidth: max(targetSize, 44), minHeight: max(targetSize, 44), alignment: .trailing)
                 .contentShape(Rectangle())
         }
+        .accessibilityIdentifier("more-\(post.id)")
     }
 
     @ViewBuilder private var moreActions: some View {
