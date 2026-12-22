@@ -23,6 +23,8 @@ enum SocialRoute: Codable, Hashable, Sendable {
     case eventPart(String, EventPart)
     case thread(String)
     case conversation(String)
+    /// A notification of the list, by its ID.
+    case notification(String)
 }
 
 struct SocialPaths: Hashable, Sendable, RawRepresentable {

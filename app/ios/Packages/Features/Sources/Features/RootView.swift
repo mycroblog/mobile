@@ -155,12 +155,13 @@ public struct RootView: View {
     }
 
     @ViewBuilder private var more: some View {
-        if let destination = navigation.overflowDestination, isReader(destination) {
+        // A split view cannot be pushed. In a compact width its list and what it opens are values of the stack of More.
+        if !isCompact, let destination = navigation.overflowDestination, isReader(destination) {
             tabContent(destination, fromMenu: true).id(destination)
         } else {
             NavigationStack(path: overflowPath) {
                 List(layout.menu, id: \.self) { destination in
-                    if isReader(destination) {
+                    if isReader(destination), !isCompact {
                         Button {
                             show(destination)
                         } label: {
@@ -178,10 +179,15 @@ public struct RootView: View {
                     }
                 }
                 .navigationTitle("More")
-                .navigationDestination(for: SocialRoute.self, destination: socialDestination)
+                .navigationDestination(for: SocialRoute.self, destination: menuDestination)
             }
             .id(shownContext)
         }
+    }
+
+    private func readerSource(_ destination: TopLevelDestination) -> ReaderSplitView.Source? {
+        if destination == .notifications, let notifications { return .notifications(notifications) }
+        return timelineModel(of: destination).map { .timeline(destination, $0) }
     }
 
     private func readerStack(_ destination: TopLevelDestination, in context: ReaderContext) -> Binding<PostNavigation>?
@@ -707,6 +713,29 @@ public struct RootView: View {
         }
     }
 
+    /// A screen of the stack of More: a timeline or the notifications, what they opened, or any other screen. The list
+    /// says itself which one it is, since it is still shown while the stack goes back to More.
+    @ViewBuilder private func menuDestination(_ route: SocialRoute) -> some View {
+        let list: TopLevelDestination? = if case .tab(let destination) = route { destination } else { nil }
+        if let context = shownContext, let reader = list ?? navigation.overflowDestination,
+            let source = readerSource(reader), let stack = readerStack(reader, in: context)
+        {
+            Group {
+                if list != nil {
+                    ReaderListScreen(source: source, session: session, navigation: stack, switchAccounts: openAccounts)
+                } else {
+                    ReaderDetailScreen(route: route, source: source, session: session, navigation: stack)
+                }
+            }
+            .environment(
+                \.openNotificationRequests, OpenNotificationRequests { stack.wrappedValue.openPage(.community($0)) }
+            )
+            .id(context)
+        } else {
+            socialDestination(route)
+        }
+    }
+
     @ViewBuilder private func socialDestination(_ route: SocialRoute) -> some View {
         if case .tab(let destination) = route {
             DestinationScreen(
@@ -737,7 +766,11 @@ public struct RootView: View {
         let order = layout
         let visible = navigation.overflowDestination
         return Binding {
-            guard let destination = navigation.overflowDestination, !isReader(destination) else { return [] }
+            guard let destination = navigation.overflowDestination else { return [] }
+            if isReader(destination) {
+                guard isCompact, let context, let reader = readerNavigation(destination, in: context) else { return [] }
+                return [.tab(destination)] + reader.routes(notifications: destination == .notifications)
+            }
             guard session.social(in: context) != nil else { return [.tab(destination)] }
             return [.tab(destination)] + socialPaths[context, destination]
         } set: { path in
@@ -746,12 +779,30 @@ public struct RootView: View {
                 navigation.tab(in: layout) == .overflowList
             else { return }
             guard case .tab(let destination) = path.first else {
-                if let old = navigation.overflowDestination, !isReader(old) { navigation.openMenu(nil) }
+                guard let old = navigation.overflowDestination else { return }
+                if !isReader(old) {
+                    navigation.openMenu(nil)
+                } else if isCompact, let context {
+                    readerStack(old, in: context)?.wrappedValue.close()
+                    navigation.openMenu(nil)
+                }
                 return
             }
             guard layout.menu.contains(destination) else { return }
+            let opened = navigation.overflowDestination != destination
             navigation.openMenu(destination)
-            socialPaths[context, destination] = Array(path.dropFirst())
+            let routes = Array(path.dropFirst())
+            if isReader(destination) {
+                // Opening the list from More shows the list; what was open over it before is over.
+                guard isCompact, let context, let stack = readerStack(destination, in: context) else { return }
+                if opened || routes.isEmpty {
+                    stack.wrappedValue.close()
+                } else {
+                    stack.wrappedValue.show(routes, notifications: destination == .notifications)
+                }
+            } else {
+                socialPaths[context, destination] = routes
+            }
         }
     }
 
