@@ -31,7 +31,6 @@ public struct RootView: View {
     // The media viewer belongs to the scene too, for the same reason.
     @State private var mediaViewer = OpenMediaAction()
     @State private var threadPositions = ThreadPositions()
-    @State private var screens = KeptScreens()
     @State private var window = ShownContext()
     // The open notifications and posts for each account and the server read without one (ADR-0007 §3).
     @SceneStorage("RootView.notificationNavigations") private var notificationNavigations = ContextNavigations()
@@ -234,7 +233,7 @@ public struct RootView: View {
             )
         )
         .environment(\.openMedia, mediaViewer)
-        .modifier(KeepsPlaces(positions: threadPositions, screens: screens))
+        .modifier(KeepsPlaces(positions: threadPositions, screens: window.screens))
         .environment(\.socialModel, session.social(in: shownContext))
         .opensScreens(open)
         .opensLinksInAppBrowser()
@@ -354,6 +353,11 @@ public struct RootView: View {
             await session.model(of: .home, in: notifications.context)?.followWhileVisible()
             await observation
         }
+        .task(id: scenePhase.isOnScreen) {
+            while scenePhase.isOnScreen, (try? await Task.sleep(for: .seconds(60))) != nil {
+                await session.pruneIfDue()
+            }
+        }
         .onChange(of: shownContext, initial: true) { _, context in
             window.context = context
             session.track(window)
@@ -391,7 +395,7 @@ public struct RootView: View {
         }
         .onAppear(perform: restoreServerLookup)
         .onAppear(perform: dropRemovedContexts)
-        .onChange(of: openScreens) { _, open in if let shownContext { screens.keep(open, in: shownContext) } }
+        .onChange(of: openScreens) { _, open in if let shownContext { window.screens.keep(open, in: shownContext) } }
         .onChange(of: remainingContexts) { dropRemovedContexts() }
         .onChange(of: layout) {
             tabsChangedAt = .now
@@ -685,7 +689,7 @@ public struct RootView: View {
         localTimelineNavigations.keep(only: contexts)
         federatedTimelineNavigations.keep(only: contexts)
         threadPositions.keep(only: contexts)
-        screens.keep(only: contexts)
+        window.screens.keep(only: contexts)
     }
 
     /// The screens open in any destination of the shown context.

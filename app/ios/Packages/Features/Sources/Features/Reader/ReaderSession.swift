@@ -7,10 +7,11 @@ public enum PushPermission: Sendable {
     case notAsked, allowed, denied
 }
 
-/// The context that one window shows. The window holds it.
+/// The context that one window shows, and what it keeps of its screens. The window holds it.
 @Observable
 final class ShownContext {
     var context: ReaderContext?
+    let screens = KeptScreens()
 }
 
 /// The readers of the app: the server read without an account, the signed-in accounts, and the models of their
@@ -70,6 +71,7 @@ public final class ReaderSession {
     /// More threads than a window keeps open at once.
     private static let maxThreadModels = 32
     @ObservationIgnored private var refreshedAt: Date?
+    @ObservationIgnored private var prunedAt = Date.now
     private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
 
     private struct ThreadKey: Hashable {
@@ -205,7 +207,33 @@ public final class ReaderSession {
 
     /// Cuts the stored timelines to their limit (ADR-0008 §3); the app calls it at launch.
     public func prune() async {
+        prunedAt = .now
         try? await sync?.prune()
+    }
+
+    /// How long the lists may grow while the app is used.
+    static let pruneInterval: TimeInterval = 10 * 60
+
+    /// Cuts the lists that grew since the last time, but none near where a window is in it. A window on screen calls it
+    /// from time to time.
+    func pruneIfDue(now: Date = .now) async {
+        guard now.timeIntervalSince(prunedAt) >= Self.pruneInterval else { return }
+        prunedAt = now
+        for context in accounts.map(\.context) + [server?.context].compactMap({ $0 }) {
+            try? await sync(of: context)?.prune(keeping: placesInUse(in: context), in: context)
+        }
+    }
+
+    /// The entries of the lists of `context` where a window is, and the posts whose threads were opened last.
+    private func placesInUse(in context: ReaderContext) -> Set<String> {
+        var places = Set(windows.compactMap(\.window).flatMap { $0.screens.places(in: context) })
+        // A group of notifications is no entry of the store, but its members are.
+        for group in NotificationGroup.rows(notificationModels[context]?.snapshot.items ?? [], mentions: false)
+        where places.contains(group.id) { places.formUnion(group.items.map(\.id)) }
+        for (key, model) in timelineModels where key.context == context {
+            if let position = model.savedPosition { places.insert(position.anchorID) }
+        }
+        return places.union(recentThreads.filter { $0.context == context }.map(\.postID))
     }
 
     // MARK: Accounts

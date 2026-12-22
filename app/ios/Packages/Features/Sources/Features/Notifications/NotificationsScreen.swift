@@ -226,7 +226,7 @@ struct NotificationsScreen: View {
             Task { await model.markRead(members) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                NotificationSummary(item: item, additional: members.count - 1)
+                NotificationSummary(item: item, additional: members.count - 1).equatable()
                 if members.contains(where: { model.failedReads.contains($0.id) && !$0.isRead }) {
                     Text("Could not mark as read. Tap to try again.")
                         .font(.footnote)
@@ -241,6 +241,12 @@ struct NotificationsScreen: View {
         .accessibilityIdentifier("notification-\(item.id)")
         .accessibilityAddTraits(members.contains(where: { $0.id == selection }) ? .isSelected : [])
         .accessibilityValue(item.isRead ? Text("Read") : Text("Unread"))
+    }
+}
+
+extension NotificationSummary: Equatable {
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.item == other.item && one.additional == other.additional
     }
 }
 

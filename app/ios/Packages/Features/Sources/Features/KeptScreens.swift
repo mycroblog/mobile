@@ -44,6 +44,11 @@ final class KeptScreens {
         changed()
     }
 
+    /// The rows where the reader is in the lists of `context`.
+    func places(in context: ReaderContext) -> [String] {
+        states[context.key]?.values.compactMap { $0.place?.position.anchorID } ?? []
+    }
+
     fileprivate static func key(_ screen: SocialRoute) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

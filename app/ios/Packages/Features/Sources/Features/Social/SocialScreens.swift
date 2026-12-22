@@ -458,7 +458,7 @@ struct SocialList<Header: View>: View {
             SocialPost(model: model, item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
         case .conversation(let conversation):
             NavigationLink(value: SocialRoute.conversation(conversation.id)) {
-                ConversationSummary(conversation: conversation, reader: model.account.accountID)
+                ConversationSummary(conversation: conversation, reader: model.account.accountID).equatable()
             }
             .swipeActions(allowsFullSwipe: false) {
                 Button("Hide", systemImage: "eye.slash") { hiding = conversation }.tint(.red)
@@ -583,7 +583,13 @@ private struct SocialPost: View {
     }
 }
 
-private struct ConversationSummary: View {
+extension ConversationSummary: Equatable {
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.conversation == other.conversation && one.reader == other.reader
+    }
+}
+
+struct ConversationSummary: View {
     let conversation: Conversation
     let reader: String
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44

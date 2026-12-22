@@ -181,7 +181,9 @@ struct ReaderListScreen: View {
         case .timeline(let destination, let model):
             TimelineScreen(
                 model: model, title: destination.title, selection: selection,
-                open: { navigation.open($0) })
+                open: { navigation.open($0) }
+            )
+            .keepsScreen(.tab(destination), in: model.context)
         case .notifications(let model):
             NotificationsScreen(
                 model: model, selection: selection, requestPush: session.requestPush,

@@ -1,8 +1,9 @@
 import AppData
 import Domain
-import Features
 import Foundation
 import Testing
+
+@testable import Features
 
 /// The reader who has not signed in: the destinations of the public timelines appear only as the chosen server offers
 /// them to anonymous readers, and not after one answers 404 (ADR-0002 §6); the server and the timeline come back after a
@@ -118,5 +119,45 @@ struct ReaderSessionTests {
         #expect(restored.hasReadStore)
         offline.release()
         #expect(await eventually { restored.items.map(\.id) == ["p4", "p3", "p2", "p1"] })
+    }
+}
+
+/// How the lists are cut while the app is used (#119).
+@MainActor
+struct SessionPruningTests {
+    @Test func theListsAreCutNowAndThenButNotWhereAWindowIs() async throws {
+        let store = try TimelineStore.inMemory()
+        let suite = DefaultsSuite()
+        let posts = postIDs(1300)
+        let session = try ReaderSessionTests.session(
+            suite: suite, source: StubTimelineSource(list: posts, pageSize: 1100), store: store)
+        session.choose(
+            ReaderSessionTests.address, instance: ReaderSessionTests.instance(local: .everyone, federated: .off))
+        let context = try #require(session.server?.context)
+        let model = try #require(session.model(of: .local))
+        await model.refresh()
+        #expect(try await store.entryIDs(of: .local, in: context).count == 1100)
+
+        await session.pruneIfDue()
+        #expect(try await store.entryIDs(of: .local, in: context).count == 1100, "it is too early")
+        var now = Date.now.addingTimeInterval(ReaderSession.pruneInterval)
+        model.save(position: ReadingPosition(anchorID: posts[800]))
+        await session.pruneIfDue(now: now)
+        #expect(try await store.entryIDs(of: .local, in: context).count == 1100)
+
+        // Another window is further down than the one that the timeline keeps the place of.
+        let window = ShownContext()
+        session.track(window)
+        let screen: KeptScreen? = KeptScreen(.tab(.localTimeline), in: context, of: window.screens)
+        screen.keep(ReadingPosition(anchorID: posts[900]), in: "local")
+        model.save(position: nil)
+        now += ReaderSession.pruneInterval
+        await session.pruneIfDue(now: now)
+        #expect(try await store.entryIDs(of: .local, in: context).count == 1100)
+
+        screen.keep(nil, in: "local")
+        now += ReaderSession.pruneInterval
+        await session.pruneIfDue(now: now)
+        #expect(try await store.entryIDs(of: .local, in: context) == Array(posts.prefix(1000)))
     }
 }

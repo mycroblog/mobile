@@ -434,7 +434,10 @@ final class SocialResults {
             do {
                 for try await page in feeds.observe(feed) {
                     guard !Task.isCancelled else { break }
+                    // The store may let the list go while another screen covers it.
+                    let isGone = page.entries.isEmpty && page.nextCursor == nil && !entries.isEmpty
                     show(page)
+                    if isGone, pages > 0, !loading { await load(feed, using: model) }
                 }
             } catch {
                 if !Task.isCancelled { self.error = socialError(error) }
