@@ -5,6 +5,8 @@ struct ProfileScreen: View {
     let model: SocialModel
     let id: String
     @State private var profile: AccountProfile?
+    /// The person as the posts show them, until the profile is here.
+    @State private var known: Account?
     @State private var editing = false
     @State private var choosingMute = false
     @State private var mutedHost: String?
@@ -27,7 +29,8 @@ struct ProfileScreen: View {
     private var relationship: Relationship? { model.relationships[id] }
     private var title: String {
         if own { return model.account.address }
-        return profile?.account.handle ?? profile?.account.displayName.plainText ?? ""
+        let account = profile?.account ?? known
+        return account?.handle ?? account?.displayName.plainText ?? ""
     }
 
     var body: some View {
@@ -100,8 +103,9 @@ struct ProfileScreen: View {
                         }
                     }
                 }
-            } else if error == nil {
-                ProgressView()
+            } else {
+                if let known { AccountLabel(account: known) }
+                if error == nil { ProgressView() }
             }
             if let error {
                 SocialFailure(message: error) { Task { await load() } }
@@ -216,6 +220,7 @@ struct ProfileScreen: View {
     /// The stored profile shows at once. Its editable source comes only from the server.
     private func observe() async {
         guard let feeds = model.feeds else { return }
+        known = await feeds.account(id)
         do {
             for try await records in feeds.records(.profile, id: id, as: AccountProfile.self) {
                 guard !Task.isCancelled else { return }

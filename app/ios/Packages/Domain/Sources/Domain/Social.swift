@@ -337,6 +337,8 @@ public protocol SocialFeeds: Sendable {
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error>
     /// Reads the page at `cursor`, or the newest `pages` pages without one. Returns how many pages it read.
     @discardableResult func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int
+    /// Who the stored posts and lists say that `id` is.
+    func account(_ id: String) async -> Account?
     /// Takes one entry out of a stored feed, after the server did.
     func remove(_ id: String, from feed: SocialFeed) async throws
     /// The records of `kind`, or only the one with `id`, in the order of the server.
