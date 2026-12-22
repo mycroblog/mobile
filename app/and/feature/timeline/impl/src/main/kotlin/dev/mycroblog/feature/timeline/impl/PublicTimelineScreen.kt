@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.mycroblog.core.designsystem.ComposeButton
 import dev.mycroblog.core.designsystem.LoadingState
+import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OnTabReselected
 import dev.mycroblog.core.designsystem.ReaderControls
@@ -274,9 +275,11 @@ private fun Posts(
     val atTop by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
+    // A list that scrolls would take the row of an open menu or picker away.
+    val busy = LocalRowDialogs.current?.busy == true
     SideEffect {
         if (waiting == 0) presented = first
-        if (waiting > 0 && auto && atTop && uiState.positionReady && !listState.isScrollInProgress) {
+        if (waiting > 0 && auto && !busy && atTop && uiState.positionReady && !listState.isScrollInProgress) {
             listState.requestScrollToItem(0)
             presented = first
         }

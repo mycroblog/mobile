@@ -21,6 +21,7 @@ import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.SocialTag
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelineStore
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Before
@@ -55,7 +56,8 @@ class FeedReturnTest {
     @Before
     fun open() {
         // The entry of the back stack keeps the model while another screen covers it.
-        val model = SocialViewModel(socials, unused<SocialActions>(), Writes(SignedIn(context)))
+        val model =
+            SocialViewModel(socials, unused<SocialActions>(), Writes(SignedIn(context)), unused<TimelineStore>())
         val empty = EmptyFeed("Nothing here", Icons.Outlined.Tag)
         compose.setContent {
             MaterialTheme {

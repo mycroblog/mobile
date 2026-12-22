@@ -9,13 +9,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
+import dev.mycroblog.core.model.PendingAction
+import dev.mycroblog.core.model.PostCounts
+import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.SocialActions
@@ -23,11 +29,14 @@ import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.TimelineStore
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.Writes
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +68,15 @@ class NotificationsListTest {
         override suspend fun requests(context: ReaderContext, previous: NotificationRequests) = previous
     }
 
+    private val asked = mutableListOf<List<String>>()
+    private var following: Set<String>? = emptySet()
+    private val socials = object : Socials by unused() {
+        override suspend fun followed(context: ReaderContext, ids: List<String>) = following.also { asked += ids }
+    }
+    private val actions = object : SocialActions by unused() {
+        override fun pending(context: ReaderContext) = flowOf(emptyList<PendingAction>())
+    }
+
     private fun person(number: Int) =
         Account("$number", listOf(TextRun("Person $number.")), "@p$number", null, emptyList(), null)
     private fun accepted(number: Int) = NotificationItem("$number", "follow_accepted", 0, true, person(number), null)
@@ -71,14 +89,14 @@ class NotificationsListTest {
                 override val accounts = flowOf(emptyList<SignedInAccount>())
             },
         )
-        val social = SocialViewModel(unused<Socials>(), unused<SocialActions>(), writes)
-        val model = NotificationsViewModel(source, unused(), writes)
+        val social = SocialViewModel(socials, actions, writes, unused<TimelineStore>())
+        val model = NotificationsViewModel(source, socials, writes)
         compose.setContent {
             MaterialTheme {
                 val entries = rememberSaveableStateHolder()
                 if (shown) {
                     entries.SaveableStateProvider("notifications") {
-                        NotificationsScreen(context, model, null, null, {}, {}, social) {}
+                        RowDialogHost { NotificationsScreen(context, model, null, null, {}, {}, social) {} }
                     }
                 }
             }
@@ -96,6 +114,35 @@ class NotificationsListTest {
         items.tryEmit((101 downTo 1).map(::accepted))
         shown = true
         row(50).assertIsDisplayed()
+    }
+
+    private fun favourite(number: Int): NotificationItem {
+        val record = PostRecord(
+            "post", "me", null, 0, null, null, emptyList(), false, emptyList(), 0, false, PostCounts(0, 0, 0),
+            emptyList(),
+        )
+        val post = TimelinePost("post", null, person(0).copy(id = "me"), record)
+        return NotificationItem("$number", "favourite", 0, true, person(number), post)
+    }
+
+    @Test
+    fun theMenuOfAGroupStaysOpenWhenSomeoneJoinsIt() {
+        items.tryEmit(listOf(favourite(1)))
+        // The last one is of the screen.
+        compose.onAllNodesWithContentDescription("More options")[0].performClick()
+        compose.onNodeWithText("Dismiss").assertExists()
+        items.tryEmit(listOf(favourite(2), favourite(1)))
+        row(2).assertExists()
+        compose.onNodeWithText("Dismiss").assertExists()
+    }
+
+    @Test
+    fun followingBackIsOfferedOnlyForPeopleWhoAreNotFollowed() {
+        following = setOf("1")
+        items.tryEmit(listOf(2, 1).map { accepted(it).copy(type = "follow") })
+        compose.onNodeWithText("Follow back").assertIsDisplayed()
+        compose.onNodeWithText("Following").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(listOf("2", "1")), asked) }
     }
 
     @Test

@@ -52,6 +52,7 @@ import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.SectionHeader
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftMedia
@@ -213,8 +214,22 @@ internal fun OutgoingRow(
     modifier: Modifier = Modifier,
 ) {
     val failure = post.failure
-    var discarding by rememberSaveable(post.id) { mutableStateOf(false) }
-    var appealing by rememberSaveable(post.id) { mutableStateOf(false) }
+    val discard = rememberRowDialog("discard:${post.id}") { close ->
+        ConfirmDialog(
+            title = stringResource(R.string.outbox_discard_title),
+            message = stringResource(R.string.outbox_discard_message),
+            confirm = stringResource(R.string.compose_discard),
+            destructive = true,
+            onConfirm = {
+                close()
+                viewModel.discard(context, post)
+            },
+            onDismiss = close,
+        )
+    }
+    val appeal = rememberRowDialog("appeal:${post.id}") { close ->
+        post.draft.refusalId?.let { AppealDialog(viewModel.moderation, context, it, post.draft.text, close) }
+    }
     // A draft to delete is not one to write on.
     val editable = failure != null && post.delivery.kind != DeliveryKind.DELETE_DRAFT
     val open = {
@@ -263,9 +278,9 @@ internal fun OutgoingRow(
                 OverflowMenu(
                     listOfNotNull(
                         post.draft.refusalId?.let {
-                            MenuAction(stringResource(R.string.compose_appeal)) { appealing = true }
+                            MenuAction(stringResource(R.string.compose_appeal), onClick = appeal)
                         },
-                        MenuAction(stringResource(R.string.compose_discard), destructive = true) { discarding = true },
+                        MenuAction(stringResource(R.string.compose_discard), destructive = true, onClick = discard),
                     ),
                 )
             }
@@ -281,23 +296,6 @@ internal fun OutgoingRow(
                 }
             }
         }
-    }
-    if (discarding) {
-        ConfirmDialog(
-            title = stringResource(R.string.outbox_discard_title),
-            message = stringResource(R.string.outbox_discard_message),
-            confirm = stringResource(R.string.compose_discard),
-            destructive = true,
-            onConfirm = {
-                discarding = false
-                viewModel.discard(context, post)
-            },
-            onDismiss = { discarding = false },
-        )
-    }
-    val decision = post.draft.refusalId
-    if (appealing && decision != null) {
-        AppealDialog(viewModel.moderation, context, decision, post.draft.text) { appealing = false }
     }
 }
 

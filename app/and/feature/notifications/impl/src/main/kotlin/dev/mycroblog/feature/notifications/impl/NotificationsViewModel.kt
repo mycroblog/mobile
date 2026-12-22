@@ -79,6 +79,18 @@ class NotificationsViewModel @Inject constructor(
         requests = source.requests(context, requests)
     }
 
+    /** Whether the reader follows a new follower. Nothing is offered before it was asked. */
+    internal val followed = mutableStateMapOf<String, Boolean>()
+
+    /** Asks about the [people] who are not known to be followed, as the reader may have followed them elsewhere. */
+    internal suspend fun checkFollowed(context: ReaderContext, people: List<String>) {
+        val asked = people.filter { followed[it] != true }
+        if (asked.isEmpty()) return
+        val answer = social.followed(context, asked)
+        // Without an answer the offer does no harm: following twice is following once.
+        for (id in asked) followed[id] = if (answer == null) followed[id] == true else id in answer
+    }
+
     /** What a request asks to decide on. */
     private fun subject(item: NotificationItem): String? =
         if (item.type == "follow_request") item.account?.id else item.details.interactionId

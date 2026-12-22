@@ -153,7 +153,7 @@ internal fun DetailSheet(
             val shown = page.entries.filter { filter == null || it.reaction?.name == filter }
             itemsIndexed(shown) { index, entry ->
                 if (index > 0 && kind != PostDetail.REACTIONS) HorizontalDivider()
-                DetailEntry(entry, {
+                DetailEntry(context, entry, {
                     close()
                     routes.profile(it)
                 }, {
@@ -234,6 +234,7 @@ private fun ReactionFilter(entries: List<PostDetailEntry>, selected: String?, se
 
 @Composable
 private fun DetailEntry(
+    context: ReaderContext,
     entry: PostDetailEntry,
     profile: (String) -> Unit,
     open: (String) -> Unit,
@@ -255,7 +256,7 @@ private fun DetailEntry(
         )
 
         post != null -> Column {
-            SocialPost(post, open, { id, _ -> open(id) }, showDivider = false)
+            SocialPost(post, open, { id, _ -> open(id) }, context, showDivider = false, actions = false)
             if (entry.approved) {
                 TextButton(revoke, Modifier.align(Alignment.End).padding(end = 8.dp)) {
                     Text(stringResource(R.string.post_revoke))

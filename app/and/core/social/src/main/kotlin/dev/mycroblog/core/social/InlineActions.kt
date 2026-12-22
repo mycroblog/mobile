@@ -25,9 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,6 +45,7 @@ import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.core.designsystem.post.ReactionChips
 import dev.mycroblog.core.designsystem.post.compactCount
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
@@ -71,7 +69,6 @@ fun InlineActions(
         return
     }
     val model = hiltViewModel<SocialViewModel>()
-    var picking by remember(context, post.id) { mutableStateOf(false) }
     val queue by model.pending(context).collectAsStateWithLifecycle()
     val pending = queue.firstOrNull {
         it.action.id == post.id && !it.failed &&
@@ -79,6 +76,17 @@ fun InlineActions(
     }
     val favourite = pending?.let { it.action.kind == ActionKind.FAVOURITE } ?: post.favourited
     fun send(action: SocialAction) = model.act(context, action)
+    val pick = rememberRowDialog("react:${post.id}") { close ->
+        EmojiDialog(context, close) { code ->
+            send(
+                if (code.trim(':') == post.reaction) {
+                    SocialAction(ActionKind.UNREACT, post.id)
+                } else {
+                    SocialAction(ActionKind.REACT, post.id, code)
+                },
+            )
+        }
+    }
     // Another change of this post waits for the one on its way. Those of other posts do not.
     val ready = !model.sending(context, post.id)
     ReactionChips(post, ready && pending == null, ::send)
@@ -113,19 +121,9 @@ fun InlineActions(
             Modifier.testTag("react-${post.id}"),
             active = post.reaction != null,
             allowed = ready && pending == null,
-        ) { picking = true }
+            onClick = pick,
+        )
         menu(savingActions(context, post, onQuote, ::send))
-    }
-    if (picking) {
-        EmojiDialog(context, { picking = false }) { code ->
-            send(
-                if (code.trim(':') == post.reaction) {
-                    SocialAction(ActionKind.UNREACT, post.id)
-                } else {
-                    SocialAction(ActionKind.REACT, post.id, code)
-                },
-            )
-        }
     }
 }
 

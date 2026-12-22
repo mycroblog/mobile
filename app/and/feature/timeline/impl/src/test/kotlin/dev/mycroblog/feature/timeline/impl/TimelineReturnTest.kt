@@ -8,11 +8,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import dev.mycroblog.core.designsystem.LocalReaderOptions
+import dev.mycroblog.core.designsystem.MenuAction
+import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.DisplayOptions
@@ -56,6 +62,7 @@ class TimelineReturnTest {
     private val author = Account("author", emptyList(), "@author", null, emptyList(), null)
     private val store = Store()
     private var shown by mutableStateOf(true)
+    private var menu by mutableStateOf(false)
     private var options by mutableStateOf(DisplayOptions())
 
     private fun posts(range: IntProgression) = range.map { number ->
@@ -101,7 +108,10 @@ class TimelineReturnTest {
                     val entries = rememberSaveableStateHolder()
                     if (shown) {
                         entries.SaveableStateProvider("home") {
-                            PublicTimelineRoute("Local", model, null, {}, {}, {})
+                            RowDialogHost {
+                                PublicTimelineRoute("Local", model, null, {}, {}, {})
+                                if (menu) OverflowMenu(listOf(MenuAction("Entry") {}))
+                            }
                         }
                     }
                 }
@@ -145,6 +155,23 @@ class TimelineReturnTest {
         post(50).assertIsDisplayed()
         compose.mainClock.advanceTimeBy(5_000)
         assertEquals(setOf("50"), store.saved.map { it.anchorId }.toSet())
+    }
+
+    @Test
+    fun newPostsDoNotMoveTheListUnderAnOpenMenu() {
+        store.posts.tryEmit(posts(100 downTo 1))
+        open()
+        store.posts.tryEmit(posts(101 downTo 1))
+        compose.waitForIdle()
+        post(101).assertIsDisplayed()
+        menu = true
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Entry").assertIsDisplayed()
+        store.posts.tryEmit(posts(120 downTo 1))
+        compose.waitForIdle()
+        post(120).assertIsNotDisplayed()
+        post(101).assertIsDisplayed()
+        compose.onNodeWithText("Entry").assertIsDisplayed()
     }
 
     @Test

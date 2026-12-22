@@ -12,6 +12,7 @@ import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SearchOptions
@@ -23,6 +24,7 @@ import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelineStore
 import dev.mycroblog.core.model.adds
 import java.util.UUID
 import javax.inject.Inject
@@ -70,6 +72,7 @@ class SocialViewModel @Inject constructor(
     private val repository: Socials,
     private val actions: SocialActions,
     private val writes: Writes,
+    private val timelines: TimelineStore,
 ) : ViewModel() {
     private val loads = mutableMapOf<Pair<ReaderContext, SocialFeed>, FeedLoad>()
     private val shown = mutableMapOf<String, Pair<ReaderContext, SocialFeed>>()
@@ -146,6 +149,18 @@ class SocialViewModel @Inject constructor(
 
     fun pending(context: ReaderContext) = queues.getOrPut(context) {
         actions.pending(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), emptyList())
+    }
+
+    private val opened = mutableMapOf<ReaderContext, StateFlow<Map<String, PostState>>>()
+
+    /** What the reader opened of the posts, by their IDs, on whichever screen it was. */
+    fun postStates(context: ReaderContext): StateFlow<Map<String, PostState>> = opened.getOrPut(context) {
+        timelines.postStates(context)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), emptyMap())
+    }
+
+    fun setPostState(context: ReaderContext, post: String, state: PostState) {
+        viewModelScope.launch { timelines.setPostState(context, post, state) }
     }
 
     suspend fun search(context: ReaderContext, feed: SocialFeed) = repository.load(context, feed)

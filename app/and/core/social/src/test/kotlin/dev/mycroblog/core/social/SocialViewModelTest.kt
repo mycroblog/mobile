@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelStore
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.PostDetailRequest
+import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SearchOptions
@@ -14,14 +15,23 @@ import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.Socials
+import dev.mycroblog.core.model.StoredTimeline
+import dev.mycroblog.core.model.Timeline
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelinePosition
+import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.TimelineStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -62,6 +72,7 @@ class SocialViewModelTest {
         override suspend fun searchOptions(context: ReaderContext) = SearchOptionsResult(SearchOptions())
         override fun unreadConversations(context: ReaderContext) = flowOf(0)
         override suspend fun followConversations(context: ReaderContext) = Unit
+        override suspend fun followed(context: ReaderContext, ids: List<String>) = emptySet<String>()
     }
 
     private val actions = object : SocialActions {
@@ -80,6 +91,19 @@ class SocialViewModelTest {
     /** The answers that wait until a test gives them. */
     private val held = mutableMapOf<SocialAction, CompletableDeferred<TimelineLoad>>()
     private val accounts = SignedIn(context)
+    private val opened = MutableStateFlow(emptyMap<String, PostState>())
+    private val timelines = object : TimelineStore {
+        override fun posts(context: ReaderContext, timeline: Timeline) = emptyFlow<List<TimelinePost>>()
+        override fun state(context: ReaderContext, timeline: Timeline) = emptyFlow<StoredTimeline>()
+        override suspend fun position(context: ReaderContext, timeline: Timeline): TimelinePosition? = null
+        override suspend fun savePosition(context: ReaderContext, timeline: Timeline, position: TimelinePosition?) =
+            Unit
+
+        override fun postStates(context: ReaderContext) = opened
+        override suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) {
+            opened.value += postId to state
+        }
+    }
     private val screens = ViewModelStore()
     private lateinit var writes: Writes
     private lateinit var model: SocialViewModel
@@ -88,7 +112,7 @@ class SocialViewModelTest {
     fun open() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         writes = Writes(accounts)
-        model = SocialViewModel(socials, actions, writes)
+        model = SocialViewModel(socials, actions, writes, timelines)
         screens.put("screen", model)
     }
 
@@ -160,7 +184,7 @@ class SocialViewModelTest {
         model.act(context, block)
         screens.clear()
         // The next screen of the person sees that it is on its way.
-        assertTrue(SocialViewModel(socials, actions, writes).sending(context, "person"))
+        assertTrue(SocialViewModel(socials, actions, writes, timelines).sending(context, "person"))
         blocking.complete(offline)
         val failed = writes.failures.single()
         assertEquals(TimelineFailure.NoAnswer, failed.failure)
@@ -195,6 +219,13 @@ class SocialViewModelTest {
         assertEquals(listOf(block, boost), sent)
         assertTrue(writes.failures.isEmpty())
         assertFalse(model.sending(context, "post"))
+    }
+
+    @Test
+    fun whatIsOpenedOfAPostIsOpenOnEveryScreen() = runTest {
+        val other = SocialViewModel(socials, actions, writes, timelines)
+        model.setPostState(context, "post", PostState(contentOpen = true))
+        assertEquals(PostState(contentOpen = true), other.postStates(context).first { it.isNotEmpty() }["post"])
     }
 
     @Test

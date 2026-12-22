@@ -83,6 +83,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.lifecycle.withResumed
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
@@ -93,6 +94,7 @@ import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.LocalInCall
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.ReaderActions
+import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -123,6 +125,8 @@ import dev.mycroblog.feature.timeline.impl.timelineEntries
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
 import dev.mycroblog.feature.voice.impl.VoiceCallBar
 import dev.mycroblog.feature.voice.impl.voiceEntries
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -328,10 +332,11 @@ private fun ContextRoot(
                 notifications.follow(reader)
             }
         }
-        val state by remember(reader) { notifications.state(reader) }.collectAsStateWithLifecycle(null)
+        val news by remember(reader) { notifications.state(reader).map { it.unreadCount }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(0)
         val conversations by remember(reader) { messages.unread(reader) }.collectAsStateWithLifecycle(0)
         mapOf(
-            TopLevelDestination.NOTIFICATIONS to (state?.unreadCount ?: 0),
+            TopLevelDestination.NOTIFICATIONS to news,
             TopLevelDestination.MESSAGES to conversations,
         )
     } else {
@@ -427,6 +432,10 @@ private fun ContextRoot(
         }
         entry<MoreKey> { MoreScreen(state.moreItems, state::select, unread) }
     }
+    // Inside the other two, so that what the rows of a screen open keeps its state and models with it.
+    val rowDialogs = remember {
+        NavEntryDecorator<NavKey>(decorate = { entry -> RowDialogHost { entry.Content() } })
+    }
     // Each back stack keeps the saved state and the ViewModels of its entries while another one is shown.
     val entries = (state.stacks.values + listOf(state.moreStack)).associateWith { stack ->
         rememberDecoratedNavEntries(
@@ -434,6 +443,7 @@ private fun ContextRoot(
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
+                rowDialogs,
             ),
             entryProvider = entryProvider,
         )

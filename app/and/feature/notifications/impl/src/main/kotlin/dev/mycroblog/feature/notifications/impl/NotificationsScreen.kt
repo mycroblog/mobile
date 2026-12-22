@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -69,6 +70,7 @@ import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
@@ -219,7 +221,10 @@ private fun Inbox(
     val followNewest = remember(context, newest, mentions) {
         Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
     }
-    LaunchedEffect(context, newest) { if (followNewest && newest != null) list.scrollToItem(0) }
+    val busy by rememberUpdatedState(LocalRowDialogs.current?.busy == true)
+    LaunchedEffect(context, newest) { if (followNewest && !busy && newest != null) list.scrollToItem(0) }
+    val followers = groups.filter { it.latest.type == "follow" }.mapNotNull { it.latest.account?.id }.distinct()
+    LaunchedEffect(context, followers) { model.checkFollowed(context, followers) }
     LoadOlderAtEnd(
         list,
         page.hasOlder && !model.loading && !model.loadingOlder && model.olderFailure == null,
@@ -262,7 +267,7 @@ private fun Inbox(
                     }
                 }
             }
-            items(groups, key = { it.latest.id }, contentType = { "notification" }) { group ->
+            items(groups, key = { it.key }, contentType = { "notification" }) { group ->
                 NotificationRow(context, group, model, social, profile) { open(group) }
                 HorizontalDivider()
             }

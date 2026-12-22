@@ -32,11 +32,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +61,7 @@ import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.EmojiRun
+import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialMessage
@@ -106,18 +104,31 @@ fun SocialError(failure: TimelineFailure?) {
     Text(failureMessage(failure), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
 }
 
+/** A post of a list. What the reader opens of it stays open on every other screen. */
 @Composable
 fun SocialPost(
     item: TimelinePost,
     open: (String) -> Unit,
     media: (String, Int) -> Unit,
-    context: ReaderContext? = null,
+    context: ReaderContext,
     showDivider: Boolean = true,
+    actions: Boolean = true,
 ) {
-    var content by rememberSaveable(item.id) { mutableStateOf(false) }
-    var sensitive by rememberSaveable(item.id) { mutableStateOf(false) }
+    val model = hiltViewModel<SocialViewModel>()
+    val id = item.post.id
+    val states by model.postStates(context).collectAsStateWithLifecycle()
+    val state = states[id] ?: PostState()
     FeedPost(
-        item, context, content, { content = !content }, sensitive, { sensitive = !sensitive }, open, media, showDivider,
+        item,
+        context,
+        state.contentOpen,
+        { model.setPostState(context, id, state.copy(contentOpen = !state.contentOpen)) },
+        state.mediaShown,
+        { model.setPostState(context, id, state.copy(mediaShown = !state.mediaShown)) },
+        open,
+        media,
+        showDivider,
+        actions,
     )
 }
 
@@ -132,8 +143,9 @@ fun FeedPost(
     open: (String) -> Unit,
     media: (String, Int) -> Unit,
     showDivider: Boolean = true,
+    offersActions: Boolean = true,
 ) {
-    val actions = LocalReaderActions.current
+    val actions = LocalReaderActions.current.takeIf { offersActions }
     val controls: (@Composable () -> Unit)? =
         if (actions != null && context?.accountId != null && actions.account?.context == context &&
             actions.account?.needsSignIn == false

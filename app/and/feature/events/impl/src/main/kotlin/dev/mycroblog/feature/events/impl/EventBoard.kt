@@ -22,9 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.OutgoingPost
@@ -113,16 +112,15 @@ internal fun EventScreen.Board(id: String) {
 private fun EventScreen.WaitingPost(post: OutgoingPost, edit: () -> Unit) {
     val failed = post.failure != null
     val enabled = post.id !in model.pending
-    var discarding by rememberSaveable(post.id) { mutableStateOf(false) }
-    if (discarding) {
+    val discard = rememberRowDialog("discard:${post.id}") { close ->
         ConfirmDialog(
             title = stringResource(R.string.event_discard_title),
             confirm = stringResource(R.string.event_discard),
             onConfirm = {
-                discarding = false
+                close()
                 model.discard(post)
             },
-            onDismiss = { discarding = false },
+            onDismiss = close,
             destructive = true,
         )
     }
@@ -145,9 +143,12 @@ private fun EventScreen.WaitingPost(post: OutgoingPost, edit: () -> Unit) {
             if (failed) {
                 OverflowMenu(
                     listOf(
-                        MenuAction(stringResource(R.string.event_discard), enabled = enabled, destructive = true) {
-                            discarding = true
-                        },
+                        MenuAction(
+                            stringResource(R.string.event_discard),
+                            enabled = enabled,
+                            destructive = true,
+                            onClick = discard,
+                        ),
                     ),
                 )
             } else {

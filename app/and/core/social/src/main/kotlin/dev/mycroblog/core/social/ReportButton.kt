@@ -44,6 +44,7 @@ import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.RadioRow
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.ModerationFailure
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportDraft
@@ -158,7 +159,6 @@ internal class ReportModel @Inject constructor(private val service: Reports, pri
 @Composable
 fun reportAction(context: ReaderContext, target: ReportTarget): List<MenuAction> {
     if (context.accountId == null || context.accountId == target.accountId) return emptyList()
-    var open by rememberSaveable(context.key, target.accountId) { mutableStateOf(false) }
     val label = stringResource(
         when (target) {
             is ReportTarget.Event -> R.string.report_event
@@ -166,8 +166,13 @@ fun reportAction(context: ReaderContext, target: ReportTarget): List<MenuAction>
             is ReportTarget.Person -> if (target.post == null) R.string.report_account else R.string.report_post
         },
     )
-    if (open) ReportForm(context, target, label) { open = false }
-    return listOf(MenuAction(label, Icons.Outlined.Flag, destructive = true) { open = true })
+    val about = when (target) {
+        is ReportTarget.Event -> target.id
+        is ReportTarget.Voice -> target.id
+        is ReportTarget.Person -> target.post?.post?.id ?: target.accountId
+    }
+    val open = rememberRowDialog("report:$about") { close -> ReportForm(context, target, label, close) }
+    return listOf(MenuAction(label, Icons.Outlined.Flag, destructive = true, onClick = open))
 }
 
 @Composable

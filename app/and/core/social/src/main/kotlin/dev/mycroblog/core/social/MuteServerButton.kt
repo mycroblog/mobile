@@ -3,16 +3,13 @@ package dev.mycroblog.core.social
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PublicOff
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.AccountToolFailure
 import dev.mycroblog.core.model.AccountTools
@@ -44,22 +41,24 @@ private fun serverOf(account: Account) =
 fun muteServerAction(context: ReaderContext, account: Account): List<MenuAction> {
     val host = serverOf(account) ?: return emptyList()
     val model = hiltViewModel<ServerMuteModel>()
-    var confirm by rememberSaveable(host) { mutableStateOf(false) }
-    if (confirm) {
+    val confirm = rememberRowDialog("mute server:$host") { close ->
         ConfirmDialog(
             title = stringResource(R.string.social_mute_domain, host),
             message = stringResource(R.string.social_mute_server_help),
             confirm = stringResource(R.string.social_mute_server),
             onConfirm = {
-                confirm = false
+                close()
                 model.mute(context, host)
             },
-            onDismiss = { confirm = false },
+            onDismiss = close,
         )
     }
     return listOf(
-        MenuAction(stringResource(R.string.social_mute_server), Icons.Outlined.PublicOff, destructive = true) {
-            confirm = true
-        },
+        MenuAction(
+            stringResource(R.string.social_mute_server),
+            Icons.Outlined.PublicOff,
+            destructive = true,
+            onClick = confirm,
+        ),
     )
 }

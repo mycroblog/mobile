@@ -14,4 +14,14 @@ dependencies {
     implementation(project(":feature:events:api"))
     implementation(project(":feature:voice:api"))
     implementation(project(":feature:search:api"))
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // The empty activity in which a unit test composes.
+    debugImplementation(platform(libs.androidx.compose.bom))
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+android.testOptions.unitTests.isIncludeAndroidResources = true

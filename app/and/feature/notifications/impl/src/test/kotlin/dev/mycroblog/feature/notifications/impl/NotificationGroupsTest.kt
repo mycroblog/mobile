@@ -46,6 +46,17 @@ class NotificationGroupsTest {
     }
 
     @Test
+    fun aGroupStaysTheSameWhenSomeoneJoinsIt() {
+        val before = groupNotifications(listOf(item("b", "favourite"), item("a", "mention")), false)
+        val after = groupNotifications(
+            listOf(item("d", "boost"), item("c", "favourite"), item("b", "favourite"), item("a", "mention")),
+            false,
+        )
+        assertEquals(before.map { it.key }, after.drop(1).map { it.key })
+        assertEquals(after.size, after.map { it.key }.distinct().size)
+    }
+
+    @Test
     fun destinationsPreferTheActualSubjectOverTheActor() {
         assertEquals(ThreadKey(reader, "post"), item("1", "mention").destination(reader))
         assertEquals(EventKey("event"), item("2", "event_changed").copy(eventId = "event").destination(reader))

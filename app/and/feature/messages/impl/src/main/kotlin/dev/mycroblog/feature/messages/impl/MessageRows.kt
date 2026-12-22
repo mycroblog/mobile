@@ -23,10 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +39,7 @@ import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.relativeTime
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.OutgoingPost
@@ -156,7 +153,18 @@ private fun Faces(people: List<Account>) {
 /** A message that waits in the queue, or that could not be sent, with the ways out of it. */
 @Composable
 internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, discard: () -> Unit) {
-    var asking by rememberSaveable(post.id) { mutableStateOf(false) }
+    val ask = rememberRowDialog("discard:${post.id}") { close ->
+        ConfirmDialog(
+            title = stringResource(R.string.messages_discard_question),
+            confirm = stringResource(R.string.messages_discard),
+            destructive = true,
+            onConfirm = {
+                close()
+                discard()
+            },
+            onDismiss = close,
+        )
+    }
     val failure = post.failure
     Column {
         ListItem(
@@ -194,22 +202,10 @@ internal fun UnsentRow(post: OutgoingPost, edit: () -> Unit, retry: () -> Unit, 
                     TextButton(onClick = retry) { Text(stringResource(R.string.messages_retry)) }
                 }
                 TextButton(onClick = edit) { Text(stringResource(R.string.messages_edit)) }
-                TextButton(onClick = { asking = true }) { Text(stringResource(R.string.messages_discard)) }
+                TextButton(onClick = ask) { Text(stringResource(R.string.messages_discard)) }
             }
         }
         HorizontalDivider()
-    }
-    if (asking) {
-        ConfirmDialog(
-            title = stringResource(R.string.messages_discard_question),
-            confirm = stringResource(R.string.messages_discard),
-            destructive = true,
-            onConfirm = {
-                asking = false
-                discard()
-            },
-            onDismiss = { asking = false },
-        )
     }
 }
 

@@ -26,10 +26,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +41,7 @@ import dev.mycroblog.core.designsystem.PersonRow
 import dev.mycroblog.core.designsystem.post.BlocksText
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.CommunityItem
@@ -153,8 +150,14 @@ private class Rows(
 
     @Composable
     fun NamedList(info: CommunityDetails.NamedList) {
-        var editing by rememberSaveable(id) { mutableStateOf(false) }
-        var deleting by rememberSaveable(id) { mutableStateOf(false) }
+        val edit = rememberRowDialog("rename:$id") { close ->
+            NameDialog(info.name, model, close) { name, form ->
+                model.manage(reader, feed, CommunityAction.NameList(id, name), form)
+            }
+        }
+        val delete = rememberRowDialog("delete:$id") { close ->
+            Delete(info.name, close) { submit(CommunityAction.DeleteList(id)) }
+        }
         ListItem(
             modifier = Modifier.clickable { navigate(ProfileFeedKey(SocialKind.LIST_POSTS, id)) },
             leadingContent = { Icon(Icons.AutoMirrored.Outlined.List, null) },
@@ -168,26 +171,26 @@ private class Rows(
                         MenuAction(stringResource(R.string.community_members), Icons.Outlined.Group) {
                             navigate(ProfileFeedKey(SocialKind.LIST_ACCOUNTS, id))
                         },
-                        MenuAction(stringResource(R.string.community_rename), Icons.Outlined.Edit) { editing = true },
+                        MenuAction(stringResource(R.string.community_rename), Icons.Outlined.Edit, onClick = edit),
                     ),
-                    listOf(deleteAction { deleting = true }),
+                    listOf(deleteAction(delete)),
                 )
             },
         )
-        if (editing) {
-            NameDialog(info.name, model, { editing = false }) { name, form ->
-                model.manage(reader, feed, CommunityAction.NameList(id, name), form)
-            }
-        }
-        if (deleting) Delete(info.name, { deleting = false }) { submit(CommunityAction.DeleteList(id)) }
     }
 
     @Composable
     fun Filter(info: CommunityDetails.Filter) {
-        var editing by rememberSaveable(id) { mutableStateOf(false) }
-        var deleting by rememberSaveable(id) { mutableStateOf(false) }
+        val edit = rememberRowDialog("filter:$id") { close ->
+            FilterEditor(info, model, close) { filter, form ->
+                model.manage(reader, feed, CommunityAction.SaveFilter(id, filter), form)
+            }
+        }
+        val delete = rememberRowDialog("delete:$id") { close ->
+            Delete(info.title, close) { submit(CommunityAction.DeleteFilter(id)) }
+        }
         ListItem(
-            modifier = Modifier.clickable { editing = true },
+            modifier = Modifier.clickable(onClick = edit),
             leadingContent = { Icon(Icons.Outlined.FilterAlt, null) },
             content = { Text(info.title) },
             supportingContent = {
@@ -204,18 +207,12 @@ private class Rows(
             trailingContent = {
                 OverflowMenu(
                     listOf(
-                        MenuAction(stringResource(R.string.community_edit), Icons.Outlined.Edit) { editing = true },
+                        MenuAction(stringResource(R.string.community_edit), Icons.Outlined.Edit, onClick = edit),
                     ),
-                    listOf(deleteAction { deleting = true }),
+                    listOf(deleteAction(delete)),
                 )
             },
         )
-        if (editing) {
-            FilterEditor(info, model, { editing = false }) { filter, form ->
-                model.manage(reader, feed, CommunityAction.SaveFilter(id, filter), form)
-            }
-        }
-        if (deleting) Delete(info.title, { deleting = false }) { submit(CommunityAction.DeleteFilter(id)) }
     }
 
     @Composable
@@ -419,7 +416,9 @@ private class Rows(
                 post,
                 { navigate(ThreadKey(reader, it)) },
                 { id, index -> navigate(MediaViewerKey(reader, id, index)) },
+                reader,
                 showDivider = false,
+                actions = false,
             )
         }
     }
@@ -427,20 +426,9 @@ private class Rows(
     /** Accepts a request, or turns it down after a question: the other side is not asked again. */
     @Composable
     private fun Decide() {
-        var asking by rememberSaveable(id) { mutableStateOf(false) }
         val held = feed.kind == SocialKind.NOTIFICATION_REQUESTS || feed.kind == SocialKind.REQUEST_ITEMS
         val decline = stringResource(if (held) R.string.community_dismiss else R.string.community_reject)
-        FlowRow(
-            Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilledTonalButton(onClick = { submit(CommunityAction.Decide(id, true)) }, enabled = enabled) {
-                Text(stringResource(R.string.community_accept))
-            }
-            OutlinedButton(onClick = { asking = true }, enabled = enabled) { Text(decline) }
-        }
-        HorizontalDivider()
-        if (asking) {
+        val ask = rememberRowDialog("decline:$id") { close ->
             ConfirmDialog(
                 title = stringResource(
                     if (held) R.string.community_dismiss_question else R.string.community_reject_question,
@@ -448,11 +436,21 @@ private class Rows(
                 confirm = decline,
                 destructive = true,
                 onConfirm = {
-                    asking = false
+                    close()
                     submit(CommunityAction.Decide(id, false))
                 },
-                onDismiss = { asking = false },
+                onDismiss = close,
             )
         }
+        FlowRow(
+            Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalButton(onClick = { submit(CommunityAction.Decide(id, true)) }, enabled = enabled) {
+                Text(stringResource(R.string.community_accept))
+            }
+            OutlinedButton(onClick = ask, enabled = enabled) { Text(decline) }
+        }
+        HorizontalDivider()
     }
 }

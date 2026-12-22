@@ -349,6 +349,17 @@ class SocialRepository @Inject constructor(
         return SearchOptionsResult(options[context], (result as? TimelineLoad.Failed)?.failure)
     }
 
+    override suspend fun followed(context: ReaderContext, ids: List<String>): Set<String>? {
+        val found = mutableSetOf<String>()
+        val result = request(context) { client ->
+            for (some in ids.map(UUID::fromString).chunked(40)) {
+                val relations = AccountsClient(client).getRelationships(some).socialResult().items
+                found += relations.filter { it.following == true || it.requested == true }.map { it.id.toString() }
+            }
+        }
+        return found.takeIf { result == TimelineLoad.Loaded }
+    }
+
     /** Why a page is read: the reader asked for the newest or for the next one, or the stream may have missed some. */
     private enum class Read { REFRESH, OLDER, CATCH_UP }
 
