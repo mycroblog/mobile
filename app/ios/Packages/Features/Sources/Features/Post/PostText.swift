@@ -106,11 +106,13 @@ struct RunsText: View {
             }
         }
         if !pending.characters.isEmpty || pieces.isEmpty { pieces.append(Text(pending)) }
-        guard var result = pieces.first else { return Text(verbatim: "") }
-        for piece in pieces.dropFirst() {
-            result = Text("\(result)\(piece)")
+        // In pairs, so that hundreds of emoji nest a few levels deep and not hundreds.
+        while pieces.count > 1 {
+            pieces = stride(from: 0, to: pieces.count, by: 2).map { index in
+                index + 1 < pieces.count ? Text("\(pieces[index])\(pieces[index + 1])") : pieces[index]
+            }
         }
-        return result
+        return pieces[0]
     }
 
     private static func attributed(_ text: String, run: ContentRun) -> AttributedString {

@@ -45,7 +45,11 @@ internal class VoiceRoute(
     private fun select() {
         val available = audio.availableCommunicationDevices
         val output = preferredOutput(available.map { it.output() }, chosen)
-        available.find { it.id == output?.id }?.let { audio.setCommunicationDevice(it) }
+        try {
+            available.find { it.id == output?.id }?.let { audio.setCommunicationDevice(it) }
+        } catch (_: IllegalArgumentException) {
+            // Android 12 and 13 throw for a device that has just left; its removal then selects again.
+        }
         tell()
     }
 

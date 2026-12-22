@@ -118,22 +118,23 @@ struct EditProfile: View {
 
     private var fields: some View {
         Section("Profile fields") {
-            ForEach(draft.fields.indices, id: \.self) { index in
+            ForEach(Array(draft.fields.enumerated()), id: \.offset) { index, field in
+                let edited = $draft.fields.lasting(at: index, field)
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 10) {
-                        TextField("Field name", text: $draft.fields[index].name).font(.headline)
-                        if draft.fields[index].name.unicodeScalars.count > 255 {
-                            count(draft.fields[index].name.unicodeScalars.count, 255)
+                        TextField("Field name", text: edited.name).font(.headline)
+                        if field.name.unicodeScalars.count > 255 {
+                            count(field.name.unicodeScalars.count, 255)
                         }
-                        TextField("Field value", text: $draft.fields[index].value, axis: .vertical)
+                        TextField("Field value", text: edited.value, axis: .vertical)
                             .lineLimit(1...5)
                             .textInputAutocapitalization(.never)
-                        if draft.fields[index].value.unicodeScalars.count > 255 {
-                            count(draft.fields[index].value.unicodeScalars.count, 255)
+                        if field.value.unicodeScalars.count > 255 {
+                            count(field.value.unicodeScalars.count, 255)
                         }
                     }
                     Button("Remove Field", systemImage: "minus.circle", role: .destructive) {
-                        draft.fields.remove(at: index)
+                        if draft.fields.indices.contains(index) { draft.fields.remove(at: index) }
                     }
                     .buttonStyle(.borderless)
                     .labelStyle(.iconOnly)

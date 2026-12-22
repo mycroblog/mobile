@@ -47,7 +47,7 @@ data class ServerDraft(
     val reply: String?,
     val updated: Long,
     val scheduled: Long?,
-    val failure: String?,
+    val failure: String? = null,
 )
 
 data class DraftPage(val rows: List<ServerDraft> = emptyList(), val loaded: Boolean = false, val more: Boolean = false)

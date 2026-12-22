@@ -53,6 +53,8 @@ struct PostDetailsScreen: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
         }
+        // The window presents the viewer, which it cannot do over this sheet.
+        .environment(\.openMedia, nil)
     }
 
     private var results: some View {

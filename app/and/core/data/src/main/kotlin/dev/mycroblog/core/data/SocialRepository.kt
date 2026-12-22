@@ -200,15 +200,13 @@ class SocialRepository @Inject constructor(
     ): SocialPage {
         val header = rows.firstOrNull { it.entry.position == -1 } ?: return SocialPage()
         val profile = header.person?.takeIf { feed.kind == SocialKind.ACCOUNT }?.let(authors::decode)?.let {
-            val info = json.decodeFromString<ProfileInfo>(checkNotNull(header.entry.metadata))
+            val info = json.stored<ProfileInfo>(header.entry.metadata) ?: return@let null
             SocialProfile(
                 it,
                 info.bio,
                 info.followers,
                 info.following,
-                header.entry.relation?.let { data ->
-                    json.decodeFromString<SocialRelation>(data)
-                },
+                json.stored<SocialRelation>(header.entry.relation),
                 info.name,
                 info.source,
                 info.details,
@@ -230,13 +228,13 @@ class SocialRepository @Inject constructor(
 
                 SocialKind.SEARCH_ACCOUNTS -> {
                     row.person?.let(authors::decode)?.let(accounts::add)
-                    entry.relation?.let { relationships[entry.id] = json.decodeFromString<SocialRelation>(it) }
+                    json.stored<SocialRelation>(entry.relation)?.let { relationships[entry.id] = it }
                 }
 
                 SocialKind.TAGS -> tags += SocialTag(entry.id, entry.metadata?.toLongOrNull() ?: 0L)
 
                 SocialKind.MESSAGES -> if (post != null) {
-                    val people = json.decodeFromString<List<String>>(checkNotNull(entry.metadata))
+                    val people = json.stored<List<String>>(entry.metadata).orEmpty()
                     messages += SocialMessage(entry.id, people.mapNotNull(participants::get), post, entry.unread)
                 }
 
@@ -252,7 +250,7 @@ class SocialRepository @Inject constructor(
 
                 else -> tools += CommunityItem(
                     entry.id,
-                    json.decodeFromString<CommunityDetails>(checkNotNull(entry.metadata)),
+                    json.stored<CommunityDetails>(entry.metadata) ?: continue,
                     row.person?.let(authors::decode),
                     post,
                 )
