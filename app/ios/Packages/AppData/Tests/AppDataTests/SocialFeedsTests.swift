@@ -9,6 +9,18 @@ struct SocialFeedsTests {
     let context = ReaderContext(origin: URL(string: "https://one.example")!, accountID: "one")
     let actor = Account(id: "two", displayName: [], handle: "@bob", avatar: nil)
 
+    @Test func theAuthorOfAStoredPostIsKnownBeforeTheirProfileIs() async throws {
+        let store = try TimelineStore.inMemory()
+        let post = Post(id: "post", accountID: actor.id, createdAt: .now, content: [])
+        let page = SocialPage(entries: [.post(TimelineItem(id: post.id, post: post, author: actor))])
+        try await store.writeSocial(page, feed: .bookmarks, cursor: nil, in: context)
+
+        #expect(try await store.account(actor.id, in: context) == actor)
+        #expect(try await store.account("nobody", in: context) == nil)
+        let other = ReaderContext(origin: context.origin, accountID: "other")
+        #expect(try await store.account(actor.id, in: other) == nil)
+    }
+
     @Test func refreshesAreScopedToTheAccountAndScreen() async throws {
         let sync = TimelineSync(store: try TimelineStore.inMemory(), source: StubServer(pageSize: 10))
         let other = ReaderContext(origin: context.origin, accountID: "other")

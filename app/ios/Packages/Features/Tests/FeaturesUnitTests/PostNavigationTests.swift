@@ -320,6 +320,29 @@ struct PostNavigationTests {
         #expect(restored.path == [.thread(Self.reply)])
     }
 
+    @Test func aPostOpenedFromAProfileGoesOverIt() {
+        var navigation = PostNavigation()
+        navigation.openPage(.profile("ann"))
+        navigation.push(Self.reply)
+        #expect(navigation.page?.root == .profile("ann"))
+        #expect(navigation.detailPath == [.thread(Self.reply)])
+
+        navigation.detailPath = []
+        #expect(navigation.topRoute == .profile("ann"))
+    }
+
+    @Test func theStackOfTheDetailHoldsWhatIsOverAPostAndOverAProfile() {
+        var navigation = PostNavigation()
+        navigation.open(Self.first)
+        navigation.detailPath = [.profile("ann")]
+        #expect(navigation.path == [.profile("ann")])
+        navigation.openPage(.profile("bob"))
+        #expect(navigation.detailPath.isEmpty)
+        navigation.detailPath = [.hashtag("tea")]
+        #expect(navigation.pagePath == [.hashtag("tea")])
+        #expect(navigation.path.isEmpty)
+    }
+
     @Test func aScreenOpenedFromTheListIsTheDetailAndBackReturnsToTheList() throws {
         var navigation = PostNavigation()
         navigation.open(Self.first)

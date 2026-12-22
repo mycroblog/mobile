@@ -67,10 +67,10 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         isPostOnTop = true
     }
 
-    /// Opens the post `postID` from a thread, over it.
+    /// Opens the post `postID` from the detail, over it.
     public mutating func push(_ postID: String) {
-        guard selection != nil else { return open(postID) }
-        path.append(.thread(postID))
+        guard hasDetail else { return open(postID) }
+        push(.thread(postID))
     }
 
     /// Closes every open post: the list alone is shown.
@@ -90,6 +90,12 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         } else {
             close()
         }
+    }
+
+    /// The screens over the detail, whatever it is: the detail column shows everything in one stack.
+    var detailPath: [SocialRoute] {
+        get { page == nil ? path : pagePath }
+        set { if page == nil { path = newValue } else { pagePath = newValue } }
     }
 
     /// The screen on top other than a post, or nil when the list or a post is.

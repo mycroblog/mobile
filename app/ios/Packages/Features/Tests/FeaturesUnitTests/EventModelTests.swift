@@ -235,6 +235,7 @@ private final class StubEventStore: SocialFeeds {
     }
     func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws {}
     func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int { 0 }
+    func account(_ id: String) async -> Account? { nil }
     func remove(_ id: String, from feed: SocialFeed) async throws {}
     func markRead(_ id: String) async throws -> Conversation { throw TimelineLoadError.invalidAnswer }
     func hide(_ id: String) async throws {}
