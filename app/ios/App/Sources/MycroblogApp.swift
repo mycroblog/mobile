@@ -22,6 +22,7 @@ struct MycroblogApp: App {
             accountManager: accounts, outbox: outbox)
         session.postingUnavailable = outbox == nil
         session.makeVoiceMedia = { VoiceMediaEngine() }
+        session.showUnread = { count in Task { try? await UNUserNotificationCenter.current().setBadgeCount(count) } }
         self.session = session
         launch = Task {
             #if DEBUG
@@ -128,7 +129,7 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .list])
+        completionHandler([.banner, .list, .sound])
     }
 
     private func open(_ tap: NotificationTap) {
@@ -138,8 +139,17 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
         session?.openNotification(in: context, id: tap.id)
     }
 
+    private static let options: UNAuthorizationOptions = [.alert, .sound, .badge]
+
+    /// The user's decision. A permission from before the app asked for sounds covers alerts alone, and asking again
+    /// shows no prompt.
     @concurrent private static func authorizationStatus() async -> UNAuthorizationStatus {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        if settings.authorizationStatus == .authorized, settings.soundSetting == .notSupported {
+            _ = try? await center.requestAuthorization(options: options)
+        }
+        return settings.authorizationStatus
     }
 
     func checkAuthorization() async {
@@ -147,6 +157,7 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
             guard UserDefaults.standard.string(forKey: TestSeam.argument) == nil else { return }
         #endif
         guard let session, subscriptions != nil else { return }
+        session.pushTopicsChanged = { [weak self] in Task { await self?.checkAuthorization() } }
         let status = await Self.authorizationStatus()
         guard !Task.isCancelled else { return }
         session.pushPermission =
@@ -159,7 +170,7 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
             session.requestPush = { [weak self] in
                 self?.session?.requestPush = nil
                 Task {
-                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: Self.options)
                     await self?.checkAuthorization()
                 }
             }

@@ -32,6 +32,7 @@ struct NotificationSettings: View {
         Section {
             switch permission {
             case .allowed:
+                NavigationLink("Kinds of Notifications") { PushTopicsScreen(session: session) }.menuRowSeparator()
                 Button("Notification Options in iOS Settings", action: openSettings)
             case .denied:
                 Label("Notifications are turned off for this app.", systemImage: "bell.slash")

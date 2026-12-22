@@ -139,6 +139,7 @@
 "Appeal · %@" = "異議申し立て · %@";
 "Appeal" = "異議申し立て";
 "Appearance" = "外観";
+"Applies to every account on this device. The app itself still lists all notifications." = "このデバイスのすべてのアカウントに適用されます。アプリ内の一覧にはすべての通知が表示されます。";
 "Apply To" = "適用先";
 "Approve Attendees Automatically" = "参加者を自動承認";
 "Approve follow requests" = "フォローリクエストを承認";
@@ -387,6 +388,7 @@
 "Fans" = "支援者";
 "Favourite" = "お気に入り";
 "Favourites" = "お気に入り";
+"Favourites, Boosts and Reactions" = "お気に入り、ブースト、リアクション";
 "Featured Hashtags" = "注目のハッシュタグ";
 "Featured hashtags" = "注目のハッシュタグ";
 "Federated" = "連合";
@@ -409,6 +411,7 @@
 "Followers lost: %lld" = "減少したフォロワー：%lld人";
 "Followers" = "フォロワー";
 "Following" = "フォロー中";
+"Follows" = "フォロー";
 "Follows you" = "フォローされています";
 "Food" = "食べ物";
 "For events you answer Going or Maybe. Choose up to three times, or none to turn reminders off." = "「参加」または「未定」と回答したイベントが対象です。最大3つの時刻を選べます。すべて削除するとリマインダーはオフになります。";
@@ -467,6 +470,7 @@
 "Keep Event" = "イベントを継続";
 "Keep this draft?" = "下書きを保存しますか？";
 "Keyword Filters" = "キーワードフィルター";
+"Kinds of Notifications" = "通知の種類";
 "Language and Region" = "言語と地域";
 "Language and Time Zone" = "言語とタイムゾーン";
 "Language" = "言語";
@@ -534,6 +538,7 @@
 "Mentioned accounts can always reply. Visibility still limits who can see the post." = "メンションしたアカウントは常に返信できます。投稿を閲覧できる人は公開範囲によって制限されます。";
 "Mentioned accounts" = "メンションしたアカウント";
 "Mentions" = "メンション";
+"Mentions and Quotes" = "メンションと引用";
 "Messages" = "メッセージ";
 "Microphone Access Is Off" = "マイクへのアクセスがオフです";
 "Microphone off" = "マイクがオフ";
@@ -577,6 +582,7 @@
 "New Message" = "新規メッセージ";
 "New Post" = "新規投稿";
 "New Posts" = "新着投稿";
+"New Posts, Polls and Requests" = "新しい投稿、投票、リクエスト";
 "New accounts" = "作成されたばかりのアカウント";
 "New appeal of a refused post to review" = "拒否された投稿への異議申し立てがあります";
 "New appeal to review" = "確認が必要な異議申し立てがあります";

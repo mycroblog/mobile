@@ -34,3 +34,5 @@ fails both.
   encodings. The Python `cryptography` generator reproduced the examples in [RFC 8291 §5](https://www.rfc-editor.org/rfc/rfc8291#section-5)
   and [draft-ietf-webpush-encryption-04 §5](https://datatracker.ietf.org/doc/html/draft-ietf-webpush-encryption-04#section-5)
   before generating the fixture. The test key is given both raw and in PKCS#8 for the platform key importers.
+- `web-push/alerts.json` lists the notification types that both apps subscribe to, by the topic that a device can
+  turn off.

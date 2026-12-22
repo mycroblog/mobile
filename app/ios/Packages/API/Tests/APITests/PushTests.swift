@@ -1,5 +1,6 @@
 import Domain
 import Foundation
+import GeneratedAPI
 import HTTPTypes
 import OpenAPIRuntime
 import Testing
@@ -17,7 +18,8 @@ struct PushTests {
             """
         let success = StubTransport(status: .ok, contentType: "application/json", body: Data(json.utf8))
         let client = APIClient(origin: origin, transport: success)
-        let subscription = try await client.subscribe(endpoint: endpoint, keys: WebPushKeys())
+        let subscription = try await client.subscribe(
+            endpoint: endpoint, keys: WebPushKeys(), alerts: ["mention", "event_reminder"])
         #expect(subscription.endpoint == endpoint)
         #expect(try await client.pushSubscription()?.serverKey == "vapid")
         #expect(success.sent.map(\.operationID) == ["putPushSubscription", "getPushSubscription"])
@@ -71,6 +73,49 @@ struct PushTests {
         let alert = PushMessage.alert(
             for: ServerNotification(id: item.id, kind: item.kind, createdAt: .now, isRead: false, account: sender))
         #expect(alert?.id == item.id)
-        #expect(alert?.body.contains("Aki") == true)
+        #expect(alert?.sentence.contains("Aki") == true)
+    }
+
+    @Test func everySubscribedTypeIsWordedWithoutTheServersTitle() {
+        let sender = Account(id: "abc", displayName: [.init(content: .text("Aki"))], handle: nil, avatar: nil)
+        for kind in PushTopic.allCases.flatMap(\.kinds) {
+            #expect(Components.Schemas.NotificationType(rawValue: kind.rawValue) != nil)
+            let item = ServerNotification(
+                id: "one", kind: kind.rawValue, createdAt: .now, isRead: false, account: sender)
+            #expect(PushMessage.alert(for: item) != nil, "\(kind)")
+        }
+    }
+
+    @Test func theExcerptIsTheWarningBeforeTheTextOfAPost() {
+        func excerpt(_ change: (inout Post) -> Void) -> String? {
+            var post = Post(
+                id: "post", accountID: "abc", visibility: .public, createdAt: .now,
+                content: [ContentBlock(kind: .paragraph, runs: [.init(content: .text("Hello\nthere"))])])
+            change(&post)
+            let sender = Account(id: "abc", displayName: [], handle: "@aki", avatar: nil)
+            let page = PostPage(posts: [post], accounts: [sender], entryIDs: ["post"], nextCursor: nil)
+            return PushMessage.excerpt(
+                of: ServerNotification(id: "one", kind: "mention", createdAt: .now, isRead: false, status: page))
+        }
+        #expect(excerpt { _ in } == "Hello there")
+        #expect(excerpt { $0.contentWarning = [.init(content: .text("Spoiler"))] } == "Spoiler")
+        #expect(excerpt { $0.content = [] } == nil)
+        let long = excerpt {
+            $0.content = [
+                ContentBlock(kind: .paragraph, runs: [.init(content: .text(String(repeating: "a", count: 500)))])
+            ]
+        }
+        #expect(long?.count == 200 && long?.hasSuffix("…") == true)
+    }
+
+    @Test func aRegistrationOfAnEarlierVersionHasNoRecordedTypes() throws {
+        let relay = RelayRegistration(id: "one", secret: "test-only", endpoint: endpoint)
+        let entry = try PushRegistration(relay: relay, keys: WebPushKeys(), vapidKey: "vapid", alerts: ["mention"])
+        var fields = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as? [String: Any])
+        fields["alerts"] = nil
+        let old = try JSONDecoder().decode(
+            PushRegistration.self, from: JSONSerialization.data(withJSONObject: fields))
+        #expect(old.alerts == nil && entry.alerts == ["mention"])
     }
 }

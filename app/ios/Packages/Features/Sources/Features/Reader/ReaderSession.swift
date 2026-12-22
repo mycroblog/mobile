@@ -102,6 +102,10 @@ public final class ReaderSession {
 
     /// Asks for the permission to show notifications, while iOS has not asked yet.
     public var requestPush: (() -> Void)?
+    /// Applies the topics of push notifications that this device chose.
+    public var pushTopicsChanged: (() -> Void)?
+    /// Shows how many notifications wait to be read, outside the app.
+    public var showUnread: ((Int) -> Void)?
     /// What the user decided about notifications, or nil in a build that receives none.
     public var pushPermission: PushPermission?
     /// Whether the drafts and unsent posts of this device could not be opened, which leaves nothing to post with.
@@ -332,6 +336,9 @@ public final class ReaderSession {
         socialModels[context] = model
         return model
     }
+
+    /// The unread notifications of the accounts read since the app started.
+    var unreadNotifications: Int { notificationModels.values.reduce(0) { $0 + $1.snapshot.unreadCount } }
 
     /// The same account's windows share a list and an unread count, but choose their own notification.
     func notifications(in context: ReaderContext) -> NotificationsModel? {

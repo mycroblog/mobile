@@ -91,6 +91,12 @@ public struct RootView: View {
         shownContext.flatMap { session.notifications(in: $0) }
     }
 
+    /// Nil until the shown account's list was read from the store.
+    private var unread: Int? {
+        if let notifications, !notifications.hasReadStore { return nil }
+        return session.unreadNotifications
+    }
+
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
         guard let context = shownContext else { return nil }
         if destination == .home { return session.model(of: .home, in: context) }
@@ -375,6 +381,7 @@ public struct RootView: View {
             await session.model(of: .home, in: notifications.context)?.followWhileVisible()
             await observation
         }
+        .onChange(of: unread, initial: true) { _, count in if let count { session.showUnread?(count) } }
         .onAppear {
             if let account = session.account(of: windowContext) { shownAccount = account.id }
             windowContext = shownContext
