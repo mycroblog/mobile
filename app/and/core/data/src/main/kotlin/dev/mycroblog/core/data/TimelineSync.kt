@@ -68,6 +68,7 @@ class TimelineSync @Inject constructor(
         val statuses = mutableListOf<Status>()
         var cursor: String? = null
         var tail = emptyList<String>()
+        var trimmed = false
         for (number in 1..MAX_PAGES) {
             val page = when (val result = fetch(context, timeline, cursor)) {
                 is Fetched.Page -> result.page
@@ -79,11 +80,15 @@ class TimelineSync @Inject constructor(
             if (cursor == null) break
             val last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull() ?: continue
             tail = stored.drop(last + 1)
-            if (tail.isNotEmpty()) cursor = dao.timeline(context.key, timeline.apiName)?.nextCursor
+            if (tail.isNotEmpty()) {
+                val state = dao.timeline(context.key, timeline.apiName)
+                cursor = state?.nextCursor
+                trimmed = state?.trimmed == true
+            }
             break
         }
         val ids = (statuses.map { it.id.toString() } + tail).distinct()
-        write(context, timeline, statuses, ids, cursor)
+        write(context, timeline, statuses, ids, cursor, trimmed)
         return TimelineLoad.Loaded
     }
 
@@ -94,6 +99,10 @@ class TimelineSync @Inject constructor(
         }
         write(context, timeline, page.items, page.items.map { it.id.toString() }.distinct(), page.nextCursor)
         return TimelineLoad.Loaded
+    }
+
+    override suspend fun reload(context: ReaderContext, timeline: Timeline): TimelineLoad = writing.withLock {
+        guarded { loadNewestPage(context, timeline) }
     }
 
     /** Appends the next older page to the stored order; at the end of the timeline it does nothing. */
@@ -148,6 +157,7 @@ class TimelineSync @Inject constructor(
         statuses: List<Status>,
         ids: List<String>,
         nextCursor: String?,
+        trimmed: Boolean = false,
     ) {
         val (posts, accounts) = withContext(Dispatchers.Default) {
             val records = statuses.map { it.toRecords() }
@@ -156,7 +166,7 @@ class TimelineSync @Inject constructor(
             posts to accounts
         }
         this.accounts.writeForContext(context) {
-            dao.write(posts, accounts, context.key, timeline.apiName, ids, nextCursor)
+            dao.write(posts, accounts, context.key, timeline.apiName, ids, nextCursor, trimmed)
         }
     }
 
@@ -207,6 +217,11 @@ class TimelineSync @Inject constructor(
     /** Apply the server's confirmation even when Home is hidden. Stream echoes deduplicate by post id. */
     internal suspend fun published(context: ReaderContext, status: Status) {
         applyStatus(context, HomeTimeline, status, prepend = true)
+    }
+
+    /** Replaces the records of a post that the author changed, wherever the store holds it. */
+    internal suspend fun edited(context: ReaderContext, status: Status) {
+        applyStatus(context, HomeTimeline, status, prepend = false)
     }
 
     private suspend fun applyStatus(context: ReaderContext, timeline: Timeline, status: Status, prepend: Boolean) {

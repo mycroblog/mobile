@@ -33,6 +33,7 @@ class ReaderActions(
     val compose: (replyId: String?) -> Unit,
     val quote: (PostRecord) -> Unit,
     val profile: (String) -> Unit,
+    val voice: (String) -> Unit,
     val reselected: Flow<Unit>,
 )
 

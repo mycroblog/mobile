@@ -1,11 +1,5 @@
 <resources>
-    <string name="social_network">Could not reach the server. Check your connection.</string>
-    <string name="social_limited">Too many requests. Try again later.</string>
-    <string name="social_gone">This is no longer available.</string>
-    <string name="social_failed">Could not complete the request.</string>
     <string name="social_retry">Retry</string>
-    <string name="social_more">Load more</string>
-    <string name="social_empty">Nothing here yet.</string>
     <plurals name="social_tag_count">
         <item quantity="one">%1$d post</item>
         <item quantity="other">%1$d posts</item>
@@ -21,4 +15,48 @@
     <string name="social_mute_day">1 day</string>
     <string name="social_mute_week">7 days</string>
     <string name="social_mute_month">30 days</string>
+    <string name="follow_stop">Unfollow %1$s?</string>
+    <string name="follow_unfollow">Unfollow</string>
+    <string name="follow_requested">Requested</string>
+    <string name="follow_following">Following</string>
+    <string name="follow_request">Request to follow</string>
+    <string name="follow_back">Follow back</string>
+    <string name="follow_follow">Follow</string>
+    <string name="follow_failed">Could not follow this account.</string>
+    <string name="follow_unfollow_failed">Could not unfollow this account.</string>
+    <string name="follow_discard">Discard</string>
+    <string name="social_mute">Mute</string>
+    <string name="social_mute_server_help">Posts from this server are hidden everywhere except Home, and so are their notifications and boosts. People you follow there stay in Home.</string>
+    <string name="social_length">%1$d / %2$d</string>
+    <string name="social_filtered">Matches filter: %1$s</string>
+    <string name="social_post_empty">Post without text</string>
+    <plurals name="social_post_images">
+        <item quantity="one">Post with %1$d image</item>
+        <item quantity="other">Post with %1$d images</item>
+    </plurals>
+    <plurals name="social_post_files">
+        <item quantity="one">Post with %1$d attachment</item>
+        <item quantity="other">Post with %1$d attachments</item>
+    </plurals>
+    <string name="report_more">Show older posts</string>
+    <string name="inline_emoji_clear">Clear</string>
+    <string name="inline_emoji_all">All emoji</string>
+    <string name="inline_emoji_server">From this server</string>
+    <string name="inline_emoji_none">This server has no emoji of its own</string>
+    <string name="inline_emoji_no_match">No emoji for “%1$s”</string>
+    <string name="notice_mention">%1$s mentioned you</string>
+    <string name="notice_favourite">%1$s favourited your post</string>
+    <string name="notice_boost">%1$s boosted your post</string>
+    <string name="notice_follow">%1$s followed you</string>
+    <string name="notice_follow_request">%1$s requested to follow you</string>
+    <string name="notice_follow_accepted">%1$s accepted your follow request</string>
+    <string name="notice_quote">%1$s quoted your post</string>
+    <string name="notice_reaction">%1$s reacted to your post</string>
+    <string name="notice_status">%1$s posted</string>
+    <string name="notice_someone">Someone</string>
+    <plurals name="notice_group">
+        <item quantity="one">%1$s and %2$d other</item>
+        <item quantity="other">%1$s and %2$d others</item>
+    </plurals>
+    <string name="notice_person">%1$s</string>
 </resources>

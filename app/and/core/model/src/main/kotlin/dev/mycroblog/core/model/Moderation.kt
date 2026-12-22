@@ -1,5 +1,7 @@
 package dev.mycroblog.core.model
 
+import kotlinx.serialization.Serializable
+
 data class ModerationDecision(
     val id: String,
     val kind: String,
@@ -27,6 +29,10 @@ data class AppealResult(
 
 data class ModerationPage(val items: List<ModerationDecision>, val cursor: String?)
 
+/** An appeal against a refused post as entered so far. The post can be too long for the state of a screen. */
+@Serializable
+data class RefusalDraft(val decision: String = "", val post: String = "", val comment: String = "")
+
 class ModerationFailure(val failure: TimelineFailure) : Exception()
 
 interface Moderation {
@@ -40,4 +46,8 @@ interface Moderation {
         comment: String,
         key: String,
     ): AppealResult
+
+    /** The appeal the reader has not sent yet, or null. */
+    suspend fun refusalDraft(context: ReaderContext): RefusalDraft?
+    suspend fun keepRefusalDraft(context: ReaderContext, draft: RefusalDraft?)
 }

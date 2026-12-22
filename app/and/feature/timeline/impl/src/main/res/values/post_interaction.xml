@@ -1,6 +1,5 @@
 <resources>
     <string name="quote_approval">This quote needs approval from the author.</string>
-    <string name="quote_context">Quoting</string>
     <string name="quote_missing">The original post is unavailable. Retry or remove the quote.</string>
     <string name="quote_change_audience">Choose a supported audience for this quote or remove it.</string>
     <string name="quote_remote">Quotes from another server must be public or unlisted.</string>

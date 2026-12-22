@@ -18,12 +18,15 @@ import dev.mycroblog.core.api.models.ModerationAction
 import dev.mycroblog.core.api.models.OwnHookAppeal
 import dev.mycroblog.core.api.models.ReportCategory
 import dev.mycroblog.core.api.queryValue
+import dev.mycroblog.core.data.store.SocialEntity
+import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.AppealResult
 import dev.mycroblog.core.model.Moderation
 import dev.mycroblog.core.model.ModerationDecision
 import dev.mycroblog.core.model.ModerationFailure
 import dev.mycroblog.core.model.ModerationPage
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.RefusalDraft
 import dev.mycroblog.core.model.ReportDraft
 import dev.mycroblog.core.model.ReportPosts
 import dev.mycroblog.core.model.ReportRule
@@ -48,6 +51,7 @@ interface ModerationModule {
 class ModerationRepository @Inject constructor(
     private val engine: HttpClientEngine,
     private val accounts: AccountRepository,
+    private val database: StoreDatabase,
 ) : Moderation,
     Reports {
     override suspend fun rules(context: ReaderContext) = load(context) { InstanceClient(it).getInstance() }
@@ -107,7 +111,37 @@ class ModerationRepository @Inject constructor(
             key,
         )
     }.result()
+
+    override suspend fun refusalDraft(context: ReaderContext): RefusalDraft? =
+        database.timelines().social(context.key, REFUSAL_DRAFT).firstOrNull()?.metadata
+            ?.let { storeJson().decodeFromString<RefusalDraft>(it) }
+
+    override suspend fun keepRefusalDraft(context: ReaderContext, draft: RefusalDraft?) {
+        accounts.writeIfSignedIn(context) {
+            val dao = database.timelines()
+            if (draft == null) {
+                dao.clearFeed(context.key, REFUSAL_DRAFT)
+            } else {
+                // The newest feeds outlive the pruning of the store, and a draft must.
+                dao.setSocial(
+                    listOf(
+                        SocialEntity(
+                            context.key,
+                            REFUSAL_DRAFT,
+                            position = -1,
+                            id = "",
+                            metadata = storeJson().encodeToString(draft),
+                            loadedAt = Long.MAX_VALUE,
+                        ),
+                    ),
+                )
+            }
+        }
+    }
 }
+
+/** The feed that holds the one unsent appeal of an account. */
+private const val REFUSAL_DRAFT = "REFUSAL_DRAFT"
 
 internal fun ModerationAction.decision() = ModerationDecision(
     id.toString(), kindLabel, listOfNotNull(reasonCategoryLabel, publicReason).joinToString("\n"),

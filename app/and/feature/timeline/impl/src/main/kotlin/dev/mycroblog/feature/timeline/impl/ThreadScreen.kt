@@ -47,16 +47,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.ComposeButton
+import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
 import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
+import dev.mycroblog.core.social.InlineActions
+import dev.mycroblog.core.social.SocialViewModel
+import kotlinx.coroutines.flow.flowOf
 
 /** The thread's screen with its ViewModel. */
 @Composable
@@ -66,7 +72,7 @@ internal fun ThreadRoute(
     onReply: (String) -> Unit,
     onCompose: (dev.mycroblog.feature.timeline.api.ComposeKey) -> Unit,
     onQuote: (String, PostVisibility?) -> Unit,
-    onEditArticle: (String) -> Unit,
+    onEdit: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenBoard: (String) -> Unit,
     onOpenVoice: (String) -> Unit,
@@ -84,6 +90,19 @@ internal fun ThreadRoute(
     } else {
         stored
     }
+    val outbox = hiltViewModel<OutboxViewModel>()
+    val unsent by remember(context, outbox) {
+        if (context.accountId == null) flowOf(OutboxState()) else outbox.observe(context)
+    }.collectAsStateWithLifecycle(OutboxState())
+    val social = hiltViewModel<SocialViewModel>()
+    val routes = PostRoutes(
+        onOpenProfile,
+        onOpenBoard,
+        onOpenPost,
+        { onQuote(it.id, it.visibility) },
+        onEdit,
+        onCompose,
+    )
     ThreadScreen(
         uiState = uiState,
         compose = {
@@ -97,53 +116,41 @@ internal fun ThreadRoute(
             }
         },
         onProfile = onOpenProfile.takeIf { context.accountId != null },
-        inlineActions = { item ->
-            val post = item.post.post
-            dev.mycroblog.core.social.InlineActions(
-                context,
-                post,
-                onQuote = { onQuote(post.id, post.visibility) },
-                onReply = if (item.role == ThreadRole.FOCUS) null else ({ onReply(post.id) }),
-                compact = item.role == ThreadRole.FOCUS,
-            )
-        },
-        actions = { item ->
-            val post = item.post.post
-            if (!item.post.contentHidden || item.id in uiState.openContent) {
-                post.voiceRoom?.let { voice ->
-                    TextButton(onClick = { onOpenVoice(voice.id) }) {
-                        val status = if (voice.open) {
-                            stringResource(R.string.thread_voice_open, voice.count ?: 0)
-                        } else {
-                            stringResource(R.string.thread_voice_ended)
-                        }
-                        Text(voice.name + " · " + status)
-                    }
-                }
-                post.article?.let {
-                    ArticleBody(post.id, it, post.sensitive, post.accountId == context.accountId) {
-                        onEditArticle(post.id)
-                    }
-                }
-            }
-            if (context.accountId != null && (post.filterLabel == null || item.id in uiState.openContent)) {
-                if (context.accountId == post.accountId && post.eventId == null && post.article == null &&
-                    post.omittedMediaCount == 0
-                ) {
-                    Redraft(context, post.id, onCompose)
-                }
-                PostActions(
+        inlineActions = if (context.accountId == null) {
+            null
+        } else {
+            { item ->
+                val post = item.post.post
+                val focused = item.role == ThreadRole.FOCUS
+                val readable = post.filterLabel == null || item.id in uiState.openContent
+                InlineActions(
                     context,
-                    item.post,
-                    item.id in uiState.openContent,
-                    onOpenProfile,
-                    onOpenBoard,
-                    onOpenPost,
-                    { id -> onQuote(id, post.visibility) },
+                    post,
+                    // The opened post quotes from its menu.
+                    onQuote = if (focused) null else ({ onQuote(post.id, post.visibility) }),
+                    onReply = { onReply(post.id) },
+                    trailing = if (focused && readable) ({ PostMenu(context, item.post, routes) }) else null,
                 )
             }
         },
-        pending = { if (context.accountId != null) Outbox(context, uiState.postId, edit = onCompose) },
+        onVote = if (context.accountId == null) {
+            null
+        } else {
+            { item, choices -> social.vote(context, item.post.post, choices) }
+        },
+        ownId = context.accountId,
+        onOpenVoice = onOpenVoice.takeIf { context.accountId != null },
+        pending = { id ->
+            unsent.posts.filter { it.replyId == id }.forEach { post ->
+                OutgoingRow(
+                    context,
+                    post,
+                    outbox,
+                    onCompose,
+                    Modifier.widthIn(max = ContentMaxWidth).padding(start = IndentStep),
+                )
+            }
+        },
         onRefresh = viewModel::refresh,
         onToggleContent = { id ->
             if (filter != null && id == focus.id) revealed = !revealed else viewModel.toggleContent(id)
@@ -173,8 +180,10 @@ fun ThreadScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     compose: @Composable () -> Unit = {},
-    pending: @Composable () -> Unit = {},
-    actions: @Composable (ThreadPost) -> Unit = {},
+    pending: @Composable (postId: String) -> Unit = {},
+    onVote: ((ThreadPost, List<Int>) -> Unit)? = null,
+    ownId: String? = null,
+    onOpenVoice: ((String) -> Unit)? = null,
     inlineActions: (@Composable (ThreadPost) -> Unit)? = null,
     onProfile: ((String) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
@@ -183,30 +192,25 @@ fun ThreadScreen(
         modifier = modifier,
         floatingActionButton = compose,
         topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.thread_title)) },
-                    navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
-                )
-                pending()
-            }
+            TopAppBar(
+                title = { Text(stringResource(R.string.thread_title)) },
+                navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val failure = uiState.failure
             when {
-                uiState.gone -> FullMessage(
-                    message = stringResource(R.string.thread_gone),
+                uiState.gone -> StateMessage(
+                    stringResource(R.string.thread_gone),
                     action = stringResource(R.string.thread_back),
                     onAction = onBack,
                 )
 
-                uiState.posts.isEmpty() && failure == null -> {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
-                }
+                uiState.posts.isEmpty() && failure == null -> LoadingState()
 
-                uiState.posts.isEmpty() && failure != null -> FullMessage(
-                    message = failureMessage(failure),
+                uiState.posts.isEmpty() && failure != null -> StateMessage(
+                    failureMessage(failure),
                     action = stringResource(R.string.timeline_retry),
                     actionEnabled = !uiState.rateLimited,
                     onAction = onRefresh,
@@ -224,7 +228,10 @@ fun ThreadScreen(
                         onToggleMedia,
                         onOpenPost,
                         onOpenMedia,
-                        actions,
+                        pending,
+                        onVote,
+                        ownId,
+                        onOpenVoice,
                         inlineActions,
                         onProfile,
                     )
@@ -242,7 +249,10 @@ private fun ThreadPosts(
     onToggleMedia: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
-    actions: @Composable (ThreadPost) -> Unit,
+    pending: @Composable (String) -> Unit,
+    onVote: ((ThreadPost, List<Int>) -> Unit)?,
+    ownId: String?,
+    onOpenVoice: ((String) -> Unit)?,
     inlineActions: (@Composable (ThreadPost) -> Unit)?,
     onProfile: ((String) -> Unit)?,
 ) {
@@ -286,8 +296,10 @@ private fun ThreadPosts(
                         onToggleMedia = onToggleMedia,
                         onOpenPost = onOpenPost,
                         onOpenMedia = onOpenMedia,
+                        onVote = onVote.takeIf { ownId != item.post.post.accountId },
+                        onOpenVoice = onOpenVoice,
                     )
-                    if (item.role == ThreadRole.FOCUS) actions(item)
+                    pending(item.id)
                     HorizontalDivider()
                 }
             }
@@ -306,6 +318,8 @@ private fun ThreadItem(
     onToggleMedia: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
+    onVote: ((ThreadPost, List<Int>) -> Unit)?,
+    onOpenVoice: ((String) -> Unit)?,
 ) {
     val id = item.id
     val focused = item.role == ThreadRole.FOCUS
@@ -335,6 +349,11 @@ private fun ThreadItem(
             onOpenQuote = onOpenPost,
             onProfile = onProfile?.let { profile -> { profile(item.post.post.accountId) } },
             inlineActions = if (inlineActions == null) null else ({ inlineActions(item) }),
+            onVote = onVote?.let { vote -> { choices -> vote(item, choices) } },
+            onOpenVoice = onOpenVoice,
+            article = item.post.post.article?.takeIf { focused }?.let { body ->
+                { ArticleBody(id, body, item.post.post.sensitive) }
+            },
             focused = focused,
             // The real depth, not the capped indent.
             replyLevel = if (item.role == ThreadRole.DESCENDANT) item.depth else 0,
@@ -342,7 +361,18 @@ private fun ThreadItem(
     }
     if (focused) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { post() }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                post()
+                if (item.post.post.pendingBoost || item.post.post.pendingApproval) {
+                    Text(
+                        stringResource(R.string.compose_pending),
+                        Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     } else {
         post()
@@ -351,20 +381,7 @@ private fun ThreadItem(
 
 /** A thread with nothing open in it yet: the detail pane beside a timeline at an expanded width. */
 @Composable
-internal fun ThreadPlaceholder() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        Text(
-            stringResource(R.string.thread_placeholder),
-            style = MaterialTheme.typography.bodyLarge.merge(Sentence),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
+internal fun ThreadPlaceholder() = StateMessage(stringResource(R.string.thread_placeholder))
 
 @Composable
 private fun Banner(message: String, enabled: Boolean, onRetry: () -> Unit) {
@@ -380,23 +397,6 @@ private fun Banner(message: String, enabled: Boolean, onRetry: () -> Unit) {
             )
             OutlinedButton(onClick = onRetry, enabled = enabled) { Text(stringResource(R.string.timeline_retry)) }
         }
-    }
-}
-
-/** A message in the middle of the screen, with an action. */
-@Composable
-private fun FullMessage(message: String, action: String, onAction: () -> Unit, actionEnabled: Boolean = true) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        Text(message, style = MaterialTheme.typography.bodyLarge.merge(Sentence), textAlign = TextAlign.Center)
-        Button(onClick = onAction, enabled = actionEnabled) { Text(action) }
     }
 }
 

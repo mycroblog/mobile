@@ -7,7 +7,6 @@
     <string name="compose_reply_to">Replying to %1$s</string>
     <string name="compose_warning">Content warning</string>
     <string name="compose_language">Language</string>
-    <string name="compose_lang_hint">Language tag, e.g. en or ja. Leave blank for your default.</string>
     <string name="compose_audience">Visibility</string>
     <string name="compose_public">Public</string>
     <string name="compose_local">Local</string>
@@ -15,18 +14,12 @@
     <string name="compose_private">Followers</string>
     <string name="compose_direct">Mentioned accounts</string>
     <string name="compose_attach">Add media</string>
-    <string name="compose_file">%1$d · %2$s</string>
     <string name="compose_description">Media description</string>
-    <string name="compose_remove">Remove</string>
     <string name="compose_sensitive">Sensitive media</string>
     <string name="compose_unsent">Unsent</string>
     <string name="compose_sending">Sending…</string>
     <string name="compose_discard">Discard</string>
     <string name="compose_retry">Retry</string>
-    <string name="compose_expired">Delivery could not be confirmed within 24 hours. Check your timeline before sending again.</string>
-    <string name="compose_rejected">The server declined this post.</string>
-    <string name="compose_sign_in">Sign in again to send this post.</string>
-    <string name="compose_failed_media">Could not process the attachment.</string>
     <string name="compose_read_error">Could not load this draft.</string>
     <string name="compose_write_error">Could not save your changes. Try again before leaving.</string>
     <string name="compose_queue_error">Could not update the outbox.</string>

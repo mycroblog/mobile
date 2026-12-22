@@ -5,5 +5,6 @@ plugins {
 
 dependencies {
     implementation(project(":core:social"))
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(project(":feature:timeline:api"))
 }

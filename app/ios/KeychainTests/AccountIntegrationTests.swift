@@ -367,7 +367,7 @@ final class AccountIntegrationTests: XCTestCase {
         let stored = try await store.entryIDs(of: .local, in: account.context)
         XCTAssertFalse(stored.isEmpty, "the account's local timeline was not stored")
 
-        await manager.signOut(account)
+        try await manager.signOut(account)
 
         XCTAssertEqual(manager.accounts(), [])
         XCTAssertEqual(accounts.load(), [])
@@ -403,7 +403,7 @@ final class AccountIntegrationTests: XCTestCase {
         let offline = manager(session: URLSession(configuration: Offline.configuration()))
         XCTAssertEqual(offline.accounts().map(\.id), [account.id])
 
-        await offline.signOut(account)
+        try await offline.signOut(account)
 
         XCTAssertEqual(offline.accounts(), [])
         XCTAssertNil(try credentials.credential(of: account.id))

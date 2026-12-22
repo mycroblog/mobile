@@ -23,17 +23,9 @@
     <string name="profile_joined">%1$sに登録</string>
     <string name="profile_moved">\@%1$sに引っ越しました</string>
     <string name="profile_unavailable">このアカウントは利用できません</string>
-    <string name="profile_room">通話中 · %1$s · %2$s（%3$d人）</string>
     <string name="profile_upcoming">今後のイベント</string>
-    <string name="profile_totals">投稿%1$d件・フォローリクエスト%2$d件</string>
-    <string name="profile_request">フォローを申請</string>
-    <string name="profile_follow_back">フォローバック</string>
     <string name="profile_follows_you">フォローされています</string>
-    <string name="profile_request_sent">フォローリクエスト承認待ち</string>
     <string name="profile_count">%1$d / %2$d</string>
-    <string name="profile_discard">プロフィールの変更を破棄しますか？</string>
-    <string name="profile_drop">破棄</string>
-    <string name="profile_tag_count">タグ付きの投稿 %1$d件</string>
     <string name="profile_tag_all">#%1$s の投稿一覧</string>
     <string name="profile_last_used">最終使用日：%1$s</string>
     <string name="profile_server_ai">サーバーがすでにAIツールに対し、学習などへの利用を控えるよう要請しています。</string>

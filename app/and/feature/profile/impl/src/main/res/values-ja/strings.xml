@@ -3,9 +3,7 @@
     <string name="profile_title">プロフィール</string>
     <string name="profile_followers">フォロワー</string>
     <string name="profile_following">フォロー中</string>
-    <string name="profile_follow">フォロー</string>
     <string name="profile_unfollow">フォローを解除</string>
-    <string name="profile_cancel_request">リクエストを取り消す</string>
     <string name="profile_message">メッセージ</string>
     <string name="profile_block">ブロック</string>
     <string name="profile_unblock">ブロックを解除</string>
@@ -21,4 +19,86 @@
     <string name="profile_media">メディア</string>
     <string name="profile_links">リンク</string>
     <string name="profile_articles">記事</string>
+    <string name="profile_no_followers">まだフォロワーはいません</string>
+    <string name="profile_no_following">まだ誰もフォローしていません</string>
+    <string name="profile_hidden_connections">本人が一覧を公開していない場合もあります。</string>
+    <string name="profile_no_posts">投稿はまだありません</string>
+    <string name="profile_no_media">メディアはまだありません</string>
+    <string name="profile_no_links">リンクはまだありません</string>
+    <string name="profile_no_articles">記事はまだありません</string>
+    <string name="profile_block_help">お互いのフォローが外れ、相手はあなたとやり取りできなくなります。</string>
+    <string name="profile_lists">リストに追加・削除</string>
+    <string name="profile_muted">ミュート中</string>
+    <string name="profile_blocked">ブロック中</string>
+    <plurals name="profile_post_count">
+        <item quantity="other">投稿%1$,d件</item>
+    </plurals>
+    <plurals name="profile_following_count">
+        <item quantity="other">%1$,dフォロー中</item>
+    </plurals>
+    <plurals name="profile_follower_count">
+        <item quantity="other">フォロワー%1$,d人</item>
+    </plurals>
+    <plurals name="profile_request_count">
+        <item quantity="other">フォローリクエスト%1$,d件</item>
+    </plurals>
+    <plurals name="profile_room_people">
+        <item quantity="other">%1$d人</item>
+    </plurals>
+    <string name="profile_in_room">ボイスチャットに参加中・%1$s</string>
+    <string name="community_note_help">このメモは自分だけに表示されます。</string>
+    <string name="community_note_clear">メモを消去</string>
+    <string name="community_retry">再試行</string>
+    <string name="community_no_lists">リストはまだありません</string>
+    <string name="community_no_tags">フォロー中のハッシュタグはありません</string>
+    <string name="community_no_suggestions">おすすめのアカウントはありません</string>
+    <string name="community_no_requests">承認待ちのリクエストはありません</string>
+    <string name="community_no_held">保留中の通知はありません</string>
+    <string name="community_no_announcements">お知らせはありません</string>
+    <string name="community_no_filters">キーワードフィルターはまだありません</string>
+    <string name="community_no_blocks">ブロック中のアカウントはありません</string>
+    <string name="community_no_mutes">ミュート中のアカウントはありません</string>
+    <string name="community_no_reports">通報の履歴はありません</string>
+    <string name="community_no_favourites">お気に入りはまだありません</string>
+    <string name="community_no_members">このリストにはまだメンバーがいません</string>
+    <string name="community_no_list_posts">このリストの投稿はまだありません</string>
+    <string name="community_no_featured">注目のハッシュタグはありません</string>
+    <string name="community_done">完了</string>
+    <string name="community_group_follow">フォロー</string>
+    <string name="community_group_inbox">リクエストとお知らせ</string>
+    <string name="community_group_safety">安全</string>
+    <string name="community_remove_member">リストから外す</string>
+    <plurals name="community_member_count">
+        <item quantity="other">メンバー%1$,d人</item>
+    </plurals>
+    <plurals name="community_held_count">
+        <item quantity="other">保留中の通知%1$,d件</item>
+    </plurals>
+    <plurals name="community_held_people">
+        <item quantity="other">%1$,dアカウント</item>
+    </plurals>
+    <string name="community_reject_question">このリクエストを拒否しますか？</string>
+    <string name="community_dismiss_question">保留中の通知を消しますか？</string>
+    <string name="community_search_people">ユーザーを検索</string>
+    <string name="community_clear">消去</string>
+    <string name="community_only_followed">リストに追加できるのは、フォロー中のアカウントだけです。</string>
+    <string name="community_not_followed">追加するにはフォローしてください</string>
+    <string name="community_action">一致した投稿の扱い</string>
+    <string name="community_no_context">適用先を1つ以上選んでください。</string>
+    <string name="community_required">入力してください。</string>
+    <string name="community_keywords">キーワード</string>
+    <string name="community_expires">有効期限</string>
+    <string name="community_expired_help">期限が切れています。新しい日時か「無期限」を選んでください。</string>
+    <string name="community_next">次へ</string>
+    <string name="community_time">時刻を選ぶ</string>
+    <string name="moderation_browser">アカウントの状態をブラウザーで見る</string>
+    <string name="moderation_refusal_help">投稿が拒否された決定に対して、異議を申し立てられます。</string>
+    <string name="moderation_active">適用中</string>
+    <string name="moderation_expired">期間終了</string>
+    <string name="moderation_state_lifted">解除済み</string>
+    <string name="moderation_pending">審査中</string>
+    <string name="moderation_upheld">決定を維持</string>
+    <string name="moderation_withdrawn">決定を取り消し</string>
+    <string name="moderation_send">送信</string>
+    <string name="moderation_bad_id">決定IDの形式が正しくありません。</string>
 </resources>

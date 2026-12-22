@@ -121,16 +121,6 @@ struct EventModelTests {
         #expect(!EventPerson(account, answer: .going, organizes: true).awaitsApproval)
     }
 
-    @Test func aTimeZoneIsFoundByItsCityAndItsDistanceFromGreenwich() {
-        let summer = Date(timeIntervalSince1970: 1_751_000_000)
-        let locale = Locale(identifier: "en_US")
-        let kolkata = TimeZoneChoice("Asia/Kolkata", at: summer, locale: locale)
-        #expect(kolkata.offset == "GMT+5:30" && kolkata.city == "Kolkata")
-        let newYork = TimeZoneChoice("America/New_York", at: summer, locale: locale)
-        #expect(newYork.offset == "GMT−4:00" && newYork.city == "New York")
-        #expect(newYork.matches("new y") && newYork.matches("America/") && !newYork.matches("Tokyo"))
-    }
-
     @Test func aFailedSearchForPeopleIsRunAgainWithTheSameText() async {
         let user = Account(id: "b", displayName: [], handle: "@b", avatar: nil)
         let search = PeopleSearch()

@@ -1,22 +1,32 @@
 package dev.mycroblog.feature.timeline.impl
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,9 +34,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import dev.mycroblog.core.designsystem.ConfirmDialog
+import dev.mycroblog.core.designsystem.HandleText
+import dev.mycroblog.core.designsystem.LoadOlderAtEnd
+import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.pageFooter
+import dev.mycroblog.core.designsystem.post.ReactionGlyph
+import dev.mycroblog.core.designsystem.readerDate
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PostAudience
 import dev.mycroblog.core.model.PostDetail
@@ -39,157 +60,45 @@ import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.SocialError
+import dev.mycroblog.core.social.SocialPost
 import dev.mycroblog.core.social.SocialViewModel
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
-@Composable
-internal fun PostMoreActions(
-    context: ReaderContext,
-    post: PostRecord,
-    own: Boolean,
-    visible: Boolean,
-    canReact: Boolean,
-    model: SocialViewModel,
-    profile: (String) -> Unit,
-    open: (String) -> Unit,
-    quote: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    var detail by rememberSaveable(context.key, post.id) { mutableStateOf<PostDetail?>(null) }
-    var policy by rememberSaveable(context.key, post.id) { mutableStateOf(false) }
-    var reacting by rememberSaveable(context.key, post.id) { mutableStateOf(false) }
-
-    fun act(kind: ActionKind, text: String = "") = model.act(context, SocialAction(kind, post.id, text))
-    Box {
-        TextButton(enabled = !model.writing, onClick = { expanded = true }) { Text(stringResource(R.string.post_more)) }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            @Composable
-            fun option(label: Int, enabled: Boolean = true, action: () -> Unit) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    enabled = enabled,
-                    onClick = {
-                        expanded = false
-                        action()
-                    },
-                )
-            }
-            option(R.string.post_react, canReact) { reacting = true }
-            option(R.string.post_reactions) { detail = PostDetail.REACTIONS }
-            if (post.threadMuted) {
-                option(R.string.post_unmute) { act(ActionKind.UNMUTE_THREAD) }
-            } else {
-                option(R.string.post_mute) { act(ActionKind.MUTE_THREAD) }
-            }
-            if (visible) {
-                option(R.string.post_translate) { detail = PostDetail.TRANSLATION }
-                option(R.string.post_history) { detail = PostDetail.HISTORY }
-            }
-            if (post.eventId == null) {
-                if (own) {
-                    if (post.rules.isNotEmpty()) option(R.string.post_policy) { policy = true }
-                    if (post.pinned) {
-                        option(R.string.post_unpin) { act(ActionKind.UNPIN) }
-                    } else if (post.visibility != PostVisibility.DIRECT) {
-                        option(R.string.post_pin) { act(ActionKind.PIN) }
-                    }
-                    option(R.string.post_quotes) { detail = PostDetail.QUOTES }
-                }
-                if (visible && post.canQuote(context.accountId)) {
-                    option(R.string.post_quote) { quote(post.id) }
-                }
-                val quoted = post.quotedPostId
-                if (visible && quoted != null && post.quote == null) {
-                    val title = if (post.quoteState in listOf("muted_account", "blocked_domain")) {
-                        stringResource(R.string.post_quoted_hidden, post.quoteState.orEmpty().replace('_', ' '))
-                    } else {
-                        stringResource(R.string.post_quoted)
-                    }
-                    DropdownMenuItem(text = { Text(title) }, onClick = {
-                        expanded = false
-                        open(quoted)
-                    })
-                }
-            }
-        }
-    }
-    if (policy) {
-        PolicyDialog(post, { policy = false }) { kind, rule ->
-            policy = false
-            model.act(context, SocialAction(ActionKind.POLICY, post.id, kind, rule = rule))
-        }
-    }
-    if (reacting) {
-        var emoji by rememberSaveable { mutableStateOf(post.reaction.orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { reacting = false },
-            title = { Text(stringResource(R.string.post_react)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.post_react_info))
-                    EmojiPicker(context, true) { emoji = it }
-                    OutlinedTextField(
-                        value = emoji,
-                        onValueChange = { emoji = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.post_emoji)) },
-                    )
-                    // The status includes only the twenty most common reactions.
-                    TextButton(onClick = {
-                        reacting = false
-                        act(ActionKind.UNREACT)
-                    }) { Text(stringResource(R.string.post_unreact)) }
-                }
-            },
-            confirmButton = {
-                Button(enabled = emoji.trim().length in 1..130, onClick = {
-                    reacting = false
-                    act(ActionKind.REACT, emoji.trim())
-                }) { Text(stringResource(R.string.post_react)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { reacting = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
-    }
-    detail?.let { kind ->
-        DetailSheet(context, model, post.id, kind, profile, open) { detail = null }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DetailSheet(
-    context: ReaderContext,
-    model: SocialViewModel,
-    id: String,
-    kind: PostDetail,
-    profile: (String) -> Unit,
-    open: (String) -> Unit,
-    close: () -> Unit,
-) {
-    val title = when (kind) {
+private val PostDetail.title: Int
+    get() = when (this) {
         PostDetail.REACTIONS -> R.string.post_reactions
         PostDetail.QUOTES -> R.string.post_quotes
         PostDetail.HISTORY -> R.string.post_history
         PostDetail.TRANSLATION -> R.string.post_translate
     }
-    var language by rememberSaveable { mutableStateOf(Locale.getDefault().toLanguageTag()) }
+
+/** What is known about a post beside itself, read a page at a time when it is asked for. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DetailSheet(
+    context: ReaderContext,
+    model: SocialViewModel,
+    item: TimelinePost,
+    kind: PostDetail,
+    routes: PostRoutes,
+    close: () -> Unit,
+) {
+    val id = item.post.id
+    val locale = LocalConfiguration.current.locales[0]
+    // A person who asks for a translation wants it in the language they read the app in.
+    var language by rememberSaveable { mutableStateOf(locale.toLanguageTag()) }
     var request by remember(context, id, kind) {
-        mutableStateOf(if (kind == PostDetail.TRANSLATION) null else PostDetailRequest(id, kind))
+        mutableStateOf<PostDetailRequest?>(PostDetailRequest(id, kind, language))
     }
     var page by remember { mutableStateOf(PostDetailPage()) }
-    var loading by remember { mutableStateOf(false) }
-    var loaded by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val loading = request != null
     LaunchedEffect(request) {
         val query = request ?: return@LaunchedEffect
-        loading = true
         val result = try {
             model.details(context, query)
         } catch (e: CancellationException) {
@@ -202,117 +111,185 @@ private fun DetailSheet(
             query.cursor != null -> result.copy(entries = page.entries + result.entries)
             else -> result
         }
-        loaded = true
-        loading = false
         request = null
     }
     LaunchedEffect(removing, model.writing) {
         val quote = removing ?: return@LaunchedEffect
         if (!model.writing) {
-            if (model.writeFailure == null) page = page.copy(entries = page.entries.filter { it.postId != quote })
+            if (model.writeFailure == null) page = page.copy(entries = page.entries.filter { it.post?.id != quote })
             removing = null
         }
     }
-    ModalBottomSheet(onDismissRequest = close) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 24.dp)) {
+    fun load() {
+        page = page.copy(failure = null)
+        request = PostDetailRequest(id, kind, language, page.nextCursor)
+    }
+    val list = rememberLazyListState()
+    LoadOlderAtEnd(list, page.nextCursor != null && !loading && page.failure == null, ::load)
+    ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(Modifier.fillMaxWidth(), state = list) {
             item {
-                Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(kind.title),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                )
                 if (kind == PostDetail.TRANSLATION) {
-                    Text(stringResource(R.string.post_translate_info))
-                    OutlinedTextField(
-                        value = language,
-                        onValueChange = { language = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.post_language)) },
-                    )
-                    Button(
-                        enabled = !loading && language.trim().length in 1..35,
-                        onClick = { request = PostDetailRequest(id, kind, language.trim()) },
-                    ) { Text(stringResource(title)) }
-                }
-                if (kind == PostDetail.QUOTES) SocialError(model.writeFailure)
-            }
-            items(page.entries.size) { index ->
-                val entry = page.entries[index]
-                DetailEntry(entry, {
-                    close()
-                    entry.profileId?.let(profile)
-                    entry.postId?.let(open)
-                }, { pending = entry.postId })
-            }
-            item {
-                SocialError(page.failure)
-                if (loading) {
-                    CircularProgressIndicator()
-                } else if (loaded && page.entries.isEmpty() && page.nextCursor == null && page.failure == null) {
-                    Text(stringResource(R.string.post_details_empty))
-                }
-                if ((page.nextCursor != null || page.failure != null) && kind != PostDetail.TRANSLATION) {
-                    TextButton(
-                        enabled = !loading,
-                        onClick = { request = PostDetailRequest(id, kind, cursor = page.nextCursor) },
-                    ) {
-                        Text(
-                            stringResource(
-                                if (page.failure ==
-                                    null
-                                ) {
-                                    R.string.post_details_more
-                                } else {
-                                    R.string.compose_retry
-                                },
-                            ),
-                        )
+                    TranslationLanguage(language, enabled = !loading) {
+                        language = it
+                        page = PostDetailPage()
+                        request = PostDetailRequest(id, kind, it)
                     }
                 }
+                if (kind == PostDetail.REACTIONS) ReactionFilter(page.entries, filter) { filter = it }
+                if (kind == PostDetail.QUOTES) SocialError(model.writeFailure)
             }
+            val shown = page.entries.filter { filter == null || it.reaction?.name == filter }
+            itemsIndexed(shown) { index, entry ->
+                if (index > 0 && kind != PostDetail.REACTIONS) HorizontalDivider()
+                DetailEntry(entry, {
+                    close()
+                    routes.profile(it)
+                }, {
+                    close()
+                    routes.open(it)
+                }, { pending = entry.post?.id })
+            }
+            if (!loading && shown.isEmpty() && page.nextCursor == null && page.failure == null) {
+                item {
+                    Text(
+                        stringResource(R.string.post_details_empty),
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            pageFooter(loading, page.failure, ::load)
         }
     }
     pending?.let { quote ->
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text(stringResource(R.string.post_revoke_question)) },
-            confirmButton = {
-                TextButton(enabled = !model.writing, onClick = {
-                    pending = null
-                    removing = quote
-                    model.act(context, SocialAction(ActionKind.REVOKE_QUOTE, id, quote))
-                }) { Text(stringResource(R.string.post_revoke)) }
+        ConfirmDialog(
+            title = stringResource(R.string.post_revoke_question),
+            confirm = stringResource(R.string.post_revoke),
+            destructive = true,
+            onConfirm = {
+                pending = null
+                removing = quote
+                model.act(context, SocialAction(ActionKind.REVOKE_QUOTE, id, quote))
             },
-            dismissButton = {
-                TextButton(onClick = { pending = null }) { Text(stringResource(android.R.string.cancel)) }
-            },
+            onDismiss = { pending = null },
         )
     }
 }
 
+/** The language a post is translated to. */
 @Composable
-private fun DetailEntry(entry: PostDetailEntry, open: () -> Unit, revoke: () -> Unit) {
-    var revealed by remember(entry) { mutableStateOf(false) }
-    Column(Modifier.padding(vertical = 12.dp)) {
-        if (entry.profileId != null || entry.postId != null) {
-            TextButton(onClick = open) {
-                entry.reaction?.let { dev.mycroblog.core.designsystem.post.ReactionGlyph(it) }
-                Text(entry.title)
-            }
-        } else if (entry.title.isNotBlank()) {
-            Text(entry.title, style = MaterialTheme.typography.titleMedium)
+private fun TranslationLanguage(language: String, enabled: Boolean, change: (String) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AssistChip(
+            { choosing = true },
+            enabled = enabled,
+            label = { Text(stringResource(R.string.post_translate_to, languageName(language))) },
+            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null) },
+        )
+        Text(
+            stringResource(R.string.post_translate_info),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (choosing) LanguageSheet(language, listOf(language) + deviceLanguages(), change) { choosing = false }
+}
+
+/** Shows only those who reacted with one emoji. */
+@Composable
+private fun ReactionFilter(entries: List<PostDetailEntry>, selected: String?, select: (String?) -> Unit) {
+    val reactions = remember(entries) { entries.mapNotNull { it.reaction }.distinctBy { it.name } }
+    if (reactions.size < 2) return
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected == null, { select(null) }, label = { Text(stringResource(R.string.post_reactions_all)) })
+        reactions.forEach { reaction ->
+            FilterChip(
+                selected == reaction.name,
+                { select(reaction.name.takeIf { it != selected }) },
+                label = { ReactionGlyph(reaction) },
+            )
         }
-        entry.date?.let {
-            Text(DateFormat.getDateTimeInstance().format(Date(it)), style = MaterialTheme.typography.labelMedium)
-        }
-        if (entry.warning.isNotBlank() && !revealed) {
-            Text(entry.warning)
-            TextButton(onClick = { revealed = true }) { Text(stringResource(R.string.post_details_show)) }
-        } else if (entry.body.isNotEmpty()) {
-            Text(entry.body)
-        }
-        if (entry.approved) TextButton(onClick = revoke) { Text(stringResource(R.string.post_revoke)) }
     }
 }
 
 @Composable
-private fun PolicyDialog(post: PostRecord, close: () -> Unit, save: (String, PostRule) -> Unit) {
+private fun DetailEntry(
+    entry: PostDetailEntry,
+    profile: (String) -> Unit,
+    open: (String) -> Unit,
+    revoke: () -> Unit,
+) {
+    val account = entry.account
+    val post = entry.post
+    when {
+        account != null -> PersonRow(
+            account,
+            supporting = {
+                Column {
+                    account.handle?.let { HandleText(it) }
+                    entry.date?.let { Text(readerDate(it), style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            trailing = entry.reaction?.let { { ReactionGlyph(it) } },
+            onClick = { profile(account.id) },
+        )
+
+        post != null -> Column {
+            SocialPost(post, open, { id, _ -> open(id) }, showDivider = false)
+            if (entry.approved) {
+                TextButton(revoke, Modifier.align(Alignment.End).padding(end = 8.dp)) {
+                    Text(stringResource(R.string.post_revoke))
+                }
+            }
+        }
+
+        else -> Version(entry)
+    }
+}
+
+/** An earlier version of the post, or its translation. */
+@Composable
+private fun Version(entry: PostDetailEntry) {
+    var revealed by remember(entry) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        entry.translation?.let {
+            val languages = stringResource(
+                R.string.post_translated,
+                languageName(it.source),
+                languageName(it.target),
+            )
+            Text(listOfNotNull(languages, it.provider).joinToString(" · "), style = MaterialTheme.typography.labelLarge)
+        }
+        entry.date?.let { Text(readerDate(it), style = MaterialTheme.typography.labelLarge) }
+        if (entry.title.isNotBlank()) Text(entry.title, style = MaterialTheme.typography.titleMedium)
+        if (entry.warning.isNotBlank()) Text(entry.warning)
+        if (entry.warning.isNotBlank() && !revealed) {
+            TextButton(onClick = { revealed = true }) { Text(stringResource(R.string.post_details_show)) }
+        } else if (entry.body.isNotEmpty()) {
+            Text(
+                entry.body,
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PolicyDialog(post: PostRecord, close: () -> Unit, save: (String, PostRule) -> Unit) {
     val interaction = mapOf(
         "reply" to R.string.post_policy_reply,
         "announce" to R.string.post_policy_boost,
@@ -346,7 +323,7 @@ private fun PolicyDialog(post: PostRecord, close: () -> Unit, save: (String, Pos
         },
         confirmButton = {
             TextButton(enabled = rule != post.rules[kind], onClick = { save(kind, rule) }) {
-                Text(stringResource(R.string.action_save))
+                Text(stringResource(R.string.drafts_save))
             }
         },
         dismissButton = {

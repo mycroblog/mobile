@@ -36,7 +36,7 @@ final class MoreFlowTests: XCTestCase {
             XCTAssertTrue(control.firstMatch.exists, "App Settings is missing \(label)")
         }
         for button in [
-            "switch-account", "Add Account", "Change Server", "Choose a Server", "Sign Out", "Account Settings",
+            "switch-account", "Add Account or Server", "Choose a Server", "Sign Out", "Account Settings",
             "Server Information", "About This Server", "Manage Accounts", "Writing",
         ] {
             XCTAssertFalse(app.buttons[button].exists, "unexpected control in App Settings: \(button)")

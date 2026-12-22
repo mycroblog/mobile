@@ -9,17 +9,17 @@ import dev.mycroblog.core.api.client.MediaClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.StatusesClient
-import dev.mycroblog.core.api.models.ArticleCoverInput
 import dev.mycroblog.core.api.models.ArticlePreviewRequest
 import dev.mycroblog.core.api.models.Draft
 import dev.mycroblog.core.api.models.DraftArticleInput
 import dev.mycroblog.core.api.models.DraftPoll
 import dev.mycroblog.core.api.models.DraftRequest
+import dev.mycroblog.core.api.models.DraftScheduleOutcomeOutcome
 import dev.mycroblog.core.api.models.DraftScheduleRequest
-import dev.mycroblog.core.api.models.EditArticleRequest
 import dev.mycroblog.core.api.models.InteractionAudience
 import dev.mycroblog.core.api.models.InteractionPolicyChange
 import dev.mycroblog.core.api.models.InteractionRule
+import dev.mycroblog.core.api.models.MediaAttachment
 import dev.mycroblog.core.api.models.StatusMediaItem
 import dev.mycroblog.core.api.models.Visibility
 import dev.mycroblog.core.api.queryValue
@@ -30,6 +30,7 @@ import dev.mycroblog.core.model.ArticlePreview
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.DraftFocus
+import dev.mycroblog.core.model.DraftGone
 import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.DraftPage
 import dev.mycroblog.core.model.DraftPolicy
@@ -65,8 +66,6 @@ abstract class DraftModule {
     @Binds abstract fun drafts(repository: DraftRepository): ServerDrafts
 }
 
-internal fun ArticleDraft.hashtags() = tags.split(' ', ',', '\n').filter { it.isNotBlank() }
-
 internal fun InteractionRule.model() = DraftRule(automatic.value, manual?.value)
 private fun DraftRule.request() =
     InteractionRule(InteractionAudience.fromValue(automatic), manual?.let(InteractionAudience::fromValue))
@@ -74,7 +73,7 @@ internal fun DraftPolicy.request() = InteractionPolicyChange(reply?.request(), b
 
 private fun StatusMediaItem.model() = DraftMedia(id.toString(), "media", description.orEmpty(), id.toString())
 
-private fun Draft.model(etag: String? = null): ServerDraft {
+internal fun Draft.model(etag: String? = null): ServerDraft {
     val data = PostDraft(
         text = text, spoilerText = spoilerText, language = language.orEmpty(),
         visibility = PostVisibility.valueOf(
@@ -86,6 +85,8 @@ private fun Draft.model(etag: String? = null): ServerDraft {
         article = article?.let { ArticleDraft(it.title, it.summary, it.tags.joinToString(" ")) },
         policy = interactionPolicy?.let { DraftPolicy(it.reply?.model(), it.announce?.model(), it.quote?.model()) },
         serverVersion = etag,
+        serverDraftId = id.toString(),
+        scheduledAt = scheduledAt?.toEpochMilliseconds(),
     )
     return ServerDraft(
         id.toString(),
@@ -93,9 +94,74 @@ private fun Draft.model(etag: String? = null): ServerDraft {
         inReplyToId?.toString(),
         updatedAt.toEpochMilliseconds(),
         scheduledAt?.toEpochMilliseconds(),
-        lastSchedule?.let { it.reason?.value ?: it.outcome.value },
-        etag,
+        lastSchedule?.takeIf { it.outcome == DraftScheduleOutcomeOutcome.FAILED }?.let { it.reason?.value.orEmpty() },
     )
+}
+
+/** A medium the server already has, as an editor starts from it. */
+internal fun MediaAttachment.draft(): DraftMedia {
+    val focus = meta.focus.let { DraftFocus(it.x, it.y) }
+    return DraftMedia(
+        id.toString(),
+        type.value,
+        description.orEmpty(),
+        id.toString(),
+        focus,
+        focus,
+        previewUrl?.toString(),
+    )
+}
+
+/** The drafts of one client, with the ETag of the last answer, which the generated client leaves out. */
+internal class DraftClient(client: HttpClient) {
+    val api = DraftsClient(client)
+    var etag: String? = null
+        private set
+
+    init {
+        client.plugin(HttpSend).intercept { request ->
+            execute(request).also { etag = it.response.headers[HttpHeaders.ETag] }
+        }
+    }
+
+    /** Creates a draft, or replaces the draft [id] if it is still at [version] (at its current one when null). */
+    suspend fun save(body: DraftRequest, id: UUID?, version: String?, key: String): NetworkResult<Draft> {
+        if (id == null) return api.createDraft(body, key)
+        val known = version ?: when (val current = api.getDraft(id)) {
+            is NetworkResult.Success -> checkNotNull(etag)
+            is NetworkResult.Failure -> return current
+        }
+        return api.updateDraft(body, id, known, key)
+    }
+}
+
+internal fun PostDraft.request(reply: String?, items: List<StatusMediaItem>) = DraftRequest(
+    text = text,
+    spoilerText = spoilerText.ifBlank { null },
+    sensitive = sensitive,
+    language = language.ifBlank { null },
+    visibility = Visibility.valueOf(visibility.name),
+    inReplyToId = reply,
+    quotedStatusId = quotedStatusId,
+    interactionPolicy = policy?.request(),
+    media = items.takeIf { article == null && it.isNotEmpty() }?.map { media ->
+        buildJsonObject {
+            put("id", media.id.toString())
+            media.description?.let { put("description", it) }
+        }
+    },
+    poll = poll?.let { DraftPoll(it.options, it.seconds, it.multiple, it.hideTotals) },
+    article = article?.let { DraftArticleInput(it.title, it.summary, items.singleOrNull(), it.hashtags) },
+)
+
+private fun <T> NetworkResult<T>.draftResult(): T {
+    if (this is NetworkResult.Failure) {
+        when ((error as? NetworkError.Http)?.statusCode) {
+            404 -> throw DraftGone()
+            412 -> throw DraftConflict()
+        }
+    }
+    return socialResult()
 }
 
 private const val FEED = "server-drafts"
@@ -107,7 +173,6 @@ class DraftRepository @Inject constructor(
     private val storage: OutboxStorage,
     database: StoreDatabase,
     private val timelines: TimelineSync,
-    private val threads: ThreadSync,
 ) : ServerDrafts {
     private val dao = database.timelines()
     private val json = storeJson()
@@ -143,15 +208,18 @@ class DraftRepository @Inject constructor(
     }
 
     override suspend fun get(reader: ReaderContext, id: String) = request(reader) { client ->
-        // The generated client exposes the response body. A save also needs the ETag of this exact read.
-        var etag: String? = null
-        client.plugin(HttpSend).intercept { req -> execute(req).also { etag = it.response.headers[HttpHeaders.ETag] } }
-        val result = DraftsClient(client).getDraft(UUID.fromString(id)).socialResult().model(checkNotNull(etag))
+        val drafts = DraftClient(client)
+        val result = drafts.api.getDraft(UUID.fromString(id)).draftResult().model(checkNotNull(drafts.etag))
         val files = result.draft.media.map { item ->
             val response = MediaClient(client).getMedia(UUID.fromString(item.id))
             if (response is NetworkResult.Success) {
                 val focus = response.data.meta.focus.let { DraftFocus(it.x, it.y) }
-                item.copy(mimeType = response.data.type.value, focus = focus, storedFocus = focus)
+                item.copy(
+                    mimeType = response.data.type.value,
+                    focus = focus,
+                    storedFocus = focus,
+                    preview = response.data.previewUrl?.toString(),
+                )
             } else {
                 item
             }
@@ -182,74 +250,38 @@ class DraftRepository @Inject constructor(
         }
     }
 
-    override suspend fun save(
-        reader: ReaderContext,
-        draft: PostDraft,
-        reply: String?,
-        key: String,
-        existing: ServerDraft?,
-    ) = request(reader) { client ->
-        val api = DraftsClient(client)
-        require(draft.validQuote)
-        val items = prepare(client, reader, draft.media, key)
-        val body =
-            DraftRequest(
-                text = draft.text,
-                spoilerText = draft.spoilerText.ifBlank {
-                    null
-                },
-                sensitive = draft.sensitive,
-                language = draft.language.ifBlank { null }, visibility = Visibility.valueOf(draft.visibility.name),
-                inReplyToId = reply, quotedStatusId = draft.quotedStatusId, interactionPolicy = draft.policy?.request(),
-                media = items.takeIf { draft.article == null && it.isNotEmpty() }?.map { media ->
-                    buildJsonObject {
-                        put("id", media.id.toString())
-                        media.description?.let { put("description", it) }
-                    }
-                },
-                poll = draft.poll?.let { DraftPoll(it.options, it.seconds, it.multiple, it.hideTotals) },
-                article = draft.article?.let {
-                    DraftArticleInput(it.title, it.summary, items.singleOrNull(), it.hashtags())
-                },
-            )
-        var etag: String? = null
-        client.plugin(HttpSend).intercept { req -> execute(req).also { etag = it.response.headers[HttpHeaders.ETag] } }
-        val result = if (existing == null) {
-            api.createDraft(body, key)
-        } else {
-            val version = checkNotNull(draft.serverVersion ?: existing.etag)
-            api.updateDraft(body, UUID.fromString(existing.id), version, key)
+    override suspend fun save(reader: ReaderContext, draft: PostDraft, reply: String?, key: String) =
+        request(reader) { client ->
+            require(draft.validQuote)
+            val drafts = DraftClient(client)
+            val body = draft.request(reply, prepare(client, reader, draft.media, key))
+            val id = draft.serverDraftId?.let(UUID::fromString)
+            val result = drafts.save(body, id, draft.serverVersion, key).draftResult()
+            result.model(checkNotNull(drafts.etag))
         }
-        if (result is NetworkResult.Failure &&
-            (result.error as? NetworkError.Http)?.statusCode == 412
-        ) {
-            throw DraftConflict()
-        }
-        result.socialResult().model(checkNotNull(etag))
-    }
 
     override suspend fun act(reader: ReaderContext, id: String, action: DraftAction, key: String) {
         request(reader) { client ->
             val api = DraftsClient(client)
             val uuid = UUID.fromString(id)
             when (action) {
-                DraftAction.Delete -> api.deleteDraft(uuid, key).socialResult()
+                DraftAction.Delete -> api.deleteDraft(uuid, key).draftResult()
 
                 DraftAction.Publish -> {
-                    val post = api.publishDraft(uuid, key).socialResult()
+                    val post = api.publishDraft(uuid, key).draftResult()
                     timelines.published(reader, post)
                 }
 
                 is DraftAction.Schedule -> {
                     val whenAt = action.time
                     if (whenAt == null) {
-                        api.unscheduleDraft(uuid, key).socialResult()
+                        api.unscheduleDraft(uuid, key).draftResult()
                     } else {
                         api.scheduleDraft(
                             DraftScheduleRequest(Instant.fromEpochMilliseconds(whenAt)),
                             uuid,
                             key,
-                        ).socialResult()
+                        ).draftResult()
                     }
                     Unit
                 }
@@ -257,41 +289,28 @@ class DraftRepository @Inject constructor(
         }
     }
 
-    override suspend fun article(reader: ReaderContext, id: String) = request(reader) { client ->
+    override suspend fun source(reader: ReaderContext, id: String) = request(reader) { client ->
         val api = StatusesClient(client)
         val uuid = UUID.fromString(id)
-        val current = api.getStatus(uuid).socialResult()
-        val source = api.getStatusSource(uuid).socialResult()
-        val details = checkNotNull(source.article)
+        val current = api.getStatus(uuid).draftResult()
+        val source = api.getStatusSource(uuid).draftResult()
+        val article = source.article
+        // An edit sends the whole post again. What this app cannot send back would be lost.
+        check(article != null || (current.poll == null && (current.omittedMediaCount ?: 0) == 0))
         PostDraft(
             text = source.text,
-            language = source.language,
+            spoilerText = source.spoilerText,
+            language = source.language.takeUnless { it == "und" }.orEmpty(),
             sensitive = current.sensitive,
             visibility = PostVisibility.valueOf(current.visibility.name),
-            article = ArticleDraft(details.title, details.summary, details.tags.joinToString(" ")),
-            media = listOfNotNull(details.cover?.model()),
+            article = article?.let { ArticleDraft(it.title, it.summary, it.tags.joinToString(" ")) },
+            media = if (article == null) {
+                current.mediaAttachments.map { it.draft() }
+            } else {
+                listOfNotNull(article.cover?.model()?.copy(preview = current.article?.cover?.previewUrl?.toString()))
+            },
+            editedPostId = id,
         )
-    }
-
-    override suspend fun edit(reader: ReaderContext, id: String, draft: PostDraft, key: String) {
-        request(reader) { client ->
-            val item = prepare(client, reader, draft.media, key).singleOrNull()
-            val article = checkNotNull(draft.article)
-            val body =
-                EditArticleRequest(
-                    article.title,
-                    article.summary,
-                    item?.let {
-                        ArticleCoverInput(it.id, it.description)
-                    },
-                    draft.text,
-                    article.hashtags(),
-                    draft.language.ifBlank { null },
-                    draft.sensitive,
-                )
-            StatusesClient(client).editArticle(body, UUID.fromString(id), key).socialResult()
-        }
-        threads.refresh(reader, id)
     }
 
     override suspend fun preview(reader: ReaderContext, draft: PostDraft) = request(reader) { client ->

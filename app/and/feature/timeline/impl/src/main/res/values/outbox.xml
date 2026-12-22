@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_title">Unsent posts</string>
+    <string name="outbox_open">Show unsent posts</string>
+    <plurals name="outbox_sending">
+        <item quantity="one">Sending %1$d post</item>
+        <item quantity="other">Sending %1$d posts</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="one">%1$d item was not sent</item>
+        <item quantity="other">%1$d items were not sent</item>
+    </plurals>
+    <string name="outbox_saving">Saving draft…</string>
+    <string name="outbox_scheduling">Scheduling…</string>
+    <string name="outbox_editing">Updating…</string>
+    <string name="outbox_deleting">Deleting draft…</string>
+    <string name="outbox_cancel">Stop sending</string>
+    <string name="outbox_discard_title">Discard this post?</string>
+    <string name="outbox_discard_message">Its text and attachments are removed from this device.</string>
+    <string name="outbox_action_failed">The server did not accept this action.</string>
+</resources>

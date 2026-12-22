@@ -97,6 +97,7 @@ import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.navigation
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.events.impl.eventsEntries
+import dev.mycroblog.feature.messages.impl.MessagesViewModel
 import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.NotificationsViewModel
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
@@ -113,7 +114,9 @@ import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
 import dev.mycroblog.feature.voice.impl.voiceEntries
+import kotlinx.coroutines.launch
 
 /**
  * The root of the app: the shown context's navigation ([ContextRoot]). Each context (an account, or a server read
@@ -286,14 +289,22 @@ private fun ContextRoot(
 
     val notifications = hiltViewModel<NotificationsViewModel>()
     val lifecycle = LocalLifecycleOwner.current
+    val messages = hiltViewModel<MessagesViewModel>()
     val unread = if (reader != null) {
         LaunchedEffect(reader, lifecycle) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { notifications.follow(reader) }
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { messages.follow(reader) }
+                notifications.follow(reader)
+            }
         }
         val state by remember(reader) { notifications.state(reader) }.collectAsStateWithLifecycle(null)
-        state?.unreadCount ?: 0
+        val conversations by remember(reader) { messages.unread(reader) }.collectAsStateWithLifecycle(0)
+        mapOf(
+            TopLevelDestination.NOTIFICATIONS to (state?.unreadCount ?: 0),
+            TopLevelDestination.MESSAGES to conversations,
+        )
     } else {
-        0
+        emptyMap()
     }
     // Read the current access in the entry, not while composing the root that updates it.
     val notificationAccess = rememberUpdatedState(
@@ -434,6 +445,7 @@ private fun ContextRoot(
                     }
                 },
                 profile = { state.navigate(AccountProfileKey(it)) },
+                voice = { state.navigate(VoiceRoomKey(it)) },
                 reselected = state.reselections,
             )
         }
@@ -475,7 +487,12 @@ private fun accountAccess(
 
 /** The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive]. */
 @Composable
-private fun RootLayout(state: RootNavigationState, immersive: Boolean, unread: Int, content: @Composable () -> Unit) {
+private fun RootLayout(
+    state: RootNavigationState,
+    immersive: Boolean,
+    unread: Unread,
+    content: @Composable () -> Unit,
+) {
     if (state.barLayout) {
         val barInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
         Column(Modifier.fillMaxSize()) {
@@ -521,7 +538,7 @@ private fun signInFailureMessage(failure: SignInFailure): String? = when (failur
  * level.
  */
 @Composable
-private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
+private fun RootNavigationBar(state: RootNavigationState, unread: Unread) {
     val labels = state.items.map { stringResource(it.label) } +
         if (state.moreItems.isNotEmpty()) listOf(stringResource(R.string.destination_more)) else emptyList()
     val style = MaterialTheme.typography.labelMedium
@@ -564,7 +581,7 @@ private val BarItemSpacing = 8.dp
  * window is too short for them all, as on a phone in landscape, and the selected one is scrolled into view.
  */
 @Composable
-private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
+private fun RootNavigationRail(state: RootNavigationState, unread: Unread) {
     Surface(color = NavigationRailDefaults.ContainerColor, modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
@@ -610,29 +627,41 @@ private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
 
 private val RailWidth = 80.dp
 
+/** The unread things of the destinations that have any to count. */
+internal typealias Unread = Map<TopLevelDestination, Int>
+
 @Composable
-private fun MoreIcon(state: RootNavigationState, unread: Int) {
-    BadgedIcon(Icons.Filled.MoreHoriz, if (TopLevelDestination.NOTIFICATIONS in state.moreItems) unread else 0)
+private fun MoreIcon(state: RootNavigationState, unread: Unread) {
+    BadgedIcon(Icons.Filled.MoreHoriz, unread.filterKeys { it in state.moreItems })
 }
 
 @Composable
-internal fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Int) {
+internal fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Unread) {
     val icon = if (selected) destination.selectedIcon else destination.icon
-    BadgedIcon(icon, if (destination == TopLevelDestination.NOTIFICATIONS) unread else 0)
+    BadgedIcon(icon, unread.filterKeys { it == destination })
 }
 
 @Composable
-private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, unread: Int) {
-    if (unread > 0) {
-        val label = pluralStringResource(R.plurals.notification_count, unread, unread)
-        BadgedBox(
-            badge = {
-                Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
-                    Text(if (unread > 99) stringResource(R.string.notification_many) else unread.toString())
-                }
-            },
-        ) { Icon(icon, contentDescription = null) }
-    } else {
+private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, unread: Unread) {
+    val counts = unread.filterValues { it > 0 }
+    if (counts.isEmpty()) {
         Icon(icon, contentDescription = null)
+        return
     }
+    val total = counts.values.sum()
+    val label = counts.map { (destination, count) ->
+        val plural = if (destination == TopLevelDestination.MESSAGES) {
+            R.plurals.message_count
+        } else {
+            R.plurals.notification_count
+        }
+        pluralStringResource(plural, count, count)
+    }.joinToString()
+    BadgedBox(
+        badge = {
+            Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
+                Text(if (total > 99) stringResource(R.string.notification_many) else total.toString())
+            }
+        },
+    ) { Icon(icon, contentDescription = null) }
 }

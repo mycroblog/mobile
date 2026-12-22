@@ -141,6 +141,9 @@ class FakeMy {
     )
 
     companion object {
+        /** An instance as shared/fixtures/instance/response.json answers it. */
+        fun instanceFixture(): String = Fixtures.read("instance/response.json")
+
         /** The id of post [n]: a UUID, as the API's ids are. */
         fun id(n: Int): String = "01890a5d-ac96-774b-bcce-%012x".format(n)
 

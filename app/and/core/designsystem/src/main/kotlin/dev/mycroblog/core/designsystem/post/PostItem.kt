@@ -56,8 +56,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.R
+import dev.mycroblog.core.designsystem.relativeTime
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.TextRun
@@ -75,6 +77,9 @@ import dev.mycroblog.core.model.TimelinePost
  * opens the media full screen ([onOpenMedia], with the medium's index). The [focused] post, the one a thread was
  * opened for, shows its full time. A reply in a thread at [replyLevel] (1 for a direct reply, 0 for none) says its
  * level to accessibility services, which do not see its indent.
+ *
+ * A poll can be answered with [onVote], and a voice room is entered with [onOpenVoice]. The focused article shows its
+ * body in [article]. The counts stand beside the [inlineActions], which draw them; without any, they have their line.
  */
 @Composable
 fun PostItem(
@@ -91,6 +96,9 @@ fun PostItem(
     onOpenQuote: ((String) -> Unit)? = null,
     onProfile: (() -> Unit)? = null,
     inlineActions: (@Composable () -> Unit)? = null,
+    onVote: ((List<Int>) -> Unit)? = null,
+    onOpenVoice: ((String) -> Unit)? = null,
+    article: (@Composable () -> Unit)? = null,
 ) {
     val filter = post.post.filterLabel
     // The stored CW choice is independent of each visit's filter reveal. The thread manages
@@ -127,7 +135,14 @@ fun PostItem(
                 OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_less)) }
             }
             if (warning == null || expanded) {
-                if (post.content.isNotEmpty()) Content(post, open)
+                val articleSummary = post.post.article
+                if (articleSummary != null) {
+                    ArticleHeading(articleSummary, open.takeIf { article == null })
+                } else if (post.content.isNotEmpty()) {
+                    Content(post, open)
+                }
+                post.post.poll?.let { PollBlock(it, onVote) }
+                post.post.voiceRoom?.let { VoiceRoomRow(it, onOpenVoice) }
                 post.post.card?.let { card ->
                     PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
                 }
@@ -142,6 +157,7 @@ fun PostItem(
                         onOpen = onOpenMedia,
                     )
                 }
+                article?.invoke()
                 if (post.omittedMediaCount > 0) {
                     Text(
                         text = pluralStringResource(
@@ -155,8 +171,9 @@ fun PostItem(
                 }
             }
             if (focused) FullTime(post.createdAt)
-            Counts(post)
-            if (warning == null || expanded) {
+            val shown = warning == null || expanded
+            if (inlineActions == null || !shown) Counts(post)
+            if (shown) {
                 if (inlineActions == null) ReactionChips(post.post) else inlineActions()
             }
         }
@@ -164,7 +181,7 @@ fun PostItem(
 }
 
 /** What opens a post's thread, for the elements accessibility services offer it on. */
-private class OpenAction(val label: String, private val onOpen: () -> Unit) {
+internal class OpenAction(val label: String, private val onOpen: () -> Unit) {
     fun run(): Boolean {
         onOpen()
         return true
@@ -279,16 +296,8 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
         Column(horizontalAlignment = Alignment.End) {
             // The focused post shows its full time under its content instead.
             if (!focused) {
-                val time = remember(post.createdAt) {
-                    DateUtils.getRelativeTimeSpanString(
-                        post.createdAt,
-                        System.currentTimeMillis(),
-                        DateUtils.MINUTE_IN_MILLIS,
-                        DateUtils.FORMAT_ABBREV_RELATIVE,
-                    ).toString()
-                }
                 Text(
-                    time,
+                    relativeTime(post.createdAt),
                     maxLines = 1,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -304,28 +313,6 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
         }
     }
 }
-
-@Composable
-private fun Avatar(url: String?) {
-    val modifier = Modifier.size(AvatarSize).clip(CircleShape)
-    if (url == null) {
-        Icon(
-            Icons.Filled.AccountCircle,
-            contentDescription = null,
-            modifier = modifier,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        MotionImage(
-            model = url,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
-        )
-    }
-}
-
-private val AvatarSize = 40.dp
 
 @Composable
 private fun ContentWarning(warning: List<ContentRun>, post: TimelinePost, open: Boolean, onToggle: () -> Unit) {
@@ -417,7 +404,7 @@ private fun Count(icon: ImageVector, count: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = color)
-        Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = color)
+        Text(compactCount(count), style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
 

@@ -28,18 +28,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import dev.mycroblog.core.model.TimelineFailure
 
 /**
@@ -115,6 +122,34 @@ fun FormScreen(
         }
     }
 }
+
+/** Shows a [FormScreen] over the whole window, for a form that is opened from a menu or a button of any screen. */
+@Composable
+fun FormDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(
+        // The form itself answers back while it holds changes.
+        onDismissRequest = onClose,
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val view = LocalView.current
+        val lightBars = MaterialTheme.colorScheme.surface.luminance() > HALF_LUMINANCE
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            // The window is edge to edge, so the system's icons lie on the form.
+            WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = lightBars
+                isAppearanceLightNavigationBars = lightBars
+            }
+        }
+        content()
+    }
+}
+
+private const val HALF_LUMINANCE = 0.5f
 
 /** Asks before an action. [title] names what it acts on, and [confirm] says the action. */
 @Composable

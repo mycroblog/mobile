@@ -4,6 +4,14 @@
     <string name="search_accounts">Accounts</string>
     <string name="search_posts">Posts</string>
     <string name="search_tags">Hashtags</string>
-    <string name="search_follow">Follow hashtag</string>
-    <string name="search_unfollow">Unfollow hashtag</string>
+    <string name="search_follow">Follow</string>
+    <string name="search_unfollow">Unfollow</string>
+    <string name="search_no_tagged">No posts with #%1$s yet</string>
+    <string name="search_prompt">Search for accounts and hashtags</string>
+    <string name="search_prompt_posts">Search for accounts, hashtags and posts</string>
+    <string name="search_prompt_help">Start with @ for accounts or # for hashtags.</string>
+    <string name="search_none">No results for “%1$s”</string>
+    <string name="search_none_help">To find someone on another server, enter their full handle and press Search.</string>
+    <string name="search_no_suggestions">No suggestions right now</string>
+    <string name="search_clear">Clear</string>
 </resources>

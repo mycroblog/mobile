@@ -15,14 +15,25 @@ data class NotificationItem(
     val details: NotificationDetails = NotificationDetails(),
 )
 
+/** What a notification tells besides its account and post, as values that the screen words in the reader's language. */
 @kotlinx.serialization.Serializable
 data class NotificationDetails(
     val interactionId: String? = null,
     val draftId: String? = null,
     val movedTo: String? = null,
-    val description: String? = null,
     val announcementId: String? = null,
     val reaction: PostReaction? = null,
+    /** A name given by people or the server, such as an event's title, an account or a server. */
+    val subject: String? = null,
+    /** The server's value for an outcome, a state or a reason; what it means depends on the notification's type. */
+    val reason: String? = null,
+    /** An explanation written by a moderator or an administrator. */
+    val note: String? = null,
+    val date: Long? = null,
+    val days: Int? = null,
+    val exportUntil: Long? = null,
+    val followersLost: Int? = null,
+    val followingLost: Int? = null,
 )
 
 data class NotificationRequests(
@@ -37,14 +48,21 @@ data class NotificationRequests(
 /** The server counts unread notifications across pages, including ones not loaded here. */
 data class StoredNotifications(val loaded: Boolean = false, val hasOlder: Boolean = false, val unreadCount: Int = 0)
 
+/** The outcome of a change of several notifications: those the server did not take, and why. */
+data class NotificationChange(val failed: Set<String> = emptySet(), val failure: TimelineFailure? = null)
+
 interface Notifications {
-    suspend fun requests(context: ReaderContext): NotificationRequests
+    fun account(context: ReaderContext, id: String): Flow<Account?>
+
+    /** What waits for the reader's decision. A part that cannot be read stays as in [previous]. */
+    suspend fun requests(
+        context: ReaderContext,
+        previous: NotificationRequests = NotificationRequests(),
+    ): NotificationRequests
 
     fun items(context: ReaderContext): Flow<List<NotificationItem>>
 
     fun state(context: ReaderContext): Flow<StoredNotifications>
-
-    fun account(context: ReaderContext, id: String): Flow<Account?>
 
     suspend fun refresh(context: ReaderContext): TimelineLoad
 
@@ -52,9 +70,10 @@ interface Notifications {
 
     suspend fun markThrough(context: ReaderContext, id: String): TimelineLoad
 
-    suspend fun dismiss(context: ReaderContext, id: String): TimelineLoad
+    suspend fun dismiss(context: ReaderContext, ids: List<String>): NotificationChange
 
-    suspend fun markRead(context: ReaderContext, id: String): TimelineLoad
+    /** They show as read at once. Those the server does not take show as unread again. */
+    suspend fun markRead(context: ReaderContext, ids: List<String>): NotificationChange
 
     /** The active account owns this subscription while the app is visible, even outside the list. */
     suspend fun stream(

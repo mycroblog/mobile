@@ -10,5 +10,8 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.emoji2.emojipicker)
     implementation(libs.androidx.compose.material.icons.extended)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

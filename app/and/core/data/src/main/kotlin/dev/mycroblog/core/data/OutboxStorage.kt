@@ -15,6 +15,12 @@ import kotlinx.coroutines.withContext
 fun interface PostScheduler {
     suspend fun schedule(context: String, id: String)
 
+    /** Sends the [bytes] of a large post as a transfer the person started. False when the system does not allow it. */
+    suspend fun transfer(context: String, id: String, bytes: Long): Boolean = false
+
+    /** Stops one post. */
+    suspend fun stop(id: String) {}
+
     suspend fun cancel(context: String) {}
 }
 

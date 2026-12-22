@@ -1,6 +1,7 @@
 package dev.mycroblog.core.data.store
 
 import androidx.room3.AutoMigration
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -14,8 +15,8 @@ import kotlinx.coroutines.flow.Flow
 /** Drafts and unconfirmed writes cannot be recreated on a cache reset. Never migrate them destructively. */
 @Database(
     entities = [DraftEntity::class, OutboxEntity::class, ActionEntity::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class OutboxDatabase : RoomDatabase() {
     abstract fun posts(): OutboxDao
@@ -24,7 +25,11 @@ abstract class OutboxDatabase : RoomDatabase() {
 @Entity(tableName = "drafts", primaryKeys = ["context", "reply"])
 data class DraftEntity(val context: String, val reply: String, val draft: String)
 
-/** [id] is also the status request's idempotency key. [uploads] maps local file ids to server media ids. */
+/**
+ * [id] is also the status request's idempotency key. [uploads] maps local file ids to server media ids. [kind] is a
+ * `DeliveryKind`, with the [time] of a schedule, and [saved] says that the server holds the draft as it is here, so
+ * that only its last step is left.
+ */
 @Entity(tableName = "outbox", primaryKeys = ["id"])
 data class OutboxEntity(
     val id: String,
@@ -36,6 +41,9 @@ data class OutboxEntity(
     val retryAt: Long = 0,
     val failure: String? = null,
     val reason: String? = null,
+    @ColumnInfo(defaultValue = "PUBLISH") val kind: String = "PUBLISH",
+    val time: Long? = null,
+    @ColumnInfo(defaultValue = "0") val saved: Boolean = false,
 )
 
 /** Only the latest desired state for a given post or account should be retried. */
@@ -112,7 +120,7 @@ abstract class OutboxDao {
     }
 
     @Query(
-        "UPDATE outbox SET draft = :value, failure = 'DRAFT', reason = NULL, uploads = '{}' WHERE context = :context AND id = :id AND failure IS NOT NULL",
+        "UPDATE outbox SET draft = :value, failure = 'DRAFT', reason = NULL, uploads = '{}', saved = 0 WHERE context = :context AND id = :id AND failure IS NOT NULL",
     )
     abstract suspend fun editFailed(context: String, id: String, value: String): Int
 
@@ -122,11 +130,14 @@ abstract class OutboxDao {
     @Query("UPDATE outbox SET uploads = :uploads WHERE id = :id")
     abstract suspend fun uploaded(id: String, uploads: String)
 
+    @Query("UPDATE outbox SET saved = 1, draft = :draft WHERE id = :id")
+    abstract suspend fun saved(id: String, draft: String)
+
     @Query("UPDATE outbox SET retryAt = :retryAt WHERE id = :id")
     abstract suspend fun delayRetry(id: String, retryAt: Long)
 
     @Query("UPDATE outbox SET failure = :failure, reason = :reason WHERE id = :id AND failure IS NULL")
-    abstract suspend fun fail(id: String, failure: String, reason: String?)
+    abstract suspend fun fail(id: String, failure: String, reason: String?): Int
 
     @Query("DELETE FROM outbox WHERE context = :context AND id = :id")
     abstract suspend fun remove(context: String, id: String): Int

@@ -1,661 +1,585 @@
+// The settings of an account and what a server says of itself, as the types of Domain/AccountTools.swift.
 import Domain
 import Foundation
 import GeneratedAPI
 
 extension APIClient: AccountTools {
-    public func page(_ section: AccountSection, cursor: String?) async throws -> AccountToolPage {
-        let now = Date.now.ISO8601Format()
-        let year = cursor.flatMap(Int.init) ?? Int(now.prefix(4)) ?? 1970
-        let from = "\(year)-01-01"
-        let to = min(String(now.prefix(10)), "\(year)-12-31")
-        let older = year > 1970 ? String(year - 1) : nil
-        switch section {
-        case .retention:
-            switch try await generated.getAutoDeletePolicy() {
-            case .ok(let response):
-                let settings = try response.body.json
-                let limit = settings.value2.serverLimit
-                let rule = limit?.value2.effective ?? settings.value1
-                var rows = [
-                    AccountItem("Automatic deletion", rule.enabled ? "After \(rule.minAgeDays) days" : "Disabled")
-                ]
-                if let limit {
-                    rows.append(.init("Server maximum", "\(limit.value1.maxAgeDays) days"))
-                    if let date = limit.value2.enforceFrom { rows.append(.init("Effective", date.formatted())) }
-                }
-                let exceptions: [(Bool, String)] = [
-                    (rule.keepPinned, "Pinned"), (rule.keepBookmarked, "Bookmarked"),
-                    (rule.keepFavourited, "Favourites"), (rule.keepMedia, "Media"), (rule.keepPolls, "Polls"),
-                    (rule.keepArticles == true, "Articles"),
-                ]
-                let keep = exceptions.filter { $0.0 }.map { $0.1 } + rule.keepVisibilities.map { $0.rawValue }
-                if !keep.isEmpty { rows.append(.init("Keep", keep.joined(separator: ", "))) }
-                if rule.keepMinBoosts > 0 {
-                    rows.append(.init("Keep from this many boosts", String(rule.keepMinBoosts)))
-                }
-                if rule.keepMinFavourites > 0 {
-                    rows.append(.init("Keep from this many favourites", String(rule.keepMinFavourites)))
-                }
-                return AccountToolPage(rows)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .publishing:
+    /// What a settings request failed with. A refused value comes with the server's explanation of it.
+    private static func failure(_ status: Int, _ answer: Components.Responses.Problem) -> TimelineLoadError {
+        guard (400..<500).contains(status), status != 404, status != 429,
+            case .applicationProblemJson(let problem) = answer.body
+        else { return timelineError(status: status, answer) }
+        return refusal(problem)
+    }
+
+    private static func refusal(_ problem: Components.Schemas.Problem) -> TimelineLoadError {
+        let detail = problem.detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return .problem(title: detail.isEmpty ? problem.title : detail, status: problem.status)
+    }
+
+    /// Makes what the generated client throws one of the errors the screens tell apart.
+    private func answer<Value: Sendable>(_ request: () async throws -> Value) async throws -> Value {
+        do {
+            return try await request()
+        } catch let error as TimelineLoadError {
+            throw error
+        } catch {
+            throw try Self.timelineError(error)
+        }
+    }
+
+    private var idempotencyKey: String { UUID().uuidString }
+
+    // MARK: Preferences
+
+    public func preferences() async throws -> AccountPreferences {
+        try await answer {
             switch try await generated.getPreferences() {
-            case .ok(let response):
-                let value = try response.body.json
-                let policy = value.defaultInteractionPolicy.value1
-                func rule(_ title: String, _ target: String, _ value: Components.Schemas.InteractionRule) -> AccountItem
-                {
-                    let audiences = ["nobody", "mentioned", "followers", "everyone"]
-                    let choices = audiences.enumerated().flatMap { index, name in
-                        [name] + audiences.dropFirst(index + 1).map { name + " · approve " + $0 }
-                    }
-                    let label =
-                        value.automatic.rawValue + (value.manual.map { " · approve " + $0.value1.rawValue } ?? "")
-                    return AccountItem(title, label, target, [.choose], choices: choices)
-                }
-                return AccountToolPage(
-                    [
-                        rule("Replies", "reply", policy.reply),
-                        rule("Boosts", "announce", policy.announce.value1),
-                        rule("Quotes", "quote", policy.quote),
-                        .init(
-                            "Default visibility", value.defaultVisibility.rawValue, "visibility", [.choose],
-                            choices: ["public", "local", "unlisted", "private"]),
-                        .init("Post language", value.defaultPostLanguage, "language", [.edit]),
-                        .init(
-                            "Timeline languages (comma-separated)", value.timelineLanguages.joined(separator: ", "),
-                            "languages", [.edit]),
-                        option("Require media descriptions", "alt", value.requireMediaDescription),
-                        option("Show new posts automatically", "insert", value.timelineAutoInsert),
-                        .init(
-                            "Link previews", value.linkCardSize.value1.rawValue, "cards", [.choose],
-                            choices: ["large", "small"]),
-                        .init(
-                            "Time zone (empty for device)", value.timeZoneFollowsBrowser ? "" : value.timeZone, "zone",
-                            [.edit]),
-                        .init(
-                            "Display language (empty for device)", value.localeFollowsBrowser ? "" : value.locale,
-                            "locale", [.edit]),
-                    ],
-                    options: DisplayOptions(
-                        language: value.localeFollowsBrowser ? nil : value.locale,
-                        zone: value.timeZoneFollowsBrowser ? nil : value.timeZone,
-                        autoInsert: value.timelineAutoInsert, smallCards: value.linkCardSize.value1.rawValue == "small",
-                        languages: value.timelineLanguages))
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .ok(let response): return AccountPreferences(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .delivery:
+        }
+    }
+
+    public func update(_ change: PreferenceChange) async throws -> AccountPreferences {
+        let patch: Components.Schemas.UpdatePreferencesRequest
+        switch change {
+        case .locale(let tag?): patch = .init(locale: tag, localeFollowsBrowser: false)
+        case .locale(nil): patch = .init(locale: Locale.preferredLanguages.first, localeFollowsBrowser: true)
+        case .timeZone(let name?): patch = .init(timeZone: name, timeZoneFollowsBrowser: false)
+        case .timeZone(nil): patch = .init(timeZone: TimeZone.current.identifier, timeZoneFollowsBrowser: true)
+        case .visibility(let value): patch = .init(defaultVisibility: .init(rawValue: value.rawValue))
+        case .postLanguage(let tag): patch = .init(defaultPostLanguage: tag)
+        case .timelineLanguages(let tags): patch = .init(timelineLanguages: tags)
+        case .requiresMediaDescription(let on): patch = .init(requireMediaDescription: on)
+        case .autoInsert(let on): patch = .init(timelineAutoInsert: on)
+        case .smallCards(let small): patch = .init(linkCardSize: small ? .small : .large)
+        case .rule(let kind, let rule):
+            guard let value = Components.Schemas.InteractionRule(rule) else { throw TimelineLoadError.invalidAnswer }
+            let policy = Components.Schemas.InteractionPolicyChange(
+                reply: kind == .reply ? value : nil, announce: kind == .announce ? .init(value1: value) : nil,
+                quote: kind == .quote ? value : nil)
+            patch = .init(defaultInteractionPolicy: .init(value1: policy))
+        }
+        return try await answer {
+            switch try await generated.updatePreferences(
+                headers: .init(idempotencyKey: idempotencyKey), body: .json(patch))
+            {
+            case .ok(let response): return AccountPreferences(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    // MARK: Notifications
+
+    public func notificationDelivery() async throws -> [NotificationDelivery] {
+        try await answer {
             switch try await generated.getNotificationSettings() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.rows.flatMap { row in
-                        func item(_ channel: String, _ cell: Components.Schemas.NotificationSettingCell) -> AccountItem
-                        {
-                            let title = (row.group.rawValue + " · " + channel).replacingOccurrences(of: "_", with: " ")
-                            return AccountItem(
-                                title, cell.enabled ? "On" : "Off", row.group.rawValue + "/" + channel,
-                                cell.fixed ? [] : [cell.enabled ? .disable : .enable])
-                        }
-                        return [item("in_app", row.inApp), row.email.map { item("email", $0) }].compactMap { $0 }
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .ok(let response): return Self.delivery(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .requests:
+        }
+    }
+
+    public func deliver(_ kind: DeliveryKind, by channel: NotificationDelivery.Channel, enabled: Bool) async throws
+        -> [NotificationDelivery]
+    {
+        guard let group = Components.Schemas.NotificationGroup(rawValue: kind.rawValue) else {
+            throw TimelineLoadError.invalidAnswer
+        }
+        return try await answer {
+            switch try await generated.updateNotificationSettings(
+                headers: .init(idempotencyKey: idempotencyKey),
+                body: .json(
+                    .init(changes: [.init(group: group, channel: channel == .app ? .inApp : .email, enabled: enabled)]))
+            ) {
+            case .ok(let response): return Self.delivery(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    private static func delivery(_ settings: Components.Schemas.NotificationSettings) -> [NotificationDelivery] {
+        func setting(_ cell: Components.Schemas.NotificationSettingCell) -> NotificationDelivery.Setting {
+            .init(enabled: cell.enabled, fixed: cell.fixed)
+        }
+        return settings.rows.compactMap { row in
+            DeliveryKind(rawValue: row.group.rawValue).map {
+                NotificationDelivery(kind: $0, app: setting(row.inApp), email: row.email.map(setting))
+            }
+        }
+    }
+
+    public func notificationRules() async throws -> [NotificationSender: NotificationAction] {
+        try await answer {
             switch try await generated.getNotificationPolicy() {
-            case .ok(let response):
-                let value = try response.body.json
-                func rule(_ title: String, _ key: String, _ action: Components.Schemas.NotificationPolicyAction)
-                    -> AccountItem
-                {
-                    .init(title, action.rawValue, key, [.choose], choices: ["accept", "filter", "drop"])
-                }
-                return AccountToolPage([
-                    rule("People I do not follow", "following", value.notFollowing),
-                    rule("People who do not follow me", "follower", value.notFollower),
-                    rule("New accounts", "new", value.newAccount),
-                    rule("Unsolicited private mentions", "private", value.unsolicitedPrivateMention),
-                    rule("Limited accounts", "limited", value.limitedAccount),
-                ])
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .ok(let response): return try Self.rules(response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .tags:
+        }
+    }
+
+    public func setRule(_ action: NotificationAction, for source: NotificationSender) async throws
+        -> [NotificationSender: NotificationAction]
+    {
+        guard let value = Components.Schemas.NotificationPolicyAction(rawValue: action.rawValue) else {
+            throw TimelineLoadError.invalidAnswer
+        }
+        let patch = Components.Schemas.NotificationPolicyUpdate(
+            notFollowing: source == .notFollowing ? value : nil,
+            notFollower: source == .notFollower ? value : nil,
+            newAccount: source == .newAccount ? value : nil,
+            unsolicitedPrivateMention: source == .privateMention ? value : nil,
+            limitedAccount: source == .limitedAccount ? value : nil)
+        return try await answer {
+            switch try await generated.updateNotificationPolicy(
+                headers: .init(idempotencyKey: idempotencyKey), body: .json(patch))
+            {
+            case .ok(let response): return try Self.rules(response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    private static func rules(_ policy: Components.Schemas.NotificationPolicy) throws
+        -> [NotificationSender: NotificationAction]
+    {
+        func action(_ value: Components.Schemas.NotificationPolicyAction) throws -> NotificationAction {
+            guard let action = NotificationAction(rawValue: value.rawValue) else {
+                throw TimelineLoadError.invalidAnswer
+            }
+            return action
+        }
+        return [
+            .notFollowing: try action(policy.notFollowing), .notFollower: try action(policy.notFollower),
+            .newAccount: try action(policy.newAccount),
+            .privateMention: try action(policy.unsolicitedPrivateMention),
+            .limitedAccount: try action(policy.limitedAccount),
+        ]
+    }
+
+    // MARK: Profile and relationships
+
+    public func featuredTags() async throws -> [String] {
+        try await answer {
             switch try await generated.listFeaturedTags() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage([
-                    .init("Hashtags (comma-separated)", value.items.map(\.name).joined(separator: ", "), "", [.edit])
-                ])
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .ok(let response): return try response.body.json.items.map(\.name)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .badges:
+        }
+    }
+
+    public func setFeaturedTags(_ names: [String]) async throws -> [String] {
+        try await answer {
+            switch try await generated.setFeaturedTags(
+                headers: .init(idempotencyKey: idempotencyKey), body: .json(.init(names: names)))
+            {
+            case .ok(let response): return try response.body.json.items.map(\.name)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func badges() async throws -> [ProfileBadge] {
+        try await answer {
             switch try await generated.listBadgeChoices() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.items.map {
-                        .init($0.label, "", $0.roleId, [$0.displayed ? .hide : .display])
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .ok(let response): return try response.body.json.items.map(ProfileBadge.init)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .subscriptions:
+        }
+    }
+
+    public func setBadge(_ id: String, displayed: Bool) async throws -> ProfileBadge {
+        try await answer {
+            switch try await generated.updateBadgeChoice(
+                path: .init(roleId: id), headers: .init(idempotencyKey: idempotencyKey),
+                body: .json(.init(displayed: displayed)))
+            {
+            case .ok(let response): return ProfileBadge(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func isListedAsSupporter() async throws -> Bool {
+        try await answer {
+            switch try await generated.getSupporterListing() {
+            case .ok(let response): return try response.body.json.listed
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func setListedAsSupporter(_ listed: Bool) async throws -> Bool {
+        try await answer {
+            switch try await generated.updateSupporterListing(
+                headers: .init(idempotencyKey: idempotencyKey), body: .json(.init(listed: listed)))
+            {
+            case .ok(let response): return try response.body.json.listed
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func subscriptions(cursor: String?) async throws -> ItemsPage<Account> {
+        try await answer {
             switch try await generated.listSubscriptions(query: .init(cursor: cursor)) {
             case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.value2.items.map {
-                        .init("@" + $0.acct, $0.displayName, $0.id, [.unsubscribe])
-                    }, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                let page = try response.body.json
+                return ItemsPage(page.value2.items.map { Account($0) }, cursor: page.value1.nextCursor)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .domains:
+        }
+    }
+
+    public func unsubscribe(from account: String) async throws {
+        try await answer {
+            switch try await generated.unsubscribeAccount(
+                path: .init(id: account), headers: .init(idempotencyKey: idempotencyKey))
+            {
+            case .ok: return
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func mutedDomains(cursor: String?) async throws -> ItemsPage<MutedDomain> {
+        try await answer {
             switch try await generated.listDomainMutes(query: .init(cursor: cursor)) {
             case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.value2.items.map {
-                        .init($0.domain, "", $0.domain, [.unmute])
-                    }, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                let page = try response.body.json
+                return ItemsPage(page.value2.items.map(MutedDomain.init), cursor: page.value1.nextCursor)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .aliases:
+        }
+    }
+
+    public func muteDomain(_ domain: String) async throws -> MutedDomain {
+        try await answer {
+            switch try await generated.muteDomain(
+                headers: .init(idempotencyKey: idempotencyKey), body: .json(.init(domain: domain)))
+            {
+            case .ok(let response): return MutedDomain(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func unmuteDomain(_ domain: String) async throws {
+        try await answer {
+            switch try await generated.unmuteDomain(
+                path: .init(domain: domain), headers: .init(idempotencyKey: idempotencyKey))
+            {
+            case .noContent: return
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func aliases() async throws -> [AccountAlias] {
+        try await answer {
             switch try await generated.listAccountAliases() {
             case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.items.map {
-                        .init($0.acct ?? "", $0.uri, $0.uri)
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .sessions:
-            switch try await generated.listSessions() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.items.map {
-                        .init(
-                            $0.userAgent ?? "",
-                            [$0.ip, $0.signedInAt.formatted()].compactMap { $0 }.joined(separator: " · "), $0.id,
-                            [.revoke])
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .apps:
-            switch try await generated.listAuthorizedApps() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.items.map {
-                        .init($0.name, $0.scope, $0.id, [.revoke])
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .invites:
-            switch try await generated.listOwnInvites(query: .init(cursor: cursor)) {
-            case .ok(let response):
-                let value = try response.body.json
-                var items: [AccountItem] = []
-                if cursor == nil, value.value2.canCreate { items.append(.init("Invitation", "", "", [.create])) }
-                for link in value.value2.items {
-                    let detail = "\(link.state.rawValue) · \(link.uses)/\(link.maxUses) · \(link.expiresAt.formatted())"
-                    items.append(.init(link.url, detail, link.id, link.state == .usable ? [.revoke] : []))
+                return try response.body.json.items.map { alias in
+                    AccountAlias(uri: alias.uri, handle: alias.acct.map { $0.hasPrefix("@") ? $0 : "@" + $0 })
                 }
-                return AccountToolPage(items, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .emojis:
+        }
+    }
+
+    public func retention() async throws -> RetentionPolicy {
+        try await answer {
+            switch try await generated.getAutoDeletePolicy() {
+            case .ok(let response): return RetentionPolicy(try response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    // MARK: Emoji
+
+    public func emojiDirectory() async throws -> [ComposerEmoji] {
+        try await answer { try await composerEmojis() }
+    }
+
+    public func ownEmojis(cursor: String?) async throws -> (quota: EmojiQuota, page: ItemsPage<OwnEmoji>) {
+        try await answer {
             switch try await generated.listOwnCustomEmojis(query: .init(cursor: cursor)) {
             case .ok(let response):
-                let value = try response.body.json
-                let page = value.value2
-                var rows = [AccountItem]()
-                if cursor == nil {
-                    let limit = page.limit.map { String($0) } ?? "Unlimited"
-                    rows.append(
-                        .init(
-                            "Monthly usage",
-                            "\(page.used) / \(limit) · \(page.pending) pending · Resets \(page.resetsAt.formatted())"))
-                    if page.limit.map({ page.used < $0 }) ?? true {
-                        rows.append(.init("New custom emoji", "", "", [.requestEmoji]))
-                    }
-                }
-                for item in page.items {
-                    let code = ":" + item.shortcode + ":"
-                    rows.append(
-                        .init(
-                            code, item.state.rawValue, item.id,
-                            [item.visibleInPicker ? .hide : .display, .replaceImage, .delete]))
-                    rows.append(.init(code + " category", item.category ?? "", "category/" + item.id, [.edit]))
-                    rows.append(
-                        .init(code + " aliases", item.aliases.joined(separator: ", "), "aliases/" + item.id, [.edit]))
-                }
-                return AccountToolPage(rows, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                let answer = try response.body.json
+                let page = answer.value2
+                return (
+                    EmojiQuota(used: page.used, pending: page.pending, limit: page.limit, resetsAt: page.resetsAt),
+                    ItemsPage(page.items.map(OwnEmoji.init), cursor: answer.value1.nextCursor)
+                )
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .emojiRequests:
+        }
+    }
+
+    public func updateEmoji(_ id: String, _ change: OwnEmojiChange) async throws -> OwnEmoji {
+        let patch: Components.Schemas.UpdateOwnCustomEmojiRequest
+        switch change {
+        case .visibleInPicker(let visible): patch = .init(visibleInPicker: visible)
+        case .names(let category, let aliases): patch = .init(category: category, aliases: aliases)
+        }
+        return try await answer {
+            switch try await generated.updateOwnCustomEmoji(
+                path: .init(id: id), headers: .init(idempotencyKey: idempotencyKey), body: .json(patch))
+            {
+            case .ok(let response): return OwnEmoji(try response.body.json)
+            case .unprocessableContent(let problem):
+                throw Self.refusal(try problem.body.applicationProblemJson.value1)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func deleteEmoji(_ id: String) async throws {
+        try await answer {
+            switch try await generated.deleteOwnCustomEmoji(
+                path: .init(id: id), headers: .init(idempotencyKey: idempotencyKey))
+            {
+            case .noContent: return
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func emojiRequests(cursor: String?) async throws -> ItemsPage<EmojiRequest> {
+        try await answer {
             switch try await generated.listCustomEmojiRequests(query: .init(cursor: cursor)) {
             case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.value2.items.map {
-                        .init(
-                            ":" + $0.shortcode + ":",
-                            [$0.createdAt.formatted(), $0.state.rawValue, $0.reason].compactMap { $0 }.joined(
-                                separator: " · "), $0.id,
-                            $0.state == .pending ? [.withdraw] : [])
-                    }, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                let page = try response.body.json
+                return ItemsPage(try page.value2.items.map(EmojiRequest.init), cursor: page.value1.nextCursor)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .directory:
-            switch try await generated.listCustomEmojis() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.items.map {
-                        .init(
-                            ":" + $0.shortcode + ":",
-                            [$0.category, $0.aliases.joined(separator: ", ")].compactMap { $0 }.joined(separator: " "))
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func withdrawEmojiRequest(_ id: String) async throws -> EmojiRequest {
+        try await answer {
+            switch try await generated.withdrawCustomEmojiRequest(
+                path: .init(id: id), headers: .init(idempotencyKey: idempotencyKey))
+            {
+            case .ok(let response): return try EmojiRequest(response.body.json)
+            case .conflict(let problem): throw Self.refusal(try problem.body.applicationProblemJson.value1)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .tips:
-            switch try await generated.getInstanceTipAmounts() {
-            case .ok(let response):
-                return AccountToolPage(try response.body.json.amounts.map { AccountItem(price($0)) })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    public func submitEmoji(_ request: EmojiSubmission, data: Data, mime: String) async throws -> EmojiRequest {
+        try await answer {
+            let media = try await uploadAccountImage(data, mime: mime, purpose: "emoji")
+            let body = Components.Schemas.NewCustomEmojiRequest(
+                kind: request.replacing == nil ? .create : .image,
+                shortcode: request.replacing == nil ? request.shortcode : nil,
+                emojiId: request.replacing.map { .init(value1: $0) }, mediaId: media)
+            switch try await generated.createCustomEmojiRequest(
+                headers: .init(idempotencyKey: idempotencyKey), body: .json(body))
+            {
+            case .created(let response): return try EmojiRequest(response.body.json)
+            case .unprocessableContent(let problem):
+                throw Self.refusal(try problem.body.applicationProblemJson.value1)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .plans:
-            switch try await generated.listSupporterPlans() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.items.map {
-                        .init(
-                            $0.name,
-                            "\($0.description)\n\(price($0.monthlyPrice)) / month · \(price($0.yearlyPrice)) / year")
-                    })
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    // MARK: Supporting the server
+
+    public func supporterStatus() async throws -> SupporterStatus {
+        try await answer {
+            switch try await generated.getOwnSupporterSubscription() {
+            case .ok(let response): return try SupporterStatus(response.body.json)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .supporters:
+        }
+    }
+
+    public func supporters(cursor: String?) async throws -> ItemsPage<Account> {
+        try await answer {
             switch try await generated.listInstanceSupporters(query: .init(cursor: cursor)) {
             case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.value2.items.map {
-                        .init("@" + $0.account.acct, $0.account.displayName)
-                    }, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                let page = try response.body.json
+                return ItemsPage(page.value2.items.map { Account($0.account) }, cursor: page.value1.nextCursor)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .membership:
-            switch try await generated.getOwnSupporterSubscription() {
+        }
+    }
+
+    public func domainRestrictions(cursor: String?) async throws -> ItemsPage<DomainRestriction> {
+        try await answer {
+            switch try await generated.listInstanceDomainActions(query: .init(cursor: cursor)) {
             case .ok(let response):
-                let value = try response.body.json
-                guard let item = value.subscription else {
-                    return AccountToolPage([
-                        .init(
-                            "No subscription",
-                            value.ineligibleReason?.rawValue.replacingOccurrences(of: "_", with: " ") ?? "")
-                    ])
-                }
-                var lines = [
-                    "\(item.state.rawValue) · \(price(item.price)) / \(item.interval.rawValue)",
-                    "Started \(item.startedAt.formatted())",
-                ]
-                if let date = item.periodEndsAt { lines.append("Period ends \(date.formatted())") }
-                if let date = item.graceEndsAt { lines.append("Grace period ends \(date.formatted())") }
-                if let reason = item.endReason {
-                    lines.append(reason.rawValue.replacingOccurrences(of: "_", with: " "))
-                }
-                if let next = item.scheduledChange {
-                    lines.append(
-                        "\(next.effectiveAt.formatted()) · \(next.planName) · \(price(next.price)) / \(next.interval.rawValue)"
-                    )
-                }
-                return AccountToolPage([.init(item.planName, lines.joined(separator: "\n"))])
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                let page = try response.body.json
+                return ItemsPage(page.value2.items.map(DomainRestriction.init), cursor: page.value1.nextCursor)
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .listing:
-            switch try await generated.getSupporterListing() {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage([option("Show me in the supporter list", "listed", value.listed)])
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .about:
+        }
+    }
+
+    public func serverProfile() async throws -> ServerProfile {
+        try await answer {
             switch try await generated.getInstance() {
             case .ok(let response):
-                let value = try response.body.json
-                var server = ServerProfile(name: value.name, domain: value.domain, version: value.version)
-                let introduction = value.description?.trimmingCharacters(in: .whitespacesAndNewlines)
-                server.introduction = introduction?.isEmpty == false ? introduction : value.shortDescription
-                server.image = ServerProfile.webURL(value.thumbnail?.url)
-                server.imageAlt = value.thumbnail?.alt
-                if let closure = value.closure {
-                    server.closure = (closure.message, closure.closesAt, closure.exportUntil)
-                }
-                server.rules = value.rules.map { (text: $0.text, hint: $0.hint) }
-                server.contact = value.contact?.account?.value1.acct
-                server.email = value.contact?.email
+                var server = ServerProfile(try response.body.json)
                 if case .ok(let summary) = try? await generated.getInstanceOverview(),
                     let counts = try? summary.body.json.counts
                 {
                     server.members = counts.members
                     server.startedAt = counts.startedAt
                 }
-                server.terms = ServerProfile.webURL(value.termsUrl)
-                server.privacy = ServerProfile.webURL(value.privacyPolicyUrl)
-                server.commerce = ServerProfile.webURL(value.commerceDisclosureUrl)
-                server.status = ServerProfile.webURL(value.statusPageUrl)
-                server.source = ServerProfile.webURL(value.sourceUrl)
-                return AccountToolPage([], about: server)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+                return server
+            case .default(let status, let problem): throw Self.failure(status, problem)
             }
-        case .costs:
-            switch try await generated.getInstanceCostTotals(query: .init(granularity: .month, from: from, to: to)) {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.periods.reversed().map {
-                        cost($0.label, $0.totals, $0.estimated, $0.converted, $0.breakdown)
-                    }, cursor: older)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .income:
-            switch try await generated.getInstanceIncomeTotals(query: .init(granularity: .month, from: from, to: to)) {
-            case .ok(let response):
-                return AccountToolPage(income(try response.body.json, current: cursor == nil), cursor: older)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .finance:
-            var rows = [AccountItem]()
-            switch try await generated.getFinanceCostTotals(query: .init(granularity: .month, from: from, to: to)) {
-            case .ok(let response):
-                for period in try response.body.json.periods.reversed() {
-                    let detail = period.items.map { item in
-                        [item.provider, item.name, item.memo, price(item.amount)].compactMap { $0 }.joined(
-                            separator: " · ")
-                    }
-                    rows.append(
-                        cost(period.label, period.totals, period.estimated, period.converted, period.breakdown, detail))
-                }
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-            switch try await generated.getFinanceIncomeTotals(query: .init(granularity: .month, from: from, to: to)) {
-            case .ok(let response): rows += income(try response.body.json, current: cursor == nil)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-            if cursor == nil, case .ok(let response) = try await generated.getFinanceExchangeRates() {
-                rows += rates(try response.body.json)
-            }
-            return AccountToolPage(rows, cursor: older)
-        case .rates:
-            switch try await generated.getInstanceExchangeRates() {
-            case .ok(let response): return AccountToolPage(rates(try response.body.json))
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case .restrictions:
-            switch try await generated.listInstanceDomainActions(query: .init(cursor: cursor)) {
-            case .ok(let response):
-                let value = try response.body.json
-                return AccountToolPage(
-                    value.value2.items.map {
-                        .init($0.domain, [$0.kind.rawValue, $0.comment].compactMap { $0 }.joined(separator: " · "))
-                    }, cursor: value.value1.nextCursor)
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-
         }
     }
+}
 
-    public func submitEmoji(_ request: EmojiSubmission, data: Data, mime: String) async throws {
-        let media = try await uploadAccountImage(data, mime: mime, purpose: "emoji")
-        let body = Components.Schemas.NewCustomEmojiRequest(
-            kind: request.replacing == nil ? .create : .image,
-            shortcode: request.replacing == nil ? request.shortcode : nil,
-            emojiId: request.replacing.map { .init(value1: $0) }, mediaId: media)
-        switch try await generated.createCustomEmojiRequest(
-            headers: .init(idempotencyKey: UUID().uuidString), body: .json(body))
-        {
-        case .created: return
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-        case .unprocessableContent: throw TimelineLoadError.invalidAnswer
-        }
+// MARK: The generated types
+
+extension AccountPreferences {
+    init(_ value: Components.Schemas.Preferences) {
+        let policy = value.defaultInteractionPolicy.value1
+        self.init(
+            locale: value.localeFollowsBrowser ? nil : value.locale,
+            timeZone: value.timeZoneFollowsBrowser ? nil : value.timeZone,
+            visibility: PostVisibility(rawValue: value.defaultVisibility.rawValue) ?? .private,
+            postLanguage: value.defaultPostLanguage, timelineLanguages: value.timelineLanguages,
+            requiresMediaDescription: value.requireMediaDescription, autoInsert: value.timelineAutoInsert,
+            smallCards: value.linkCardSize.value1 == .small,
+            rules: [
+                .reply: PostRule(policy.reply), .announce: PostRule(policy.announce.value1),
+                .quote: PostRule(policy.quote),
+            ])
     }
+}
 
-    private func amounts(_ values: [Components.Schemas.Money], _ conversion: Components.Schemas.ConvertedMoney?)
-        -> String
-    {
-        let original = values.map(price).joined(separator: ", ")
-        guard let conversion else { return original }
-        return (["≈ " + price(conversion.amount)] + conversion.unconverted.map(price)).joined(separator: " + ") + " ("
-            + original + ")"
+extension PostRule {
+    /// An audience this app does not know lets nobody else in.
+    init(_ rule: Components.Schemas.InteractionRule) {
+        self.init(
+            automatic: Audience(rawValue: rule.automatic.rawValue) ?? .nobody,
+            manual: rule.manual.flatMap { Audience(rawValue: $0.value1.rawValue) })
     }
+}
 
-    private func cost(
-        _ month: String, _ totals: [Components.Schemas.Money], _ estimate: Bool,
-        _ converted: Components.Schemas.ConvertedMoney?, _ breakdown: [Components.Schemas.CostBreakdownLine],
-        _ detail: [String] = []
-    ) -> AccountItem {
-        var lines = [amounts(totals, converted)]
-        lines += breakdown.map {
-            $0.category.rawValue + " · " + $0.provider + " · " + amounts([$0.amount], $0.converted)
+extension Components.Schemas.InteractionRule {
+    init?(_ rule: PostRule) {
+        guard let automatic = Components.Schemas.InteractionAudience(rawValue: rule.automatic.rawValue) else {
+            return nil
         }
-        return .init(month + (estimate ? " · Estimated costs" : " · Costs"), (lines + detail).joined(separator: "\n"))
+        let manual = rule.manual.flatMap { Components.Schemas.InteractionAudience(rawValue: $0.rawValue) }
+        self.init(automatic: automatic, manual: manual.map { .init(value1: $0) })
     }
+}
 
-    private func income(_ data: Components.Schemas.IncomeTotals, current: Bool) -> [AccountItem] {
-        var rows = [AccountItem]()
-        if current {
-            for plan in data.plans ?? [] { rows.append(.init(plan.name, "Members · \(plan.members)")) }
-            if data.tips == true { rows.append(.init("Includes tips")) }
-        }
-        for period in data.periods.reversed() {
-            var line = amounts(period.net, period.netConverted)
-            if let balance = period.balance { line += "\nBalance · " + amounts(balance, period.balanceConverted) }
-            rows.append(.init(period.label + " · Income", line))
-        }
-        return rows
+extension ProfileBadge {
+    init(_ badge: Components.Schemas.BadgeChoice) {
+        self.init(id: badge.roleId, label: badge.label, displayed: badge.displayed)
     }
+}
 
-    private func rates(_ rates: Components.Schemas.ExchangeRatesInUse) -> [AccountItem] {
-        rates.rates.map {
-            .init(
-                "\($0.from) → \($0.to)",
-                "\($0.rate) · \($0.effectiveOn.value1) · " + ($0.providerName ?? $0.source.value1.rawValue))
-        }
+extension MutedDomain {
+    init(_ mute: Components.Schemas.DomainMute) {
+        self.init(domain: mute.domain, mutedAt: mute.createdAt)
     }
+}
 
-    private func price(_ amount: Components.Schemas.Money) -> String { amount.amount + " " + amount.currency }
-
-    private func option(_ title: String, _ key: String, _ on: Bool) -> AccountItem {
-        .init(title, on ? "On" : "Off", key, [on ? .disable : .enable])
+extension RetentionPolicy {
+    init(_ settings: Components.Schemas.AutoDeleteSettings) {
+        let limit = settings.value2.serverLimit
+        let rule = limit?.value2.effective ?? settings.value1
+        let exceptions: [(Bool, Exception)] = [
+            (rule.keepPinned, .pinned), (rule.keepBookmarked, .bookmarked), (rule.keepFavourited, .favourites),
+            (rule.keepMedia, .media), (rule.keepPolls, .polls), (rule.keepArticles == true, .articles),
+        ]
+        let visibilities = rule.keepVisibilities.compactMap { PostVisibility(rawValue: $0.rawValue) }
+        self.init(
+            days: rule.enabled ? rule.minAgeDays : nil,
+            keeps: exceptions.filter(\.0).map(\.1) + visibilities.map(Exception.visibility),
+            keepsBoosts: rule.keepMinBoosts, keepsFavourites: rule.keepMinFavourites,
+            serverDays: limit?.value1.maxAgeDays, serverStart: limit?.value2.enforceFrom)
     }
+}
 
-    public func apply(_ section: AccountSection, target: String, action: AccountButton, input: String) async throws {
-        let key = UUID().uuidString
-        let enabled = action == .enable || action == .display
-        let fields = input.split(separator: ",").map {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "#")))
-        }.filter { !$0.isEmpty }
-        switch (section, action) {
-        case (.publishing, _):
-            let patch: Components.Schemas.UpdatePreferencesRequest
-            switch target {
-            case "reply", "announce", "quote":
-                let parts = input.components(separatedBy: " · approve ")
-                guard let automatic = Components.Schemas.InteractionAudience(rawValue: parts[0]) else {
-                    throw TimelineLoadError.invalidAnswer
-                }
-                let manual = parts.dropFirst().first.flatMap(Components.Schemas.InteractionAudience.init(rawValue:))
-                let rule = Components.Schemas.InteractionRule(
-                    automatic: automatic, manual: manual.map { .init(value1: $0) })
-                let change = Components.Schemas.InteractionPolicyChange(
-                    reply: target == "reply" ? rule : nil,
-                    announce: target == "announce" ? .init(value1: rule) : nil, quote: target == "quote" ? rule : nil)
-                patch = .init(defaultInteractionPolicy: .init(value1: change))
-            case "language": patch = .init(defaultPostLanguage: input)
-            case "languages": patch = .init(timelineLanguages: fields)
-            case "alt": patch = .init(requireMediaDescription: enabled)
-            case "insert": patch = .init(timelineAutoInsert: enabled)
-            case "zone":
-                patch = .init(
-                    timeZone: input.isEmpty ? TimeZone.current.identifier : input, timeZoneFollowsBrowser: input.isEmpty
-                )
-            case "locale":
-                patch = .init(
-                    locale: input.isEmpty ? Locale.preferredLanguages.first : input, localeFollowsBrowser: input.isEmpty
-                )
-            case "cards": patch = .init(linkCardSize: .init(rawValue: input))
-            case "visibility": patch = .init(defaultVisibility: .init(rawValue: input))
-            default: throw TimelineLoadError.invalidAnswer
-            }
-            switch try await generated.updatePreferences(headers: .init(idempotencyKey: key), body: .json(patch)) {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.delivery, _):
-            guard let group = Components.Schemas.NotificationGroup(rawValue: String(target.prefix { $0 != "/" })) else {
-                throw TimelineLoadError.invalidAnswer
-            }
-            switch try await generated.updateNotificationSettings(
-                headers: .init(idempotencyKey: key),
-                body: .json(
-                    .init(changes: [
-                        .init(group: group, channel: target.hasSuffix("/email") ? .email : .inApp, enabled: enabled)
-                    ])))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.requests, _):
-            guard let rule = Components.Schemas.NotificationPolicyAction(rawValue: input) else {
-                throw TimelineLoadError.invalidAnswer
-            }
-            let patch = Components.Schemas.NotificationPolicyUpdate(
-                notFollowing: target == "following" ? rule : nil,
-                notFollower: target == "follower" ? rule : nil,
-                newAccount: target == "new" ? rule : nil,
-                unsolicitedPrivateMention: target == "private" ? rule : nil,
-                limitedAccount: target == "limited" ? rule : nil)
-            switch try await generated.updateNotificationPolicy(headers: .init(idempotencyKey: key), body: .json(patch))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.tags, _):
-            switch try await generated.setFeaturedTags(
-                headers: .init(idempotencyKey: key), body: .json(.init(names: fields)))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.badges, _):
-            switch try await generated.updateBadgeChoice(
-                path: .init(roleId: target), headers: .init(idempotencyKey: key), body: .json(.init(displayed: enabled))
-            ) {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.listing, _):
-            switch try await generated.updateSupporterListing(
-                headers: .init(idempotencyKey: key), body: .json(.init(listed: enabled)))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.subscriptions, .unsubscribe):
-            switch try await generated.unsubscribeAccount(path: .init(id: target), headers: .init(idempotencyKey: key))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.domains, .mute):
-            switch try await generated.muteDomain(
-                headers: .init(idempotencyKey: key), body: .json(.init(domain: input)))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.domains, .unmute):
-            switch try await generated.unmuteDomain(path: .init(domain: target), headers: .init(idempotencyKey: key)) {
-            case .noContent: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.aliases, .alias):
-            switch try await generated.addAccountAlias(
-                headers: .init(idempotencyKey: key), body: .json(.init(acct: input)))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.aliases, .remove):
-            switch try await generated.removeAccountAlias(
-                query: .init(uri: target), headers: .init(idempotencyKey: key))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.sessions, .revoke):
-            switch try await generated.revokeSession(path: .init(id: target), headers: .init(idempotencyKey: key)) {
-            case .noContent: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.apps, .revoke):
-            switch try await generated.revokeAuthorizedApp(path: .init(id: target), headers: .init(idempotencyKey: key))
-            {
-            case .noContent: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.invites, .create):
-            switch try await generated.createOwnInvite(headers: .init(idempotencyKey: key), body: .json(.init())) {
-            case .created: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            case .forbidden: throw TimelineLoadError.problem(title: "Invitations unavailable", status: 403)
-            }
-        case (.invites, .revoke):
-            switch try await generated.revokeOwnInvite(path: .init(id: target), headers: .init(idempotencyKey: key)) {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.emojis, .delete):
-            switch try await generated.deleteOwnCustomEmoji(
-                path: .init(id: target), headers: .init(idempotencyKey: key))
-            {
-            case .noContent: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            }
-        case (.emojis, .edit):
-            let parts = target.split(separator: "/", maxSplits: 1)
-            guard parts.count == 2 else { throw TimelineLoadError.invalidAnswer }
-            let patch = Components.Schemas.UpdateOwnCustomEmojiRequest(
-                category: parts[0] == "category" ? input : nil, aliases: parts[0] == "aliases" ? fields : nil)
-            switch try await generated.updateOwnCustomEmoji(
-                path: .init(id: String(parts[1])), headers: .init(idempotencyKey: key), body: .json(patch))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            case .unprocessableContent: throw TimelineLoadError.invalidAnswer
-            }
-        case (.emojis, _):
-            switch try await generated.updateOwnCustomEmoji(
-                path: .init(id: target), headers: .init(idempotencyKey: key),
-                body: .json(.init(visibleInPicker: enabled)))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            case .unprocessableContent: throw TimelineLoadError.invalidAnswer
-            }
-        case (.emojiRequests, .withdraw):
-            switch try await generated.withdrawCustomEmojiRequest(
-                path: .init(id: target), headers: .init(idempotencyKey: key))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
-            case .conflict: throw TimelineLoadError.invalidAnswer
-            }
-        default: throw TimelineLoadError.invalidAnswer
+extension OwnEmoji {
+    init(_ emoji: Components.Schemas.OwnCustomEmoji) {
+        self.init(
+            id: emoji.id, shortcode: emoji.shortcode, image: ServerProfile.webURL(emoji.url),
+            enabled: emoji.state == .enabled, visibleInPicker: emoji.visibleInPicker,
+            category: emoji.category ?? "", aliases: emoji.aliases)
+    }
+}
+
+extension EmojiRequest {
+    init(_ request: Components.Schemas.CustomEmojiRequest) throws {
+        guard let state = State(rawValue: request.state.rawValue) else { throw TimelineLoadError.invalidAnswer }
+        self.init(
+            id: request.id, shortcode: request.shortcode, image: ServerProfile.webURL(request.url),
+            replacesImage: request.kind == .image, state: state, reason: request.reason, createdAt: request.createdAt)
+    }
+}
+
+extension Price {
+    init(_ money: Components.Schemas.Money) throws {
+        guard let amount = Decimal(string: money.amount, locale: Locale(identifier: "en_US_POSIX")) else {
+            throw TimelineLoadError.invalidAnswer
         }
+        self.init(amount: amount, currency: money.currency)
+    }
+}
+
+extension SupporterStatus {
+    init(_ own: Components.Schemas.OwnSupporterSubscription) throws {
+        guard let item = own.subscription else {
+            self = .none(own.ineligibleReason.flatMap { Ineligibility(rawValue: $0.rawValue) })
+            return
+        }
+        guard let state = SupporterMembership.State(rawValue: item.state.rawValue),
+            let interval = BillingInterval(rawValue: item.interval.rawValue)
+        else { throw TimelineLoadError.invalidAnswer }
+        let change = try item.scheduledChange.map { next in
+            SupporterMembership.Change(
+                planName: next.planName, price: try Price(next.price),
+                interval: BillingInterval(rawValue: next.interval.rawValue) ?? interval, date: next.effectiveAt)
+        }
+        self = .member(
+            SupporterMembership(
+                planName: item.planName, state: state, price: try Price(item.price), interval: interval,
+                startedAt: item.startedAt, periodEndsAt: item.periodEndsAt, graceEndsAt: item.graceEndsAt,
+                endReason: item.endReason.flatMap { SupporterMembership.EndReason(rawValue: $0.rawValue) },
+                scheduledChange: change))
+    }
+}
+
+extension DomainRestriction {
+    init(_ action: Components.Schemas.InstanceDomainAction) {
+        self.init(
+            id: action.digest, domain: action.domain, kind: action.kind == .limit ? .limit : .suspend,
+            comment: action.comment)
+    }
+}
+
+extension ServerProfile {
+    init(_ instance: Components.Schemas.Instance) {
+        self.init(name: instance.name, domain: instance.domain, version: instance.version)
+        let text = instance.description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        introduction = text?.isEmpty == false ? text : instance.shortDescription
+        image = Self.webURL(instance.thumbnail?.url)
+        imageAlt = instance.thumbnail?.alt
+        if let end = instance.closure { closure = (end.message, end.closesAt, end.exportUntil) }
+        rules = instance.rules.map { (text: $0.text, hint: $0.hint) }
+        contact = instance.contact?.account?.value1.acct
+        email = instance.contact?.email
+        terms = Self.webURL(instance.termsUrl)
+        privacy = Self.webURL(instance.privacyPolicyUrl)
+        commerce = Self.webURL(instance.commerceDisclosureUrl)
+        status = Self.webURL(instance.statusPageUrl)
+        source = Self.webURL(instance.sourceUrl)
     }
 }

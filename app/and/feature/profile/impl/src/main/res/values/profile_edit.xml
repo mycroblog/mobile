@@ -22,17 +22,9 @@
     <string name="profile_joined">Joined %1$s</string>
     <string name="profile_moved">Moved to @%1$s</string>
     <string name="profile_unavailable">Account unavailable</string>
-    <string name="profile_room">Live · %1$s · %2$s (%3$d)</string>
     <string name="profile_upcoming">Upcoming events</string>
-    <string name="profile_totals">Posts %1$d · Follow requests %2$d</string>
-    <string name="profile_request">Request to follow</string>
-    <string name="profile_follow_back">Follow back</string>
     <string name="profile_follows_you">Follows you</string>
-    <string name="profile_request_sent">Follow request pending</string>
     <string name="profile_count">%1$d / %2$d</string>
-    <string name="profile_discard">Discard profile changes?</string>
-    <string name="profile_drop">Discard</string>
-    <string name="profile_tag_count">Tagged posts %1$d</string>
     <string name="profile_tag_all">All posts tagged #%1$s</string>
     <string name="profile_last_used">Last used %1$s</string>
     <string name="profile_server_ai">Your server already asks AI tools to avoid training and other uses.</string>

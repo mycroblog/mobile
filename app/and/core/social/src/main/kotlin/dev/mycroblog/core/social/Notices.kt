@@ -1,6 +1,50 @@
-package dev.mycroblog.feature.notifications.impl
+package dev.mycroblog.core.social
 
-internal fun notificationKind(type: String): Int = when (type) {
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.ContentRun
+import dev.mycroblog.core.model.TextRun
+
+/**
+ * What a notification of [type] says, with the emoji of the name of its [account]. [others] is how many more people
+ * did the same.
+ */
+@Composable
+fun noticeText(type: String, account: Account?, others: Int = 0): List<ContentRun> {
+    val sentence = sentence(type)
+    if (sentence == null) {
+        val kind = stringResource(kind(type))
+        return if (account == null) listOf(TextRun(kind)) else account.displayName + TextRun(" · $kind")
+    }
+    val actor = account?.displayName ?: listOf(TextRun(stringResource(R.string.notice_someone)))
+    val people = when {
+        others > 0 -> pluralStringResource(R.plurals.notice_group, others, NAME, others)
+        account == null -> NAME
+        else -> stringResource(R.string.notice_person, NAME)
+    }
+    val text = stringResource(sentence, people)
+    return listOf(TextRun(text.substringBefore(NAME))) + actor + TextRun(text.substringAfter(NAME))
+}
+
+/** Stands for the name, whose runs a formatted string cannot hold. */
+private const val NAME = "\uFFFC"
+
+private fun sentence(type: String): Int? = when (type) {
+    "mention" -> R.string.notice_mention
+    "favourite" -> R.string.notice_favourite
+    "boost" -> R.string.notice_boost
+    "follow" -> R.string.notice_follow
+    "follow_request" -> R.string.notice_follow_request
+    "follow_accepted" -> R.string.notice_follow_accepted
+    "quote" -> R.string.notice_quote
+    "reaction" -> R.string.notice_reaction
+    "status" -> R.string.notice_status
+    else -> null
+}
+
+private fun kind(type: String): Int = when (type) {
     "poll_closed" -> R.string.notice_kind_poll_closed
     "moderation_notice" -> R.string.notice_kind_moderation_notice
     "report_resolved" -> R.string.notice_kind_report_resolved

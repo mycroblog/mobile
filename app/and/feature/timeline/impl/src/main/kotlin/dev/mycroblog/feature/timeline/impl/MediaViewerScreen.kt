@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowInsets as ViewInsets
 import android.view.WindowInsetsController
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -43,6 +46,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -71,17 +80,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player as MediaPlayer
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
@@ -89,6 +103,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.material3.Player
 import coil3.compose.AsyncImage
 import dev.mycroblog.core.designsystem.LocalReduceMotion
+import dev.mycroblog.core.designsystem.imageModel
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
 import kotlin.math.abs
@@ -109,6 +124,20 @@ internal fun MediaViewerRoute(viewModel: MediaViewerViewModel, onClose: () -> Un
 @Composable
 fun MediaViewerScreen(uiState: MediaViewerUiState, onClose: () -> Unit, modifier: Modifier = Modifier) {
     HideSystemBars()
+    val files = hiltViewModel<MediaFilesViewModel>()
+    val context = LocalContext.current
+    LaunchedEffect(files.copy) {
+        files.copy?.let {
+            files.shared()
+            context.shareFile(it)
+        }
+    }
+    LaunchedEffect(files.message) {
+        files.message?.let {
+            files.told()
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+        }
+    }
     val media = uiState.post?.media.orEmpty()
     var dismiss by remember { mutableFloatStateOf(0f) }
     val dismissDistance = with(LocalDensity.current) { DismissDistance.toPx() }
@@ -160,7 +189,7 @@ fun MediaViewerScreen(uiState: MediaViewerUiState, onClose: () -> Unit, modifier
                         modifier = dismissDrag,
                     )
                 }
-                Chrome(media, pager, onClose)
+                Chrome(media, pager, onClose, files)
             }
         }
         if (media.isEmpty()) {
@@ -178,7 +207,7 @@ fun MediaViewerScreen(uiState: MediaViewerUiState, onClose: () -> Unit, modifier
 private fun viewerInsets(): WindowInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
 
 @Composable
-private fun Chrome(media: List<Media>, pager: PagerState, onClose: () -> Unit) {
+private fun Chrome(media: List<Media>, pager: PagerState, onClose: () -> Unit, files: MediaFilesViewModel) {
     val insets = viewerInsets()
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -197,6 +226,9 @@ private fun Chrome(media: List<Media>, pager: PagerState, onClose: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
+            Spacer(Modifier.weight(1f))
+            val medium = media.getOrNull(pager.currentPage)
+            medium?.url?.let { FileButtons(files, it) }
         }
         Box(Modifier.weight(1f))
         media.getOrNull(pager.currentPage)?.description?.let { description ->
@@ -226,6 +258,25 @@ private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier.semantics { contentDescription = label },
     ) {
         Icon(Icons.Filled.Close, contentDescription = null)
+    }
+}
+
+/** Shares or saves the file at [url]. While it is being read, one tap stops it. */
+@Composable
+private fun FileButtons(files: MediaFilesViewModel, url: String) {
+    val colors = IconButtonDefaults.iconButtonColors(contentColor = OnBackdrop)
+    if (files.busy) {
+        IconButton(files::cancel, colors = colors) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = OnBackdrop, strokeWidth = 2.dp)
+            Icon(Icons.Filled.Close, stringResource(android.R.string.cancel), Modifier.size(12.dp))
+        }
+        return
+    }
+    IconButton({ files.share(url) }, colors = colors) {
+        Icon(Icons.Outlined.Share, stringResource(R.string.media_share))
+    }
+    IconButton({ files.save(url) }, colors = colors) {
+        Icon(Icons.Outlined.Download, stringResource(R.string.media_save))
     }
 }
 
@@ -269,28 +320,35 @@ private fun MediaPage(medium: Media, active: Boolean, onZoomed: (Boolean) -> Uni
 private fun Still(medium: Media) {
     val still = medium.still ?: medium.preview
     var failed by remember(still) { mutableStateOf(still == null) }
+    if (still != null && failed) {
+        NotShown { failed = false }
+        return
+    }
     if (still != null) {
         AsyncImage(
             model = dev.mycroblog.core.designsystem.imageModel(still),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             onError = { failed = true },
-            onSuccess = { failed = false },
             modifier = Modifier.fillMaxSize(),
         )
     }
-    if (failed) NotShown()
+    if (failed) NotShown(null)
 }
 
-/** What shows of a medium whose picture is not there or does not load. */
+/** What shows of a medium that is not there or does not load, with a way to try again when there is one. */
 @Composable
-private fun NotShown() {
-    Text(
-        text = stringResource(R.string.media_not_loaded),
-        color = OnBackdrop,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(24.dp),
-    )
+private fun NotShown(onRetry: (() -> Unit)?) {
+    Column(
+        Modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.media_not_loaded), color = OnBackdrop, textAlign = TextAlign.Center)
+        if (onRetry != null) {
+            FilledTonalButton(onRetry) { Text(stringResource(R.string.timeline_retry)) }
+        }
+    }
 }
 
 @Composable
@@ -327,12 +385,24 @@ private fun PlayerPage(url: String, loop: Boolean) {
             prepare()
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    var failed by remember(player) { mutableStateOf(false) }
+    DisposableEffect(player) {
+        val listener = object : MediaPlayer.Listener {
+            override fun onPlayerErrorChanged(error: PlaybackException?) {
+                failed = error != null
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.release() }
+    }
     LifecycleStartEffect(player) {
         if (loop) player.play()
         onStopOrDispose { player.pause() }
     }
-    if (loop) {
+    if (failed) {
+        // Preparing again clears the error and goes on where the player stopped.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NotShown(player::prepare) }
+    } else if (loop) {
         Player(player = player, modifier = Modifier.fillMaxSize())
     } else {
         Player(player = player, modifier = Modifier.fillMaxSize(), showControls = true)
@@ -346,54 +416,53 @@ private fun PlayerPage(url: String, loop: Boolean) {
  */
 @Composable
 private fun ZoomableImage(url: String?, onZoomed: (Boolean) -> Unit) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    fun clamp(value: Offset, at: Float): Offset {
-        val maxX = size.width * (at - 1f) / 2f
-        val maxY = size.height * (at - 1f) / 2f
-        return Offset(value.x.coerceIn(-maxX, maxX), value.y.coerceIn(-maxY, maxY))
-    }
-    fun zoomTo(value: Float) {
-        scale = value.coerceIn(1f, MAX_ZOOM)
-        offset = if (scale == 1f) Offset.Zero else clamp(offset, scale)
-        onZoomed(scale > 1f)
+    var zoom by remember(url) { mutableStateOf(Zoom()) }
+    var size by remember { mutableStateOf(Size.Zero) }
+    var image by remember(url) { mutableStateOf(Size.Zero) }
+    fun change(value: Zoom) {
+        zoom = value
+        onZoomed(value.scale > 1f)
     }
     var failed by remember(url) { mutableStateOf(url == null) }
     if (failed) {
-        NotShown()
+        NotShown(if (url == null) null else ({ failed = false }))
         return
     }
     AsyncImage(
-        model = dev.mycroblog.core.designsystem.imageModel(url),
+        model = imageModel(url),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         onError = { failed = true },
+        onSuccess = { image = it.painter.intrinsicSize },
         modifier = Modifier
             .fillMaxSize()
-            .onSizeChanged { size = it }
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { zoomTo(if (scale > 1f) 1f else DOUBLE_TAP_ZOOM) })
+            .onSizeChanged { size = it.toSize() }
+            .pointerInput(url) {
+                detectTapGestures(onDoubleTap = { at ->
+                    change(if (zoom.scale > 1f) Zoom() else zoom.by(DOUBLE_TAP_ZOOM, at, Offset.Zero, size, image))
+                })
             }
-            .pointerInput(Unit) {
+            .pointerInput(url) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     do {
                         val event = awaitPointerEvent()
                         val fingers = event.changes.count { it.pressed }
-                        if (fingers >= 2 || scale > 1f) {
-                            zoomTo(scale * event.calculateZoom())
-                            offset = clamp(offset + event.calculatePan(), scale)
+                        if (fingers >= 1 && (fingers >= 2 || zoom.scale > 1f)) {
+                            val at = event.calculateCentroid(useCurrent = false)
+                            if (at != Offset.Unspecified) {
+                                change(zoom.by(event.calculateZoom(), at, event.calculatePan(), size, image))
+                            }
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
                 }
             }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
+                scaleX = zoom.scale
+                scaleY = zoom.scale
+                translationX = zoom.offset.x
+                translationY = zoom.offset.y
             },
     )
 }
@@ -431,5 +500,4 @@ private const val MAX_FADE = 0.6f
 private val DescriptionMaxHeight = 160.dp
 private val AudioControlsHeight = 160.dp
 private const val PAGE_THRESHOLD = 0.25f
-private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f

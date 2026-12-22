@@ -15,6 +15,8 @@ import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
+import dev.mycroblog.core.model.Delivery
+import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.EventChange
@@ -28,6 +30,7 @@ import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.FilterWord
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.MediaType
+import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ProfileScope
@@ -203,8 +206,15 @@ class SignInIntegrationTest {
                 storage,
                 database,
                 TimelineSync(engine, database, readers, accounts),
-                ThreadSync(engine, database, accounts),
             )
+        val posts = PostRepository(
+            engine,
+            accounts,
+            TimelineSync(engine, database, readers, accounts),
+            ThreadSync(engine, database, accounts),
+            storage,
+            drafts,
+        )
         fun key() = UUID.randomUUID().toString()
         val title = "Draft " + key().take(7)
         val article =
@@ -219,8 +229,8 @@ class SignInIntegrationTest {
         try {
             val first = drafts.get(reader, created.id)
             assertTrue(drafts.preview(reader, article).html.contains("Introduction"))
-            drafts.save(reader, article.copy(text = "Revised"), null, key(), first)
-            val stale = runCatching { drafts.save(reader, article, null, key(), first) }.exceptionOrNull()
+            drafts.save(reader, first.draft.copy(text = "Revised"), null, key())
+            val stale = runCatching { drafts.save(reader, first.draft, null, key()) }.exceptionOrNull()
             assertTrue(stale is DraftConflict)
             drafts.act(reader, created.id, DraftAction.Schedule(System.currentTimeMillis() + 86400000), key())
             drafts.refresh(reader)
@@ -233,10 +243,11 @@ class SignInIntegrationTest {
                     title
             }
             try {
-                val source = drafts.article(reader, status.id)
+                val source = drafts.source(reader, status.id)
                 assertEquals("Revised", source.text)
-                drafts.edit(reader, status.id, source.copy(text = "Edited"), key())
-                assertEquals("Edited", drafts.article(reader, status.id).text)
+                val edit = source.copy(text = "Edited")
+                assertTrue(posts.send(posts.enqueue(reader, null, edit, delivery = Delivery(DeliveryKind.EDIT))))
+                assertEquals("Edited", drafts.source(reader, status.id).text)
             } finally {
                 HeadlessMy.changePost(token.accessToken, status.id)
             }
@@ -275,7 +286,7 @@ class SignInIntegrationTest {
         read(SocialKind.FEATURED_TAGS, other.id)
         read(SocialKind.SUGGESTIONS)
         val feed = SocialFeed(SocialKind.PROFILE, other.id)
-        suspend fun relationship() = checkNotNull(read(SocialKind.PROFILE, other.id).profile?.relation)
+        suspend fun relationship() = checkNotNull(read(SocialKind.ACCOUNT, other.id).profile?.relation)
         suspend fun change(action: CommunityAction) {
             val result = social.manage(context, feed, action, UUID.randomUUID().toString())
             assertEquals(action.toString(), TimelineLoad.Loaded, result)
@@ -553,7 +564,9 @@ class SignInIntegrationTest {
                 for (row in actions.pending(context).first()) assertTrue(actions.send(row.id))
                 assertTrue(actions.pending(context).first().isEmpty())
             }
-            suspend fun relation() = checkNotNull(page.first().profile?.relation)
+            val person = SocialFeed(SocialKind.ACCOUNT, ren.id)
+            assertEquals(TimelineLoad.Loaded, social.load(context, person))
+            suspend fun relation() = checkNotNull(social.observe(context, person).first().profile?.relation)
             if (!relation().following && !relation().requested) {
                 try {
                     relationship(ActionKind.FOLLOW)
@@ -596,7 +609,7 @@ class SignInIntegrationTest {
         try {
             val ren = page(SocialKind.ACCOUNTS, "ren").accounts.first { it.handle == "@ren" }
             assertEquals(ren.id, page(SocialKind.ACCOUNTS, checkNotNull(ren.url)).accounts.single().id)
-            assertEquals(ren.id, page(SocialKind.PROFILE, ren.id).profile?.account?.id)
+            assertEquals(ren.id, page(SocialKind.ACCOUNT, ren.id).profile?.account?.id)
             for (scope in ProfileScope.entries) {
                 val tag = "demo".takeIf { scope == ProfileScope.TAGGED }
                 val feed = SocialFeed(SocialKind.PROFILE, reader.id, scope, tag)
@@ -605,7 +618,6 @@ class SignInIntegrationTest {
                 assertEquals(scope in listOf(ProfileScope.POSTS, ProfileScope.REPLIES), posts.any { it.id == id })
             }
             assertTrue(page(SocialKind.PROFILE, reader.id).posts.any { it.id == id })
-            assertEquals("A saved post", actions.source(context, id))
             suspend fun change(kind: ActionKind, text: String = "") {
                 assertEquals(kind.name, TimelineLoad.Loaded, actions.act(context, SocialAction(kind, id, text)))
                 for (pending in actions.pending(context).first()) assertTrue(actions.send(pending.id))
@@ -617,8 +629,6 @@ class SignInIntegrationTest {
             assertEquals(1, pinned.posts.count { it.id == id })
             change(ActionKind.UNPIN)
             assertFalse(id in page(SocialKind.PROFILE, reader.id).pinnedIds)
-            change(ActionKind.EDIT, "Edited")
-            assertEquals("Edited", actions.source(context, id))
             change(ActionKind.BOOKMARK)
             assertTrue(page(SocialKind.BOOKMARKS).posts.any { it.id == id && it.post.bookmarked })
             change(ActionKind.FAVOURITE)
@@ -728,7 +738,7 @@ class SignInIntegrationTest {
                 assertEquals("@ren", received.first { it.type == "follow" }.account?.handle)
                 assertFalse(mentioned.read)
                 val unread = withTimeout(10_000) { state.first { it.unreadCount >= 4 }.unreadCount }
-                assertEquals(TimelineLoad.Loaded, notifications.markRead(context, mentioned.id))
+                assertEquals(NotificationChange(), notifications.markRead(context, listOf(mentioned.id)))
                 withTimeout(10_000) {
                     rows.first { items -> items.any { it.id == mentioned.id && it.read } }
                     state.first { it.unreadCount == unread - 1 }

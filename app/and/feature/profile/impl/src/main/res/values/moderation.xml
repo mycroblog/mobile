@@ -2,7 +2,7 @@
 <resources>
     <string name="moderation_history">Moderation history</string>
     <string name="moderation_refusal">Refused post</string>
-    <string name="moderation_post">Post %1$s</string>
+    <string name="moderation_post">Post %1$d</string>
     <string name="moderation_appeal">Appeal</string>
     <string name="moderation_deadline">Appeal by %1$s</string>
     <string name="moderation_lifted">Lifted %1$s</string>
@@ -21,8 +21,6 @@
     <string name="moderation_submitted">Submitted %1$s</string>
     <string name="moderation_decided">Decided %1$s</string>
     <string name="moderation_overturned">You can post again. The original post was not published.</string>
-    <string name="moderation_more">Load more</string>
-    <string name="moderation_refresh">Refresh</string>
     <string name="moderation_empty">No actions on your account</string>
     <string name="moderation_close">Close</string>
 </resources>

@@ -26,13 +26,24 @@
     <string name="thread_back">戻る</string>
     <string name="thread_unexpected">投稿を読み込めませんでした。</string>
     <string name="media_close">閉じる</string>
-    <string name="media_play">再生</string>
     <string name="media_position">%1$d / %2$d</string>
     <string name="media_not_loaded">この添付ファイルを表示できませんでした。</string>
     <string name="media_gone">この投稿は表示できなくなりました。</string>
     <string name="compose_direct_title">新規メッセージ</string>
     <string name="compose_direct_hint">このメッセージを届けたい全員のユーザー名を、@を付けて入力してください。</string>
-    <string name="thread_voice_open">ボイスルームを開く・参加者%1$d人</string>
-    <string name="thread_voice_ended">終了したボイスルームを表示</string>
-    <string name="timeline_new_arrivals">新着投稿を表示（%1$d件）</string>
+    <string name="timeline_filtered">選んだ言語の投稿はありません</string>
+    <string name="timeline_filtered_hint">表示設定により、ほかの言語の投稿は表示されません。</string>
+    <string name="timeline_filtered_end">最後に読み込んだ投稿は、選んでいない言語のものでした。</string>
+    <string name="timeline_languages">言語を変更</string>
+    <string name="timeline_load_older">前の投稿を読み込む</string>
+    <plurals name="timeline_new_posts">
+        <item quantity="other">新しい投稿%1$d件</item>
+    </plurals>
+    <string name="timeline_trimmed">これより前の投稿はこの端末に保存されていません。</string>
+    <string name="timeline_reload">最新の投稿から読み込み直す</string>
+    <string name="media_share">共有</string>
+    <string name="media_save">端末に保存</string>
+    <string name="media_saved">保存しました</string>
+    <string name="media_save_failed">ファイルを保存できませんでした。</string>
+    <string name="media_share_failed">ファイルを共有できませんでした。</string>
 </resources>

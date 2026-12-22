@@ -91,6 +91,8 @@ private struct EventFields: View {
     let hostsVoice: Bool
     let failure: String?
 
+    @Environment(\.locale) private var locale
+
     private var event: EventInfo? { form.base }
 
     var body: some View {
@@ -112,7 +114,14 @@ private struct EventFields: View {
 
     @ViewBuilder private var schedule: some View {
         Section("Schedule") {
-            TimeZonePicker(zone: $form.draft.zone)
+            NavigationLink {
+                TimeZonePicker(
+                    selection: Binding(
+                        get: { form.draft.zone }, set: { if let zone = $0 { form.draft.zone = zone } }),
+                    followsDevice: false)
+            } label: {
+                LabeledContent("Time Zone") { Text(verbatim: ZoneChoice.city(of: form.draft.zone, in: locale)) }
+            }
             if let event {
                 Toggle("Change Date", isOn: $form.changingDate)
                 if event.state == .unscheduled && form.changingDate {

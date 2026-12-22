@@ -35,7 +35,7 @@ struct MuteServerConfirmation: ViewModifier {
                     guard let tools = model.client as? any AccountTools, !server.isEmpty else { return }
                     Task {
                         do {
-                            try await tools.apply(.domains, target: "", action: .mute, input: server)
+                            _ = try await tools.muteDomain(server)
                             await model.changed(.relationship)
                         } catch { failed = true }
                     }
