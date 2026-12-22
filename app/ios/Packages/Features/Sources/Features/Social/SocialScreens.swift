@@ -1,27 +1,39 @@
 import Domain
 import SwiftUI
 
-struct OpenAuthor {
-    let open: (String) -> Void
-}
+/// Opens a screen of the account. A view gives the same object each time it is made, so that the rows that read it from
+/// the environment stay as they are, and the object does what that view does now.
+final class OpenSocial {
+    fileprivate var action: (SocialRoute) -> Void = { _ in }
 
-struct OpenSocial {
-    let open: (SocialRoute) -> Void
+    func open(_ route: SocialRoute) { action(route) }
 }
 
 extension EnvironmentValues {
     @Entry var socialModel: SocialModel?
-    @Entry var openAuthor: OpenAuthor?
+    /// Opens a person, a post, an event, a voice room or any other screen; nil without an account.
     @Entry var openSocial: OpenSocial?
+    /// Opens the lists of requests and notices from the notifications.
+    @Entry var openNotificationRequests: OpenSocial?
 }
 
 extension View {
-    /// Opens a person, an event or a voice room as any other screen, with `opener`.
-    func opensScreens(_ opener: OpenSocial?) -> some View {
-        environment(\.openSocial, opener)
-            .environment(\.openAuthor, opener.map { opener in OpenAuthor { opener.open(.profile($0)) } })
-            .environment(\.openEvent, opener.map { opener in OpenEvent { opener.open(.event($0)) } })
-            .environment(\.openVoiceRoom, opener.map { opener in OpenVoiceRoom { opener.open(.voice($0)) } })
+    func opensScreens(
+        as key: WritableKeyPath<EnvironmentValues, OpenSocial?> = \.openSocial,
+        _ open: ((SocialRoute) -> Void)?
+    ) -> some View {
+        modifier(OpensScreens(key: key, open: open))
+    }
+}
+
+private struct OpensScreens: ViewModifier {
+    let key: WritableKeyPath<EnvironmentValues, OpenSocial?>
+    let open: ((SocialRoute) -> Void)?
+    @State private var opener = OpenSocial()
+
+    func body(content: Content) -> some View {
+        opener.action = open ?? { _ in }
+        return content.environment(key, open == nil ? nil : opener)
     }
 }
 
@@ -105,7 +117,7 @@ private struct SocialThread: View {
         if let thread = session.threadModel(of: id, in: model.account.context) {
             ThreadScreen(
                 model: thread, open: { openSocial?.open(.thread($0)) }, back: { dismiss() },
-                savedPosition: position, savePosition: { position = $0 })
+                savedPosition: { position }, savePosition: { position = $0 })
         } else {
             ContentUnavailableView("Post Unavailable", systemImage: "eye.slash")
         }
@@ -116,45 +128,55 @@ private struct MessageThread: View {
     let session: ReaderSession
     let model: SocialModel
     let id: String
+    /// The message whose thread is shown.
     @State private var postID: String?
+    @State private var latest: Post?
     @State private var error: String?
 
     var body: some View {
         Group {
             if let postID {
-                SocialThread(session: session, model: model, id: postID)
+                SocialThread(session: session, model: model, id: postID).id(postID)
             } else if let error {
                 FailureView(message: error, retry: open)
             } else {
                 ProgressView("Opening Conversation…")
             }
         }
+        .task { await follow() }
         .task { await open() }
     }
 
-    /// The stored conversation opens at once. Marking it read happens beside that, and a failure leaves it unread.
+    /// Marking it read happens beside showing the stored conversation, and a failure leaves it unread.
     private func open() async {
         error = nil
-        if postID == nil { postID = await stored() }
         do {
-            let conversation = try await model.markRead(id)
-            if postID == nil { postID = conversation.latest.post.id }
+            show(try await model.markRead(id).latest.post)
         } catch {
             if !Task.isCancelled, postID == nil { self.error = socialError(error) }
         }
     }
 
-    private func stored() async -> String? {
-        guard let feeds = model.feeds else { return nil }
+    private func follow() async {
+        guard let feeds = model.feeds else { return }
         do {
             for try await page in feeds.observe(.conversations) {
                 for case .conversation(let conversation) in page.entries where conversation.id == id {
-                    return conversation.latest.post.id
+                    show(conversation.latest.post)
                 }
-                return nil
             }
         } catch {}
-        return nil
+    }
+
+    /// A message that answers one of the thread shown enters it. For any other one the thread is that of the message:
+    /// the server gives a post the messages above and below it, not the other branches of the conversation.
+    private func show(_ message: Post) {
+        guard message.id != latest?.id, message.createdAt >= latest?.createdAt ?? .distantPast else { return }
+        latest = message
+        if let postID, let thread = session.threadModel(of: postID, in: model.account.context), thread.takes(message) {
+            return
+        }
+        postID = message.id
     }
 }
 
@@ -309,6 +331,7 @@ struct SocialList<Header: View>: View {
                 .scrollOnTabReselection(to: results.entries.first?.id)
             }
         }
+        .presentsPosts(as: model)
         .loadsRelationships(of: followable, in: model)
         .task(id: Source(feed: feed, version: model.version(of: feed))) {
             await results.follow(feed, using: model, restoring: savedPosition)
@@ -342,7 +365,7 @@ struct SocialList<Header: View>: View {
     }
 
     private var posts: some View {
-        PostList(ids: results.entries.map(\.id), saved: savedPosition, save: { savedPosition = $0 }) {
+        PostList(ids: results.entries.map(\.id), saved: { savedPosition }, save: { savedPosition = $0 }) {
             geometry, remember in
             if Header.self != EmptyView.self {
                 VStack(alignment: .leading, spacing: 12) {
@@ -354,8 +377,10 @@ struct SocialList<Header: View>: View {
             }
             ForEach(results.entries) { entry in
                 if case .post(let item) = entry {
-                    SocialPost(item: item, pinned: results.pinnedIDs.contains(item.id), remember: remember)
-                        .measuredPost(item.id, in: geometry)
+                    SocialPost(
+                        model: model, item: item, pinned: results.pinnedIDs.contains(item.id), remember: remember
+                    )
+                    .measuredPost(item.id, in: geometry)
                 }
             }
             footer.frame(maxWidth: .infinity).padding(.horizontal)
@@ -423,7 +448,7 @@ struct SocialList<Header: View>: View {
             }
             .menuRowSeparator()
         case .post(let item):
-            SocialPost(item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
+            SocialPost(model: model, item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
         case .conversation(let conversation):
             NavigationLink(value: SocialRoute.conversation(conversation.id)) {
                 ConversationSummary(conversation: conversation, reader: model.account.accountID)
@@ -470,13 +495,13 @@ struct RetryBar: View {
 
 extension View {
     /// Reads the relationships with the accounts of a list, a page at a time, for the Follow buttons in its rows.
-    func loadsRelationships(of ids: [String], in model: SocialModel) -> some View {
+    func loadsRelationships(of ids: [String], in model: SocialModel?) -> some View {
         modifier(RelationshipLoading(model: model, ids: ids))
     }
 }
 
 private struct RelationshipLoading: ViewModifier {
-    let model: SocialModel
+    let model: SocialModel?
     let ids: [String]
     @State private var known = Set<String>()
     @State private var failure: String?
@@ -491,7 +516,7 @@ private struct RelationshipLoading: ViewModifier {
 
     private func load() async {
         let new = ids.filter { !known.contains($0) }
-        guard !new.isEmpty else { return }
+        guard !new.isEmpty, let model else { return }
         do {
             try await model.loadRelationships(new)
             known.formUnion(new)
@@ -533,19 +558,21 @@ struct AccountLabel: View {
 }
 
 private struct SocialPost: View {
+    let model: SocialModel
     let item: TimelineItem
     let pinned: Bool
     let remember: (String) -> Void
-    @State private var contentOpen = false
-    @State private var mediaShown = false
     @Environment(\.openSocial) private var openSocial
 
     var body: some View {
         FeedPostRow(
-            item: item, pinned: pinned, contentOpen: contentOpen, mediaShown: mediaShown,
-            toggleContent: { contentOpen.toggle() }, toggleMedia: { mediaShown.toggle() },
+            item: item, pinned: pinned, contentOpen: model.openedContentWarnings.contains(item.post.id),
+            mediaShown: model.shownMedia.contains(item.post.id),
+            toggleContent: { model.toggleContentWarning(of: item.post.id) },
+            toggleMedia: { model.toggleMedia(of: item.post.id) },
             remember: remember, open: { openSocial?.open(.thread($0)) }
         )
+        .equatable()
     }
 }
 

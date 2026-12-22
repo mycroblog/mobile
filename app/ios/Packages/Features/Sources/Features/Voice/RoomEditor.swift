@@ -8,6 +8,7 @@ struct RoomEditor: View {
     private let creating: Bool
     @State private var options: RoomOptions
     @State private var asking = false
+    @State private var choosingIcon = false
     @Environment(\.dismiss) private var dismiss
 
     init(model: VoiceModel, initial: RoomOptions?) {
@@ -66,13 +67,44 @@ struct RoomEditor: View {
             TextField("Name", text: $options.name)
                 .onChange(of: options.name) { old, new in if options.post == old { options.post = new } }
             if !nameFits { problem("Use up to 100 characters.") }
-            TextField("Emoji", text: $options.icon)
+            icon
             TextField("Description", text: $options.description, axis: .vertical)
             if !descriptionFits { problem("Use up to 500 characters.") }
             TextField("Hashtags", text: $options.tags)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if !tagsFit { problem("Use up to five hashtags.") }
+        }
+    }
+
+    private var icon: some View {
+        HStack {
+            Button {
+                choosingIcon = true
+            } label: {
+                LabeledContent {
+                    if options.icon.isEmpty {
+                        Text("None")
+                    } else {
+                        EmojiGlyph(code: options.iconCode, catalog: model.emoji)
+                    }
+                } label: {
+                    Text("Emoji").foregroundStyle(Color.primary)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("room-icon")
+            if !options.icon.isEmpty {
+                Button("Remove", systemImage: "xmark.circle.fill") { options.icon = "" }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        // Two buttons in one row of a form: each reacts on its own only when borderless.
+        .buttonStyle(.borderless)
+        .task { await model.emoji.load(from: model.service) }
+        .sheet(isPresented: $choosingIcon) {
+            EmojiPicker(client: model.service, sharedCatalog: model.emoji) { options.choose(icon: $0) }
         }
     }
 

@@ -11,6 +11,7 @@ struct PostingPresentation: ViewModifier {
     @SceneStorage("RootView.draftAccount") private var draftAccount = ""
     @SceneStorage("RootView.draftTarget") private var draftTarget = ""
     @State private var composer: PostComposer?
+    @State private var kept = KeptPosting()
     @State private var list: PostingList?
     @State private var selected: PostDraft?
     @State private var activeAccountID: String?
@@ -116,7 +117,8 @@ struct PostingPresentation: ViewModifier {
 
     private var posting: Posting? {
         guard let account, !account.needsSignIn, let outbox = session.outbox else { return nil }
-        return Posting(
+        if let posting = kept.posting, posting.account == account { return posting }
+        let posting = Posting(
             account: account, outbox: outbox, share: useLink,
             browse: {
                 draftAccount = account.id
@@ -149,6 +151,8 @@ struct PostingPresentation: ViewModifier {
                     failedToOpen = true
                 }
             })
+        kept.posting = posting
+        return posting
     }
 
     private func restore() {
@@ -175,13 +179,32 @@ struct PostingPresentation: ViewModifier {
     }
 }
 
-struct Posting {
+/// The posting of the account shown, made once: every row of a list reads it from the environment.
+private final class KeptPosting {
+    var posting: Posting?
+}
+
+/// Writes posts as one account. The rows that read it from the environment stay as they are while the account does.
+final class Posting {
     let account: SignedInAccount
     let outbox: any PostOutbox
     let share: (SharedLink) -> Void
     let browse: () -> Void
-    var showOutbox: () -> Void = {}
+    let showOutbox: () -> Void
     let presentWithSource: (PostDraft, TimelineItem?) -> Void
+
+    init(
+        account: SignedInAccount, outbox: any PostOutbox, share: @escaping (SharedLink) -> Void,
+        browse: @escaping () -> Void, showOutbox: @escaping () -> Void = {},
+        presentWithSource: @escaping (PostDraft, TimelineItem?) -> Void
+    ) {
+        self.account = account
+        self.outbox = outbox
+        self.share = share
+        self.browse = browse
+        self.showOutbox = showOutbox
+        self.presentWithSource = presentWithSource
+    }
 
     func present(_ draft: PostDraft) { presentWithSource(draft, nil) }
 

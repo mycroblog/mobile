@@ -8,6 +8,14 @@ struct ReaderSplitView: View {
         case timeline(TopLevelDestination, TimelineModel)
         case notifications(NotificationsModel)
 
+        /// The name of the list for the places in the threads opened from it.
+        var list: String {
+            switch self {
+            case .timeline(_, let model): ThreadPositions.list(model.timeline, in: model.context)
+            case .notifications(let model): ThreadPositions.list(nil, in: model.context)
+            }
+        }
+
         var context: ReaderContext {
             switch self {
             case .timeline(_, let model): model.context
@@ -36,16 +44,10 @@ struct ReaderSplitView: View {
             )
             .opensScreens(opener { navigation.openPage($0) })
         } detail: {
-            Group {
-                if let page = navigation.page?.root, let social = session.social(in: source.context) {
-                    pageDetail(page, social: social)
-                } else {
-                    detail
-                }
-            }
-            .opensScreens(opener { navigation.push($0) })
+            detail
+                .opensScreens(opener { navigation.push($0) })
         }
-        .environment(\.openNotificationRequests, OpenNotificationRequests { navigation.openPage(.community($0)) })
+        .opensScreens(as: \.openNotificationRequests) { navigation.openPage($0) }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             width.isCompact = sizeClass == .compact
             // A post open beside the list goes over it when the window narrows.
@@ -54,29 +56,29 @@ struct ReaderSplitView: View {
     }
 
     /// Opens a screen of the account the window reads with, or nothing without one.
-    private func opener(_ open: @escaping (SocialRoute) -> Void) -> OpenSocial? {
-        session.social(in: source.context) == nil ? nil : OpenSocial(open: open)
+    private func opener(_ open: @escaping (SocialRoute) -> Void) -> ((SocialRoute) -> Void)? {
+        session.social(in: source.context) == nil ? nil : open
     }
 
-    private func pageDetail(_ page: SocialRoute, social: SocialModel) -> some View {
-        let path = Binding<[SocialRoute]>(
-            get: { navigation.pagePath },
-            set: { if navigation.page?.root == page { navigation.pagePath = $0 } })
-        return NavigationStack(path: path) {
-            SocialDetail(route: page, model: social, session: session)
-                .navigationDestination(for: SocialRoute.self) { route in
-                    SocialDetail(route: route, model: social, session: session)
-                }
+    /// The screens over the detail. A write that belongs to a detail closed meanwhile is dropped.
+    private var detailPath: Binding<[SocialRoute]> {
+        let page = navigation.page?.root
+        let selection = navigation.selection
+        return Binding {
+            navigation.detailPath
+        } set: { path in
+            if navigation.page?.root == page, navigation.selection == selection { navigation.detailPath = path }
         }
-        .id(page)
     }
 
-    // Preserve the post stack while the reader switches between rows. Replacing it on every compact pop
-    // prevents the next thread from loading.
+    // One stack for whatever is open: a post, a notification or any other screen. Putting another stack in its place
+    // keeps the next screen from loading.
     private var detail: some View {
-        NavigationStack(path: $navigation.path) {
+        NavigationStack(path: detailPath) {
             Group {
-                if case .notifications = source {
+                if let page = navigation.page?.root, session.social(in: source.context) != nil {
+                    item(page).id(page)
+                } else if case .notifications = source {
                     if let selection = navigation.selection {
                         item(.notification(selection))
                     } else {
@@ -163,8 +165,8 @@ struct ReaderListScreen: View {
                         account: session.account(of: source.context), context: source.context, open: switchAccounts)
                 }
             }
-            .task(id: scenePhase == .active ? publicTimeline.map(ObjectIdentifier.init) : nil) {
-                if scenePhase == .active { await publicTimeline?.followWhileVisible() }
+            .task(id: scenePhase.isOnScreen ? publicTimeline.map(ObjectIdentifier.init) : nil) {
+                if scenePhase.isOnScreen { await publicTimeline?.followWhileVisible() }
             }
     }
 
@@ -203,6 +205,7 @@ struct ReaderDetailScreen: View {
     let source: ReaderSplitView.Source
     let session: ReaderSession
     @Binding var navigation: PostNavigation
+    @Environment(\.threadPositions) private var positions
 
     var body: some View {
         switch route {
@@ -254,8 +257,8 @@ struct ReaderDetailScreen: View {
         if let threadModel = session.threadModel(of: postID, in: source.context) {
             ThreadScreen(
                 model: threadModel, open: { navigation.push($0) }, back: { navigation.back() },
-                savedPosition: navigation.positions[postID],
-                savePosition: { navigation.positions[postID] = $0 }
+                savedPosition: { positions?[source.list, postID] },
+                savePosition: { positions?[source.list, postID] = $0 }
             )
             .id(postID)
         }

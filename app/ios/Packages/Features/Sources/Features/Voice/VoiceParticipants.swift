@@ -97,12 +97,20 @@ private struct ReactionBadge: View {
     let catalog: EmojiCatalog
 
     var body: some View {
-        if let code {
-            if let emoji = catalog[code] {
-                RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title).lineLimit(1)
-            } else {
-                Text(verbatim: code).font(code.hasPrefix(":") ? .footnote : .title).lineLimit(1)
-            }
+        if let code { EmojiGlyph(code: code, catalog: catalog) }
+    }
+}
+
+/// A Unicode emoji, or the picture of the server's own that the code names.
+struct EmojiGlyph: View {
+    let code: String
+    let catalog: EmojiCatalog
+
+    var body: some View {
+        if let emoji = catalog[code] {
+            RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title).lineLimit(1)
+        } else {
+            Text(verbatim: code).font(code.hasPrefix(":") ? .footnote : .title).lineLimit(1)
         }
     }
 }
@@ -113,7 +121,7 @@ struct ParticipantSheet: View {
     let opened: RoomMember
     @State private var removing = false
     @State private var transfer: Transfer?
-    @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.openSocial) private var openSocial
     @Environment(\.dismiss) private var dismiss
 
     private enum Transfer: Identifiable {
@@ -137,7 +145,7 @@ struct ParticipantSheet: View {
                     if member.hand { Label("Hand raised", systemImage: "hand.raised") }
                     Button("View Profile", systemImage: "person.crop.circle") {
                         dismiss()
-                        openAuthor?.open(member.id)
+                        openSocial?.open(.profile(member.id))
                     }
                 }
                 if manages {

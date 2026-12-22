@@ -1,7 +1,7 @@
 import Domain
 
 /// What a row shows of a post: all of it, or a part of an opened article.
-enum PostPart: Hashable {
+nonisolated enum PostPart: Hashable {
     case whole
     /// The author, the title and the summary.
     case opening

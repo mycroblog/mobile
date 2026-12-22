@@ -1,14 +1,6 @@
 import Domain
 import SwiftUI
 
-struct OpenVoiceRoom {
-    let open: (String) -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var openVoiceRoom: OpenVoiceRoom?
-}
-
 /// The lists of rooms. What they show belongs to the chosen list and hashtag, so choosing another one empties them.
 @Observable
 final class VoiceLobby {
@@ -79,7 +71,7 @@ private struct VoiceRoomList: View {
     let account: SignedInAccount
     let start: () -> Void
     @State private var tag = ""
-    @Environment(\.openVoiceRoom) private var open
+    @Environment(\.openSocial) private var openSocial
 
     private var history: Binding<Bool> {
         Binding(
@@ -174,7 +166,7 @@ private struct VoiceRoomList: View {
 struct EndedCallRow: View {
     let call: EndedCall
     let dismiss: () -> Void
-    @Environment(\.openVoiceRoom) private var open
+    @Environment(\.openSocial) private var openSocial
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -184,7 +176,7 @@ struct EndedCallRow: View {
                 if call.end != .closed(.ended) {
                     Button("Open Room") {
                         dismiss()
-                        open?.open(call.room.id)
+                        openSocial?.open(.voice(call.room.id))
                     }
                 }
                 Button("Dismiss", action: dismiss)

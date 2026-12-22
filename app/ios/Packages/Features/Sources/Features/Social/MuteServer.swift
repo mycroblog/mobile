@@ -21,7 +21,7 @@ extension SocialModel {
 
 // Keep presentation on the enclosing screen when the actions menu closes.
 struct MuteServerConfirmation: ViewModifier {
-    let model: SocialModel
+    let model: SocialModel?
     @Binding var host: String?
     @State private var failed = false
 
@@ -29,17 +29,16 @@ struct MuteServerConfirmation: ViewModifier {
         let visible = Binding(get: { host != nil }, set: { if !$0 { host = nil } })
         let server = host ?? ""
         content
-            .confirmationDialog(
-                "Mute \(server) and its subdomains?", isPresented: visible, titleVisibility: .visible
-            ) {
+            .alert("Mute \(server) and its subdomains?", isPresented: visible) {
                 Button("Mute Server", role: .destructive) {
-                    guard let tools = model.client as? any AccountTools, !server.isEmpty else { return }
+                    guard let model, let tools = model.client as? any AccountTools, !server.isEmpty else { return }
                     Task {
                         do {
                             try await model.muteServer(server, with: tools)
                         } catch { failed = true }
                     }
                 }
+                Button("Cancel", role: .cancel) {}
             }
             .alert("Could Not Mute Server", isPresented: $failed) { Button("OK") {} }
     }

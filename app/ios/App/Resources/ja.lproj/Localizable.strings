@@ -405,7 +405,6 @@
 "Follow approvals" = "フォローの承認";
 "Follow request pending" = "フォローリクエスト承認待ち";
 "Follow requests" = "フォローリクエスト";
-"Follow submitted" = "フォローを申請しました";
 "Follow" = "フォロー";
 "Followed Hashtags" = "フォロー中のハッシュタグ";
 "Followers and mentions" = "フォロワーとメンションした人";
@@ -1013,7 +1012,6 @@
 "These public domains and their subdomains can credit your handle through fediverse:creator." = "これらの公開ドメインとそのサブドメインでは、fediverse:creatorを使ってあなたのユーザー名を著者として表示できます。";
 "These settings are stored on %@ for this account." = "このアカウントの設定は %@ に保存されます。";
 "This account cannot send the post with these settings." = "このアカウントでは、この設定で投稿できません。";
-"This account is blocked." = "このアカウントをブロックしています。";
 "This attachment cannot be shown in the app." = "この添付ファイルはアプリで表示できません。";
 "This board is read-only." = "この掲示板は閲覧専用です。";
 "This destination is unavailable for the current account or server." = "現在のアカウントまたはサーバーではこの項目を利用できません。";

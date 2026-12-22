@@ -29,7 +29,8 @@ public struct RootView: View {
     @State private var tabsChangedAt = Date.now
     @State private var scrollToTopRequests: [TopLevelDestination: Int] = [:]
     // The media viewer belongs to the scene too, for the same reason.
-    @State private var mediaViewer: MediaViewerRequest?
+    @State private var mediaViewer = OpenMediaAction()
+    @State private var threadPositions = ThreadPositions()
     // The open notifications and posts for each account and the server read without one (ADR-0007 §3).
     @SceneStorage("RootView.notificationNavigations") private var notificationNavigations = ContextNavigations()
     @SceneStorage("RootView.homeNavigations") private var homeNavigations = ContextNavigations()
@@ -81,7 +82,7 @@ public struct RootView: View {
 
     private func badge(_ destination: TopLevelDestination) -> Int {
         switch destination {
-        case .notifications: notifications?.snapshot.unreadCount ?? 0
+        case .notifications: notifications?.unreadCount ?? 0
         case .directMessages: session.social(in: shownContext)?.unreadConversations ?? 0
         default: 0
         }
@@ -131,7 +132,8 @@ public struct RootView: View {
         if destination == .notifications, let notifications {
             ReaderSplitView(
                 source: .notifications(notifications), session: session,
-                navigation: stack(in: notifications.context, saved: $notificationNavigations), returnToMenu: back,
+                navigation: stack(in: notifications.context, of: nil, saved: $notificationNavigations),
+                returnToMenu: back,
                 switchAccounts: openAccounts
             )
             .id(notifications.context)
@@ -193,7 +195,7 @@ public struct RootView: View {
     private func readerStack(_ destination: TopLevelDestination, in context: ReaderContext) -> Binding<PostNavigation>?
     {
         if destination == .notifications, notifications != nil {
-            return stack(in: context, saved: $notificationNavigations)
+            return stack(in: context, of: nil, saved: $notificationNavigations)
         }
         guard let model = timelineModel(of: destination) else { return nil }
         return postNavigation(of: model.timeline, in: context)
@@ -233,18 +235,14 @@ public struct RootView: View {
                 context: navigation.composerContext(shownContext, compact: isCompact, reader: readerNavigation)
             )
         )
-        .environment(
-            \.openMedia,
-            OpenMediaAction { item, index, previews in
-                mediaViewer = MediaViewerRequest(item: item, index: index, previews: previews)
-            }
-        )
+        .environment(\.openMedia, mediaViewer)
+        .modifier(KeepsThreadPositions(positions: threadPositions))
         .environment(\.socialModel, session.social(in: shownContext))
-        .opensScreens(OpenSocial(open: open))
+        .opensScreens(open)
         .opensLinksInAppBrowser()
-        .fullScreenCover(item: $mediaViewer) { request in
+        .fullScreenCover(item: $mediaViewer.request) { request in
             MediaViewer(
-                media: request.media, index: mediaIndex, calls: session.voiceCalls, close: { mediaViewer = nil }
+                media: request.media, index: mediaIndex, calls: session.voiceCalls, close: { mediaViewer.request = nil }
             )
             .opensLinksInAppBrowser()
             // It returns to the preview of the medium shown last.
@@ -334,8 +332,8 @@ public struct RootView: View {
                     socialPaths[shownContext, .directMessages] = [.thread(id)]
                 }, account: session.account(of: shownContext))
         )
-        .task(id: scenePhase == .active ? shownContext : nil) {
-            guard scenePhase == .active, let social = session.social(in: shownContext) else { return }
+        .task(id: scenePhase.isOnScreen ? shownContext : nil) {
+            guard scenePhase.isOnScreen, let social = session.social(in: shownContext) else { return }
             guard let feeds = social.feeds else { return }
             let refreshes = await feeds.refreshes(for: .reconnect)
             async let observing: Void = social.watchMessages()
@@ -352,8 +350,8 @@ public struct RootView: View {
             await observing
         }
         // The user stream carries both home and notifications, even when neither tab is visible.
-        .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
-            guard scenePhase == .active, let notifications else { return }
+        .task(id: scenePhase.isOnScreen ? notifications.map(ObjectIdentifier.init) : nil) {
+            guard scenePhase.isOnScreen, let notifications else { return }
             async let observation: Void = notifications.observe()
             await session.model(of: .home, in: notifications.context)?.followWhileVisible()
             await observation
@@ -504,8 +502,8 @@ public struct RootView: View {
         accountChoice = nil
         shownAccount = account.id
         serverLookup = nil
-        mediaViewer = nil
-        notificationNavigations[context] = PostNavigation()
+        mediaViewer.request = nil
+        stack(in: context, of: nil, saved: $notificationNavigations).wrappedValue = PostNavigation()
         navigation.select(
             tab: .destination(.notifications), in: session.navigationLayout(in: context, compact: isCompact))
         resolvingNotification = destination
@@ -577,7 +575,7 @@ public struct RootView: View {
         } else {
             switchingAccounts = false
             accountChoice = nil
-            mediaViewer = nil
+            mediaViewer.request = nil
             serverLookup = ServerLookupModel(lookup: instanceLookup, address: text)
         }
     }
@@ -655,14 +653,18 @@ public struct RootView: View {
             case .local: $localTimelineNavigations
             case .federated: $federatedTimelineNavigations
             }
-        return stack(in: context, saved: saved)
+        return stack(in: context, of: timeline, saved: saved)
     }
 
-    private func stack(in context: ReaderContext, saved: Binding<ContextNavigations>) -> Binding<PostNavigation> {
+    /// The stack over the list of `timeline`, or over the notifications without one.
+    private func stack(
+        in context: ReaderContext, of timeline: PublicTimeline?, saved: Binding<ContextNavigations>
+    ) -> Binding<PostNavigation> {
         Binding {
             saved.wrappedValue[context]
         } set: { navigation in
             saved.wrappedValue[context] = navigation
+            threadPositions.keep(navigation, of: ThreadPositions.list(timeline, in: context))
         }
     }
 
@@ -679,14 +681,15 @@ public struct RootView: View {
         homeNavigations.keep(only: contexts)
         localTimelineNavigations.keep(only: contexts)
         federatedTimelineNavigations.keep(only: contexts)
+        threadPositions.keep(only: contexts)
     }
 
     /// The medium the media viewer shows.
     private var mediaIndex: Binding<Int> {
         Binding {
-            mediaViewer?.index ?? 0
+            mediaViewer.request?.index ?? 0
         } set: { index in
-            mediaViewer?.index = index
+            mediaViewer.request?.index = index
         }
     }
 
@@ -731,9 +734,7 @@ public struct RootView: View {
                     ReaderDetailScreen(route: route, source: source, session: session, navigation: stack)
                 }
             }
-            .environment(
-                \.openNotificationRequests, OpenNotificationRequests { stack.wrappedValue.openPage(.community($0)) }
-            )
+            .opensScreens(as: \.openNotificationRequests) { stack.wrappedValue.openPage($0) }
             .id(context)
         } else {
             socialDestination(route)

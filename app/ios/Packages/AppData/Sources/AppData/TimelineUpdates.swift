@@ -42,6 +42,14 @@ extension TimelineSync {
         case .social(let feed, let page):
             guard timeline == .home, context.isSignedIn else { return }
             try await updates.run { [store] in
+                // The thread of a conversation may be open, also when the list of conversations was never read. It has
+                // the message before the list does, so that the list never names one that the thread lacks.
+                for case .conversation(let conversation) in page.entries {
+                    let latest = conversation.latest
+                    let message = PostPage(
+                        posts: [latest.post], accounts: [latest.author], entryIDs: [latest.post.id], nextCursor: nil)
+                    try await store.addReply(message, in: context)
+                }
                 try await store.writeSocial(page, feed: feed, cursor: nil, in: context, live: true)
             }
         case .refresh(let target):
