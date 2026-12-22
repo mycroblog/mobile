@@ -40,6 +40,7 @@ import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.offeredSignedInTimelines
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpHeaders
 import java.io.IOException
@@ -416,8 +417,16 @@ class AccountRepository @Inject constructor(
         return StoreJson.decodeFromString(data)
     }
 
-    internal suspend fun expireQuotes(context: ReaderContext) {
-        writeIfSignedIn(context) { database.timelines().expireQuotes(context.key, null, null) }
+    internal suspend fun muteServer(context: ReaderContext, domain: String) {
+        writeIfSignedIn(context) { database.timelines().setMutedServer(mutedServer(context, domain)) }
+    }
+
+    internal suspend fun unmuteServer(context: ReaderContext, domain: String) {
+        writeIfSignedIn(context) { database.timelines().forgetMutedServer(context.key, domain, Long.MAX_VALUE) }
+    }
+
+    internal suspend fun refreshUnread(context: ReaderContext, client: HttpClient) {
+        client.refreshUnread(context, database.timelines(), this)
     }
 
     internal suspend fun cachePosting(context: ReaderContext, defaults: PostingDefaults) {

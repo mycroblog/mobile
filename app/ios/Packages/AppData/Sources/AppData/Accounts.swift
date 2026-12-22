@@ -482,7 +482,12 @@ extension AccountManager: SocialAccounts {
             case .notificationRequests:
                 try? await sync.refreshNotifications(in: account.context)
             case .profile, .relationship:
-                if case .relationship = change { try? await sync.store.expireQuotes(in: account.context) }
+                try? await sync.refresh(.home, in: account.context)
+            case .audience:
+                try? await sync.refresh(.home, in: account.context)
+                try? await sync.refreshNotifications(in: account.context)
+            case .filters:
+                try? await sync.store.expireQuotes(in: account.context)
                 try? await sync.refresh(.home, in: account.context)
             }
         }

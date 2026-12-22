@@ -142,7 +142,7 @@ public enum SocialEntry: Hashable, Sendable, Identifiable {
     }
 }
 
-public struct MuteDetails: Codable, Equatable, Sendable {
+public struct MuteDetails: Codable, Hashable, Sendable {
     public let hideNotifications: Bool
     public let expiresAt: Date?
 
@@ -220,6 +220,9 @@ public struct Relationship: Codable, Sendable, Hashable {
     public let followsYou: Bool
     public let muting: Bool
     public let blocking: Bool
+    /// The settings of the mute, or nil while they are unknown: the answer of the server to another change than a mute
+    /// tells `muting` alone.
+    public var mute: MuteDetails?
 
     public let note: String
     public let subscribed: Bool
@@ -294,7 +297,13 @@ public protocol SocialService: CommunityService, DraftService, PostDetailService
 public enum SocialChange: Sendable {
     case post(PostPage)
     case deleted(String)
-    case profile, relationship, notificationRequests
+    case profile, notificationRequests
+    /// Whom the reader follows, and what of them Home shows. It hides nothing that is stored.
+    case relationship
+    /// A block, a mute or a muted server began or ended. What the store knows of them decides what it shows.
+    case audience
+    /// A keyword filter, which only the server can apply, changed.
+    case filters
 }
 
 public enum SocialRefresh: Sendable, Equatable {
@@ -320,6 +329,8 @@ public enum SocialRecordKind: String, Sendable, Hashable {
     case relationship, profile, lists, tags, filters, announcements
     /// One event by its ID, and the lists of the upcoming ones, of the past ones and of those the reader organizes.
     case event, events, pastEvents, ownEvents
+    /// The servers that the reader mutes, by domain, as far as they are known here.
+    case mutedServers
 }
 
 public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Sendable {

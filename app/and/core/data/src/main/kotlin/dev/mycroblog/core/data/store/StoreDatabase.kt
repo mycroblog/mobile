@@ -34,9 +34,15 @@ import kotlinx.coroutines.flow.Flow
         NotificationStateEntity::class,
         ThreadEntity::class,
         ThreadEntryEntity::class,
+        RelationshipEntity::class,
+        MutedServerEntity::class,
     ],
-    version = 8,
-    autoMigrations = [AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)],
+    version = 9,
+    autoMigrations = [
+        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
+    ],
 )
 abstract class StoreDatabase : RoomDatabase() {
     abstract fun timelines(): TimelineDao
@@ -134,6 +140,57 @@ data class TimelineRow(
 
 @Dao
 abstract class TimelineDao {
+    @Query("SELECT * FROM relationships WHERE context = :context")
+    abstract fun relationships(context: String): Flow<List<RelationshipEntity>>
+
+    @Query("SELECT * FROM relationships WHERE context = :context AND id = :id")
+    abstract suspend fun relationshipWith(context: String, id: String): RelationshipEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun setRelationships(rows: List<RelationshipEntity>)
+
+    /**
+     * Writes [rows], but not over one that was written after [asked], when these were asked for. An answer that does
+     * not tell the settings of a mute leaves them as they are.
+     */
+    @Transaction
+    open suspend fun saveRelationships(rows: List<RelationshipEntity>, asked: Long = Long.MAX_VALUE) {
+        setRelationships(
+            rows.mapNotNull { row ->
+                val known = relationshipWith(row.context, row.id) ?: return@mapNotNull row
+                if (known.readAt > asked) return@mapNotNull null
+                val ended = known.mutedUntil?.let { it <= row.readAt } ?: false
+                if (!row.muting || row.hidesNotifications != null || !known.muting || ended) return@mapNotNull row
+                row.copy(hidesNotifications = known.hidesNotifications, mutedUntil = known.mutedUntil)
+            },
+        )
+    }
+
+    @Query("DELETE FROM relationships WHERE context = :context")
+    abstract suspend fun clearRelationships(context: String)
+
+    @Query(
+        """
+        DELETE FROM relationships WHERE NOT blocking AND NOT muting AND rowid NOT IN (
+            SELECT rowid FROM relationships ORDER BY read_at DESC LIMIT :max
+        )
+        """,
+    )
+    abstract suspend fun pruneRelationships(max: Int)
+
+    @Query("SELECT * FROM muted_servers WHERE context = :context")
+    abstract fun mutedServers(context: String): Flow<List<MutedServerEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun setMutedServer(row: MutedServerEntity)
+
+    /** Forgets a muted server, but not one that was written after [asked]. */
+    @Query("DELETE FROM muted_servers WHERE context = :context AND domain = :domain AND read_at <= :asked")
+    abstract suspend fun forgetMutedServer(context: String, domain: String, asked: Long)
+
+    @Query("DELETE FROM muted_servers WHERE context = :context")
+    abstract suspend fun clearMutedServers(context: String)
+
     @Query(
         """
         SELECT s.*, person.data AS person, p.data AS post, a.data AS account, b.data AS boost, ba.data AS boost_account
@@ -434,14 +491,16 @@ abstract class TimelineDao {
     @Query("SELECT * FROM posts WHERE context = :context AND instr(data, '\"quotedPostId\":') > 0")
     abstract suspend fun quotingPosts(context: String): List<PostEntity>
 
-    /** Embedded excerpts may exist without a separate cached record for their source. */
+    /**
+     * Clears the quotes of [source], which is deleted, or every quote without one: only the server knows which of them
+     * a new keyword filter matches. Embedded excerpts may exist without a separate cached record for their source.
+     */
     @Transaction
-    open suspend fun expireQuotes(context: String, source: String?, author: String?) {
+    open suspend fun expireQuotes(context: String, source: String?) {
         val json = storeJson()
         val changed = quotingPosts(context).mapNotNull { row ->
             val record = json.decodeFromString<PostRecord>(row.data)
             if (source != null && record.quotedPostId != source) return@mapNotNull null
-            if (author != null && record.quote?.author?.id != author) return@mapNotNull null
             val state = if (source == null) "unauthorized" else "deleted"
             val cleared = record.copy(quote = PostQuote(state), quotedPostId = null, quoteState = state)
             row.copy(data = json.encodeToString(cleared))
@@ -452,7 +511,7 @@ abstract class TimelineDao {
     /** A deletion (including a hidden edit) removes even the cached boosts and their disclosure choices. */
     @Transaction
     open suspend fun removePost(context: String, id: String) {
-        expireQuotes(context, id, null)
+        expireQuotes(context, id)
         for (entry in boostsOf(context, id) + id) {
             deleteSocialPost(context, entry)
             deletePostNotifications(context, entry)
@@ -466,7 +525,7 @@ abstract class TimelineDao {
 
     /**
      * Cuts every timeline to its newest [max] entries and keeps the [maxThreads] threads read last, then drops the
-     * records no timeline or thread holds (ADR-0008 §3).
+     * records no timeline or thread holds (ADR-0008 §3). What hides posts, a block, a mute or a muted server, stays.
      */
     @Transaction
     open suspend fun prune(max: Int, maxThreads: Int) {
@@ -479,6 +538,7 @@ abstract class TimelineDao {
         deleteUnheldPosts()
         deleteUnheldAccounts()
         deleteUnheldPostStates()
+        pruneRelationships(max)
     }
 
     @Query(
@@ -649,6 +709,8 @@ abstract class TimelineDao {
     @Transaction
     open suspend fun deleteContext(context: String) {
         clearSocial(context)
+        clearRelationships(context)
+        clearMutedServers(context)
         clearNotifications(context)
         clearNotificationState(context)
         deleteEntryRows(context)

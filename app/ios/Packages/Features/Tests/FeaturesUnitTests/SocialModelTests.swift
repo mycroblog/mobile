@@ -106,8 +106,25 @@ struct SocialModelTests {
         #expect(model.version(of: .accountPosts("a")) == before[0])
         // A block can change every list of posts, but no list of accounts except the blocks.
         await model.changed(.relationship)
+        #expect(model.version(of: .hashtag("tag")) == before[1])
+        await model.changed(.audience)
         #expect(model.version(of: .hashtag("tag")) == before[1] + 1)
         #expect(model.version(of: .followers("a")) == before[4])
+    }
+
+    @Test func aChangedRelationshipIsKeptAndToldByWhatItDoes() async throws {
+        let told = Told()
+        let model = SocialModel(
+            account: StubSocial.account,
+            session: SocialSession(service: StubSocial(), changed: { change in await told.add(change) }))
+        try await model.change(.follow, of: "a")
+        #expect(model.relationships["a"]?.following == true)
+        #expect(await told.audiences == 0)
+        try await model.change(.mute(seconds: 0, hideNotifications: true), of: "a")
+        #expect(model.relationships["a"]?.following == false)
+        #expect(await told.audiences == 1)
+        try await model.change(.unmute, of: "a")
+        #expect(await told.audiences == 2)
     }
 
     @Test func aRefreshReadsAsManyPagesAsTheReaderHadLoaded() async {
@@ -165,5 +182,13 @@ struct SocialModelTests {
         try await model.follow("a", enabled: true)
         #expect(model.relationships["a"]?.following == true)
         #expect(model.relationships["b"]?.following == false)
+    }
+}
+
+private actor Told {
+    var audiences = 0
+
+    func add(_ change: SocialChange) {
+        if case .audience = change { audiences += 1 }
     }
 }

@@ -144,8 +144,7 @@ struct MutedDomainsScreen: View {
                 title: "Unmute", symbol: "speaker.wave.2",
                 question: { Text("Unmute \(HandleText.breakable($0.domain))?") },
                 send: { mute in
-                    try await tools.unmuteDomain(mute.domain)
-                    await model.changed(.relationship)
+                    try await model.unmuteServer(mute.domain, with: tools)
                     return nil
                 }),
             load: { try await tools.mutedDomains(cursor: $0) }
@@ -160,8 +159,7 @@ struct MutedDomainsScreen: View {
         .toolbar { Button("Mute Server", systemImage: "plus") { adding = true } }
         .sheet(isPresented: $adding) {
             MuteServerForm { domain in
-                rows.add(try await tools.muteDomain(domain))
-                await model.changed(.relationship)
+                rows.add(try await model.muteServer(domain, with: tools))
             }
         }
     }

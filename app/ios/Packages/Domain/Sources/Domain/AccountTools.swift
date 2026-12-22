@@ -200,7 +200,7 @@ public struct ProfileBadge: Hashable, Sendable, Identifiable {
 }
 
 /// A server whose accounts, and those of its subdomains, the account does not see.
-public struct MutedDomain: Hashable, Sendable, Identifiable {
+public struct MutedDomain: Codable, Hashable, Sendable, Identifiable {
     public let domain: String
     public let mutedAt: Date
     public var id: String { domain }
@@ -480,7 +480,6 @@ public protocol AccountTools: ServerInformationSource {
     func setListedAsSupporter(_ listed: Bool) async throws -> Bool
 
     func subscriptions(cursor: String?) async throws -> ItemsPage<Account>
-    func unsubscribe(from account: String) async throws
     func mutedDomains(cursor: String?) async throws -> ItemsPage<MutedDomain>
     func muteDomain(_ domain: String) async throws -> MutedDomain
     func unmuteDomain(_ domain: String) async throws

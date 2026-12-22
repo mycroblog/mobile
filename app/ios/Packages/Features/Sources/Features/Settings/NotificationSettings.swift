@@ -277,8 +277,7 @@ struct SubscriptionsScreen: View {
                 title: "Unsubscribe", symbol: "bell.slash",
                 question: { Text("Stop notifications about new posts from \(HandleText.breakable($0.handle ?? ""))?") },
                 send: { account in
-                    try await tools.unsubscribe(from: account.id)
-                    await model.changed(.relationship)
+                    try await model.change(.unsubscribe, of: account.id)
                     return nil
                 }),
             load: { try await tools.subscriptions(cursor: $0) }

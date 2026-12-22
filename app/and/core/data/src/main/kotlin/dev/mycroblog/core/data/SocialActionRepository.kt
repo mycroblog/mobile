@@ -54,7 +54,7 @@ class SocialActionRepository(
     private val accounts: AccountRepository,
     database: StoreDatabase,
     private val storage: OutboxStorage,
-    private val relationship: suspend (ReaderContext, Relationship) -> Unit,
+    private val relationship: suspend (ReaderContext, Relationship, MuteSettings?) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) : SocialActions {
     private val cache = database.timelines()
@@ -177,13 +177,22 @@ class SocialActionRepository(
                         cache.upsertPosts(records.posts.map { it.toEntity(context) })
                     }
 
-                    is Relationship -> relationship(context, data)
+                    is Relationship -> relationship(context, data, action.muteSettings())
 
                     else -> if (action.kind == ActionKind.DELETE) cache.removePost(context.key, action.id)
                 }
             }
         }
+        if (action.kind in AUDIENCE) {
+            authorizedClient(engine, session).use { accounts.refreshUnread(context, it) }
+        }
         return TimelineLoad.Loaded
+    }
+
+    private fun SocialAction.muteSettings() = if (kind == ActionKind.MUTE) {
+        MuteSettings(hideNotifications, muteSeconds.takeIf { it > 0 }?.let { now() + it * 1000L })
+    } else {
+        null
     }
 
     private suspend fun request(client: HttpClient, action: SocialAction, key: String): NetworkResult<*> {
@@ -247,5 +256,8 @@ class SocialActionRepository(
 
     private companion object {
         const val LIFETIME = 24 * 60 * 60 * 1000L
+
+        /** What changes whose notifications the server counts. */
+        val AUDIENCE = setOf(ActionKind.BLOCK, ActionKind.UNBLOCK, ActionKind.MUTE, ActionKind.UNMUTE)
     }
 }

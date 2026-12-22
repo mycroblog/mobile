@@ -233,17 +233,6 @@ extension APIClient: AccountTools {
         }
     }
 
-    public func unsubscribe(from account: String) async throws {
-        try await answer {
-            switch try await generated.unsubscribeAccount(
-                path: .init(id: account), headers: .init(idempotencyKey: idempotencyKey))
-            {
-            case .ok: return
-            case .default(let status, let problem): throw Self.failure(status, problem)
-            }
-        }
-    }
-
     public func mutedDomains(cursor: String?) async throws -> ItemsPage<MutedDomain> {
         try await answer {
             switch try await generated.listDomainMutes(query: .init(cursor: cursor)) {

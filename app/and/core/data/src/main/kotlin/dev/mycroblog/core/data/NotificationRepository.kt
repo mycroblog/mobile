@@ -38,6 +38,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -93,16 +94,11 @@ class NotificationRepository @Inject constructor(
         }
 
     override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key)
-        .map { rows ->
-            rows.map { row ->
+        .combine(dao.exclusions(context)) { rows, exclusions ->
+            rows.mapNotNull { row ->
                 val actor = row.actor?.let(authors::decode)
-                val status = row.status?.let {
-                    val post = posts.decode(it.post) ?: return@let null
-                    val author = authors.decode(it.account) ?: return@let null
-                    val boosted = it.boost?.let(posts::decode)
-                    val original = it.boostAccount?.let(authors::decode)
-                    timelinePost(post, author, boosted) { id -> original?.takeIf { account -> account.id == id } }
-                }
+                if (actor != null && exclusions.hidesNotification(actor)) return@mapNotNull null
+                val status = row.status?.toPost(posts, authors)?.let(exclusions::applyTo)
                 NotificationItem(
                     row.id, row.type, row.createdAt, row.seen, actor, status, row.eventId, row.voiceRoomId,
                     row.details?.let(details::decode) ?: NotificationDetails(),
@@ -136,13 +132,16 @@ class NotificationRepository @Inject constructor(
         val positions = stored.withIndex().associate { it.value.id to it.index }
         val newest = mutableListOf<Notification>()
         var tail = emptyList<NotificationEntity>()
+        var covered = emptyList<NotificationEntity>()
         var cursor: String? = null
         for (pageNumber in 1..TimelineSync.MAX_PAGES) {
             val page = api.listNotifications(cursor = cursor?.let(::queryValue)).result()
             newest += page.items
             cursor = page.nextCursor
+            if (cursor == null) covered = stored
             if (stored.isEmpty() || cursor == null) break
             val last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull() ?: continue
+            covered = stored.take(last + 1)
             tail = stored.drop(last + 1)
             if (tail.isNotEmpty()) cursor = dao.notificationState(context.key)?.nextCursor
             break
@@ -150,8 +149,19 @@ class NotificationRepository @Inject constructor(
         val marker = api.getNotificationMarker().result()
         val state = NotificationStateEntity(context.key, true, cursor, marker.unreadCount.count())
         val through = marker.lastReadId?.toString()
-        val older = if (through == null) tail else tail.map { if (it.id <= through) it.copy(seen = true) else it }
+        val kept = hidden(context, covered) + tail
+        val older = if (through == null) kept else kept.map { if (it.id <= through) it.copy(seen = true) else it }
         write(context, newest, state, replace = true, tail = older)
+    }
+
+    /** Those of [rows] that the server leaves out of a page because of a block or a mute, which stay for its end. */
+    private suspend fun hidden(context: ReaderContext, rows: List<NotificationEntity>): List<NotificationEntity> {
+        val exclusions = dao.exclusions(context).first()
+        if (exclusions.isEmpty) return emptyList()
+        val ids = dao.notificationRows(context.key).first()
+            .filter { it.actor?.let(authors::decode)?.let(exclusions::hidesNotification) == true }
+            .mapTo(mutableSetOf()) { it.id }
+        return rows.filter { it.id in ids }
     }
 
     override suspend fun loadOlder(context: ReaderContext): TimelineLoad = load(context) { api ->

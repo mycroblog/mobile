@@ -224,12 +224,15 @@ class AccountToolRepository @Inject constructor(
 
     override suspend fun muteDomain(context: ReaderContext, domain: String) = write(context) { http, key ->
         val muted = AccountsClient(http).muteDomain(MuteDomainRequest(domain), key).socialResult().domain
-        accounts.expireQuotes(context)
+        accounts.muteServer(context, muted)
+        accounts.refreshUnread(context, http)
         muted
     }
 
     override suspend fun unmuteDomain(context: ReaderContext, domain: String) = write(context) { http, key ->
         AccountsClient(http).unmuteDomain(pathValue(domain), key).socialResult()
+        accounts.unmuteServer(context, domain)
+        accounts.refreshUnread(context, http)
     }
 
     override suspend fun aliases(context: ReaderContext) = read(context) { http ->

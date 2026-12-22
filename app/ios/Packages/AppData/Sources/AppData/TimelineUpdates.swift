@@ -37,6 +37,7 @@ extension TimelineSync {
             if timeline == .home {
                 await updates.refresh(.reconnect, in: context)
                 try await applyNotificationStream(in: context)
+                await refreshExclusions(in: context)
             }
         case .social(let feed, let page):
             guard timeline == .home, context.isSignedIn else { return }
