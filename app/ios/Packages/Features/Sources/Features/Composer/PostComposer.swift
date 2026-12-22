@@ -115,12 +115,12 @@ final class PostComposer: Identifiable {
         return draft
     }
 
-    static func redraft(_ post: Post, source: PostSource) -> PostDraft {
+    static func redraft(_ post: Post, source: PostSource, as account: SignedInAccount) -> PostDraft {
         var copy = PostDraft(replyTo: post.inReplyToID)
         copy.separateDraft = true
         copy.text = source.text
         copy.spoilerText = source.warning
-        copy.language = source.language
+        copy.language = LanguageNames.forNewPosts(source.language, account.postingDefaults?.language)
         copy.sensitive = post.isSensitive
         copy.visibility = post.visibility
         if post.inReplyToID != nil || post.visibility == .direct { copy.replyVisibility = post.visibility }
@@ -146,8 +146,9 @@ final class PostComposer: Identifiable {
         return copy
     }
 
-    static func newMessage() -> PostDraft {
+    static func newMessage(as account: SignedInAccount) -> PostDraft {
         var draft = PostDraft()
+        draft.language = LanguageNames.forNewPosts(account.postingDefaults?.language)
         draft.replyVisibility = .direct
         draft.visibility = .direct
         return draft
@@ -155,6 +156,7 @@ final class PostComposer: Identifiable {
 
     static func newDraft(replyingTo item: TimelineItem?, as account: SignedInAccount) -> PostDraft {
         var draft = PostDraft(replyTo: item?.post.id)
+        draft.language = LanguageNames.forNewPosts(account.postingDefaults?.language)
         if let event = item?.post.eventID {
             draft.eventID = event
             return draft
@@ -176,6 +178,12 @@ final class PostComposer: Identifiable {
             draft.visibility = .private
         }
         return draft
+    }
+
+    /// The tag of the language that the post is sent with, or empty for an edited article that has none.
+    var language: String {
+        get { draft.shownLanguage(account.postingDefaults) ?? "" }
+        set { draft.language = newValue }
     }
 
     /// A reply cannot make the conversation more public.
@@ -332,6 +340,7 @@ final class PostComposer: Identifiable {
         do {
             var queued = draft
             queued.delivery = delivery
+            if delivery != .save { queued.settleLanguage(account.postingDefaults) }
             try outbox.send(queued, in: account.context)
             isFinished = true
             finish()

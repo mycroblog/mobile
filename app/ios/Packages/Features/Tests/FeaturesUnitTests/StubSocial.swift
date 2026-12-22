@@ -11,6 +11,7 @@ final class StubSocial: SocialService {
     var keys: [String] = []
     var relationshipRequests: [[String]] = []
     var fails = false
+    var sourceLanguage = "en"
     var following = Set<String>()
     /// Runs while a request for relationships waits for its answer, which tells what was true before.
     var duringRelationships: () async throws -> Void = {}
@@ -77,8 +78,8 @@ final class StubSocial: SocialService {
     func relationship(_ id: String) async throws -> Relationship { try unused() }
     func conversation(_ id: String, markRead: Bool) async throws -> Conversation { try unused() }
     func hideConversation(_ id: String) async throws { try unused() as Void }
-    func source(_ id: String) async throws -> PostSource {
-        PostSource(text: "On the server", warning: "", language: "en")
+    @MainActor func source(_ id: String) async throws -> PostSource {
+        PostSource(text: "On the server", warning: "", language: sourceLanguage)
     }
     func deletePost(_ id: String) async throws { try unused() as Void }
     func reportRules() async throws -> [ReportRule] { try unused() }

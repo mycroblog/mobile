@@ -96,6 +96,77 @@ struct PostComposerTests {
         #expect(FocalCrop.offset(length: 160, window: 160, focus: -1) == 0)
     }
 
+    @Test func newDraftsStartWithTheLanguageOfTheDeviceUnlessTheAccountChoseOne() {
+        let device = LanguageNames.forNewPosts(nil)
+        let post = Post(id: "deleted", accountID: "alice", createdAt: .now, content: [])
+        func drafts(as account: SignedInAccount, of language: String) -> [String] {
+            var onBoard = remote.post
+            onBoard.eventID = "event"
+            let reply = TimelineItem(id: "board", post: onBoard, author: remote.author)
+            let source = PostSource(text: "", warning: "", language: language)
+            return [
+                PostComposer.newDraft(replyingTo: nil, as: account).language,
+                PostComposer.newDraft(replyingTo: reply, as: account).language,
+                PostComposer.newMessage(as: account).language,
+                PostComposer.redraft(post, source: source, as: account).language,
+            ]
+        }
+        #expect(drafts(as: author, of: "und") == Array(repeating: device, count: 4))
+        var account = author
+        account.postingDefaults = PostingDefaults(visibility: .public, language: "und")
+        #expect(drafts(as: account, of: "und") == Array(repeating: device, count: 4))
+        account.postingDefaults = PostingDefaults(visibility: .public, language: "fr")
+        #expect(drafts(as: account, of: "und") == Array(repeating: "fr", count: 4))
+        #expect(drafts(as: account, of: "de") == ["fr", "fr", "fr", "de"])
+    }
+
+    @Test func aStoredDraftWithoutALanguageIsSentWithTheOneItShows() {
+        let device = LanguageNames.forNewPosts(nil)
+        for none in ["", "und"] {
+            var draft = PostDraft()
+            draft.text = "Kept"
+            draft.language = none
+            draft.serverID = "server"
+            for (queue, sent) in [
+                ({ $0.send() }, device), ({ $0.schedule(at: .distantFuture) }, device), ({ $0.saveOnServer() }, none),
+            ] as [((PostComposer) -> Void, String)] {
+                let outbox = RecordingOutbox()
+                let model = PostComposer(account: author, outbox: outbox, draft: draft) {}
+                #expect(model.language == device)
+                // Opening it changed nothing that would have to be saved.
+                #expect(model.draft == model.lastSaved)
+                queue(model)
+                #expect(outbox.sent.withLock { $0.map(\.language) } == [sent])
+            }
+            let outbox = RecordingOutbox()
+            let model = PostComposer(account: author, outbox: outbox, draft: draft) {}
+            model.language = "de"
+            model.send()
+            #expect(outbox.sent.withLock { $0.map(\.language) } == ["de"])
+        }
+    }
+
+    @Test func anArticleWithoutALanguageKeepsNoneWhenItIsEdited() {
+        var account = author
+        account.postingDefaults = PostingDefaults(visibility: .public, language: "fr")
+        var draft = PostDraft()
+        draft.article = ArticleDraft(title: "Trip")
+        draft.editingArticleID = "article"
+        draft.text = "Text"
+        draft.language = "und"
+        let outbox = RecordingOutbox()
+        let model = PostComposer(account: account, outbox: outbox, draft: draft) {}
+        #expect(model.language.isEmpty)
+        #expect(model.draft == draft)
+        model.send()
+        #expect(outbox.sent.withLock { $0.map(\.language) } == ["und"])
+    }
+
+    @Test func aTranslationFromAnUnknownLanguageNamesOnlyTheTarget() {
+        #expect(PostTranslation(source: "und", target: "ja", provider: nil).title.hasPrefix("Translated to "))
+        #expect(!PostTranslation(source: "en", target: "ja", provider: nil).title.hasPrefix("Translated to "))
+    }
+
     @Test func postsCarryLanguagesWithoutTheRegion() {
         #expect(LanguageNames.tag(for: "ja-JP") == "ja")
         #expect(LanguageNames.tag(for: "en_GB") == "en")
@@ -242,7 +313,8 @@ struct PostComposerTests {
     }
 
     @Test func aRecipientOnlyEntersTheDirectDraftOnce() {
-        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostComposer.newMessage()) {}
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostComposer.newMessage(as: author))
+        {}
         let recipient = Account(id: "bob", displayName: [], handle: "@bob@two.example", avatar: nil)
         model.draft.text = "hello"
         model.addRecipient(recipient)
@@ -296,7 +368,9 @@ struct PostComposerTests {
             id: "poll", options: [.init(title: "Yes", votes: 3), .init(title: "No", votes: 4)],
             multiple: true, voted: true, ownVotes: [0], expired: false,
             expiresAt: post.createdAt.addingTimeInterval(3600), votes: 7)
-        let copy = PostComposer.redraft(post, source: PostSource(text: "Question", warning: "CW", language: "en"))
+        let copy = PostComposer.redraft(
+            post, source: PostSource(text: "Question", warning: "CW", language: "en"),
+            as: author)
         #expect(copy.visibility == .private)
         #expect(copy.replyTo == "parent")
         #expect(copy.poll?.options == ["Yes", "No"])
@@ -335,7 +409,7 @@ struct PostComposerTests {
         #expect(model.canSend)
         #expect(!model.canSaveOnServer)
         #expect(!PostDraft(replyTo: "post").canBeArticle)
-        #expect(!PostComposer.newMessage().canBeArticle)
+        #expect(!PostComposer.newMessage(as: author).canBeArticle)
         model.draft.article?.title = ""
         #expect(!model.canSend)
     }
@@ -383,7 +457,8 @@ struct PostComposerTests {
     }
 
     @Test func aNewMessageIsDirectAndRequiresARecipient() {
-        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostComposer.newMessage()) {}
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostComposer.newMessage(as: author))
+        {}
         #expect(model.visibilities == [.direct])
         #expect(model.draft.isNewMessage)
         model.draft.text = "Private greeting"

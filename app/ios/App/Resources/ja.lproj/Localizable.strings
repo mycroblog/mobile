@@ -68,7 +68,6 @@
 "Accept" = "承認";
 "Access" = "アクセス管理";
 "Account Data and Migration" = "データとアカウント移行";
-"Account Default" = "アカウントの既定";
 "Account Settings Unavailable" = "アカウント設定を開けません";
 "Account Settings" = "アカウント設定";
 "Account Status and Appeals" = "アカウントの状態と異議申し立て";
@@ -632,6 +631,7 @@
 "Nobody is invited yet. Search for a name to invite someone." = "まだ誰も招待していません。名前を検索して招待しましょう。";
 "None" = "なし";
 "Not Now" = "今はしない";
+"Not set" = "未設定";
 "Not published at the scheduled time." = "予約した時刻に公開されませんでした。";
 "Not published: an attachment is unavailable." = "公開されませんでした：添付ファイルが利用できません。";
 "Not published: the post it replies to is unavailable." = "公開されませんでした：返信先の投稿が表示できません。";
@@ -1044,6 +1044,7 @@
 "Translate" = "翻訳";
 "Translate To" = "翻訳先";
 "Translated by %@" = "翻訳：%@";
+"Translated to %@" = "%@への翻訳";
 "Try Again in %@" = "%@後に再試行";
 "Try Again" = "再試行";
 "Try again in %lld seconds." = "%lld秒後にもう一度お試しください。";
@@ -1061,6 +1062,7 @@
 "Unfollow this account?" = "このアカウントのフォローを解除しますか？";
 "Unfollow" = "フォローを解除";
 "Unknown Status" = "状態不明";
+"Unknown language" = "不明な言語";
 "Unlisted" = "未収載";
 "Unmute Thread" = "スレッドのミュートを解除";
 "Unmute" = "ミュートを解除";
@@ -1071,7 +1073,6 @@
 "Unsent · %@" = "未送信 · %@";
 "Unsent" = "未送信";
 "Unsolicited private mentions" = "望まない非公開メンション";
-"Unspecified" = "指定なし";
 "Unsubscribe" = "通知を解除";
 "Until %@" = "%@まで";
 "Up to 50 characters." = "50文字以内で入力してください。";

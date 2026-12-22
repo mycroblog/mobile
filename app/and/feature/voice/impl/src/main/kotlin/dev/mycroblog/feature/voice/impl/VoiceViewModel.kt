@@ -11,6 +11,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.ComposerSource
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEntry
@@ -234,6 +235,7 @@ internal class VoiceEditorViewModel @AssistedInject constructor(
     @Assisted private val id: String?,
     private val api: VoiceRooms,
     private val active: ActiveVoice,
+    private val composer: ComposerSource,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -244,6 +246,10 @@ internal class VoiceEditorViewModel @AssistedInject constructor(
     var original by mutableStateOf<VoiceSettings?>(null)
         private set
     val load = FeedLoad(viewModelScope)
+
+    /** The language of the post about a new room, until the person chooses another. */
+    var postLanguage by mutableStateOf("")
+        private set
     private var opening by mutableStateOf<VoiceSession?>(null)
     private var saving by mutableStateOf(false)
     private var refused by mutableStateOf<TimelineFailure?>(null)
@@ -262,7 +268,18 @@ internal class VoiceEditorViewModel @AssistedInject constructor(
     val opened get() = opening?.takeIf { it.joined }?.room?.id
 
     init {
-        if (id != null) read()
+        if (id != null) read() else readLanguage()
+    }
+
+    private fun readLanguage() = viewModelScope.launch {
+        postLanguage = composer.cached(context).language
+        try {
+            postLanguage = composer.defaults(context).language
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The defaults observed last stay.
+        }
     }
 
     fun read() {

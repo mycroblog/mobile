@@ -240,7 +240,7 @@ private struct EditPost: View {
                 if edit.original != nil {
                     TextField("Post text", text: $edit.source.text, axis: .vertical).lineLimit(3...14)
                     TextField("Content warning", text: $edit.source.warning, axis: .vertical)
-                    LanguagePicker(title: "Language", language: $edit.source.language, unset: "Account Default")
+                    LanguagePicker(title: "Language", language: $edit.source.language, unset: "Not set")
                     if let error = edit.error { Text(verbatim: error).foregroundStyle(.red) }
                 } else if let error = edit.error {
                     SocialFailure(message: error) { Task { await edit.load(using: model) } }

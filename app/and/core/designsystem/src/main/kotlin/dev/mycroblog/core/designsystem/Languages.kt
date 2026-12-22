@@ -7,16 +7,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.mycroblog.core.model.chosenLanguage
+import dev.mycroblog.core.model.postLanguage
 import java.text.Collator
 import java.util.Locale
+
+/** The code of a text in several languages. */
+private const val SEVERAL = "mul"
 
 /** The languages written in more than one way, which their code alone does not tell apart. */
 private val variants = listOf("en-GB", "en-US", "es-419", "pt-BR", "pt-PT", "zh-Hans", "zh-Hant")
 
-/** The name of the language [tag] in the language of [reader], such as "Japanese", or the tag when it has no name. */
-fun languageName(tag: String, reader: Locale): String {
-    val name = Locale.forLanguageTag(tag).getDisplayName(reader)
-    return if (name.isBlank()) tag else name.replaceFirstChar { it.titlecase(reader) }
+/** The name of the language [tag] in the language of [reader], such as "Japanese", or null when it names none. */
+fun languageName(tag: String, reader: Locale): String? {
+    val locale = Locale.forLanguageTag(tag.chosenLanguage() ?: return null)
+    val language = locale.getDisplayLanguage(reader)
+    // A code without a name is given back as it is.
+    if (language.isBlank() || language == locale.language || locale.language == SEVERAL) return null
+    return locale.getDisplayName(reader).replaceFirstChar { it.titlecase(reader) }
 }
 
 /**
@@ -24,15 +32,15 @@ fun languageName(tag: String, reader: Locale): String {
  * name in the reader's language, the language's own name, and the tag.
  */
 fun languageChoices(query: String, first: List<String>, reader: Locale): List<String> {
-    val preferred = first.filter { it.isNotBlank() }.distinct()
+    val preferred = first.mapNotNull { it.chosenLanguage() }.distinct()
     val others = (Locale.getISOLanguages().filter { it.length == 2 } + variants - preferred.toSet())
-        .filter { languageName(it, reader) != it }
+        .filter { languageName(it, reader) != null }
         .sortedWith(compareBy(Collator.getInstance(reader)) { languageName(it, reader) })
     val term = query.trim()
     if (term.isEmpty()) return preferred + others
     return (preferred + others).filter { tag ->
-        languageName(tag, reader).contains(term, ignoreCase = true) ||
-            languageName(tag, Locale.forLanguageTag(tag)).contains(term, ignoreCase = true) ||
+        languageName(tag, reader).orEmpty().contains(term, ignoreCase = true) ||
+            languageName(tag, Locale.forLanguageTag(tag)).orEmpty().contains(term, ignoreCase = true) ||
             tag.equals(term, ignoreCase = true)
     }
 }
@@ -41,11 +49,13 @@ fun languageChoices(query: String, first: List<String>, reader: Locale): List<St
 @Composable
 fun deviceLanguages(): List<String> {
     val locales = LocalConfiguration.current.locales
-    return remember(locales) { List(locales.size()) { locales[it].language } }
+    return remember(locales) { List(locales.size()) { locales[it].postLanguage }.distinct() }
 }
 
+/** The name of the language [tag] in the language of the app, or words that say it is not known. */
 @Composable
-fun languageName(tag: String): String = languageName(tag, LocalConfiguration.current.locales[0])
+fun languageName(tag: String): String =
+    languageName(tag, LocalConfiguration.current.locales[0]) ?: stringResource(R.string.language_unknown)
 
 /** Chooses a language by its name. */
 @Composable

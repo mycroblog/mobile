@@ -33,4 +33,5 @@
     <string name="post_reactions_all">すべて</string>
     <string name="post_translate_to">翻訳先：%1$s</string>
     <string name="post_translated">%1$sから%2$sへ</string>
+    <string name="post_translated_to">%1$sへの翻訳</string>
 </resources>

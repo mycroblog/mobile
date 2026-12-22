@@ -59,6 +59,7 @@ import dev.mycroblog.core.model.PostDetailPage
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostRule
+import dev.mycroblog.core.model.PostTranslation
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
@@ -268,6 +269,18 @@ private fun DetailEntry(
     }
 }
 
+/** Which languages a post was translated between. A post without a language names only the one it is read in. */
+@Composable
+internal fun translationLanguages(translation: PostTranslation): String {
+    val source = languageName(translation.source, LocalConfiguration.current.locales[0])
+    val target = languageName(translation.target)
+    return if (source == null) {
+        stringResource(R.string.post_translated_to, target)
+    } else {
+        stringResource(R.string.post_translated, source, target)
+    }
+}
+
 /** An earlier version of the post, or its translation. */
 @Composable
 private fun Version(entry: PostDetailEntry) {
@@ -277,11 +290,7 @@ private fun Version(entry: PostDetailEntry) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         entry.translation?.let {
-            val languages = stringResource(
-                R.string.post_translated,
-                languageName(it.source),
-                languageName(it.target),
-            )
+            val languages = translationLanguages(it)
             Text(listOfNotNull(languages, it.provider).joinToString(" · "), style = MaterialTheme.typography.labelLarge)
         }
         entry.date?.let { Text(readerDate(it), style = MaterialTheme.typography.labelLarge) }

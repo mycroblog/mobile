@@ -212,7 +212,7 @@ final class Posting {
 
     func open(_ item: TimelineItem?, _ direct: Bool) {
         guard direct || item?.post.actions?.allowsReply != false else { return }
-        var draft = direct ? PostComposer.newMessage() : PostComposer.newDraft(replyingTo: item, as: account)
+        var draft = direct ? PostComposer.newMessage(as: account) : PostComposer.newDraft(replyingTo: item, as: account)
         if direct, let defaults = account.postingDefaults { draft.apply(defaults) }
         presentWithSource(draft, direct ? nil : item)
     }

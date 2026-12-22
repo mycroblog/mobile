@@ -470,7 +470,9 @@ struct ComposerScreen: View {
                     {
                         NavigationLink("Interaction Settings") { InteractionEditor(draft: $model.draft) }
                     }
-                    LanguagePicker(title: "Language", language: $model.draft.language, unset: "Account Default")
+                    LanguagePicker(
+                        title: "Language", language: $model.language,
+                        unset: model.draft.editingArticleID == nil ? nil : "Not set")
                 } footer: {
                     if model.draft.eventID != nil {
                         Text("Only readers of this event’s board can see your post.")

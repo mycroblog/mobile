@@ -14,7 +14,7 @@ struct RoomEditor: View {
     init(model: VoiceModel, initial: RoomOptions?) {
         self.model = model
         creating = initial == nil
-        original = initial ?? RoomOptions()
+        original = initial ?? RoomOptions(startedBy: model.account)
         _options = State(initialValue: original)
     }
 
@@ -138,7 +138,7 @@ struct RoomEditor: View {
                 TextField(
                     "Opening Post",
                     text: Binding(get: { options.post ?? "" }, set: { options.post = $0 }), axis: .vertical)
-                LanguagePicker(title: "Language", language: $options.postLanguage, unset: "Automatic")
+                LanguagePicker(title: "Language", language: $options.postLanguage)
             }
         } footer: {
             if options.post != nil {

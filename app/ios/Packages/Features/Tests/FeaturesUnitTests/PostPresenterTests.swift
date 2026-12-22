@@ -37,6 +37,19 @@ struct PostPresenterTests {
         #expect(presenter.open(asSheet: false) == nil)
     }
 
+    @Test func aPostWithoutALanguageIsNotChangedByOpeningItsEditor() async {
+        let stub = StubSocial()
+        stub.sourceLanguage = "und"
+        let edit = PostEdit(postID: "1")
+        await edit.load(using: stub.model)
+        #expect(edit.source.language.isEmpty)
+        #expect(!edit.changed)
+        edit.source.language = "ja"
+        #expect(edit.changed)
+        edit.source.language = ""
+        #expect(!edit.changed)
+    }
+
     @Test func thereIsOneSheetOrQuestionAtATime() {
         let presenter = PostPresenter()
         presenter.present(.report, for: item("1"), open: { _ in })

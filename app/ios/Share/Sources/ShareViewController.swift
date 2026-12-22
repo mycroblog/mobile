@@ -132,6 +132,7 @@ final class ShareModel {
             resolved.media = input.draft.media
             resolved.spoilerText = input.draft.spoilerText
             resolved.sensitive = input.draft.sensitive
+            resolved.language = input.draft.language
             input.draft = resolved
             target = nil
             if let id = resolved.replyTo ?? resolved.quoteID { target = try? await delivery.post(id, as: account) }

@@ -25,6 +25,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -128,6 +129,7 @@ class PostRepositoryTest {
             CountingRevocations(),
             storage,
         )
+        accounts.deviceLocale = { Locale.JAPAN }
         posts = PostRepository(
             engine,
             accounts,
@@ -388,7 +390,7 @@ class PostRepositoryTest {
 
     @Test
     fun expiryDoesNotRequireConnectivityAndOnlyExplicitRetryStartsOver() = runBlocking<Unit> {
-        val draft = PostDraft("offline")
+        val draft = PostDraft("offline", language = "en")
         val id = posts.enqueue(context, null, draft)
         now += 24 * 60 * 60 * 1000L
         assertEquals(PostFailure.EXPIRED, posts.observe(context).first().single().failure)
