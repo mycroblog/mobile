@@ -81,8 +81,10 @@ struct ReaderDisplay: ViewModifier {
             .environment(\.reduceAppMotion, reduce)
             .environment(\.displayOptions, active)
             .environment(\.timeZone, active.zone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent)
+            // With motion reduced in the system, the screens change as the system changes them. It does not know of the
+            // setting of the app.
             .transaction {
-                if reduce {
+                if motion == "reduce", !systemMotion {
                     $0.animation = nil
                     $0.disablesAnimations = true
                 }

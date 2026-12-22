@@ -14,6 +14,8 @@ struct MediaGrid: View {
     let toggle: () -> Void
     /// Opens the media viewer at the medium of the index, or nil when there is no viewer.
     var open: ((Int) -> Void)?
+    /// Where the viewer finds the previews, by the index of their medium.
+    let previews: Namespace.ID
     /// Opens the post's thread, which a tap on hidden media does as a tap on the post does; nil when the post is the
     /// one open. The media stay hidden there until the reader shows them.
     var openPost: (() -> Void)?
@@ -37,6 +39,7 @@ struct MediaGrid: View {
                                         .aspectRatio(aspectRatio(of: attachment), contentMode: .fit)
                                         .overlay { tile(attachment) }
                                         .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .matchedTransitionSource(id: 0, in: previews)
                                         .frame(maxWidth: .infinity, maxHeight: maxTileHeight, alignment: .leading)
                                 } else {
                                     // Several are squares two to a row; a medium alone on the last row spans it.
@@ -47,6 +50,8 @@ struct MediaGrid: View {
                                         )
                                         .overlay { tile(attachment) }
                                         .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .matchedTransitionSource(
+                                            id: media.firstIndex(of: attachment) ?? 0, in: previews)
                                 }
                             }
                         }

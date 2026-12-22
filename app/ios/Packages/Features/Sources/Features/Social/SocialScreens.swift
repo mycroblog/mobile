@@ -86,7 +86,8 @@ struct SocialDetail: View {
             SocialThread(session: session, model: model, id: id)
         case .conversation(let id):
             MessageThread(session: session, model: model, id: id)
-        case .tab:
+        case .tab, .notification:
+            // The root shows them, with what it knows of the destination.
             EmptyView()
         }
     }

@@ -33,6 +33,7 @@ struct PostView: View {
     @Environment(\.openSocial) private var openSocial
     @Environment(\.socialModel) private var socialModel
     @Environment(\.openMedia) private var openMedia
+    @Namespace private var previews
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
 
@@ -168,7 +169,7 @@ struct PostView: View {
             if !isContentHidden, !isMediaHidden, openMedia != nil {
                 ForEach(post.media.indices, id: \.self) { index in
                     Button {
-                        openMedia?(item, index)
+                        openMedia?(item, index, from: previews)
                     } label: {
                         Text(post.media.count == 1 ? "Open Media" : "Open Media \(index + 1)")
                     }
@@ -238,7 +239,8 @@ struct PostView: View {
                 isHidden: isMediaHidden,
                 canHide: item.isMediaHidden && isMediaShown,
                 toggle: toggleMedia,
-                open: openMedia.map { openMedia in { index in openMedia(item, index) } },
+                open: openMedia.map { openMedia in { index in openMedia(item, index, from: previews) } },
+                previews: previews,
                 openPost: open
             )
         }
@@ -317,7 +319,7 @@ struct PostView: View {
         if !isContentHidden, !isMediaHidden, let openMedia,
             let index = post.media.firstIndex(where: { $0.url == url })
         {
-            openMedia(item, index)
+            openMedia(item, index, from: previews)
         } else if socialModel != nil, let openSocial, !isContentHidden,
             let link = post.content.flatMap(\.runs).compactMap(\.link).first(where: { $0.url == url }),
             let route = link.route(mentions: post.actions?.mentionLinks)

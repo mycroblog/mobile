@@ -319,6 +319,25 @@ struct PostNavigationTests {
         #expect(navigation == PostNavigation())
     }
 
+    @Test func aCompactStackShowsTheSameAsTheSplitView() {
+        var navigation = PostNavigation()
+        #expect(navigation.routes(notifications: false).isEmpty)
+        navigation.open(Self.first)
+        navigation.push(.profile("ann"))
+        #expect(navigation.routes(notifications: false) == [.thread(Self.first), .profile("ann")])
+        #expect(navigation.routes(notifications: true) == [.notification(Self.first), .profile("ann")])
+
+        navigation.show([.thread(Self.first), .profile("ann"), .followers("ann")], notifications: false)
+        #expect(navigation.selection == Self.first)
+        #expect(navigation.path == [.profile("ann"), .followers("ann")])
+        navigation.show([.thread(Self.first)], notifications: false)
+        #expect(navigation.selection == Self.first && navigation.path.isEmpty)
+        navigation.show([.hashtag("tea"), .thread(Self.other)], notifications: false)
+        #expect(navigation.routes(notifications: false) == [.hashtag("tea"), .thread(Self.other)])
+        navigation.show([], notifications: false)
+        #expect(navigation == PostNavigation())
+    }
+
     @Test func theSceneRestoresTheOpenPosts() {
         var navigation = PostNavigation()
         navigation.open(Self.first)

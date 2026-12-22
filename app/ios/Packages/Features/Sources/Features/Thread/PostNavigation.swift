@@ -102,6 +102,23 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         return path.last
     }
 
+    /// What is open as the values of one stack, for a compact width without a split view. The list of `notifications`
+    /// selects notifications, a timeline selects posts.
+    func routes(notifications: Bool) -> [SocialRoute] {
+        guard isPostOnTop else { return [] }
+        if let page { return [page.root] + page.path }
+        guard let selection else { return [] }
+        return [notifications ? .notification(selection) : .thread(selection)] + path
+    }
+
+    /// Takes what the reader did to that stack: went back, or followed a link.
+    mutating func show(_ routes: [SocialRoute], notifications: Bool) {
+        guard let first = routes.first else { return close() }
+        let current = self.routes(notifications: notifications).first
+        if first != current { openPage(first) }
+        if page != nil { pagePath = Array(routes.dropFirst()) } else { path = Array(routes.dropFirst()) }
+    }
+
     /// What of the navigation the IDs of the open posts do not say.
     private struct Details: Codable {
         var positions: [String: ReadingPosition]?
