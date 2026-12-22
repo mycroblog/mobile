@@ -56,6 +56,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -100,11 +102,12 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
     }
     val draft = viewModel.draft
     val enabled = !viewModel.finishing && !viewModel.closed
+    val body = remember { FocusRequester() }
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = { ComposeBar(viewModel, draft, enabled, onDrafts) },
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { if (draft != null) Toolbar(viewModel, draft, enabled, takePhoto) },
+        bottomBar = { if (draft != null) Toolbar(viewModel, draft, enabled, body, takePhoto) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val failure = viewModel.failure
@@ -112,7 +115,7 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
                 draft != null -> Column(
                     Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) { ComposeFields(viewModel, draft, enabled) }
+                ) { ComposeFields(viewModel, draft, enabled, body) }
 
                 failure != null -> StateMessage(
                     stringResource(failure),
@@ -230,7 +233,7 @@ private fun LeavingDialog(view: ComposeViewModel) {
 }
 
 @Composable
-private fun ComposeFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean) {
+private fun ComposeFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean, body: FocusRequester) {
     val article = draft.article
     if (view.conflict) Conflict(view, draft, enabled)
     if (view.board) {
@@ -253,7 +256,7 @@ private fun ComposeFields(view: ComposeViewModel, draft: PostDraft, enabled: Boo
     if (view.needsApproval) Hint(stringResource(R.string.compose_approval))
     if (draft.missingTarget) Hint(stringResource(R.string.compose_missing_target))
     if (article != null) ArticleFields(article, enabled) { view.edit(draft.copy(article = it)) }
-    BodyFields(view, draft, enabled)
+    BodyFields(view, draft, enabled, body)
     if (view.work != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LinearProgressIndicator(Modifier.weight(1f))
@@ -270,7 +273,7 @@ private fun ComposeFields(view: ComposeViewModel, draft: PostDraft, enabled: Boo
 }
 
 @Composable
-private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean) {
+private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean, requester: FocusRequester) {
     var warning by rememberSaveable { mutableStateOf(draft.spoilerText.isNotEmpty()) }
     if (draft.article == null && (warning || draft.spoilerText.isNotEmpty())) {
         OutlinedTextField(
@@ -292,7 +295,6 @@ private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolea
             singleLine = true,
         )
     }
-    val requester = remember { FocusRequester() }
     var focused by rememberSaveable { mutableStateOf(false) }
     val focus = (!view.direct || view.replying) && draft.article == null
     LaunchedEffect(focus) {
@@ -323,7 +325,13 @@ private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolea
 
 /** What the toolbar adds. The tools of an article format its text, those of a post add to it. */
 @Composable
-private fun Toolbar(view: ComposeViewModel, draft: PostDraft, enabled: Boolean, takePhoto: () -> Unit) {
+private fun Toolbar(
+    view: ComposeViewModel,
+    draft: PostDraft,
+    enabled: Boolean,
+    body: FocusRequester,
+    takePhoto: () -> Unit,
+) {
     val article = draft.article != null
     val limit = if (article) 1 else MEDIA_LIMIT
     val attach = enabled && view.work == null && draft.poll == null && draft.media.size < limit
@@ -390,7 +398,21 @@ private fun Toolbar(view: ComposeViewModel, draft: PostDraft, enabled: Boolean, 
             Tool(Icons.Outlined.Tune, R.string.compose_options, enabled) { options = true }
         }
     }
-    if (emoji) EmojiDialog(rememberEmojiCatalog(view.context), { emoji = false }, view::insert)
+    val keyboard = LocalSoftwareKeyboardController.current
+    var chosen by remember { mutableIntStateOf(0) }
+    LaunchedEffect(chosen) {
+        // The reader goes on typing where the emoji went in.
+        if (chosen > 0) {
+            body.requestFocus()
+            keyboard?.show()
+        }
+    }
+    if (emoji) {
+        EmojiDialog(rememberEmojiCatalog(view.context), { emoji = false }) {
+            view.insert(it)
+            chosen++
+        }
+    }
     if (options) ComposerOptions(view, draft) { options = false }
 }
 

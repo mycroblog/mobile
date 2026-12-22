@@ -19,6 +19,8 @@ android {
         // Each test starts from a fresh app, whatever an earlier test, run or drive session left on the device.
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
+    // The emoji font is read from the package in place, and its pictures are compressed already.
+    androidResources.noCompress += "ttf"
     sourceSets.getByName("androidTest").assets.srcDir("../../../shared/fixtures/posting")
     testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"
 }
