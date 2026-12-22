@@ -156,7 +156,7 @@ class SocialActionRepository(
         action: SocialAction,
         key: String,
         queued: Boolean = false,
-    ): TimelineLoad {
+    ): TimelineLoad = cache.journal.asking { asked ->
         val session = accounts.session(context) ?: return TimelineLoad.Failed(TimelineFailure.Unexpected)
         val retryAfter = RetryAfterRecorder()
         val result = authorizedClient(engine, session, retryAfter).use { request(it, action, key) }
@@ -173,8 +173,13 @@ class SocialActionRepository(
                 when (val data = result.data) {
                     is Status -> {
                         val records = data.toRecords()
-                        cache.upsertAccounts(records.accounts.map { it.toEntity(context) })
-                        cache.upsertPosts(records.posts.map { it.toEntity(context) })
+                        cache.changePost(
+                            context.key,
+                            action.id,
+                            records.posts.map { it.toEntity(context) },
+                            records.accounts.map { it.toEntity(context) },
+                            asked,
+                        )
                     }
 
                     is Relationship -> relationship(context, data, action.muteSettings())
@@ -186,7 +191,7 @@ class SocialActionRepository(
         if (action.kind in AUDIENCE) {
             authorizedClient(engine, session).use { accounts.refreshUnread(context, it) }
         }
-        return TimelineLoad.Loaded
+        TimelineLoad.Loaded
     }
 
     private fun SocialAction.muteSettings() = if (kind == ActionKind.MUTE) {

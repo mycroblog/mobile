@@ -23,7 +23,7 @@ struct NotificationsScreen: View {
 
     var body: some View {
         let groups = NotificationGroup.rows(model.snapshot.items, mentions: mentions)
-        List {
+        AlignedList {
             Picker("Notification Filter", selection: $mentions) {
                 Text("All").tag(false)
                 Text("Mentions").tag(true)
@@ -62,10 +62,10 @@ struct NotificationsScreen: View {
             }
             ForEach(groups) { group in
                 if expanded.contains(group.id) {
-                    entry(group.first, members: [group.first], group: group)
+                    entry(group.first, members: [group.first], group: group).keepsRow(group.id)
                     ForEach(group.others) { item in entry(item, members: [item]) }
                 } else {
-                    entry(group.summary, members: group.items, group: group)
+                    entry(group.summary, members: group.items, group: group).keepsRow(group.id)
                 }
             }
             if model.snapshot.hasOlder || model.failedToLoadOlder {
@@ -79,6 +79,10 @@ struct NotificationsScreen: View {
             }
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
+        .keepsPlace(
+            in: mentions ? "mentions" : "all", rows: groups.map(\.id),
+            loaded: model.snapshot.wasLoaded && !model.snapshot.items.isEmpty
+        )
         .listStyle(.plain)
         .navigationTitle(TopLevelDestination.notifications.title)
         .loadsRelationships(of: followers, in: socialModel?.account.context == model.context ? socialModel : nil)
@@ -222,7 +226,7 @@ struct NotificationsScreen: View {
             Task { await model.markRead(members) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                NotificationSummary(item: item, additional: members.count - 1)
+                NotificationSummary(item: item, additional: members.count - 1).equatable()
                 if members.contains(where: { model.failedReads.contains($0.id) && !$0.isRead }) {
                     Text("Could not mark as read. Tap to try again.")
                         .font(.footnote)
@@ -237,6 +241,12 @@ struct NotificationsScreen: View {
         .accessibilityIdentifier("notification-\(item.id)")
         .accessibilityAddTraits(members.contains(where: { $0.id == selection }) ? .isSelected : [])
         .accessibilityValue(item.isRead ? Text("Read") : Text("Unread"))
+    }
+}
+
+extension NotificationSummary: Equatable {
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.item == other.item && one.additional == other.additional
     }
 }
 

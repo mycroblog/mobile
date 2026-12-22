@@ -241,6 +241,25 @@ class SocialListsTest {
     }
 
     @Test
+    fun aSlowReadOfTheOwnProfileKeepsAnEditMadeMeanwhile() = runBlocking {
+        assertEquals(TimelineLoad.Loaded, repository.load(context, profile))
+        val draft = checkNotNull(repository.observe(context, profile).first().profile?.editor)
+        val path = "accounts/${FakeMy.id(20)}"
+        held[path] = CompletableDeferred()
+        requests.clear()
+        withTimeout(10_000) {
+            val reading = async { repository.load(context, profile) }
+            while (path !in requests) yield()
+            repository.updateProfile(context, draft, draft.copy(name = "New name"), null, null)
+            held.getValue(path).complete(Unit)
+            assertEquals(TimelineLoad.Loaded, reading.await())
+        }
+        val shown = checkNotNull(repository.observe(context, profile).first().profile)
+        assertEquals("New name", shown.name)
+        assertEquals("New name", shown.editor?.name)
+    }
+
+    @Test
     fun noPartOfAProfileWaitsForAnother() = runBlocking {
         val id = FakeMy.id(21)
         val other = SocialFeed(SocialKind.ACCOUNT, id)

@@ -177,7 +177,13 @@ check_ios_layout() {
     files+=("$file")
   done < <(ios_swift_files app/ios/App/Sources 'app/ios/Packages/*/Sources/*')
   (( ${#files[@]} )) || return 0
-  (cd "$ROOT" && perl "$ROOT/scripts/check/ios-layout.pl" "${files[@]}")
+  (cd "$ROOT" && perl "$ROOT/scripts/check/ios-layout.pl" "${files[@]}") || return 1
+  # The system starts the line under a row at its first text. AlignedList starts them all at the margin.
+  local bare
+  bare="$(cd "$ROOT" && grep -nE '(^|[^[:alnum:]_.])(List|Form)[[:space:]]*[({]' "${files[@]}" /dev/null |
+    grep -vE '^[^:]*/(AlignedList\.swift|GeneratedAPI/[^:]*):|^[^:]*:[0-9]+:[[:space:]]*//')" || true
+  [[ -z "$bare" ]] || fail "$bare
+the lines between these rows start in the middle of the row: use AlignedList or AlignedForm, with a ForEach for data."
 }
 
 # The edges of the package graph that ADR-0009 §7 allows, as "<package>|<the packages it may declare>". The

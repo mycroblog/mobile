@@ -57,80 +57,45 @@ public final class TimelineSync: ReaderSync {
     /// is read; older ones follow as the reader scrolls. Used when a timeline is opened and when it is pulled to
     /// refresh.
     @concurrent public func refresh(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
-        try await updates.run(lane: timeline.rawValue) { try await self.refreshPage(timeline, in: context) }
+        try await updates.run {
+            try await self.store.journal.asking { try await self.refreshPage(timeline, asked: $0, in: context) }
+        }
     }
 
-    private func refreshPage(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
-        let stored = try await store.entryIDs(of: timeline, in: context)
-        let maxPages = stored.isEmpty ? 1 : Self.maxPagesToMeet
-        let storedPositions = Dictionary(stored.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+    private func refreshPage(_ timeline: PublicTimeline, asked: Int, in context: ReaderContext) async throws {
+        // What the reader posted is on top whether or not the posts below it were read.
+        let own = store.journal.ownPosts(in: timeline.rawValue, of: context)
+        let before = try await store.entryIDs(of: timeline, in: context).filter { !own.contains($0) }
+        let positions = Dictionary(before.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         var pages: [PostPage] = []
-        var newer: [String] = []
-        var seen = Set<String>()
         var metAt: Int?
-        var cursor: String?
-        var reachedEnd = false
-        for _ in 0..<maxPages {
-            let page = try await source.page(of: timeline, in: context, cursor: cursor)
-            pages.append(page)
-            for id in page.entryIDs {
-                if seen.insert(id).inserted { newer.append(id) }
-                if let position = storedPositions[id] { metAt = max(metAt ?? 0, position) }
-            }
-            cursor = page.nextCursor
-            reachedEnd = cursor == nil
-            if reachedEnd || metAt != nil { break }
-        }
         // Take the entire overlapping page: a post between two matches may have disappeared offline.
-        // At the end of the server's list nothing older should survive in this timeline.
-        if reachedEnd || metAt != nil {
-            let hidden = try await store.hiddenIDs(of: timeline, in: context)
-            let covered = reachedEnd ? stored[...] : stored[...(metAt ?? 0)]
-            newer = TimelineStore.keeping(hidden, of: covered, in: newer)
-            seen.formUnion(newer)
+        for _ in 0..<(before.isEmpty ? 1 : Self.maxPagesToMeet) {
+            let page = try await source.page(of: timeline, in: context, cursor: pages.last?.nextCursor)
+            pages.append(page)
+            metAt = page.entryIDs.compactMap { positions[$0] }.max()
+            if page.nextCursor == nil || metAt != nil { break }
         }
-        if !reachedEnd, let metAt, metAt + 1 < stored.count {
-            let paging = try await store.pagingState(of: timeline, in: context)
-            try await store.write(
-                pages: pages,
-                entryIDs: newer + stored[(metAt + 1)...].filter { seen.insert($0).inserted },
-                paging: paging ?? .init(olderCursor: nil, reachedEnd: true),
-                of: timeline,
-                in: context)
-        } else {
-            try await store.write(
-                pages: pages,
-                entryIDs: newer,
-                paging: .init(olderCursor: cursor, reachedEnd: reachedEnd),
-                of: timeline,
-                in: context)
-        }
+        try await store.write(
+            .init(pages: pages, before: before, metAt: metAt), of: timeline, asked: asked, in: context)
     }
 
     /// Appends the page older than the last entry of `timeline`, if there is one.
     @concurrent public func loadOlder(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
-        try await updates.run(lane: timeline.rawValue) { try await self.loadOlderPage(timeline, in: context) }
-    }
-
-    private func loadOlderPage(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
-        guard let paging = try await store.pagingState(of: timeline, in: context), !paging.reachedEnd,
-            let cursor = paging.olderCursor
-        else { return }
-        let page = try await source.page(of: timeline, in: context, cursor: cursor)
-        let stored = try await store.entryIDs(of: timeline, in: context)
-        var seen = Set(stored)
-        let older = page.entryIDs.filter { seen.insert($0).inserted }
-        try await store.write(
-            pages: [page],
-            entryIDs: stored + older,
-            paging: .init(olderCursor: page.nextCursor, reachedEnd: page.nextCursor == nil),
-            of: timeline,
-            in: context)
+        try await updates.run {
+            try await self.store.journal.asking { asked in
+                guard let paging = try await self.store.pagingState(of: timeline, in: context), !paging.reachedEnd,
+                    let cursor = paging.olderCursor
+                else { return }
+                let page = try await self.source.page(of: timeline, in: context, cursor: cursor)
+                try await self.store.writeOlder(page, than: cursor, of: timeline, asked: asked, in: context)
+            }
+        }
     }
 
     /// Saves what the reader opened of the post `postID`: its content warning and its hidden media.
     public func saveDisplayState(_ state: PostDisplayState, of postID: String, in context: ReaderContext) async throws {
-        try await updates.run { [store] in
+        try await updates.write { [store] in
             try await store.saveDisplayState(state, of: postID, in: context)
         }
     }
@@ -141,7 +106,7 @@ public final class TimelineSync: ReaderSync {
         of timeline: PublicTimeline,
         in context: ReaderContext
     ) async throws {
-        try await updates.run { [store] in
+        try await updates.write { [store] in
             try await store.saveReadingPosition(position, of: timeline, in: context)
         }
     }
@@ -150,6 +115,15 @@ public final class TimelineSync: ReaderSync {
     /// signed out (ADR-0007 §6).
     public func forget(_ context: ReaderContext) async throws {
         try await store.forget(context)
+    }
+
+    /// Cuts the lists of `context` while the app is used, but none near where a reader is: `kept` names those entries and
+    /// the posts whose threads are open. A page that was asked for before the cut no longer follows its
+    /// list, and is left out.
+    public func prune(keeping kept: Set<String>, in context: ReaderContext) async throws {
+        try await updates.write { [store] in
+            try await store.prune(maxEntries: TimelineStore.maxEntriesPerTimeline, keeping: kept, in: context)
+        }
     }
 
     public func prune() async throws {

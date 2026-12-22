@@ -13,7 +13,7 @@ struct SocialFeedsTests {
         let store = try TimelineStore.inMemory()
         let post = Post(id: "post", accountID: actor.id, createdAt: .now, content: [])
         let page = SocialPage(entries: [.post(TimelineItem(id: post.id, post: post, author: actor))])
-        try await store.writeSocial(page, feed: .bookmarks, cursor: nil, in: context)
+        try await store.writeSocial(page, feed: .bookmarks, cursor: nil, asked: 0, in: context)
 
         #expect(try await store.account(actor.id, in: context) == actor)
         #expect(try await store.account("nobody", in: context) == nil)
@@ -47,7 +47,7 @@ struct SocialFeedsTests {
         }
         let list = SocialFeed.list("friends")
         try await store.writeSocial(
-            .init(entries: [.post(item("old"))], nextCursor: "more"), feed: list, cursor: nil, in: context)
+            .init(entries: [.post(item("old"))], nextCursor: "more"), feed: list, cursor: nil, asked: 0, in: context)
         let update = SocialPage(entries: [.post(item("new"))])
         for _ in 0..<2 { try await sync.apply(.social(list, update), to: .home, in: context) }
         let posts = try await read(list)
@@ -57,7 +57,7 @@ struct SocialFeedsTests {
         let latest = Conversation(id: "one", accounts: [actor], latest: item("new"), unread: true)
         var previous = Conversation(id: "two", accounts: [actor], latest: item("old"), unread: true)
         let page = SocialPage(entries: [.conversation(latest), .conversation(previous)])
-        try await store.writeSocial(page, feed: .conversations, cursor: nil, in: context)
+        try await store.writeSocial(page, feed: .conversations, cursor: nil, asked: 0, in: context)
         previous.unread = false
         let receipt = SocialPage(entries: [.conversation(previous)])
         try await sync.apply(.social(.conversations, receipt), to: .home, in: context)
@@ -98,7 +98,7 @@ struct SocialFeedsTests {
         let feeds = StoredSocialFeeds(context: context, sync: sync, client: APIClient(origin: context.origin))
         let post = Post(id: "1", accountID: actor.id, createdAt: Date(timeIntervalSince1970: 0), content: [])
         let item = TimelineItem(id: "1", post: post, author: actor)
-        try await store.writeSocial(.init(entries: [.post(item)]), feed: .bookmarks, cursor: nil, in: context)
+        try await store.writeSocial(.init(entries: [.post(item)]), feed: .bookmarks, cursor: nil, asked: 0, in: context)
         var seen = feeds.observe(post: "1").makeAsyncIterator()
         #expect(try await seen.next() == .some(item))
         try await store.deletePost("1", in: context)
@@ -121,16 +121,16 @@ struct SocialFeedsTests {
         muted.mutes[actor.id] = MuteDetails(hideNotifications: true, expiresAt: Date(timeIntervalSince1970: 12345))
         do {
             let store = try TimelineStore.onDisk(at: file)
-            try await store.writeSocial(initial, feed: .bookmarks, cursor: nil, in: context)
+            try await store.writeSocial(initial, feed: .bookmarks, cursor: nil, asked: 0, in: context)
             var profile = initial
             profile.pinnedIDs = [post.id]
-            try await store.writeSocial(profile, feed: .accountPosts(actor.id), cursor: nil, in: context)
-            try await store.writeSocial(initial, feed: .accountPosts(actor.id), cursor: "more", in: context)
+            try await store.writeSocial(profile, feed: .accountPosts(actor.id), cursor: nil, asked: 0, in: context)
+            try await store.writeSocial(initial, feed: .accountPosts(actor.id), cursor: "more", asked: 0, in: context)
             try await store.writeSocial(
-                .init(entries: [.conversation(conversation)]), feed: .conversations, cursor: nil, in: context)
+                .init(entries: [.conversation(conversation)]), feed: .conversations, cursor: nil, asked: 0, in: context)
             try await store.writeSocial(
-                .init(entries: [.account(actor)]), feed: .following("one"), cursor: nil, in: context)
-            try await store.writeSocial(muted, feed: .mutes, cursor: nil, in: context)
+                .init(entries: [.account(actor)]), feed: .following("one"), cursor: nil, asked: 0, in: context)
+            try await store.writeSocial(muted, feed: .mutes, cursor: nil, asked: 0, in: context)
             try await store.prune(maxEntries: 100)
         }
         let store = try TimelineStore.onDisk(at: file)
@@ -138,7 +138,7 @@ struct SocialFeedsTests {
             try await store.writer.read { try TimelineStore.socialPage($0, feed: feed, in: context) }
         }
         #expect(try await read(.conversations).entries == [.conversation(conversation)])
-        try await store.updateConversation("chat", hidden: false, in: context)
+        try await store.updateConversation("chat", hidden: false, latest: post.id, in: context)
         var readConversation = conversation
         readConversation.unread = false
         #expect(try await read(.conversations).entries == [.conversation(readConversation)])
@@ -150,7 +150,7 @@ struct SocialFeedsTests {
         #expect(profile.pinnedIDs == [post.id])
         #expect(profile.entries == [.post(item)])
         #expect(try await read(.accountPosts(actor.id, .media)).entries.isEmpty)
-        try await store.writeSocial(initial, feed: .bookmarks, cursor: "more", in: context)
+        try await store.writeSocial(initial, feed: .bookmarks, cursor: "more", asked: 0, in: context)
         #expect(try await read(.bookmarks).nextCursor == nil)
         post.counts.favourites += 1
         let changed = PostPage(posts: [post], accounts: [actor], entryIDs: [post.id], nextCursor: nil)
@@ -168,8 +168,8 @@ struct SocialFeedsTests {
         let people = (1...4).map { Account(id: "\($0)", displayName: [], handle: nil, avatar: nil) }
         let first = SocialPage(entries: people[..<2].map { .account($0) }, nextCursor: "2")
         let second = SocialPage(entries: people[2...].map { .account($0) }, nextCursor: "4")
-        try await store.writeSocial(first, feed: .blocks, cursor: nil, in: context)
-        try await store.writeSocial(second, feed: .blocks, cursor: "2", in: context)
+        try await store.writeSocial(first, feed: .blocks, cursor: nil, asked: 0, in: context)
+        try await store.writeSocial(second, feed: .blocks, cursor: "2", asked: 0, in: context)
         try await store.removeSocial("3", from: .blocks, in: context)
         let page = try await store.writer.read { try TimelineStore.socialPage($0, feed: .blocks, in: context) }
         #expect(page.entries.map(\.id) == ["1", "2", "4"])
@@ -215,30 +215,6 @@ struct SocialFeedsTests {
         #expect(stored.map(\.value) == [profile])
     }
 
-    @Test func loadsOfDifferentLanesOverlapWhileAnUpdateWaitsForAll() async throws {
-        let updates = TimelineUpdates()
-        let (gate, open) = AsyncStream<Void>.makeStream()
-        let (log, note) = AsyncStream<String>.makeStream()
-        let slow = Task {
-            try await updates.run(lane: "slow") {
-                note.yield("slow began")
-                for await _ in gate { break }
-                note.yield("slow ended")
-            }
-        }
-        var events = log.makeAsyncIterator()
-        #expect(await events.next() == "slow began")
-        // This returns although the other lane still waits.
-        try await updates.run(lane: "fast") { note.yield("fast") }
-        #expect(await events.next() == "fast")
-        async let live: Void = updates.run { note.yield("live") }
-        open.yield()
-        #expect(await events.next() == "slow ended")
-        #expect(await events.next() == "live")
-        try await slow.value
-        try await live
-    }
-
     @Test func eventsAreStoredAndBoardPostsAreTheCanonicalRecords() async throws {
         let store = try TimelineStore.inMemory()
         let event = EventInfo(
@@ -258,9 +234,9 @@ struct SocialFeedsTests {
         func page() -> SocialPage {
             SocialPage(entries: [.post(TimelineItem(id: post.id, post: post, author: actor))])
         }
-        try await store.writeSocial(page(), feed: .eventBoard("event"), cursor: nil, in: context)
+        try await store.writeSocial(page(), feed: .eventBoard("event"), cursor: nil, asked: 0, in: context)
         post.eventID = "event"
-        try await store.writeSocial(page(), feed: .bookmarks, cursor: nil, in: context)
+        try await store.writeSocial(page(), feed: .bookmarks, cursor: nil, asked: 0, in: context)
         let board = try await store.writer.read {
             try TimelineStore.socialPage($0, feed: .eventBoard("event"), in: context)
         }

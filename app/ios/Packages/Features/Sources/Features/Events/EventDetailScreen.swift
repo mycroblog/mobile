@@ -94,7 +94,7 @@ private struct EventContents: View {
     private var link: URL { account.origin.appending(path: "events").appending(component: event.id) }
 
     var body: some View {
-        List {
+        AlignedList {
             overview
             if !event.settings.places.isEmpty || !event.hiddenPlaces.isEmpty { places }
             attendance

@@ -219,7 +219,7 @@ private final class StubEventStore: SocialFeeds {
     }
 
     @MainActor func save<Value: Codable & Equatable & Sendable>(
-        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool, unlessSavedSince start: Date
     ) async throws { stored = records.first?.value as? EventInfo }
     @MainActor func forget(_ kind: SocialRecordKind, id: String) async throws { stored = nil }
 

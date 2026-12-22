@@ -13,7 +13,7 @@ struct VoiceRoomScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     private struct Watch: Hashable {
-        let active: Bool
+        let onScreen: Bool
         let calling: Bool
     }
 
@@ -41,8 +41,8 @@ struct VoiceRoomScreen: View {
             if over, session.voiceCalls.interrupted == nil { dismiss() }
         }
         // People come and go in a room that one has not joined. During the call the stream tells of them.
-        .task(id: Watch(active: scenePhase == .active, calling: call != nil)) {
-            guard scenePhase == .active, call == nil, let model else { return }
+        .task(id: Watch(onScreen: scenePhase.isOnScreen, calling: call != nil)) {
+            guard scenePhase.isOnScreen, call == nil, let model else { return }
             repeat {
                 await model.show(id)
             } while await pause()
@@ -127,7 +127,7 @@ struct VoiceRoomContent: View {
 
     @ViewBuilder private var content: some View {
         if let room = model.room {
-            List {
+            AlignedList {
                 if let interrupted { ended(interrupted.end) }
                 if let failure = model.failure {
                     Label {
@@ -171,6 +171,7 @@ struct VoiceRoomContent: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             .id(TabListAnchor.start)
+            .menuRowSeparator()
             ForEach(room.options.tags.split(separator: " ").map(String.init), id: \.self) { tag in
                 Button("#" + tag) { openSocial?.open(.hashtag(tag)) }
             }

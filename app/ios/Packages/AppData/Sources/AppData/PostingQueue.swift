@@ -369,8 +369,11 @@ public final class PostingQueue: PostOutbox {
         }
         if let sync = accounts.sync(of: account) {
             if post.draft.eventID == nil {
-                try? await sync.apply(
-                    post.draft.editingArticleID == nil ? .update(page) : .edit(page), to: .home, in: post.context)
+                if post.draft.editingArticleID == nil {
+                    try? await sync.addOwn(page, in: post.context)
+                } else {
+                    try? await sync.apply(.edit(page), to: .home, in: post.context)
+                }
             }
             if let parent = post.draft.replyTo {
                 try? await sync.addReply(page, in: post.context)

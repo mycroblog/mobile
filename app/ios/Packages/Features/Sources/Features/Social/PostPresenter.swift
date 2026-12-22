@@ -235,7 +235,7 @@ private struct EditPost: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 if edit.original != nil {
                     TextField("Post text", text: $edit.source.text, axis: .vertical).lineLimit(3...14)
                     TextField("Content warning", text: $edit.source.warning, axis: .vertical)

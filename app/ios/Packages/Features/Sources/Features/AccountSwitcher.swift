@@ -38,7 +38,7 @@ struct AccountSwitcher: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 Section {
                     ForEach(session.accounts) { account in
                         HStack {

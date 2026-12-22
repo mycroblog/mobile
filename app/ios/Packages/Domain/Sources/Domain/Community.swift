@@ -78,13 +78,17 @@ public enum AccountRequestKind: Sendable, Hashable, Codable {
     case interaction(String?)
 }
 
-public struct AccountRequest: Sendable, Identifiable {
+public struct AccountRequest: Codable, Equatable, Sendable, Identifiable {
+    /// The post stays out of the record: a post has one record in the store, which its own changes reach.
+    private enum CodingKeys: String, CodingKey { case id, account, kind, count, original, postID }
+
     public let id: String
     public let account: Account
     public let kind: String
     public let count: Int64?
     public let original: String?
-    public let post: TimelineItem?
+    public let postID: String?
+    public var post: TimelineItem?
 
     public init(
         id: String, account: Account, kind: String, count: Int64? = nil, original: String? = nil, post: TimelineItem?
@@ -94,11 +98,12 @@ public struct AccountRequest: Sendable, Identifiable {
         self.kind = kind
         self.count = count
         self.original = original
+        self.postID = post?.post.id
         self.post = post
     }
 }
 
-public struct FiledReport: Sendable, Identifiable {
+public struct FiledReport: Codable, Equatable, Sendable, Identifiable {
     public let id: String
     public let account: Account?
     public let category: String

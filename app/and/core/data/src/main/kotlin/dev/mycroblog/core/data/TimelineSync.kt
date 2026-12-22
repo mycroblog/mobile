@@ -10,6 +10,7 @@ import dev.mycroblog.core.api.models.StatusPage
 import dev.mycroblog.core.api.problem
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.AccountEntity
+import dev.mycroblog.core.data.store.PageEntity
 import dev.mycroblog.core.data.store.PostEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
@@ -29,9 +30,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -48,7 +51,6 @@ class TimelineSync @Inject constructor(
     private val accounts: AccountRepository? = null,
 ) : TimelineLoader {
     private val dao = database.timelines()
-    private val writing = Mutex()
     private val records = DecodedCache(PostRecord.serializer())
     private val authors = DecodedCache(Account.serializer())
     internal val accountStreams = accounts?.accountStreams ?: AccountStreams { contextClient(engine, null, it) }
@@ -56,24 +58,29 @@ class TimelineSync @Inject constructor(
     /**
      * Reads the newest page and follows its cursor until it meets the stored order, up to [MAX_PAGES] pages; the new
      * posts go on top of the stored ones. If it does not meet them, the stored order is replaced (ADR-0008 §3). With
-     * nothing stored, it reads the newest page only.
+     * nothing stored, it reads the newest page only. Nothing waits for it: what was written since it asked stays.
      */
-    override suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad = writing.withLock {
-        guarded { refreshLocked(context, timeline) }
+    override suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad = guarded {
+        dao.journal.asking { asked ->
+            // What the reader posted is on top whether or not the posts below it were read.
+            val stored = dao.ids(context.key, timeline.apiName) - dao.journal.loose(context.key, timeline.apiName)
+            read(context, timeline, stored, asked)
+        }
     }
 
-    private suspend fun refreshLocked(context: ReaderContext, timeline: Timeline): TimelineLoad {
-        val stored = dao.ids(context.key, timeline.apiName)
-        // With nothing stored there is nothing to meet: the newest page is the timeline, and older ones load as the
-        // reader scrolls, so that opening a timeline costs one request of the server's rate limit.
-        if (stored.isEmpty()) return loadNewestPage(context, timeline)
+    private suspend fun read(
+        context: ReaderContext,
+        timeline: Timeline,
+        stored: List<String>,
+        asked: Long,
+    ): TimelineLoad {
         val positions = stored.withIndex().associate { it.value to it.index }
         val statuses = mutableListOf<Status>()
         var cursor: String? = null
-        var tail = emptyList<String>()
-        var trimmed = false
-        var covered = emptyList<String>()
-        for (number in 1..MAX_PAGES) {
+        var last: Int? = null
+        // With nothing stored there is nothing to meet: the newest page is the timeline, and older ones load as the
+        // reader scrolls, so that opening a timeline costs one request of the server's rate limit.
+        for (number in 1..(if (stored.isEmpty()) 1 else MAX_PAGES)) {
             val page = when (val result = fetch(context, timeline, cursor)) {
                 is Fetched.Page -> result.page
                 is Fetched.Failure -> return fail(context, timeline, result.failure)
@@ -81,21 +88,17 @@ class TimelineSync @Inject constructor(
             // Keep the whole overlap: edits and deletions may have happened while disconnected.
             statuses += page.items
             cursor = page.nextCursor
-            if (cursor == null) covered = stored
-            if (cursor == null) break
-            val last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull() ?: continue
-            covered = stored.take(last + 1)
-            tail = stored.drop(last + 1)
-            if (tail.isNotEmpty()) {
-                val state = dao.timeline(context.key, timeline.apiName)
-                cursor = state?.nextCursor
-                trimmed = state?.trimmed == true
-            }
-            break
+            last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull()
+            if (cursor == null || last != null) break
         }
-        val answered = statuses.map { it.id.toString() }.distinct()
-        val ids = (keeping(hidden(context, timeline), covered, answered) + tail).distinct()
-        write(context, timeline, statuses, ids, cursor, trimmed)
+        val meets = cursor != null && last != null
+        val covered = if (meets) stored.take((last ?: 0) + 1) else stored
+        // At the end of the server's list everything stored was covered. A list that was not met is dropped whole.
+        val hidden = if (meets || cursor == null) hidden(context, timeline) else emptySet()
+        val page = page(context, statuses, cursor)
+        accounts.writeForContext(context) {
+            dao.refreshTimeline(context.key, timeline.apiName, page, covered.toSet(), meets, hidden, asked)
+        }
         return TimelineLoad.Loaded
     }
 
@@ -109,36 +112,27 @@ class TimelineSync @Inject constructor(
         }
     }
 
-    private suspend fun loadNewestPage(context: ReaderContext, timeline: Timeline): TimelineLoad {
-        val page = when (val result = fetch(context, timeline, cursor = null)) {
-            is Fetched.Page -> result.page
-            is Fetched.Failure -> return fail(context, timeline, result.failure)
-        }
-        write(context, timeline, page.items, page.items.map { it.id.toString() }.distinct(), page.nextCursor)
-        return TimelineLoad.Loaded
-    }
-
-    override suspend fun reload(context: ReaderContext, timeline: Timeline): TimelineLoad = writing.withLock {
-        guarded { loadNewestPage(context, timeline) }
+    override suspend fun reload(context: ReaderContext, timeline: Timeline): TimelineLoad = guarded {
+        dao.journal.asking { asked -> read(context, timeline, emptyList(), asked) }
     }
 
     /** Appends the next older page to the stored order; at the end of the timeline it does nothing. */
-    override suspend fun loadOlder(context: ReaderContext, timeline: Timeline): TimelineLoad = writing.withLock {
-        guarded { loadOlderLocked(context, timeline) }
-    }
-
-    private suspend fun loadOlderLocked(context: ReaderContext, timeline: Timeline): TimelineLoad {
-        val state = dao.timeline(context.key, timeline.apiName)
-        if (state == null || !state.loaded) return refreshLocked(context, timeline)
-        val cursor = state.nextCursor ?: return TimelineLoad.Loaded
-        val page = when (val result = fetch(context, timeline, cursor)) {
-            is Fetched.Page -> result.page
-            is Fetched.Failure -> return fail(context, timeline, result.failure)
+    override suspend fun loadOlder(context: ReaderContext, timeline: Timeline): TimelineLoad {
+        return guarded {
+            dao.journal.asking { asked ->
+                val state = dao.timeline(context.key, timeline.apiName)
+                if (state == null || !state.loaded) return refresh(context, timeline)
+                val cursor = state.nextCursor ?: return TimelineLoad.Loaded
+                val page = when (val result = fetch(context, timeline, cursor)) {
+                    is Fetched.Page -> page(context, result.page.items, result.page.nextCursor)
+                    is Fetched.Failure -> return fail(context, timeline, result.failure)
+                }
+                accounts.writeForContext(context) {
+                    dao.addOlder(context.key, timeline.apiName, page, cursor, asked)
+                }
+                TimelineLoad.Loaded
+            }
         }
-        val stored = dao.ids(context.key, timeline.apiName)
-        val ids = (stored + page.items.map { it.id.toString() }).distinct()
-        write(context, timeline, page.items, ids, page.nextCursor)
-        return TimelineLoad.Loaded
     }
 
     /**
@@ -146,7 +140,7 @@ class TimelineSync @Inject constructor(
      * records none holds, as at launch. A store that fails is left as it is, to be pruned at the next launch.
      */
     suspend fun prune() {
-        writing.withLock { guarded { dao.prune(MAX_ENTRIES, MAX_THREADS).let { TimelineLoad.Loaded } } }
+        guarded { dao.prune(MAX_ENTRIES, MAX_THREADS).let { TimelineLoad.Loaded } }
     }
 
     /**
@@ -168,46 +162,67 @@ class TimelineSync @Inject constructor(
         return TimelineLoad.Failed(failure)
     }
 
-    private suspend fun write(
-        context: ReaderContext,
-        timeline: Timeline,
-        statuses: List<Status>,
-        ids: List<String>,
-        nextCursor: String?,
-        trimmed: Boolean = false,
-    ) {
-        val (posts, accounts) = withContext(Dispatchers.Default) {
+    private suspend fun page(context: ReaderContext, statuses: List<Status>, nextCursor: String?) =
+        withContext(Dispatchers.Default) {
             val records = statuses.map { it.toRecords() }
-            val posts = records.flatMap { it.posts }.map { it.toEntity(context) }
-            val accounts = records.flatMap { it.accounts }.distinctBy { it.id }.map { it.toEntity(context) }
-            posts to accounts
+            PageEntity(
+                records.flatMap { it.posts }.map { it.toEntity(context) },
+                records.flatMap { it.accounts }.distinctBy { it.id }.map { it.toEntity(context) },
+                statuses.map { it.id.toString() },
+                nextCursor,
+            )
         }
-        this.accounts.writeForContext(context) {
-            dao.write(posts, accounts, context.key, timeline.apiName, ids, nextCursor, trimmed)
+
+    /**
+     * The server starts at the instant of subscription, so each connection begins with reading the gap. The events that
+     * follow do not wait for that: a new post joins the timeline once it was read, the rest is written as it comes.
+     */
+    override suspend fun stream(context: ReaderContext, timeline: Timeline, onRefresh: (TimelineLoad) -> Unit) {
+        if (context.accountId == null) return
+        coroutineScope {
+            val opened = Channel<Unit>(Channel.CONFLATED)
+            launch {
+                for (open in opened) {
+                    catchUp(context, timeline, onRefresh)
+                    if (timeline == HomeTimeline) refreshExclusions(context)
+                }
+            }
+            var hold: Long? = null
+            val onOpen: suspend () -> Unit = {
+                hold = dao.journal.hold(context.key, timeline.apiName)
+                opened.send(Unit)
+            }
+            try {
+                if (timeline == HomeTimeline) {
+                    accountStreams.collect(context, onOpen) { applyEvent(context, timeline, it) }
+                } else {
+                    readTimelineStream(
+                        client = { contextClient(engine, accounts, context) },
+                        timeline = timeline,
+                        onOpen = onOpen,
+                        onNotOffered = { onRefresh(fail(context, timeline, TimelineFailure.NotOffered)) },
+                        onEvent = { applyEvent(context, timeline, it) },
+                    )
+                }
+            } finally {
+                hold?.let { dao.journal.drop(context.key, timeline.apiName, it) }
+                opened.close()
+            }
         }
     }
 
-    /** The server starts at the instant of subscription. Read the gap while the stream buffers new events. */
-    override suspend fun stream(context: ReaderContext, timeline: Timeline, onRefresh: (TimelineLoad) -> Unit) {
-        if (context.accountId == null) return
-        if (timeline == HomeTimeline) {
-            accountStreams.collect(
-                context,
-                onOpen = {
-                    onRefresh(refresh(context, timeline))
-                    refreshExclusions(context)
-                },
-                onEvent = { applyEvent(context, timeline, it) },
-            )
-            return
+    /** New posts wait for this, so one that fails is tried again, after a longer time each. */
+    private suspend fun catchUp(context: ReaderContext, timeline: Timeline, onRefresh: (TimelineLoad) -> Unit) {
+        var attempt = 0
+        while (true) {
+            val load = refresh(context, timeline)
+            onRefresh(load)
+            val failure = (load as? TimelineLoad.Failed)?.failure ?: return
+            if (failure == TimelineFailure.NotOffered) return
+            val now = System.currentTimeMillis()
+            val until = (failure as? TimelineFailure.RateLimited)?.retryAtMillis ?: now
+            delay(maxOf(until - now, streamRetryMillis(0, null, attempt++, now)))
         }
-        readTimelineStream(
-            client = { contextClient(engine, accounts, context) },
-            timeline = timeline,
-            onOpen = { onRefresh(refresh(context, timeline)) },
-            onNotOffered = { onRefresh(fail(context, timeline, TimelineFailure.NotOffered)) },
-            onEvent = { applyEvent(context, timeline, it) },
-        )
     }
 
     internal suspend fun refreshExclusions(context: ReaderContext) {
@@ -224,7 +239,7 @@ class TimelineSync @Inject constructor(
                 "delete" -> {
                     val id = ApiJson.parseToJsonElement(event.data).jsonObject["id"]?.jsonPrimitive?.content
                         ?: return@withContext
-                    writing.withLock { dao.removePost(context.key, id) }
+                    dao.removePost(context.key, id)
                 }
 
                 "update", "status_update" -> {
@@ -243,7 +258,7 @@ class TimelineSync @Inject constructor(
 
     /** Apply the server's confirmation even when Home is hidden. Stream echoes deduplicate by post id. */
     internal suspend fun published(context: ReaderContext, status: Status) {
-        applyStatus(context, HomeTimeline, status, prepend = true)
+        applyStatus(context, HomeTimeline, status, prepend = true, own = true)
     }
 
     /** Replaces the records of a post that the author changed, wherever the store holds it. */
@@ -251,14 +266,18 @@ class TimelineSync @Inject constructor(
         applyStatus(context, HomeTimeline, status, prepend = false)
     }
 
-    private suspend fun applyStatus(context: ReaderContext, timeline: Timeline, status: Status, prepend: Boolean) {
+    private suspend fun applyStatus(
+        context: ReaderContext,
+        timeline: Timeline,
+        status: Status,
+        prepend: Boolean,
+        own: Boolean = false,
+    ) {
         val records = status.toRecords()
         val posts = records.posts.map { it.toEntity(context) }
         val authors = records.accounts.map { it.toEntity(context) }
-        writing.withLock {
-            accounts.writeForContext(context) {
-                dao.applyStatus(context.key, timeline.apiName, posts, authors, prepend)
-            }
+        accounts.writeForContext(context) {
+            dao.applyStatus(context.key, timeline.apiName, posts, authors, prepend, own)
         }
     }
 

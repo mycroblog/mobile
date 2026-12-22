@@ -9,7 +9,7 @@ struct AccountSettingsScreen: View {
     let session: ReaderSession
 
     var body: some View {
-        List {
+        AlignedList {
             Section {
                 ForEach(PreferenceScreen.Purpose.allCases, id: \.self) { purpose in
                     NavigationLink {
@@ -30,7 +30,7 @@ struct AccountSettingsScreen: View {
             }
             Section {
                 NavigationLink {
-                    List {
+                    AlignedList {
                         link("Featured hashtags") { FeaturedTagsScreen(tools: tools) }
                         link("Profile badges") { BadgesScreen(tools: tools) }
                         if account.navigation?.plansEnabled != false {
@@ -41,7 +41,7 @@ struct AccountSettingsScreen: View {
                     Label("Profile", systemImage: "person.crop.circle")
                 }.menuRowSeparator()
                 NavigationLink {
-                    List {
+                    AlignedList {
                         link("My emoji") { OwnEmojiScreen(tools: tools, browser: settings("custom-emojis")) }
                         link("Emoji requests") { EmojiRequestsScreen(tools: tools, browser: settings("custom-emojis")) }
                         link("Emoji directory") { EmojiDirectoryScreen(tools: tools) }
@@ -93,7 +93,7 @@ struct AccountSettingsScreen: View {
     }
 
     private var security: some View {
-        List {
+        AlignedList {
             Section("Sign-In") {
                 web("Security and Sessions", "security")
                 web("Passkeys", "security/passkey")
@@ -104,7 +104,7 @@ struct AccountSettingsScreen: View {
     }
 
     private var data: some View {
-        List {
+        AlignedList {
             Section("Reports and Decisions") {
                 community(.reports, "My Reports")
                 community(.moderation, "Moderation History")

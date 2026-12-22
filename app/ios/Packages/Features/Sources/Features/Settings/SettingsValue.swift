@@ -86,7 +86,7 @@ struct SettingsForm<Value: Sendable, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
 
     var body: some View {
-        List {
+        AlignedList {
             if let value = model.value {
                 content(value)
                 if let browser { ManageInBrowser(url: browser) }
@@ -168,7 +168,7 @@ struct SettingsRows<Item: Identifiable & Sendable, Header: View, Row: View>: Vie
     @State private var unavailable = false
 
     var body: some View {
-        List {
+        AlignedList {
             if !unavailable {
                 header()
                 Section {
@@ -269,7 +269,7 @@ struct SettingsSheet<Fields: View>: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 fields()
                 if let failure { Text(verbatim: failure).foregroundStyle(.red) }
             }

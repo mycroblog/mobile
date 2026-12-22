@@ -12,7 +12,7 @@ struct NotificationRequestScreen: View {
     @State private var failure: String?
 
     var body: some View {
-        List {
+        AlignedList {
             if let request {
                 ProfileLink(account: request.account) { PersonRow(account: request.account) }
                 HStack {
@@ -39,12 +39,24 @@ struct NotificationRequestScreen: View {
         .navigationTitle("Notification Request")
         .task(id: id) {
             let changes = await model.feeds?.refreshes(for: .notificationRequests)
+            await showStored()
             await load(false)
             if let changes {
                 for await _ in changes where !updating { await load(false) }
             }
         }
         .refreshable { await load(false) }
+    }
+
+    /// Who asks is known from the list. The notifications that wait are read each time.
+    private func showStored() async {
+        guard request == nil, let feeds = model.feeds else { return }
+        do {
+            for try await records in feeds.records(.notificationRequests, id: id, as: AccountRequest.self) {
+                request = records.first?.value
+                return
+            }
+        } catch {}
     }
 
     private func load(_ more: Bool) async {

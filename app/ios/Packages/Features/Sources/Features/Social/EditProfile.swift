@@ -27,7 +27,7 @@ struct EditProfile: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 if let error { Text(verbatim: error).foregroundStyle(.red) }
                 Section {
                     ZStack(alignment: .bottomLeading) {
@@ -64,7 +64,7 @@ struct EditProfile: View {
                 fields
                 Section {
                     NavigationLink {
-                        Form { preferences }
+                        AlignedForm { preferences }
                             .navigationTitle("Visibility and discovery")
                             .navigationBarTitleDisplayMode(.inline)
                     } label: {
