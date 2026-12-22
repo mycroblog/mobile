@@ -53,13 +53,38 @@ struct ReactionGlyph: View {
 
     var body: some View {
         if let emoji = reaction.emoji {
-            RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title3)
-                .lineLimit(1).frame(maxWidth: 70)
+            WidthLimit(70) {
+                RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title3).lineLimit(1)
+            }
         } else if let shortcode = reaction.shortcode {
-            Text(verbatim: ":\(shortcode):").font(.footnote).lineLimit(1).frame(maxWidth: 112)
+            WidthLimit(112) {
+                Text(verbatim: ":\(shortcode):").font(.footnote).lineLimit(1)
+            }
         } else {
             Text(verbatim: reaction.name).font(.title3)
         }
+    }
+}
+
+/// Its content at the content's own width, up to a limit. `frame(maxWidth:)` takes the whole limit wherever there is room,
+/// and centers the content in it.
+struct WidthLimit: Layout {
+    let limit: CGFloat
+
+    init(_ limit: CGFloat) {
+        self.limit = limit
+    }
+
+    func limited(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: min(proposal.width ?? limit, limit), height: proposal.height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(limited(proposal)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: limited(proposal))
     }
 }
 
