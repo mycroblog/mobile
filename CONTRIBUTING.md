@@ -178,8 +178,9 @@ with `_PATH` and supply the absolute file path. Passwords, IDs and the key alias
   Create App Store profiles for `dev.mycroblog.app`, `dev.mycroblog.app.share` and
   `dev.mycroblog.app.notification-service`, respectively. All three use `group.dev.mycroblog.app`.
   Enable Associated Domains for the app. Create its record in App Store Connect and configure an internal group
-  with automatic distribution. Supply a team API key (.p8) for uploads. Check processing and any export
-  compliance questions in App Store Connect. The lane monitors processing for up to 30 minutes after upload.
+  with automatic distribution. Supply a team API key (.p8) for uploads. The lane ends with the upload:
+  Apple processes the build afterwards, and tells a refusal by mail. App Store Connect shows the state and any export
+  compliance question.
 - **Google Play** uses the upload keystore. Keep it for subsequent versions. Create the Play Console entry for
   `dev.mycroblog.app`, set up Play App Signing, upload the first signed AAB manually and configure internal
   testers. Grant the service account access to testing releases and use its JSON key for later uploads.
