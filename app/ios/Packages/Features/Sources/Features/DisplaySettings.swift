@@ -1,4 +1,5 @@
 import Domain
+import Observation
 import SwiftUI
 import UIKit
 
@@ -9,6 +10,31 @@ extension EnvironmentValues {
 
 extension Notification.Name {
     static let displaySettingsChanged = Notification.Name("mycroblog.displaySettingsChanged")
+}
+
+/// What each account last chose on its server for how timelines read, so that a start and a failed request keep it.
+/// One instance per ReaderSession, whose windows see a change at once.
+@Observable final class DisplayPreferences {
+    @ObservationIgnored private let defaults: UserDefaults
+    private var saved: [String: DisplayOptions]
+    private static let key = "display.options"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        saved =
+            defaults.data(forKey: Self.key).flatMap {
+                try? JSONDecoder().decode([String: DisplayOptions].self, from: $0)
+            } ?? [:]
+    }
+
+    subscript(context: ReaderContext) -> DisplayOptions? {
+        get { saved[context.key] }
+        set {
+            guard saved[context.key] != newValue else { return }
+            saved[context.key] = newValue
+            defaults.set(try? JSONEncoder().encode(saved), forKey: Self.key)
+        }
+    }
 }
 
 struct DisplaySettings: View {
@@ -44,14 +70,12 @@ struct ReaderDisplay: ViewModifier {
     @AppStorage("display.motion") private var motion = "system"
     @Environment(\.accessibilityReduceMotion) private var systemMotion
     @Environment(\.scenePhase) private var phase
-    @State private var owner: ReaderContext?
-    @State private var options = DisplayOptions()
     @State private var refresh = 0
 
     private var reduce: Bool { motion == "reduce" || (motion == "system" && systemMotion) }
 
     func body(content: Content) -> some View {
-        let active = account?.context == owner ? options : DisplayOptions()
+        let active = account.flatMap { session.displayPreferences[$0.context] } ?? DisplayOptions()
         content
             .preferredColorScheme(scheme == "light" ? .light : scheme == "dark" ? .dark : nil)
             .environment(\.reduceAppMotion, reduce)
@@ -67,15 +91,9 @@ struct ReaderDisplay: ViewModifier {
             .onChange(of: phase) { _, value in if value == .active { refresh += 1 } }
             .task(id: (account?.id ?? "") + "/\(refresh)") {
                 guard let account, let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
-                else {
-                    owner = nil
-                    options = DisplayOptions()
-                    return
-                }
-                let page = try? await tools.page(.publishing, cursor: nil)
-                if let value = page?.options, !Task.isCancelled {
-                    owner = account.context
-                    options = value
+                else { return }
+                if let preferences = try? await tools.preferences(), session.account(of: account.context) != nil {
+                    session.displayPreferences[account.context] = preferences.display
                 }
             }
     }

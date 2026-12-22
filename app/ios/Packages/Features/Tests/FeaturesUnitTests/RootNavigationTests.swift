@@ -182,8 +182,8 @@ struct RootNavigationTests {
         let server = ServerNavigation(
             bar: ["supporters"], menu: [], voiceEnabled: false, supporters: .signedIn,
             plansEnabled: true, tipsEnabled: true)
-        #expect(server.supporterSections(signedIn: false).isEmpty)
-        #expect(server.supporterSections(signedIn: true) == [.supporters])
+        #expect(!server.offersSupporters(signedIn: false))
+        #expect(server.offersSupporters(signedIn: true))
     }
 
     @Test func localOverridesAreIsolatedByAccountAndServerAndResetToTheCurrentDefault() throws {

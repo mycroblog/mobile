@@ -2,6 +2,11 @@ import Domain
 import Foundation
 import Observation
 
+/// What the user decided about the notifications of this device.
+public enum PushPermission: Sendable {
+    case notAsked, allowed, denied
+}
+
 /// The readers of the app: the server read without an account, the signed-in accounts, and the models of their
 /// timelines and threads, each keyed by its context (ADR-0007 §3). Which of them a window shows is the window's own
 /// state. The app owns one and passes it to every scene (ADR-0009 §6).
@@ -16,6 +21,7 @@ public final class ReaderSession {
 
     let voiceCalls = VoiceCalls()
     let navigationPreferences = NavigationPreferences()
+    let displayPreferences = DisplayPreferences()
 
     func serverNavigation(in context: ReaderContext?) -> ServerNavigation? {
         if let account = account(of: context) { return account.navigation }
@@ -50,6 +56,7 @@ public final class ReaderSession {
     @ObservationIgnored private var notificationModels: [ReaderContext: NotificationsModel] = [:]
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
+    @ObservationIgnored private var refreshedAt: Date?
     private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
 
     private struct ThreadKey: Hashable {
@@ -89,7 +96,12 @@ public final class ReaderSession {
         }
     }
 
+    /// Asks for the permission to show notifications, while iOS has not asked yet.
     public var requestPush: (() -> Void)?
+    /// What the user decided about notifications, or nil in a build that receives none.
+    public var pushPermission: PushPermission?
+    /// Whether the drafts and unsent posts of this device could not be opened, which leaves nothing to post with.
+    public var postingUnavailable = false
     @ObservationIgnored public var makeVoiceMedia: (@MainActor () -> any VoiceMedia)?
 
     struct NotificationDestination: Equatable {
@@ -102,7 +114,11 @@ public final class ReaderSession {
     @ObservationIgnored var openingWindowForTap: UUID?
 
     public func openNotification(in context: ReaderContext, id: String?) {
-        guard let account = account(of: context), !account.needsSignIn else { return }
+        guard let account = account(of: context) else { return }
+        if account.needsSignIn {
+            askToSignInAgain = account.id
+            return
+        }
         pendingNotification = NotificationDestination(context: context, id: id)
     }
 
@@ -197,6 +213,18 @@ public final class ReaderSession {
         return account
     }
 
+    /// Goes on with the sign-in that failed after the server had accepted it, without the browser.
+    func retrySignIn() async throws(SignInError) -> SignedInAccount {
+        guard let accountManager else { throw .mismatchedCallback }
+        let account = try await accountManager.retrySignIn()
+        await signedIn(account)
+        return account
+    }
+
+    func abandonSignIn() async {
+        await accountManager?.abandonSignIn()
+    }
+
     /// What follows a sign-in, through the browser or the test seam.
     public func signedIn(_ account: SignedInAccount) async {
         accounts = accountManager?.accounts() ?? accounts
@@ -211,13 +239,15 @@ public final class ReaderSession {
         }
     }
 
-    /// Signs `account` out and leaves nothing of it (ADR-0007 §6).
-    public func signOut(_ account: SignedInAccount) async {
+    /// Signs `account` out and leaves nothing of it (ADR-0007 §6). Throws, and keeps the account, when it cannot be
+    /// removed from this device.
+    public func signOut(_ account: SignedInAccount) async throws {
         if let call = voiceCalls.current, call.account.id == account.id { call.stop(notify: true) }
         composers = composers.filter { $0.value.account.id != account.id }
         forgetModels(of: account.context)
-        await accountManager?.signOut(account)
+        try await accountManager?.signOut(account)
         navigationPreferences.save(nil, in: account.context)
+        displayPreferences[account.context] = nil
         accounts = accountManager?.accounts() ?? []
         unavailable[account.context] = nil
         postponedSignIns.remove(account.id)
@@ -225,15 +255,35 @@ public final class ReaderSession {
 
     /// The accounts that have to sign in again and that the user has not put off in this launch.
     public var accountsToSignInAgain: [SignedInAccount] {
-        accounts.filter { $0.needsSignIn && !postponedSignIns.contains($0.id) }
+        let tapped = accounts.filter { $0.needsSignIn && $0.id == askToSignInAgain }
+        return tapped
+            + accounts.filter { $0.needsSignIn && $0.id != askToSignInAgain && !postponedSignIns.contains($0.id) }
     }
+
+    /// The account whose notification was tapped although it has to sign in again: it is asked first, even when the
+    /// user had put it off.
+    private var askToSignInAgain: String?
 
     /// Puts off signing `account` in again until the next launch.
     public func postponeSignIn(of account: SignedInAccount) {
         postponedSignIns.insert(account.id)
+        if askToSignInAgain == account.id { askToSignInAgain = nil }
     }
 
-    /// Reads the accounts again and sends the revocations that waited; the app calls it when it opens.
+    /// How long what the servers said is taken as current.
+    static let refreshInterval: TimeInterval = 5 * 60
+
+    /// Reads the accounts and the server read without one again, unless that happened a moment ago; the app calls it
+    /// when it opens and whenever it comes back.
+    public func refreshIfStale(now: Date = .now) async {
+        if let refreshedAt, abs(now.timeIntervalSince(refreshedAt)) < Self.refreshInterval { return }
+        refreshedAt = now
+        async let instance: Void = refreshInstance()
+        await refreshAccounts()
+        await instance
+    }
+
+    /// Reads the accounts again and sends the revocations that waited.
     public func refreshAccounts() async {
         await accountManager?.sendPendingRevocations()
         await accountManager?.refreshAccounts()

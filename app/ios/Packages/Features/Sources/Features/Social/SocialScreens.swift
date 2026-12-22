@@ -50,7 +50,7 @@ struct SocialDetail: View {
         switch route {
         case .accountSettings:
             if let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: model.account) {
-                AccountSettingsScreen(account: model.account, tools: tools, model: model)
+                AccountSettingsScreen(account: model.account, tools: tools, model: model, session: session)
                     .id(model.account.context)
             } else {
                 ContentUnavailableView("Account Settings Unavailable", systemImage: "person.crop.circle")
