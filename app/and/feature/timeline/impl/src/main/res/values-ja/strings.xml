@@ -35,4 +35,9 @@
     <string name="thread_voice_open">ボイスルームを開く・参加者%1$d人</string>
     <string name="thread_voice_ended">終了したボイスルームを表示</string>
     <string name="timeline_new_arrivals">新着投稿を表示（%1$d件）</string>
+    <string name="media_share">共有</string>
+    <string name="media_save">端末に保存</string>
+    <string name="media_saved">保存しました</string>
+    <string name="media_save_failed">ファイルを保存できませんでした。</string>
+    <string name="media_share_failed">ファイルを共有できませんでした。</string>
 </resources>

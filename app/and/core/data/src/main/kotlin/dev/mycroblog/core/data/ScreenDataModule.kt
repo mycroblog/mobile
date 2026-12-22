@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.InstanceSource
+import dev.mycroblog.core.model.MediaFiles
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.SignInSource
@@ -23,6 +24,9 @@ import dev.mycroblog.core.model.VoiceRooms
 abstract class ScreenDataModule {
     @Binds
     abstract fun bindAccountTools(source: AccountToolRepository): AccountTools
+
+    @Binds
+    abstract fun bindMediaFiles(source: MediaFileRepository): MediaFiles
 
     @Binds
     abstract fun bindVoice(source: VoiceRepository): VoiceRooms
