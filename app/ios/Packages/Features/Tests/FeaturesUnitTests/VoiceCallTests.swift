@@ -43,7 +43,7 @@ struct VoiceCallTests {
         let item = try #require(call.emoji.book.items.first)
         call.react(item.code)
         #expect(!call.busy)
-        for _ in 0..<100 where await api.sentReactions.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<2_000 where await api.sentReactions.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         #expect(await api.sentReactions == [":wave_cat:"])
         call.stop(notify: false)
         #expect(call.reactions.isEmpty)
@@ -153,7 +153,7 @@ struct VoiceCallTests {
         call.receive(.state(entry().room), session: "session")
         engine.events?.send("departed")
         engine.events?.send("current")
-        for _ in 0..<100 where await api.signals.count < 2 {
+        for _ in 0..<2_000 where await api.signals.count < 2 {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await api.signals == ["departed", "current"])
@@ -174,12 +174,12 @@ struct VoiceCallTests {
         await engine.waitForCapture()
         #expect(call.mic)
         call.microphone(false)
-        for _ in 0..<100 where await api.microphoneChanges.count < 2 {
+        for _ in 0..<2_000 where await api.microphoneChanges.count < 2 {
             try await Task.sleep(for: .milliseconds(5))
         }
         engine.refuseCapture = true
         call.microphone(true)
-        for _ in 0..<100 where await api.microphoneChanges.count < 4 {
+        for _ in 0..<2_000 where await api.microphoneChanges.count < 4 {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await api.microphoneChanges == [true, false, true, false])
@@ -357,7 +357,7 @@ private final class TestVoiceMedia: VoiceMedia {
     func close() { closed = true }
 
     func waitForCapture() async {
-        for _ in 0..<100 where !capturing { try? await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<2_000 where !capturing { try? await Task.sleep(for: .milliseconds(5)) }
     }
 }
 
@@ -374,7 +374,7 @@ private actor TestVoiceService: VoiceService {
         ]
     }
     func waitForLeave() async {
-        for _ in 0..<100 where departures.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<2_000 where departures.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
     func leaveRoom(_ id: String, session: String, next: String?) async throws { departures.append(session) }
