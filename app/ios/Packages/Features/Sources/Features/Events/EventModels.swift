@@ -71,7 +71,9 @@ final class EventDetail {
     let id: String
     let client: any EventService
     private(set) var event: EventInfo?
-    private(set) var busy = false
+    /// The change on its way, which the controls that send others wait for.
+    private(set) var sending: EventMutation?
+    var busy: Bool { sending != nil }
     private(set) var revision = 0
     var error: String?
 
@@ -82,11 +84,10 @@ final class EventDetail {
 
     func refresh() async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        let known = revision
         do {
             let value = try await client.event(id)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, revision == known, !busy else { return }
             replace(with: value)
         } catch {
             if case TimelineLoadError.notFound = error { event = nil }
@@ -103,8 +104,8 @@ final class EventDetail {
 
     func perform(_ action: EventMutation) async throws {
         guard !busy else { throw CancellationError() }
-        busy = true
-        defer { busy = false }
+        sending = action
+        defer { sending = nil }
         let result = try await client.changeEvent(id, action, key: UUID().uuidString)
         if let result {
             replace(with: result)

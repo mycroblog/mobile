@@ -4,6 +4,7 @@
 "%@ aliases" = "%@の別名";
 "%@ and %lld more boosted your post" = "%@さんとほか%lld人があなたの投稿をブーストしました";
 "%@ and %lld more favourited your post" = "%@さんとほか%lld人があなたの投稿をお気に入りに登録しました";
+"%@ and the votes for it will be removed." = "%@とその投票が削除されます。";
 "%@ approved your interaction" = "%@さんがあなたのリクエストを承認しました";
 "%@ boosted your post" = "%@さんがあなたの投稿をブーストしました";
 "%@ cannot be invited to this room again." = "%@をこのルームに再び招待することはできません。";
@@ -32,7 +33,10 @@
 "%@ was signed out by its server, and its notifications stopped. Sign in again to use it." = "サーバーにより%@からログアウトされ、通知が停止しました。もう一度ログインしてください。";
 "%@ was signed out by its server, and its notifications stopped." = "サーバーにより%@からログアウトされ、通知が停止しました。";
 "%@ will control the room settings and can end the call." = "%@さんがルームの設定を管理し、通話を終了できるようになります。";
+"%@ will no longer be able to manage this event." = "%@はこのイベントを管理できなくなります。";
 "%@ will no longer be able to see or join this room." = "%@さんは今後このルームを閲覧したり参加したりできなくなります。";
+"%@ will no longer be invited." = "%@への招待がなくなります。";
+"%@ will no longer see the places shown to approved attendees." = "%@は、承認された参加者向けの場所を見られなくなります。";
 "%@ · %@ with approval" = "%@ · 承認が必要：%@";
 "%@ · Approval required" = "%@ · 承認が必要";
 "%@, %@, %@" = "%@、%@、%@";
@@ -86,6 +90,7 @@
 "Accounts no longer followed: %lld" = "フォローが解除されたアカウント：%lld件";
 "Accounts" = "アカウント";
 "Activities" = "アクティビティ";
+"Add" = "追加";
 "Add Account" = "アカウントを追加";
 "Add Accounts" = "アカウントを追加";
 "Add Choice" = "選択肢を追加";
@@ -102,6 +107,7 @@
 "Add a title, check the places and use unique future dates lasting up to seven days." = "タイトルを入力して場所を確認し、今後の重複しない日程をそれぞれ7日以内の期間で指定してください。";
 "Add alias" = "別名を追加";
 "Add media" = "メディアを追加";
+"Add to Calendar" = "カレンダーに追加";
 "Add to List" = "リストに追加";
 "Adding media…" = "メディアを追加中…";
 "Adding media… %lld of %lld" = "メディアを追加中… %lld／%lld";
@@ -133,7 +139,6 @@
 "Announcement from the server" = "サーバーからのお知らせ";
 "Announcement" = "お知らせ";
 "Announcements" = "お知らせ";
-"Another Account Is in a Call" = "別のアカウントで通話中です";
 "Anyone can see this post on public timelines." = "誰でも公開タイムラインでこの投稿を閲覧できます。";
 "Anyone can see this post. It stays off public timelines." = "誰でも閲覧できます。公開タイムラインには表示されません。";
 "App Language in iOS Settings" = "iOSの設定でアプリの言語を変更";
@@ -173,6 +178,7 @@
 "Automatic" = "自動";
 "Awaiting Review" = "審査待ち";
 "Become a Speaker" = "スピーカーになる";
+"Before the Start" = "開始前";
 "Bio" = "自己紹介";
 "Block Author" = "投稿者をブロック";
 "Block this account and end any mutual follows?" = "このアカウントをブロックし、お互いのフォローを解除しますか？";
@@ -332,7 +338,6 @@
 "Discard profile changes?" = "プロフィールの変更を破棄しますか？";
 "Discard" = "破棄";
 "Discard this post?" = "この投稿を破棄しますか？";
-"Disconnected" = "切断されました";
 "Dismiss All" = "すべて消去";
 "Dismiss Hand" = "挙手を取り消す";
 "Dismiss" = "閉じる";
@@ -412,7 +417,6 @@
 "Filter name" = "フィルター名";
 "Filter sends notifications to Requests. Drop discards them." = "「フィルター」は通知をリクエストに振り分けます。「破棄」は通知を削除します。";
 "Filters and Blocks" = "フィルターとブロック";
-"Find an Account" = "アカウントを検索";
 "Find" = "検索";
 "Focal Point" = "切り抜きの中心";
 "Follow Back" = "フォローバック";
@@ -431,7 +435,7 @@
 "Following" = "フォロー中";
 "Follows you" = "フォローされています";
 "Food" = "食べ物";
-"For events you answer Going or Maybe. Choose up to three different times from 5 to 10,080 minutes before the start, or remove all reminders." = "「参加」または「未定」と回答したイベントが対象です。開始の5～10,080分前の範囲で、異なる時刻を3つまで設定できます。すべて削除することもできます。";
+"For events you answer Going or Maybe. Choose up to three times, or none to turn reminders off." = "「参加」または「たぶん参加」と回答したイベントが対象です。最大3つの時刻を選べます。すべて削除するとリマインダーはオフになります。";
 "Funding" = "運営資金";
 "Funds" = "運営資金";
 "Go Back" = "戻る";
@@ -481,8 +485,6 @@
 "Invitation" = "招待";
 "Invitations" = "招待";
 "Invite As" = "招待する役割";
-"Invite Listener" = "リスナーを招待";
-"Invite Speaker" = "スピーカーを招待";
 "Invite" = "招待";
 "Invited Only" = "招待された人のみ";
 "Invited" = "招待済み";
@@ -498,7 +500,6 @@
 "Keep" = "削除せずに残す投稿";
 "Keep this draft?" = "下書きを保存しますか？";
 "Keyword Filters" = "キーワードフィルター";
-"Language (optional)" = "言語（任意）";
 "Language and Region" = "言語と地域";
 "Language and Time Zone" = "言語とタイムゾーン";
 "Language" = "言語";
@@ -547,9 +548,7 @@
 "Manage Accounts" = "アカウントを管理";
 "Manage Event" = "イベントを管理";
 "Manage Lists" = "リストを管理";
-"Manage Participant" = "参加者を管理";
 "Manage in Browser" = "ブラウザで管理";
-"Manual" = "手動";
 "Map link (optional)" = "地図のリンク（任意）";
 "Mark All as Read" = "すべて既読にする";
 "Mark Announcement Read" = "お知らせを既読にする";
@@ -577,8 +576,6 @@
 "Microphone off" = "マイクがオフ";
 "Microphone on" = "マイクがオン";
 "Migration" = "アカウント移行";
-"Minutes Before" = "開始何分前";
-"Minutes" = "分";
 "Moderated Post %lld" = "対象の投稿%lld";
 "Moderation History" = "モデレーション履歴";
 "Moderation appeals" = "モデレーションへの異議申し立て";
@@ -638,7 +635,6 @@
 "No Posts in Your Languages" = "選択した言語の投稿がありません";
 "No Preview" = "プレビューがありません";
 "No Rooms" = "ルームはありません";
-"No accounts found." = "アカウントが見つかりません。";
 "No accounts to show." = "表示するアカウントはありません。";
 "No additional audience" = "ほかの人は含めない";
 "No announcements." = "お知らせはありません。";
@@ -738,7 +734,6 @@
 "Other" = "その他";
 "Outbox" = "送信トレイ";
 "Participant" = "参加者";
-"Participants" = "参加者";
 "Passkeys" = "パスキー";
 "Password" = "パスワード";
 "Pause Animation" = "アニメーションを一時停止";
@@ -814,7 +809,6 @@
 "Reconnecting…" = "再接続中…";
 "Reduce" = "減らす";
 "Reference" = "参照";
-"Refresh" = "更新";
 "Refused Post" = "拒否された投稿";
 "Reject" = "拒否";
 "Rejected" = "却下";
@@ -833,6 +827,7 @@
 "Remove Reaction" = "リアクションを取り消す";
 "Remove from List" = "リストから削除";
 "Remove participant permanently?" = "この参加者を退出させ、再参加を禁止しますか？";
+"Remove this co-organizer?" = "共同主催者を削除しますか？";
 "Remove this follower?" = "このフォロワーを削除しますか？";
 "Remove your post from this quote?" = "この引用から自分の投稿を削除しますか？";
 "Remove" = "削除";
@@ -870,17 +865,16 @@
 "Retry Save" = "保存を再試行";
 "Retry Server Emoji" = "サーバー絵文字を再読み込み";
 "Retry" = "再試行";
-"Return to Active Room" = "参加中のルームに戻る";
 "Return to Voice Chat" = "ボイスチャットに戻る";
 "Revoke Approval" = "承認を取り消す";
 "Revoke Invitation" = "招待を取り消す";
 "Revoke Speaking" = "発言権を取り消す";
 "Revoke access" = "アクセス権を取り消す";
 "Revoke" = "取り消す";
+"Revoke this approval?" = "この承認を取り消しますか？";
 "Revoke this invitation?" = "この招待を取り消しますか？";
 "Role" = "役割";
 "Room closed" = "ルームは終了しました";
-"Room unavailable (%@)." = "ルームを利用できません（%@）。";
 "Rooms" = "ルーム";
 "Save Calendar File" = "カレンダーファイルを保存";
 "Save Changes" = "変更を保存";
@@ -1046,6 +1040,7 @@
 "The server’s closure dates have changed" = "サーバー閉鎖の日程が変更されました";
 "The server’s closure was called off" = "サーバーの閉鎖は取りやめになりました";
 "The voice chat has ended." = "ボイスチャットは終了しました。";
+"The voice room is unavailable." = "ボイスルームを利用できません。";
 "The voice room of an event is not available" = "イベントのボイスルームを利用できません";
 "The voice room opens at the start of the event." = "イベントの開始時にボイスルームが開きます。";
 "These actions affect %@ on the server." = "サーバー上の %@ に対する操作です。";
@@ -1055,6 +1050,7 @@
 "This attachment cannot be shown in the app." = "この添付ファイルはアプリで表示できません。";
 "This board is read-only." = "この掲示板は閲覧専用です。";
 "This destination is unavailable for the current account or server." = "現在のアカウントまたはサーバーではこの項目を利用できません。";
+"This event was canceled." = "このイベントはキャンセルされました。";
 "This filter has expired. Choose a new date or turn off Expires." = "このフィルターは期限切れです。新しい日時を選ぶか、「有効期限」をオフにしてください。";
 "This includes older notifications and notifications not shown in this app." = "過去の通知やこのアプリに表示されない通知も対象です。";
 "This is not a mycroblog server." = "mycroblogのサーバーではありません。";
@@ -1137,7 +1133,6 @@
 "Use a language code such as ja or en. Use und for an unspecified language." = "ja や en などの言語コードを入力してください。言語が不明な場合は und を使います。";
 "Use a title of 1–200 characters, a summary up to 500 characters and up to 10 hashtags." = "タイトルは1～200文字、概要は500文字以内、ハッシュタグは10個以内で入力してください。";
 "Use at most 35 characters for the language tag." = "言語タグは35文字以内で入力してください。";
-"Use up to 100 characters for the name, 500 for the description and five hashtags." = "名前は100文字以内、説明は500文字以内、ハッシュタグは5個以内で入力してください。";
 "Use up to 100 characters." = "100文字以内で入力してください。";
 "Use up to 500 characters." = "500文字以内で入力してください。";
 "Use up to five hashtags." = "ハッシュタグは5個までです。";
@@ -1177,6 +1172,7 @@
 "With Approval" = "承認制";
 "Withdraw Date" = "候補日を取り下げる";
 "Withdraw request" = "申請を取り下げる";
+"Withdraw this date?" = "この候補日を取り下げますか？";
 "Withdrawn" = "取り下げ済み";
 "Without an Account" = "アカウントなし";
 "Word or phrase" = "単語またはフレーズ";
@@ -1189,6 +1185,7 @@
 "Writing" = "投稿と公開範囲";
 "Yes" = "はい";
 "You are no longer in the room." = "このルームから外れました。";
+"You are not organizing an upcoming event." = "主催する今後のイベントはありません。";
 "You are the host" = "あなたはホストです";
 "You block the new account, so you still follow the old one." = "引っ越し先をブロックしているため、元のアカウントのフォローを続けています。";
 "You can add only accounts you follow." = "追加できるのはフォロー中のアカウントだけです。";

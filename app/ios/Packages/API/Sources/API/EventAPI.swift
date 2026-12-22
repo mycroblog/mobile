@@ -38,9 +38,9 @@ extension APIClient: EventService {
 
     public func changeEvent(_ id: String, _ action: EventMutation, key: String) async throws -> EventInfo? {
         switch action {
-        case .edit(let draft, let organizer):
+        case .edit(let draft, let base, let organizer):
             guard draft.isValid(editing: true) else { throw TimelineLoadError.invalidAnswer }
-            let request = try Components.Schemas.EventUpdate(draft, organizer: organizer)
+            let request = try Components.Schemas.EventUpdate(draft, base: base, organizer: organizer)
             switch try await generated.updateEvent(
                 path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(request))
             {

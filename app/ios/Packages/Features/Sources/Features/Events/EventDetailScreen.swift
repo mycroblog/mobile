@@ -52,7 +52,11 @@ private struct EventContents: View {
     @State private var addingOrganizer = false
     @State private var note = ""
     @State private var exporting = false
+    @State private var scheduling = false
+    @State private var removing: Account?
     @State private var file: EventCalendarFile?
+
+    private var link: URL { account.origin.appending(path: "events").appending(component: event.id) }
 
     var body: some View {
         List {
@@ -70,10 +74,9 @@ private struct EventContents: View {
                 SocialFailure(message: error) { Task { await detail.refresh() } }
             }
         }
-        .disabled(detail.busy)
         .refreshable { await detail.refresh() }
         .sheet(isPresented: $editing) {
-            EventEditor(client: detail.client, event: event) { updated in
+            EventEditor(client: detail.client, event: event, hostsVoice: account.hostsVoice) { updated in
                 detail.replace(with: updated)
                 editing = false
             }
@@ -81,12 +84,42 @@ private struct EventContents: View {
         .sheet(isPresented: $addingOrganizer) {
             EventSearchPeople(detail: detail, coorganizer: true)
         }
+        .sheet(isPresented: $scheduling) {
+            EventCalendarEditor(event: event, link: link) { scheduling = false }.ignoresSafeArea()
+        }
+        .toolbar {
+            if event.hasDate {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Save Calendar File", systemImage: "square.and.arrow.down", action: exportFile)
+                }
+            }
+        }
+        .confirmationDialog(
+            "Remove this co-organizer?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible, presenting: removing
+        ) { person in
+            Button("Remove Co-organizer", role: .destructive) {
+                detail.submit(.coorganizer(person.id, enabled: false))
+            }
+        } message: { person in
+            Text("\(person.handle ?? "") will no longer be able to manage this event.")
+        }
         .fileExporter(
             isPresented: $exporting, document: file, contentType: EventCalendarFile.type,
             defaultFilename: "Event.ics"
         ) { result in
             if case .failure = result { detail.error = String(localized: "Could not save the calendar file.") }
             file = nil
+        }
+    }
+
+    private func exportFile() {
+        Task {
+            do {
+                file = EventCalendarFile(data: try await detail.client.calendarFile(event.id))
+                exporting = true
+            } catch { detail.error = socialError(error) }
         }
     }
 
@@ -100,23 +133,16 @@ private struct EventContents: View {
                 case "moderator": Text("Canceled by a moderator.")
                 case "organizer_suspended": Text("The organizer’s account was suspended.")
                 case "organizer_deleted": Text("The organizer’s account was deleted.")
-                default: Text(verbatim: reason)
+                default: Text("This event was canceled.")
                 }
             }
             if let note = event.cancellation { Text(verbatim: note) }
             if !event.settings.details.isEmpty { Text(event.settings.linkedDescription).textSelection(.enabled) }
             LabeledContent("Audience") { Text(event.settings.audience.label) }
             if event.invited { Label("Invited", systemImage: "envelope") }
-            ShareLink(item: account.origin.appending(path: "events").appending(component: event.id))
+            ShareLink(item: link)
             if event.hasDate {
-                Button("Save Calendar File", systemImage: "calendar.badge.plus") {
-                    Task {
-                        do {
-                            file = EventCalendarFile(data: try await detail.client.calendarFile(event.id))
-                            exporting = true
-                        } catch { detail.error = socialError(error) }
-                    }
-                }
+                Button("Add to Calendar", systemImage: "calendar.badge.plus") { scheduling = true }
             }
             NavigationLink {
                 EventCandidatesScreen(detail: detail)
@@ -144,7 +170,7 @@ private struct EventContents: View {
                         case "not_eligible": Text("The organizer cannot host voice rooms.")
                         case "too_many_rooms": Text("This server has reached its voice room limit.")
                         case "hosting_elsewhere": Text("The organizer is hosting another room.")
-                        default: Text("Room unavailable (\(reason)).")
+                        default: Text("The voice room is unavailable.")
                         }
                     } else if place.kind == .voice {
                         Text("The voice room opens at the start of the event.")
@@ -165,8 +191,15 @@ private struct EventContents: View {
                         Button(answer.label) { detail.submit(.answer(answer)) }
                     }
                 } label: {
-                    LabeledContent("RSVP") { Text(event.answer?.label ?? "Choose") }
+                    LabeledContent("RSVP") {
+                        if case .answer = detail.sending {
+                            ProgressView()
+                        } else {
+                            Text(event.answer?.label ?? "Choose")
+                        }
+                    }
                 }
+                .disabled(detail.busy)
             } else if let answer = event.answer {
                 LabeledContent("RSVP") { Text(answer.label) }
             }
@@ -211,11 +244,17 @@ private struct EventContents: View {
                 } label: {
                     AccountLabel(account: person)
                 }
-                .swipeActions {
+                .swipeActions(allowsFullSwipe: false) {
                     if event.organizerAccess && event.editable {
-                        Button("Remove Co-organizer", role: .destructive) {
-                            detail.submit(.coorganizer(person.id, enabled: false))
+                        Button("Remove") { removing = person }.tint(.red).disabled(detail.busy)
+                    }
+                }
+                .contextMenu {
+                    if event.organizerAccess && event.editable {
+                        Button("Remove Co-organizer", systemImage: "person.badge.minus", role: .destructive) {
+                            removing = person
                         }
+                        .disabled(detail.busy)
                     }
                 }
             }
@@ -231,6 +270,11 @@ private struct EventContents: View {
             Button("Edit Event", systemImage: "pencil") { editing = true }
             if event.organizerAccess {
                 Button("Cancel Event", role: .destructive) { canceling = true }
+                    .disabled(detail.busy)
+                    .onChange(of: note) { _, text in
+                        // The server takes up to 500 characters.
+                        if text.unicodeScalars.count > 500 { note = String(text.unicodeScalars.prefix(500)) }
+                    }
                     .alert("Cancel this event?", isPresented: $canceling) {
                         TextField("Reason (optional)", text: $note)
                         Button("Cancel Event", role: .destructive) { detail.submit(.cancel(note)) }

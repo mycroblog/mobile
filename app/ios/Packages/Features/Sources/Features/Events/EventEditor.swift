@@ -3,93 +3,135 @@ import SwiftUI
 
 struct EventEditor: View {
     let client: any EventService
+    /// The event to change, or nil for a new one.
     let event: EventInfo?
+    /// Whether the account may host voice rooms on its server.
+    let hostsVoice: Bool
     let saved: (EventInfo) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var draft: EventDraft
-    @State private var dates: [EventTime]
-    @State private var polling = false
-    @State private var changingDate = false
+    @State private var form: EventForm?
+    @State private var original: EventForm?
+    @State private var loadFailure: String?
+    @State private var asking = false
     @State private var saving = false
     @State private var failure: String?
     @State private var creation = EventCreation()
 
-    init(client: any EventService, event: EventInfo?, saved: @escaping (EventInfo) -> Void) {
-        self.client = client
-        self.event = event
-        self.saved = saved
-        let proposed = EventTime(start: Date.now.addingTimeInterval(86400))
-        _dates = State(initialValue: [event?.dates ?? proposed])
-        _draft = State(initialValue: event?.settings ?? EventDraft(schedule: .fixed(proposed)))
-    }
-
-    private var submission: EventDraft {
-        var result = draft
-        if event != nil && !changingDate {
-            result.schedule = .unchanged
-        } else if polling {
-            result.schedule = .poll(dates)
-        } else if let first = dates.first {
-            result.schedule = .fixed(first)
-        }
-        return result
-    }
+    private var changed: Bool { form != original }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Title", text: $draft.title)
-                    TextField("Description", text: $draft.details, axis: .vertical).lineLimit(3...12)
+            Group {
+                if let fields = Binding($form) {
+                    EventFields(form: fields, hostsVoice: hostsVoice, failure: failure).disabled(saving)
+                } else if let loadFailure {
+                    FailureView(message: loadFailure, retry: load)
+                } else {
+                    ProgressView()
                 }
-                schedule
-                permissions
-                places
-                if !submission.isValid(editing: event != nil) {
-                    Text("Add a title, check the places and use unique future dates lasting up to seven days.")
-                        .foregroundStyle(.secondary)
-                }
-                if let failure { Text(verbatim: failure).foregroundStyle(.red) }
             }
             .navigationTitle(event == nil ? LocalizedStringKey("New Event") : "Edit Event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { asking = true } else { dismiss() } }.disabled(saving)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(!submission.isValid(editing: event != nil))
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Save", action: save)
+                            .disabled(form?.isValid != true || (event != nil && !changed))
+                    }
                 }
             }
-            .disabled(saving)
+            .discardGuard(changed: changed, sending: saving, asking: $asking) { dismiss() }
         }
-        .interactiveDismissDisabled(saving)
+        .task { await load() }
+    }
+
+    /// An edit starts from what the server has now, so that it changes nothing another organizer changed meanwhile.
+    private func load() async {
+        guard form == nil else { return }
+        loadFailure = nil
+        do {
+            var current: EventInfo?
+            if let event { current = try await client.event(event.id) }
+            guard !Task.isCancelled else { return }
+            let value = EventForm(event: current)
+            original = value
+            form = value
+        } catch { if !Task.isCancelled { loadFailure = socialError(error) } }
+    }
+
+    private func save() {
+        guard !saving, let form else { return }
+        saving = true
+        failure = nil
+        let value = form.submission
+        let key = creation.key(for: value)
+        Task {
+            defer { saving = false }
+            do {
+                if let event, let mutation = form.mutation {
+                    guard let result = try await client.changeEvent(event.id, mutation, key: key) else {
+                        throw TimelineLoadError.invalidAnswer
+                    }
+                    saved(result)
+                } else {
+                    saved(try await client.createEvent(value, key: key))
+                }
+            } catch { failure = socialError(error) }
+        }
+    }
+}
+
+private struct EventFields: View {
+    @Binding var form: EventForm
+    let hostsVoice: Bool
+    let failure: String?
+
+    private var event: EventInfo? { form.base }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Title", text: $form.draft.title)
+                TextField("Description", text: $form.draft.details, axis: .vertical).lineLimit(3...12)
+            }
+            schedule
+            permissions
+            places
+            if !form.isValid {
+                Text("Add a title, check the places and use unique future dates lasting up to seven days.")
+                    .foregroundStyle(.secondary)
+            }
+            if let failure { Text(verbatim: failure).foregroundStyle(.red) }
+        }
     }
 
     @ViewBuilder private var schedule: some View {
         Section("Schedule") {
-            Picker("Time Zone", selection: $draft.zone) {
-                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { name in Text(verbatim: name).tag(name) }
-            }
+            TimeZonePicker(zone: $form.draft.zone)
             if let event {
-                Toggle("Change Date", isOn: $changingDate)
-                if event.state == .unscheduled && changingDate {
+                Toggle("Change Date", isOn: $form.changingDate)
+                if event.state == .unscheduled && form.changingDate {
                     Text("Setting a date closes the date poll.")
                 }
             } else {
-                Toggle("Poll for a Date", isOn: $polling)
+                Toggle("Poll for a Date", isOn: $form.polling)
             }
-            if changingDate || event == nil {
-                ForEach(dates.indices, id: \.self) { index in
-                    if polling || index == 0 {
-                        EventDateFields(dates: $dates[index], zone: draft.zone)
-                        if polling && dates.count > 1 {
-                            Button("Remove Date", role: .destructive) { dates.remove(at: index) }
+            if form.changingDate || event == nil {
+                ForEach($form.dates) { $row in
+                    if form.polling || row.id == form.dates.first?.id {
+                        EventDateFields(dates: $row.dates, zone: form.draft.zone)
+                        if form.polling && form.dates.count > 1 {
+                            Button("Remove Date", role: .destructive) { form.dates.removeAll { $0.id == row.id } }
                         }
                     }
                 }
-                if polling && dates.count < 20 {
-                    Button("Add Date", systemImage: "plus") {
-                        dates.append(EventTime(start: (dates.last?.start ?? .now).addingTimeInterval(86400)))
-                    }
+                if form.polling && form.dates.count < 20 {
+                    Button("Add Date", systemImage: "plus") { form.addDate() }
                 }
             }
         }
@@ -98,19 +140,19 @@ struct EventEditor: View {
     private var permissions: some View {
         Section {
             if event?.organizerAccess != false {
-                Picker("Audience", selection: $draft.audience) {
+                Picker("Audience", selection: $form.draft.audience) {
                     ForEach(EventAudience.allCases, id: \.self) { value in Text(value.label).tag(value) }
                 }
-                Picker("Board Writers", selection: $draft.writers) {
+                Picker("Board Writers", selection: $form.draft.writers) {
                     Text("Organizer Only").tag(EventWriters.organizer)
                     Text("Organizers").tag(EventWriters.coorganizers)
                     Text("All Readers").tag(EventWriters.readers)
                 }
             }
-            Toggle("Approve Attendees Automatically", isOn: $draft.automaticApproval)
-            Toggle("Show Places to All Viewers", isOn: $draft.discloseToViewers)
+            Toggle("Approve Attendees Automatically", isOn: $form.draft.automaticApproval)
+            Toggle("Show Places to All Viewers", isOn: $form.draft.discloseToViewers)
             LabeledContent("Capacity") {
-                TextField("No limit", value: $draft.capacity, format: .number)
+                TextField("No limit", value: $form.draft.capacity, format: .number)
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
             }
@@ -123,9 +165,15 @@ struct EventEditor: View {
         }
     }
 
+    private var addable: [EventPlace.Kind] {
+        EventPlace.Kind.allCases.filter { kind in
+            (kind != .voice || hostsVoice) && !form.draft.places.contains { $0.kind == kind }
+        }
+    }
+
     private var places: some View {
         Section("Places") {
-            ForEach($draft.places) { $place in
+            ForEach($form.draft.places) { $place in
                 Text(place.kind.label).font(.headline)
                 if place.kind == .voice {
                     Picker("Speakers", selection: $place.speakers) {
@@ -145,39 +193,16 @@ struct EventEditor: View {
                 }
                 Button("Remove Place", role: .destructive) {
                     let kind = place.kind
-                    draft.places.removeAll { $0.kind == kind }
+                    form.draft.places.removeAll { $0.kind == kind }
                 }
             }
-            if draft.places.count < EventPlace.Kind.allCases.count {
+            if !addable.isEmpty {
                 Menu("Add Place") {
-                    ForEach(EventPlace.Kind.allCases, id: \.self) { kind in
-                        if !draft.places.contains(where: { $0.kind == kind }) {
-                            Button(kind.label) { draft.places.append(EventPlace(kind)) }
-                        }
+                    ForEach(addable, id: \.self) { kind in
+                        Button(kind.label) { form.draft.places.append(EventPlace(kind)) }
                     }
                 }
             }
-        }
-    }
-
-    private func save() {
-        guard !saving else { return }
-        saving = true
-        let value = submission
-        let key = creation.key(for: value)
-        Task {
-            defer { saving = false }
-            do {
-                if let event {
-                    guard
-                        let result = try await client.changeEvent(
-                            event.id, .edit(value, organizer: event.organizerAccess), key: key)
-                    else { throw TimelineLoadError.invalidAnswer }
-                    saved(result)
-                } else {
-                    saved(try await client.createEvent(value, key: key))
-                }
-            } catch { failure = socialError(error) }
         }
     }
 }

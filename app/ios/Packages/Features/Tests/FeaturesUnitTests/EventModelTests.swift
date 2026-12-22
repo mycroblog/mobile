@@ -82,4 +82,68 @@ struct EventModelTests {
         #expect(rows.items == [user])
         #expect(rows.cursor == nil)
     }
+
+    @Test func anEditIsSentAsTheDifferenceToTheEventItOpenedWith() throws {
+        let author = Account(id: "b", displayName: [], handle: "@b", avatar: nil)
+        var settings = EventDraft(schedule: .unchanged)
+        settings.title = "Book Club"
+        let period = EventTime(start: .now.addingTimeInterval(10000))
+        var event = EventInfo(id: "event", settings: settings, organizer: author, dates: period, state: .scheduled)
+        event.coorganizerAccess = true
+        let original = EventForm(event: event)
+        var form = original
+        #expect(form == original)
+        form.draft.title = "Reading Club"
+        #expect(form != original && form.isValid)
+        var edited = settings
+        edited.title = "Reading Club"
+        #expect(form.mutation == .edit(edited, base: settings, organizer: false))
+        #expect(EventForm().mutation == nil)
+    }
+
+    @Test func removingADateKeepsTheOthersInTheirRows() {
+        var form = EventForm()
+        form.polling = true
+        form.addDate()
+        form.addDate()
+        let rows = form.dates
+        form.dates.removeAll { $0.id == rows[1].id }
+        #expect(form.dates == [rows[0], rows[2]])
+        #expect(form.submission.schedule == .poll([rows[0].dates, rows[2].dates]))
+    }
+
+    @Test func onlyPeopleWhoMayComeAwaitApproval() {
+        let account = Account(id: "b", displayName: [], handle: "@b", avatar: nil)
+        #expect(EventPerson(account, answer: .going).awaitsApproval)
+        #expect(EventPerson(account, answer: .maybe).awaitsApproval)
+        #expect(!EventPerson(account, answer: .declined).awaitsApproval)
+        #expect(!EventPerson(account, answer: .going, approved: true).awaitsApproval)
+        #expect(!EventPerson(account, answer: .going, organizes: true).awaitsApproval)
+    }
+
+    @Test func aTimeZoneIsFoundByItsCityAndItsDistanceFromGreenwich() {
+        let summer = Date(timeIntervalSince1970: 1_751_000_000)
+        let locale = Locale(identifier: "en_US")
+        let kolkata = TimeZoneChoice("Asia/Kolkata", at: summer, locale: locale)
+        #expect(kolkata.offset == "GMT+5:30" && kolkata.city == "Kolkata")
+        let newYork = TimeZoneChoice("America/New_York", at: summer, locale: locale)
+        #expect(newYork.offset == "GMT−4:00" && newYork.city == "New York")
+        #expect(newYork.matches("new y") && newYork.matches("America/") && !newYork.matches("Tokyo"))
+    }
+
+    @Test func aFailedSearchForPeopleIsRunAgainWithTheSameText() async {
+        let user = Account(id: "b", displayName: [], handle: "@b", avatar: nil)
+        let search = PeopleSearch()
+        search.text = " bob "
+        let first = search.request
+        await search.run(after: .zero) { _ in throw TimelineLoadError.unreachable }
+        #expect(search.error != nil && search.answered.isEmpty)
+        search.retry()
+        #expect(search.request != first)
+        await search.run(after: .zero) { term in
+            #expect(term == "bob")
+            return [user]
+        }
+        #expect(search.error == nil && search.results == [user] && search.answered == "bob")
+    }
 }

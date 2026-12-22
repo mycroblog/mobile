@@ -16,15 +16,17 @@ struct EventsScreen: View {
                 EventList(client: client, organizer: own ? account.accountID : nil, own: $own)
                     .id(own)
                     .toolbar {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("New Event", systemImage: "calendar.badge.plus") { creating = true }
+                        if account.createsEvents != false {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button("New Event", systemImage: "calendar.badge.plus") { creating = true }
+                            }
                         }
                         ToolbarItem(placement: .secondaryAction) {
                             Button("Event Reminders", systemImage: "bell") { reminders = true }
                         }
                     }
                     .sheet(isPresented: $creating) {
-                        EventEditor(client: client, event: nil) { event in
+                        EventEditor(client: client, event: nil, hostsVoice: account.hostsVoice) { event in
                             creating = false
                             openSocial?.open(.event(event.id))
                         }
@@ -65,7 +67,9 @@ private struct EventList: View {
                     .padding(.vertical, 6)
                 }
             }
-            PageFooter(rows: rows, empty: "No upcoming events.", load: load)
+            PageFooter(
+                rows: rows, empty: own ? "You are not organizing an upcoming event." : "No upcoming events.", load: load
+            )
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
         .task { await load(false) }
@@ -101,6 +105,11 @@ struct PageFooter<Item: Identifiable & Sendable>: View {
     }
 }
 
+extension SignedInAccount {
+    /// Whether it may host the voice room of an event.
+    var hostsVoice: Bool { startsVoiceRooms != false && navigation?.voiceEnabled != false }
+}
+
 struct EventDates: View {
     @Environment(\.timeZone) private var viewerZone
     let dates: EventTime
@@ -114,8 +123,10 @@ struct EventDates: View {
                 Label("Date Poll Open", systemImage: "calendar.badge.clock")
             } else {
                 dateLine
-                if let location = TimeZone(identifier: zone), location.identifier != viewerZone.identifier {
-                    Text(verbatim: zone).font(.caption).foregroundStyle(.secondary)
+                if let location = TimeZone(identifier: zone),
+                    let name = location.nameWhenForeign(device: viewerZone)
+                {
+                    Text(verbatim: name).font(.caption).foregroundStyle(.secondary)
                     dateLine.environment(\.timeZone, location).foregroundStyle(.secondary)
                 }
             }
