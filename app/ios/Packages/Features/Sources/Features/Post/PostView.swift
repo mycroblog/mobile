@@ -82,8 +82,7 @@ struct PostView: View {
                 }
                 if let socialModel {
                     SocialPostControls(
-                        model: socialModel, item: item, open: related, contentVisible: !isContentHidden,
-                        focused: isFocused
+                        model: socialModel, item: item, open: related, contentVisible: !isContentHidden
                     )
                     .id(post.id)
                 } else if !isContentHidden, !post.reactions.isEmpty {
@@ -142,7 +141,8 @@ struct PostView: View {
                                 // All of it, whatever height a list proposes for the row.
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if let poll = post.poll { PollSummary(poll: poll) }
+                        // Below, the actions of a signed-in reader take the votes of an open poll.
+                        if let poll = post.poll, socialModel == nil || !poll.isOpen() { PollView(poll: poll) }
                         if let card = post.card {
                             PostLinkPreview(card: card, hidden: post.isSensitive && !isMediaShown)
                             if post.isSensitive && card.image != nil {
@@ -262,7 +262,7 @@ struct PostView: View {
 
     private var time: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(post.createdAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
+            PostAge(date: post.createdAt)
             if post.isEdited { Text("Edited") }
         }
         .font(.subheadline)
@@ -320,6 +320,21 @@ struct PostView: View {
             if let finished = current, let url = finished.link.url { links.append((finished.title, url)) }
         }
         return links
+    }
+}
+
+/// How long ago a post was written, which moves on while the post stays on screen.
+struct PostAge: View {
+    let date: Date
+
+    var body: some View {
+        TimelineView(.everyMinute) { _ in
+            if Date.now.timeIntervalSince(date) < 60 {
+                Text("Now")
+            } else {
+                Text(date, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
+            }
+        }
     }
 }
 

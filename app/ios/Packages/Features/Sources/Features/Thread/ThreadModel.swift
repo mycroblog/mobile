@@ -33,8 +33,12 @@ public final class ThreadModel {
     /// The posts whose hidden media the reader showed, by post ID.
     public private(set) var shownMedia: Set<String> = []
     @ObservationIgnored private let sync: any ReaderSync
-    @ObservationIgnored private var didRefreshOnOpen = false
-    @ObservationIgnored private var isWorking = false
+    /// Whether the store could not be read. ``reopen()`` reads it again.
+    public private(set) var storeFailed = false
+    /// Changes when the store has to be read again: the screen runs the model once for each value.
+    public private(set) var attempt = 0
+    /// The request belongs to the model, not to the screen that asked for it: leaving the screen does not cancel it.
+    @ObservationIgnored private var refreshing: Task<Void, Never>?
 
     /// The model of the thread of the post `postID` of `context`, kept in step by `sync`.
     public init(postID: String, context: ReaderContext, sync: any ReaderSync) {
@@ -46,8 +50,8 @@ public final class ThreadModel {
     /// The opened post, once the store has it.
     public var focus: ThreadItem? { items.first { $0.entry.role == .focus } }
 
-    /// Shows the store's thread and follows its changes until the task is cancelled; the first time, it also reads the
-    /// thread from the server. The screen runs it while it is shown.
+    /// Shows the store's thread and follows its changes until the task is cancelled, and reads the thread from the
+    /// server: no stream delivers its replies (ADR-0008 §4). The screen runs it each time it is shown.
     public func run() async {
         if !hasReadStore {
             let states = (try? await sync.store.displayStates(in: context)) ?? [:]
@@ -57,11 +61,14 @@ public final class ThreadModel {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.observeStore() }
             group.addTask { await self.observeDisplayStates() }
-            if !didRefreshOnOpen {
-                didRefreshOnOpen = true
-                group.addTask { await self.refresh() }
-            }
+            group.addTask { await self.refresh() }
         }
+    }
+
+    /// Reads the store again after it failed.
+    public func reopen() {
+        storeFailed = false
+        attempt += 1
     }
 
     /// Follows what the reader opened or showed, which another screen of the same post may change.
@@ -81,40 +88,51 @@ public final class ThreadModel {
                 wasLoaded = snapshot.wasLoaded
                 isGone = snapshot.isGone
                 hasReadStore = true
+                storeFailed = false
             }
         } catch {
+            guard !Task.isCancelled else { return }
             hasReadStore = true
+            storeFailed = true
         }
     }
 
     /// Whether the thread can be read now: nothing is being read, and the rate limit allows it.
     public var canRefresh: Bool {
-        if isWorking { return false }
+        if refreshing != nil { return false }
         if case .failed(_, let retryAt?) = status, retryAt > .now { return false }
         return true
     }
 
-    /// Reads the post and its thread again; used when the thread is opened, pulled to refresh, and tried again.
+    /// Reads the post and its thread again; used when the thread is shown, pulled to refresh, and tried again. A call
+    /// while it is being read waits for that answer.
     public func refresh() async {
+        if let refreshing { return await refreshing.value }
         guard canRefresh else { return }
-        isWorking = true
         status = .refreshing
-        defer { isWorking = false }
+        let work = Task {
+            status = await read()
+            refreshing = nil
+        }
+        refreshing = work
+        await work.value
+    }
+
+    /// Reads the thread, and says what the screen shows after it.
+    private func read() async -> Status {
         do {
             try await sync.refreshThread(of: postID, in: context)
-            status = .idle
+            return .idle
         } catch is CancellationError {
-            status = .idle
-        } catch let error as TimelineLoadError {
+            return .idle
+        } catch TimelineLoadError.notFound {
             // A post that is gone says so from the store; it is not a failure to try again.
-            if error == .notFound {
-                isGone = true
-                status = .idle
-            } else {
-                status = .failed(error, retryAt: Self.retryDate(for: error))
-            }
+            isGone = true
+            return .idle
+        } catch let error as TimelineLoadError {
+            return .failed(error, retryAt: Self.retryDate(for: error))
         } catch {
-            status = .failed(.invalidAnswer, retryAt: nil)
+            return .failed(.invalidAnswer, retryAt: nil)
         }
     }
 

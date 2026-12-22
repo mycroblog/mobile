@@ -252,6 +252,7 @@ struct TimelineSyncTests {
         let snapshot = try await snapshot()
         #expect(snapshot.items.count == 1000)
         #expect(!snapshot.hasOlder)
+        #expect(snapshot.isCutShort)
         big.forgetRequests()
         try await sync.loadOlder(.local, in: .test)
         #expect(!big.cursors.contains(StubServer.cursor(after: last)), "an older page followed the cut entries")

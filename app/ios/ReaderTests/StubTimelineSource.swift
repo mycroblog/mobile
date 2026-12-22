@@ -40,6 +40,9 @@ import Foundation
         return PostPage(posts: ids.map(Self.post), accounts: [Self.author], entryIDs: ids, nextCursor: next)
     }
 
+    /// Makes the next request fail with `error`.
+    func fail(with error: TimelineLoadError) { failures.append(error) }
+
     /// Lets the requests that wait go on.
     func release() {
         isHeld = false

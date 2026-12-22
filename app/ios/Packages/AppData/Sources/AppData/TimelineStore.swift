@@ -120,6 +120,9 @@ public final class TimelineStore: ReaderStore {
         migrator.registerMigration("v9: mute metadata") { db in
             try db.execute(sql: "ALTER TABLE socialEntry ADD COLUMN mute BLOB")
         }
+        migrator.registerMigration("v10: timelines cut short") { db in
+            try db.execute(sql: "ALTER TABLE timelineState ADD COLUMN isCutShort INTEGER NOT NULL DEFAULT 0")
+        }
         return migrator
     }
 
@@ -257,7 +260,7 @@ public final class TimelineStore: ReaderStore {
         let ids = try entryIDs(db, timeline: timeline, context: context)
         let state = try Row.fetchOne(
             db,
-            sql: "SELECT olderCursor, reachedEnd FROM timelineState WHERE context = ? AND timeline = ?",
+            sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
             arguments: [context.key, timeline.rawValue])
         let (posts, accounts) = try records(db, ids: ids, context: context)
         let cursor: String? = state.flatMap { $0["olderCursor"] as String? }
@@ -265,7 +268,8 @@ public final class TimelineStore: ReaderStore {
         return TimelineSnapshot(
             items: ids.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) },
             hasOlder: cursor != nil && !reachedEnd,
-            wasLoaded: state != nil
+            wasLoaded: state != nil,
+            isCutShort: state.flatMap { $0["isCutShort"] as Bool? } ?? false
         )
     }
 
@@ -375,15 +379,20 @@ public final class TimelineStore: ReaderStore {
     struct PagingState: Sendable, Equatable {
         var olderCursor: String?
         var reachedEnd: Bool
+        /// Whether the end is where the store let older entries go, not the end of the server's list.
+        var isCutShort = false
     }
 
     func pagingState(of timeline: PublicTimeline, in context: ReaderContext) async throws -> PagingState? {
         try await writer.read { db in
             try Row.fetchOne(
                 db,
-                sql: "SELECT olderCursor, reachedEnd FROM timelineState WHERE context = ? AND timeline = ?",
+                sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
                 arguments: [context.key, timeline.rawValue]
-            ).map { PagingState(olderCursor: $0["olderCursor"], reachedEnd: $0["reachedEnd"]) }
+            ).map {
+                PagingState(
+                    olderCursor: $0["olderCursor"], reachedEnd: $0["reachedEnd"], isCutShort: $0["isCutShort"])
+            }
         }
     }
 
@@ -515,10 +524,12 @@ public final class TimelineStore: ReaderStore {
             }
             try db.execute(
                 sql: """
-                    INSERT OR REPLACE INTO timelineState (context, timeline, olderCursor, reachedEnd)
-                    VALUES (?, ?, ?, ?)
+                    INSERT OR REPLACE INTO timelineState (context, timeline, olderCursor, reachedEnd, isCutShort)
+                    VALUES (?, ?, ?, ?, ?)
                     """,
-                arguments: [context.key, timeline.rawValue, paging.olderCursor, paging.reachedEnd])
+                arguments: [
+                    context.key, timeline.rawValue, paging.olderCursor, paging.reachedEnd, paging.isCutShort,
+                ])
         }
     }
 
@@ -600,7 +611,7 @@ public final class TimelineStore: ReaderStore {
                 arguments: [maxThreads])
             try db.execute(
                 sql: """
-                    UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1
+                    UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1, isCutShort = 1
                     WHERE EXISTS (
                         SELECT 1 FROM timelineEntry e
                         WHERE e.context = timelineState.context AND e.timeline = timelineState.timeline

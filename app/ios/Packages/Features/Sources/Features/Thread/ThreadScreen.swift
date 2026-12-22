@@ -13,6 +13,7 @@ struct ThreadScreen: View {
     let back: () -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     /// How far each level of replies is indented.
     @ScaledMetric(relativeTo: .body) private var indentStep: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var replyLineWidth: CGFloat = 2
@@ -34,7 +35,10 @@ struct ThreadScreen: View {
             )
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
-            .task { await model.run() }
+            .task(id: model.attempt) { await model.run() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await model.refresh() } }
+            }
             .onDisappear { revealedFilter = nil }
     }
 
@@ -49,14 +53,18 @@ struct ThreadScreen: View {
                     .buttonStyle(.borderedProminent)
             }
         } else if model.items.isEmpty {
-            if case .failed(let error, let retryAt) = model.status {
+            if model.storeFailed {
+                FailureView(
+                    message: String(localized: "Could not read the posts kept on this device. Check its free space.")
+                ) { model.reopen() }
+            } else if case .failed(let error, let retryAt) = model.status {
                 ScrollView {
                     ContentUnavailableView {
                         Label("Could Not Load the Post", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(error.threadMessage(host: model.context.host))
                     } actions: {
-                        ThreadRetryButton(retryAt: retryAt, retry: retry)
+                        RetryButton(retryAt: retryAt, retry: retry)
                             .buttonStyle(.borderedProminent)
                     }
                     .containerRelativeFrame(.vertical)
@@ -89,7 +97,7 @@ struct ThreadScreen: View {
                     Text(error.threadMessage(host: model.context.host))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    ThreadRetryButton(retryAt: retryAt, retry: retry)
+                    RetryButton(retryAt: retryAt, retry: retry)
                         .buttonStyle(.bordered)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -165,26 +173,6 @@ struct ThreadScreen: View {
 
     private func retry() {
         Task { await model.refresh() }
-    }
-}
-
-/// "Try Again", disabled with the time left until the rate limit allows it.
-private struct ThreadRetryButton: View {
-    let retryAt: Date?
-    let retry: () -> Void
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let waiting = retryAt.map { $0 > context.date } ?? false
-            Button(action: retry) {
-                if waiting, let retryAt {
-                    Text("Try Again in \(Text(retryAt, style: .timer))")
-                } else {
-                    Text("Try Again")
-                }
-            }
-            .disabled(waiting)
-        }
     }
 }
 

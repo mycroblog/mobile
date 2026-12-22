@@ -11,7 +11,6 @@ struct SocialPostControls: View {
     @State private var detail: PostDetail?
     @State private var reacting = false
     let contentVisible: Bool
-    let focused: Bool
     @ScaledMetric private var targetSize: CGFloat = 44
     @State private var confirmed: Post?
     @Environment(\.openAuthor) private var openAuthor
@@ -37,12 +36,12 @@ struct SocialPostControls: View {
             if contentVisible, let room = post.voiceRoomID, let openVoiceRoom {
                 Button("Open Voice Room", systemImage: "headphones") { openVoiceRoom.open(room) }
             }
-            if focused, contentVisible, let poll = post.poll, poll.accepts([0]) {
-                PollBallot(poll: poll) { choices in
-                    act(.vote(poll: poll.id, choices: choices))
-                }
-                .id(poll.id)
-                .disabled(updating)
+            // The post itself shows a poll that takes no vote from the reader. This one turns into its results here.
+            if contentVisible, item.post.poll?.isOpen() == true, let poll = post.poll {
+                PollView(poll: poll) { choices in act(.vote(poll: poll.id, choices: choices)) }
+                    .id(poll.id)
+                    .disabled(updating)
+                    .padding(.vertical, 4)
             }
             if contentVisible, !post.reactions.isEmpty {
                 PostReactions(post: post, send: act)
@@ -64,7 +63,7 @@ struct SocialPostControls: View {
                 Text("A boost needs approval from the author.")
             }
             if updating { ProgressView() }
-            if let pending { PendingActionRow(model: model, item: pending) }
+            if let pending, pending.failed { PendingActionRow(model: model, item: pending) }
             if let error { Text(verbatim: error).foregroundStyle(.red) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -300,59 +299,6 @@ struct PendingActionRow: View {
             do {
                 if retry { try await outbox.retry(item.id) } else { try await outbox.discard(item.id) }
             } catch { self.error = socialError(error) }
-        }
-    }
-}
-
-struct PollSummary: View {
-    let poll: PostPoll
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(poll.options.indices, id: \.self) { index in
-                HStack {
-                    if poll.ownVotes.contains(index) {
-                        Image(systemName: "checkmark.circle.fill").accessibilityLabel("Your choice")
-                    }
-                    Text(verbatim: poll.options[index].title)
-                    Spacer()
-                    if let count = poll.options[index].votes { Text(count, format: .number) }
-                }
-            }
-            Text("\(poll.votes) votes").font(.caption)
-            if poll.expired { Text("Poll closed").font(.caption) }
-        }
-    }
-}
-
-private struct PollBallot: View {
-    let poll: PostPoll
-    let submit: ([Int]) -> Void
-    @State private var choices: Set<Int> = []
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            ForEach(poll.options.indices, id: \.self) { index in
-                Button {
-                    if choices.contains(index) {
-                        choices.remove(index)
-                    } else if poll.multiple {
-                        choices.insert(index)
-                    } else {
-                        choices = [index]
-                    }
-                } label: {
-                    Label(
-                        poll.options[index].title,
-                        systemImage: choices.contains(index) ? "checkmark.circle.fill" : "circle")
-                }
-                .accessibilityAddTraits(choices.contains(index) ? .isSelected : [])
-            }
-            Button("Vote") {
-                if poll.accepts(choices) { submit(choices.sorted()) }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!poll.accepts(choices))
         }
     }
 }

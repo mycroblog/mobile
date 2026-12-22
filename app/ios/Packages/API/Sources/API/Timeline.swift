@@ -208,6 +208,7 @@ extension Post {
                 multiple: value.multiple, voted: value.voted == true, ownVotes: value.ownVotes ?? [],
                 expired: value.expired,
                 expiresAt: value.expiresAt, votes: value.votesCount)
+            poll?.voters = value.votersCount
         }
     }
 

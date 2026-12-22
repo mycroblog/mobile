@@ -12,11 +12,19 @@ public final class TimelineModel {
         case idle
         /// The newest posts are being read.
         case refreshing
-        /// An older page is being read.
-        case loadingOlder
         /// Reading failed for `error`; trying again is allowed from `retryAt` on, or at once when it is nil.
         case failed(TimelineLoadError, retryAt: Date?)
     }
+
+    /// What the end of the list shows.
+    public enum OlderPage: Hashable, Sendable {
+        case idle, loading
+        /// Reading the page failed for `error`; trying again is allowed from `retryAt` on, or at once when it is nil.
+        case failed(TimelineLoadError, retryAt: Date?)
+    }
+
+    /// How long a timeline that no stream follows counts as current.
+    static let freshness: TimeInterval = 300
 
     public let timeline: PublicTimeline
     public let context: ReaderContext
@@ -27,6 +35,16 @@ public final class TimelineModel {
     /// Whether the store has ever held the timeline.
     public private(set) var wasLoaded = false
     public private(set) var status: Status = .idle
+    /// The end of the list, apart from its head: a page older than the last post, or why reading it failed.
+    public private(set) var older: OlderPage = .idle
+    /// How many older pages arrived, so that the end of the list asks again after a page that added no visible post.
+    public private(set) var olderPages = 0
+    /// Whether the older posts were cut from the store, so that the last post shown is not the oldest one.
+    public private(set) var isCutShort = false
+    /// Whether the store could not be read. ``reopen()`` reads it again.
+    public private(set) var storeFailed = false
+    /// Changes when the store has to be read again: the screen runs the model once for each value.
+    public private(set) var attempt = 0
     /// Where the reader was when the screen was last left, read once from the store.
     public private(set) var savedPosition: ReadingPosition?
     /// Whether the store has been read, so that the saved position can be restored.
@@ -38,8 +56,10 @@ public final class TimelineModel {
 
     @ObservationIgnored private let sync: any ReaderSync
     @ObservationIgnored private let onUnavailable: () -> Void
-    @ObservationIgnored private var didRefreshOnOpen = false
-    @ObservationIgnored private var isWorking = false
+    /// When the newest posts last arrived; a request that was interrupted does not count.
+    @ObservationIgnored private var refreshedAt: Date?
+    /// The request belongs to the model, not to the screen that asked for it: leaving the screen does not cancel it.
+    @ObservationIgnored private var refreshing: Task<Void, Never>?
 
     /// The model of `timeline` of `context`, kept in step by `sync`; `onUnavailable` is called when the server
     /// answers that it does not offer the timeline.
@@ -55,8 +75,9 @@ public final class TimelineModel {
         self.onUnavailable = onUnavailable
     }
 
-    /// Shows the store's timeline and follows its changes until the task is cancelled; the first time, it also
-    /// refreshes the timeline from the server (ADR-0008 §3). The screen runs it while it is shown.
+    /// Shows the store's timeline and follows its changes until the task is cancelled; until the timeline was read from
+    /// the server, and when what no stream follows is old, it also refreshes it (ADR-0008 §3). The screen runs it while
+    /// it is shown.
     public func run() async {
         if !hasReadStore {
             savedPosition = try? await sync.store.readingPosition(of: timeline, in: context)
@@ -67,11 +88,21 @@ public final class TimelineModel {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.observeStore() }
             group.addTask { await self.observeDisplayStates() }
-            if !didRefreshOnOpen {
-                didRefreshOnOpen = true
-                group.addTask { await self.refresh() }
-            }
+            group.addTask { await self.refreshIfStale() }
         }
+    }
+
+    /// Refreshes a timeline that was never read from the server, or that no stream keeps current. The screen calls it
+    /// when it is shown and when the app comes back.
+    public func refreshIfStale() async {
+        if let refreshedAt, context.isSignedIn || refreshedAt.timeIntervalSinceNow > -Self.freshness { return }
+        await refresh()
+    }
+
+    /// Reads the store again after it failed.
+    public func reopen() {
+        storeFailed = false
+        attempt += 1
     }
 
     // The same model can be visible in multiple windows. Each visible window keeps one subscription alive;
@@ -124,63 +155,90 @@ public final class TimelineModel {
                 items = snapshot.items
                 hasOlder = snapshot.hasOlder
                 wasLoaded = snapshot.wasLoaded
+                isCutShort = snapshot.isCutShort
                 hasReadStore = true
+                storeFailed = false
             }
         } catch {
+            guard !Task.isCancelled else { return }
             hasReadStore = true
+            storeFailed = true
         }
     }
 
     /// Whether the newest posts can be read now: nothing is being read, and the rate limit allows it.
     public var canRefresh: Bool {
-        if isWorking { return false }
+        if refreshing != nil { return false }
         if case .failed(_, let retryAt?) = status, retryAt > .now { return false }
         return true
     }
 
-    /// Reads the newest posts; used when the timeline is opened, pulled to refresh, and tried again.
+    /// Reads the newest posts; used when the timeline is opened, pulled to refresh, and tried again. A call while they
+    /// are being read waits for that answer.
     public func refresh() async {
+        if let refreshing { return await refreshing.value }
         guard canRefresh else { return }
-        await perform(.refreshing) { [sync, timeline, context] in
-            try await sync.refresh(timeline, in: context)
+        status = .refreshing
+        let work = Task {
+            let result = await load { [sync, timeline, context] in try await sync.refresh(timeline, in: context) }
+            switch result {
+            case .success: refreshedAt = .now
+            case .failure(let error): status = .failed(error, retryAt: Self.retryDate(for: error))
+            case nil: break
+            }
+            if status == .refreshing { status = .idle }
+            refreshing = nil
         }
+        refreshing = work
+        await work.value
     }
 
-    /// Reads the page older than the last post; used when the reader scrolls to the end.
+    /// Reads the page older than the last post; used at the end of the list, and to try a page that failed again. The
+    /// sync puts it in line with a refresh.
     public func loadOlder() async {
-        guard hasOlder, canRefresh else { return }
-        if case .failed = status { return }
-        await perform(.loadingOlder) { [sync, timeline, context] in
-            try await sync.loadOlder(timeline, in: context)
+        guard hasOlder, older != .loading else { return }
+        if case .failed(_, let retryAt?) = older, retryAt > .now { return }
+        older = .loading
+        let result = await load { [sync, timeline, context] in try await sync.loadOlder(timeline, in: context) }
+        switch result {
+        case .success:
+            olderPages += 1
+            older = .idle
+        case .failure(let error): older = .failed(error, retryAt: Self.retryDate(for: error))
+        case nil: older = .idle
         }
     }
 
-    /// Tries again what failed, once the rate limit allows it.
-    public func retry() async {
-        guard case .failed = status, canRefresh else { return }
-        let older = wasLoaded && !items.isEmpty && hasOlder && isOlderFailure
-        status = .idle
-        if older { await loadOlder() } else { await refresh() }
+    /// Why the older page failed, while it did.
+    var olderFailure: TimelineLoadError? {
+        if case .failed(let error, _) = older { error } else { nil }
     }
 
-    @ObservationIgnored private var isOlderFailure = false
+    /// When the server allows trying the older page again.
+    var olderRetryAt: Date? {
+        if case .failed(_, let retryAt) = older { retryAt } else { nil }
+    }
 
-    private func perform(_ working: Status, _ operation: @escaping @Sendable () async throws -> Void) async {
-        isWorking = true
-        status = working
-        defer { isWorking = false }
+    /// Tries the newest posts again, once the rate limit allows it.
+    public func retry() async {
+        guard case .failed = status else { return }
+        await refresh()
+    }
+
+    /// The outcome of `operation`, or nil when it was cancelled.
+    private func load(
+        _ operation: @escaping @Sendable () async throws -> Void
+    ) async -> Result<Void, TimelineLoadError>? {
         do {
             try await operation()
-            status = .idle
+            return .success(())
         } catch is CancellationError {
-            status = .idle
+            return nil
         } catch let error as TimelineLoadError {
-            isOlderFailure = working == .loadingOlder
-            status = .failed(error, retryAt: Self.retryDate(for: error))
             if error == .notFound, timeline != .home { onUnavailable() }
+            return .failure(error)
         } catch {
-            isOlderFailure = working == .loadingOlder
-            status = .failed(.invalidAnswer, retryAt: nil)
+            return .failure(.invalidAnswer)
         }
     }
 

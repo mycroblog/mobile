@@ -6,6 +6,8 @@ struct OlderPages: View {
     let hasOlder: Bool
     let loading: Bool
     let failure: String?
+    /// When the server allows trying a failed page again, or nil when it does at once.
+    var retryAt: Date?
     /// Changes with every page that arrives, so that a page that adds no visible row is followed by the next one.
     let page: AnyHashable
     let load: () async -> Void
@@ -20,7 +22,7 @@ struct OlderPages: View {
             if let failure {
                 VStack(spacing: 8) {
                     Text(verbatim: failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Try Again") { Task { await load() } }.buttonStyle(.bordered)
+                    RetryButton(retryAt: retryAt) { Task { await load() } }.buttonStyle(.bordered)
                 }
             } else if hasOlder || loading {
                 ProgressView()
@@ -48,6 +50,27 @@ struct FailureView: View {
             Text(verbatim: message)
         } actions: {
             Button("Try Again") { Task { await retry() } }.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// "Try Again", disabled with the time left until the rate limit allows it.
+struct RetryButton: View {
+    let retryAt: Date?
+    var title: LocalizedStringKey = "Try Again"
+    let retry: () -> Void
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let waiting = retryAt.map { $0 > context.date } ?? false
+            Button(action: retry) {
+                if waiting, let retryAt {
+                    Text("Try Again in \(Text(retryAt, style: .timer))")
+                } else {
+                    Text(title)
+                }
+            }
+            .disabled(waiting)
         }
     }
 }
