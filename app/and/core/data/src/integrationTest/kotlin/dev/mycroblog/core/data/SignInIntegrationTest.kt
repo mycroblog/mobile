@@ -733,7 +733,10 @@ class SignInIntegrationTest {
                 assertEquals(post, received.first { it.type == "boost" }.post?.post?.id)
                 assertEquals("@ren", received.first { it.type == "follow" }.account?.handle)
                 assertFalse(mentioned.read)
-                val unread = withTimeout(10_000) { state.first { it.unreadCount >= 4 }.unreadCount }
+                withTimeout(10_000) { state.first { it.unreadCount >= 4 } }
+                // The count follows its row, and notifications of an earlier run can make up the four before that.
+                assertEquals(TimelineLoad.Loaded, notifications.refresh(context))
+                val unread = state.first().unreadCount
                 assertEquals(NotificationChange(), notifications.markRead(context, listOf(mentioned.id)))
                 withTimeout(10_000) {
                     rows.first { items -> items.any { it.id == mentioned.id && it.read } }
