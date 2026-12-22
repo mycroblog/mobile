@@ -110,7 +110,6 @@
     <string name="voice_tag_limit">ハッシュタグは%1$d個以内にしてください</string>
     <string name="voice_capacity_error">2以上の数を入力してください</string>
     <string name="voice_capacity_hint">空欄の場合はサーバーの上限になります</string>
-    <string name="voice_language_default">いつもの投稿の言語</string>
     <plurals name="voice_people">
         <item quantity="other">%1$d人</item>
     </plurals>

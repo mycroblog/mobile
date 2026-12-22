@@ -62,6 +62,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -122,6 +123,7 @@ class SignInIntegrationTest {
         preferences = ReaderPreferences(folder.newFolder())
         readers = ReaderRepository(engine, preferences.store)
         accounts = AccountRepository(engine, preferences.store, vault, oauth, database, readers, revocations)
+        accounts.deviceLocale = { Locale.JAPAN }
     }
 
     @After

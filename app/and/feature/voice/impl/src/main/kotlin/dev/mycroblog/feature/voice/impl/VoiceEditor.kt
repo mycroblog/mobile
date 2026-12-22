@@ -21,12 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,12 +37,13 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.SwitchRow
 import dev.mycroblog.core.designsystem.characters
+import dev.mycroblog.core.designsystem.deviceLanguages
+import dev.mycroblog.core.designsystem.languageName
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.VoiceSettings
 import dev.mycroblog.core.social.EmojiDialog
 import dev.mycroblog.core.social.rememberEmojiCatalog
-import java.util.Locale
 
 /** The form of a room. It closes only once the server has opened or changed the room. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +97,8 @@ private fun RoomForm(
     var publishes by rememberSaveable { mutableStateOf(false) }
     // The post says the name of the room until the person writes their own.
     var post by rememberSaveable { mutableStateOf<String?>(null) }
-    var language by rememberSaveable { mutableStateOf("") }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val language = chosen ?: model.postLanguage
     val hashtags = tags.split(Regex("[,\\s]+")).map { it.removePrefix("#") }.filter(String::isNotBlank)
     val linked = new && visibility in LINKED
     val value = VoiceSettings(
@@ -181,17 +181,10 @@ private fun RoomForm(
                 )
                 ChoiceField(
                     stringResource(R.string.voice_language),
-                    listOf("") + deviceLanguages(),
+                    (listOf(model.postLanguage) + deviceLanguages()).distinct(),
                     language,
-                    { tag ->
-                        if (tag.isEmpty()) {
-                            stringResource(R.string.voice_language_default)
-                        } else {
-                            val reader = LocalConfiguration.current.locales[0]
-                            Locale.forLanguageTag(tag).getDisplayName(reader)
-                        }
-                    },
-                    { language = it },
+                    { languageName(it) },
+                    { chosen = it },
                 )
             }
         }
@@ -237,12 +230,6 @@ private fun IconRow(context: ReaderContext, icon: String, change: (String) -> Un
 /** The icon of a room as the picker writes it. */
 internal fun iconCode(icon: String): String =
     if (icon.isNotEmpty() && icon.all { it.code < ASCII_END }) ":$icon:" else icon
-
-@Composable
-private fun deviceLanguages(): List<String> {
-    val locales = LocalConfiguration.current.locales
-    return remember(locales) { List(locales.size()) { locales[it].language }.distinct() }
-}
 
 /** Who a setting of a room lets in, or a sentence for a value of a newer server. */
 internal fun scopeLabel(value: String): Int = when (value) {

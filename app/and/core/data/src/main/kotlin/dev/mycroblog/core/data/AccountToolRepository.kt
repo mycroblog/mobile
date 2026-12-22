@@ -59,6 +59,7 @@ import dev.mycroblog.core.model.Membership
 import dev.mycroblog.core.model.MembershipEnd
 import dev.mycroblog.core.model.MembershipRefusal
 import dev.mycroblog.core.model.MembershipState
+import dev.mycroblog.core.model.NO_LANGUAGE
 import dev.mycroblog.core.model.NoticeChannel
 import dev.mycroblog.core.model.NoticeDelivery
 import dev.mycroblog.core.model.NoticeKind
@@ -76,6 +77,7 @@ import dev.mycroblog.core.model.RestrictionKind
 import dev.mycroblog.core.model.RetentionPolicy
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.ToolPage
+import dev.mycroblog.core.model.chosenLanguage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import java.io.IOException
@@ -344,7 +346,7 @@ private fun ApiPreferences.toModel() = AccountPreferences(
         Interaction.QUOTE to defaultInteractionPolicy.quote.toModel(),
     ).mapNotNull { (interaction, rule) -> rule?.let { interaction to it } }.toMap(),
     visibility = defaultVisibility.toModel(),
-    postLanguage = defaultPostLanguage,
+    postLanguage = defaultPostLanguage.chosenLanguage(),
     requireDescriptions = requireMediaDescription,
     display = displayOptions(),
 )
@@ -367,7 +369,7 @@ private fun PreferenceChange.request() = when (this) {
     is PreferenceChange.Visibility ->
         UpdatePreferencesRequest(defaultVisibility = Visibility.valueOf(visibility.name))
 
-    is PreferenceChange.PostLanguage -> UpdatePreferencesRequest(defaultPostLanguage = language)
+    is PreferenceChange.PostLanguage -> UpdatePreferencesRequest(defaultPostLanguage = language ?: NO_LANGUAGE)
 
     is PreferenceChange.RequireDescriptions -> UpdatePreferencesRequest(requireMediaDescription = on)
 

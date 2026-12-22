@@ -1,5 +1,6 @@
 package dev.mycroblog.core.data
 
+import android.os.LocaleList
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -40,12 +41,14 @@ import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.newPostLanguage
 import dev.mycroblog.core.model.offeredSignedInTimelines
 import dev.mycroblog.core.model.used
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpHeaders
 import java.io.IOException
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +88,9 @@ class AccountRepository @Inject constructor(
 ) : Accounts {
     internal val accountStreams = AccountStreams { contextClient(engine, this, it) }
     private val now: () -> Long = System::currentTimeMillis
+
+    /** The first language that the person prefers. Locale.getDefault() is one that the app has texts for. */
+    internal var deviceLocale: () -> Locale = { LocaleList.getDefault()[0] }
     private val sessions = mutableMapOf<String, AccountSession>()
     private val sessionsLock = Mutex()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -419,6 +425,10 @@ class AccountRepository @Inject constructor(
         val data = preferences.data.first()[stringPreferencesKey("posting:${context.key}")] ?: return null
         return StoreJson.decodeFromString(data)
     }
+
+    /** The language of a new post, unless one is [chosen] for it. */
+    internal suspend fun newPostLanguage(context: ReaderContext, chosen: String? = null): String =
+        (posting(context) ?: PostingDefaults()).newPostLanguage(deviceLocale(), chosen)
 
     internal suspend fun muteServer(context: ReaderContext, domain: String) {
         writeIfSignedIn(context) { database.timelines().setMutedServer(mutedServer(context, domain)) }

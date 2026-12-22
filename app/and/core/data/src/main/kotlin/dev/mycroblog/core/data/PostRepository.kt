@@ -120,7 +120,7 @@ class PostRepository(
             id = id,
             context = context.key,
             replyId = replyId,
-            draft = json.encodeToString(draft),
+            draft = json.encodeToString(outgoing(context, draft, delivery.kind)),
             createdAt = now(),
             kind = delivery.kind.name,
             time = delivery.time,
@@ -135,6 +135,14 @@ class PostRepository(
         schedule(post)
         id
     }
+
+    /** The [draft] as it is sent: a new post always goes out with a language. */
+    private suspend fun outgoing(context: ReaderContext, draft: PostDraft, kind: DeliveryKind) =
+        if (kind == DeliveryKind.PUBLISH || kind == DeliveryKind.SCHEDULE) {
+            draft.copy(language = accounts.newPostLanguage(context, draft.language))
+        } else {
+            draft
+        }
 
     /** Recover any committed request whose process stopped before WorkManager persisted its request. */
     suspend fun resume() {
@@ -203,15 +211,18 @@ class PostRepository(
     override suspend fun retry(context: ReaderContext, id: String) = edit(context) {
         val old = dao.post(id)?.takeIf { it.context == context.key && it.failure != null } ?: return@edit
         if (old.failure == PostFailure.DRAFT.name) return@edit
+        val before = json.decodeFromString<PostDraft>(old.draft)
+        val draft = outgoing(context, before, DeliveryKind.valueOf(old.kind))
         val post = OutboxEntity(
             id = UUID.randomUUID().toString(),
             context = old.context,
             replyId = old.replyId,
-            draft = old.draft,
+            draft = json.encodeToString(draft),
             createdAt = now(),
             kind = old.kind,
             time = old.time,
-            saved = old.saved,
+            // The draft on the server gets a language that is new to it.
+            saved = old.saved && draft == before,
         )
         if (dao.retry(id, post)) schedule(post)
     }

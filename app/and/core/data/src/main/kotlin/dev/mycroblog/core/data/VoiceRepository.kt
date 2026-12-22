@@ -165,7 +165,7 @@ class VoiceRepository @Inject constructor(
             VoiceRoomSpeakers.valueOf(speakers.uppercase()),
             capacity,
             post?.takeIf { visibility in listOf("local", "followers") }?.let {
-                VoiceStartPost(it, postLanguage.trim().takeIf(String::isNotEmpty))
+                VoiceStartPost(it, accounts.newPostLanguage(context, postLanguage))
             },
         )
         call(context) { openVoiceRoom(config) }.model()

@@ -36,6 +36,7 @@ import dev.mycroblog.core.model.ThreadStore
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.model.audiences
+import dev.mycroblog.core.model.chosenLanguage
 import dev.mycroblog.core.model.narrowTo
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import java.util.UUID
@@ -123,6 +124,10 @@ class ComposeViewModel @AssistedInject constructor(
         private set
     var draft by mutableStateOf<PostDraft?>(null)
         private set
+
+    /** The language that the post goes out with, or null for an edited post that has none. */
+    val language: String?
+        get() = draft?.language.chosenLanguage() ?: if (editing) null else defaults.language
 
     /** The text of the draft with its cursor. */
     var body by mutableStateOf(TextFieldValue())

@@ -33,6 +33,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.writeStringUtf8
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CompletableDeferred
@@ -224,6 +225,7 @@ class StoreOrderTest {
         val oauth = OAuthClient(engine, OAuthConfig.Default)
         val accounts =
             AccountRepository(engine, preferences.store, vault, oauth, database, readers, CountingRevocations())
+        accounts.deviceLocale = { Locale.JAPAN }
         sync = TimelineSync(engine, database, readers, accounts)
         threads = ThreadSync(engine, database, accounts)
         notifications = NotificationRepository(engine, database, accounts, sync)

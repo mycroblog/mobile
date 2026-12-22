@@ -12,7 +12,7 @@ data class DisplayOptions(
     val smallCards: Boolean = false,
     val languages: List<String> = emptyList(),
 ) {
-    fun accepts(language: String?) = language.isNullOrEmpty() || language == "und" || languages.isEmpty() ||
+    fun accepts(language: String?) = language.chosenLanguage() == null || languages.isEmpty() ||
         languages.any { it.equals(language, true) }
 }
 
@@ -37,7 +37,8 @@ data class AudienceRule(val automatic: Audience, val manual: Audience? = null) {
 data class AccountPreferences(
     val rules: Map<Interaction, AudienceRule>,
     val visibility: PostVisibility?,
-    val postLanguage: String,
+    /** Null when new posts take the language of the device. */
+    val postLanguage: String?,
     val requireDescriptions: Boolean,
     val display: DisplayOptions,
 )
@@ -46,7 +47,7 @@ data class AccountPreferences(
 sealed interface PreferenceChange {
     data class Rule(val interaction: Interaction, val rule: AudienceRule) : PreferenceChange
     data class Visibility(val visibility: PostVisibility) : PreferenceChange
-    data class PostLanguage(val language: String) : PreferenceChange
+    data class PostLanguage(val language: String?) : PreferenceChange
     data class RequireDescriptions(val on: Boolean) : PreferenceChange
     data class TimelineLanguages(val languages: List<String>) : PreferenceChange
     data class AutoInsert(val on: Boolean) : PreferenceChange
