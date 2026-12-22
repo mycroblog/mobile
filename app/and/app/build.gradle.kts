@@ -57,6 +57,12 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // The empty activity in which a unit test composes.
+    debugImplementation(platform(libs.androidx.compose.bom))
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.kotlinx.serialization.json)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -67,6 +73,7 @@ dependencies {
 }
 
 val navigationFixtures = layout.settingsDirectory.dir("../../shared/fixtures/navigation")
+android.testOptions.unitTests.isIncludeAndroidResources = true
 android.testOptions.unitTests.all { test ->
     test.inputs.dir(navigationFixtures).withPropertyName("navigation").withPathSensitivity(PathSensitivity.RELATIVE)
     test.systemProperty("mycroblog.navigation", navigationFixtures.asFile.absolutePath)

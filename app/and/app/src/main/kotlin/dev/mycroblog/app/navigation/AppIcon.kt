@@ -2,11 +2,13 @@ package dev.mycroblog.app.navigation
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import dev.mycroblog.app.MainActivity
 import dev.mycroblog.app.R
 
 internal enum class AppIcon(
@@ -67,7 +69,7 @@ internal fun AppIcon.stateFor(selected: AppIcon): Int = when {
     else -> PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
 }
 
-internal class LauncherIcons(context: Context) {
+internal class LauncherIcons(private val context: Context) {
     private val manager = context.packageManager
     private val names = AppIcon.entries.associateWith {
         ComponentName(context, context.packageName + ".launcher." + it.alias)
@@ -88,6 +90,7 @@ internal class LauncherIcons(context: Context) {
         }
         val flags = PackageManager.DONT_KILL_APP
         if (changes.isNotEmpty()) {
+            nameTaskByActivity()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 manager.setComponentEnabledSettings(
                     changes.map {
@@ -103,6 +106,18 @@ internal class LauncherIcons(context: Context) {
             }
         }
         check(current() == selected)
+    }
+
+    /**
+     * Android removes a task named by a component that is disabled, DONT_KILL_APP or not, and a task opened from the
+     * launcher is named by its alias. Starting the activity on top of it by its own name renames the task: the
+     * activity is singleTop, so it stays as it is and only receives the intent.
+     */
+    private fun nameTaskByActivity() {
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
     }
 
     private companion object {

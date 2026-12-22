@@ -2,9 +2,6 @@ package dev.mycroblog.app.navigation
 
 import android.Manifest.permission.RECORD_AUDIO
 import android.content.pm.PackageManager
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,8 +44,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -66,14 +61,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
@@ -94,7 +87,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
@@ -452,33 +444,7 @@ private fun ContextRoot(
     // closes the detail shown, one at a time.
     val display = remember {
         movableContentOf { shown: List<NavEntry<NavKey>> ->
-            val listDetail = rememberListDetailSceneStrategy<NavKey>(
-                backNavigationBehavior = BackNavigationBehavior.PopLatest,
-            )
-            if (dev.mycroblog.core.designsystem.LocalReduceMotion.current) {
-                NavDisplay(
-                    shown,
-                    sceneStrategies = listOf(listDetail),
-                    onBack = state::back,
-                    transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                    popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                    predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                )
-            } else {
-                val reading = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-                NavDisplay(
-                    shown,
-                    sceneStrategies = listOf(listDetail),
-                    onBack = state::back,
-                    transitionSpec = {
-                        if (state.switched) ScreenTransitions.fadeThrough() else ScreenTransitions.forward(reading)
-                    },
-                    popTransitionSpec = {
-                        if (state.switched) ScreenTransitions.fadeThrough() else ScreenTransitions.backward(reading)
-                    },
-                    predictivePopTransitionSpec = { ScreenTransitions.predictiveBack() },
-                )
-            }
+            ReaderNavDisplay(shown, switched = { state.switched }, onBack = state::back)
         }
     }
     // The editor and media viewer take the whole window, without the navigation.
