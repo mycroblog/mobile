@@ -26,7 +26,7 @@ struct PostNavigationTests {
         #expect(restored.positions == [Self.first: place])
         restored.open(Self.other)
         #expect(restored.positions.isEmpty)
-        #expect(PostNavigation(rawValue: "+ f r1")?.top == Self.reply)
+        #expect(PostNavigation(rawValue: "+ f r1")?.path == [.thread(Self.reply)])
     }
 
     @Test func theTappedRowKeepsItsDistanceAndStaysVisibleAfterReflow() throws {
@@ -234,7 +234,6 @@ struct PostNavigationTests {
 
         #expect(navigation.selection == nil)
         #expect(navigation.path.isEmpty)
-        #expect(navigation.top == nil)
         #expect(!navigation.isPostOnTop)
     }
 
@@ -244,7 +243,6 @@ struct PostNavigationTests {
         navigation.open(Self.first)
 
         #expect(navigation.selection == Self.first)
-        #expect(navigation.top == Self.first)
         #expect(navigation.isPostOnTop)
     }
 
@@ -253,17 +251,14 @@ struct PostNavigationTests {
         navigation.open(Self.first)
 
         navigation.push(Self.reply)
-        #expect(navigation.top == Self.reply)
-        #expect(navigation.path == [OpenedPost(id: Self.reply)])
+        #expect(navigation.path == [.thread(Self.reply)])
         #expect(navigation.selection == Self.first)
 
         navigation.back()
-        #expect(navigation.top == Self.first)
         #expect(navigation.path.isEmpty)
         #expect(navigation.isPostOnTop)
 
         navigation.back()
-        #expect(navigation.top == nil)
         #expect(!navigation.isPostOnTop)
     }
 
@@ -276,7 +271,6 @@ struct PostNavigationTests {
 
         #expect(navigation.selection == Self.other)
         #expect(navigation.path.isEmpty)
-        #expect(navigation.top == Self.other)
     }
 
     @Test func closingReturnsToTheTimeline() {
@@ -291,6 +285,40 @@ struct PostNavigationTests {
         #expect(!navigation.isPostOnTop)
     }
 
+    @Test func aScreenOpenedFromAThreadGoesOverItAndIsRestored() throws {
+        var navigation = PostNavigation()
+        navigation.open(Self.first)
+        navigation.push(Self.reply)
+        navigation.push(.profile("ann"))
+        navigation.push(.hashtag("tea"))
+        #expect(navigation.path == [.thread(Self.reply), .profile("ann"), .hashtag("tea")])
+        #expect(navigation.topRoute == .hashtag("tea"))
+        #expect(navigation.page == nil)
+
+        var restored = try #require(PostNavigation(rawValue: navigation.rawValue))
+        #expect(restored == navigation)
+        restored.back()
+        #expect(restored.topRoute == .profile("ann"))
+        restored.back()
+        #expect(restored.topRoute == nil)
+        #expect(restored.path == [.thread(Self.reply)])
+    }
+
+    @Test func aScreenOpenedFromTheListIsTheDetailAndBackReturnsToTheList() throws {
+        var navigation = PostNavigation()
+        navigation.open(Self.first)
+        navigation.openPage(.hashtag("tea"))
+        #expect(navigation.selection == nil)
+        #expect(navigation.isPostOnTop)
+        navigation.push(.thread(Self.other))
+        #expect(navigation.pagePath == [.thread(Self.other)])
+        #expect(PostNavigation(rawValue: navigation.rawValue) == navigation)
+        navigation.back()
+        #expect(navigation.topRoute == .hashtag("tea"))
+        navigation.back()
+        #expect(navigation == PostNavigation())
+    }
+
     @Test func theSceneRestoresTheOpenPosts() {
         var navigation = PostNavigation()
         navigation.open(Self.first)
@@ -300,7 +328,6 @@ struct PostNavigationTests {
         let restored = PostNavigation(rawValue: navigation.rawValue)
 
         #expect(restored == navigation)
-        #expect(restored?.top == Self.other)
         #expect(PostNavigation(rawValue: PostNavigation().rawValue) == PostNavigation())
     }
 }

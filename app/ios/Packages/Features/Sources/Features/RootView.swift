@@ -184,10 +184,17 @@ public struct RootView: View {
         }
     }
 
-    private func readerNavigation(_ destination: TopLevelDestination, in context: ReaderContext) -> PostNavigation? {
-        if destination == .notifications, notifications != nil { return notificationNavigations[context] }
+    private func readerStack(_ destination: TopLevelDestination, in context: ReaderContext) -> Binding<PostNavigation>?
+    {
+        if destination == .notifications, notifications != nil {
+            return stack(in: context, saved: $notificationNavigations)
+        }
         guard let model = timelineModel(of: destination) else { return nil }
-        return postNavigation(of: model.timeline, in: context).wrappedValue
+        return postNavigation(of: model.timeline, in: context)
+    }
+
+    private func readerNavigation(_ destination: TopLevelDestination, in context: ReaderContext) -> PostNavigation? {
+        readerStack(destination, in: context)?.wrappedValue
     }
 
     private var tabs: some View {
@@ -227,49 +234,7 @@ public struct RootView: View {
             }
         )
         .environment(\.socialModel, session.social(in: shownContext))
-        .environment(
-            \.openEvent,
-            OpenEvent { id in
-                guard let context = shownContext, context.isSignedIn else { return }
-                socialPaths[context, .events] = [.event(id)]
-                show(.events)
-            }
-        )
-        .environment(
-            \.openVoiceRoom,
-            OpenVoiceRoom { id in
-                guard let context = shownContext, context.isSignedIn else { return }
-                socialPaths[context, .voice] = [.voice(id)]
-                show(.voice)
-            }
-        )
-        .environment(
-            \.openSocial,
-            OpenSocial { route in
-                guard case .destination(let tab) = navigation.selection else { return }
-                guard let context = shownContext, context.isSignedIn else { return }
-                if isReader(tab) {
-                    socialPaths[context, .search] = [route]
-                    show(.search)
-                } else {
-                    socialPaths[context, tab].append(route)
-                }
-            }
-        )
-        .environment(
-            \.openAuthor,
-            OpenAuthor { id in
-                guard let context = shownContext, context.isSignedIn else { return }
-                if case .destination(let tab) = navigation.selection,
-                    [.search, .directMessages, .profile, .bookmarks, .favourites, .lists, .announcements].contains(tab)
-                {
-                    socialPaths[context, tab].append(.profile(id))
-                    return
-                }
-                socialPaths[context, .profile] = id == context.accountID ? [] : [.profile(id)]
-                show(.profile)
-            }
-        )
+        .opensScreens(OpenSocial(open: open))
         .opensLinksInAppBrowser()
         .fullScreenCover(item: $mediaViewer) { request in
             MediaViewer(
@@ -338,7 +303,9 @@ public struct RootView: View {
         // them, which only the container that holds them can move. The tabs keep their place, with or without it.
         VStack(spacing: 0) {
             if let call = session.voiceCalls.current, let entry = call.join,
-                CallBar.isNeeded(for: call.account.context, in: shownContext, at: navigation.selection)
+                CallBar.isNeeded(
+                    for: call.account.context, room: (call.room ?? call.join?.room)?.id, in: shownContext,
+                    at: navigation.selection, over: topRoute)
             {
                 CallBar(call: call) { open(call) }.id(entry.session)
             }
@@ -419,6 +386,25 @@ public struct RootView: View {
             tabsChangedAt = .now
             if savedNavigation != nil { savedNavigation = navigation.rawValue }
         }
+    }
+
+    /// Opens a screen over the one shown, in the same tab, so that going back returns to it.
+    private func open(_ route: SocialRoute) {
+        guard let context = shownContext, context.isSignedIn,
+            case .destination(let destination) = navigation.selection
+        else { return }
+        if isReader(destination) {
+            readerStack(destination, in: context)?.wrappedValue.push(route)
+        } else {
+            socialPaths[context, destination].append(route)
+        }
+    }
+
+    /// The screen on top of the tab shown, when it is not the root of the tab.
+    private var topRoute: SocialRoute? {
+        guard let context = shownContext, case .destination(let destination) = navigation.selection else { return nil }
+        return isReader(destination)
+            ? readerNavigation(destination, in: context)?.topRoute : socialPaths[context, destination].last
     }
 
     private func open(_ call: VoiceModel) {

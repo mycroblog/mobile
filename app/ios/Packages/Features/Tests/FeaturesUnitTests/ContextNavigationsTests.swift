@@ -24,24 +24,24 @@ struct ContextNavigationsTests {
     @Test func requestDetailsReturnToTheirInboxAndRestoreIndependently() throws {
         var notifications = ContextNavigations()
         notifications[Self.sam] = Self.opened("sam")
-        for page in [CommunityRoute.notifications, .follows, .interactions] {
+        for page in [SocialRoute.community(.notifications), .community(.follows), .community(.interactions)] {
             notifications[Self.yuki] = Self.opened("old", then: "reply")
-            notifications[Self.yuki].openCommunity(page)
+            notifications[Self.yuki].openPage(page)
             #expect(notifications[Self.yuki].selection == nil)
             #expect(notifications[Self.yuki].path.isEmpty)
             #expect(notifications[Self.yuki].isPostOnTop)
-            notifications[Self.yuki].communityPath.append(.profile("requester"))
+            notifications[Self.yuki].pagePath.append(.profile("requester"))
             var restored = try #require(ContextNavigations(rawValue: notifications.rawValue))
             #expect(restored == notifications)
             restored[Self.yuki].back()
-            #expect(restored[Self.yuki].community?.root == page)
+            #expect(restored[Self.yuki].page?.root == page)
             #expect(!restored[Self.yuki].hasPushedDetail)
             restored[Self.yuki].back()
             #expect(restored[Self.yuki] == PostNavigation())
             #expect(restored[Self.sam] == Self.opened("sam"))
         }
         notifications[Self.yuki].open("new")
-        #expect(notifications[Self.yuki].community == nil)
+        #expect(notifications[Self.yuki].page == nil)
     }
 
     @Test func aContextHasNothingOpenAtFirst() {

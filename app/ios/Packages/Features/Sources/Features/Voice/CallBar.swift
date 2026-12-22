@@ -10,8 +10,12 @@ struct CallBar: View {
     @ScaledMetric(relativeTo: .body) private var target: CGFloat = 44
 
     /// Whether the window needs the bar: its call is not the voice screen that it shows already.
-    static func isNeeded(for call: ReaderContext?, in shown: ReaderContext?, at selection: RootSelection) -> Bool {
+    static func isNeeded(
+        for call: ReaderContext?, room: String? = nil, in shown: ReaderContext?, at selection: RootSelection,
+        over screen: SocialRoute? = nil
+    ) -> Bool {
         guard let call else { return false }
+        if shown == call, let room, screen == .voice(room) { return false }
         return selection != .destination(.voice) || shown != call
     }
 

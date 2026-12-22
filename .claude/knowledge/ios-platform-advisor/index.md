@@ -39,3 +39,4 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
 - Every file is at most 4096 bytes (`scripts/kit check`). Near it: merge lines, or split the file by topic and add
   it to the table. Add, merge, or delete lines; never rewrite a file.
 | `controls-and-hit-area.md` | HIG control sizes and spacing, enlarging a hit area with contentShape, icon scaling |
+| `screen-transitions.md` | Tab switch, push and swipe back, zoom, sheet dismissal, Reduce Motion |
