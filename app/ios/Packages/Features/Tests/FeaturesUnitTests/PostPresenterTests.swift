@@ -1,0 +1,88 @@
+import Domain
+import Foundation
+import Testing
+
+@testable import Features
+
+@MainActor
+struct PostPresenterTests {
+    private func item(_ id: String, favourites: Int = 0) -> TimelineItem {
+        var post = Post(
+            id: id, accountID: "author", createdAt: Date(timeIntervalSince1970: 0), content: [])
+        post.counts.favourites = favourites
+        return TimelineItem(id: "boost-of-" + id, post: post, author: StubSocial.person("author"))
+    }
+
+    @Test func aSheetAndItsTextStayWhenThePostLeavesTheList() async throws {
+        let model = StubSocial().model
+        let presenter = PostPresenter()
+        presenter.present(.edit, for: item("1"), open: { _ in })
+        let opened = try #require(presenter.request)
+        let edit = try #require(opened.edit)
+        await edit.load(using: model)
+        #expect(!edit.changed)
+        edit.source.text = "Typed"
+
+        // A newer record shows in the sheet, which stays the same one.
+        presenter.update(item("1", favourites: 3))
+        #expect(presenter.request?.item.post.counts.favourites == 3)
+        #expect(presenter.request?.id == opened.id)
+        // Another post does not replace it, and neither does the post leaving the store.
+        presenter.update(item("2"))
+        presenter.update(nil)
+        #expect(presenter.request?.item.post == item("1", favourites: 3).post)
+        #expect(presenter.request?.edit?.source.text == "Typed")
+        #expect(presenter.request?.edit?.changed == true)
+        #expect(presenter.open(asSheet: true) != nil)
+        #expect(presenter.open(asSheet: false) == nil)
+    }
+
+    @Test func thereIsOneSheetOrQuestionAtATime() {
+        let presenter = PostPresenter()
+        presenter.present(.report, for: item("1"), open: { _ in })
+        presenter.present(.delete, for: item("2"), open: { _ in })
+        #expect(presenter.open(asSheet: true) == nil)
+        #expect(presenter.open(asSheet: false)?.item.post.id == "2")
+        presenter.close()
+        #expect(presenter.request == nil)
+    }
+
+    @Test func howAnActionWentOutlivesTheRowUntilTheListHasANewerPost() async {
+        let presenter = PostPresenter()
+        let listed = item("1").post
+        var answered = listed
+        answered.counts.boosts = 1
+        presenter.work(on: "1").answered(answered, to: listed)
+        presenter.work(on: "1").choices = [1]
+        #expect(presenter.work(on: "1").post(listed) == answered)
+        #expect(presenter.work(on: "1").choices == [1])
+        #expect(presenter.work(on: "2").choices.isEmpty)
+        var newer = listed
+        newer.counts.boosts = 5
+        #expect(presenter.work(on: "1").post(newer) == newer)
+    }
+
+    @Test func onlySomeoneNotFollowedIsOfferedToFollowBack() async throws {
+        let service = StubSocial()
+        service.following = ["friend"]
+        let model = service.model
+        #expect(model.followBack("friend") == nil, "nothing is offered before the relationship is known")
+        try await model.loadRelationships(["friend", "stranger"])
+        #expect(model.followBack("friend") == .following)
+        #expect(model.followBack("stranger") == .offered)
+        #expect(model.followBack("me") == nil)
+        try await model.follow("stranger", enabled: true)
+        #expect(model.followBack("stranger") == .following)
+        #expect(service.changes == ["stranger"])
+    }
+
+    @Test func whatTheReaderOpenedIsTheSameInEveryList() {
+        let model = StubSocial().model
+        model.toggleContentWarning(of: "1")
+        model.toggleMedia(of: "2")
+        #expect(model.openedContentWarnings == ["1"])
+        #expect(model.shownMedia == ["2"])
+        model.toggleContentWarning(of: "1")
+        #expect(model.openedContentWarnings.isEmpty)
+    }
+}

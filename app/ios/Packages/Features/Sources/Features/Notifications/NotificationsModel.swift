@@ -7,6 +7,8 @@ import Observation
 final class NotificationsModel {
     let context: ReaderContext
     private(set) var snapshot = NotificationSnapshot.empty
+    /// Apart from the snapshot, for what shows the number alone.
+    private(set) var unreadCount = 0
     private(set) var hasReadStore = false
     private(set) var status: TimelineModel.Status = .idle
     private(set) var failedReads: Set<String> = []
@@ -25,9 +27,10 @@ final class NotificationsModel {
             for try await value in sync.store.observeNotifications(in: context) {
                 guard !Task.isCancelled else { return }
                 snapshot = value
+                if unreadCount != value.unreadCount { unreadCount = value.unreadCount }
                 failedReads.formIntersection(value.items.filter { !$0.isRead }.map(\.id))
                 let needsInitialPage = !hasReadStore && !value.wasLoaded
-                hasReadStore = true
+                if !hasReadStore { hasReadStore = true }
                 if needsInitialPage { await refresh() }
             }
         } catch {
@@ -134,16 +137,17 @@ extension NotificationItem {
     }
 }
 
-/// Fold only repeated boosts or favourites of the same visible post. Never combine unknown targets.
+/// Fold only repeated boosts or favourites of the same visible post. Never combine unknown targets. A group is named by
+/// the post and what was done with it: another member leaves it the same group.
 struct NotificationGroup: Identifiable {
     private struct Key: Hashable {
         let kind: String
         let post: String
     }
 
+    let id: String
     let first: NotificationItem
     private(set) var others: [NotificationItem] = []
-    var id: String { first.id }
     var items: [NotificationItem] { [first] + others }
     var summary: NotificationItem {
         var item = first
@@ -163,8 +167,10 @@ struct NotificationGroup: Identifiable {
                     continue
                 }
                 indexes[key] = result.count
+                result.append(Self(id: "\(key.kind) \(key.post)", first: item))
+                continue
             }
-            result.append(Self(first: item))
+            result.append(Self(id: item.id, first: item))
         }
         return result
     }

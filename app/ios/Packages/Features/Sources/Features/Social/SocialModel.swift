@@ -69,9 +69,14 @@ final class SocialModel {
     let client: any SocialService
     private let session: SocialSession
     private(set) var pending: [PendingSocialItem] = []
+    /// The queued action of each target apart, so that a row depends only on that of its own post or account.
+    @ObservationIgnored private var queued: [String: QueuedAction] = [:]
     private(set) var unreadConversations = 0
     /// What the store knows of the reader's relationships, by account ID.
     private(set) var relationships: [String: Relationship] = [:]
+    /// The posts whose content warning the reader opened, and those whose hidden media they showed, on any screen.
+    private(set) var openedContentWarnings: Set<String> = []
+    private(set) var shownMedia: Set<String> = []
     /// Requests the reader answered here. An ID never returns, so every list hides it at once.
     private(set) var answered = Set<String>()
     private(set) var readAnnouncements = Set<String>()
@@ -114,26 +119,28 @@ final class SocialModel {
         do {
             for try await page in feeds.observe(.conversations) {
                 guard !Task.isCancelled else { return }
-                unreadConversations =
+                let unread =
                     page.entries.filter {
                         if case .conversation(let conversation) = $0 { return conversation.unread }
                         return false
                     }.count
+                if unreadConversations != unread { unreadConversations = unread }
             }
         } catch {}
     }
 
     func observe() async {
         async let known: Void = observeRelationships()
+        async let opened: Void = observeDisplayStates()
         if let outbox {
             for await items in outbox.observe() {
                 guard !Task.isCancelled else { break }
                 let left = Set(items.map(\.id))
                 for sent in pending where !left.contains(sent.id) && !sent.failed { finished(sent.action) }
-                pending = items
+                show(items)
             }
         }
-        await known
+        _ = await (known, opened)
     }
 
     private func observeRelationships() async {
@@ -142,6 +149,17 @@ final class SocialModel {
             for try await records in feeds.records(.relationship, id: nil, as: Relationship.self) {
                 guard !Task.isCancelled else { return }
                 relationships.merge(records.map { ($0.id, $0.value) }) { _, new in new }
+            }
+        } catch {}
+    }
+
+    private func observeDisplayStates() async {
+        guard let feeds else { return }
+        do {
+            for try await states in feeds.observeDisplayStates() {
+                guard !Task.isCancelled else { return }
+                openedContentWarnings = Set(states.filter { $0.value.isContentOpen }.keys)
+                shownMedia = Set(states.filter { $0.value.isMediaShown }.keys)
             }
         } catch {}
     }
@@ -196,7 +214,21 @@ final class SocialModel {
     }
 
     func pending(_ action: PendingSocialAction) -> PendingSocialItem? {
-        pending.last { $0.action.target == action.target }
+        queue(of: action.target).item
+    }
+
+    private func queue(of target: String) -> QueuedAction {
+        if let action = queued[target] { return action }
+        let action = QueuedAction()
+        action.item = pending.last { $0.action.target == target }
+        queued[target] = action
+        return action
+    }
+
+    private func show(_ items: [PendingSocialItem]) {
+        pending = items
+        let newest = Dictionary(items.map { ($0.action.target, $0) }) { _, last in last }
+        for (target, action) in queued where action.item != newest[target] { action.item = newest[target] }
     }
 
     func follow(_ id: String, enabled: Bool) async throws {
@@ -205,6 +237,15 @@ final class SocialModel {
         } else {
             try await change(enabled ? .follow : .unfollow, of: id)
         }
+    }
+
+    /// What a list offers for an account that follows the reader; nil until the relationship is known, and for an
+    /// account that is blocked or whose follow is on its way.
+    func followBack(_ id: String) -> FollowBack? {
+        guard id != account.accountID, pending(.follow(id, enabled: true)) == nil, let known = relationships[id],
+            !known.blocking
+        else { return nil }
+        return known.following ? .following : known.requested ? .requested : .offered
     }
 
     // MARK: Conversations
@@ -226,6 +267,24 @@ final class SocialModel {
     }
 
     // MARK: Posts
+
+    /// Opens the content warning of the post `id`, or closes it again, on every screen that shows the post.
+    func toggleContentWarning(of id: String) {
+        if openedContentWarnings.remove(id) == nil { openedContentWarnings.insert(id) }
+        saveDisplayState(of: id)
+    }
+
+    /// Shows the hidden media of the post `id`, or hides them again, on every screen that shows the post.
+    func toggleMedia(of id: String) {
+        if shownMedia.remove(id) == nil { shownMedia.insert(id) }
+        saveDisplayState(of: id)
+    }
+
+    private func saveDisplayState(of id: String) {
+        let state = PostDisplayState(
+            isContentOpen: openedContentWarnings.contains(id), isMediaShown: shownMedia.contains(id))
+        Task { [feeds] in try? await feeds?.saveDisplayState(state, of: id) }
+    }
 
     func favourite(_ post: Post, enabled: Bool) async throws {
         if let outbox {
@@ -295,6 +354,13 @@ final class SocialModel {
         }
     }
 }
+
+/// The newest queued action on one post or account.
+@Observable private final class QueuedAction {
+    var item: PendingSocialItem?
+}
+
+enum FollowBack { case offered, following, requested }
 
 extension SocialFeed {
     var displaysPosts: Bool {

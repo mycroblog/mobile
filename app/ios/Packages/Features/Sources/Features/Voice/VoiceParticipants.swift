@@ -121,7 +121,7 @@ struct ParticipantSheet: View {
     let opened: RoomMember
     @State private var removing = false
     @State private var transfer: Transfer?
-    @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.openSocial) private var openSocial
     @Environment(\.dismiss) private var dismiss
 
     private enum Transfer: Identifiable {
@@ -145,7 +145,7 @@ struct ParticipantSheet: View {
                     if member.hand { Label("Hand raised", systemImage: "hand.raised") }
                     Button("View Profile", systemImage: "person.crop.circle") {
                         dismiss()
-                        openAuthor?.open(member.id)
+                        openSocial?.open(.profile(member.id))
                     }
                 }
                 if manages {

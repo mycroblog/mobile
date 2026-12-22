@@ -2,11 +2,24 @@ import Domain
 import Foundation
 import Testing
 
+@testable import API
 @testable import AppData
 
 struct SocialFeedsTests {
     let context = ReaderContext(origin: URL(string: "https://one.example")!, accountID: "one")
     let actor = Account(id: "two", displayName: [], handle: "@bob", avatar: nil)
+
+    @Test func theAuthorOfAStoredPostIsKnownBeforeTheirProfileIs() async throws {
+        let store = try TimelineStore.inMemory()
+        let post = Post(id: "post", accountID: actor.id, createdAt: .now, content: [])
+        let page = SocialPage(entries: [.post(TimelineItem(id: post.id, post: post, author: actor))])
+        try await store.writeSocial(page, feed: .bookmarks, cursor: nil, in: context)
+
+        #expect(try await store.account(actor.id, in: context) == actor)
+        #expect(try await store.account("nobody", in: context) == nil)
+        let other = ReaderContext(origin: context.origin, accountID: "other")
+        #expect(try await store.account(actor.id, in: other) == nil)
+    }
 
     @Test func refreshesAreScopedToTheAccountAndScreen() async throws {
         let sync = TimelineSync(store: try TimelineStore.inMemory(), source: StubServer(pageSize: 10))
@@ -49,6 +62,51 @@ struct SocialFeedsTests {
         let receipt = SocialPage(entries: [.conversation(previous)])
         try await sync.apply(.social(.conversations, receipt), to: .home, in: context)
         #expect(try await read(.conversations).entries == [.conversation(latest), .conversation(previous)])
+    }
+
+    @Test func anArrivingMessageShowsInItsOpenConversation() async throws {
+        let store = try TimelineStore.inMemory()
+        let posts = StubPostSource()
+        posts.setThread(of: "first", descendants: ["second"])
+        posts.setThread(of: "other", descendants: [])
+        let sync = TimelineSync(store: store, source: StubServer(pageSize: 10), postSource: posts)
+        for id in ["first", "other"] { try await sync.refreshThread(of: id, in: context) }
+        func shown(_ id: String) async throws -> [String] {
+            for try await thread in store.observeThread(of: id, in: context) { return thread.items.map(\.id) }
+            return []
+        }
+        func arrives(_ id: String, answering parent: String, unread: Bool = true) async throws {
+            let message = StubPostSource.post(id, replyingTo: parent)
+            let latest = TimelineItem(id: id, post: message, author: StubServer.author)
+            let conversation = Conversation(id: "chat", accounts: [], latest: latest, unread: unread)
+            try await sync.apply(
+                .social(.conversations, SocialPage(entries: [.conversation(conversation)])), to: .home, in: context)
+        }
+        // The list of conversations was never read.
+        try await arrives("third", answering: "second")
+        #expect(try await shown("first") == ["first", "second", "third"])
+        // The receipt for reading it brings the same message again.
+        try await arrives("third", answering: "second", unread: false)
+        try await arrives("fourth", answering: "third")
+        #expect(try await shown("first") == ["first", "second", "third", "fourth"])
+        #expect(try await shown("other") == ["other"])
+    }
+
+    @Test func anOpenPostAndWhatWasOpenedOfItAreFollowed() async throws {
+        let store = try TimelineStore.inMemory()
+        let sync = TimelineSync(store: store, source: StubServer(pageSize: 10))
+        let feeds = StoredSocialFeeds(context: context, sync: sync, client: APIClient(origin: context.origin))
+        let post = Post(id: "1", accountID: actor.id, createdAt: Date(timeIntervalSince1970: 0), content: [])
+        let item = TimelineItem(id: "1", post: post, author: actor)
+        try await store.writeSocial(.init(entries: [.post(item)]), feed: .bookmarks, cursor: nil, in: context)
+        var seen = feeds.observe(post: "1").makeAsyncIterator()
+        #expect(try await seen.next() == .some(item))
+        try await store.deletePost("1", in: context)
+        #expect(try await seen.next() == .some(nil))
+
+        try await feeds.saveDisplayState(PostDisplayState(isContentOpen: true), of: "1")
+        var states = feeds.observeDisplayStates().makeAsyncIterator()
+        #expect(try await states.next()?["1"]?.isContentOpen == true)
     }
 
     @Test func relaunchAndPaginationResolveTheSamePostAsTheThread() async throws {

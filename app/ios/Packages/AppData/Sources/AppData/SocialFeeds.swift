@@ -28,6 +28,30 @@ struct StoredSocialFeeds: SocialFeeds {
         }
     }
 
+    func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                let observation = ValueObservation.tracking { db in
+                    let (posts, accounts) = try TimelineStore.records(db, ids: [id], context: context)
+                    return TimelineItem(id: id, posts: posts, accounts: accounts)
+                }.removeDuplicates()
+                do {
+                    for try await value in observation.values(in: sync.store.writer) { continuation.yield(value) }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func observeDisplayStates() -> AsyncThrowingStream<[String: PostDisplayState], any Error> {
+        sync.store.observeDisplayStates(in: context)
+    }
+
+    func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws {
+        try await sync.saveDisplayState(state, of: postID, in: context)
+    }
+
     func markRead(_ id: String) async throws -> Conversation {
         let conversation = try await client.conversation(id, markRead: true)
         try await sync.updates.run {
@@ -42,6 +66,8 @@ struct StoredSocialFeeds: SocialFeeds {
             try await sync.store.updateConversation(id, hidden: true, in: context)
         }
     }
+
+    func account(_ id: String) async -> Account? { try? await sync.store.account(id, in: context) }
 
     func remove(_ id: String, from feed: SocialFeed) async throws {
         try await sync.updates.run { try await sync.store.removeSocial(id, from: feed, in: context) }
@@ -139,6 +165,14 @@ extension TimelineStore {
             try db.execute(
                 sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ? AND id = ?",
                 arguments: [context.key, kind.rawValue, id])
+        }
+    }
+
+    func account(_ id: String, in context: ReaderContext) async throws -> Account? {
+        try await writer.read { db in
+            let record = try Data.fetchOne(
+                db, sql: "SELECT record FROM account WHERE context = ? AND id = ?", arguments: [context.key, id])
+            return try record.map { try JSONDecoder().decode(Account.self, from: $0) }
         }
     }
 

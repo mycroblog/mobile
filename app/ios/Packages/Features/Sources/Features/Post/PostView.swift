@@ -23,7 +23,6 @@ struct PostView: View {
     var rowIdentifier: String?
     /// What of the post this row shows: a long article is many rows.
     var part: PostPart = .whole
-    @Environment(\.openAuthor) private var openAuthor
 
     private func related(_ id: String) {
         if let openRelated { openRelated(id) } else { openSocial?.open(.thread(id)) }
@@ -32,6 +31,7 @@ struct PostView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.openSocial) private var openSocial
     @Environment(\.socialModel) private var socialModel
+    @Environment(\.postPresenter) private var postPresenter
     @Environment(\.openMedia) private var openMedia
     @Namespace private var previews
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -90,9 +90,10 @@ struct PostView: View {
                 }
                 if !part.isLast {
                     EmptyView()
-                } else if let socialModel {
+                } else if let socialModel, let postPresenter {
                     SocialPostControls(
-                        model: socialModel, item: item, open: related, contentVisible: !isContentHidden
+                        model: socialModel, presenter: postPresenter, item: item, open: related,
+                        contentVisible: !isContentHidden
                     )
                     .id("controls-\(post.id)")
                 } else if !isContentHidden, !post.reactions.isEmpty {
@@ -118,9 +119,9 @@ struct PostView: View {
                 BoostedByLine(booster: booster)
             }
             avatarLayout {
-                if let openAuthor, socialModel != nil {
+                if let openSocial, socialModel != nil {
                     Button {
-                        openAuthor.open(item.author.id)
+                        openSocial.open(.profile(item.author.id))
                     } label: {
                         Avatar(url: item.author.avatar).frame(width: avatarSize, height: avatarSize)
                     }
@@ -532,5 +533,14 @@ private struct PostLinkPreview: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The closures of a row do the same for the same post each time a list makes it, so what it shows says whether it
+/// changed. A list made again, as by a new number on a tab, leaves its rows as they are.
+extension PostView: Equatable {
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.item == other.item && one.isContentOpen == other.isContentOpen && one.isMediaShown == other.isMediaShown
+            && one.isFocused == other.isFocused && one.rowIdentifier == other.rowIdentifier && one.part == other.part
     }
 }

@@ -14,18 +14,34 @@ struct PostNavigationTests {
     static let other = "g"
 
     @Test func aParentThreadRestoresItsPlaceEvenAfterTheSystemPopsAReply() throws {
+        let context = ReaderContext(origin: URL(string: "https://my.example")!, accountID: "reader")
+        let list = ThreadPositions.list(.home, in: context)
+        let other = ThreadPositions.list(nil, in: context)
+        var saved = ""
+        let positions = ThreadPositions()
+        positions.connect("") { saved = $0 }
         var navigation = PostNavigation()
         navigation.open(Self.first)
         let place = ReadingPosition(anchorID: "reply-5", offset: -95.5)
-        navigation.positions[Self.first] = place
+        positions[list, Self.first] = place
+        positions[other, Self.first] = place
+        let before = navigation.rawValue
         navigation.push(Self.reply)
-        navigation.positions[Self.reply] = ReadingPosition(anchorID: "reply-7", offset: 32)
-        var restored = try #require(PostNavigation(rawValue: navigation.rawValue))
-        #expect(restored == navigation)
-        restored.path.removeLast()
-        #expect(restored.positions == [Self.first: place])
-        restored.open(Self.other)
-        #expect(restored.positions.isEmpty)
+        positions[list, Self.reply] = ReadingPosition(anchorID: "reply-7", offset: 32)
+        navigation.path.removeLast()
+        #expect(navigation.rawValue == before, "a place is no part of what the root observes")
+        positions.keep(navigation, of: list)
+
+        let restored = ThreadPositions()
+        restored.connect(saved) { saved = $0 }
+        #expect(restored[list, Self.first] == place)
+        #expect(restored[list, Self.reply] == nil)
+        navigation.open(Self.other)
+        restored.keep(navigation, of: list)
+        #expect(restored[list, Self.first] == nil)
+        #expect(restored[other, Self.first] == place)
+        restored.keep(only: [])
+        #expect(restored[other, Self.first] == nil)
         #expect(PostNavigation(rawValue: "+ f r1")?.path == [.thread(Self.reply)])
     }
 
@@ -302,6 +318,29 @@ struct PostNavigationTests {
         restored.back()
         #expect(restored.topRoute == nil)
         #expect(restored.path == [.thread(Self.reply)])
+    }
+
+    @Test func aPostOpenedFromAProfileGoesOverIt() {
+        var navigation = PostNavigation()
+        navigation.openPage(.profile("ann"))
+        navigation.push(Self.reply)
+        #expect(navigation.page?.root == .profile("ann"))
+        #expect(navigation.detailPath == [.thread(Self.reply)])
+
+        navigation.detailPath = []
+        #expect(navigation.topRoute == .profile("ann"))
+    }
+
+    @Test func theStackOfTheDetailHoldsWhatIsOverAPostAndOverAProfile() {
+        var navigation = PostNavigation()
+        navigation.open(Self.first)
+        navigation.detailPath = [.profile("ann")]
+        #expect(navigation.path == [.profile("ann")])
+        navigation.openPage(.profile("bob"))
+        #expect(navigation.detailPath.isEmpty)
+        navigation.detailPath = [.hashtag("tea")]
+        #expect(navigation.pagePath == [.hashtag("tea")])
+        #expect(navigation.path.isEmpty)
     }
 
     @Test func aScreenOpenedFromTheListIsTheDetailAndBackReturnsToTheList() throws {

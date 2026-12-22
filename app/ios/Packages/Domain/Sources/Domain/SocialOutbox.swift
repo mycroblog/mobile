@@ -12,7 +12,7 @@ public enum PendingSocialAction: Codable, Sendable, Equatable {
     }
 }
 
-public struct PendingSocialItem: Sendable, Identifiable, Codable {
+public struct PendingSocialItem: Sendable, Equatable, Identifiable, Codable {
     public let id: UUID
     public let action: PendingSocialAction
     public let created: Date

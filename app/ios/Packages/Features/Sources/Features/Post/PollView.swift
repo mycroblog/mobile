@@ -5,6 +5,8 @@ import SwiftUI
 /// as shares of the votes. Below are the votes so far and when the poll closes.
 struct PollView: View {
     let poll: PostPoll
+    /// The options chosen and not sent yet, kept by whoever outlives the row.
+    var choices: Binding<Set<Int>> = .constant([])
     /// Sends the chosen options, or nil where nobody can vote.
     var vote: (([Int]) -> Void)?
 
@@ -12,7 +14,7 @@ struct PollView: View {
         TimelineView(.everyMinute) { _ in
             VStack(alignment: .leading, spacing: 6) {
                 if let vote, poll.isOpen() {
-                    PollBallot(poll: poll, submit: vote)
+                    PollBallot(poll: poll, choices: choices, submit: vote)
                 } else {
                     ForEach(poll.options.indices, id: \.self) { index in
                         PollResult(
@@ -72,8 +74,8 @@ private struct PollResult: View {
 
 private struct PollBallot: View {
     let poll: PostPoll
+    @Binding var choices: Set<Int>
     let submit: ([Int]) -> Void
-    @State private var choices: Set<Int> = []
     @ScaledMetric private var rowHeight: CGFloat = 44
 
     var body: some View {

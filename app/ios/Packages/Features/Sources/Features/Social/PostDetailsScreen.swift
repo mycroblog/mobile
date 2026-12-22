@@ -53,6 +53,7 @@ struct PostDetailsScreen: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
         }
+        .presentsPosts(as: model)
         // The window presents the viewer, which it cannot do over this sheet.
         .environment(\.openMedia, nil)
     }
@@ -140,7 +141,7 @@ struct PostDetailsScreen: View {
             .buttonStyle(.plain)
             .menuRowSeparator()
         } else if let quote = entry.quote {
-            QuoteRow(item: quote) { id in
+            QuoteRow(model: model, item: quote) { id in
                 dismiss()
                 open(id)
             }
@@ -236,15 +237,16 @@ struct PostDetailsScreen: View {
 
 /// A quoting post as the timelines show it.
 private struct QuoteRow: View {
+    let model: SocialModel
     let item: TimelineItem
     let open: (String) -> Void
-    @State private var content = false
-    @State private var media = false
 
     var body: some View {
         PostView(
-            item: item, isContentOpen: content, isMediaShown: media,
-            toggleContent: { content.toggle() }, toggleMedia: { media.toggle() }, open: { open(item.post.id) },
+            item: item, isContentOpen: model.openedContentWarnings.contains(item.post.id),
+            isMediaShown: model.shownMedia.contains(item.post.id),
+            toggleContent: { model.toggleContentWarning(of: item.post.id) },
+            toggleMedia: { model.toggleMedia(of: item.post.id) }, open: { open(item.post.id) },
             openRelated: open
         )
         .buttonStyle(.borderless)

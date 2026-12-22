@@ -90,7 +90,7 @@ struct ReaderDisplay: ViewModifier {
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .displaySettingsChanged)) { _ in refresh += 1 }
-            .onChange(of: phase) { _, value in if value == .active { refresh += 1 } }
+            .onChange(of: phase.isOnScreen) { _, onScreen in if onScreen { refresh += 1 } }
             .task(id: (account?.id ?? "") + "/\(refresh)") {
                 guard let account, let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: account)
                 else { return }
