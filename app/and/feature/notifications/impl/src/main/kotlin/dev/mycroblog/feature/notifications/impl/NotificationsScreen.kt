@@ -120,7 +120,7 @@ internal fun NotificationsScreen(
     DeclineQuestion(context, model, inbox?.items)
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
     LaunchedEffect(latestRequest?.id) { if (latestRequest != null) model.refreshRequests(context) }
-    DisposableEffect(context) { onDispose { model.sendDismissal(context) } }
+    LeaveEffect(context) { model.sendDismissal(context) }
     var mentions by rememberSaveable(context.key) { mutableStateOf(false) }
     LooksAt(context, model, mentions)
     val snackbars = remember { SnackbarHostState() }
