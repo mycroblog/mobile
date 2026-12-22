@@ -2,17 +2,24 @@ package dev.mycroblog.core.data
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import dev.mycroblog.core.api.ApiJson
 import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.data.store.OutboxDatabase
 import dev.mycroblog.core.data.store.SocialEntity
+import dev.mycroblog.core.model.ActionKind
+import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.Timeline
@@ -21,6 +28,7 @@ import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
@@ -33,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -40,9 +49,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -72,6 +83,10 @@ class StoreOrderTest {
 
     @Volatile private var conversations = emptyList<JsonObject>()
 
+    @Volatile private var saved = mapOf(3 to "Three", 2 to "Two", 1 to "One")
+
+    @Volatile private var scheduled = emptySet<Int>()
+
     /** The requests that wait until the test lets them go, and those that arrived. */
     private val held = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     private val arrived = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
@@ -100,13 +115,34 @@ class StoreOrderTest {
 
             "notifications/requests/summary" -> """{"notifications_count":$heldBack,"accounts_count":1}"""
 
-            "accounts/relationships", "events", "follow_requests", "interaction_requests" -> items(emptyList())
+            "accounts/relationships" ->
+                items(request.url.parameters.getAll("id").orEmpty().map { relation(it, following = false) })
+
+            "events", "follow_requests", "interaction_requests" -> items(emptyList())
+
+            "drafts" -> items(saved.keys.map(::draft))
+
+            "accounts/search" -> items(listOf(2, 1).map { JsonObject(author + ("id" to JsonPrimitive(FakeMy.id(it)))) })
 
             else -> when {
+                path.startsWith("drafts/") -> {
+                    val n = saved.keys.first { FakeMy.id(it) in path }
+                    if (path.endsWith("/schedule")) scheduled += n
+                    val body = draft(n).toString()
+                    if (request.method == HttpMethod.Delete) saved -= n
+                    if (request.method == HttpMethod.Delete) "" else body
+                }
+
+                path.endsWith("/follow") -> relation(path.split('/')[1], following = true).toString()
+
                 path.endsWith("/context") -> """{"ancestors":[],"descendants":[]}"""
+
                 path.endsWith("/favourite") -> post(2, liked = true).toString()
+
                 path.startsWith("statuses/") -> post((1..99).first { FakeMy.id(it) in path }).toString()
+
                 path.endsWith("/read") && path.startsWith("conversations") -> conversations.first().toString()
+
                 else -> ""
             }
         }
@@ -115,7 +151,8 @@ class StoreOrderTest {
         held[name]?.await()
         refused.remove(name)?.let { return@MockEngine respond("", it) }
         if (body.isEmpty()) return@MockEngine respond("", HttpStatusCode.NoContent)
-        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        val type = HttpHeaders.ContentType to listOf("application/json")
+        respond(body, headers = headersOf(type, HttpHeaders.ETag to listOf("v2")))
     }
 
     private val database = inMemoryStore()
@@ -127,6 +164,10 @@ class StoreOrderTest {
     private lateinit var notifications: NotificationRepository
     private lateinit var social: SocialRepository
     private lateinit var calendar: EventRepository
+    private lateinit var drafts: DraftRepository
+    private lateinit var actions: SocialActionRepository
+    private val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
+    private val author = FakeMy.status(1).getValue("account").jsonObject
 
     private fun items(values: List<JsonElement>, next: String? = null) = JsonObject(
         mapOf("items" to JsonArray(values)) + listOfNotNull(next?.let { "next_cursor" to JsonPrimitive(it) }),
@@ -143,6 +184,21 @@ class StoreOrderTest {
         FakeMy.status(n) + mapOf("favourited" to JsonPrimitive(liked)) +
             (parent?.let { mapOf("in_reply_to_id" to JsonPrimitive(FakeMy.id(it))) } ?: emptyMap()),
     )
+
+    private fun draft(n: Int) = JsonObject(
+        FakeMy.status(n).filterKeys { it in setOf("id", "created_at") } +
+            mapOf(
+                "updated_at" to JsonPrimitive("2026-12-01T00:00:00Z"),
+                "text" to JsonPrimitive(saved.getValue(n)),
+                "spoiler_text" to JsonPrimitive(""),
+                "sensitive" to JsonPrimitive(false),
+                "visibility" to JsonPrimitive("public"),
+                "media" to JsonArray(emptyList()),
+            ) + if (n in scheduled) mapOf("scheduled_at" to JsonPrimitive("2027-01-01T00:00:00Z")) else emptyMap(),
+    )
+
+    private fun relation(id: String, following: Boolean) =
+        JsonObject(mapOf("id" to JsonPrimitive(id), "following" to JsonPrimitive(following)))
 
     private fun notice(n: Int) = JsonObject(
         FakeMy.status(n).filterKeys { it in setOf("id", "created_at", "account") } +
@@ -173,6 +229,12 @@ class StoreOrderTest {
         notifications = NotificationRepository(engine, database, accounts, sync)
         social = SocialRepository(engine, database, accounts)
         calendar = EventRepository(engine, database, accounts)
+        val scheduler = object : PostScheduler {
+            override suspend fun schedule(context: String, id: String) = Unit
+        }
+        val storage = OutboxStorage(queue, folder.newFolder(), scheduler)
+        drafts = DraftRepository(engine, accounts, storage, database, sync)
+        actions = SocialActionRepository(engine, accounts, database, storage, social::relationship)
         assertEquals(TimelineLoad.Loaded, sync.refresh(context, HomeTimeline))
     }
 
@@ -180,6 +242,7 @@ class StoreOrderTest {
     fun close() {
         held.values.forEach { it.complete(Unit) }
         runBlocking { preferences.close() }
+        queue.close()
         database.close()
         engine.close()
     }
@@ -228,6 +291,76 @@ class StoreOrderTest {
 
     private fun duringHomeRefresh(body: suspend () -> Unit) =
         during("timelines/home", { sync.refresh(context, HomeTimeline) }, body)
+
+    private suspend fun shownDrafts() = drafts.observe(context).first().rows
+
+    @Test
+    fun aSlowRefreshOfTheDraftsHoldsBackNoChangeAndUndoesNone() {
+        test { drafts.refresh(context) }
+        val load = suspend {
+            drafts.refresh(context)
+            TimelineLoad.Loaded
+        }
+        during("drafts", load) {
+            drafts.act(context, FakeMy.id(3), DraftAction.Delete, "delete")
+            drafts.act(context, FakeMy.id(2), DraftAction.Schedule(1), "schedule")
+            assertEquals(ids(2, 1), shownDrafts().map { it.id })
+            assertNotNull(shownDrafts().first().scheduled)
+        }
+        test {
+            assertEquals(ids(2, 1), shownDrafts().map { it.id })
+            assertNotNull(shownDrafts().first().scheduled)
+        }
+    }
+
+    @Test
+    fun aSlowRefreshOfTheDraftsKeepsAnEdit() {
+        test { drafts.refresh(context) }
+        val load = suspend {
+            drafts.refresh(context)
+            TimelineLoad.Loaded
+        }
+        during("drafts", load) {
+            saved = saved + (1 to "Edited")
+            val draft = PostDraft("Edited", serverDraftId = FakeMy.id(1), serverVersion = "v")
+            assertEquals("v2", drafts.save(context, draft, null, "save").draft.serverVersion)
+            assertEquals("Edited", shownDrafts().last().draft.text)
+        }
+        test { assertEquals("Edited", shownDrafts().last().draft.text) }
+    }
+
+    @Test
+    fun aSlowSearchForAccountsShowsAFollowMadeMeanwhile() {
+        val people = SocialFeed(SocialKind.SEARCH_ACCOUNTS, "someone")
+        during("accounts/relationships", { social.load(context, people) }) {
+            actions.act(context, SocialAction(ActionKind.FOLLOW, FakeMy.id(1)))
+            assertTrue(actions.send(actions.pending(context).first().single().id))
+        }
+        test {
+            val known = social.observe(context, people).first().relationships
+            assertEquals(mapOf(FakeMy.id(2) to false, FakeMy.id(1) to true), known.mapValues { it.value.following })
+        }
+    }
+
+    @Test
+    fun anActionWaitsOnlyForOneOnTheSameAccount() = test {
+        val slow = "accounts/${FakeMy.id(1)}/follow"
+        hold(slow)
+        actions.act(context, SocialAction(ActionKind.FOLLOW, FakeMy.id(1)))
+        val first = actions.pending(context).first().single().id
+        val sending = launch { assertTrue(actions.send(first)) }
+        waitFor(slow)
+        actions.act(context, SocialAction(ActionKind.FOLLOW, FakeMy.id(2)))
+        assertTrue(actions.send(actions.pending(context).first().single { it.id != first }.id))
+        actions.act(context, SocialAction(ActionKind.FOLLOW, FakeMy.id(1)))
+        val next = actions.pending(context).first().single().id
+        val waiting = launch { assertTrue(actions.send(next)) }
+        delay(100)
+        assertEquals(1, asked.count { it == slow })
+        release(slow)
+        joinAll(sending, waiting)
+        assertEquals(2, asked.count { it == slow })
+    }
 
     @Test
     fun nothingWaitsForASlowRefresh() {

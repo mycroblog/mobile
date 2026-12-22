@@ -358,7 +358,7 @@ class SocialRepository @Inject constructor(
     internal suspend fun relationship(context: ReaderContext, value: Relationship, mute: MuteSettings?) {
         dao.saveRelationships(listOf(value.toEntity(context, mute, System.currentTimeMillis())))
         dao.relationship(context.key, value.id.toString(), value.encoded())
-        dao.journal.wrote(context.key, Part.Relation(value.id.toString()))
+        dao.journal.related(context.key, value.id.toString(), value.encoded())
         val id = value.id.toString()
         if (value.blocking != true) dao.removeSocial(context.key, SocialFeed(SocialKind.BLOCKS).key, id)
         if (value.muting != true) dao.removeSocial(context.key, SocialFeed(SocialKind.MUTES).key, id)
@@ -453,7 +453,12 @@ class SocialRepository @Inject constructor(
                         dao.journal.release(context.key, feed.key, asked)
                     }
                     val current = stored.drop(1).associateBy { it.id }
-                    val answered = incoming.rows.distinctBy { it.id }.filterNot { row ->
+                    val answered = incoming.rows.distinctBy { it.id }.map { row ->
+                        val relation = row.relation ?: return@map row
+                        val newer = dao.journal.newerRelation(context.key, row.id, asked)
+                        if (newer == null) dao.journal.related(context.key, row.id, relation, asked)
+                        row.copy(relation = newer ?: relation)
+                    }.filterNot { row ->
                         // Without a head the store has dropped the feed, and nobody took the entry out of it.
                         (stored.isNotEmpty() && row.id in known && row.id !in current) ||
                             dao.journal.isGone(context, feed, row, asked)
@@ -544,9 +549,12 @@ class SocialRepository @Inject constructor(
                         )
                         val row = dao.social(context.key, feed.key).firstOrNull() ?: return@write
                         // An action of the reader meanwhile knows better.
-                        if (!dao.journal.isChanged(context.key, Part.Relation(feed.value), asked)) {
-                            dao.setSocial(listOf(row.copy(relation = answer.encoded())))
-                        }
+                        val newer = dao.journal.newerRelation(context.key, feed.value, asked)
+                        val relation = newer ?: answer.encoded()
+                        if (newer == null) dao.journal.related(context.key, feed.value, relation, asked)
+                        dao.setSocial(listOf(row.copy(relation = relation)))
+                        // The rows of a search show the same person.
+                        dao.relationship(context.key, feed.value, relation)
                     }
                 }
                 launch {

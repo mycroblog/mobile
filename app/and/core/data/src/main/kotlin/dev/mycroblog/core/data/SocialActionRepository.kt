@@ -32,11 +32,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 internal suspend fun OutboxStorage.scheduleAction(row: ActionEntity) {
@@ -60,7 +60,9 @@ class SocialActionRepository(
     private val cache = database.timelines()
     private val dao = storage.dao
     private val json = storeJson()
-    private val sending = Mutex()
+
+    /** The posts and accounts whose action is on its way. */
+    private val sending = MutableStateFlow(emptySet<Pair<String, String>>())
 
     override suspend fun act(context: ReaderContext, action: SocialAction): TimelineLoad = withContext(Dispatchers.IO) {
         val target = when (action.kind) {
@@ -123,8 +125,24 @@ class SocialActionRepository(
         return true
     }
 
-    /** A replacement may arrive during the request. Its worker must run after this response. */
-    suspend fun send(id: String): Boolean = sending.withLock {
+    /**
+     * A replacement may arrive during the request. Its worker must run after this response. Actions on other posts and
+     * accounts do not wait.
+     */
+    suspend fun send(id: String): Boolean {
+        val target = dao.action(id)?.let { it.context to it.target } ?: return true
+        while (true) {
+            val busy = sending.first { target !in it }
+            if (sending.compareAndSet(busy, busy + target)) break
+        }
+        return try {
+            attempt(id)
+        } finally {
+            sending.update { it - target }
+        }
+    }
+
+    private suspend fun attempt(id: String): Boolean {
         val row = dao.action(id) ?: return true
         if (row.failure != null || expire(row)) return true
         if (now() < row.retryAt) return false
@@ -148,7 +166,7 @@ class SocialActionRepository(
         } else {
             dao.removeAction(row.context, id)
         }
-        true
+        return true
     }
 
     private suspend fun execute(

@@ -34,6 +34,27 @@ struct SocialQueueTests {
         await queue.forget()
     }
 
+    @Test(.timeLimit(.minutes(1))) func aSlowRequestHoldsBackNoOtherAccount() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let began = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        let other = AsyncStream<Void>.makeStream()
+        let queue = SocialQueue(file: file) { row in
+            guard row.action == follow else { return other.continuation.finish() }
+            began.continuation.finish()
+            for await _ in release.stream {}
+        }
+        try await queue.enqueue(follow)
+        for await _ in began.stream {}
+        try await queue.enqueue(.follow("bob", enabled: true))
+        for await _ in other.stream {}
+        let left = await queue.observe().first { $0.count == 1 && $0.first?.action == follow }
+        #expect(left != nil)
+        release.continuation.finish()
+        _ = await queue.observe().first { $0.isEmpty }
+        await queue.forget()
+    }
+
     @Test(.timeLimit(.minutes(1))) func relaunchReplaysTheSameKeyAfterTheRetryDelay() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let date = Date(timeIntervalSince1970: 100)

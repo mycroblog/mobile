@@ -25,6 +25,7 @@ import dev.mycroblog.core.api.models.Visibility
 import dev.mycroblog.core.api.queryValue
 import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.ArticlePreview
 import dev.mycroblog.core.model.DraftAction
@@ -55,8 +56,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -177,7 +176,6 @@ class DraftRepository @Inject constructor(
 ) : ServerDrafts {
     private val dao = database.timelines()
     private val json = storeJson()
-    private val writes = Mutex()
 
     override fun observe(reader: ReaderContext) =
         dao.socialRows(reader.key, FEED).holding(dao.open, reader, FEED).map { rows ->
@@ -194,19 +192,65 @@ class DraftRepository @Inject constructor(
             authorizedClient(engine, checkNotNull(accounts.session(reader))).use { block(it) }
         }
 
-    override suspend fun refresh(reader: ReaderContext, older: Boolean) = writes.withLock {
-        val current = if (older) dao.social(reader.key, FEED) else emptyList()
-        val cursor = if (older) current.firstOrNull()?.cursor ?: return@withLock else null
-        val values = request(reader) { DraftsClient(it).listDrafts(cursor = cursor?.let(::queryValue)).socialResult() }
-        val rows = current.drop(1) + values.items.map { item ->
-            SocialEntity(reader.key, FEED, 0, item.id.toString(), metadata = json.encodeToString(item.model()))
+    override suspend fun refresh(reader: ReaderContext, older: Boolean) {
+        while (!read(reader, older)) {
+            // A draft changed while the answer was on its way, so it may tell of an earlier state: it is asked again.
         }
-        val header =
-            SocialEntity(reader.key, FEED, -1, "", cursor = values.nextCursor, loadedAt = System.currentTimeMillis())
-        accounts.writeIfSignedIn(reader) {
+    }
+
+    /** Reads one page. False says that a change of a draft came between, and that the page was left out. */
+    private suspend fun read(reader: ReaderContext, older: Boolean): Boolean = dao.journal.asking { asked ->
+        val cursor = if (older) dao.social(reader.key, FEED).firstOrNull()?.cursor ?: return true else null
+        val page = request(reader) { DraftsClient(it).listDrafts(cursor = cursor?.let(::queryValue)).socialResult() }
+        val values = page.items.map { row(reader, it.model()) }
+        var current = true
+        write(reader) {
+            if (dao.journal.isChanged(reader.key, Part.Order(FEED), asked)) {
+                current = false
+                return@write
+            }
+            val stored = dao.social(reader.key, FEED)
+            val end = stored.firstOrNull()?.cursor
+            if (!dao.journal.takesPage(reader.key, FEED, cursor, end, asked)) return@write
+            val rows = if (older) stored.drop(1) + values else values
+            val header = SocialEntity(
+                reader.key,
+                FEED,
+                -1,
+                "",
+                cursor = page.nextCursor,
+                loadedAt = System.currentTimeMillis(),
+            )
             dao.writeSocial(header, rows.distinctBy { it.id }, emptyList(), emptyList())
         }
-        Unit
+        current
+    }
+
+    private fun row(reader: ReaderContext, draft: ServerDraft) =
+        SocialEntity(reader.key, FEED, 0, draft.id, metadata = json.encodeToString(draft))
+
+    private suspend fun write(reader: ReaderContext, block: suspend () -> Unit) =
+        accounts.writeIfSignedIn(reader) { dao.atomically(block) }
+
+    /** Notes that the drafts on the server may have changed, so that no answer asked for before is kept. */
+    internal fun changed(reader: ReaderContext) = dao.journal.wrote(reader.key, Part.Order(FEED))
+
+    /** Takes the draft [id] out of the list: it was deleted or published. */
+    internal suspend fun gone(reader: ReaderContext, id: String) = write(reader) {
+        dao.removeSocial(reader.key, FEED, id)
+    }
+
+    /** Runs a request that changes a draft. Without an answer it may have changed it too. */
+    private suspend fun <T> change(reader: ReaderContext, block: suspend (HttpClient) -> T): T = try {
+        request(reader, block)
+    } finally {
+        changed(reader)
+    }
+
+    /** Shows the answer to a change of a draft of the list. A new one comes with the next refresh. */
+    private suspend fun show(reader: ReaderContext, draft: ServerDraft) = write(reader) {
+        val known = dao.social(reader.key, FEED).find { it.id == draft.id } ?: return@write
+        dao.setSocial(listOf(known.copy(metadata = json.encodeToString(draft))))
     }
 
     override suspend fun get(reader: ReaderContext, id: String) = request(reader) { client ->
@@ -253,40 +297,46 @@ class DraftRepository @Inject constructor(
     }
 
     override suspend fun save(reader: ReaderContext, draft: PostDraft, reply: String?, key: String) =
-        request(reader) { client ->
+        change(reader) { client ->
             require(draft.validQuote)
             val drafts = DraftClient(client)
             val body = draft.request(reply, prepare(client, reader, draft.media, key))
             val id = draft.serverDraftId?.let(UUID::fromString)
             val result = drafts.save(body, id, draft.serverVersion, key).draftResult()
-            result.model(checkNotNull(drafts.etag))
+            result.model() to checkNotNull(drafts.etag)
+        }.let { (stored, etag) ->
+            show(reader, stored)
+            stored.copy(draft = stored.draft.copy(serverVersion = etag))
         }
 
     override suspend fun act(reader: ReaderContext, id: String, action: DraftAction, key: String) {
-        request(reader) { client ->
-            val api = DraftsClient(client)
-            val uuid = UUID.fromString(id)
-            when (action) {
-                DraftAction.Delete -> api.deleteDraft(uuid, key).draftResult()
+        val uuid = UUID.fromString(id)
+        when (action) {
+            DraftAction.Delete -> {
+                change(reader) { DraftsClient(it).deleteDraft(uuid, key).draftResult() }
+                gone(reader, id)
+            }
 
-                DraftAction.Publish -> {
-                    val post = api.publishDraft(uuid, key).draftResult()
-                    timelines.published(reader, post)
-                }
+            DraftAction.Publish -> {
+                val post = change(reader) { DraftsClient(it).publishDraft(uuid, key).draftResult() }
+                gone(reader, id)
+                timelines.published(reader, post)
+            }
 
-                is DraftAction.Schedule -> {
-                    val whenAt = action.time
-                    if (whenAt == null) {
-                        api.unscheduleDraft(uuid, key).draftResult()
+            is DraftAction.Schedule -> {
+                val time = action.time?.let { DraftScheduleRequest(Instant.fromEpochMilliseconds(it)) }
+                val draft = change(reader) { client ->
+                    val api = DraftsClient(client)
+                    val result = if (time ==
+                        null
+                    ) {
+                        api.unscheduleDraft(uuid, key)
                     } else {
-                        api.scheduleDraft(
-                            DraftScheduleRequest(Instant.fromEpochMilliseconds(whenAt)),
-                            uuid,
-                            key,
-                        ).draftResult()
+                        api.scheduleDraft(time, uuid, key)
                     }
-                    Unit
+                    result.draftResult()
                 }
+                show(reader, draft.model())
             }
         }
     }
