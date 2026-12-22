@@ -12,19 +12,57 @@ private struct MotionRegion: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var system
     @Environment(\.reduceAppMotion) private var reduce
     @Environment(\.hasMotionRegion) private var parent
-    @GestureState private var held = false
+    @State private var held = false
 
     func body(content: Content) -> some View {
         if (system || reduce) && !parent {
             content
                 .environment(\.hasMotionRegion, true)
                 .environment(\.holdingImageRegion, held)
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: .infinity, maximumDistance: 10)
-                        .updating($held) { pressing, state, _ in state = pressing }
-                )
+                .gesture(HoldGesture(held: $held))
         } else {
             content
+        }
+    }
+}
+
+/// A finger that rests on a view. It is recognized beside every other gesture, so that it takes nothing from the scroll
+/// view, the taps and the buttons, which a LongPressGesture that lasts as long as the finger is not known to do.
+private struct HoldGesture: UIGestureRecognizerRepresentable {
+    @Binding var held: Bool
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var start = CGPoint.zero
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool { true }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        // A finger that starts to scroll moves sooner.
+        recognizer.minimumPressDuration = 0.2
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let place = recognizer.location(in: nil)
+        switch recognizer.state {
+        case .began:
+            context.coordinator.start = place
+            held = true
+        case .changed:
+            let start = context.coordinator.start
+            if hypot(place.x - start.x, place.y - start.y) > 10 { held = false }
+        default:
+            held = false
         }
     }
 }
