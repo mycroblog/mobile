@@ -1,0 +1,9 @@
+# Lazy stacks and scroll performance
+
+- LazyVStack loads subviews as they near the visible rect; offscreen heights are estimated from the average of placed subviews, so content size and offset are estimates -> avoid absolute offset/content size, more so with uneven row heights [https://developer.apple.com/videos/play/wwdc2026/321/, checked 2026-12-22]
+- A view whose body has several top-level views (no wrapping layout) becomes several lazy subviews, loaded separately; a wrapping VStack makes it one [https://developer.apple.com/videos/play/wwdc2026/321/, checked 2026-12-22]
+- Conditional or dynamic subview counts in a ForEach leaf keep views alive and slow scrollTo(id:); one subview per element lets the stack find ids without building views [https://developer.apple.com/videos/play/wwdc2026/321/, checked 2026-12-22]
+- Lazy stacks prefetch body and layout ahead, spread over frames, when time permits; changing a subview's size or content after it appears (onAppear, onGeometryChange into state) wastes that and disturbs scrollTo [https://developer.apple.com/videos/play/wwdc2026/321/, checked 2026-12-22]
+- Removed subviews lose @State after a while -> keep reader state in the model [https://developer.apple.com/videos/play/wwdc2026/321/, checked 2026-12-22]
+- Apple: keep view bodies fast, reduce update frequency; avoid stored escaping view-builder closures in views; find causes with the SwiftUI instrument on a real device [https://developer.apple.com/documentation/Xcode/understanding-and-improving-swiftui-performance, https://developer.apple.com/documentation/swiftui/creating-performant-scrollable-stacks, checked 2026-12-22]
+- ScrollPosition with scrollTargetLayout: SwiftUI updates it with the top-most view's id as the user scrolls; no page read gives a frequency or a way to turn that off [https://developer.apple.com/documentation/swiftui/scrollposition, checked 2026-12-22]

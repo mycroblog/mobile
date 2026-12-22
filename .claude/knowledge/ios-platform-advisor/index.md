@@ -25,6 +25,7 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
 | `timeline-and-storage.md` | GRDB version and observation, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
 | `swiftui-text-and-links.md` | Text + deprecation, Text interpolation, AttributedString attributes, baselineOffset, SFSafariViewController |
 | `scroll-grdb-api.md` | onScrollGeometryChange, onGeometryChange, GRDB 7.12 API signatures, AsyncImage caching |
+| `lazy-stacks.md` | LazyVStack estimates, subview splitting, prefetch, ScrollPosition write-back, scroll performance |
 | `split-view-and-media.md` | NavigationSplitView collapse, zoom transition, zoom and pan, AVKit playback, audio session, refreshable |
 | `viewer-uikit-audio-hig.md` | UIScrollView zoom, AVPlayerLayer, audio session categories, scrollPosition, HIG modality and Reduce Motion |
 
@@ -37,3 +38,4 @@ How iOS, iPadOS and the iPhone Duo behave for this app. Read this file, then the
   version.
 - Every file is at most 4096 bytes (`scripts/kit check`). Near it: merge lines, or split the file by topic and add
   it to the table. Add, merge, or delete lines; never rewrite a file.
+| `controls-and-hit-area.md` | HIG control sizes and spacing, enlarging a hit area with contentShape, icon scaling |

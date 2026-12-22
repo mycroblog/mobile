@@ -29,18 +29,24 @@ class MenuAction(
     val onClick: () -> Unit,
 )
 
-/** The secondary actions of a row or a screen, in [groups] parted by dividers. Without any action it draws nothing. */
+/**
+ * The secondary actions of a row or a screen, in [groups] parted by dividers. Without any action it draws nothing. A
+ * [button] of its own opens it where the standard one is too large.
+ */
 @Composable
 fun OverflowMenu(
     vararg groups: List<MenuAction>,
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.menu_more),
+    button: @Composable (open: () -> Unit) -> Unit = { open ->
+        IconButton(onClick = open) { Icon(Icons.Filled.MoreVert, label) }
+    },
 ) {
     val shown = groups.filter { it.isNotEmpty() }
     if (shown.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, label) }
+        button { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             shown.forEachIndexed { index, group ->
                 if (index > 0) HorizontalDivider()

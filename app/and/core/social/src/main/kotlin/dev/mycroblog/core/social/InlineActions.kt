@@ -1,13 +1,17 @@
 package dev.mycroblog.core.social
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -15,26 +19,29 @@ import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mycroblog.core.designsystem.MenuAction
+import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.core.designsystem.post.ReactionChips
 import dev.mycroblog.core.designsystem.post.compactCount
@@ -44,8 +51,9 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 
 /**
- * What a signed-in reader does with a post, with how often others did it. The screen adds what else it offers in
- * [trailing].
+ * What a signed-in reader does with a post, with how often others did it, by its weight: a reply, passing it on, then
+ * the lighter answers. Quoting and saving are in the [menu], to which the screen may add what else it offers. An action
+ * that the post does not allow keeps its place, dimmed, so that each one stays where the reader expects it.
  */
 @Composable
 fun InlineActions(
@@ -53,7 +61,7 @@ fun InlineActions(
     post: PostRecord,
     onQuote: (() -> Unit)? = null,
     onReply: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    menu: @Composable (List<MenuAction>) -> Unit = { PostOverflow(it) },
 ) {
     if (context?.accountId == null) {
         ReactionChips(post)
@@ -69,97 +77,45 @@ fun InlineActions(
     val favourite = pending?.let { it.action.kind == ActionKind.FAVOURITE } ?: post.favourited
     fun send(action: SocialAction) = model.act(context, action)
     ReactionChips(post, !model.writing && pending == null, ::send)
-    FlowRow(verticalArrangement = Arrangement.Center) {
-        val resources = LocalResources.current
-
-        @Composable
-        fun button(
-            icon: ImageVector,
-            label: Int,
-            selected: Boolean = false,
-            count: Int = 0,
-            unit: Int? = null,
-            enabled: Boolean = true,
-            onClick: () -> Unit,
-        ) {
-            val color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            val name = stringResource(label)
-            val description = if (unit == null || count == 0) {
-                name
-            } else {
-                name + ", " + resources.getQuantityString(unit, count, count)
-            }
-            TextButton(
-                onClick,
-                enabled = enabled && !model.writing,
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = description },
-            ) {
-                Icon(icon, null, tint = color)
-                if (count > 0) {
-                    Text(
-                        compactCount(count),
-                        Modifier.padding(start = 4.dp).clearAndSetSemantics {},
-                        style = MaterialTheme.typography.labelMedium,
-                        color = color,
-                    )
-                }
-            }
-        }
-        val counts = post.counts
-        if (onReply != null && post.allowsReply) {
-            button(
-                Icons.AutoMirrored.Outlined.Reply,
-                R.string.inline_reply,
-                count = counts.replies,
-                unit = DesignR.plurals.post_replies,
-                onClick = onReply,
-            )
-        }
-        val boosted = post.boosted || post.pendingBoost
-        if (boosted || post.canBoost(context.accountId)) {
-            button(
-                Icons.Outlined.Repeat,
-                if (boosted) R.string.inline_unboost else R.string.inline_boost,
-                boosted,
-                counts.boosts,
-                DesignR.plurals.post_boosts,
-            ) { send(SocialAction(if (boosted) ActionKind.UNBOOST else ActionKind.BOOST, post.id)) }
-        }
-        button(
+    val counts = post.counts
+    val boosted = post.boosted || post.pendingBoost
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PostAction(
+            Icons.AutoMirrored.Outlined.Reply,
+            stringResource(R.string.inline_reply),
+            Modifier.weight(1f),
+            count = counts.replies,
+            unit = DesignR.plurals.post_replies,
+            allowed = onReply != null && post.allowsReply,
+            enabled = !model.writing,
+        ) { onReply?.invoke() }
+        PostAction(
+            Icons.Outlined.Repeat,
+            stringResource(if (boosted) R.string.inline_unboost else R.string.inline_boost),
+            Modifier.weight(1f),
+            active = boosted,
+            count = counts.boosts,
+            unit = DesignR.plurals.post_boosts,
+            allowed = boosted || post.canBoost(context.accountId),
+            enabled = !model.writing,
+        ) { send(SocialAction(if (boosted) ActionKind.UNBOOST else ActionKind.BOOST, post.id)) }
+        PostAction(
             if (favourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-            if (favourite) R.string.inline_unfavourite else R.string.inline_favourite,
-            favourite,
-            counts.favourites,
-            DesignR.plurals.post_favourites,
+            stringResource(if (favourite) R.string.inline_unfavourite else R.string.inline_favourite),
+            Modifier.weight(1f),
+            active = favourite,
+            count = counts.favourites,
+            unit = DesignR.plurals.post_favourites,
+            enabled = !model.writing,
         ) { send(SocialAction(if (favourite) ActionKind.UNFAVOURITE else ActionKind.FAVOURITE, post.id)) }
-        IconButton(
-            onClick = { picking = true },
+        PostAction(
+            Icons.Outlined.AddReaction,
+            stringResource(R.string.inline_react),
+            Modifier.weight(1f).testTag("react-${post.id}"),
+            active = post.reaction != null,
             enabled = !model.writing && pending == null,
-            modifier = Modifier.testTag("react-${post.id}"),
-        ) {
-            Icon(
-                Icons.Outlined.AddReaction,
-                stringResource(R.string.inline_react),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (onQuote != null && post.canQuote(context.accountId)) {
-            button(Icons.Outlined.FormatQuote, R.string.inline_quote, onClick = onQuote)
-        }
-        if (post.eventId == null) {
-            button(
-                if (post.bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                if (post.bookmarked) R.string.inline_unbookmark else R.string.inline_bookmark,
-                post.bookmarked,
-            ) { send(SocialAction(if (post.bookmarked) ActionKind.UNBOOKMARK else ActionKind.BOOKMARK, post.id)) }
-        }
-        trailing?.invoke()
+        ) { picking = true }
+        menu(savingActions(context, post, onQuote, ::send))
     }
     if (model.lastTarget == (context to post.id)) SocialError(model.writeFailure)
     if (picking) {
@@ -174,3 +130,79 @@ fun InlineActions(
         }
     }
 }
+
+@Composable
+private fun savingActions(
+    context: ReaderContext,
+    post: PostRecord,
+    onQuote: (() -> Unit)?,
+    send: (SocialAction) -> Unit,
+): List<MenuAction> = buildList {
+    if (onQuote != null && post.canQuote(context.accountId)) {
+        add(MenuAction(stringResource(R.string.inline_quote), Icons.Outlined.FormatQuote, onClick = onQuote))
+    }
+    if (post.eventId == null) {
+        val saved = post.bookmarked
+        add(
+            MenuAction(
+                stringResource(if (saved) R.string.inline_unbookmark else R.string.inline_bookmark),
+                if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+            ) { send(SocialAction(if (saved) ActionKind.UNBOOKMARK else ActionKind.BOOKMARK, post.id)) },
+        )
+    }
+}
+
+/** The menu at the end of a post's actions, with a button of their size. */
+@Composable
+fun PostOverflow(vararg groups: List<MenuAction>) {
+    val label = stringResource(DesignR.string.menu_more)
+    OverflowMenu(*groups, label = label, button = { open ->
+        PostAction(Icons.Filled.MoreHoriz, label, Modifier.widthIn(min = 48.dp), end = true, onClick = open)
+    })
+}
+
+/**
+ * A small icon with its count. It is lower than the 48 dp of a touch target: Compose extends the target of a clickable
+ * element into the free room above and below it, so nothing taller may be drawn around it.
+ */
+@Composable
+private fun PostAction(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    count: Int = 0,
+    unit: Int? = null,
+    allowed: Boolean = true,
+    enabled: Boolean = true,
+    end: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val description = if (unit == null || count == 0) {
+        label
+    } else {
+        label + ", " + LocalResources.current.getQuantityString(unit, count, count)
+    }
+    Row(
+        modifier.heightIn(min = 32.dp)
+            .clickable(enabled = allowed && enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .alpha(if (allowed) 1f else DIMMED),
+        horizontalArrangement = if (end) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = color)
+        if (count > 0) {
+            Text(
+                compactCount(count),
+                Modifier.padding(start = 4.dp).clearAndSetSemantics {},
+                style = MaterialTheme.typography.labelMedium,
+                color = color,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+private const val DIMMED = 0.38f

@@ -27,8 +27,11 @@ extension AccountsFlowTests {
         let id = try await LocalMySignIn.changePost(token: reader.tokens.accessToken, text: source)
         let app = launch(signedInAs: [reader])
         openDestination("Home", in: app)
+        let more = app.buttons["more-\(id)"]
+        XCTAssertTrue(more.waitForExistence(timeout: 20))
+        more.tap()
         let quote = app.buttons["quote-\(id)"]
-        XCTAssertTrue(quote.waitForExistence(timeout: 20))
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
         quote.tap()
         XCTAssertTrue(app.navigationBars["Quote Post"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textViews["post-text"].exists)

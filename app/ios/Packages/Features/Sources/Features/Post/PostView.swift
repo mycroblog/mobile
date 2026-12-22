@@ -85,6 +85,7 @@ struct PostView: View {
                         model: socialModel, item: item, open: related, contentVisible: !isContentHidden
                     )
                     .id(post.id)
+                    .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
                 } else if !isContentHidden, !post.reactions.isEmpty {
                     PostReactions(post: post)
                         .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : avatarSize + 12)
