@@ -14,6 +14,8 @@ import dev.mycroblog.feature.profile.api.ProfileFeedKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationGroupsTest {
@@ -40,7 +42,10 @@ class NotificationGroupsTest {
         )
         val all = groupNotifications(rows, false)
         assertEquals(listOf("a", "b", "c", "f", "g", "h"), all.map { it.latest.id })
-        assertEquals(listOf("a", "e"), all.first().unread)
+        // One unread member is enough.
+        assertEquals(listOf(false, true, false), all.first().items.map { it.read })
+        assertFalse(all.first().read)
+        assertTrue(groupNotifications(rows.map { it.copy(read = true) }, false).all { it.read })
         assertEquals(2, all.first().otherActors)
         assertEquals(listOf("b", "f", "g"), groupNotifications(rows, true).map { it.latest.id })
     }

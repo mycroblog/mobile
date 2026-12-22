@@ -30,6 +30,8 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
     context: ReaderContext?,
     model: NotificationsViewModel,
     requestPush: (() -> Unit)?,
+    openingAlert: () -> Boolean,
+    isOnTop: () -> Boolean,
     openDetail: (NavKey) -> Unit,
 ) {
     val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ChooseNotification() })
@@ -37,6 +39,9 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
         if (context == null) {
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
+            // Beside its detail the list is still looked at.
+            val beside = LocalListDetailSceneScope.current != null
+            ReadsWhileVisited(context, model, isOnTop = beside || isOnTop(), passes = openingAlert())
             NotificationsScreen(
                 context,
                 model,
@@ -45,7 +50,6 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
                 requests = { openDetail(ProfileFeedKey(it)) },
                 profile = { openDetail(AccountProfileKey(it)) },
             ) { group ->
-                if (group.unread.isNotEmpty()) model.read(context, group.unread)
                 group.latest.destination(context)?.let(openDetail)
             }
         }
@@ -60,7 +64,7 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
     }
 }
 
-/** List taps and system notifications have the same destinations and read semantics. */
+/** An alert opens what the row of its notification opens. It reads that notification alone. */
 fun NotificationsViewModel.open(context: ReaderContext, item: NotificationItem, openDetail: (NavKey) -> Unit) {
     if (!item.read) read(context, listOf(item.id))
     item.destination(context)?.let(openDetail)

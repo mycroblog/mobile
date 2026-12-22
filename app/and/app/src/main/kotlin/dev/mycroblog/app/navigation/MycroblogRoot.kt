@@ -396,7 +396,9 @@ private fun ContextRoot(
         )
         notificationsEntries(state::navigateUp, {
             notificationAccess.value ?: access()
-        }, reader, notifications, requestPush, state::openDetail)
+        }, reader, notifications, requestPush, {
+            pushTap?.context == reader
+        }, { state.shownStacks.last().size == 1 }, state::openDetail)
         val signedInAccess = { notificationAccess.value ?: access() }
         eventsEntries(state::navigateUp, signedInAccess, reader, state::navigate)
         voiceEntries(state::navigateUp, signedInAccess, reader, state::navigate)

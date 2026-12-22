@@ -7,8 +7,6 @@
     <string name="notifications_profile">View profile</string>
     <string name="notifications_enable">Get alerts</string>
     <string name="notifications_requests">Held notifications</string>
-    <string name="notifications_mark_all">Mark all read</string>
-    <string name="notifications_confirm_all">Mark all notifications through the latest one as read on every device?</string>
     <string name="notifications_dismiss">Dismiss</string>
     <string name="notifications_filtered">Matches filter: %1$s</string>
     <string name="notifications_all">All</string>

@@ -142,7 +142,6 @@ private fun Notification(
     open: () -> Unit,
 ) {
     val item = group.latest
-    val read = group.unread.isEmpty()
     val filter = item.post?.post?.filterLabel
     val actor = item.account.takeIf { filter == null }
     ListItem(
@@ -158,7 +157,7 @@ private fun Notification(
                 },
                 actor?.emojis.orEmpty(),
                 style = MaterialTheme.typography.bodyLarge
-                    .copy(fontWeight = if (read) FontWeight.Normal else FontWeight.Bold),
+                    .copy(fontWeight = if (group.read) FontWeight.Normal else FontWeight.Bold),
             )
         },
         supportingContent = if (filter != null) {
@@ -169,7 +168,7 @@ private fun Notification(
         trailingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(relativeTime(item.createdAt), style = MaterialTheme.typography.labelMedium)
-                if (!read) UnreadDot()
+                if (!group.read) UnreadDot()
                 OverflowMenu(
                     listOf(
                         MenuAction(

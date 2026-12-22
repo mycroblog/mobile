@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -64,7 +63,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.ComposeButton
-import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.FailureBanner
 import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
@@ -114,26 +112,17 @@ internal fun NotificationsScreen(
     val inbox by remember(context) { model.inbox(context) }.collectAsStateWithLifecycle()
     val stored = inbox?.items.orEmpty()
     val page = inbox?.page ?: StoredNotifications()
-    val rows = remember(stored, model.hidden) { stored.filterNot { it.id in model.hidden } }
+    val rows = remember(stored, model.hidden, model.marked) {
+        stored.filterNot { it.id in model.hidden }
+            .map { if (it.read && it.id in model.marked) it.copy(read = false) else it }
+    }
     LaunchedEffect(context) { model.load(context) }
     DeclineQuestion(context, model, inbox?.items)
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
     LaunchedEffect(latestRequest?.id) { if (latestRequest != null) model.refreshRequests(context) }
     DisposableEffect(context) { onDispose { model.sendDismissal(context) } }
     var mentions by rememberSaveable(context.key) { mutableStateOf(false) }
-    var marking by rememberSaveable { mutableStateOf(false) }
-    val newest = stored.firstOrNull()?.id
-    if (marking && newest != null) {
-        ConfirmDialog(
-            title = stringResource(R.string.notifications_confirm_all),
-            confirm = stringResource(R.string.notifications_mark_all),
-            onConfirm = {
-                marking = false
-                model.markThrough(context, newest)
-            },
-            onDismiss = { marking = false },
-        )
-    }
+    LooksAt(context, model, mentions)
     val snackbars = remember { SnackbarHostState() }
     Messages(context, model, snackbars)
     val actions = LocalReaderActions.current
@@ -152,11 +141,6 @@ internal fun NotificationsScreen(
                     if (up != null) ReaderControls()
                     OverflowMenu(
                         listOf(
-                            MenuAction(
-                                stringResource(R.string.notifications_mark_all),
-                                Icons.Outlined.DoneAll,
-                                enabled = newest != null && page.unreadCount > 0 && !model.marking(context),
-                            ) { marking = true },
                             MenuAction(stringResource(R.string.notifications_requests), Icons.Outlined.Inbox) {
                                 requests(SocialKind.NOTIFICATION_REQUESTS)
                             },
