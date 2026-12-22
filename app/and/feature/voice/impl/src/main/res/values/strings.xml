@@ -105,7 +105,7 @@
     <string name="voice_revoke_title">Revoke the invitation of %1$s?</string>
     <string name="voice_emoji_hint">Shown before the name. An emoji, or the code of one, such as :cat:</string>
     <string name="voice_tag_hint">Up to %1$d, separated by spaces</string>
-    <string name="voice_tag_limit">Use %1$d hashtags or fewer</string>
+    <string name="voice_tag_limit">Too many hashtags (limit: %1$d)</string>
     <string name="voice_capacity_error">Enter 2 or more</string>
     <string name="voice_capacity_hint">Leave empty for the limit of the server</string>
     <string name="voice_language_default">Default for your posts</string>

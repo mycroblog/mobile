@@ -190,7 +190,7 @@ private fun EventScreen.DetailActions(event: EventInfo) {
     )
 }
 
-/** Opens the calendar app with the event filled in. Without a calendar app it says so. */
+/** Opens the calendar app with the event filled in. False without a calendar app. */
 private fun Context.addToCalendar(event: EventInfo, url: String): Boolean {
     val places = event.settings.places
     val intent = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
