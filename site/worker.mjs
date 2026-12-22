@@ -5,6 +5,8 @@ const PACKAGE = "dev.mycroblog.app";
 // The certificates whose builds a sign-in may return to.
 const ANDROID_SHA256 = [
   // The release keystore: the environment beta-android of GitHub Actions signs with it.
+  "F6:D8:8D:C7:BF:B9:D7:28:41:20:3A:1D:F1:5A:D0:49:73:34:F6:FC:7E:E3:C4:1F:A4:3B:0A:ED:92:B8:3B:6C",
+  // The release keystore before it, for the builds it signed.
   "20:E9:D6:F3:FE:BB:48:9E:B0:0F:B7:4F:DF:1E:98:26:0F:36:8E:EA:F1:03:F6:80:29:38:50:0B:EA:99:14:EF",
   // The debug keystore of the decider's Mac, for local builds.
   "DE:A0:78:7E:2F:13:9B:F7:F3:D8:4D:F4:8B:AA:AE:39:15:A1:92:79:77:36:00:6D:7B:35:54:13:AB:AD:F3:BA",
