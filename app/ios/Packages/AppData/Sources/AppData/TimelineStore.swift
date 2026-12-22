@@ -33,9 +33,17 @@ public final class TimelineStore: ReaderStore {
     /// The app's store, in its Caches directory: everything in it can be read again from the servers (ADR-0008 §1),
     /// so the system may purge it and it is not backed up.
     public static func app() throws -> TimelineStore {
-        let caches = try FileManager.default.url(
-            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        return try onDisk(at: caches.appending(path: "Store/store.sqlite"))
+        try cache(in: URL.cachesDirectory.appending(path: "Store"))
+    }
+
+    /// The store of `directory`, which holds nothing else. One that cannot be opened is deleted and made again, and
+    /// when the device refuses that too, the store is in memory, so that timelines are read all the same.
+    public static func cache(in directory: URL) throws -> TimelineStore {
+        let file = directory.appending(path: "store.sqlite")
+        if let store = try? onDisk(at: file) { return store }
+        try? FileManager.default.removeItem(at: directory)
+        if let store = try? onDisk(at: file) { return store }
+        return try inMemory()
     }
 
     private static var migrator: DatabaseMigrator {

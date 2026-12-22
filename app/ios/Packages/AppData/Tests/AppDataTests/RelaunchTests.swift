@@ -115,4 +115,32 @@ struct RelaunchTests {
         try await sync.loadOlder(.local, in: .test)
         #expect(offline.cursors.last == .some(StubServer.cursor(after: "p0091")))
     }
+
+    /// The store is a cache: one that cannot be opened is made again, and the next launch reads what it then kept.
+    @Test func aStoreThatCannotBeOpenedIsMadeAgain() async throws {
+        let directory = try Directory()
+        try Data("this is not a database, and it is longer than the header of one".utf8).write(to: directory.store)
+        #expect(throws: (any Error).self) { try TimelineStore.onDisk(at: directory.store) }
+        let online = StubServer(pageSize: 10)
+        online.set(ids("p", 5))
+
+        try await TimelineSync(store: TimelineStore.cache(in: directory.url), source: online).refresh(.local, in: .test)
+
+        let relaunched = try TimelineStore.cache(in: directory.url)
+        #expect(try await relaunched.entryIDs(of: .local, in: .test) == ids("p", 5))
+    }
+
+    /// Where no file can be made, the timelines are read all the same.
+    @Test func withNoPlaceForAFileTheStoreIsInMemory() async throws {
+        let directory = try Directory()
+        let blocked = directory.url.appending(path: "blocked")
+        try Data().write(to: blocked)
+        let online = StubServer(pageSize: 10)
+        online.set(ids("p", 5))
+
+        let store = try TimelineStore.cache(in: blocked.appending(path: "Store"))
+        try await TimelineSync(store: store, source: online).refresh(.local, in: .test)
+
+        #expect(try await store.entryIDs(of: .local, in: .test) == ids("p", 5))
+    }
 }
