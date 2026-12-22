@@ -74,11 +74,3 @@ struct PollEditor: View {
         }
     }
 }
-
-struct OpenEvent {
-    let open: (String) -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var openEvent: OpenEvent?
-}

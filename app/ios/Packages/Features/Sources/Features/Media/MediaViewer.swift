@@ -26,12 +26,12 @@ struct MediaViewerRequest: Identifiable, Hashable {
     }
 }
 
-/// Opens the media viewer at a medium of a post.
-struct OpenMediaAction {
-    let action: (TimelineItem, Int, Namespace.ID) -> Void
+/// Opens the media viewer of a window at a medium of a post. It stays the same object, whatever it shows.
+@Observable final class OpenMediaAction {
+    var request: MediaViewerRequest?
 
     func callAsFunction(_ item: TimelineItem, _ index: Int, from previews: Namespace.ID) {
-        action(item, index, previews)
+        request = MediaViewerRequest(item: item, index: index, previews: previews)
     }
 }
 

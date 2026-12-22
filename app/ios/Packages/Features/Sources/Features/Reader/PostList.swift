@@ -246,7 +246,8 @@ extension View {
 /// the same timeline. The persisted position seeds only a newly created list.
 struct PostList<Rows: View>: View {
     let ids: [String]
-    let saved: ReadingPosition?
+    /// Read when the list appears, so that keeping the place while the reader scrolls makes nothing again.
+    let saved: () -> ReadingPosition?
     var focus: String?
     var jump = 0
     var onTop: () -> Void = {}
@@ -292,7 +293,7 @@ struct PostList<Rows: View>: View {
             @unknown default: break
             }
         }
-        .onAppear { geometry.appear(saved: saved, focus: focus, ids: ids) }
+        .onAppear { geometry.appear(saved: saved(), focus: focus, ids: ids) }
         .onDisappear { geometry.disappear() }
         .onChange(of: ids) { geometry.contentChanged(ids: ids, focus: focus) }
         .onChange(of: jump) { showTop() }

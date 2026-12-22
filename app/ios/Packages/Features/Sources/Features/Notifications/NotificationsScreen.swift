@@ -1,14 +1,6 @@
 import Domain
 import SwiftUI
 
-struct OpenNotificationRequests {
-    let open: (CommunityRoute) -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var openNotificationRequests: OpenNotificationRequests?
-}
-
 struct NotificationsScreen: View {
     @Environment(\.openNotificationRequests) private var requests
     @Environment(\.socialModel) private var socialModel
@@ -23,6 +15,7 @@ struct NotificationsScreen: View {
     @State private var moreFollows = false
     @State private var moreInteractions = false
     @State private var revision = 0
+    @State private var answers = NotificationAnswers()
     let model: NotificationsModel
     let selection: String?
     let requestPush: (() -> Void)?
@@ -40,12 +33,14 @@ struct NotificationsScreen: View {
             .id(TabListAnchor.start)
             if !mentions, let requests {
                 if !follows.isEmpty {
-                    Button("Follow Requests (\(follows.count)\(moreFollows ? "+" : ""))") { requests.open(.follows) }
-                        .feedRowSeparator()
+                    Button("Follow Requests (\(follows.count)\(moreFollows ? "+" : ""))") {
+                        requests.open(.community(.follows))
+                    }
+                    .feedRowSeparator()
                 }
                 if !interactions.isEmpty {
                     Button("Interaction Requests (\(interactions.count)\(moreInteractions ? "+" : ""))") {
-                        requests.open(.interactions)
+                        requests.open(.community(.interactions))
                     }.feedRowSeparator()
                 }
             }
@@ -67,10 +62,10 @@ struct NotificationsScreen: View {
             }
             ForEach(groups) { group in
                 if expanded.contains(group.id) {
-                    entry(group.first, members: [group.first], groupSize: group.items.count)
+                    entry(group.first, members: [group.first], group: group)
                     ForEach(group.others) { item in entry(item, members: [item]) }
                 } else {
-                    entry(group.summary, members: group.items, groupSize: group.items.count)
+                    entry(group.summary, members: group.items, group: group)
                 }
             }
             if model.snapshot.hasOlder || model.failedToLoadOlder {
@@ -86,6 +81,8 @@ struct NotificationsScreen: View {
         .scrollOnTabReselection(to: TabListAnchor.start)
         .listStyle(.plain)
         .navigationTitle(TopLevelDestination.notifications.title)
+        .loadsRelationships(of: followers, in: socialModel?.account.context == model.context ? socialModel : nil)
+        .asksToDecline(answers, social: socialModel)
         .sheet(item: $reporting) { item in
             if let socialModel, socialModel.account.context == model.context, let account = item.account {
                 let evidence = item.status?.post
@@ -101,7 +98,7 @@ struct NotificationsScreen: View {
                     Button("Turn On Notifications", systemImage: "bell.badge", action: requestPush)
                 }
                 if let requests {
-                    Button("Notification Requests", systemImage: "tray") { requests.open(.notifications) }
+                    Button("Notification Requests", systemImage: "tray") { requests.open(.community(.notifications)) }
                 }
             }
             ToolbarItem(placement: .secondaryAction) {
@@ -139,6 +136,13 @@ struct NotificationsScreen: View {
         }
     }
 
+    /// Who the follow notifications are about: each may be followed back, unless the reader already does.
+    private var followers: [String] {
+        var seen = Set<String>()
+        return model.snapshot.items.filter { $0.type == .follow }.compactMap(\.account?.id)
+            .filter { seen.insert($0).inserted }
+    }
+
     private func perform(_ action: @escaping () async throws -> Void) {
         guard !updating else { return }
         updating = true
@@ -167,17 +171,19 @@ struct NotificationsScreen: View {
         }
     }
 
-    private func entry(_ item: NotificationItem, members: [NotificationItem], groupSize: Int = 1) -> some View {
+    private func entry(_ item: NotificationItem, members: [NotificationItem], group: NotificationGroup? = nil)
+        -> some View
+    {
         VStack(alignment: .leading) {
             row(item, members: members)
-            if groupSize > 1 {
+            if let group, group.items.count > 1 {
                 Button {
-                    if expanded.contains(item.id) { expanded.remove(item.id) } else { expanded.insert(item.id) }
+                    if expanded.contains(group.id) { expanded.remove(group.id) } else { expanded.insert(group.id) }
                 } label: {
-                    if expanded.contains(item.id) {
+                    if expanded.contains(group.id) {
                         Label("Collapse Group", systemImage: "chevron.up")
                     } else {
-                        Label("Show All (\(groupSize))", systemImage: "chevron.down")
+                        Label("Show All (\(group.items.count))", systemImage: "chevron.down")
                     }
                 }
                 .buttonStyle(.borderless)
@@ -185,7 +191,7 @@ struct NotificationsScreen: View {
             }
             if let socialModel, socialModel.account.context == model.context, item.status?.post.filterLabel == nil {
                 NotificationActions(
-                    item: item, social: socialModel,
+                    item: item, social: socialModel, answers: answers,
                     pending: item.type == .followRequest
                         ? follows.contains(item.account?.id ?? "")
                         : interactions.contains(item.details.interactionID ?? ""))

@@ -56,15 +56,15 @@ struct PostingControls: ViewModifier {
     var reply: TimelineItem?
     @Environment(\.posting) private var posting
 
-    @Environment(\.openEvent) private var openEvent
+    @Environment(\.openSocial) private var openSocial
 
     func body(content: Content) -> some View {
         if let posting, posting.account.context == context {
             content
                 .toolbar {
-                    if let event = reply?.post.eventID, let openEvent {
+                    if let event = reply?.post.eventID, let openSocial {
                         ToolbarItem(placement: .secondaryAction) {
-                            Button("Event Board", systemImage: "calendar") { openEvent.open(event) }
+                            Button("Event Board", systemImage: "calendar") { openSocial.open(.event(event)) }
                         }
                     }
                     if let reply, reply.post.actions?.allowsReply != false,

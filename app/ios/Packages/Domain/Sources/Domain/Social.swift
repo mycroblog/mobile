@@ -335,6 +335,11 @@ public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Se
 public protocol SocialFeeds: Sendable {
     func refreshes(for target: SocialRefresh) async -> AsyncStream<Void>
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error>
+    /// The post `id`, now and after every change; nil while the store does not have it.
+    func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error>
+    /// What the reader opened of the posts, by post ID, now and after every change.
+    func observeDisplayStates() -> AsyncThrowingStream<[String: PostDisplayState], any Error>
+    func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws
     /// Reads the page at `cursor`, or the newest `pages` pages without one. Returns how many pages it read.
     @discardableResult func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int
     /// Takes one entry out of a stored feed, after the server did.

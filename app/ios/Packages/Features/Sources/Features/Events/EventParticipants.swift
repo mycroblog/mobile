@@ -38,7 +38,7 @@ private struct EventPeopleList: View {
     let people: EventPeople
     @State private var rows = PagedRows<EventPerson>()
     @State private var revoking: EventPerson?
-    @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.openSocial) private var openSocial
 
     var body: some View {
         List {
@@ -76,7 +76,7 @@ private struct EventPeopleList: View {
     }
 
     private func row(_ person: EventPerson) -> some View {
-        PersonRow(account: person.account, open: { openAuthor?.open(person.id) }) {
+        PersonRow(account: person.account, open: { openSocial?.open(.profile(person.id)) }) {
             VStack(alignment: .trailing, spacing: 4) {
                 Group {
                     if let answer = person.answer { Text(answer.label) }

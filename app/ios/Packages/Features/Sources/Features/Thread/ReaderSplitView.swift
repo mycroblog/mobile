@@ -8,6 +8,14 @@ struct ReaderSplitView: View {
         case timeline(TopLevelDestination, TimelineModel)
         case notifications(NotificationsModel)
 
+        /// The name of the list for the places in the threads opened from it.
+        var list: String {
+            switch self {
+            case .timeline(_, let model): ThreadPositions.list(model.timeline, in: model.context)
+            case .notifications(let model): ThreadPositions.list(nil, in: model.context)
+            }
+        }
+
         var context: ReaderContext {
             switch self {
             case .timeline(_, let model): model.context
@@ -45,7 +53,7 @@ struct ReaderSplitView: View {
             }
             .opensScreens(opener { navigation.push($0) })
         }
-        .environment(\.openNotificationRequests, OpenNotificationRequests { navigation.openPage(.community($0)) })
+        .opensScreens(as: \.openNotificationRequests) { navigation.openPage($0) }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             width.isCompact = sizeClass == .compact
             // A post open beside the list goes over it when the window narrows.
@@ -54,8 +62,8 @@ struct ReaderSplitView: View {
     }
 
     /// Opens a screen of the account the window reads with, or nothing without one.
-    private func opener(_ open: @escaping (SocialRoute) -> Void) -> OpenSocial? {
-        session.social(in: source.context) == nil ? nil : OpenSocial(open: open)
+    private func opener(_ open: @escaping (SocialRoute) -> Void) -> ((SocialRoute) -> Void)? {
+        session.social(in: source.context) == nil ? nil : open
     }
 
     private func pageDetail(_ page: SocialRoute, social: SocialModel) -> some View {
@@ -203,6 +211,7 @@ struct ReaderDetailScreen: View {
     let source: ReaderSplitView.Source
     let session: ReaderSession
     @Binding var navigation: PostNavigation
+    @Environment(\.threadPositions) private var positions
 
     var body: some View {
         switch route {
@@ -254,8 +263,8 @@ struct ReaderDetailScreen: View {
         if let threadModel = session.threadModel(of: postID, in: source.context) {
             ThreadScreen(
                 model: threadModel, open: { navigation.push($0) }, back: { navigation.back() },
-                savedPosition: navigation.positions[postID],
-                savePosition: { navigation.positions[postID] = $0 }
+                savedPosition: { positions?[source.list, postID] },
+                savePosition: { positions?[source.list, postID] = $0 }
             )
             .id(postID)
         }

@@ -2,6 +2,7 @@ import Domain
 import Foundation
 import Testing
 
+@testable import API
 @testable import AppData
 
 struct SocialFeedsTests {
@@ -77,6 +78,23 @@ struct SocialFeedsTests {
         try await arrives("fourth", answering: "third")
         #expect(try await shown("first") == ["first", "second", "third", "fourth"])
         #expect(try await shown("other") == ["other"])
+    }
+
+    @Test func anOpenPostAndWhatWasOpenedOfItAreFollowed() async throws {
+        let store = try TimelineStore.inMemory()
+        let sync = TimelineSync(store: store, source: StubServer(pageSize: 10))
+        let feeds = StoredSocialFeeds(context: context, sync: sync, client: APIClient(origin: context.origin))
+        let post = Post(id: "1", accountID: actor.id, createdAt: Date(timeIntervalSince1970: 0), content: [])
+        let item = TimelineItem(id: "1", post: post, author: actor)
+        try await store.writeSocial(.init(entries: [.post(item)]), feed: .bookmarks, cursor: nil, in: context)
+        var seen = feeds.observe(post: "1").makeAsyncIterator()
+        #expect(try await seen.next() == .some(item))
+        try await store.deletePost("1", in: context)
+        #expect(try await seen.next() == .some(nil))
+
+        try await feeds.saveDisplayState(PostDisplayState(isContentOpen: true), of: "1")
+        var states = feeds.observeDisplayStates().makeAsyncIterator()
+        #expect(try await states.next()?["1"]?.isContentOpen == true)
     }
 
     @Test func relaunchAndPaginationResolveTheSamePostAsTheThread() async throws {

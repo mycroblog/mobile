@@ -227,6 +227,13 @@ private final class StubEventStore: SocialFeeds {
     nonisolated func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error> {
         AsyncThrowingStream { $0.finish() }
     }
+    nonisolated func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+    nonisolated func observeDisplayStates() -> AsyncThrowingStream<[String: PostDisplayState], any Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+    func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws {}
     func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int { 0 }
     func remove(_ id: String, from feed: SocialFeed) async throws {}
     func markRead(_ id: String) async throws -> Conversation { throw TimelineLoadError.invalidAnswer }

@@ -24,6 +24,7 @@ struct TimelineScreen: View {
 
     var body: some View {
         content
+            .presentsPosts(as: social?.account.context == model.context ? social : nil)
             .modifier(PostingControls(context: model.context))
             .navigationTitle(title)
             // An inline title keeps the top of the list in one place, so that the reading position and the scroll
@@ -128,7 +129,7 @@ struct TimelineScreen: View {
         let waiting = items.firstIndex { $0.id == presented } ?? 0
         let visible = display.autoInsert ? items[...] : items.dropFirst(waiting)
         return PostList(
-            ids: visible.map(\.id), saved: model.savedPosition, jump: jump,
+            ids: visible.map(\.id), saved: { model.savedPosition }, jump: jump,
             onTop: { presented = matches.first?.id }, save: model.save(position:)
         ) {
             geometry, remember in
@@ -145,7 +146,7 @@ struct TimelineScreen: View {
                     toggleMedia: { model.toggleMedia(of: item.post.id) },
                     remember: remember, open: open
                 )
-                .environment(\.socialModel, social?.account.context == model.context ? social : nil)
+                .equatable()
                 .measuredPost(item.id, in: geometry)
             }
             if model.hasOlder {

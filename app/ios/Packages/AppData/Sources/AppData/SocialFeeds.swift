@@ -28,6 +28,30 @@ struct StoredSocialFeeds: SocialFeeds {
         }
     }
 
+    func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                let observation = ValueObservation.tracking { db in
+                    let (posts, accounts) = try TimelineStore.records(db, ids: [id], context: context)
+                    return TimelineItem(id: id, posts: posts, accounts: accounts)
+                }.removeDuplicates()
+                do {
+                    for try await value in observation.values(in: sync.store.writer) { continuation.yield(value) }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func observeDisplayStates() -> AsyncThrowingStream<[String: PostDisplayState], any Error> {
+        sync.store.observeDisplayStates(in: context)
+    }
+
+    func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws {
+        try await sync.saveDisplayState(state, of: postID, in: context)
+    }
+
     func markRead(_ id: String) async throws -> Conversation {
         let conversation = try await client.conversation(id, markRead: true)
         try await sync.updates.run {
