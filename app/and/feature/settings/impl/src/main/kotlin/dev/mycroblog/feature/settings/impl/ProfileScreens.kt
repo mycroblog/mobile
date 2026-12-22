@@ -323,7 +323,7 @@ private val KeptPosts.label: Int
     @StringRes get() = when (this) {
         KeptPosts.PINNED -> R.string.pref_retention_pinned
         KeptPosts.BOOKMARKED -> R.string.pref_retention_bookmarked
-        KeptPosts.FAVOURITED -> R.string.notice_favourite
+        KeptPosts.FAVOURITED -> R.string.pref_notice_favourite
         KeptPosts.MEDIA -> R.string.pref_retention_media
         KeptPosts.POLLS -> R.string.pref_retention_polls
         KeptPosts.ARTICLES -> R.string.pref_retention_articles

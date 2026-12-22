@@ -43,7 +43,7 @@
     <string name="voice_opening_post">Opening post</string>
     <string name="voice_save">Save</string>
     <string name="voice_restricted">This room is open but unavailable to this account.</string>
-    <string name="voice_ended">This room has ended</string>
+    <string name="voice_room_ended">This room has ended</string>
     <string name="voice_controls">Turn on notifications to control the call outside the app</string>
     <string name="voice_return">Return to the room</string>
     <string name="voice_other_account">A voice chat is active on another account.</string>
@@ -70,7 +70,7 @@
     <string name="voice_react">React</string>
     <string name="voice_view_profile">View profile</string>
     <string name="voice_unmute">Unmute</string>
-    <string name="voice_join">Join</string>
+    <string name="voice_room_join">Join</string>
     <string name="voice_join_muted">You join with your microphone off.</string>
     <string name="voice_output">Sound output</string>
     <string name="voice_output_speaker">Speaker</string>

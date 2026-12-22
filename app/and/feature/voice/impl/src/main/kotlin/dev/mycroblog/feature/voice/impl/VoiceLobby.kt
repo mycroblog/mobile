@@ -263,5 +263,5 @@ private fun reasonLabel(reason: String?) = when (reason) {
     "disabled" -> R.string.voice_end_disabled
     "host_absent" -> R.string.voice_end_host_absent
     "unattended" -> R.string.voice_end_unattended
-    else -> R.string.voice_ended
+    else -> R.string.voice_room_ended
 }

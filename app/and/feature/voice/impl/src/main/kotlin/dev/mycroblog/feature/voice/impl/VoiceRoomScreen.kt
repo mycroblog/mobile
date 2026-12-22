@@ -304,7 +304,7 @@ private fun JoinBar(context: ReaderContext, model: VoiceRoomViewModel) {
         ) {
             when {
                 current == null -> {
-                    Button(model::join, Modifier.fillMaxWidth()) { Text(stringResource(R.string.voice_join)) }
+                    Button(model::join, Modifier.fillMaxWidth()) { Text(stringResource(R.string.voice_room_join)) }
                     Text(
                         stringResource(R.string.voice_join_muted),
                         style = MaterialTheme.typography.bodySmall,
@@ -334,7 +334,7 @@ private fun Ended(exit: RoomExit, session: VoiceSession?, model: VoiceRoomViewMo
     StateMessage(
         stringResource(
             when (exit) {
-                RoomExit.ENDED -> R.string.voice_ended
+                RoomExit.ENDED -> R.string.voice_room_ended
                 RoomExit.REPLACED -> R.string.voice_replaced
                 RoomExit.REMOVED -> R.string.voice_removed
                 RoomExit.LOST, RoomExit.LEFT -> R.string.voice_disconnected
@@ -354,7 +354,7 @@ private fun Ended(exit: RoomExit, session: VoiceSession?, model: VoiceRoomViewMo
 @Composable
 private fun Unavailable(room: RoomEntry, model: VoiceRoomViewModel) {
     StateMessage(
-        stringResource(if (room.available) R.string.voice_restricted else R.string.voice_ended),
+        stringResource(if (room.available) R.string.voice_restricted else R.string.voice_room_ended),
         icon = Icons.Outlined.Headset,
         message = room.description.ifBlank { null },
         action = if (room.available) stringResource(R.string.voice_refresh) else null,

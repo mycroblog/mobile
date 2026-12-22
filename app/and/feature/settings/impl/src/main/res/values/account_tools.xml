@@ -71,11 +71,11 @@
     <string name="pref_retention">Delete posts</string>
     <string name="pref_retention_boosts">Keep posts by boosts</string>
     <string name="pref_retention_favourites">Keep posts by favourites</string>
-    <string name="notice_group_posts">Posts</string>
-    <string name="notice_group_people">People</string>
-    <string name="notice_group_events">Events and voice</string>
-    <string name="notice_group_server">From the server</string>
-    <string name="notice_group_staff">Server administration</string>
+    <string name="pref_notice_group_posts">Posts</string>
+    <string name="pref_notice_group_people">People</string>
+    <string name="pref_notice_group_events">Events and voice</string>
+    <string name="pref_notice_group_server">From the server</string>
+    <string name="pref_notice_group_staff">Server administration</string>
     <string name="tags_add">Add a hashtag</string>
     <string name="tags_label">Hashtag</string>
     <string name="tags_empty">No featured hashtags</string>
