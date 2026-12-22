@@ -205,39 +205,6 @@ struct Posting {
     }
 }
 
-struct EditArticleButton: View {
-    let model: SocialModel
-    let post: Post
-    @Environment(\.posting) private var posting
-    @State private var loading = false
-    @State private var errorMessage: String?
-
-    var body: some View {
-        if let posting, model.account.id == posting.account.id, post.accountID == posting.account.accountID {
-            Button("Edit Article", systemImage: "pencil") {
-                loading = true
-                Task {
-                    defer { loading = false }
-                    do {
-                        posting.present(try await model.client.articleSource(post))
-                    } catch {
-                        errorMessage = socialError(error)
-                    }
-                }
-            }
-            .disabled(loading)
-            .alert(
-                "Could Not Open Article",
-                isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(errorMessage ?? "")
-            }
-        }
-    }
-}
-
 extension EnvironmentValues {
     @Entry var posting: Posting?
 }

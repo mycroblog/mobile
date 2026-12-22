@@ -243,22 +243,60 @@ struct VoiceRoomContent: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             if let room = model.room {
-                Menu("More", systemImage: "ellipsis") {
-                    if model.join != nil, me?.host == true || me?.cohost == true {
-                        Button("Invitations", systemImage: "envelope") { inviting = true }
-                    }
-                    if model.join != nil, me?.host == true {
-                        Button("Edit Room", systemImage: "pencil") { editing = true }
-                    } else if model.connected, me?.speaker == true {
-                        Button("Listen Only", systemImage: "headphones") { model.perform(.listen) }
-                    }
-                    if room.host.id != model.account.accountID, me?.cohost != true {
-                        Button("Report Voice Room", systemImage: "flag") { reporting = true }
-                    }
-                    if model.join != nil, me?.host == true {
-                        Button("End Room", systemImage: "phone.down", role: .destructive) { ending = true }
-                    }
-                }
+                RoomMenu(
+                    model: ObjectIdentifier(model), joined: model.join != nil, connected: model.connected,
+                    host: me?.host == true,
+                    cohost: me?.cohost == true, speaker: me?.speaker == true,
+                    own: room.host.id == model.account.accountID, choose: choose
+                )
+                .equatable()
+            }
+        }
+    }
+
+    private func choose(_ choice: RoomMenu.Choice) {
+        switch choice {
+        case .invite: inviting = true
+        case .edit: editing = true
+        case .listen: model.perform(.listen)
+        case .report: reporting = true
+        case .end: ending = true
+        }
+    }
+}
+
+/// The menu of a room. People who come, go and speak make the screen again; an open menu stays as long as these values.
+private struct RoomMenu: View, Equatable {
+    enum Choice { case invite, edit, listen, report, end }
+
+    /// The room that a choice acts on: joining may put another model in its place.
+    let model: ObjectIdentifier
+    let joined: Bool
+    let connected: Bool
+    let host: Bool
+    let cohost: Bool
+    let speaker: Bool
+    let own: Bool
+    /// It only sets the state of the screen and acts on the model, so an earlier one does the same.
+    let choose: (Choice) -> Void
+
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.model == other.model && one.joined == other.joined && one.connected == other.connected
+            && one.host == other.host
+            && one.cohost == other.cohost && one.speaker == other.speaker && one.own == other.own
+    }
+
+    var body: some View {
+        Menu("More", systemImage: "ellipsis") {
+            if joined, host || cohost { Button("Invitations", systemImage: "envelope") { choose(.invite) } }
+            if joined, host {
+                Button("Edit Room", systemImage: "pencil") { choose(.edit) }
+            } else if connected, speaker {
+                Button("Listen Only", systemImage: "headphones") { choose(.listen) }
+            }
+            if !own, !cohost { Button("Report Voice Room", systemImage: "flag") { choose(.report) } }
+            if joined, host {
+                Button("End Room", systemImage: "phone.down", role: .destructive) { choose(.end) }
             }
         }
     }

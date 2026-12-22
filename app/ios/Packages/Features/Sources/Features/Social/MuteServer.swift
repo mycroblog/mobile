@@ -1,21 +1,17 @@
 import Domain
 import SwiftUI
 
-struct MuteServerButton: View {
-    let model: SocialModel
-    let account: Account
-    @Binding var host: String?
-
-    var body: some View {
-        if let handle = account.handle?.dropFirst(), let separator = handle.lastIndex(of: "@"),
-            model.client is any AccountTools
-        {
-            let server = String(handle[handle.index(after: separator)...])
-            if !server.isEmpty {
-                Button("Mute Server", systemImage: "speaker.slash") { host = server }
-            }
-        }
+extension Account {
+    /// The other server that the account is on, or nil for one of the reader's own.
+    var server: String? {
+        guard let handle = handle?.dropFirst(), let separator = handle.lastIndex(of: "@") else { return nil }
+        let server = String(handle[handle.index(after: separator)...])
+        return server.isEmpty ? nil : server
     }
+}
+
+extension SocialModel {
+    var mutesServers: Bool { client is any AccountTools }
 }
 
 // Keep presentation on the enclosing screen when the actions menu closes.

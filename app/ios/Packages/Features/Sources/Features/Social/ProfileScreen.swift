@@ -19,6 +19,7 @@ struct ProfileScreen: View {
     @State private var featuredTags: [ProfileTag] = []
     @State private var updating = false
     @State private var error: String?
+    @ScaledMetric(relativeTo: .subheadline) private var targetSize: CGFloat = 44
 
     @ScaledMetric(relativeTo: .body) private var linkTarget: CGFloat = 44
 
@@ -318,54 +319,37 @@ struct ProfileScreen: View {
                 }
                 .disabled(pending != nil)
             }
-            Menu {
-                Button("Private Note", systemImage: "note.text") { showingNote = true }
-                if relationship.following {
-                    Button("Manage Lists", systemImage: "list.bullet") { lists = true }.disabled(pending != nil)
-                    Button {
-                        updating = true
-                        Task {
-                            defer { updating = false }
-                            do {
-                                try await model.showBoosts(!relationship.showBoosts, by: id)
-                            } catch { self.error = socialError(error) }
-                        }
-                    } label: {
-                        if relationship.showBoosts { Text("Hide Boosts") } else { Text("Show Boosts") }
-                    }.disabled(pending != nil)
-                }
-                if relationship.subscribed {
-                    Button("Stop Post Notifications", systemImage: "bell.slash") { change(.unsubscribe) }
-                } else if !relationship.blocking {
-                    Button("Notify Me of New Posts", systemImage: "bell") { change(.subscribe) }
-                }
-                if relationship.followsYou {
-                    Button("Remove Follower", systemImage: "person.badge.minus", role: .destructive) {
-                        removingFollower = true
-                    }
-                }
-                if relationship.muting {
-                    Button("Unmute", systemImage: "speaker.wave.2") { change(.unmute) }
-                } else {
-                    Button("Mute", systemImage: "speaker.slash") { choosingMute = true }
-                }
-                if let profile {
-                    MuteServerButton(model: model, account: profile.account, host: $mutedHost)
-                }
-                if relationship.blocking {
-                    Button("Unblock", systemImage: "person.crop.circle.badge.checkmark") { change(.unblock) }
-                } else {
-                    Button("Block", systemImage: "nosign", role: .destructive) { blocking = true }
-                        .disabled(pending != nil)
-                }
-                Button("Report", systemImage: "flag") { reporting = true }
-            } label: {
-                Label("More", systemImage: "ellipsis.circle")
-            }
+            ActionMenu(
+                label: String(localized: "More"), symbol: "ellipsis.circle",
+                groups: ProfileMenu(
+                    relationship: relationship, server: model.mutesServers ? profile?.account.server : nil,
+                    pending: pending != nil
+                ).groups
+            ) { choose($0) }
+            .frame(width: max(targetSize, 44), height: max(targetSize, 44))
             if updating { ProgressView() }
         }
         .disabled(updating)
         if let pending { PendingActionRow(model: model, item: pending) }
+    }
+
+    private func choose(_ choice: ProfileChoice) {
+        switch choice {
+        case .note: showingNote = true
+        case .lists: lists = true
+        case .boosts(let shown):
+            updating = true
+            Task {
+                defer { updating = false }
+                do { try await model.showBoosts(shown, by: id) } catch { self.error = socialError(error) }
+            }
+        case .change(let action): change(action)
+        case .removeFollower: removingFollower = true
+        case .mute: choosingMute = true
+        case .muteServer(let server): mutedHost = server
+        case .block: blocking = true
+        case .report: reporting = true
+        }
     }
 
     private func change(_ action: RelationshipAction) {

@@ -12,9 +12,12 @@ struct SocialPostControls: View {
     @State private var reacting = false
     let contentVisible: Bool
     @ScaledMetric private var targetSize: CGFloat = 44
+    /// How far a target reaches past its icon on both sides. The icon itself stays in line with the text of the post.
+    @ScaledMetric private var targetMargin: CGFloat = 13
     @State private var confirmed: Post?
     @Environment(\.openAuthor) private var openAuthor
     @Environment(\.openVoiceRoom) private var openVoiceRoom
+    @Environment(\.openURL) private var openURL
     @State private var editing = false
     @State private var choosingMute = false
     @State private var mutedHost: String?
@@ -32,7 +35,6 @@ struct SocialPostControls: View {
     private var pending: PendingSocialItem? { model.pending(.favourite(post, enabled: true)) }
     private var favourite: Bool { pending?.enabled ?? (post.actions?.favourited == true) }
     private var boosted: Bool { post.actions?.boosted == true || post.actions?.pendingBoost == true }
-    private var saved: Bool { post.actions?.bookmarked == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -50,9 +52,14 @@ struct SocialPostControls: View {
                 PostReactions(post: post, send: act)
                     .disabled(updating || pending != nil)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) { buttons }
-                ReactionLayout { buttons }
+            HStack(alignment: .bottom, spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) { buttons }
+                    ReactionLayout { buttons }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Outside of the choice of a layout, which would take an open menu away with the one it leaves.
+                menu
             }
             .buttonStyle(.borderless)
             .labelStyle(.iconOnly)
@@ -136,15 +143,17 @@ struct SocialPostControls: View {
             }
             .foregroundStyle(active ? Color.accentColor : Color.secondary)
             .opacity(allowed ? 1 : 0.4)
-            .frame(
-                minWidth: max(targetSize, 44), maxWidth: .infinity, minHeight: max(targetSize, 44), alignment: .leading
-            )
+            .padding(.horizontal, targetMargin)
+            .frame(minWidth: max(targetSize, 44), minHeight: max(targetSize, 44))
             .contentShape(Rectangle())
         }
         .disabled(!allowed)
         .accessibilityLabel(Text(name))
         .accessibilityValue(Text(verbatim: count.map { String($0) } ?? ""))
         .accessibilityAddTraits(active ? .isSelected : [])
+        .padding(.leading, -targetMargin)
+        // Its share of the row keeps the place of the next one. Only the button reacts to a tap.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// What answers the post, by its weight: a reply, passing it on, then the lighter ones. The rest is in the menu.
@@ -170,88 +179,46 @@ struct SocialPostControls: View {
         action("React", "face.smiling", active: post.actions?.reaction != nil) { reacting = true }
             .accessibilityIdentifier("react-\(post.id)")
             .disabled(pending != nil)
-        Menu {
-            if let writer, post.canQuote(by: model.account.accountID) {
-                Button("Quote Post", systemImage: "quote.opening") { writer.openQuote(item) }
-                    .accessibilityIdentifier("quote-\(post.id)")
-            }
-            if post.eventID == nil {
-                Button(
-                    saved ? LocalizedStringKey("Remove Bookmark") : "Bookmark",
-                    systemImage: saved ? "bookmark.fill" : "bookmark"
-                ) {
-                    act(saved ? .unbookmark : .bookmark)
-                }
-            }
-            Button("View Profile", systemImage: "person.crop.circle") { openAuthor?.open(item.author.id) }
-            if contentVisible, let url = post.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
-                ShareLink(item: url)
-                Button("Copy Link", systemImage: "doc.on.doc") { UIPasteboard.general.url = url }
-                Link(destination: url) { Label("Open Original", systemImage: "safari") }
-            }
-            moreActions
-            if item.author.id == model.account.accountID {
-                if post.article != nil {
-                    EditArticleButton(model: model, post: post)
-                } else if post.poll == nil && post.omittedMediaCount == 0
-                    && post.unshownParts?.contains(.article) != true
-                {
-                    Button("Edit Post", systemImage: "pencil") { editing = true }
-                }
-                if posting != nil && post.omittedMediaCount == 0 && post.unshownParts?.contains(.article) != true {
-                    Button("Delete and Redraft", systemImage: "arrow.uturn.backward", role: .destructive) {
-                        redrafting = true
-                    }
-                }
-                Button("Delete Post", systemImage: "trash", role: .destructive) { deleting = true }
-            } else {
-                Button("Mute Author", systemImage: "speaker.slash") { choosingMute = true }
-                MuteServerButton(model: model, account: item.author, host: $mutedHost)
-                Button("Block Author", systemImage: "nosign", role: .destructive) { blockingAuthor = true }
-                Button("Report Post", systemImage: "flag") { reporting = true }
-            }
-        } label: {
-            Label("More Actions", systemImage: "ellipsis")
-                .frame(minWidth: max(targetSize, 44), minHeight: max(targetSize, 44), alignment: .trailing)
-                .contentShape(Rectangle())
-        }
-        .accessibilityIdentifier("more-\(post.id)")
     }
 
-    @ViewBuilder private var moreActions: some View {
-        let own = item.author.id == model.account.accountID
-        if post.actions?.reaction != nil {
-            Button("Remove Reaction", role: .destructive) { act(.unreact) }.disabled(pending != nil)
-        }
-        Button("Reactions", systemImage: "person.2") { detail = .reactions }
-        if post.actions?.muted == true {
-            Button("Unmute Thread", systemImage: "bell") { act(.unmuteThread) }
-        } else {
-            Button("Mute Thread", systemImage: "bell.slash") { act(.muteThread) }
-        }
-        if contentVisible {
-            Button("Translate", systemImage: "translate") { detail = .translation }
-            Button("Edit History", systemImage: "clock.arrow.circlepath") { detail = .history }
-        }
-        if post.eventID == nil {
-            if own {
-                if post.actions?.rules != nil {
-                    Button("Interaction Settings", systemImage: "person.2.badge.gearshape") { detail = .policy }
-                }
-                if post.actions?.pinned == true {
-                    Button("Unpin from Profile", systemImage: "pin.slash") { act(.unpin) }
-                } else if post.visibility != .direct {
-                    Button("Pin to Profile", systemImage: "pin") { act(.pin) }
-                }
-                Button("Quotes", systemImage: "quote.bubble") { detail = .quotes }
-            }
-            if contentVisible, post.quote == nil, let id = post.actions?.quotedPostID {
-                switch post.actions?.quoteState {
-                case "muted_account": Button("View Quoted Post from Muted Account") { open(id) }
-                case "blocked_domain": Button("View Quoted Post from Muted Domain") { open(id) }
-                default: Button("View Quoted Post", systemImage: "text.quote") { open(id) }
-                }
-            }
+    private var menu: some View {
+        ActionMenu(
+            label: String(localized: "More Actions"), identifier: "more-\(post.id)",
+            groups: PostMenu(
+                post: post, author: item.author, viewerID: model.account.accountID, contentVisible: contentVisible,
+                writes: writer != nil, pending: pending != nil, mutesServers: model.mutesServers
+            ).groups,
+            choose: choose
+        )
+        .frame(width: max(targetSize, 44), height: max(targetSize, 44))
+        .padding(.trailing, -targetMargin)
+    }
+
+    private func choose(_ choice: PostChoice) {
+        switch choice {
+        case .quote: writer?.openQuote(item)
+        case .bookmark(let on): act(on ? .bookmark : .unbookmark)
+        case .profile: openAuthor?.open(item.author.id)
+        case .share: break
+        case .copyLink: UIPasteboard.general.url = post.url
+        case .original: if let url = post.url { openURL(url) }
+        case .unreact: act(.unreact)
+        case .reactions: detail = .reactions
+        case .muteThread(let on): act(on ? .muteThread : .unmuteThread)
+        case .translation: detail = .translation
+        case .history: detail = .history
+        case .policy: detail = .policy
+        case .pin(let on): act(on ? .pin : .unpin)
+        case .quotes: detail = .quotes
+        case .quoted(let id): open(id)
+        case .editArticle: perform { writer?.present(try await model.client.articleSource(post)) }
+        case .edit: editing = true
+        case .redraft: redrafting = true
+        case .delete: deleting = true
+        case .muteAuthor: choosingMute = true
+        case .muteServer(let server): mutedHost = server
+        case .blockAuthor: blockingAuthor = true
+        case .report: reporting = true
         }
     }
 
