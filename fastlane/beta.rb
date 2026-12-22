@@ -48,7 +48,7 @@ module Beta
   def self.firebase(artifact)
     notes = IO.popen(["git", "-C", ROOT, "log", "-1", "--format=%h %s"], &:read).strip
     { app: required("FIREBASE_APP_ID"), groups: "internal", release_notes: notes,
-      service_credentials_file: file("FIREBASE_SERVICE_ACCOUNT_PATH") }.merge(artifact)
+      service_credentials_file: file("FIREBASE_CREDENTIALS_PATH") }.merge(artifact)
   end
 
   # An Ad Hoc profile names the devices that it installs on; one for the App Store and TestFlight names none.

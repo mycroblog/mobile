@@ -21,8 +21,6 @@ files = case platform
           abort "Invalid platform"
         end
 
-files["FIREBASE_SERVICE_ACCOUNT"] = "firebase-service-account.json" if lane == "firebase"
-
 Dir.mktmpdir("mycroblog-beta") do |directory|
   files.each do |key, name|
     encoded = ENV.delete("#{key}_BASE64")

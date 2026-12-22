@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # the login to Firebase, which takes no key
 
 concurrency:
   group: beta-${{ inputs.platform }}
@@ -62,6 +63,12 @@ jobs:
           bundler-cache: true
       - name: Check beta settings
         run: bundle exec ruby fastlane/test_beta.rb
+      - id: google
+        if: inputs.destination == 'firebase'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_SERVICE_ACCOUNT }}
       - name: Build for iOS
         if: inputs.platform == 'ios'
         env:
@@ -73,7 +80,7 @@ jobs:
           ASC_KEY_ID: ${{ inputs.destination == 'store' && secrets.ASC_KEY_ID || '' }}
           ASC_ISSUER_ID: ${{ inputs.destination == 'store' && secrets.ASC_ISSUER_ID || '' }}
           ASC_KEY_BASE64: ${{ inputs.destination == 'store' && secrets.ASC_KEY_BASE64 || '' }}
-          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ inputs.destination == 'firebase' && secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 || '' }}
+          FIREBASE_CREDENTIALS_PATH: ${{ steps.google.outputs.credentials_file_path }}
           IOS_BETA_PUSH: ${{ vars.IOS_BETA_PUSH }}
         run: ruby fastlane/ci.rb ios "$BETA_LANE"
       - name: Build for Android
@@ -83,7 +90,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ inputs.destination == 'firebase' && secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 || '' }}
+          FIREBASE_CREDENTIALS_PATH: ${{ steps.google.outputs.credentials_file_path }}
           PLAY_SERVICE_ACCOUNT_BASE64: ${{ inputs.destination == 'store' && secrets.PLAY_SERVICE_ACCOUNT_BASE64 || '' }}
         run: ruby fastlane/ci.rb android "$BETA_LANE"
       - name: Save the bundle for manual Play setup
