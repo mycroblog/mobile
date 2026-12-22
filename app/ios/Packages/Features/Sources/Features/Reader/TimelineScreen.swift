@@ -19,6 +19,7 @@ struct TimelineScreen: View {
     @State private var jump = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openSocial) private var openSocial
+    @Environment(\.keptScreen) private var kept
 
     private var matches: [TimelineItem] { model.items.filter { display.accepts($0.post.language) } }
 
@@ -130,7 +131,12 @@ struct TimelineScreen: View {
         let visible = display.autoInsert ? items[...] : items.dropFirst(waiting)
         return PostList(
             ids: visible.map(\.id), saved: { model.savedPosition }, jump: jump,
-            onTop: { presented = matches.first?.id }, save: model.save(position:)
+            onTop: { presented = matches.first?.id },
+            save: { position in
+                model.save(position: position)
+                // The timeline keeps the place of the last window alone.
+                kept.keep(position, in: model.timeline.rawValue)
+            }
         ) {
             geometry, remember in
             if case .failed(let error, let retryAt) = model.status {

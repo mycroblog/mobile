@@ -152,6 +152,14 @@ public final class TimelineSync: ReaderSync {
         try await store.forget(context)
     }
 
+    /// Cuts the lists of `context` while the app is used, but none near where a reader is: `kept` names those entries and
+    /// the posts whose threads are open. It waits its turn, so that no page read meanwhile leaves a gap.
+    public func prune(keeping kept: Set<String>, in context: ReaderContext) async throws {
+        try await updates.run { [store] in
+            try await store.prune(maxEntries: TimelineStore.maxEntriesPerTimeline, keeping: kept, in: context)
+        }
+    }
+
     public func prune() async throws {
         try await prune(maxEntries: TimelineStore.maxEntriesPerTimeline)
     }

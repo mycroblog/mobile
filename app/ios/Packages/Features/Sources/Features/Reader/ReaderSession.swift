@@ -7,6 +7,13 @@ public enum PushPermission: Sendable {
     case notAsked, allowed, denied
 }
 
+/// The context that one window shows, and what it keeps of its screens. The window holds it.
+@Observable
+final class ShownContext {
+    var context: ReaderContext?
+    let screens = KeptScreens()
+}
+
 /// The readers of the app: the server read without an account, the signed-in accounts, and the models of their
 /// timelines and threads, each keyed by its context (ADR-0007 §3). Which of them a window shows is the window's own
 /// state. The app owns one and passes it to every scene (ADR-0009 §6).
@@ -16,7 +23,10 @@ public final class ReaderSession {
     public private(set) var server: ChosenServer?
     /// The signed-in accounts, in the order they were added.
     public private(set) var accounts: [SignedInAccount] = [] {
-        didSet { voiceCalls.keepSignedIn(accounts) }
+        didSet {
+            voiceCalls.keepSignedIn(accounts)
+            for account in accounts { socialModels[account.context]?.update(account) }
+        }
     }
 
     let voiceCalls = VoiceCalls()
@@ -61,6 +71,7 @@ public final class ReaderSession {
     /// More threads than a window keeps open at once.
     private static let maxThreadModels = 32
     @ObservationIgnored private var refreshedAt: Date?
+    @ObservationIgnored private var prunedAt = Date.now
     private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
 
     private struct ThreadKey: Hashable {
@@ -196,7 +207,33 @@ public final class ReaderSession {
 
     /// Cuts the stored timelines to their limit (ADR-0008 §3); the app calls it at launch.
     public func prune() async {
+        prunedAt = .now
         try? await sync?.prune()
+    }
+
+    /// How long the lists may grow while the app is used.
+    static let pruneInterval: TimeInterval = 10 * 60
+
+    /// Cuts the lists that grew since the last time, but none near where a window is in it. A window on screen calls it
+    /// from time to time.
+    func pruneIfDue(now: Date = .now) async {
+        guard now.timeIntervalSince(prunedAt) >= Self.pruneInterval else { return }
+        prunedAt = now
+        for context in accounts.map(\.context) + [server?.context].compactMap({ $0 }) {
+            try? await sync(of: context)?.prune(keeping: placesInUse(in: context), in: context)
+        }
+    }
+
+    /// The entries of the lists of `context` where a window is, and the posts whose threads were opened last.
+    private func placesInUse(in context: ReaderContext) -> Set<String> {
+        var places = Set(windows.compactMap(\.window).flatMap { $0.screens.places(in: context) })
+        // A group of notifications is no entry of the store, but its members are.
+        for group in NotificationGroup.rows(notificationModels[context]?.snapshot.items ?? [], mentions: false)
+        where places.contains(group.id) { places.formUnion(group.items.map(\.id)) }
+        for (key, model) in timelineModels where key.context == context {
+            if let position = model.savedPosition { places.insert(position.anchorID) }
+        }
+        return places.union(recentThreads.filter { $0.context == context }.map(\.postID))
     }
 
     // MARK: Accounts
@@ -337,8 +374,26 @@ public final class ReaderSession {
         return model
     }
 
-    /// The unread notifications of the accounts read since the app started.
-    var unreadNotifications: Int { notificationModels.values.reduce(0) { $0 + $1.unreadCount } }
+    /// The unread notifications of `context` and of what the other windows show, or nil until each of them was read
+    /// from the store. No stream tells of the other accounts, so their numbers would stand still.
+    func unreadNotifications(in context: ReaderContext?) -> Int? {
+        windows.removeAll { $0.window == nil }
+        var total = 0
+        for shown in Set(windows.compactMap { $0.window?.context } + [context].compactMap { $0 }) {
+            guard let model = notifications(in: shown) else { continue }
+            guard model.hasReadStore else { return nil }
+            total += model.unreadCount
+        }
+        return total
+    }
+
+    /// Knows what `window` shows for as long as the window lives.
+    func track(_ window: ShownContext) {
+        if !windows.contains(where: { $0.window === window }) { windows.append(WeakWindow(window: window)) }
+    }
+
+    private struct WeakWindow { weak var window: ShownContext? }
+    @ObservationIgnored private var windows: [WeakWindow] = []
 
     /// The same account's windows share a list and an unread count, but choose their own notification.
     func notifications(in context: ReaderContext) -> NotificationsModel? {

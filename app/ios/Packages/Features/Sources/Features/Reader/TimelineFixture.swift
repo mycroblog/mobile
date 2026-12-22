@@ -123,5 +123,6 @@
         @concurrent func refreshThread(of postID: String, in context: ReaderContext) async throws {}
         func forget(_ context: ReaderContext) async throws {}
         func prune() async throws {}
+        func prune(keeping kept: Set<String>, in context: ReaderContext) async throws {}
     }
 #endif

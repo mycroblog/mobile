@@ -10,10 +10,13 @@ extension TimelineStore {
 
     public func observeNotifications(in context: ReaderContext) -> AsyncThrowingStream<NotificationSnapshot, any Error>
     {
-        observe(in: context) { db in try Self.notifications(db, in: context) }
+        let decoded = DecodedRecords()
+        return observe(in: context) { db in try Self.notifications(db, in: context, reusing: decoded) }
     }
 
-    private static func notifications(_ db: Database, in context: ReaderContext) throws -> NotificationSnapshot {
+    private static func notifications(
+        _ db: Database, in context: ReaderContext, reusing decoded: DecodedRecords? = nil
+    ) throws -> NotificationSnapshot {
         let rows = try Row.fetchAll(
             db, sql: "SELECT * FROM notification WHERE context = ? ORDER BY position",
             arguments: [context.key])
@@ -21,7 +24,7 @@ extension TimelineStore {
             db, sql: "SELECT * FROM notificationState WHERE context = ?", arguments: [context.key])
         let (posts, accounts) = try records(
             db, ids: rows.compactMap { $0["postID"] as String? },
-            extraAccounts: rows.compactMap { $0["accountID"] as String? }, context: context)
+            extraAccounts: rows.compactMap { $0["accountID"] as String? }, context: context, reusing: decoded)
         let decoder = JSONDecoder()
         let exclusions = try Exclusions(db, in: context)
         let items = try rows.compactMap { row -> NotificationItem? in

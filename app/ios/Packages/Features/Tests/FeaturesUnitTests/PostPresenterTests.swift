@@ -85,4 +85,44 @@ struct PostPresenterTests {
         model.toggleContentWarning(of: "1")
         #expect(model.openedContentWarnings.isEmpty)
     }
+
+    /// How many of `rows` are drawn again when `changed` takes their place. A row compares as SwiftUI does.
+    private func redrawn<Row: Equatable>(_ rows: [Row], _ changed: [Row]) -> Int {
+        zip(rows, changed).filter { $0 != $1 }.count
+    }
+
+    @Test func aChangedPostDrawsOnlyItsOwnRowAgain() {
+        let before = (0..<20).map { item(String($0)) }
+        var after = before
+        after[7] = item("7", favourites: 1)
+        #if os(iOS)
+            // Each time the list is made, its rows get new closures.
+            func feed(_ items: [TimelineItem]) -> [FeedPostRow] {
+                items.map { item in
+                    FeedPostRow(
+                        item: item, contentOpen: false, mediaShown: false, toggleContent: {}, toggleMedia: {},
+                        remember: { _ in }, open: { _ in })
+                }
+            }
+            #expect(redrawn(feed(before), feed(before)) == 0)
+            #expect(redrawn(feed(before), feed(after)) == 1)
+        #endif
+
+        func notifications(_ items: [TimelineItem]) -> [NotificationSummary] {
+            items.map {
+                NotificationSummary(
+                    item: NotificationItem(
+                        id: $0.id, kind: "mention", createdAt: $0.post.createdAt, isRead: true, status: $0))
+            }
+        }
+        #expect(redrawn(notifications(before), notifications(after)) == 1)
+
+        func conversations(_ items: [TimelineItem]) -> [ConversationSummary] {
+            items.map {
+                ConversationSummary(
+                    conversation: Conversation(id: $0.id, accounts: [], latest: $0, unread: false), reader: "me")
+            }
+        }
+        #expect(redrawn(conversations(before), conversations(after)) == 1)
+    }
 }

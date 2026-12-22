@@ -68,7 +68,9 @@ struct SocialDetail: View {
     let model: SocialModel
     let session: ReaderSession
 
-    var body: some View {
+    var body: some View { content.keepsScreen(route, in: model.account.context) }
+
+    @ViewBuilder private var content: some View {
         switch route {
         case .accountSettings:
             if let tools = (session.accountManager as? any AccountToolAccess)?.tools(for: model.account) {
@@ -112,12 +114,17 @@ private struct SocialThread: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openSocial) private var openSocial
     @State private var position: ReadingPosition?
+    @Environment(\.keptScreen) private var kept
 
     var body: some View {
         if let thread = session.threadModel(of: id, in: model.account.context) {
             ThreadScreen(
                 model: thread, open: { openSocial?.open(.thread($0)) }, back: { dismiss() },
-                savedPosition: { position }, savePosition: { position = $0 })
+                savedPosition: { position ?? kept.place(in: id)?.position },
+                savePosition: {
+                    position = $0
+                    kept.keep($0, in: id)
+                })
         } else {
             ContentUnavailableView("Post Unavailable", systemImage: "eye.slash")
         }
@@ -128,66 +135,53 @@ private struct MessageThread: View {
     let session: ReaderSession
     let model: SocialModel
     let id: String
-    /// The message whose thread is shown.
-    @State private var postID: String?
-    @State private var latest: Post?
-    @State private var error: String?
+    @State private var conversation: ConversationModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(session: ReaderSession, model: SocialModel, id: String) {
+        self.session = session
+        self.model = model
+        self.id = id
+        _conversation = State(
+            initialValue: ConversationModel(id: id, social: model) { postID, message in
+                session.threadModel(of: postID, in: model.account.context)?.takes(message) ?? false
+            })
+    }
 
     var body: some View {
         Group {
-            if let postID {
+            if let postID = conversation.postID {
                 SocialThread(session: session, model: model, id: postID).id(postID)
-            } else if let error {
-                FailureView(message: error, retry: open)
+            } else if let error = conversation.error {
+                FailureView(message: error, retry: conversation.retry)
             } else {
                 ProgressView("Opening Conversation…")
             }
         }
-        .task { await follow() }
-        .task { await open() }
-    }
-
-    /// Marking it read happens beside showing the stored conversation, and a failure leaves it unread.
-    private func open() async {
-        error = nil
-        do {
-            show(try await model.markRead(id).latest.post)
-        } catch {
-            if !Task.isCancelled, postID == nil { self.error = socialError(error) }
+        .task(id: scenePhase.isOnScreen) {
+            if scenePhase.isOnScreen { await conversation.follow() }
         }
-    }
-
-    private func follow() async {
-        guard let feeds = model.feeds else { return }
-        do {
-            for try await page in feeds.observe(.conversations) {
-                for case .conversation(let conversation) in page.entries where conversation.id == id {
-                    show(conversation.latest.post)
-                }
-            }
-        } catch {}
-    }
-
-    /// A message that answers one of the thread shown enters it. For any other one the thread is that of the message:
-    /// the server gives a post the messages above and below it, not the other branches of the conversation.
-    private func show(_ message: Post) {
-        guard message.id != latest?.id, message.createdAt >= latest?.createdAt ?? .distantPast else { return }
-        latest = message
-        if let postID, let thread = session.threadModel(of: postID, in: model.account.context), thread.takes(message) {
-            return
-        }
-        postID = message.id
     }
 }
 
 private struct SearchScreen: View {
     let model: SocialModel
-    private enum Scope: Hashable { case accounts, tags, posts }
-    @State private var text = ""
-    @State private var query = ""
-    @State private var scope = Scope.accounts
+    private typealias Scope = SearchInput.Scope
+    @State private var input: SearchInput?
+    @Environment(\.keptScreen) private var kept
     @State private var searchablePosts = false
     @State private var error: String?
+
+    private var search: SearchInput {
+        get { input ?? kept?.state.search ?? SearchInput() }
+        nonmutating set {
+            input = newValue
+            kept?.state.search = newValue == SearchInput() ? nil : newValue
+        }
+    }
+    private var text: String { search.text }
+    private var query: String { search.query }
+    private var scope: Scope { search.scope }
 
     private var feed: SocialFeed? {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -232,31 +226,33 @@ private struct SearchScreen: View {
                 Label("Followed Hashtags", systemImage: "number")
             }
         }
-        .searchable(text: $text)
-        .searchScopes($scope, activation: .onSearchPresentation) {
+        .searchable(text: Binding(get: { text }, set: { if $0 != text { search.text = $0 } }))
+        .searchScopes(
+            Binding(get: { scope }, set: { search.scope = $0 }), activation: .onSearchPresentation
+        ) {
             Text("Accounts").tag(Scope.accounts)
             Text("Hashtags").tag(Scope.tags)
             if searchablePosts { Text("Posts").tag(Scope.posts) }
         }
         .onSubmit(of: .search) {
-            if text.hasPrefix("#") { scope = .tags }
-            if text.hasPrefix("@") { scope = .accounts }
-            query = text
+            if text.hasPrefix("#") { search.scope = .tags }
+            if text.hasPrefix("@") { search.scope = .accounts }
+            search.query = text
         }
-        .onChange(of: text) { _, value in if value.isEmpty { query = "" } }
+        .onChange(of: text) { _, value in if value.isEmpty { search.query = "" } }
         .task(id: text) {
             let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let name = input.hasPrefix("@") ? String(input.dropFirst()) : input
             guard !name.isEmpty else { return }
             // A remote resolution can reach another server. Wait for an explicit submission.
             if name.contains("@") || name.contains("://") {
-                if query != text { query = "" }
+                if query != text { search.query = "" }
                 return
             }
             do { try await Task.sleep(for: .milliseconds(320)) } catch { return }
-            if input.hasPrefix("#") { scope = .tags }
-            if input.hasPrefix("@") { scope = .accounts }
-            query = text
+            if input.hasPrefix("#") { search.scope = .tags }
+            if input.hasPrefix("@") { search.scope = .accounts }
+            if query != text { search.query = text }
         }
         .task { await checkAvailability() }
     }
@@ -265,7 +261,7 @@ private struct SearchScreen: View {
         error = nil
         do {
             searchablePosts = try await model.client.canSearchPosts()
-            if !searchablePosts && scope == .posts { scope = .accounts }
+            if !searchablePosts && scope == .posts { search.scope = .accounts }
         } catch {
             if !Task.isCancelled { self.error = String(localized: "Could not check post search availability.") }
         }
@@ -304,7 +300,18 @@ struct SocialList<Header: View>: View {
     @State private var failure: String?
     @State private var updating = false
     @State private var hiding: Conversation?
-    @State private var savedPosition: ReadingPosition?
+    @State private var localPlace: ListPlace?
+    @Environment(\.keptScreen) private var kept
+
+    /// The name of the list among those the screen can show.
+    private var name: String { String(describing: feed) }
+    private var place: ListPlace? { kept.place(in: name) ?? localPlace.flatMap { $0.list == name ? $0 : nil } }
+
+    private func keep(_ position: ReadingPosition?) {
+        let pages = max(results.pages, place?.pages ?? 1)
+        localPlace = position.map { ListPlace(list: name, position: $0, pages: pages) }
+        kept.keep(position, in: name, pages: pages)
+    }
 
     private struct Source: Hashable {
         let feed: SocialFeed
@@ -324,17 +331,18 @@ struct SocialList<Header: View>: View {
             } else {
                 AlignedList {
                     header()
-                    ForEach(results.entries) { entry in row(entry) }
+                    ForEach(results.entries) { entry in row(entry).keepsRow(entry.id) }
                     footer
                 }
                 .listStyle(.plain)
                 .scrollOnTabReselection(to: results.entries.first?.id)
+                .keepsPlace(in: name, rows: results.entries.map(\.id), loaded: results.pages > 0, pages: results.pages)
             }
         }
         .presentsPosts(as: model)
         .loadsRelationships(of: followable, in: model)
         .task(id: Source(feed: feed, version: model.version(of: feed))) {
-            await results.follow(feed, using: model, restoring: savedPosition)
+            await results.follow(feed, using: model, restoring: place)
         }
         .task(id: feed) {
             // The stream brings single entries. What it missed while it was away comes with a new page.
@@ -343,7 +351,6 @@ struct SocialList<Header: View>: View {
                 await results.load(feed, using: model)
             }
         }
-        .onChange(of: feed) { savedPosition = nil }
         .refreshable { await results.load(feed, using: model) }
         .alert(
             "Hide this conversation?", isPresented: Binding(get: { hiding != nil }, set: { if !$0 { hiding = nil } }),
@@ -365,7 +372,7 @@ struct SocialList<Header: View>: View {
     }
 
     private var posts: some View {
-        PostList(ids: results.entries.map(\.id), saved: { savedPosition }, save: { savedPosition = $0 }) {
+        PostList(ids: results.entries.map(\.id), saved: { place?.position }, save: keep) {
             geometry, remember in
             if Header.self != EmptyView.self {
                 VStack(alignment: .leading, spacing: 12) {
@@ -451,7 +458,7 @@ struct SocialList<Header: View>: View {
             SocialPost(model: model, item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
         case .conversation(let conversation):
             NavigationLink(value: SocialRoute.conversation(conversation.id)) {
-                ConversationSummary(conversation: conversation, reader: model.account.accountID)
+                ConversationSummary(conversation: conversation, reader: model.account.accountID).equatable()
             }
             .swipeActions(allowsFullSwipe: false) {
                 Button("Hide", systemImage: "eye.slash") { hiding = conversation }.tint(.red)
@@ -576,7 +583,13 @@ private struct SocialPost: View {
     }
 }
 
-private struct ConversationSummary: View {
+extension ConversationSummary: Equatable {
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.conversation == other.conversation && one.reader == other.reader
+    }
+}
+
+struct ConversationSummary: View {
     let conversation: Conversation
     let reader: String
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
