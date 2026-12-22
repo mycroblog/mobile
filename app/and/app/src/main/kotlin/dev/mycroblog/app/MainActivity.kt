@@ -116,17 +116,14 @@ class MainActivity : ComponentActivity() {
     private fun startSignIn(address: ServerAddress) {
         lifecycleScope.launch {
             val url = signIn.start(address)?.toUri() ?: return@launch
-            if (CustomTabsClient.getPackageName(this@MainActivity, null) == null) {
+            val browser = CustomTabsClient.getPackageName(this@MainActivity, null)
+            if (browser == null) {
                 signIn.fail(SignInFailure.NoBrowser)
                 return@launch
             }
             val redirect = signIn.redirectUri
             try {
-                // Ephemeral, where the browser supports it: the sign-in page shares no cookies with the browser, so
-                // that adding another account of the same server signs in afresh rather than as the one signed in
-                // there.
-                AuthTabIntent.Builder().setEphemeralBrowsingEnabled(true).build()
-                    .launch(authTab, url, redirect.host, redirect.path)
+                signInTab(browser).launch(authTab, url, redirect.host, redirect.path)
             } catch (_: ActivityNotFoundException) {
                 signIn.fail(SignInFailure.NoBrowser)
             }
@@ -148,6 +145,16 @@ class MainActivity : ComponentActivity() {
         signIn.completeInBackground(redirect)
     }
 }
+
+/**
+ * The tab of a sign-in, in [browser]. Without a browser named, Android gives the page to the server's PWA when it is
+ * installed, which cannot return the redirect to the app.
+ *
+ * Ephemeral, where the browser supports it: the sign-in page shares no cookies with the browser, so that adding another
+ * account of the same server signs in afresh rather than as the one signed in there.
+ */
+internal fun signInTab(browser: String): AuthTabIntent =
+    AuthTabIntent.Builder().setEphemeralBrowsingEnabled(true).build().apply { intent.setPackage(browser) }
 
 /** Opens the links of posts (mentions, hashtags, URLs) in a Custom Tab, the in-app browser. */
 private class CustomTabsUriHandler(private val context: Context) : UriHandler {
