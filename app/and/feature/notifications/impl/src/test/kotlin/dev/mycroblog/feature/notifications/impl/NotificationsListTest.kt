@@ -52,7 +52,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class NotificationsListTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val drawn = Drawn()
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     private val context = ReaderContext("https://example.social", "me")
@@ -185,6 +188,16 @@ class NotificationsListTest {
         items.tryEmit((160 downTo 122).map(::accepted) + favourite(121) + (120 downTo 2).map(::accepted))
         row(121).assertIsDisplayed()
         row(160).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun aChangeOfOneNotificationDrawsOnlyItsRow() {
+        items.tryEmit((3 downTo 1).map(::accepted))
+        row(3).assertIsDisplayed()
+        drawn.reset()
+        items.tryEmit((3 downTo 1).map { accepted(it).copy(read = it != 2) })
+        compose.waitForIdle()
+        assertEquals(1, drawn.count("NotificationRow"))
     }
 
     @Test

@@ -20,6 +20,7 @@ import dev.mycroblog.core.model.EventReminderSettings
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.Events
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.OutgoingPost
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.ReaderContext
@@ -45,6 +46,7 @@ internal class EventViewModel @AssistedInject constructor(
     private val events: Events,
     private val outbox: PostOutbox,
     private val writes: Writes,
+    private val lists: OpenLists = OpenLists(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -74,8 +76,10 @@ internal class EventViewModel @AssistedInject constructor(
     private val pages = mutableMapOf<EventFeed, StateFlow<EventPage?>>()
 
     /** What the store holds of [feed], or null until it was read; it outlives the screen being covered or turned. */
-    fun observe(feed: EventFeed): StateFlow<EventPage?> =
-        pages.getOrPut(feed) { events.observe(context, feed).held(null) }
+    fun observe(feed: EventFeed): StateFlow<EventPage?> = pages.getOrPut(feed) {
+        addCloseable(lists.open(context, feed.key))
+        events.observe(context, feed).held(null)
+    }
 
     private fun <T> Flow<T>.held(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), initial)

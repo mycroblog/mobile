@@ -13,6 +13,8 @@ import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
+import dev.mycroblog.core.model.OpenList
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
@@ -42,16 +44,24 @@ class NotificationsViewModel @Inject constructor(
     private val source: Notifications,
     private val social: Socials,
     private val writes: Writes,
+    private val lists: OpenLists = OpenLists(),
 ) : ViewModel() {
     fun state(context: ReaderContext) = source.state(context)
     internal fun items(context: ReaderContext) = source.items(context)
 
+    private val held = mutableMapOf<ReaderContext, OpenList>()
     private val inboxes = mutableMapOf<ReaderContext, StateFlow<StoredInbox?>>()
 
     /** The stored notifications, or null until they were read. They outlive the list being covered or turned. */
     internal fun inbox(context: ReaderContext): StateFlow<StoredInbox?> = inboxes.getOrPut(context) {
+        held[context] = lists.open(context, OpenLists.NOTIFICATIONS).also(::addCloseable)
         combine(source.items(context), source.state(context), source.requests(context), ::StoredInbox)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
+    }
+
+    /** The reader sees the notifications [ids]. */
+    internal fun reading(context: ReaderContext, ids: List<String>) {
+        held[context]?.place = ids
     }
 
     internal val decisions = mutableStateMapOf<String, Boolean>()

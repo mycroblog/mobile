@@ -75,6 +75,7 @@ import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
@@ -241,6 +242,11 @@ private fun Inbox(
         list,
         page.hasOlder && !model.loading && !model.loadingOlder && model.olderFailure == null,
     ) { model.loadOlder(context) }
+    val shownGroups by rememberUpdatedState(groups)
+    ReadingPlace(list) { keys ->
+        val shown = keys.toSet()
+        model.reading(context, shownGroups.filter { it.key in shown }.flatMap { group -> group.items.map { it.id } })
+    }
     val failure = model.failure
     val reload = { model.load(context) }
     if (failure != null && rows.isNotEmpty()) FailureBanner(failure, reload)

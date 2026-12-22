@@ -233,7 +233,7 @@ internal class RoomStore(val dao: TimelineDao, private val accounts: AccountRepo
         context: ReaderContext,
         feed: String,
         read: (head: SocialRow, rows: List<SocialRow>) -> T?,
-    ): Flow<T?> = dao.socialRows(context.key, feed)
+    ): Flow<T?> = dao.socialRows(context.key, feed).holding(dao.open, context, feed).paced()
         .map { rows -> rows.firstOrNull()?.let { read(it, rows.drop(1)) } }
         .distinctUntilChanged().flowOn(Dispatchers.Default)
 

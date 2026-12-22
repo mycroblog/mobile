@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 /**
  * The state of the root: the shown context and the contexts that exist, the ViewModels of each context's screens
  * (ADR-0007 §3), which server-provided timelines the shown context offers (ADR-0002 §6), and how the last sign-in
- * ended. At launch it prunes the store (ADR-0008 §3), sends the revocations still to be sent (ADR-0007 §6) and
+ * ended. At launch it sends the revocations still to be sent (ADR-0007 §6) and
  * deletes the shares that were left, and each time the app comes to the front it reads the servers and the accounts
  * again.
  */
@@ -48,7 +48,7 @@ class RootViewModel @Inject constructor(
     private val readers: ReaderRepository,
     private val accounts: AccountRepository,
     private val signIn: SignInRepository,
-    sync: TimelineSync,
+    private val sync: TimelineSync,
     outbox: PostRepository,
     shares: ShareRepository,
     private val pending: PendingPush,
@@ -165,11 +165,13 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch { outbox.resume() }
         viewModelScope.launch { shares.sweep() }
         viewModelScope.launch {
-            sync.prune()
             accounts.sendPendingRevocations()
             signIn.restore()
         }
     }
+
+    /** Cuts the store when the app comes to the front, and while it stays there. */
+    suspend fun keepPruned() = sync.keepPruned()
 
     /** Makes [address] the server the reader reads, which switches every timeline to it. */
     fun readServer(address: ServerAddress) {

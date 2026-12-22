@@ -98,7 +98,7 @@ class SocialRepository @Inject constructor(
     )
 
     override fun observe(context: ReaderContext, feed: SocialFeed): Flow<SocialPage> {
-        val rows = dao.socialRows(context.key, feed.key)
+        val rows = dao.socialRows(context.key, feed.key).paced()
         val place = feed.kind.place
         val pages = when {
             feed.kind == SocialKind.MESSAGES -> rows.combine(dao.participants(context.key)) { stored, people ->
@@ -454,7 +454,9 @@ class SocialRepository @Inject constructor(
                     }
                     val current = stored.drop(1).associateBy { it.id }
                     val answered = incoming.rows.distinctBy { it.id }.filterNot { row ->
-                        (row.id in known && row.id !in current) || dao.journal.isGone(context, feed, row, asked)
+                        // Without a head the store has dropped the feed, and nobody took the entry out of it.
+                        (stored.isNotEmpty() && row.id in known && row.id !in current) ||
+                            dao.journal.isGone(context, feed, row, asked)
                     }
                     if (older) {
                         val rows = current.values + answered.filter { it.id !in current }

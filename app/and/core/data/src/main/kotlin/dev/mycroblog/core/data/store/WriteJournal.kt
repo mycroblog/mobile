@@ -143,6 +143,10 @@ internal class WriteJournal {
         return true
     }
 
+    /** Whether entries wait here for a list. */
+    @Synchronized
+    fun isHolding(): Boolean = holds.values.any { it.entries.isNotEmpty() }
+
     /**
      * Ends the hold of the list [name] that began before [asked], and returns what came after it, newest first: the
      * answer to that request has the rest. What was [loose] before it is in its place now.

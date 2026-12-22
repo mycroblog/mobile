@@ -72,6 +72,7 @@ import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OnTabReselected
 import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
@@ -126,6 +127,7 @@ internal fun PublicTimelineRoute(
         onRetryOlder = viewModel::retryOlder,
         onPositionRestored = viewModel::onPositionRestored,
         onScrolled = viewModel::savePosition,
+        onReading = viewModel::reading,
         onToggleContent = viewModel::toggleContent,
         onToggleMedia = viewModel::toggleMedia,
         onUp = onUp,
@@ -165,6 +167,7 @@ fun PublicTimelineScreen(
     onTag: ((String) -> Unit)? = null,
     onReload: () -> Unit = {},
     onLanguages: () -> Unit = {},
+    onReading: (List<String>) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val refreshFailure = uiState.refreshFailure?.takeIf { uiState.posts.isNotEmpty() }
@@ -234,6 +237,7 @@ fun PublicTimelineScreen(
                             onReload,
                             onPositionRestored,
                             onScrolled,
+                            onReading,
                             onToggleContent,
                             onToggleMedia,
                             onOpenPost,
@@ -258,6 +262,7 @@ private fun Posts(
     onReload: () -> Unit,
     onPositionRestored: () -> Unit,
     onScrolled: (String, Int) -> Unit,
+    onReading: (List<String>) -> Unit,
     onToggleContent: (String) -> Unit,
     onToggleMedia: (String) -> Unit,
     onOpenPost: (TimelinePost) -> Unit,
@@ -292,6 +297,7 @@ private fun Posts(
     }
     OnTabReselected { showNewest() }
     RestorePosition(visible, listState, onPositionRestored)
+    ReadingPlace(listState, onReading)
     // The position is saved as the post at the top and the offset from it, once the list stops moving.
     LaunchedEffect(listState) {
         snapshotFlow {

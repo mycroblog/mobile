@@ -3,6 +3,7 @@ package dev.mycroblog.core.data
 import dev.mycroblog.core.data.store.PostStateEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ReaderContext
@@ -14,11 +15,15 @@ import dev.mycroblog.core.model.TimelineStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -32,12 +37,13 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
 
     /** The posts of [timeline] in [context], newest first, as the store holds them now and whenever it changes. */
     override fun posts(context: ReaderContext, timeline: Timeline): Flow<List<TimelinePost>> =
-        dao.rows(context.key, timeline.apiName)
+        dao.rows(context.key, timeline.apiName).paced()
             .combine(dao.exclusions(context)) { rows, exclusions ->
                 rows.mapNotNull { it.toPost(posts, accounts) }
                     .filterNot { exclusions.hides(it, timeline.place) }
                     .map(exclusions::applyTo)
             }
+            .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
     /** Whether [timeline] in [context] was loaded, and whether it has older posts to load. */
@@ -66,6 +72,19 @@ class TimelineRepository @Inject constructor(database: StoreDatabase) : Timeline
     override suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) {
         dao.upsertPostState(PostStateEntity(context.key, postId, state.contentOpen, state.mediaShown))
     }
+}
+
+/** A change is told at once, and those within the next [PACE_MILLIS] as one, with what they come to. */
+internal fun <T> Flow<T>.paced(): Flow<T> = transform {
+    emit(it)
+    delay(PACE_MILLIS)
+}
+
+private const val PACE_MILLIS = 100L
+
+/** Holds the [list] in the store as long as somebody reads this. */
+internal fun <T> Flow<T>.holding(lists: OpenLists, context: ReaderContext, list: String): Flow<T> = flow {
+    lists.open(context, list).use { emitAll(this@holding) }
 }
 
 /** The JSON of the records in the store. */

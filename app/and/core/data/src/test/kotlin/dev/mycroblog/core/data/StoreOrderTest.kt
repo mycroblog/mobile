@@ -7,6 +7,7 @@ import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.HomeTimeline
@@ -65,6 +66,10 @@ class StoreOrderTest {
 
     @Volatile private var heldBack = 1
 
+    @Volatile private var moreChats: String? = null
+
+    @Volatile private var moreNotices: String? = null
+
     @Volatile private var conversations = emptyList<JsonObject>()
 
     /** The requests that wait until the test lets them go, and those that arrived. */
@@ -87,11 +92,11 @@ class StoreOrderTest {
 
             "timelines/local" -> page(local, null)
 
-            "notifications" -> items(notices.map(::notice))
+            "notifications" -> items(notices.map(::notice), moreNotices)
 
             "notifications/marker" -> """{"unread_count":${notices.size}}"""
 
-            "conversations" -> items(conversations)
+            "conversations" -> items(conversations, moreChats)
 
             "notifications/requests/summary" -> """{"notifications_count":$heldBack,"accounts_count":1}"""
 
@@ -123,7 +128,9 @@ class StoreOrderTest {
     private lateinit var social: SocialRepository
     private lateinit var calendar: EventRepository
 
-    private fun items(values: List<JsonElement>) = JsonObject(mapOf("items" to JsonArray(values))).toString()
+    private fun items(values: List<JsonElement>, next: String? = null) = JsonObject(
+        mapOf("items" to JsonArray(values)) + listOfNotNull(next?.let { "next_cursor" to JsonPrimitive(it) }),
+    ).toString()
 
     private fun page(posts: List<Int>, cursor: String?): String {
         val start = cursor?.toInt() ?: 0
@@ -302,6 +309,76 @@ class StoreOrderTest {
         test { sync.reload(context, HomeTimeline) }
         during("timelines/home older", { sync.loadOlder(context, HomeTimeline) }) { dao.prune(2, 10) }
         test { assertEquals(ids(20, 19), shown()) }
+    }
+
+    @Test
+    fun anOlderPageDoesNotFollowAFeedThatWasCut() {
+        conversations = listOf(chat(30, 1), chat(31, 2), chat(32, 3), chat(33, 4))
+        moreChats = "more"
+        test {
+            social.load(context, chats)
+            social.load(context, chats)
+            val stored = dao.social(context.key, chats.key)
+            // As if the first page had ended after the second conversation.
+            dao.insertSocial(listOf(stored[2].copy(cursor = "second")))
+        }
+        during("conversations older", { social.load(context, chats, older = true) }) {
+            conversations = listOf(chat(35, 5))
+            dao.prune(3, 10)
+        }
+        test {
+            assertEquals(ids(30, 31), dao.social(context.key, chats.key).drop(1).map { it.id })
+            assertEquals("second", dao.social(context.key, chats.key).first().cursor)
+        }
+    }
+
+    @Test
+    fun theStoreIsCutAgainAndAgainWhileTheAppIsInFront() = test {
+        suspend fun fill(name: String) = dao.writeSocial(
+            SocialEntity(context.key, name, -1, "", cursor = "end"),
+            List(TimelineSync.MAX_ENTRIES + 100) { SocialEntity(context.key, name, 0, "$it", cursor = "$it") },
+            emptyList(),
+            emptyList(),
+        )
+
+        suspend fun isCut(name: String) = dao.social(context.key, name).size == TimelineSync.MAX_ENTRIES + 1
+        fill("first")
+        val front = launch { sync.keepPruned(every = 300) }
+        eventually { isCut("first") }
+        fill("second")
+        eventually { isCut("second") }
+        front.cancelAndJoin()
+        fill("third")
+        // Coming to the front again soon does not cut at once, but what is due is not forgotten.
+        val again = launch { sync.keepPruned(every = 300) }
+        eventually { isCut("third") }
+        again.cancelAndJoin()
+    }
+
+    @Test
+    fun aRefreshBringsBackAFeedThatWasDroppedMeanwhile() {
+        conversations = listOf(chat(30, 1), chat(31, 2))
+        test { social.load(context, chats) }
+        during("conversations", { social.load(context, chats) }) { dao.prune(10, 0) }
+        test { assertEquals(ids(30, 31), social.observe(context, chats).first().messages.map { it.id }) }
+    }
+
+    @Test
+    fun anOlderPageOfNotificationsDoesNotFollowAListThatWasCut() {
+        notices = (20 downTo 11).toList()
+        moreNotices = "more"
+        test {
+            notifications.refresh(context)
+            dao.upsertNotifications(listOf(dao.notifications(context.key)[4].copy(cursor = "fifth")))
+        }
+        during("notifications older", { notifications.loadOlder(context) }) {
+            notices = listOf(5)
+            dao.prune(6, 10)
+        }
+        test {
+            assertEquals((20 downTo 16).map(FakeMy::id), notifications.items(context).first().map { it.id })
+            assertEquals("fifth", dao.notificationState(context.key)?.nextCursor)
+        }
     }
 
     @Test

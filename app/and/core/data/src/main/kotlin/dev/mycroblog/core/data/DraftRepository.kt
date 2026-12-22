@@ -179,14 +179,15 @@ class DraftRepository @Inject constructor(
     private val json = storeJson()
     private val writes = Mutex()
 
-    override fun observe(reader: ReaderContext) = dao.socialRows(reader.key, FEED).map { rows ->
-        val header = rows.firstOrNull { it.entry.position == -1 }?.entry ?: return@map DraftPage()
-        DraftPage(
-            rows.drop(1).mapNotNull { json.stored<ServerDraft>(it.entry.metadata) },
-            true,
-            header.cursor != null,
-        )
-    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    override fun observe(reader: ReaderContext) =
+        dao.socialRows(reader.key, FEED).holding(dao.open, reader, FEED).map { rows ->
+            val header = rows.firstOrNull { it.entry.position == -1 }?.entry ?: return@map DraftPage()
+            DraftPage(
+                rows.drop(1).mapNotNull { json.stored<ServerDraft>(it.entry.metadata) },
+                true,
+                header.cursor != null,
+            )
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     private suspend fun <T> request(reader: ReaderContext, block: suspend (HttpClient) -> T): T =
         withContext(Dispatchers.IO) {

@@ -71,7 +71,9 @@ class NotificationRepository @Inject constructor(
     private val details = DecodedCache(NotificationDetails.serializer())
 
     override fun requests(context: ReaderContext): Flow<NotificationRequests> =
-        dao.socialRows(context.key, REQUESTS).map { rows -> rows.firstOrNull()?.entry.requests() }
+        dao.socialRows(context.key, REQUESTS).holding(dao.open, context, REQUESTS).map { rows ->
+            rows.firstOrNull()?.entry.requests()
+        }
             .distinctUntilChanged().flowOn(Dispatchers.Default)
 
     private fun SocialEntity?.requests(): NotificationRequests = try {
@@ -147,7 +149,7 @@ class NotificationRepository @Inject constructor(
         }
     }
 
-    override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key)
+    override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key).paced()
         .combine(dao.exclusions(context)) { rows, exclusions ->
             rows.mapNotNull { row ->
                 val actor = row.actor?.let(authors::decode)

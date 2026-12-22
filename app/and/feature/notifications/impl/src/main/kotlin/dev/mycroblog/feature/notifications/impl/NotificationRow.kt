@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,7 @@ import dev.mycroblog.core.social.FollowFailure
 import dev.mycroblog.core.social.PostPreview
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.noticeText
+import dev.mycroblog.core.social.pendingAction
 import dev.mycroblog.core.social.reportAction
 
 /** A group of notifications, which a swipe takes out of the list. */
@@ -280,16 +282,18 @@ private fun Contents(
         } else {
             item.type.endsWith("_request") && item.details.interactionId in requests.interactions
         }
-        val decision = model.decisions[item.id]
+        // What is decided or followed elsewhere in the list does not draw this row again.
+        val decision by remember(model, item.id) { derivedStateOf { model.decisions[item.id] } }
+        val deciding by remember(model, context, item) { derivedStateOf { model.deciding(context, item) } }
         when {
             item.type == "follow" -> FollowBack(context, actor, item.id, model, social)
 
             decision != null -> Text(
-                stringResource(if (decision) R.string.notifications_done else R.string.notifications_declined),
+                stringResource(if (decision == true) R.string.notifications_done else R.string.notifications_declined),
                 style = MaterialTheme.typography.labelLarge,
             )
 
-            waiting -> Decide(item, !model.deciding(context, item)) { model.decide(context, item, it) }
+            waiting -> Decide(item, !deciding) { model.decide(context, item, it) }
         }
     }
 }
@@ -303,8 +307,9 @@ private fun FollowBack(
     model: NotificationsViewModel,
     social: SocialViewModel,
 ) {
-    val queue by social.pending(context).collectAsStateWithLifecycle()
-    val change = queue.lastOrNull { it.action.id == actor.id && it.action.kind == ActionKind.FOLLOW }
+    val change by pendingAction(context, social, actor.id) { queue ->
+        queue.lastOrNull { it.action.id == actor.id && it.action.kind == ActionKind.FOLLOW }
+    }
     LaunchedEffect(change?.failed) {
         when (change?.failed) {
             true -> model.decisions.remove(id)
@@ -312,8 +317,9 @@ private fun FollowBack(
             null -> Unit
         }
     }
-    val known = model.followed[actor.id]
-    val followed = known == true || model.decisions[id] == true || change?.failed == false
+    val known by remember(model, actor.id) { derivedStateOf { model.followed[actor.id] } }
+    val decided by remember(model, id) { derivedStateOf { model.decisions[id] } }
+    val followed = known == true || decided == true || change?.failed == false
     if (followed) {
         Text(stringResource(R.string.notifications_following), style = MaterialTheme.typography.labelLarge)
     } else if (change == null && known == null) {

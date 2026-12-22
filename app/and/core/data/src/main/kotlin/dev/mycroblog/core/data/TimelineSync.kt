@@ -28,6 +28,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -136,11 +138,22 @@ class TimelineSync @Inject constructor(
     }
 
     /**
-     * Cuts every timeline to its newest [MAX_ENTRIES] posts, keeps the [MAX_THREADS] threads read last, and drops the
-     * records none holds, as at launch. A store that fails is left as it is, to be pruned at the next launch.
+     * Cuts every list to its newest [MAX_ENTRIES] entries, keeps the [MAX_THREADS] threads read last, and drops the
+     * records none holds. What readers are in stays. A store that fails is left as it is until the next time.
      */
     suspend fun prune() {
         guarded { dao.prune(MAX_ENTRIES, MAX_THREADS).let { TimelineLoad.Loaded } }
+    }
+
+    private var pruned: TimeMark? = null
+
+    /** Prunes the store at once and then [every] so often, also when it stops in between and goes on later. */
+    suspend fun keepPruned(every: Long = PRUNE_MILLIS) {
+        while (true) {
+            pruned?.let { delay(every - it.elapsedNow().inWholeMilliseconds) }
+            prune()
+            pruned = TimeSource.Monotonic.markNow()
+        }
     }
 
     /**
@@ -308,10 +321,13 @@ class TimelineSync @Inject constructor(
         /** The most pages a refresh follows to meet the stored order (ADR-0008 §3). */
         const val MAX_PAGES = 5
 
-        /** The most posts the store keeps of a timeline after a launch (ADR-0008 §3). */
+        /** The most entries the store keeps of a list, above and a little below its reader (ADR-0008 §3). */
         const val MAX_ENTRIES = 1000
 
-        /** The most threads the store keeps after a launch, the ones read last. */
+        /** How long the store grows before it is cut again. */
+        const val PRUNE_MILLIS = 600_000L
+
+        /** The most threads the store keeps, the ones read last and those that are open. */
         const val MAX_THREADS = 50
     }
 }

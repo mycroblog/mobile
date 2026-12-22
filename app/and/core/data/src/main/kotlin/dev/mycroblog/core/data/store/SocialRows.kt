@@ -7,6 +7,7 @@ import androidx.room3.Index
 
 /**
  * Ordered references. The page cursor and a person's profile are stored at position -1, even for an empty page. The
+ * [cursor][SocialEntity.cursor] of any other entry continues after it: a page ended there. The
  * metadata of a conversation is the JSON list of the IDs of its other accounts.
  */
 @Entity(

@@ -159,6 +159,16 @@ fun LoadOlderAtEnd(list: LazyListState, canLoad: Boolean, onLoadOlder: () -> Uni
     }
 }
 
+/** Tells the keys of the entries on the screen, whenever they are others. */
+@Composable
+fun ReadingPlace(list: LazyListState, onPlace: (List<String>) -> Unit) {
+    val tell by rememberUpdatedState(onPlace)
+    LaunchedEffect(list) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
+            .distinctUntilChanged().collect { if (it.isNotEmpty()) tell(it) }
+    }
+}
+
 /** The end of a list of pages: the progress of the next page, or why it failed with a retry. */
 fun LazyListScope.pageFooter(loading: Boolean, failure: TimelineFailure?, onRetry: () -> Unit) {
     if (!loading && failure == null) return

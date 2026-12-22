@@ -47,6 +47,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -163,6 +164,10 @@ fun MycroblogRoot(
     LifecycleStartEffect(viewModel) {
         viewModel.refresh()
         onStopOrDispose {}
+    }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepPruned() }
     }
     val shown = current ?: return
     val display = displays ?: return
@@ -333,13 +338,15 @@ private fun ContextRoot(
                 notifications.follow(reader)
             }
         }
-        val news by remember(reader) { notifications.state(reader).map { it.unreadCount }.distinctUntilChanged() }
+        val news = remember(reader) { notifications.state(reader).map { it.unreadCount }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(0)
-        val conversations by remember(reader) { messages.unread(reader) }.collectAsStateWithLifecycle(0)
-        mapOf(
-            TopLevelDestination.NOTIFICATIONS to news,
-            TopLevelDestination.MESSAGES to conversations,
-        )
+        val conversations = remember(reader) { messages.unread(reader) }.collectAsStateWithLifecycle(0)
+        remember(news, conversations) {
+            mapOf(
+                TopLevelDestination.NOTIFICATIONS to news,
+                TopLevelDestination.MESSAGES to conversations,
+            )
+        }
     } else {
         emptyMap()
     }
@@ -704,8 +711,8 @@ private fun RootNavigationRail(state: RootNavigationState, unread: Unread) {
 
 private val RailWidth = 80.dp
 
-/** The unread things of the destinations that have any to count. */
-internal typealias Unread = Map<TopLevelDestination, Int>
+/** The unread things of the destinations that have any to count. Only the icon that shows a number reads it. */
+internal typealias Unread = Map<TopLevelDestination, State<Int>>
 
 @Composable
 private fun MoreIcon(state: RootNavigationState, unread: Unread) {
@@ -720,7 +727,7 @@ internal fun DestinationIcon(destination: TopLevelDestination, selected: Boolean
 
 @Composable
 private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, unread: Unread) {
-    val counts = unread.filterValues { it > 0 }
+    val counts = unread.mapValues { it.value.value }.filterValues { it > 0 }
     if (counts.isEmpty()) {
         Icon(icon, contentDescription = null)
         return

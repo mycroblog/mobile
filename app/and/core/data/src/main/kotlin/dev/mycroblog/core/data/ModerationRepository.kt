@@ -94,6 +94,7 @@ class ModerationRepository @Inject constructor(
     }
 
     override fun history(context: ReaderContext): Flow<ModerationPage?> = dao.socialRows(context.key, HISTORY)
+        .holding(dao.open, context, HISTORY)
         .map { rows ->
             val head = rows.firstOrNull() ?: return@map null
             ModerationPage(rows.drop(1).mapNotNull { it.entry.decision() }, head.entry.cursor)

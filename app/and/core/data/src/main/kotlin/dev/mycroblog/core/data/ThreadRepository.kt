@@ -33,10 +33,11 @@ class ThreadRepository @Inject constructor(database: StoreDatabase) : ThreadStor
      * The post [postId] of [context] as the store holds it now and whenever it changes, or null when it holds none.
      * For a boost, the boosted post with its booster.
      */
-    override fun post(context: ReaderContext, postId: String): Flow<TimelinePost?> = dao.postRow(context.key, postId)
-        .map { it?.toPost() }
-        .distinctUntilChanged()
-        .flowOn(Dispatchers.Default)
+    override fun post(context: ReaderContext, postId: String): Flow<TimelinePost?> =
+        dao.postRow(context.key, postId).paced()
+            .map { it?.toPost() }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
     /**
      * The thread of the post [postId] of [context]: the stored thread once [ThreadSync] read it, and until then the
@@ -44,7 +45,7 @@ class ThreadRepository @Inject constructor(database: StoreDatabase) : ThreadStor
      */
     override fun thread(context: ReaderContext, postId: String): Flow<StoredThread> = combine(
         dao.observeThread(context.key, postId),
-        dao.threadRows(context.key, postId),
+        dao.threadRows(context.key, postId).paced(),
         post(context, postId),
     ) { thread, rows, post ->
         if (thread != null && rows.isNotEmpty()) {

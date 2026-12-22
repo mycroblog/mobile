@@ -14,6 +14,7 @@ import androidx.room3.Transaction
 import dev.mycroblog.core.data.keeping
 import dev.mycroblog.core.data.store.WriteJournal.Part
 import dev.mycroblog.core.data.storeJson
+import dev.mycroblog.core.model.OpenLists
 import dev.mycroblog.core.model.PostQuote
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ThreadRole
@@ -39,11 +40,12 @@ import kotlinx.coroutines.flow.Flow
         RelationshipEntity::class,
         MutedServerEntity::class,
     ],
-    version = 9,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class StoreDatabase : RoomDatabase() {
@@ -143,6 +145,9 @@ data class TimelineRow(
 @Dao
 abstract class TimelineDao {
     internal val journal = WriteJournal()
+
+    /** The lists that the screens hold. */
+    internal val open = OpenLists()
 
     /** Runs [block] as one change: no other write comes between what it reads and what it writes. */
     @Transaction
@@ -265,6 +270,10 @@ abstract class TimelineDao {
         for (row in rows) journal.wrote(row.context, Part.Entry(row.feed, row.id))
     }
 
+    /**
+     * Writes the whole list of [header]. Its cursor is kept with the last of [rows] too, so that the list can go on from
+     * there when what follows it is cut.
+     */
     @Transaction
     open suspend fun writeSocial(
         header: SocialEntity,
@@ -275,17 +284,44 @@ abstract class TimelineDao {
         upsertAccounts(accounts)
         upsertPosts(posts)
         clearFeed(header.context, header.feed)
-        insertSocial(listOf(header) + rows.mapIndexed { index, entry -> entry.copy(position = index) })
+        insertSocial(
+            listOf(header) + rows.mapIndexed { index, entry ->
+                val cursor = if (index == rows.lastIndex) header.cursor else entry.cursor
+                entry.copy(position = index, cursor = cursor)
+            },
+        )
     }
 
-    @Query(
-        """
-        DELETE FROM social WHERE position >= :max OR (context, feed) NOT IN (
-            SELECT context, feed FROM social WHERE position = -1 ORDER BY loaded_at DESC LIMIT :feeds
-        )
-        """,
-    )
-    abstract suspend fun pruneSocial(max: Int, feeds: Int)
+    @Query("SELECT * FROM social WHERE position = -1 ORDER BY loaded_at DESC")
+    abstract suspend fun feeds(): List<SocialEntity>
+
+    @Query("DELETE FROM social WHERE (context, feed) NOT IN (SELECT context, feed FROM social WHERE position = -1)")
+    abstract suspend fun deleteHeadlessFeeds()
+
+    @Query("SELECT COUNT(*) FROM social WHERE context = :context AND feed = :feed AND position >= 0")
+    abstract suspend fun socialSize(context: String, feed: String): Int
+
+    @Query("DELETE FROM social WHERE context = :context AND feed = :feed AND position > :last")
+    abstract suspend fun deleteSocialAfter(context: String, feed: String, last: Int)
+
+    /** Cuts every feed to [max] entries, and keeps the [feeds] read last and those that a screen holds. */
+    private suspend fun pruneSocial(max: Int, feeds: Int) {
+        deleteHeadlessFeeds()
+        feeds().forEachIndexed { index, head ->
+            val isOpen = open.isOpen(head.context, head.feed)
+            if (index >= feeds && !isOpen) return@forEachIndexed clearFeed(head.context, head.feed)
+            if (socialSize(head.context, head.feed) <= max) return@forEachIndexed
+            val rows = social(head.context, head.feed).drop(1)
+            val cut = cut(rows.map { it.id }, max, open.places(head.context, head.feed)) ?: return@forEachIndexed
+            val last = cut.endIn(rows.map { it.cursor })
+            if (last != null) {
+                deleteSocialAfter(head.context, head.feed, rows[last].position)
+                insertSocial(listOf(head.copy(cursor = rows[last].cursor)))
+            } else if (!isOpen) {
+                clearFeed(head.context, head.feed)
+            }
+        }
+    }
 
     @Query(
         """
@@ -377,7 +413,10 @@ abstract class TimelineDao {
     ): List<NotificationEntity> {
         val gone = removedAmong(posts, asked)
         val stored = notifications(context).associateBy { it.id }
-        return rows.filterNot { it.postId in gone || journal.isRemoved(context, Part.Notification(it.id), asked) }
+        return rows.map { it.copy(cursor = stored[it.id]?.cursor) }.filterNot {
+            it.postId in gone ||
+                journal.isRemoved(context, Part.Notification(it.id), asked)
+        }
             .map { row ->
                 stored[row.id]?.takeIf { journal.isChanged(context, Part.Notification(row.id), asked) } ?: row
             }
@@ -405,6 +444,7 @@ abstract class TimelineDao {
         upsertAccounts(accounts, asked)
         upsertPosts(posts, asked)
         upsertNotifications(remaining(context, rows, posts, asked))
+        if (after != null) keepCursor(context)
     }
 
     /**
@@ -450,6 +490,7 @@ abstract class TimelineDao {
                 unread = if (counted) state.unread else current?.unread ?: 0,
             ),
         )
+        keepCursor(context)
     }
 
     /**
@@ -477,17 +518,36 @@ abstract class TimelineDao {
         setNotificationState(state.copy(unread = unread))
     }
 
+    @Query("SELECT context FROM notifications GROUP BY context HAVING COUNT(*) > :max")
+    abstract suspend fun longInboxes(max: Int): List<String>
+
+    /** Cuts the notifications of every account to [max]. */
+    private suspend fun pruneNotifications(max: Int) {
+        for (context in longInboxes(max)) {
+            val rows = notifications(context)
+            val cut = cut(rows.map { it.id }, max, open.places(context, NOTIFICATIONS)) ?: continue
+            val last = cut.endIn(rows.map { it.cursor })
+            val state = notificationState(context) ?: continue
+            if (last != null) {
+                rows.drop(last + 1).forEach { deleteNotificationRow(context, it.id) }
+                setNotificationState(state.copy(nextCursor = rows[last].cursor))
+            } else if (!open.isOpen(context, NOTIFICATIONS)) {
+                clearNotifications(context)
+                setNotificationState(state.copy(loaded = false, nextCursor = null))
+            }
+        }
+    }
+
+    /** Keeps the cursor of the list with its oldest entry, as [writeSocial] does. */
     @Query(
         """
-        DELETE FROM notifications WHERE rowid IN (
-            SELECT entry FROM (
-                SELECT rowid AS entry, ROW_NUMBER() OVER (PARTITION BY context ORDER BY created_at DESC, id DESC) AS ordinal
-                FROM notifications
-            ) WHERE ordinal > :max
+        UPDATE notifications SET next_cursor = (SELECT next_cursor FROM notification_states WHERE context = :context)
+        WHERE context = :context AND id = (
+            SELECT id FROM notifications WHERE context = :context ORDER BY created_at, id LIMIT 1
         )
         """,
     )
-    abstract suspend fun pruneNotifications(max: Int)
+    abstract suspend fun keepCursor(context: String)
 
     /** The rows of a timeline, newest first; a row whose records are missing is left out. */
     @Query(
@@ -751,21 +811,56 @@ abstract class TimelineDao {
     }
 
     /**
-     * Cuts every timeline to its newest [max] entries and keeps the [maxThreads] threads read last, then drops the
-     * records no timeline or thread holds (ADR-0008 §3). What hides posts, a block, a mute or a muted server, stays.
+     * Cuts every list to its newest [max] entries and keeps the [maxThreads] threads and feeds read last, then drops the
+     * records no list holds (ADR-0008 §3). A list stays whole down to its reader, and what a screen holds stays. A cut
+     * list ends at another cursor than before. What hides posts, a block, a mute or a muted server, stays.
      */
     @Transaction
     open suspend fun prune(max: Int, maxThreads: Int) {
         pruneSocial(max, maxThreads)
         pruneNotifications(max)
-        markTrimmed(max)
-        deleteEntriesFrom(max)
-        deleteOldThreads(maxThreads)
+        for (timeline in longTimelines(max)) {
+            val places =
+                open.places(timeline.context, timeline.timeline) + listOfNotNull(timeline.anchorId?.let(::listOf))
+            val cut = cut(ids(timeline.context, timeline.timeline), max, places)
+            if (cut != null) cutTimeline(timeline, cut.limit)
+        }
+        for (thread in threads().drop(maxThreads)) {
+            if (!open.isOpen(
+                    thread.context,
+                    OpenLists.thread(thread.postId),
+                )
+            ) {
+                deleteThread(thread.context, thread.postId)
+            }
+        }
         deleteUnheldThreadEntries()
-        deleteUnheldPosts()
-        deleteUnheldAccounts()
-        deleteUnheldPostStates()
+        // The posts that wait in the journal are in no list yet.
+        if (!journal.isHolding()) {
+            deleteUnheldPosts()
+            deleteUnheldAccounts()
+            deleteUnheldPostStates()
+        }
         pruneRelationships(max)
+    }
+
+    /** A list keeps [limit] entries, and those down to [reader] in any case. */
+    private class Cut(val reader: Int, val limit: Int) {
+        /** The entry that the list ends with: the last one whose cursor is known, or the next one after the limit. */
+        fun endIn(cursors: List<String?>): Int? = (limit - 1 downTo reader.coerceAtLeast(0)).firstOrNull {
+            cursors[it] != null
+        } ?: (limit..cursors.lastIndex).firstOrNull { reader >= 0 && cursors[it] != null }
+    }
+
+    /**
+     * How to cut the list of [ids] to [max] entries, and more when a reader at one of the [places] is further down.
+     * Null leaves it as it is, because it is no longer, or a reader may be anywhere in it.
+     */
+    private fun cut(ids: List<String>, max: Int, places: List<List<String>>): Cut? {
+        val index = ids.withIndex().associate { it.value to it.index }
+        val reader = places.maxOfOrNull { place -> place.mapNotNull(index::get).maxOrNull() ?: return null } ?: -1
+        val limit = if (reader < 0) max else maxOf(max, reader + 1 + READER_MARGIN)
+        return if (ids.size > limit) Cut(reader, limit) else null
     }
 
     @Query(
@@ -777,28 +872,31 @@ abstract class TimelineDao {
     )
     abstract suspend fun deleteUnheldPostStates()
 
-    /** The cursor of a timeline continues after its last entry: it must not outlive that entry. */
     @Query(
         """
-        UPDATE timelines SET next_cursor = NULL, trimmed = 1 WHERE (
+        SELECT * FROM timelines WHERE (
             SELECT COUNT(*) FROM timeline_entries e
             WHERE e.context = timelines.context AND e.timeline = timelines.timeline
         ) > :max
         """,
     )
-    abstract suspend fun markTrimmed(max: Int)
+    abstract suspend fun longTimelines(max: Int): List<TimelineEntity>
 
     @Query(
         """
-        DELETE FROM timeline_entries WHERE rowid IN (
-            SELECT entry FROM (
-                SELECT rowid AS entry, ROW_NUMBER() OVER (PARTITION BY context, timeline ORDER BY position) AS ordinal
-                FROM timeline_entries
-            ) WHERE ordinal > :max
+        DELETE FROM timeline_entries WHERE context = :context AND timeline = :timeline AND position NOT IN (
+            SELECT position FROM timeline_entries WHERE context = :context AND timeline = :timeline
+            ORDER BY position LIMIT :limit
         )
         """,
     )
-    abstract suspend fun deleteEntriesFrom(max: Int)
+    abstract suspend fun deleteEntriesFrom(context: String, timeline: String, limit: Int)
+
+    /** The cursor of a timeline continues after its last entry: it must not outlive that entry. */
+    private suspend fun cutTimeline(timeline: TimelineEntity, limit: Int) {
+        deleteEntriesFrom(timeline.context, timeline.timeline, limit)
+        upsertTimeline(timeline.copy(nextCursor = null, trimmed = true))
+    }
 
     @Query(
         """
@@ -822,8 +920,9 @@ abstract class TimelineDao {
     )
     abstract suspend fun deleteUnheldPosts()
 
-    @Query("DELETE FROM threads WHERE rowid NOT IN (SELECT rowid FROM threads ORDER BY loaded_at DESC LIMIT :max)")
-    abstract suspend fun deleteOldThreads(max: Int)
+    /** The threads, the one read last first. */
+    @Query("SELECT * FROM threads ORDER BY loaded_at DESC")
+    abstract suspend fun threads(): List<ThreadEntity>
 
     @Query(
         """
@@ -1026,6 +1125,9 @@ class PageEntity(
 )
 
 /** The name of the notifications as a list. */
-internal const val NOTIFICATIONS = "notifications"
+internal const val NOTIFICATIONS = OpenLists.NOTIFICATIONS
+
+/** How many entries stay below the last one that a reader sees, or that the position is kept of. */
+internal const val READER_MARGIN = 100
 
 private fun threadName(postId: String) = "thread:$postId"
