@@ -63,7 +63,7 @@ struct NavigationOrder: Equatable, Sendable {
             if let timeline = place.publicTimeline, !offered.contains(timeline) { continue }
             if place == .voice && !activeVoice && metadata?.voiceEnabled == false { continue }
             if place == .funding && metadata?.funding == nil { continue }
-            if place == .supporters && metadata?.supporterSections(signedIn: signedIn).isEmpty != false { continue }
+            if place == .supporters && metadata?.offersSupporters(signedIn: signedIn) != true { continue }
             if belowDivider || (compact && bar.count >= 4) {
                 menu.append(place)
             } else {

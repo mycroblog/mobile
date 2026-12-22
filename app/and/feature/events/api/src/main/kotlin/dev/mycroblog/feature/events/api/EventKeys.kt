@@ -19,9 +19,6 @@ data object EventRemindersKey : NavKey
 data class EventBoardKey(val id: String) : NavKey
 
 @Serializable
-data class EventPostKey(val id: String, val replyId: String? = null) : NavKey
-
-@Serializable
 data class EventAttendeesKey(val id: String) : NavKey
 
 @Serializable

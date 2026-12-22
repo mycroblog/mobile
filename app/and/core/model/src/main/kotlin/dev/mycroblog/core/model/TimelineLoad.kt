@@ -40,4 +40,9 @@ data class TimelinePosition(val anchorId: String, val offset: Int)
 data class PostState(val contentOpen: Boolean = false, val mediaShown: Boolean = false)
 
 /** What the store holds of a timeline besides its posts. */
-data class StoredTimeline(val loaded: Boolean, val hasOlder: Boolean)
+data class StoredTimeline(
+    val loaded: Boolean,
+    val hasOlder: Boolean,
+    /** Whether older posts were dropped from this device, so that the last one stored is not the oldest. */
+    val trimmed: Boolean = false,
+)

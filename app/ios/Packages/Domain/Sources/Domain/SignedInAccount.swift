@@ -19,6 +19,9 @@ public struct SignedInAccount: Sendable, Hashable, Codable, Identifiable {
     public var followsNobody: Bool?
     public var remoteFollowing: Bool?
     public var articlePermission: Bool?
+    /// Whether the account may create events, and start voice rooms; nil while its server has not said.
+    public var createsEvents: Bool?
+    public var startsVoiceRooms: Bool?
     public var permittedVisibilities: [PostVisibility]?
     public var postingDefaults: PostingDefaults?
     public var navigation: ServerNavigation?
@@ -42,6 +45,12 @@ public struct SignedInAccount: Sendable, Hashable, Codable, Identifiable {
         self.avatar = avatar
         self.publicTimelines = publicTimelines
         self.needsSignIn = needsSignIn
+    }
+
+    /// Applies who creates events and voice rooms on its server: everyone, or the accounts permitted to.
+    public mutating func applyRestrictions(of instance: Instance) {
+        if !instance.restrictedEvents { createsEvents = true }
+        if !instance.restrictedVoiceRooms { startsVoiceRooms = true }
     }
 
     /// The account's key: its context's key, unique across servers.

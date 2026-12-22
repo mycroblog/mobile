@@ -1,264 +1,275 @@
 package dev.mycroblog.feature.timeline.impl
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.AddReaction
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.PersonOff
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mycroblog.core.designsystem.ConfirmDialog
+import dev.mycroblog.core.designsystem.MenuAction
+import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.model.ActionKind
-import dev.mycroblog.core.model.PendingAction
-import dev.mycroblog.core.model.PostPoll
+import dev.mycroblog.core.model.PostDetail
+import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelinePost
-import dev.mycroblog.core.social.ReportButton
-import dev.mycroblog.core.social.ShareLink
+import dev.mycroblog.core.social.AccountMuteDialog
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialViewModel
+import dev.mycroblog.core.social.muteServerAction
+import dev.mycroblog.core.social.reportAction
+import dev.mycroblog.feature.timeline.api.ComposeKey
 
-@Composable
-internal fun PendingActions(context: ReaderContext, model: SocialViewModel = hiltViewModel()) {
-    val pending by remember(context) { model.pending(context) }.collectAsStateWithLifecycle(emptyList())
-    if (pending.isEmpty()) return
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 140.dp)) {
-        items(pending, key = { it.id }) { item -> PendingRow(context, item, model) }
-    }
-}
+/** Where the menu of a post leads. */
+internal class PostRoutes(
+    val profile: (String) -> Unit,
+    val board: (String) -> Unit,
+    val open: (String) -> Unit,
+    val quote: (PostRecord) -> Unit,
+    val edit: (String) -> Unit,
+    val compose: (ComposeKey) -> Unit,
+)
 
-@Composable
-private fun PendingRow(context: ReaderContext, item: PendingAction, model: SocialViewModel) {
-    val label = when (item.action.kind) {
-        ActionKind.FAVOURITE -> R.string.action_favourite
-        ActionKind.UNFAVOURITE -> R.string.action_unfavourite
-        ActionKind.FOLLOW -> R.string.action_follow
-        else -> R.string.action_unfollow
-    }
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        val status = if (item.failed) R.string.compose_unsent else R.string.compose_sending
-        Text(stringResource(label) + " · " + stringResource(status))
-        if (item.failed) {
-            item.reason?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row {
-                TextButton(onClick = { model.resolve(context, item.id, true) }) {
-                    Text(stringResource(R.string.compose_retry))
-                }
-                TextButton(onClick = { model.resolve(context, item.id, false) }) {
-                    Text(stringResource(R.string.compose_discard))
-                }
-            }
-        }
-    }
-}
+/** A dialog that the menu opened. */
+private enum class PostDialog { POLICY, REDRAFT, DELETE, MUTE, BLOCK }
 
+/** What an editor of this app can send back without losing a part of the post. */
+internal val PostRecord.editable: Boolean get() = article != null || (poll == null && omittedMediaCount == 0)
+
+/** Everything about the opened post that is not in its row of icons. */
 @Composable
-internal fun PostActions(
+internal fun PostMenu(
     context: ReaderContext,
     item: TimelinePost,
-    contentOpen: Boolean,
-    profile: (String) -> Unit,
-    board: (String) -> Unit,
-    open: (String) -> Unit,
-    quote: (String) -> Unit,
+    routes: PostRoutes,
     model: SocialViewModel = hiltViewModel(),
 ) {
     val post = item.post
     val own = post.accountId == context.accountId
-    val queue by remember(context) { model.pending(context) }.collectAsStateWithLifecycle(emptyList())
-    val pending = queue.find {
-        it.action.id == post.id && (it.action.kind == ActionKind.FAVOURITE || it.action.kind == ActionKind.UNFAVOURITE)
-    }
-    val favourite = if (pending != null &&
-        !pending.failed
-    ) {
-        pending.action.kind == ActionKind.FAVOURITE
-    } else {
-        post.favourited
-    }
-    var dialog by rememberSaveable(post.id) { mutableStateOf<ActionKind?>(null) }
+    var dialog by rememberSaveable(context.key, post.id) { mutableStateOf<PostDialog?>(null) }
+    var detail by rememberSaveable(context.key, post.id) { mutableStateOf<PostDetail?>(null) }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, post.id))
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        SocialError(model.writeFailure)
-        if (pending?.failed == true) PendingRow(context, pending, model)
-        if (contentOpen || !item.contentHidden) {
-            post.poll?.let { poll ->
-                Poll(poll, !own && !model.writing) { choices ->
-                    model.act(context, SocialAction(ActionKind.VOTE, post.id, pollId = poll.id, choices = choices))
-                }
-            }
-        }
-        FlowRow {
-            if (contentOpen || !item.contentHidden) post.url?.let { ShareLink(it) }
-            TextButton(onClick = { profile(post.accountId) }) { Text(stringResource(R.string.action_profile)) }
-            Action(if (favourite) R.string.action_unfavourite else R.string.action_favourite, model) {
-                act(if (favourite) ActionKind.UNFAVOURITE else ActionKind.FAVOURITE)
-            }
-            val boosted = post.boosted || post.pendingBoost
-            if (post.pendingBoost || post.pendingApproval) Text(stringResource(R.string.compose_pending))
-            if (boosted || post.canBoost(context.accountId)) {
-                Action(if (boosted) R.string.action_unboost else R.string.action_boost, model) {
-                    act(if (boosted) ActionKind.UNBOOST else ActionKind.BOOST)
-                }
-            }
-            val event = post.eventId
-            if (event != null) {
-                TextButton(onClick = { board(event) }) { Text(stringResource(R.string.action_board)) }
-            } else {
-                Action(if (post.bookmarked) R.string.action_unbookmark else R.string.action_bookmark, model) {
-                    act(if (post.bookmarked) ActionKind.UNBOOKMARK else ActionKind.BOOKMARK)
-                }
-            }
-            PostMoreActions(
-                context, post, own, contentOpen || !item.contentHidden, pending == null, model, profile, open, quote,
-            )
-            if (own) {
-                if (post.poll == null && post.omittedMediaCount == 0 && post.article == null) {
-                    Action(R.string.action_edit, model) { dialog = ActionKind.EDIT }
-                }
-                Action(R.string.action_delete, model) { dialog = ActionKind.DELETE }
-            } else {
-                Action(R.string.action_mute_author, model) {
-                    dialog = ActionKind.MUTE
-                }
-                dev.mycroblog.core.social.MuteServerButton(context, item.author)
-                Action(R.string.action_block_author, model) { dialog = ActionKind.BLOCK }
-                ReportButton(context, ReportTarget.Person(item.author, item))
-            }
-        }
-    }
-    dialog?.let { kind ->
-        if (kind == ActionKind.MUTE) {
-            dev.mycroblog.core.social.AccountMuteDialog(context, item.author, model) { dialog = null }
-        } else if (kind == ActionKind.BLOCK) {
-            AlertDialog(
-                onDismissRequest = { dialog = null },
-                title = { Text(stringResource(R.string.action_block_question)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        dialog = null
-                        model.act(context, SocialAction(ActionKind.BLOCK, item.author.id))
-                    }) { Text(stringResource(R.string.action_block_author)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { dialog = null }) { Text(stringResource(android.R.string.cancel)) }
-                },
-            )
-        } else {
-            Confirm(context, model, kind, item) { dialog = null }
-        }
-    }
+    OverflowMenu(
+        post.url?.let { linkActions(it) }.orEmpty(),
+        aboutActions(context, post, own, routes, { detail = it }) { act(ActionKind.UNREACT) },
+        if (own) ownActions(post, routes, ::act) { dialog = it } else otherActions(post, ::act),
+        if (own) deleteActions(post) { dialog = it } else authorActions(context, item) { dialog = it },
+        label = stringResource(R.string.post_more),
+    )
+    // A failure of the post itself shows below its actions already.
+    if (model.lastTarget == (context to item.author.id)) SocialError(model.writeFailure)
+    PostDialogs(context, item, dialog, model, routes) { dialog = null }
+    detail?.let { DetailSheet(context, model, item, it, routes) { detail = null } }
 }
 
 @Composable
-private fun Action(label: Int, model: SocialViewModel, click: () -> Unit) {
-    TextButton(onClick = click, enabled = !model.writing) { Text(stringResource(label)) }
+private fun linkActions(url: String): List<MenuAction> {
+    val context = LocalContext.current
+    val uri = url.toUri()
+    if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrEmpty() || uri.userInfo != null) return emptyList()
+    return listOf(
+        MenuAction(stringResource(R.string.action_share), Icons.Outlined.Share) { context.shareLink(url) },
+        MenuAction(stringResource(R.string.action_copy_link), Icons.Outlined.ContentCopy) {
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, url))
+        },
+        MenuAction(stringResource(R.string.action_open_link), Icons.AutoMirrored.Outlined.OpenInNew) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, R.string.action_no_browser, Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
+}
+
+private fun Context.shareLink(url: String) {
+    val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+    startActivity(Intent.createChooser(share, null))
 }
 
 @Composable
-private fun Poll(poll: PostPoll, enabled: Boolean, vote: (List<Int>) -> Unit) {
-    var selected by rememberSaveable(poll.id) { mutableStateOf(listOf<Int>()) }
-    val canVote = enabled && !poll.voted && !poll.expired
-    poll.options.forEachIndexed { index, option ->
-        FilterChip(
-            selected = option.chosen || index in selected,
-            enabled = canVote,
-            onClick = {
-                selected = when {
-                    index in selected -> selected - index
-                    poll.multiple -> selected + index
-                    else -> listOf(index)
-                }
-            },
-            label = { Text(listOfNotNull(option.title, option.votes).joinToString(" · ")) },
-        )
-    }
-    if (canVote) {
-        Button(onClick = {
-            vote(selected)
-        }, enabled = selected.isNotEmpty()) { Text(stringResource(R.string.action_vote)) }
-    } else if (poll.expired) {
-        Text(stringResource(R.string.action_closed))
-    }
-}
-
-@Composable
-private fun Confirm(
+private fun aboutActions(
     context: ReaderContext,
-    model: SocialViewModel,
-    kind: ActionKind,
+    post: PostRecord,
+    own: Boolean,
+    routes: PostRoutes,
+    detail: (PostDetail) -> Unit,
+    unreact: () -> Unit,
+): List<MenuAction> = buildList {
+    if (post.canQuote(context.accountId)) {
+        add(MenuAction(stringResource(R.string.post_quote), Icons.Outlined.FormatQuote) { routes.quote(post) })
+    }
+    val quoted = post.quotedPostId
+    if (quoted != null && post.quote == null) {
+        // The preview of a hidden quote is left out, and says why.
+        val label = when (post.quoteState) {
+            "muted_account" -> R.string.post_quoted_muted
+            "blocked_account" -> R.string.post_quoted_blocked
+            "blocked_domain" -> R.string.post_quoted_domain
+            else -> R.string.post_quoted
+        }
+        add(MenuAction(stringResource(label), Icons.Outlined.FormatQuote) { routes.open(quoted) })
+    }
+    post.eventId?.let { event ->
+        add(MenuAction(stringResource(R.string.action_board), Icons.Outlined.Event) { routes.board(event) })
+    }
+    add(
+        MenuAction(stringResource(R.string.post_translate), Icons.Outlined.Translate) {
+            detail(PostDetail.TRANSLATION)
+        },
+    )
+    if (post.edited) {
+        add(MenuAction(stringResource(R.string.post_history), Icons.Outlined.History) { detail(PostDetail.HISTORY) })
+    }
+    add(
+        MenuAction(stringResource(R.string.post_reactions), Icons.Outlined.AddReaction) {
+            detail(PostDetail.REACTIONS)
+        },
+    )
+    // The row of reactions holds only the most common ones, which can leave out the reader's own.
+    val reaction = post.reaction
+    if (reaction != null && post.reactions.none { it.me }) {
+        add(MenuAction(stringResource(R.string.post_unreact, reaction), onClick = unreact))
+    }
+    if (own && post.eventId == null) {
+        add(MenuAction(stringResource(R.string.post_quotes), Icons.Outlined.FormatQuote) { detail(PostDetail.QUOTES) })
+    }
+}
+
+@Composable
+private fun muteThread(post: PostRecord, act: (ActionKind) -> Unit): MenuAction = if (post.threadMuted) {
+    MenuAction(stringResource(R.string.post_unmute), Icons.AutoMirrored.Outlined.VolumeUp) {
+        act(ActionKind.UNMUTE_THREAD)
+    }
+} else {
+    MenuAction(stringResource(R.string.post_mute), Icons.AutoMirrored.Outlined.VolumeOff) {
+        act(ActionKind.MUTE_THREAD)
+    }
+}
+
+@Composable
+private fun otherActions(post: PostRecord, act: (ActionKind) -> Unit) = listOf(muteThread(post, act))
+
+@Composable
+private fun ownActions(
+    post: PostRecord,
+    routes: PostRoutes,
+    act: (ActionKind) -> Unit,
+    ask: (PostDialog) -> Unit,
+): List<MenuAction> = buildList {
+    if (post.editable) {
+        val label = if (post.article == null) R.string.action_edit else R.string.drafts_edit_article
+        add(MenuAction(stringResource(label), Icons.Outlined.Edit) { routes.edit(post.id) })
+    }
+    if (post.eventId == null) {
+        if (post.pinned) {
+            add(MenuAction(stringResource(R.string.post_unpin), Icons.Outlined.PushPin) { act(ActionKind.UNPIN) })
+        } else if (post.visibility != PostVisibility.DIRECT) {
+            add(MenuAction(stringResource(R.string.post_pin), Icons.Outlined.PushPin) { act(ActionKind.PIN) })
+        }
+        if (post.rules.isNotEmpty()) {
+            add(MenuAction(stringResource(R.string.post_policy), Icons.Outlined.Tune) { ask(PostDialog.POLICY) })
+        }
+    }
+    add(muteThread(post, act))
+}
+
+@Composable
+private fun deleteActions(post: PostRecord, ask: (PostDialog) -> Unit): List<MenuAction> = listOfNotNull(
+    MenuAction(stringResource(R.string.compose_redraft), Icons.Outlined.EditNote, destructive = true) {
+        ask(PostDialog.REDRAFT)
+    }.takeIf { post.eventId == null && post.article == null && post.omittedMediaCount == 0 },
+    MenuAction(stringResource(R.string.action_delete), Icons.Outlined.Delete, destructive = true) {
+        ask(PostDialog.DELETE)
+    },
+)
+
+@Composable
+private fun authorActions(context: ReaderContext, item: TimelinePost, ask: (PostDialog) -> Unit): List<MenuAction> =
+    buildList {
+        add(MenuAction(stringResource(R.string.action_mute_author), Icons.Outlined.PersonOff) { ask(PostDialog.MUTE) })
+        addAll(muteServerAction(context, item.author))
+        add(
+            MenuAction(stringResource(R.string.action_block_author), Icons.Outlined.Block, destructive = true) {
+                ask(PostDialog.BLOCK)
+            },
+        )
+        addAll(reportAction(context, ReportTarget.Person(item.author, item)))
+    }
+
+@Composable
+private fun PostDialogs(
+    context: ReaderContext,
     item: TimelinePost,
+    dialog: PostDialog?,
+    model: SocialViewModel,
+    routes: PostRoutes,
     close: () -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf<String?>(if (kind == ActionKind.EDIT) null else "") }
-    var failed by remember { mutableStateOf(false) }
-    var submitted by remember { mutableStateOf(false) }
-    LaunchedEffect(item.post.id, kind) {
-        if (text == null) {
-            text = model.source(context, item.post.id)
-            failed = text == null
+    val post = item.post
+    when (dialog) {
+        null -> return
+
+        PostDialog.POLICY -> PolicyDialog(post, close) { kind, rule ->
+            close()
+            model.act(context, SocialAction(ActionKind.POLICY, post.id, kind, rule = rule))
         }
+
+        PostDialog.REDRAFT -> RedraftDialog(context, post.id, routes.compose, close)
+
+        PostDialog.DELETE -> ConfirmDialog(
+            title = stringResource(R.string.action_delete_question),
+            confirm = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                close()
+                model.act(context, SocialAction(ActionKind.DELETE, post.id, accountId = item.author.id))
+            },
+            onDismiss = close,
+        )
+
+        PostDialog.MUTE -> AccountMuteDialog(context, item.author, model, close)
+
+        PostDialog.BLOCK -> ConfirmDialog(
+            title = stringResource(R.string.action_block_question),
+            confirm = stringResource(R.string.action_block_author),
+            destructive = true,
+            onConfirm = {
+                close()
+                model.act(context, SocialAction(ActionKind.BLOCK, item.author.id))
+            },
+            onDismiss = close,
+        )
     }
-    LaunchedEffect(submitted, model.writing) {
-        if (submitted && !model.writing && model.writeFailure == null) close()
-    }
-    val label = when (kind) {
-        ActionKind.DELETE -> R.string.action_delete
-        else -> R.string.action_edit
-    }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(label)) },
-        text = {
-            Column {
-                if (kind == ActionKind.DELETE) {
-                    Text(stringResource(R.string.action_delete_question))
-                } else if (failed) {
-                    Text(stringResource(R.string.compose_read_error))
-                } else {
-                    val field = R.string.compose_body
-                    OutlinedTextField(
-                        value = text.orEmpty(),
-                        onValueChange = { text = it },
-                        enabled = text != null && !model.writing,
-                        label = { Text(stringResource(field)) },
-                        minLines = 3,
-                        maxLines = 8,
-                    )
-                }
-                SocialError(model.writeFailure)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !model.writing && (kind == ActionKind.DELETE || !text.isNullOrBlank()),
-                onClick = {
-                    submitted = true
-                    model.act(context, SocialAction(kind, item.post.id, text.orEmpty(), accountId = item.author.id))
-                },
-            ) { Text(stringResource(if (kind == ActionKind.EDIT) R.string.action_save else label)) }
-        },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
-    )
 }

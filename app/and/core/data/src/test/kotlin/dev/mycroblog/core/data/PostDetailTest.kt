@@ -9,6 +9,7 @@ import dev.mycroblog.core.model.PostAudience
 import dev.mycroblog.core.model.PostDetail
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostRule
+import dev.mycroblog.core.model.PostTranslation
 import dev.mycroblog.core.model.SocialAction
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -56,7 +57,7 @@ class PostDetailTest {
             val request = PostDetailRequest(id, PostDetail.TRANSLATION, "en")
             val page = StatusesClient(client).details(request, RetryAfterRecorder())
             val item = page.entries.single()
-            assertEquals("ja → en · Example", item.title)
+            assertEquals(PostTranslation("ja", "en", "Example"), item.translation)
             assertEquals("A & B\nTea\nCoffee", item.body)
             assertEquals("Warning", item.warning)
         }

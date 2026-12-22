@@ -26,6 +26,7 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:social"))
     listOf(
         "timeline", "notifications", "search", "messages", "profile", "bookmarks",
         "events", "voice", "settings",

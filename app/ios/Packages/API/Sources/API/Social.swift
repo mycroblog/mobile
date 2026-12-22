@@ -12,6 +12,7 @@ extension APIClient: SocialService {
 
     public func page(_ feed: SocialFeed, cursor: String? = nil) async throws -> SocialPage {
         switch feed {
+        case .eventBoard(let id): return SocialPage(try await board(id, cursor: cursor))
         case .blocks:
             switch try await generated.listBlocks(query: .init(cursor: cursor)) {
             case .ok(let response): return SocialPage(try response.body.json)
@@ -197,14 +198,22 @@ extension APIClient: SocialService {
     }
 
     public func relationship(_ id: String) async throws -> Relationship {
-        switch try await generated.getRelationships(query: .init(id: [id])) {
-        case .ok(let response):
-            guard let value = try response.body.json.items.first(where: { $0.id == id }) else {
-                throw TimelineLoadError.invalidAnswer
+        guard let value = try await relationships([id])[id] else { throw TimelineLoadError.invalidAnswer }
+        return value
+    }
+
+    public func relationships(_ ids: [String]) async throws -> [String: Relationship] {
+        var result: [String: Relationship] = [:]
+        // The server answers for at most 40 accounts at a time.
+        for start in stride(from: 0, to: ids.count, by: 40) {
+            let batch = Array(ids[start..<min(start + 40, ids.count)])
+            switch try await generated.getRelationships(query: .init(id: batch)) {
+            case .ok(let response):
+                for item in try response.body.json.items { result[item.id] = Relationship(item) }
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
-            return Relationship(value)
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
+        return result
     }
 
     public func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship {
@@ -462,10 +471,14 @@ extension AccountProfile {
         details.joined = value.createdAt
         details.bot = value.bot
         details.badges = value.badges.map { $0.label }
-        details.fields = value.fields.map { ($0.name, PostContentParser.blocks(html: $0.value, emojis: emojis)) }
+        details.fields = value.fields.map {
+            ProfileField(name: $0.name, value: PostContentParser.blocks(html: $0.value, emojis: emojis))
+        }
         details.moved = value.moved.map { Account($0) }
         details.unavailable = value.unavailable == true
-        details.room = value.voiceRoom.map { ($0.id, $0.name, $0.role.rawValue, $0.participantsCount) }
+        details.room = value.voiceRoom.map {
+            ProfileRoom(id: $0.id, name: $0.name, role: $0.role.rawValue, participants: $0.participantsCount)
+        }
     }
 }
 

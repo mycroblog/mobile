@@ -13,14 +13,23 @@ extension PostingStore {
         post.deadline = share.deadline
         post.uploaded = uploaded
         post.isUnsent = inbox.failed(share) || post.expired(at: .now) || account(share.context)?.needsSignIn == true
+        if account(share.context)?.needsSignIn == true { post.failure = .signIn }
         let manager = FileManager.default
         var copied: [URL] = []
         defer {
             for url in copied { try? manager.removeItem(at: url) }
         }
-        for media in share.draft.media {
+        for (index, media) in share.draft.media.enumerated() {
             let destination = file(media.id)
             if !manager.fileExists(atPath: destination.path(percentEncoded: false)) {
+                // Without its upload the post is kept as unsent, so that its author can add the file again.
+                guard manager.fileExists(atPath: inbox.file(media).path(percentEncoded: false)) else {
+                    if index >= uploaded.count {
+                        post.isUnsent = true
+                        post.failure = .missingFile
+                    }
+                    continue
+                }
                 let partial = destination.appendingPathExtension("partial")
                 try? manager.removeItem(at: partial)
                 defer { try? manager.removeItem(at: partial) }
@@ -53,6 +62,8 @@ extension PostingStore {
 actor ShareReceiver {
     private let inbox: ShareInbox
     private let store: PostingStore
+    /// The shares that could not be taken over since the last call of ``takeFailures()``.
+    private var failures: [String] = []
 
     init(inbox: ShareInbox, store: PostingStore) {
         self.inbox = inbox
@@ -69,9 +80,21 @@ actor ShareReceiver {
             let ready = !share.draft.media.isEmpty && uploaded.count == share.draft.media.count
             guard ready || inbox.failed(share) || share.key == finished || share.createdAt.timeIntervalSinceNow < -120
             else { continue }
-            if let post = try? store.importShare(share, from: inbox, uploaded: uploaded) { imported.append(post) }
+            do {
+                imported.append(try store.importShare(share, from: inbox, uploaded: uploaded))
+            } catch {
+                // Such as a full device. It stays in the inbox for the next attempt, and its author hears of it once.
+                guard !inbox.failed(share), store.account(share.context) != nil else { continue }
+                inbox.fail(share)
+                failures.append(share.draft.id)
+            }
         }
         return imported
+    }
+
+    func takeFailures() -> [String] {
+        defer { failures = [] }
+        return failures
     }
 
     func forget(_ context: ReaderContext) {

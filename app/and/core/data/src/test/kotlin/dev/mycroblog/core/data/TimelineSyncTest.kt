@@ -239,6 +239,18 @@ class TimelineSyncTest {
         launch.sync.prune()
 
         assertEquals("pruning did not keep the newest 1000 entries", server().take(1000), stored())
+        // The cursor pointed past the entries that are gone: following it would leave a hole.
+        val state = launch.timelines.state(context, local).first()
+        assertTrue(state.trimmed)
+        assertFalse(state.hasOlder)
+        my.post("local", 1)
+        refresh()
+        assertTrue(launch.timelines.state(context, local).first().trimmed)
+        loadOlder()
+        assertEquals(1001, stored().size)
+        launch.sync.reload(context, local)
+        assertFalse(launch.timelines.state(context, local).first().trimmed)
+        assertEquals(server().take(my.pageSize), stored())
     }
 
     @Test

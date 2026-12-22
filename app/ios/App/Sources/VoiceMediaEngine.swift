@@ -13,8 +13,10 @@ import Network
     private var networkKnown = false
     private var gate = VoiceAudioGate()
     private var nextGrant: String?
-    private var setMuted: (@MainActor (Bool) -> Void)?
-    private var ended: (@MainActor () -> Void)?
+    private var events: VoiceMediaEvents?
+    private var online = true
+    private var nodeConnected = true
+    private var levels: Task<Void, Never>?
     private(set) var joined = false
     private var factory: LKRTCPeerConnectionFactory?
     private var microphoneTrack: LKRTCAudioTrack?
@@ -23,25 +25,14 @@ import Network
     private var socket: URLSessionWebSocketTask?
     private var peers: [String: VoicePeer] = [:]
     private var early: [MediaSignal] = []
-    private var send: (@MainActor (String) -> Void)?
-    private var renew: (@MainActor () -> Void)?
-    private var failed: (@MainActor () -> Void)?
     private var roster = VoiceRoster(session: "")
     private var current: MediaGrant?
     private let node = ""
 
-    func start(
-        name: String, session: String, grant: String, send: @escaping @MainActor (String) -> Void,
-        renew: @escaping @MainActor () -> Void, failed: @escaping @MainActor () -> Void,
-        setMuted: @escaping @MainActor (Bool) -> Void, ended: @escaping @MainActor () -> Void
-    ) {
-        guard Self.active == nil, !session.isEmpty, Self.initialized else { return failed() }
+    func start(name: String, session: String, grant: String, events: VoiceMediaEvents) {
+        guard Self.active == nil, !session.isEmpty, Self.initialized else { return events.failed() }
         Self.active = self
-        self.send = send
-        self.renew = renew
-        self.failed = failed
-        self.setMuted = setMuted
-        self.ended = ended
+        self.events = events
         roster = VoiceRoster(session: session)
         nextGrant = grant
         VoiceCall.shared.begin(self, name: name)
@@ -77,15 +68,43 @@ import Network
             }
         }
         monitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
+            let online = path.status == .satisfied
             Task { @MainActor in
                 guard let self else { return }
+                self.online = online
+                self.reportReachability()
+                guard online else { return }
                 if self.networkKnown { for peer in self.peers.values { peer.restart() } }
                 self.networkKnown = true
             }
         }
         monitor.start(queue: .main)
+        levels = Task { [weak self] in
+            while await self?.measureLevels() == true {}
+        }
         try applyGrant(grant)
+    }
+
+    /// Losing one of several peers is that peer's outage. Losing the network or the media node is ours.
+    private func reportReachability() {
+        events?.reachable(online && (current?.kind != .sfu || nodeConnected))
+    }
+
+    /// The media node tells who speaks. Without one, the levels of the received audio and of the microphone do.
+    private func measureLevels() async -> Bool {
+        do { try await Task.sleep(for: .milliseconds(400)) } catch { return false }
+        guard current?.kind == .p2p else { return true }
+        var talking = Set<String>()
+        for (session, peer) in peers {
+            let sound = await peer.sound()
+            if sound.received, let account = roster.sessions[session] { talking.insert(account) }
+            if sound.sent, microphoneTrack?.isEnabled == true, let me = roster.sessions[roster.session] {
+                talking.insert(me)
+            }
+        }
+        guard !Task.isCancelled else { return false }
+        events?.talking(talking)
+        return true
     }
 
     var canCapture: Bool {
@@ -95,11 +114,11 @@ import Network
 
     func systemMute(_ value: Bool) {
         if value { microphone(false) }
-        setMuted?(value)
+        events?.setMuted(value)
     }
 
     func systemEnded() {
-        let callback = ended
+        let callback = events?.ended
         close()
         callback?()
     }
@@ -298,8 +317,13 @@ import Network
                         }
                     }
                 } else {
-                    self.send?(message)
+                    self.events?.send(message)
                 }
+            },
+            connected: { [weak self] value in
+                guard let self, id == self.node, self.peers[id] != nil else { return }
+                self.nodeConnected = value
+                self.reportReachability()
             }, failed: { [weak self] in self?.fail() })
         try peer.route(roster, microphone: microphoneTrack)
         return peer
@@ -321,6 +345,7 @@ import Network
                         if message.code == "invalid_ticket" { return self.reconnect() }
                         return self.fail()
                     case "offer", "candidate": self.peers[self.node]?.receive(message)
+                    case "speaking": self.events?.talking(Set(message.participants ?? []))
                     default: continue
                     }
                 } catch {
@@ -333,7 +358,9 @@ import Network
 
     private func reconnect() {
         disconnect()
-        renew?()
+        nodeConnected = false
+        reportReachability()
+        events?.renew()
     }
 
     private func disconnect() {
@@ -347,7 +374,7 @@ import Network
     }
 
     func fail() {
-        let callback = failed
+        let callback = events?.failed
         close(failed: true)
         callback?()
     }
@@ -357,13 +384,11 @@ import Network
     private func close(failed failure: Bool) {
         guard Self.active === self else { return }
         Self.active = nil
-        setMuted = nil
-        ended = nil
+        events = nil
+        levels?.cancel()
+        levels = nil
         nextGrant = nil
         joined = false
-        send = nil
-        renew = nil
-        failed = nil
         microphoneTrack?.isEnabled = false
         microphoneTrack = nil
         if let interruption { NotificationCenter.default.removeObserver(interruption) }

@@ -14,6 +14,9 @@ public struct Instance: Sendable, Hashable, Codable {
     public var remoteFollowing: Bool?
     public var restrictedArticles: Bool?
     public var requireMediaDescription: Bool?
+    /// Whether only accounts with the permission create events, and start voice rooms.
+    public var restrictedEvents = false
+    public var restrictedVoiceRooms = false
 
     public init(
         name: String,
@@ -125,10 +128,9 @@ public struct ServerNavigation: Sendable, Hashable, Codable {
         self.funding = funding
     }
 
-    public func supporterSections(signedIn: Bool) -> [AccountSection] {
-        var sections = [AccountSection]()
-        if supporters == .everyone || (signedIn && supporters == .signedIn) { sections.append(.supporters) }
-        return sections
+    /// Whether the server shows its supporters to this reader.
+    public func offersSupporters(signedIn: Bool) -> Bool {
+        supporters == .everyone || (signedIn && supporters == .signedIn)
     }
 }
 

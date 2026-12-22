@@ -10,6 +10,8 @@ interface Accounts {
 
     suspend fun show(account: SignedInAccount)
     suspend fun showGuest(context: ReaderContext)
+
+    /** Signs [account] out. Throws an IOException when this device cannot record it; the account then stays. */
     suspend fun signOut(account: SignedInAccount)
 }
 
@@ -41,6 +43,9 @@ interface TimelineLoader {
 
     suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad
     suspend fun loadOlder(context: ReaderContext, timeline: Timeline): TimelineLoad
+
+    /** Starts the timeline again from its newest page. */
+    suspend fun reload(context: ReaderContext, timeline: Timeline): TimelineLoad
 }
 
 interface ThreadStore {

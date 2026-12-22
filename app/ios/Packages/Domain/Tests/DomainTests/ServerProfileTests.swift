@@ -13,7 +13,7 @@ struct ServerProfileTests {
     @Test func paymentSettingsDoNotCreateADirectoryEntry() {
         let metadata = ServerNavigation(
             bar: [], menu: [], voiceEnabled: false, supporters: .off, plansEnabled: true, tipsEnabled: true)
-        #expect(metadata.supporterSections(signedIn: false).isEmpty)
-        #expect(metadata.supporterSections(signedIn: true).isEmpty)
+        #expect(!metadata.offersSupporters(signedIn: false))
+        #expect(!metadata.offersSupporters(signedIn: true))
     }
 }

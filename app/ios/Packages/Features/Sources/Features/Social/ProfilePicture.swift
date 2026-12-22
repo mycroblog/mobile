@@ -12,6 +12,7 @@ struct ProfilePicture: View {
     @State private var selection: PhotosPickerItem?
 
     @State private var choosing = false
+    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
 
     private var label: LocalizedStringKey { header ? "Change Banner" : "Change Profile Picture" }
 
@@ -28,7 +29,7 @@ struct ProfilePicture: View {
                 .overlay {
                     Image(systemName: "camera.fill")
                         .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
+                        .frame(width: buttonSize, height: buttonSize)
                         .background(.black.opacity(0.55), in: Circle())
                 }
         }

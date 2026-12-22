@@ -1,12 +1,15 @@
 package dev.mycroblog.feature.voice.impl
 
+import androidx.lifecycle.SavedStateHandle
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.PickerEmoji
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEvent
+import dev.mycroblog.core.model.RoomExit
 import dev.mycroblog.core.model.RoomGrant
 import dev.mycroblog.core.model.RoomJoin
 import dev.mycroblog.core.model.RoomMember
@@ -18,6 +21,7 @@ import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceMedia
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
+import dev.mycroblog.core.model.VoiceSound
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,7 +67,7 @@ class VoiceSessionTest {
 
     @After
     fun tearDown() {
-        active.current?.finish(false)
+        active.current?.finish(false, RoomExit.LEFT)
         Dispatchers.resetMain()
     }
 
@@ -101,13 +105,13 @@ class VoiceSessionTest {
         assertTrue(media.mic)
         advanceTimeBy(15_001)
         assertEquals(1, api.beats)
-        val reopened = VoiceViewModel(api, active)
-        reopened.attach(user.context, "room")
+        val reopened = VoiceRoomViewModel(user.context, "room", api, active)
+        reopened.attach()
         assertTrue(reopened.joined)
-        assertTrue(reopened.mic)
+        assertTrue(reopened.session?.mic == true)
         assertSame(session, active.current)
-        val another = VoiceViewModel(api, active)
-        another.attach(user.context.copy(accountId = "other"), "room")
+        val another = VoiceRoomViewModel(user.context.copy(accountId = "other"), "room", api, active)
+        another.attach()
         assertFalse(another.joined)
         assertEquals(1, api.joins)
         signedIn.signOut(user)
@@ -116,6 +120,7 @@ class VoiceSessionTest {
         assertNull(foreground.active)
         assertNull(active.current)
         assertFalse(reopened.joined)
+        assertEquals(RoomExit.LEFT, reopened.session?.exit)
     }
 
     @Test
@@ -146,13 +151,16 @@ class VoiceSessionTest {
     fun rejectedPeerSignalKeepsTheRoomButAnExpiredSessionEndsIt() = runTest {
         val session = active.start(user.context, "room", null)
         runCurrent()
-        media.send("departed")
-        media.send("current")
+        media.send("session", "departed")
+        media.send("session", "current")
         runCurrent()
         assertEquals(listOf("departed", "current"), api.signals)
         assertTrue(session.connected)
         assertFalse(media.closed)
-        media.send("expired")
+        media.send("someone who left", "late")
+        runCurrent()
+        assertEquals(2, api.signals.size)
+        media.send("session", "expired")
         runCurrent()
         assertTrue(media.closed)
         assertNull(active.current)
@@ -232,6 +240,95 @@ class VoiceSessionTest {
         assertNull(foreground.active)
     }
 
+    @Test
+    fun aNetworkThatComesAndGoesDoesNotEndTheCall() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.renewable = true
+        api.refuse = VoiceFailure(TimelineFailure.NoAnswer)
+        media.send("session", "offer")
+        media.renew()
+        advanceTimeBy(20_000)
+        assertFalse(session.closed)
+        assertTrue(api.keys.size > 1)
+        assertEquals(1, api.keys.distinct().size)
+        assertTrue(api.renewals > 1)
+        api.refuse = null
+        advanceTimeBy(10_001)
+        assertEquals(listOf("offer"), api.signals)
+        val renewals = api.renewals
+        advanceTimeBy(30_000)
+        assertEquals(renewals, api.renewals)
+        assertSame(session, active.current)
+        session.hangUp()
+    }
+
+    @Test
+    fun aRenewalTheServerRefusesForGoodEndsTheCall() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.refuse = VoiceFailure(TimelineFailure.Unexpected, 404)
+        media.renew()
+        runCurrent()
+        assertTrue(session.closed)
+        assertEquals(RoomExit.LOST, session.exit)
+        assertNull(active.current)
+    }
+
+    @Test
+    fun theCallTellsThatItReconnectsUntilTheRoomAnswersAgain() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        assertFalse(session.reconnecting)
+        api.emit(RoomEvent.Interrupted)
+        assertTrue(session.reconnecting)
+        assertFalse(session.closed)
+        api.emit(RoomEvent.State(checkNotNull(session.room)))
+        assertFalse(session.reconnecting)
+    }
+
+    @Test
+    fun leavingWithoutANetworkEndsTheCallAtOnce() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.refuse = VoiceFailure(TimelineFailure.NoAnswer)
+        session.hangUp()
+        assertTrue(session.closed)
+        assertEquals(RoomExit.LEFT, session.exit)
+        assertTrue(media.closed)
+        assertNull(active.current)
+        assertNull(foreground.active)
+    }
+
+    @Test
+    fun audioPausedByAnotherAppStaysInTheCallAndResumes() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        media.sound.value = VoiceSound(paused = true)
+        runCurrent()
+        assertTrue(session.sound.paused)
+        assertFalse(session.closed)
+        session.resume()
+        runCurrent()
+        assertEquals(1, media.resumed)
+        assertFalse(session.sound.paused)
+    }
+
+    @Test
+    fun theLobbyStaysOnItsListWhileACallRuns() = runTest {
+        active.start(user.context, "room", null)
+        runCurrent()
+        val lobby = VoiceLobbyViewModel(user.context, api, active, SavedStateHandle())
+        lobby.refresh(pulled = false)
+        runCurrent()
+        assertEquals(emptyList<Any>(), lobby.page?.entries)
+        lobby.show(RoomQuery(tag = "music"))
+        assertNull(lobby.page)
+        runCurrent()
+        assertEquals(listOf("", "music"), api.lists)
+        assertEquals("room", active.current?.room?.id)
+    }
+
     private class Host : VoiceForeground {
         var active: String? = null
         var capturing = false
@@ -253,15 +350,19 @@ class VoiceSessionTest {
     private class Audio : VoiceMedia {
         var mic = false
         var closed = false
-        lateinit var send: (String) -> Unit
+        var resumed = 0
+        lateinit var renew: () -> Unit
+        override val sound = MutableStateFlow(VoiceSound())
+        lateinit var send: (String, String) -> Unit
         override fun start(
             session: String,
             grant: String,
-            send: (String) -> Unit,
+            send: (String, String) -> Unit,
             renew: () -> Unit,
             failed: () -> Unit,
         ) {
             this.send = send
+            this.renew = renew
         }
         override fun updateGrant(grant: String) = Unit
         override fun interrupted(action: () -> Unit) = Unit
@@ -272,6 +373,11 @@ class VoiceSessionTest {
             mic = enabled && !refuseCapture
             return mic
         }
+        override fun resume() {
+            resumed++
+            sound.value = sound.value.copy(paused = false)
+        }
+        override fun play(output: AudioOutput) = Unit
         override fun close() {
             closed = true
             mic = false
@@ -283,9 +389,25 @@ class VoiceSessionTest {
         val ready = CompletableDeferred<Unit>()
         var sendState = true
         var beats = 0
+        var renewals = 0
+
+        /** Without a new grant every call ends within the hour, and so does the virtual time of its test. */
+        var renewable = false
+        var leaves = 0
+
+        /** What every request about the call is answered with, when it is refused. */
+        var refuse: VoiceFailure? = null
         var joins = 0
-        private val me = RoomMember("user", "@user", true, false, false, false, false, "session")
-        private val room = Room("room", VoiceSettings(), "host", 1, listOf(me), true)
+        private val account = Account(
+            id = "user",
+            handle = "@user",
+            displayName = emptyList(),
+            url = null,
+            avatar = null,
+            emojis = emptyList(),
+        )
+        private val me = RoomMember(account, true, false, false, false, false, "session")
+        private val room = Room("room", VoiceSettings(), account.copy(id = "host"), 1, listOf(me), true)
         override suspend fun join(context: ReaderContext, id: String): RoomJoin {
             joins++
             return RoomJoin(room.copy(id = id), "session", RoomGrant("grant", System.currentTimeMillis() + 3_600_000))
@@ -307,23 +429,40 @@ class VoiceSessionTest {
         }
         override suspend fun heartbeat(context: ReaderContext, id: String, session: String) {
             beats++
+            refuse?.let { throw it }
         }
-        override suspend fun leave(context: ReaderContext, id: String, session: String, nextHost: String?) = Unit
+        override suspend fun leave(context: ReaderContext, id: String, session: String, nextHost: String?) {
+            leaves++
+            refuse?.let { throw it }
+        }
         override suspend fun room(context: ReaderContext, id: String) = room
         override suspend fun summary(context: ReaderContext, id: String) = error("summary")
         override suspend fun list(context: ReaderContext, history: Boolean, tag: String, cursor: String?) =
-            RoomPage(emptyList(), null)
+            RoomPage(emptyList(), null).also { lists += tag }
+        val lists = mutableListOf<String>()
         override suspend fun open(context: ReaderContext, settings: VoiceSettings) = error("open")
-        override suspend fun edit(context: ReaderContext, id: String, settings: VoiceSettings) = error("edit")
-        override suspend fun renew(context: ReaderContext, id: String, session: String) = error("renew")
+        override suspend fun edit(
+            context: ReaderContext,
+            id: String,
+            original: VoiceSettings,
+            settings: VoiceSettings,
+        ) = error("edit")
+        override suspend fun renew(context: ReaderContext, id: String, session: String): RoomGrant {
+            renewals++
+            refuse?.let { throw it }
+            check(renewable)
+            return RoomGrant("grant", System.currentTimeMillis() + 3_600_000)
+        }
+        val keys = mutableListOf<String>()
         val signals = mutableListOf<String>()
-        override suspend fun signal(context: ReaderContext, id: String, json: String) {
+        override suspend fun signal(context: ReaderContext, id: String, json: String, key: String) {
+            keys += key
+            refuse?.let { throw it }
             signals += json
             if (json == "departed") throw VoiceFailure(TimelineFailure.Unexpected, 422)
             if (json == "expired") throw VoiceFailure(TimelineFailure.Unexpected, 404)
         }
         override suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String) = error("act")
         override suspend fun invitations(context: ReaderContext, id: String, cursor: String?) = error("invitations")
-        override suspend fun search(context: ReaderContext, query: String) = emptyList<Account>()
     }
 }

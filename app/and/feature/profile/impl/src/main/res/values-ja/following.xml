@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="community_history">すべてのお知らせ</string>
-    <string name="community_announcement_detail">お知らせを表示</string>
     <string name="community_end">終了日・%1$s</string>
     <string name="community_ended">終了</string>
     <string name="community_revised">%1$sに更新</string>
     <string name="community_federation">ご利用のサーバーでは、ほかのサーバーのアカウントを新たにフォローできません。</string>
-    <string name="community_stop">%1$sのフォローを解除しますか？</string>
     <string name="community_hide_boosts">ホームでブーストを隠す</string>
     <string name="community_show_boosts">ホームでブーストを表示</string>
 </resources>

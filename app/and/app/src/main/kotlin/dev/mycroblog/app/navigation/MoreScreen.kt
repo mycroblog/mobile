@@ -24,7 +24,7 @@ data object MoreKey : NavKey
 internal fun MoreScreen(
     destinations: List<TopLevelDestination>,
     onSelect: (TopLevelDestination) -> Unit,
-    unread: Int,
+    unread: Unread,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text(stringResource(R.string.destination_more)) }) }) {

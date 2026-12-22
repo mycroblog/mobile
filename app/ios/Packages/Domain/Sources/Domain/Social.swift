@@ -54,6 +54,8 @@ public struct PostPoll: Codable, Hashable, Sendable {
     public let expired: Bool
     public let expiresAt: Date?
     public let votes: Int
+    /// How many accounts voted, when the server knows.
+    public var voters: Int?
 
     public init(
         id: String, options: [Option], multiple: Bool, voted: Bool, ownVotes: [Int], expired: Bool, expiresAt: Date?,
@@ -69,8 +71,21 @@ public struct PostPoll: Codable, Hashable, Sendable {
         self.votes = votes
     }
 
+    public func isClosed(now: Date = .now) -> Bool { expired || (expiresAt ?? .distantFuture) <= now }
+
+    /// Whether the reader can still vote.
+    public func isOpen(now: Date = .now) -> Bool { !isClosed(now: now) && !voted }
+
+    /// The part of the voters that chose the option at `index`, or of the votes where the server does not know the
+    /// voters; nil while the poll hides its results.
+    public func share(of index: Int) -> Double? {
+        guard options.indices.contains(index), let count = options[index].votes else { return nil }
+        let total = multiple ? voters ?? votes : votes
+        return total > 0 ? min(1, Double(count) / Double(total)) : 0
+    }
+
     public func accepts(_ choices: Set<Int>, now: Date = .now) -> Bool {
-        !expired && !voted && (expiresAt ?? .distantFuture) > now && !choices.isEmpty
+        isOpen(now: now) && !choices.isEmpty
             && (multiple || choices.count == 1) && choices.allSatisfy { options.indices.contains($0) }
     }
 }
@@ -92,6 +107,7 @@ public enum SocialFeed: Hashable, Sendable, Codable {
     case list(String)
     case members(String)
     case blocks, mutes, followRequests
+    case eventBoard(String)
 }
 
 public struct Conversation: Hashable, Sendable, Identifiable {
@@ -148,9 +164,29 @@ public struct SocialPage: Sendable, Equatable {
         self.entries = entries
         self.nextCursor = nextCursor
     }
+
+    /// Adds the page read with `nextCursor`. A cursor that comes back unchanged ends the list.
+    public mutating func append(_ older: SocialPage) {
+        var ids = Set(entries.map(\.id))
+        entries += older.entries.filter { ids.insert($0.id).inserted }
+        pinnedIDs.formUnion(older.pinnedIDs)
+        mutes.merge(older.mutes) { _, new in new }
+        if let more = older.records {
+            records?.posts += more.posts
+            records?.accounts += more.accounts
+            records?.entryIDs += more.entryIDs
+            records?.nextCursor = more.nextCursor
+        }
+        nextCursor = nextCursor == older.nextCursor ? nil : older.nextCursor
+    }
 }
 
-public struct AccountProfile: Sendable {
+public struct AccountProfile: Codable, Equatable, Sendable {
+    /// The editable source stays out of the store: only the server's current answer may be edited.
+    private enum CodingKeys: String, CodingKey {
+        case details, account, bio, followers, following, locked, sourceName, sourceBio
+    }
+
     public var details = ProfileDetails()
     public var editor: ProfileDraft?
     public let account: Account
@@ -175,7 +211,7 @@ public struct AccountProfile: Sendable {
     }
 }
 
-public struct Relationship: Sendable, Hashable {
+public struct Relationship: Codable, Sendable, Hashable {
     public let following: Bool
     public let requested: Bool
     public var showBoosts = true
@@ -240,6 +276,8 @@ public protocol SocialService: CommunityService, DraftService, PostDetailService
     func editProfile(_ original: ProfileDraft, changes: ProfileDraft) async throws -> AccountProfile
     func organizedEvents(_ id: String) async throws -> [EventInfo]
     func relationship(_ id: String) async throws -> Relationship
+    /// The relationships with `ids`, by account ID. An account the server leaves out has no entry.
+    func relationships(_ ids: [String]) async throws -> [String: Relationship]
     func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship
     func conversation(_ id: String, markRead: Bool) async throws -> Conversation
     func hideConversation(_ id: String) async throws
@@ -261,10 +299,54 @@ public enum SocialRefresh: Sendable, Equatable {
     case reconnect, announcements, notificationRequests
 }
 
+extension SocialService {
+    /// The newest `count` pages of `feed` as one, and how many of them exist: a refresh keeps the length of the list
+    /// the reader had loaded.
+    public func newest(_ count: Int, of feed: SocialFeed) async throws -> (page: SocialPage, count: Int) {
+        var result = try await page(feed, cursor: nil)
+        var read = 1
+        while read < count, let cursor = result.nextCursor {
+            result.append(try await page(feed, cursor: cursor))
+            read += 1
+        }
+        return (result, read)
+    }
+}
+
+/// What the store keeps of an account besides its feeds.
+public enum SocialRecordKind: String, Sendable, Hashable {
+    case relationship, profile, lists, tags, filters, announcements
+    /// One event by its ID, and the lists of the upcoming ones and of those the reader organizes.
+    case event, events, ownEvents
+}
+
+public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Sendable {
+    public let id: String
+    public let value: Value
+
+    public init(id: String, value: Value) {
+        self.id = id
+        self.value = value
+    }
+}
+
 public protocol SocialFeeds: Sendable {
     func refreshes(for target: SocialRefresh) async -> AsyncStream<Void>
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error>
-    func load(_ feed: SocialFeed, cursor: String?) async throws
+    /// Reads the page at `cursor`, or the newest `pages` pages without one. Returns how many pages it read.
+    @discardableResult func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int
+    /// Takes one entry out of a stored feed, after the server did.
+    func remove(_ id: String, from feed: SocialFeed) async throws
+    /// The records of `kind`, or only the one with `id`, in the order of the server.
+    func records<Value: Codable & Equatable & Sendable>(
+        _ kind: SocialRecordKind, id: String?, as type: Value.Type
+    ) -> AsyncThrowingStream<[SocialRecord<Value>], any Error>
+    /// Writes `records`. With `replacing`, they are all there is of `kind`.
+    func save<Value: Codable & Equatable & Sendable>(
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
+    ) async throws
+    /// Forgets one record, after the server said that it is gone.
+    func forget(_ kind: SocialRecordKind, id: String) async throws
     func markRead(_ id: String) async throws -> Conversation
     func hide(_ id: String) async throws
 }

@@ -4,6 +4,14 @@
     <string name="search_accounts">アカウント</string>
     <string name="search_posts">投稿</string>
     <string name="search_tags">ハッシュタグ</string>
-    <string name="search_follow">ハッシュタグをフォロー</string>
-    <string name="search_unfollow">ハッシュタグのフォローを解除</string>
+    <string name="search_follow">フォロー</string>
+    <string name="search_unfollow">フォローを解除</string>
+    <string name="search_no_tagged">#%1$sの投稿はまだありません</string>
+    <string name="search_prompt">アカウントとハッシュタグを検索</string>
+    <string name="search_prompt_posts">アカウント、ハッシュタグ、投稿を検索</string>
+    <string name="search_prompt_help">\@で始めるとアカウント、#で始めるとハッシュタグを探せます。</string>
+    <string name="search_none">「%1$s」に一致する結果はありません</string>
+    <string name="search_none_help">ほかのサーバーの人を探すには、@を含むアカウント名をすべて入力して検索を押してください。</string>
+    <string name="search_no_suggestions">おすすめのアカウントはありません</string>
+    <string name="search_clear">消去</string>
 </resources>

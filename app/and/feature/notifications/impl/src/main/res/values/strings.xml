@@ -1,53 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_account">Account</string>
     <string name="notifications_choose">Select a notification</string>
     <string name="notifications_none">No notifications yet</string>
     <string name="notifications_retry">Try again</string>
-    <string name="notifications_failed">Could not update notifications</string>
-    <string name="notifications_mark_failed">Could not mark the notification as read</string>
-    <string name="notifications_older">Load older notifications</string>
     <string name="notifications_unread">Unread</string>
     <string name="notifications_profile">View profile</string>
-    <string name="notifications_gone">Account unavailable</string>
-    <string name="notifications_unknown">Someone</string>
-    <string name="notifications_mention">%1$s mentioned you</string>
-    <string name="notifications_favourite">%1$s favourited your post</string>
-    <string name="notifications_boost">%1$s boosted your post</string>
-    <string name="notifications_follow">%1$s followed you</string>
-    <string name="notifications_follow_request">%1$s requested to follow you</string>
-    <string name="notifications_follow_accepted">%1$s accepted your follow request</string>
-    <string name="notifications_quote">%1$s quoted your post</string>
-    <string name="notifications_reaction">%1$s reacted to your post</string>
-    <string name="notifications_status">%1$s posted</string>
-    <string name="notifications_other">%1$s · %2$s</string>
-    <string name="notifications_enable">Turn on alerts for new notifications</string>
-    <string name="notifications_requests">Requests</string>
+    <string name="notifications_enable">Get alerts</string>
+    <string name="notifications_requests">Held notifications</string>
     <string name="notifications_mark_all">Mark all read</string>
     <string name="notifications_confirm_all">Mark all notifications through the latest one as read on every device?</string>
     <string name="notifications_dismiss">Dismiss</string>
-    <string name="notifications_confirm_dismiss">Dismiss this notification on every device?</string>
     <string name="notifications_filtered">Matches filter: %1$s</string>
     <string name="notifications_all">All</string>
     <string name="notifications_mentions">Mentions</string>
     <plurals name="notifications_held">
-        <item quantity="one">Held notifications (%1$d from %2$d account)</item>
-        <item quantity="other">Held notifications (%1$d from %2$d accounts)</item>
+        <item quantity="one">%1$d held notification</item>
+        <item quantity="other">%1$d held notifications</item>
     </plurals>
-    <string name="notifications_follows">Follow requests (%1$s)</string>
-    <string name="notifications_interactions">Awaiting approval (%1$s)</string>
     <string name="notifications_done">Accepted</string>
     <string name="notifications_declined">Declined</string>
     <string name="notifications_follow_back">Follow back</string>
     <string name="notifications_approve">Approve</string>
     <string name="notifications_decline">Decline</string>
-    <string name="notifications_confirm_group">Dismiss every notification in this group on every device?</string>
-    <plurals name="notifications_group">
-        <item quantity="one">%1$s and %2$d other</item>
-        <item quantity="other">%1$s and %2$d others</item>
-    </plurals>
-    <string name="notifications_follow_queued">Follow queued</string>
     <string name="notifications_notice_unavailable">This notification is no longer available.</string>
     <string name="notifications_retention">Post retention settings</string>
+    <string name="notifications_enable_help">This app can tell you about new notifications while it is closed.</string>
+    <string name="notifications_turn_on">Turn on</string>
+    <string name="notifications_not_now">Not now</string>
+    <string name="notifications_dismissed">Notification dismissed</string>
+    <string name="notifications_undo">Undo</string>
+    <string name="notifications_no_mentions">No mentions yet</string>
+    <string name="notifications_waiting">Waiting for you</string>
+    <plurals name="notifications_follow_requests">
+        <item quantity="one">%1$s follow request</item>
+        <item quantity="other">%1$s follow requests</item>
+    </plurals>
+    <plurals name="notifications_interaction_requests">
+        <item quantity="one">%1$s reply, boost or quote to approve</item>
+        <item quantity="other">%1$s replies, boosts or quotes to approve</item>
+    </plurals>
+    <string name="notifications_following">Following</string>
+    <string name="notifications_decline_question">Decline this request?</string>
+    <plurals name="notifications_show_all">
+        <item quantity="one">Show %1$d person</item>
+        <item quantity="other">Show all %1$d people</item>
+    </plurals>
+    <string name="notifications_show_less">Show less</string>
+    <string name="notifications_export">Export your data</string>
+    <string name="notice_export_until">You can export your data until %1$s.</string>
+    <plurals name="notice_retention">
+        <item quantity="one">Posts older than %1$d day are deleted from %2$s.</item>
+        <item quantity="other">Posts older than %1$d days are deleted from %2$s.</item>
+    </plurals>
+    <plurals name="notice_followers_lost">
+        <item quantity="one">You lost %1$d follower.</item>
+        <item quantity="other">You lost %1$d followers.</item>
+    </plurals>
+    <plurals name="notice_following_lost">
+        <item quantity="one">You no longer follow %1$d account.</item>
+        <item quantity="other">You no longer follow %1$d accounts.</item>
+    </plurals>
+    <string name="notice_draft_restricted">Your account is restricted.</string>
+    <string name="notice_draft_reply">The post you replied to is not available.</string>
+    <string name="notice_draft_quote">The post you quoted is not available.</string>
+    <string name="notice_draft_media">An attachment is not available.</string>
+    <string name="notice_draft_invalid">The post does not meet the server’s rules for posts.</string>
+    <string name="notice_draft_rejected">The server refused the post.</string>
+    <string name="notice_move_followed">You now follow the new account.</string>
+    <string name="notice_move_requested">A follow request was sent to the new account.</string>
+    <string name="notice_move_blocking">You block the new account, so you do not follow it.</string>
+    <string name="notice_move_blocked">The new account blocks you, so you do not follow it.</string>
+    <string name="notice_move_muted">You mute its server, so you do not follow the new account.</string>
+    <string name="notice_appeal_pending">Your appeal is under review.</string>
+    <string name="notice_appeal_upheld">The decision stands.</string>
+    <string name="notice_appeal_overturned">The decision was overturned.</string>
+    <string name="notice_emoji_approved">Approved</string>
+    <string name="notice_emoji_rejected">Declined</string>
+    <string name="notice_emoji_withdrawn">Withdrawn</string>
+    <string name="notice_emoji_lapsed">Expired without a decision</string>
+    <string name="notice_closure_announced">This server is going to close.</string>
+    <string name="notice_closure_rescheduled">The closing date has changed.</string>
+    <string name="notice_closure_withdrawn">This server is not closing after all.</string>
+    <string name="notice_severed_domain">Your server no longer exchanges posts with this server.</string>
+    <string name="notice_severed_account">An account was suspended.</string>
+    <string name="notice_severed_allowlist">Your server now connects only to servers it has approved.</string>
+    <string name="notice_planned">It was planned for %1$s.</string>
+    <string name="notice_until">Until %1$s</string>
+    <string name="notice_pay_by">Update your payment by %1$s.</string>
+    <string name="notice_plan_ends">Ends on %1$s</string>
+    <string name="notice_closes">Closing date: %1$s</string>
 </resources>

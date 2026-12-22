@@ -6,4 +6,5 @@
     <string name="voice_scope_invited">Invitees</string>
     <string name="voice_scope_everyone">Everyone</string>
     <string name="voice_scope_manual">By approval</string>
+    <string name="voice_scope_other">Other</string>
 </resources>

@@ -2,4 +2,8 @@
 <resources>
     <string name="bookmarks_title">Bookmarks</string>
     <string name="bookmarks_favourites">Favourites</string>
+    <string name="bookmarks_none">No bookmarks yet</string>
+    <string name="bookmarks_none_help">Posts you bookmark appear here. Only you can see them.</string>
+    <string name="bookmarks_no_favourites">No favourites yet</string>
+    <string name="bookmarks_no_favourites_help">Posts you favourite appear here.</string>
 </resources>

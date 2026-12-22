@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="social_network">サーバーに接続できませんでした。通信状況を確認してください。</string>
-    <string name="social_limited">リクエストが多すぎます。時間をおいてお試しください。</string>
-    <string name="social_gone">この項目は利用できなくなりました。</string>
-    <string name="social_failed">リクエストを完了できませんでした。</string>
     <string name="social_retry">再試行</string>
-    <string name="social_more">さらに読み込む</string>
-    <string name="social_empty">まだ何もありません。</string>
     <plurals name="social_tag_count">
         <item quantity="other">投稿%1$d件</item>
     </plurals>
@@ -21,4 +15,46 @@
     <string name="social_mute_day">1日</string>
     <string name="social_mute_week">7日</string>
     <string name="social_mute_month">30日</string>
+    <string name="follow_stop">%1$sのフォローを解除しますか？</string>
+    <string name="follow_unfollow">フォローを解除</string>
+    <string name="follow_requested">リクエスト済み</string>
+    <string name="follow_following">フォロー中</string>
+    <string name="follow_request">フォローを申請</string>
+    <string name="follow_back">フォローバック</string>
+    <string name="follow_follow">フォロー</string>
+    <string name="follow_failed">フォローできませんでした。</string>
+    <string name="follow_unfollow_failed">フォローを解除できませんでした。</string>
+    <string name="follow_discard">取り消す</string>
+    <string name="social_mute">ミュート</string>
+    <string name="social_mute_server_help">このサーバーの投稿は、ホーム以外のタイムラインに表示されなくなり、ブーストと通知も届かなくなります。フォロー中の人の投稿は引き続きホームに表示されます。</string>
+    <string name="social_length">%1$d / %2$d</string>
+    <string name="social_filtered">フィルターに一致：%1$s</string>
+    <string name="social_post_empty">本文のない投稿</string>
+    <plurals name="social_post_images">
+        <item quantity="other">画像%1$d件の投稿</item>
+    </plurals>
+    <plurals name="social_post_files">
+        <item quantity="other">添付ファイル%1$d件の投稿</item>
+    </plurals>
+    <string name="report_more">過去の投稿を表示</string>
+    <string name="inline_emoji_clear">消去</string>
+    <string name="inline_emoji_all">すべての絵文字</string>
+    <string name="inline_emoji_server">サーバーの絵文字</string>
+    <string name="inline_emoji_none">このサーバー独自の絵文字はありません</string>
+    <string name="inline_emoji_no_match">「%1$s」に一致する絵文字はありません</string>
+    <string name="notice_mention">%1$sがあなたにメンションしました</string>
+    <string name="notice_favourite">%1$sがあなたの投稿をお気に入りに登録しました</string>
+    <string name="notice_boost">%1$sがあなたの投稿をブーストしました</string>
+    <string name="notice_follow">%1$sにフォローされました</string>
+    <string name="notice_follow_request">%1$sからフォローリクエストが届きました</string>
+    <string name="notice_follow_accepted">%1$sがフォローリクエストを承認しました</string>
+    <string name="notice_quote">%1$sがあなたの投稿を引用しました</string>
+    <string name="notice_reaction">%1$sがあなたの投稿にリアクションしました</string>
+    <string name="notice_status">%1$sが投稿しました</string>
+    <string name="notice_someone">誰か</string>
+    <plurals name="notice_group">
+        <item quantity="other">%1$sさんとほか%2$d人</item>
+    </plurals>
+    <string name="notice_person">%1$sさん</string>
+    <string name="inline_emoji_directory_search">コードやカテゴリーで検索</string>
 </resources>

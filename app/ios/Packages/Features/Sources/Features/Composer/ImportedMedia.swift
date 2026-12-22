@@ -1,12 +1,40 @@
 import CoreTransferable
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 
 /// The source remains available until the outbox finishes copying it into the account's storage.
-struct ImportedMedia {
+nonisolated struct ImportedMedia {
     let url: URL
     let mimeType: String
     let release: () -> Void
+
+    /// The files that can be chosen: what the server takes, and HEIC, which ``convert(_:temporary:)`` makes a JPEG.
+    static let images: [UTType] = [.jpeg, .png, .gif, .webP, .heic, .heif]
+    static let everything: [UTType] =
+        images + [.mpeg4Movie, .quickTimeMovie, .mp3, .mpeg4Audio]
+        + ["webm", "ogg", "oga"].compactMap { UTType(filenameExtension: $0) }
+
+    /// The file at `url`, as a JPEG when it is a HEIC picture.
+    @concurrent static func convert(_ url: URL, temporary: Bool) async throws -> ImportedMedia {
+        guard ["heic", "heif"].contains(url.pathExtension.lowercased()) else {
+            return try ImportedMedia(url: url, temporary: temporary)
+        }
+        let scoped = !temporary && url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            if temporary { try? FileManager.default.removeItem(at: url) }
+        }
+        let copy = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+            .appendingPathExtension("jpg")
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
+            let output = CGImageDestinationCreateWithURL(copy as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let quality = [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary
+        CGImageDestinationAddImageFromSource(output, source, CGImageSourceGetPrimaryImageIndex(source), quality)
+        guard CGImageDestinationFinalize(output) else { throw CocoaError(.fileWriteUnknown) }
+        return try ImportedMedia(url: copy, temporary: true)
+    }
 
     init(url: URL, temporary: Bool) throws {
         let scoped = !temporary && url.startAccessingSecurityScopedResource()

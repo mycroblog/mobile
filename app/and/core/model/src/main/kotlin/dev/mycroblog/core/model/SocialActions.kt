@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 interface SocialActions {
     suspend fun details(context: ReaderContext, request: PostDetailRequest): PostDetailPage
     suspend fun act(context: ReaderContext, action: SocialAction): TimelineLoad
-    suspend fun source(context: ReaderContext, id: String): String?
     fun pending(context: ReaderContext): Flow<List<PendingAction>>
     suspend fun retry(context: ReaderContext, id: String)
     suspend fun discard(context: ReaderContext, id: String)
@@ -25,7 +24,6 @@ enum class ActionKind {
     UNBLOCK,
     MUTE,
     UNMUTE,
-    EDIT,
     DELETE,
     VOTE,
     PIN,
@@ -60,7 +58,15 @@ data class PostPoll(
     val expired: Boolean,
     val voted: Boolean,
     val options: List<PollChoice>,
-)
+    val expiresAt: Long? = null,
+    /** The votes, one per chosen option. */
+    val votes: Int? = null,
+    /** The people who voted, or null when the server does not know. */
+    val voters: Int? = null,
+) {
+    /** What a share is a share of: a person can choose several options of a [multiple] poll. */
+    val total: Int? get() = if (multiple) voters ?: votes else votes
+}
 
 @Serializable
 data class PollChoice(val title: String, val votes: Int?, val chosen: Boolean)

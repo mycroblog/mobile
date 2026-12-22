@@ -295,7 +295,8 @@ final class AccountIntegrationTests: XCTestCase {
             XCTAssertEqual(new.first { $0.kind == "favourite" }?.status?.post.id, post)
             XCTAssertEqual(new.first { $0.kind == "boost" }?.status?.post.id, post)
             XCTAssertEqual(new.first { $0.kind == "follow" }?.account?.handle, "@ren")
-            try await sync.readNotification(item.id, in: context)
+            let failed = try await sync.readNotifications([item.id], in: context)
+            XCTAssertTrue(failed.isEmpty)
             _ = try await waitFor("individual read") { snapshot in
                 snapshot.unreadCount == page.unreadCount - 1
                     && snapshot.items.contains { $0.id == item.id && $0.isRead }
@@ -366,7 +367,7 @@ final class AccountIntegrationTests: XCTestCase {
         let stored = try await store.entryIDs(of: .local, in: account.context)
         XCTAssertFalse(stored.isEmpty, "the account's local timeline was not stored")
 
-        await manager.signOut(account)
+        try await manager.signOut(account)
 
         XCTAssertEqual(manager.accounts(), [])
         XCTAssertEqual(accounts.load(), [])
@@ -402,7 +403,7 @@ final class AccountIntegrationTests: XCTestCase {
         let offline = manager(session: URLSession(configuration: Offline.configuration()))
         XCTAssertEqual(offline.accounts().map(\.id), [account.id])
 
-        await offline.signOut(account)
+        try await offline.signOut(account)
 
         XCTAssertEqual(offline.accounts(), [])
         XCTAssertNil(try credentials.credential(of: account.id))

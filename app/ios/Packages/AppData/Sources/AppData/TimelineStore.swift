@@ -33,9 +33,17 @@ public final class TimelineStore: ReaderStore {
     /// The app's store, in its Caches directory: everything in it can be read again from the servers (ADR-0008 §1),
     /// so the system may purge it and it is not backed up.
     public static func app() throws -> TimelineStore {
-        let caches = try FileManager.default.url(
-            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        return try onDisk(at: caches.appending(path: "Store/store.sqlite"))
+        try cache(in: URL.cachesDirectory.appending(path: "Store"))
+    }
+
+    /// The store of `directory`, which holds nothing else. One that cannot be opened is deleted and made again, and
+    /// when the device refuses that too, the store is in memory, so that timelines are read all the same.
+    public static func cache(in directory: URL) throws -> TimelineStore {
+        let file = directory.appending(path: "store.sqlite")
+        if let store = try? onDisk(at: file) { return store }
+        try? FileManager.default.removeItem(at: directory)
+        if let store = try? onDisk(at: file) { return store }
+        return try inMemory()
     }
 
     private static var migrator: DatabaseMigrator {
@@ -119,6 +127,18 @@ public final class TimelineStore: ReaderStore {
         }
         migrator.registerMigration("v9: mute metadata") { db in
             try db.execute(sql: "ALTER TABLE socialEntry ADD COLUMN mute BLOB")
+        }
+        migrator.registerMigration("v10: social records") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE socialRecord (
+                        context TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL,
+                        record BLOB NOT NULL, readAt REAL NOT NULL,
+                        PRIMARY KEY(context, kind, id));
+                    """)
+        }
+        migrator.registerMigration("v11: timelines cut short") { db in
+            try db.execute(sql: "ALTER TABLE timelineState ADD COLUMN isCutShort INTEGER NOT NULL DEFAULT 0")
         }
         return migrator
     }
@@ -257,7 +277,7 @@ public final class TimelineStore: ReaderStore {
         let ids = try entryIDs(db, timeline: timeline, context: context)
         let state = try Row.fetchOne(
             db,
-            sql: "SELECT olderCursor, reachedEnd FROM timelineState WHERE context = ? AND timeline = ?",
+            sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
             arguments: [context.key, timeline.rawValue])
         let (posts, accounts) = try records(db, ids: ids, context: context)
         let cursor: String? = state.flatMap { $0["olderCursor"] as String? }
@@ -265,7 +285,8 @@ public final class TimelineStore: ReaderStore {
         return TimelineSnapshot(
             items: ids.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) },
             hasOlder: cursor != nil && !reachedEnd,
-            wasLoaded: state != nil
+            wasLoaded: state != nil,
+            isCutShort: state.flatMap { $0["isCutShort"] as Bool? } ?? false
         )
     }
 
@@ -375,15 +396,20 @@ public final class TimelineStore: ReaderStore {
     struct PagingState: Sendable, Equatable {
         var olderCursor: String?
         var reachedEnd: Bool
+        /// Whether the end is where the store let older entries go, not the end of the server's list.
+        var isCutShort = false
     }
 
     func pagingState(of timeline: PublicTimeline, in context: ReaderContext) async throws -> PagingState? {
         try await writer.read { db in
             try Row.fetchOne(
                 db,
-                sql: "SELECT olderCursor, reachedEnd FROM timelineState WHERE context = ? AND timeline = ?",
+                sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
                 arguments: [context.key, timeline.rawValue]
-            ).map { PagingState(olderCursor: $0["olderCursor"], reachedEnd: $0["reachedEnd"]) }
+            ).map {
+                PagingState(
+                    olderCursor: $0["olderCursor"], reachedEnd: $0["reachedEnd"], isCutShort: $0["isCutShort"])
+            }
         }
     }
 
@@ -515,10 +541,12 @@ public final class TimelineStore: ReaderStore {
             }
             try db.execute(
                 sql: """
-                    INSERT OR REPLACE INTO timelineState (context, timeline, olderCursor, reachedEnd)
-                    VALUES (?, ?, ?, ?)
+                    INSERT OR REPLACE INTO timelineState (context, timeline, olderCursor, reachedEnd, isCutShort)
+                    VALUES (?, ?, ?, ?, ?)
                     """,
-                arguments: [context.key, timeline.rawValue, paging.olderCursor, paging.reachedEnd])
+                arguments: [
+                    context.key, timeline.rawValue, paging.olderCursor, paging.reachedEnd, paging.isCutShort,
+                ])
         }
     }
 
@@ -539,6 +567,51 @@ public final class TimelineStore: ReaderStore {
                     """,
                 arguments: [context.key, postID, ancestors, descendants, Date.now.timeIntervalSince1970])
         }
+    }
+
+    /// Writes the records of the reply `page`, and puts it into every stored thread that shows the post it replies to:
+    /// after the replies that post already has, as the server orders them.
+    func addReply(_ page: PostPage, in context: ReaderContext) async throws {
+        guard let id = page.entryIDs.first, let parent = page.posts.first(where: { $0.id == id })?.inReplyToID
+        else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let decoder = JSONDecoder()
+        let posts = try page.posts.map { ($0, try encoder.encode($0)) }
+        let accounts = try page.accounts.map { ($0, try encoder.encode($0)) }
+        try await writer.write { db in
+            try Self.replace(db, posts: posts, accounts: accounts, in: context)
+            let threads = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT focusID, descendants FROM thread WHERE context = ? AND isGone = 0 AND (
+                        focusID = ? OR EXISTS (SELECT 1 FROM json_each(descendants) d WHERE d.value = ?))
+                    """, arguments: [context.key, parent, parent])
+            for thread in threads {
+                let focus: String = thread["focusID"]
+                let json: String = thread["descendants"]
+                var ids = try decoder.decode([String].self, from: Data(json.utf8))
+                guard focus != id, !ids.contains(id) else { continue }
+                let known = try Self.fetchPosts(db, ids: ids, context: context, decoder: decoder)
+                let parents = Dictionary(known.map { ($0.id, $0.inReplyToID) }, uniquingKeysWith: { first, _ in first })
+                ids.insert(id, at: Self.end(ofReplies: parent, in: ids, parents: parents))
+                try db.execute(
+                    sql: "UPDATE thread SET descendants = ? WHERE context = ? AND focusID = ?",
+                    arguments: [String(decoding: try encoder.encode(ids), as: UTF8.self), context.key, focus])
+            }
+        }
+    }
+
+    /// Where the replies of `parent`, and the replies to those, end in the descendants `ids`.
+    private static func end(ofReplies parent: String, in ids: [String], parents: [String: String?]) -> Int {
+        guard let start = ids.firstIndex(of: parent) else { return ids.count }
+        var branch: Set = [parent]
+        var end = start + 1
+        while end < ids.count, let above = parents[ids[end]] ?? nil, branch.contains(above) {
+            branch.insert(ids[end])
+            end += 1
+        }
+        return end
     }
 
     /// Records that the post `postID` is gone or that the reader may not see it.
@@ -580,6 +653,7 @@ public final class TimelineStore: ReaderStore {
             for table in [
                 "account", "post", "timelineEntry", "timelineState", "readingPosition", "postDisplay", "thread",
                 "notification", "notificationState", "socialEntry", "socialState",
+                "socialRecord",
             ] {
                 try db.execute(sql: "DELETE FROM \(table) WHERE context = ?", arguments: [context.key])
             }
@@ -600,7 +674,7 @@ public final class TimelineStore: ReaderStore {
                 arguments: [maxThreads])
             try db.execute(
                 sql: """
-                    UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1
+                    UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1, isCutShort = 1
                     WHERE EXISTS (
                         SELECT 1 FROM timelineEntry e
                         WHERE e.context = timelineState.context AND e.timeline = timelineState.timeline
@@ -647,6 +721,15 @@ public final class TimelineStore: ReaderStore {
                         AND e.feed = socialState.feed AND e.position >= ?);
                     DELETE FROM socialEntry WHERE position >= ?;
                     """, arguments: [maxEntries, maxEntries])
+            try db.execute(
+                sql: """
+                    DELETE FROM socialRecord WHERE rowid IN (
+                        SELECT id FROM (
+                            SELECT rowid AS id,
+                                ROW_NUMBER() OVER (PARTITION BY context, kind ORDER BY readAt DESC) AS rank
+                            FROM socialRecord
+                        ) WHERE rank > ?)
+                    """, arguments: [maxEntries])
             try db.execute(
                 sql: """
                     DELETE FROM post WHERE NOT EXISTS (

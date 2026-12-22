@@ -74,7 +74,7 @@ export function createApnsForwarder(config: ApnsConfig, fetcher: Fetch, now: () 
 
 export function apnsPayload(message: PushMessage, withBody: boolean): Record<string, unknown> {
   return {
-    aps: { alert: { "loc-key": APNS_ALERT_LOC_KEY }, "mutable-content": 1 },
+    aps: { alert: { "loc-key": APNS_ALERT_LOC_KEY }, sound: "default", "mutable-content": 1 },
     ...messageData(message, withBody),
   };
 }

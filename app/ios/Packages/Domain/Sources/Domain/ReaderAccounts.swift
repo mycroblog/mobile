@@ -59,6 +59,14 @@ public enum SignInError: Error, Sendable, Hashable {
     case refused(description: String?)
     /// The system's browser could not show the server's page, or ended without the user closing it.
     case browserFailed
+    /// The server signed the account in, but its profile could not be read. ``ReaderAccounts/retrySignIn()`` reads it
+    /// again without the browser.
+    case accountNotRead
+    /// The account could not be kept on this device. ``ReaderAccounts/retrySignIn()`` tries again.
+    case notSaved
+
+    /// Whether the sign-in can go on from where it failed, without the browser.
+    public var canRetry: Bool { self == .accountNotRead || self == .notSaved }
 }
 
 /// Account operations available to the session. Credentials stay inside the implementation.
@@ -70,7 +78,12 @@ public protocol ReaderAccounts: Sendable {
     func beginSignIn(to origin: URL) async throws(SignInError) -> SignInRequest
     func isSignInCallback(_ url: URL) -> Bool
     func finishSignIn(callback: URL) async throws(SignInError) -> SignedInAccount
-    func signOut(_ account: SignedInAccount) async
+    /// Goes on with the sign-in that failed after the server had accepted it (``SignInError/canRetry``).
+    func retrySignIn() async throws(SignInError) -> SignedInAccount
+    /// Gives up the sign-in that ``retrySignIn()`` would go on with, and revokes its tokens.
+    func abandonSignIn() async
+    /// Throws, and leaves the account as it was, when it cannot be removed from this device.
+    func signOut(_ account: SignedInAccount) async throws
     func sendPendingRevocations() async
     func refreshAccounts() async
 }

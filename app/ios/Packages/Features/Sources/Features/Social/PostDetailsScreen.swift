@@ -25,7 +25,11 @@ struct PostDetailsScreen: View {
     let profile: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var language = Locale.preferredLanguages.first ?? "en"
+    @State private var language = LanguageNames.preferred.first ?? "en"
+    /// The language of the translation on screen.
+    @State private var translated: String?
+    /// The reaction whose accounts are shown, or nil for all of them.
+    @State private var filter: String?
     @State private var entries: [PostDetailEntry] = []
     @State private var cursor: String?
     @State private var loading = false
@@ -55,31 +59,29 @@ struct PostDetailsScreen: View {
         List {
             if kind == .translation {
                 Section {
-                    TextField("Language code", text: $language)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Translate") { Task { await load() } }
-                        .disabled(loading || !(1...35).contains(target.count))
+                    LanguagePicker(title: "Translate To", language: $language)
                 } footer: {
                     Text("Your server may send the text to a translation provider. Monthly limits apply.")
                 }
             }
-            ForEach(entries.indices, id: \.self) { index in
-                row(entries[index])
+            if reactions.count > 1 { filters }
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, entry in
+                row(entry)
             }
-            if loading {
-                ProgressView()
-            } else if let error {
-                Text(verbatim: error).foregroundStyle(.red)
-                if kind != .translation { Button("Try Again") { Task { await load() } } }
-            } else if cursor != nil {
-                Button("Load More") { Task { await load() } }
-            } else if loaded, entries.isEmpty {
+            if entries.isEmpty, let error {
+                SocialFailure(message: error) { Task { await load() } }
+            } else if entries.isEmpty, loading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if entries.isEmpty, loaded {
                 Text("Nothing to show").foregroundStyle(.secondary)
+            } else if !entries.isEmpty {
+                OlderPages(
+                    hasOlder: cursor != nil, loading: loading, failure: error, page: entries.count
+                ) { await load() }
             }
         }
-        .task {
-            if kind != .translation { await load() }
+        .task(id: language) {
+            if kind == .translation ? translated != language : !loaded { await load() }
         }
         .confirmationDialog("Remove your post from this quote?", isPresented: $confirming) {
             Button("Revoke Approval", role: .destructive) {
@@ -88,26 +90,81 @@ struct PostDetailsScreen: View {
         }
     }
 
-    private var target: String { language.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// The reactions among the entries, in the order they came.
+    private var reactions: [PostReaction] {
+        var names = Set<String>()
+        return entries.compactMap(\.reaction).filter { names.insert($0.name).inserted }
+    }
+
+    private var shown: [PostDetailEntry] {
+        guard let filter else { return entries }
+        return entries.filter { $0.reaction?.name == filter }
+    }
+
+    private var filters: some View {
+        ScrollView(.horizontal) {
+            HStack {
+                Button("All") { filter = nil }
+                    .tint(filter == nil ? Color.accentColor : Color.secondary)
+                    .accessibilityAddTraits(filter == nil ? .isSelected : [])
+                ForEach(reactions) { reaction in
+                    Button {
+                        filter = reaction.name
+                    } label: {
+                        ReactionGlyph(reaction: reaction)
+                    }
+                    .tint(filter == reaction.name ? Color.accentColor : Color.secondary)
+                    .accessibilityLabel(Text(verbatim: reaction.name))
+                    .accessibilityAddTraits(filter == reaction.name ? .isSelected : [])
+                }
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+        }
+        .scrollIndicators(.hidden)
+    }
 
     @ViewBuilder private func row(_ entry: PostDetailEntry) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let id = entry.postID {
-                Button {
-                    dismiss()
-                    open(id)
-                } label: {
-                    Text(verbatim: entry.title)
+        if let account = entry.account {
+            Button {
+                dismiss()
+                profile(account.id)
+            } label: {
+                HStack {
+                    AccountLabel(account: account)
+                    Spacer(minLength: 8)
+                    if let reaction = entry.reaction { ReactionGlyph(reaction: reaction) }
                 }
-            } else if let id = entry.profileID {
-                Button {
-                    dismiss()
-                    profile(id)
-                } label: {
-                    HStack {
-                        if let reaction = entry.reaction { ReactionGlyph(reaction: reaction) }
-                        Text(verbatim: entry.title)
-                    }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else if let quote = entry.quote {
+            QuoteRow(item: quote) { id in
+                dismiss()
+                open(id)
+            }
+            if entry.approved {
+                Button("Revoke Approval", role: .destructive) {
+                    revokeID = quote.post.id
+                    confirming = true
+                }
+                .disabled(loading)
+            }
+        } else {
+            text(entry)
+        }
+    }
+
+    /// A version of the post, or its translation.
+    private func text(_ entry: PostDetailEntry) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let translation = entry.translation {
+                let source = LanguageNames.name(of: translation.source)
+                let target = LanguageNames.name(of: translation.target)
+                Text("\(source) to \(target)").font(.headline)
+                if let provider = translation.provider {
+                    Text("Translated by \(provider)").font(.caption).foregroundStyle(.secondary)
                 }
             } else if !entry.title.isEmpty {
                 Text(verbatim: entry.title).font(.headline)
@@ -118,46 +175,51 @@ struct PostDetailsScreen: View {
             }
             if !entry.warning.isEmpty {
                 DisclosureGroup {
-                    Text(verbatim: entry.body)
+                    Text(verbatim: entry.body).textSelection(.enabled)
                 } label: {
                     Text(verbatim: entry.warning)
                 }
                 .id(entry.body)
             } else if !entry.body.isEmpty {
-                Text(verbatim: entry.body)
-            }
-            if entry.approved {
-                Button("Revoke Approval", role: .destructive) {
-                    revokeID = entry.postID
-                    confirming = true
-                }.disabled(loading)
+                Text(verbatim: entry.body).textSelection(.enabled)
             }
         }
-        .buttonStyle(.borderless)
     }
 
     private func load() async {
-        guard !loading else { return }
         let request: PostDetailRequest
         switch kind {
-        case .translation: request = .translation(target)
+        case .translation: request = .translation(language)
         case .history: request = .history
         case .reactions: request = .reactions
         case .quotes: request = .quotes
         case .policy: return
         }
+        // Another language replaces the translation that is under way; its task was canceled.
+        guard !loading || kind == .translation else { return }
+        if kind == .translation {
+            entries = []
+            cursor = nil
+        }
         loading = true
         error = nil
-        defer { loading = false }
         do {
             let page = try await model.client.details(post.id, request: request, cursor: cursor)
-            try Task.checkCancellation()
+            guard !Task.isCancelled else { return stopped() }
             if cursor == nil { entries = page.entries } else { entries += page.entries }
             cursor = page.nextCursor
             loaded = true
+            if case .translation(let done) = request { translated = done }
         } catch {
-            if !Task.isCancelled { self.error = socialError(error) }
+            guard !Task.isCancelled else { return stopped() }
+            self.error = socialError(error)
         }
+        loading = false
+    }
+
+    private func stopped() {
+        // The next translation has already taken over the indicator.
+        if kind != .translation { loading = false }
     }
 
     private func revoke(_ id: String) async {
@@ -166,9 +228,26 @@ struct PostDetailsScreen: View {
         defer { loading = false }
         do {
             try await model.client.revokeQuote(post.id, quoteID: id)
-            entries.removeAll { $0.postID == id }
+            entries.removeAll { $0.quote?.post.id == id }
             model.reload()
         } catch { self.error = socialError(error) }
+    }
+}
+
+/// A quoting post as the timelines show it.
+private struct QuoteRow: View {
+    let item: TimelineItem
+    let open: (String) -> Void
+    @State private var content = false
+    @State private var media = false
+
+    var body: some View {
+        PostView(
+            item: item, isContentOpen: content, isMediaShown: media,
+            toggleContent: { content.toggle() }, toggleMedia: { media.toggle() }, open: { open(item.post.id) },
+            openRelated: open
+        )
+        .buttonStyle(.borderless)
     }
 }
 

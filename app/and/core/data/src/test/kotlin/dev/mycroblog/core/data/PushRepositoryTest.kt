@@ -38,6 +38,9 @@ class PushRepositoryTest {
     private var offline = false
     private var enabled = true
     private var state = PushState()
+
+    /** The types that the server says it sends, or null while it has no subscription. */
+    private var subscribed: List<String>? = null
     private val scheduler = object : PushScheduler {
         override fun synchronize() = Unit
         override fun cancel(registrationId: String) {
@@ -93,7 +96,17 @@ class PushRepositoryTest {
                 )
             }
 
-            call == "GET /api/v1/push/subscription" -> respond("", HttpStatusCode.NotFound)
+            call == "GET /api/v1/push/subscription" -> {
+                val key = if (auth == "Bearer alice") alice.context.key else bob.context.key
+                val endpoint = state.subscriptions.getValue(key).relay.endpoint
+                subscribed?.let {
+                    val types = Json.encodeToString(it)
+                    respond(
+                        """{"id":"${FakeMy.id(1)}","endpoint":"$endpoint","alerts":$types,"server_key":"server"}""",
+                        headers = json,
+                    )
+                } ?: respond("", HttpStatusCode.NotFound)
+            }
 
             call == "DELETE /api/v1/push/subscription" || call == "POST /oauth/revoke" ->
                 respond("", HttpStatusCode.NoContent)
@@ -183,6 +196,29 @@ class PushRepositoryTest {
         assertEquals(2, registrations)
         assertEquals(4, calls.count { it == "PUT /api/v1/push/subscription" })
         assertTrue(keys.privateKey.contentEquals(state.subscriptions.getValue(alice.context.key).keys.privateKey))
+    }
+
+    @Test
+    fun aSubscriptionToOtherTypesIsReplacedAndOneToTheSameIsLeft() = runBlocking {
+        assertTrue(push.synchronize("device-token"))
+        subscribed = listOf("mention", "favourite", "boost", "follow")
+        calls.clear()
+        assertTrue(push.synchronize("device-token"))
+        assertEquals(2, calls.count { it == "PUT /api/v1/push/subscription" })
+        subscribed = alerts.map { it.value }.reversed()
+        calls.clear()
+        assertTrue(push.synchronize("device-token"))
+        assertEquals(List(2) { "GET /api/v1/push/subscription" }, calls)
+        assertEquals(2, registrations)
+    }
+
+    @Test
+    fun theTypesFitTheServersLimitAndIncludeEventsAndVoiceChatButNoModeration() {
+        val types = alerts.map { it.value }
+        assertEquals(types.distinct(), types)
+        assertTrue(types.size <= 32)
+        assertTrue(types.none { it.startsWith("admin_") })
+        assertTrue(types.containsAll(listOf("event_reminder", "event_invited", "voice_room_invited", "reaction")))
     }
 
     @Test

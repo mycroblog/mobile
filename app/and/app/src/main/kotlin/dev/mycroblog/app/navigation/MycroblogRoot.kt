@@ -1,5 +1,7 @@
 package dev.mycroblog.app.navigation
 
+import android.Manifest.permission.RECORD_AUDIO
+import android.content.pm.PackageManager
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
@@ -11,12 +13,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -49,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +63,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,12 +79,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.lifecycle.withResumed
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -86,6 +96,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.designsystem.LocalInCall
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.ReaderActions
 import dev.mycroblog.core.model.LoginLink
@@ -97,6 +108,7 @@ import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.navigation
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.events.impl.eventsEntries
+import dev.mycroblog.feature.messages.impl.MessagesViewModel
 import dev.mycroblog.feature.messages.impl.messagesEntries
 import dev.mycroblog.feature.notifications.impl.NotificationsViewModel
 import dev.mycroblog.feature.notifications.impl.notificationsEntries
@@ -113,7 +125,10 @@ import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
+import dev.mycroblog.feature.voice.impl.VoiceCallBar
 import dev.mycroblog.feature.voice.impl.voiceEntries
+import kotlinx.coroutines.launch
 
 /**
  * The root of the app: the shown context's navigation ([ContextRoot]). Each context (an account, or a server read
@@ -128,6 +143,7 @@ fun MycroblogRoot(
     viewModel: RootViewModel = hiltViewModel(),
 ) {
     val current by viewModel.shown.collectAsStateWithLifecycle()
+    val displays by viewModel.displays.collectAsStateWithLifecycle()
     val liveKeys by viewModel.liveKeys.collectAsStateWithLifecycle()
     val holder = rememberSaveableStateHolder()
     // The contexts whose state the holder has: those composed, kept across process death to drop the gone ones.
@@ -144,12 +160,17 @@ fun MycroblogRoot(
         }
         composed = composed - gone.toSet()
     }
+    LifecycleStartEffect(viewModel) {
+        viewModel.refresh()
+        onStopOrDispose {}
+    }
     val shown = current ?: return
+    val display = displays ?: return
     val key = shown.context?.key.orEmpty()
     LaunchedEffect(key) { if (key !in composed) composed = composed + key }
     val parent = checkNotNull(LocalViewModelStoreOwner.current) { "the root needs a ViewModelStoreOwner" }
     val owner = remember(key, parent) { ContextViewModelStoreOwner(viewModel.viewModelStore(key), parent) }
-    ReaderDisplay(key, { viewModel.displayOptions(shown.context) }) {
+    ReaderDisplay(display[key]) {
         holder.SaveableStateProvider(key) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ContextRoot(
@@ -223,15 +244,17 @@ private fun ContextRoot(
     val snackbars = remember { SnackbarHostState() }
     val signInStatus by viewModel.signInStatus.collectAsStateWithLifecycle()
     val failedMessage = (signInStatus as? SignInStatus.Finished)?.result?.let { it as? SignInResult.Failed }
-        ?.failure?.let { signInFailureMessage(it) }
+        ?.failure?.takeUnless { it is SignInFailure.AccountUnread }?.let { signInFailureMessage(it) }
     LaunchedEffect(signInStatus) {
         val finished = signInStatus as? SignInStatus.Finished ?: return@LaunchedEffect
+        // Its dialog stays until the reader answers it.
+        if (finished.accountUnread != null) return@LaunchedEffect
         when (val result = finished.result) {
             is SignInResult.SignedIn -> viewModel.signedIn(result.account)
             is SignInResult.Failed -> failedMessage?.let { snackbars.showSnackbar(it) }
         }
         // Last: the status it changes is this effect's key.
-        viewModel.acknowledgeSignIn()
+        viewModel.acknowledgeSignIn(finished)
     }
     // After a sign-in, the context it started from closes the server screen it was started on, whether or not that
     // context is still shown, and the account signed in to opens its first destination.
@@ -262,6 +285,21 @@ private fun ContextRoot(
             },
         )
     }
+    val held = (signInStatus as? SignInStatus.Finished)?.accountUnread
+    val expired by viewModel.expired.collectAsStateWithLifecycle()
+    val asked = expired
+    if (held != null) {
+        AccountUnreadDialog(held, viewModel::retryAccount, viewModel::abandonAccount)
+    } else if (asked != null && proposal == null && signInStatus == SignInStatus.Idle) {
+        ExpiredDialog(
+            asked,
+            onSignIn = {
+                viewModel.signInAsked(asked)
+                ServerAddress.parse(asked.origin)?.let(onSignIn)
+            },
+            onLater = { viewModel.signInAsked(asked) },
+        )
+    }
     if (shown == ShownContext.None) {
         Box(Modifier.fillMaxSize()) {
             ChooseServerRoute(
@@ -279,36 +317,50 @@ private fun ContextRoot(
         return
     }
     // Read by the destinations' screens themselves, so that they follow the context as it changes.
+    val signingIn = signInStatus is SignInStatus.InProgress
     val accessState = rememberUpdatedState(
-        accountAccess(shown, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
+        accountAccess(shown, signingIn, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
     )
     val access = { accessState.value }
 
     val notifications = hiltViewModel<NotificationsViewModel>()
     val lifecycle = LocalLifecycleOwner.current
+    val messages = hiltViewModel<MessagesViewModel>()
     val unread = if (reader != null) {
         LaunchedEffect(reader, lifecycle) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { notifications.follow(reader) }
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { messages.follow(reader) }
+                notifications.follow(reader)
+            }
         }
         val state by remember(reader) { notifications.state(reader) }.collectAsStateWithLifecycle(null)
-        state?.unreadCount ?: 0
+        val conversations by remember(reader) { messages.unread(reader) }.collectAsStateWithLifecycle(0)
+        mapOf(
+            TopLevelDestination.NOTIFICATIONS to (state?.unreadCount ?: 0),
+            TopLevelDestination.MESSAGES to conversations,
+        )
     } else {
-        0
+        emptyMap()
     }
     // Read the current access in the entry, not while composing the root that updates it.
     val notificationAccess = rememberUpdatedState(
         account?.takeIf { it.needsSignIn }?.let { expired ->
-            AccountAccess.SignedOut { ServerAddress.parse(expired.origin)?.let(onSignIn) }
+            AccountAccess.SignedOut(signingIn) { ServerAddress.parse(expired.origin)?.let(onSignIn) }
         },
     )
 
+    val app = LocalContext.current
     val voiceTap by viewModel.voice.returnToCall.collectAsStateWithLifecycle()
     LaunchedEffect(reader, voiceTap) {
-        val token = voiceTap ?: return@LaunchedEffect
+        val tap = voiceTap ?: return@LaunchedEffect
         val session = viewModel.voice.current ?: return@LaunchedEffect
-        if (session.token == token && session.context == reader) {
-            state.showVoice()
-            viewModel.voice.returnToCall.compareAndSet(token, null)
+        if (session.token == tap.token && session.context == reader) {
+            state.showVoice(session.room?.id ?: session.target)
+            viewModel.voice.returnToCall.compareAndSet(tap, null)
+            // Android lets only an app in front start to record.
+            if (tap.unmute && app.checkSelfPermission(RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                lifecycle.withResumed { session.microphone(true) }
+            }
         }
     }
 
@@ -356,6 +408,7 @@ private fun ContextRoot(
             onNavigation = { state.navigate(NavigationEditorKey) },
             appIconSetting = { AppIconSetting() },
             context = reader,
+            shownContext = shown.context,
         )
         entry<NavigationEditorKey> {
             if (account != null) {
@@ -368,7 +421,7 @@ private fun ContextRoot(
             val context = shown.context
             if (context != null) {
                 shown.navigation?.funding?.let {
-                    FundingScreen(it, context, state.navigateUp(FundingKey))
+                    FundingScreen(it, context.origin, state.navigateUp(FundingKey), state::navigate)
                 }
             }
         }
@@ -418,6 +471,7 @@ private fun ContextRoot(
     val top = state.shownStacks.last().lastOrNull()
     val immersive = top is MediaViewerKey || top is ComposeKey
     Box(Modifier.fillMaxSize()) {
+        var under by remember { mutableIntStateOf(0) }
         var switching by rememberSaveable(key) { mutableStateOf(false) }
         val actions = remember(state, account) {
             ReaderActions(
@@ -434,11 +488,19 @@ private fun ContextRoot(
                     }
                 },
                 profile = { state.navigate(AccountProfileKey(it)) },
+                voice = { state.navigate(VoiceRoomKey(it)) },
                 reselected = state.reselections,
             )
         }
-        CompositionLocalProvider(LocalReaderActions provides actions) {
-            RootLayout(state, immersive, unread) { display(shownEntries) }
+        val call = viewModel.voice.current?.takeIf { it.joined }
+        val callBar: (@Composable (WindowInsets) -> Unit)? =
+            if (call != null && showsCallBar(call.context, call.room?.id, reader, top)) {
+                { insets -> VoiceCallBar(call, insets, onReturn = viewModel::returnToCall) }
+            } else {
+                null
+            }
+        CompositionLocalProvider(LocalReaderActions provides actions, LocalInCall provides (call != null)) {
+            RootLayout(state, immersive, unread, callBar, { under = it }) { display(shownEntries) }
         }
         if (switching) {
             dev.mycroblog.feature.settings.impl.AccountSwitcher(
@@ -446,17 +508,21 @@ private fun ContextRoot(
                 onAppSettings = { state.navigate(AppSettingsShortcutKey) },
                 onAddAccount = { state.navigate(ChooseServerKey) },
                 onSignIn = onSignIn,
+                navigate = state::navigate,
             )
         }
         SnackbarHost(
             snackbars,
             Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(bottom = if (state.barLayout && !immersive) BarHeight else 0.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = under))),
         )
     }
 }
+
+/** The sign-in that waits only for its account to be read, when this is how it ended. */
+private val SignInStatus.Finished.accountUnread: SignInFailure.AccountUnread?
+    get() = (result as? SignInResult.Failed)?.failure as? SignInFailure.AccountUnread
 
 /**
  * How the shown context reaches a destination that needs an account: with one, it does; without one, it signs in to
@@ -464,56 +530,84 @@ private fun ContextRoot(
  */
 private fun accountAccess(
     shown: ShownContext?,
+    signingIn: Boolean,
     onSignIn: (ServerAddress) -> Unit,
     onChooseServer: () -> Unit,
 ): AccountAccess = when (shown) {
     null -> AccountAccess.Loading
     ShownContext.None -> AccountAccess.NoServer(onChooseServer)
-    is ShownContext.Anonymous -> AccountAccess.SignedOut { onSignIn(shown.reader.server) }
+    is ShownContext.Anonymous -> AccountAccess.SignedOut(signingIn) { onSignIn(shown.reader.server) }
     is ShownContext.SignedIn -> AccountAccess.SignedIn
 }
 
-/** The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive]. */
+/**
+ * The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive].
+ * The [callBar] has a place of its own under [content], above the navigation bar; it is given the insets it must stay
+ * clear of itself. [onUnder] tells the height of what is under [content], from the bottom of the window.
+ */
 @Composable
-private fun RootLayout(state: RootNavigationState, immersive: Boolean, unread: Int, content: @Composable () -> Unit) {
+private fun RootLayout(
+    state: RootNavigationState,
+    immersive: Boolean,
+    unread: Unread,
+    callBar: (@Composable (WindowInsets) -> Unit)?,
+    onUnder: (Int) -> Unit,
+    content: @Composable () -> Unit,
+) {
     if (state.barLayout) {
-        val barInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(barInsets))) {
-                content()
-            }
-            if (!immersive) RootNavigationBar(state, unread)
-        }
+        val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        AboveBars(
+            if (immersive) NoInsets else NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom),
+            onUnder,
+            Modifier.fillMaxSize(),
+            bars = {
+                callBar?.invoke(if (immersive) WindowInsets.systemBars.only(BarSides).union(sides) else sides)
+                if (!immersive) RootNavigationBar(state, unread)
+            },
+            content = content,
+        )
     } else {
         val railInsets = NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
         Row(Modifier.fillMaxSize()) {
             if (!immersive) RootNavigationRail(state, unread)
-            Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets))) {
-                content()
-            }
+            AboveBars(
+                NoInsets,
+                onUnder,
+                Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets)),
+                bars = { callBar?.invoke(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(BarSides)) },
+                content = content,
+            )
         }
     }
 }
 
-/** The height of the navigation bar, which a snackbar stays above. */
-private val BarHeight = 80.dp
-
-/** What the root says when a sign-in did not finish; nothing when the user closed the browser themselves. */
+/**
+ * [content] over [bars]. What the bars cover from the bottom of the window is consumed for the content, so that it adds
+ * neither their insets nor, while the keyboard is over them, their height again; [insets] are the least they cover,
+ * for the first frame, before they are measured. The content keeps its place and state while bars come and go.
+ */
 @Composable
-private fun signInFailureMessage(failure: SignInFailure): String? = when (failure) {
-    SignInFailure.Cancelled -> null
-
-    SignInFailure.Denied -> stringResource(R.string.sign_in_denied)
-
-    SignInFailure.NoBrowser -> stringResource(R.string.sign_in_no_browser)
-
-    SignInFailure.Mismatch -> stringResource(R.string.sign_in_mismatch)
-
-    SignInFailure.NoAnswer -> stringResource(R.string.sign_in_no_answer)
-
-    is SignInFailure.Refused -> failure.reason?.let { stringResource(R.string.sign_in_refused_reason, it) }
-        ?: stringResource(R.string.sign_in_refused)
+private fun AboveBars(
+    insets: WindowInsets,
+    onHeight: (Int) -> Unit,
+    modifier: Modifier,
+    bars: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var height by remember { mutableIntStateOf(0) }
+    Column(modifier) {
+        Box(Modifier.weight(1f).consumeWindowInsets(insets.union(WindowInsets(bottom = height)))) { content() }
+        Column(
+            Modifier.fillMaxWidth().onSizeChanged {
+                height = it.height
+                onHeight(it.height)
+            },
+        ) { bars() }
+    }
 }
+
+private val NoInsets = WindowInsets(0)
+private val BarSides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
 
 /**
  * The navigation bar: the destinations that fit and "More", every one labeled. The labels grow with the font scale
@@ -521,7 +615,7 @@ private fun signInFailureMessage(failure: SignInFailure): String? = when (failur
  * level.
  */
 @Composable
-private fun RootNavigationBar(state: RootNavigationState, unread: Int) {
+private fun RootNavigationBar(state: RootNavigationState, unread: Unread) {
     val labels = state.items.map { stringResource(it.label) } +
         if (state.moreItems.isNotEmpty()) listOf(stringResource(R.string.destination_more)) else emptyList()
     val style = MaterialTheme.typography.labelMedium
@@ -564,7 +658,7 @@ private val BarItemSpacing = 8.dp
  * window is too short for them all, as on a phone in landscape, and the selected one is scrolled into view.
  */
 @Composable
-private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
+private fun RootNavigationRail(state: RootNavigationState, unread: Unread) {
     Surface(color = NavigationRailDefaults.ContainerColor, modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
@@ -610,29 +704,41 @@ private fun RootNavigationRail(state: RootNavigationState, unread: Int) {
 
 private val RailWidth = 80.dp
 
+/** The unread things of the destinations that have any to count. */
+internal typealias Unread = Map<TopLevelDestination, Int>
+
 @Composable
-private fun MoreIcon(state: RootNavigationState, unread: Int) {
-    BadgedIcon(Icons.Filled.MoreHoriz, if (TopLevelDestination.NOTIFICATIONS in state.moreItems) unread else 0)
+private fun MoreIcon(state: RootNavigationState, unread: Unread) {
+    BadgedIcon(Icons.Filled.MoreHoriz, unread.filterKeys { it in state.moreItems })
 }
 
 @Composable
-internal fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Int) {
+internal fun DestinationIcon(destination: TopLevelDestination, selected: Boolean, unread: Unread) {
     val icon = if (selected) destination.selectedIcon else destination.icon
-    BadgedIcon(icon, if (destination == TopLevelDestination.NOTIFICATIONS) unread else 0)
+    BadgedIcon(icon, unread.filterKeys { it == destination })
 }
 
 @Composable
-private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, unread: Int) {
-    if (unread > 0) {
-        val label = pluralStringResource(R.plurals.notification_count, unread, unread)
-        BadgedBox(
-            badge = {
-                Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
-                    Text(if (unread > 99) stringResource(R.string.notification_many) else unread.toString())
-                }
-            },
-        ) { Icon(icon, contentDescription = null) }
-    } else {
+private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, unread: Unread) {
+    val counts = unread.filterValues { it > 0 }
+    if (counts.isEmpty()) {
         Icon(icon, contentDescription = null)
+        return
     }
+    val total = counts.values.sum()
+    val label = counts.map { (destination, count) ->
+        val plural = if (destination == TopLevelDestination.MESSAGES) {
+            R.plurals.message_count
+        } else {
+            R.plurals.notification_count
+        }
+        pluralStringResource(plural, count, count)
+    }.joinToString()
+    BadgedBox(
+        badge = {
+            Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
+                Text(if (total > 99) stringResource(R.string.notification_many) else total.toString())
+            }
+        },
+    ) { Icon(icon, contentDescription = null) }
 }

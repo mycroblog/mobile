@@ -3,6 +3,13 @@ import Foundation
 import Observation
 
 /// A reader's open destinations contain IDs only. The same account in another window has its own stack.
+/// The screens of one event under its page.
+enum EventPart: Codable, Hashable, Sendable {
+    case attendees, invitations, dates, board
+    /// The votes for one date.
+    case ballots(String)
+}
+
 enum SocialRoute: Codable, Hashable, Sendable {
     case tab(TopLevelDestination)
     case profile(String)
@@ -13,6 +20,7 @@ enum SocialRoute: Codable, Hashable, Sendable {
     case community(CommunityRoute)
     case voice(String)
     case event(String)
+    case eventPart(String, EventPart)
     case thread(String)
     case conversation(String)
 }
@@ -55,9 +63,46 @@ final class SocialModel {
     let account: SignedInAccount
     let client: any SocialService
     private let session: SocialSession
-    private(set) var revision = 0
     private(set) var pending: [PendingSocialItem] = []
     private(set) var unreadConversations = 0
+    /// What the store knows of the reader's relationships, by account ID.
+    private(set) var relationships: [String: Relationship] = [:]
+    /// Requests the reader answered here. An ID never returns, so every list hides it at once.
+    private(set) var answered = Set<String>()
+    private(set) var readAnnouncements = Set<String>()
+    /// Grows with every answered request, for screens that count what is left.
+    private(set) var answers = 0
+    /// How often each feed or collection went out of date. A change names what it touches, so that every other open
+    /// list keeps the pages it has loaded. A post action touches none: the store replaces the one post.
+    private var feedVersions: [SocialFeed: Int] = [:]
+    private var recordVersions: [SocialRecordKind: Int] = [:]
+    /// Grows when a block, a mute or a filter changes what any list of posts may show.
+    private var audience = 0
+
+    init(account: SignedInAccount, session: SocialSession) {
+        self.account = account
+        self.session = session
+        client = session.service
+    }
+
+    var feeds: (any SocialFeeds)? { session.feeds }
+    var outbox: (any SocialOutbox)? { session.outbox }
+
+    func version(of feed: SocialFeed) -> Int {
+        let audience = feed.displaysPosts || feed == .blocks || feed == .mutes ? audience : 0
+        return feedVersions[feed, default: 0] + audience
+    }
+
+    func version(of kind: SocialRecordKind) -> Int { recordVersions[kind, default: 0] }
+
+    func touch(_ feed: SocialFeed) { feedVersions[feed, default: 0] += 1 }
+
+    private func touch(_ kind: SocialRecordKind) { recordVersions[kind, default: 0] += 1 }
+
+    /// Every list of posts may show something else now.
+    func reload() { audience += 1 }
+
+    // MARK: Observation
 
     func watchMessages() async {
         guard let feeds else { return }
@@ -73,39 +118,109 @@ final class SocialModel {
         } catch {}
     }
 
-    var feeds: (any SocialFeeds)? { session.feeds }
-    var outbox: (any SocialOutbox)? { session.outbox }
-
     func observe() async {
-        guard let outbox else { return }
-        for await items in outbox.observe() {
-            guard !Task.isCancelled else { return }
-            if !Set(pending.map(\.id)).isSubset(of: items.map(\.id)) { reload() }
-            pending = items
+        async let known: Void = observeRelationships()
+        if let outbox {
+            for await items in outbox.observe() {
+                guard !Task.isCancelled else { break }
+                let left = Set(items.map(\.id))
+                for sent in pending where !left.contains(sent.id) && !sent.failed { finished(sent.action) }
+                pending = items
+            }
         }
+        await known
+    }
+
+    private func observeRelationships() async {
+        guard let feeds else { return }
+        do {
+            for try await records in feeds.records(.relationship, id: nil, as: Relationship.self) {
+                guard !Task.isCancelled else { return }
+                relationships.merge(records.map { ($0.id, $0.value) }) { _, new in new }
+            }
+        } catch {}
+    }
+
+    private func finished(_ action: PendingSocialAction) {
+        switch action {
+        case .favourite(_, let enabled): if enabled { touch(.favourites) }
+        case .follow: touch(.following(account.accountID))
+        }
+    }
+
+    // MARK: Relationships
+
+    /// Reads the relationships with `ids` in one request and keeps them.
+    func loadRelationships(_ ids: [String]) async throws {
+        let others = ids.filter { $0 != account.accountID }
+        guard !others.isEmpty else { return }
+        await keep(try await client.relationships(others))
+    }
+
+    func keep(_ values: [String: Relationship]) async {
+        relationships.merge(values) { _, new in new }
+        try? await feeds?.save(
+            values.map { SocialRecord(id: $0.key, value: $0.value) }, as: .relationship, replacing: false)
+    }
+
+    func change(_ action: RelationshipAction, of id: String) async throws {
+        await keep([id: try await client.changeRelationship(id, action: action)])
+        switch action {
+        case .block, .mute: await changed(.relationship)
+        case .unblock: await release(id, from: .blocks)
+        case .unmute: await release(id, from: .mutes)
+        case .removeFollower: await drop(id, from: .followers(account.accountID))
+        case .follow, .unfollow: touch(.following(account.accountID))
+        case .subscribe, .unsubscribe, .setNote, .deleteNote: break
+        }
+    }
+
+    func showBoosts(_ show: Bool, by id: String) async throws {
+        await keep([id: try await client.showBoosts(show, by: id)])
+        await session.changed(.relationship)
+    }
+
+    private func release(_ id: String, from feed: SocialFeed) async {
+        await drop(id, from: feed)
+        await session.changed(.relationship)
+    }
+
+    /// Takes one entry out of a feed without reading the feed again.
+    private func drop(_ id: String, from feed: SocialFeed) async {
+        guard let feeds, (try? await feeds.remove(id, from: feed)) != nil else { return touch(feed) }
     }
 
     func pending(_ action: PendingSocialAction) -> PendingSocialItem? {
         pending.last { $0.action.target == action.target }
     }
 
-    func markRead(_ id: String) async throws -> Conversation {
-        if let feeds { return try await feeds.markRead(id) }
-        return try await client.conversation(id, markRead: true)
-    }
-
-    func hide(_ id: String) async throws {
-        if let feeds { try await feeds.hide(id) } else { try await client.hideConversation(id) }
-    }
-
     func follow(_ id: String, enabled: Bool) async throws {
         if let outbox {
             try await outbox.enqueue(.follow(id, enabled: enabled))
         } else {
-            _ = try await client.changeRelationship(id, action: enabled ? .follow : .unfollow)
-            await changed(.relationship)
+            try await change(enabled ? .follow : .unfollow, of: id)
         }
     }
+
+    // MARK: Conversations
+
+    func markRead(_ id: String) async throws -> Conversation {
+        if let feeds { return try await feeds.markRead(id) }
+        let conversation = try await client.conversation(id, markRead: true)
+        touch(.conversations)
+        return conversation
+    }
+
+    func hide(_ id: String) async throws {
+        if let feeds {
+            try await feeds.hide(id)
+        } else {
+            try await client.hideConversation(id)
+            touch(.conversations)
+        }
+    }
+
+    // MARK: Posts
 
     func favourite(_ post: Post, enabled: Bool) async throws {
         if let outbox {
@@ -115,35 +230,20 @@ final class SocialModel {
         }
     }
 
-    init(account: SignedInAccount, session: SocialSession) {
-        self.account = account
-        self.session = session
-        client = session.service
-    }
-
-    func changed(_ change: SocialChange) async {
-        revision += 1
-        await session.changed(change)
-    }
-
-    func reload() { revision += 1 }
-
-    func perform(_ action: CommunityAction) async throws {
-        try await client.updateCommunity(action, key: UUID().uuidString)
-        switch action {
-        case .request(.notifications, _, _):
-            await changed(.notificationRequests)
-        case .tag, .followRequest, .saveFilter, .deleteFilter:
-            await changed(.relationship)
-        default:
-            reload()
-        }
-    }
-
     @discardableResult
     func apply(_ action: PostAction, to post: Post) async throws -> Post? {
         let page = try await client.changePost(post, action: action)
         await changed(.post(page))
+        switch action {
+        case .bookmark: touch(.bookmarks)
+        case .unbookmark: await drop(post.id, from: .bookmarks)
+        case .favourite: touch(.favourites)
+        case .unfavourite: await drop(post.id, from: .favourites)
+        case .pin, .unpin:
+            touch(.accountPosts(account.accountID, .posts))
+            touch(.accountPosts(account.accountID, .replies))
+        default: break
+        }
         return page.posts.first { $0.id == post.id }
     }
 
@@ -151,12 +251,50 @@ final class SocialModel {
         try await client.deletePost(id)
         await changed(.deleted(id))
     }
+
+    // MARK: Account
+
+    func changed(_ change: SocialChange) async {
+        if case .relationship = change { audience += 1 }
+        await session.changed(change)
+    }
+
+    /// `key` identifies the attempt: a form keeps it while its content stays the same, so that a retry after a lost
+    /// answer does not repeat the change.
+    func perform(_ action: CommunityAction, key: String = UUID().uuidString) async throws {
+        try await client.updateCommunity(action, key: key)
+        switch action {
+        case .request(let kind, let id, _):
+            answered.insert(id)
+            answers += 1
+            if kind == .notifications { await changed(.notificationRequests) }
+        case .followRequest(let id, let accept):
+            answers += 1
+            await drop(id, from: .followRequests)
+            if accept { touch(.followers(account.accountID)) }
+        case .tag:
+            touch(.tags)
+            await session.changed(.relationship)
+        case .saveList, .deleteList:
+            touch(.lists)
+        case .member(let list, let id, let add):
+            if add { touch(.members(list)) } else { await drop(id, from: .members(list)) }
+            touch(.list(list))
+            touch(.lists)
+        case .markAnnouncementRead(let id):
+            readAnnouncements.insert(id)
+            touch(.announcements)
+        case .saveFilter, .deleteFilter:
+            touch(.filters)
+            await changed(.relationship)
+        }
+    }
 }
 
 extension SocialFeed {
     var displaysPosts: Bool {
         switch self {
-        case .posts, .accountPosts, .hashtag, .bookmarks, .favourites, .list: true
+        case .posts, .accountPosts, .hashtag, .bookmarks, .favourites, .list, .eventBoard: true
         case .accounts, .tags, .followers, .following, .conversations, .members, .blocks, .mutes, .followRequests: false
         }
     }
@@ -165,6 +303,9 @@ extension SocialFeed {
 /// A new query or refresh supersedes every previous page request, including cancelled searches.
 @Observable
 final class SocialResults {
+    /// As long a list as one refresh reads again.
+    static let maxPages = 10
+
     private(set) var entries: [SocialEntry] = []
     private(set) var pinnedIDs = Set<String>()
     private(set) var mutes: [String: MuteDetails] = [:]
@@ -172,26 +313,25 @@ final class SocialResults {
     private(set) var loading = false
     private(set) var error: String?
     private(set) var retryMore = false
+    /// The pages read since the reader opened the feed. A refresh reads as many, so that it never cuts the list.
+    private(set) var pages = 0
     private var generation = 0
-    @ObservationIgnored private var lastLoad: (feed: SocialFeed, revision: Int)?
+    @ObservationIgnored private var feed: SocialFeed?
+    @ObservationIgnored private var loadedVersion: Int?
 
+    /// Shows the stored feed at once and reads the newest page beside it. Coming back to a list that is still current
+    /// keeps the pages and the row the reader left.
     func follow(_ feed: SocialFeed, using model: SocialModel, restoring position: ReadingPosition?) async {
-        // Fetching page one replaces all older pages. Reattach the observer without
-        // deleting the row the reader is returning to when the feed has not changed.
-        let returning =
-            position.map { position in
-                lastLoad?.feed == feed && lastLoad?.revision == model.revision
-                    && entries.contains { $0.id == position.anchorID }
-            } ?? false
-        async let first: Void = returning ? () : load(feed, using: model)
+        if self.feed != feed { reset(to: feed) }
+        let current =
+            loadedVersion == model.version(of: feed)
+            && (pages > 1 || position.map { place in entries.contains { $0.id == place.anchorID } } == true)
+        async let first: Void = current ? () : load(feed, using: model)
         if let feeds = model.feeds {
             do {
                 for try await page in feeds.observe(feed) {
                     guard !Task.isCancelled else { break }
-                    entries = page.entries
-                    pinnedIDs = page.pinnedIDs
-                    mutes = page.mutes
-                    cursor = page.nextCursor
+                    show(page)
                 }
             } catch {
                 if !Task.isCancelled { self.error = socialError(error) }
@@ -200,44 +340,69 @@ final class SocialResults {
         await first
     }
 
+    private func reset(to feed: SocialFeed) {
+        generation += 1
+        self.feed = feed
+        loadedVersion = nil
+        pages = 0
+        loading = false
+        error = nil
+        show(SocialPage(entries: []))
+    }
+
+    private func show(_ page: SocialPage) {
+        entries = page.entries
+        pinnedIDs = page.pinnedIDs
+        mutes = page.mutes
+        cursor = page.nextCursor
+    }
+
     func load(_ feed: SocialFeed, using model: SocialModel, more: Bool = false) async {
         if more, loading || cursor == nil { return }
         generation += 1
         let current = generation
-        let revision = model.revision
+        let version = model.version(of: feed)
         error = nil
         loading = true
         retryMore = more
         defer { if current == generation { loading = false } }
+        let count = min(max(pages, 1), Self.maxPages)
         do {
+            let read: Int
             if let feeds = model.feeds {
-                try await feeds.load(feed, cursor: more ? cursor : nil)
-                if !more, current == generation, !Task.isCancelled { lastLoad = (feed, revision) }
-                return
+                read = try await feeds.load(feed, cursor: more ? cursor : nil, pages: count)
+                guard current == generation, !Task.isCancelled else { return }
+            } else if more {
+                let page = try await model.client.page(feed, cursor: cursor)
+                guard current == generation, !Task.isCancelled else { return }
+                var all = SocialPage(entries: entries, nextCursor: cursor)
+                all.pinnedIDs = pinnedIDs
+                all.mutes = mutes
+                all.append(page)
+                show(all)
+                read = 1
+            } else {
+                let newest = try await model.client.newest(count, of: feed)
+                guard current == generation, !Task.isCancelled else { return }
+                show(newest.page)
+                read = newest.count
             }
-            let page = try await model.client.page(feed, cursor: more ? cursor : nil)
-            guard current == generation, !Task.isCancelled else { return }
-            if !more {
-                lastLoad = (feed, revision)
-                entries.removeAll()
-                pinnedIDs = page.pinnedIDs
+            if more {
+                pages += read
+            } else {
+                pages = read
+                loadedVersion = version
             }
-            if !more { mutes = [:] }
-            mutes.merge(page.mutes) { _, new in new }
-            var ids = Set(entries.map(\.id))
-            entries += page.entries.filter { ids.insert($0.id).inserted }
-            cursor = more && cursor == page.nextCursor ? nil : page.nextCursor
         } catch {
             if current == generation, !Task.isCancelled { self.error = socialError(error) }
         }
     }
-
-    func remove(_ id: String) { entries.removeAll { $0.id == id } }
 }
 
 func socialError(_ error: any Error) -> String {
     switch error {
     case TimelineLoadError.problem(let title, _): title
+    case let rejection as PostRejection: rejection.text
     case TimelineLoadError.notFound: String(localized: "This item is no longer available.")
     case TimelineLoadError.rateLimited(let seconds?): String(localized: "Try again in \(seconds) seconds.")
     case TimelineLoadError.rateLimited: String(localized: "Too many requests. Try again later.")
@@ -268,6 +433,8 @@ enum CommunityRoute: Sendable, Hashable, Codable {
     case overview, blocks, mutes, tags, follows, notifications, interactions, announcements, reports, filters
     case notificationRequest(String)
     case lists, moderation
+    case profile(String)
+    case event(String)
     case list(String)
     case members(String)
     case addMember(String)

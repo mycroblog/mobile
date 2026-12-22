@@ -56,8 +56,11 @@ data class ComposeKey(
     val quotedStatusId: String? = null,
     val quotedVisibility: PostVisibility? = null,
     val serverDraftId: String? = null,
-    val editArticleId: String? = null,
+    /** The published post or article to edit. */
+    val editPostId: String? = null,
     val recoveryId: String? = null,
+    /** The event whose board the post is for. A reply to a post of a board finds its event by itself. */
+    val eventId: String? = null,
 ) : NavKey {
     val context: ReaderContext get() = ReaderContext(origin, accountId)
 }

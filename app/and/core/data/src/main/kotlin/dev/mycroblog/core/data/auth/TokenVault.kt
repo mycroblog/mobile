@@ -8,6 +8,7 @@ import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,7 +29,7 @@ interface TokenVault {
     /** The tokens kept as [name], or null when there are none or they can no longer be read. */
     suspend fun read(name: String): Tokens?
 
-    /** Keeps [tokens] as [name], in place of what was kept as it. */
+    /** Keeps [tokens] as [name], in place of what was kept as it. Throws an [IOException] when it cannot. */
     suspend fun write(name: String, tokens: Tokens)
 
     /** Forgets what is kept as [name]. */
@@ -56,20 +57,25 @@ internal class KeystoreFiles<T>(context: Context, private val alias: String, pri
     private val directory = File(context.noBackupFilesDir, alias)
     private val lock = Mutex()
 
-    suspend fun read(name: String): T? = io {
+    /** The Keystore can refuse for a moment, so a value that does not decrypt is read once more. */
+    suspend fun read(name: String): T? = io { readOnce(name) ?: readOnce(name) }
+
+    private fun readOnce(name: String): T? {
         val file = AtomicFile(fileOf(name))
         val bytes = try {
             file.readFully()
         } catch (_: IOException) {
-            return@io null
+            return null
         }
-        try {
-            if (bytes.size <= IV_BYTES) return@io null
+        return try {
+            if (bytes.size <= IV_BYTES) return null
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
             val plain = cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
             VaultJson.decodeFromString(serializer, plain.toString(Charsets.UTF_8))
         } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: ProviderException) {
             null
         } catch (_: SerializationException) {
             null
@@ -79,9 +85,15 @@ internal class KeystoreFiles<T>(context: Context, private val alias: String, pri
     }
 
     suspend fun write(name: String, value: T) = io {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.iv + cipher.doFinal(VaultJson.encodeToString(serializer, value).toByteArray())
+        val sealed = try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            cipher.iv + cipher.doFinal(VaultJson.encodeToString(serializer, value).toByteArray())
+        } catch (e: GeneralSecurityException) {
+            throw IOException("The Keystore refused", e)
+        } catch (e: ProviderException) {
+            throw IOException("The Keystore refused", e)
+        }
         directory.mkdirs()
         val file = AtomicFile(fileOf(name))
         val out = file.startWrite()

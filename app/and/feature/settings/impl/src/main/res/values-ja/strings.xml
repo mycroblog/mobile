@@ -5,7 +5,6 @@
     <string name="settings_change_server">サーバーを変更</string>
     <string name="settings_choose_server">サーバーを選択</string>
     <string name="settings_no_server">サーバーが選択されていません</string>
-    <string name="settings_accounts_section">アカウント</string>
     <string name="settings_add_account">アカウントを追加</string>
     <string name="settings_account_needs_sign_in">%1$s・再ログイン</string>
     <string name="settings_account_options">%1$sのオプション</string>
@@ -28,4 +27,5 @@
     <string name="choose_server_read">ゲストとして閲覧</string>
     <string name="choose_server_sign_in">ログイン</string>
     <string name="choose_server_signing_in">ログイン中…</string>
+    <string name="settings_sign_out_failed">端末に保存できなかったため、ログアウトできませんでした。ログインしたままです。もう一度お試しください。</string>
 </resources>

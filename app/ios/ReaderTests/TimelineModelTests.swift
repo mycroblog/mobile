@@ -104,6 +104,62 @@ struct TimelineModelTests {
         #expect(unavailable == 1)
     }
 
+    /// Leaving the screen before the first answer must not leave the timeline loading for ever.
+    @Test func leavingDuringTheFirstLoadStillShowsThePostsLater() async throws {
+        let source = StubTimelineSource(list: ["p1"])
+        source.isHeld = true
+        let model = try Self.model(source)
+        let first = Task { await model.run() }
+        #expect(await eventually { model.status == .refreshing && source.cursors.count == 1 })
+        first.cancel()
+        source.release()
+        await first.value
+
+        let second = Task { await model.run() }
+        defer { second.cancel() }
+
+        #expect(await eventually { model.items.map(\.id) == ["p1"] && model.status == .idle })
+    }
+
+    /// Nothing streams a timeline read without an account, but coming back to it at once asks for nothing.
+    @Test func aCurrentTimelineIsNotReadAgainWhenItIsShown() async throws {
+        let source = StubTimelineSource(list: ["p1"])
+        let model = try Self.model(source)
+        await model.refreshIfStale()
+        await model.refreshIfStale()
+        #expect(source.cursors.count == 1)
+    }
+
+    /// The end of the list has its own failure, and a refresh that is running does not stop it.
+    @Test func anOlderPageFailsAndIsTriedAgainApartFromTheNewestPosts() async throws {
+        let source = StubTimelineSource(list: postIDs(6), pageSize: 2)
+        let model = try Self.model(source)
+        let running = Task { await model.run() }
+        defer { running.cancel() }
+        #expect(await eventually { model.items.count == 2 && model.status == .idle })
+
+        source.fail(with: .unreachable)
+        await model.loadOlder()
+        #expect(model.older == .failed(.unreachable, retryAt: nil))
+        #expect(model.status == .idle)
+        #expect(model.canRefresh)
+
+        await model.loadOlder()
+        #expect(model.older == .idle)
+        #expect(model.olderPages == 1)
+        #expect(await eventually { model.items.count == 4 })
+
+        source.isHeld = true
+        let refresh = Task { await model.refresh() }
+        #expect(await eventually { model.status == .refreshing })
+        let older = Task { await model.loadOlder() }
+        #expect(await eventually { model.older == .loading })
+        source.release()
+        await refresh.value
+        await older.value
+        #expect(await eventually { model.items.count == 6 })
+    }
+
     @Test func anEmptyTimelineIsLoadedWithNoPosts() async throws {
         let model = try Self.model(StubTimelineSource())
         let running = Task { await model.run() }

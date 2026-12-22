@@ -4,7 +4,6 @@ import GeneratedAPI
 
 /// Web Push is attached to a grant and survives token refresh.
 public struct PushSubscription: Sendable {
-    static let alerts: [Components.Schemas.NotificationType] = [.mention, .favourite, .boost, .follow]
     public let endpoint: String
     public let serverKey: String
 
@@ -43,10 +42,11 @@ extension APIClient {
         }
     }
 
-    public func subscribe(endpoint: String, keys: WebPushKeys) async throws -> PushSubscription {
+    /// Asks for pushes of the notification types `alerts`; none keeps the subscription silent.
+    public func subscribe(endpoint: String, keys: WebPushKeys, alerts: [String]) async throws -> PushSubscription {
         let request = Components.Schemas.PushSubscriptionRequest(
             endpoint: endpoint, keys: .init(p256dh: keys.p256dh, auth: keys.auth),
-            alerts: PushSubscription.alerts)
+            alerts: alerts.compactMap(Components.Schemas.NotificationType.init(rawValue:)))
         switch try await generated.putPushSubscription(
             headers: .init(idempotencyKey: UUID().uuidString), body: .json(request))
         {

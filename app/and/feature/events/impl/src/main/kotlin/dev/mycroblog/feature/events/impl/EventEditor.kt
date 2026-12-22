@@ -1,42 +1,386 @@
 package dev.mycroblog.feature.events.impl
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.text.format.DateFormat
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import dev.mycroblog.core.model.EventChange
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import dev.mycroblog.core.designsystem.ChoiceField
+import dev.mycroblog.core.designsystem.FailureState
+import dev.mycroblog.core.designsystem.FormField
+import dev.mycroblog.core.designsystem.FormScreen
+import dev.mycroblog.core.designsystem.LoadingState
+import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.LocalTimeZone
+import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.SwitchRow
+import dev.mycroblog.core.designsystem.characters
 import dev.mycroblog.core.model.EventDate
 import dev.mycroblog.core.model.EventInfo
 import dev.mycroblog.core.model.EventPlaces
-import dev.mycroblog.core.model.EventReminderSettings
 import dev.mycroblog.core.model.EventSettings
-import dev.mycroblog.feature.events.api.EventVotesKey
 import java.net.URI
-import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.temporal.ChronoUnit
 
-private const val DAY = 86400000L
+/** The form of an event. It opens once the event is read, and never from an older copy on this device. */
+@Composable
+internal fun EventEditor(model: EventEditorViewModel, new: Boolean, close: () -> Unit) {
+    LifecycleStartEffect(model) {
+        model.check()
+        onStopOrDispose {}
+    }
+    val base = model.base
+    when {
+        base != null && !(base.manager && base.active) ->
+            EditorState(close) { StateMessage(stringResource(R.string.event_closed), it, Icons.Outlined.EventBusy) }
 
-internal fun EventDate.valid(now: Long): Boolean = start > now && start <= Instant.ofEpochMilli(
-    now,
-).atZone(ZoneId.of("UTC")).plusYears(1).toInstant().toEpochMilli() &&
-    end > start && end - start <= 7 * DAY
+        base != null || new -> key(model.form) { EventForm(model, base, close) }
+
+        else -> EditorState(close) { modifier ->
+            val failure = model.load.failure
+            if (failure == null) LoadingState(modifier) else FailureState(failure, model::read, modifier)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorState(close: () -> Unit, content: @Composable (Modifier) -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.event_edit)) },
+                navigationIcon = { NavigateUpButton(onClick = close) },
+            )
+        },
+    ) { content(Modifier.padding(it)) }
+}
+
+@Composable
+private fun EventForm(model: EventEditorViewModel, base: EventInfo?, close: () -> Unit) {
+    val previous = base?.settings
+    val accountZone = LocalTimeZone.current.id
+    // A form that was not touched can be left without a question, whatever the clock did meanwhile.
+    val initial = rememberSaveable { (base?.date ?: tomorrow()).let { listOf(it.start, it.end) } }
+    var title by rememberSaveable { mutableStateOf(previous?.title.orEmpty()) }
+    var description by rememberSaveable { mutableStateOf(previous?.description.orEmpty()) }
+    var limited by rememberSaveable { mutableStateOf((previous?.capacity ?: 0) > 0) }
+    var capacity by rememberSaveable { mutableStateOf(previous?.capacity?.takeIf { it > 0 }?.toString().orEmpty()) }
+    var zone by rememberSaveable { mutableStateOf(previous?.timeZone ?: accountZone) }
+    var audience by rememberSaveable { mutableStateOf(previous?.visibility ?: "public") }
+    var disclosure by rememberSaveable { mutableStateOf(previous?.disclosure ?: "approved") }
+    var board by rememberSaveable { mutableStateOf(previous?.writers ?: "coorganizers") }
+    var approval by rememberSaveable { mutableStateOf(previous?.approval ?: "manual") }
+    var places by rememberSaveable(stateSaver = PlacesSaver) { mutableStateOf(previous?.places ?: EventPlaces()) }
+    var poll by rememberSaveable { mutableStateOf(false) }
+    var fix by rememberSaveable { mutableStateOf(base?.state != "unscheduled") }
+    var times by rememberSaveable { mutableStateOf(initial) }
+
+    val dates = times.chunked(2).map { EventDate(it[0], it[1]) }.take(if (poll) MAX_DATES else 1)
+    val settings = EventSettings(
+        title.trim(),
+        description,
+        zone,
+        if (limited) capacity.toIntOrNull() ?: -1 else 0,
+        audience,
+        disclosure,
+        board,
+        approval,
+        places.trimmed(),
+    )
+    val now = System.currentTimeMillis()
+    val kept = base?.date?.takeIf { base.state == "scheduled" }
+    val dateErrors = dates.mapIndexed { index, date ->
+        when {
+            !fix || date == kept -> null
+            !date.valid(now) -> R.string.event_dates_hint
+            date in dates.take(index) -> R.string.event_date_taken
+            else -> null
+        }
+    }
+    val validCapacity = !limited || settings.capacity in 1..MAX_CAPACITY
+    val changed = if (previous == null) {
+        settings != newEvent(accountZone) || times != initial || poll
+    } else {
+        settings != previous || (fix && (base.state == "unscheduled" || dates.first() != base.date))
+    }
+    val valid = settings.title.isNotEmpty() && settings.title.characters() <= MAX_TITLE &&
+        description.characters() <= MAX_DESCRIPTION && validCapacity && settings.places.valid() &&
+        dateErrors.all { it == null }
+    val submission = model.submission
+    FormScreen(
+        title = stringResource(if (base == null) R.string.event_create else R.string.event_edit),
+        confirm = stringResource(if (base == null) R.string.event_create_confirm else R.string.event_save),
+        changed = changed && submission.saved == null,
+        canConfirm = valid && (base == null || changed),
+        onConfirm = {
+            if (base == null) {
+                model.create(settings, dates, poll)
+            } else {
+                model.save(settings, dates.first().takeIf { fix })
+            }
+        },
+        onClose = close,
+        sending = submission.sending,
+        failure = submission.failure,
+    ) {
+        if (model.newer != null) ChangedElsewhere(model::reload)
+        FormField(stringResource(R.string.event_title), title, { title = it }, limit = MAX_TITLE)
+        FormField(
+            stringResource(R.string.event_description),
+            description,
+            { description = it },
+            limit = MAX_DESCRIPTION,
+            singleLine = false,
+        )
+
+        Section(R.string.event_section_date)
+        if (base == null) {
+            SwitchRow(
+                stringResource(R.string.event_by_poll),
+                poll,
+                { poll = it },
+                supporting = stringResource(R.string.event_by_poll_hint),
+            )
+        }
+        if (base?.state == "unscheduled") SwitchRow(stringResource(R.string.event_fix), fix, { fix = it })
+        ZoneField(zone) { zone = it }
+        if (fix) {
+            val clocks = remember(zone) { runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault()) }
+            dates.forEachIndexed { index, date ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        DateFields(date, clocks, dateErrors[index]?.let { stringResource(it) }) { next ->
+                            times = times.toMutableList().apply {
+                                set(index * 2, next.start)
+                                set(index * 2 + 1, next.end)
+                            }
+                        }
+                    }
+                    if (poll && dates.size > 1) {
+                        IconButton({ times = times.filterIndexed { i, _ -> i / 2 != index } }) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.event_remove_date, index + 1))
+                        }
+                    }
+                }
+            }
+            if (poll && dates.size < MAX_DATES) {
+                TextButton({ times = times + listOf(dates.last().start + DAY, dates.last().end + DAY) }) {
+                    Icon(Icons.Filled.Add, null)
+                    Text(stringResource(R.string.event_add_date), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+
+        Section(R.string.event_places)
+        PlaceFields(places) { places = it }
+        ChoiceField(
+            stringResource(R.string.event_disclosure),
+            listOf("approved", "viewers"),
+            disclosure,
+            {
+                stringResource(
+                    if (it == "viewers") R.string.event_viewers else R.string.event_approved_people,
+                )
+            },
+            { disclosure = it },
+        )
+
+        Section(R.string.event_section_people)
+        // Only the organizer decides who sees the event.
+        if (base?.organizer != false) {
+            ChoiceField(
+                stringResource(R.string.event_visibility),
+                visibility.keys.toList(),
+                audience,
+                { stringResource(visibility[it] ?: R.string.event_other) },
+                { audience = it },
+            )
+        }
+        ChoiceField(
+            stringResource(R.string.event_approval),
+            listOf("manual", "automatic"),
+            approval,
+            { stringResource(if (it == "automatic") R.string.event_automatic else R.string.event_manual) },
+            { approval = it },
+        )
+        SwitchRow(stringResource(R.string.event_limited), limited, { limited = it })
+        if (limited) {
+            FormField(
+                stringResource(R.string.event_capacity),
+                capacity,
+                { capacity = it },
+                error = if (validCapacity ||
+                    capacity.isEmpty()
+                ) {
+                    null
+                } else {
+                    stringResource(R.string.event_capacity_error)
+                },
+                hint = stringResource(R.string.event_capacity_hint),
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        }
+        if (base?.organizer != false) {
+            ChoiceField(
+                stringResource(R.string.event_writers),
+                writers.keys.toList(),
+                board,
+                { stringResource(writers[it] ?: R.string.event_other) },
+                { board = it },
+            )
+        }
+    }
+}
+
+private fun newEvent(zone: String) =
+    EventSettings("", "", zone, 0, "public", "approved", "coorganizers", "manual", EventPlaces())
+
+/** What the server has is no longer what this form was filled in from. */
+@Composable
+private fun ChangedElsewhere(reload: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 8.dp)) {
+            Text(stringResource(R.string.event_changed))
+            TextButton(reload, Modifier.align(Alignment.End)) { Text(stringResource(R.string.event_reload)) }
+        }
+    }
+}
+
+@Composable
+internal fun Section(label: Int) = Text(
+    stringResource(label),
+    Modifier.fillMaxWidth().padding(top = 8.dp).semantics { heading() },
+    style = MaterialTheme.typography.titleMedium,
+)
+
+@Composable
+private fun PlaceFields(places: EventPlaces, change: (EventPlaces) -> Unit) {
+    val errors = places.trimmed().errors()
+
+    @Composable
+    fun field(
+        label: Int,
+        value: String,
+        problem: PlaceProblem?,
+        limit: Int? = null,
+        keyboard: KeyboardType = KeyboardType.Text,
+        multi: Boolean = false,
+        edit: (String) -> Unit,
+    ) = FormField(
+        stringResource(label),
+        value,
+        edit,
+        limit = limit,
+        error = problem?.takeIf { it in errors }?.let { stringResource(it.message) },
+        singleLine = !multi,
+        keyboard = KeyboardOptions(keyboardType = keyboard),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        field(R.string.event_venue, places.venue, PlaceProblem.VENUE, MAX_NAME) { change(places.copy(venue = it)) }
+        field(R.string.event_address, places.address, PlaceProblem.ADDRESS, MAX_ADDRESS, multi = true) {
+            change(places.copy(address = it))
+        }
+        field(R.string.event_map, places.map, PlaceProblem.MAP, keyboard = KeyboardType.Uri) {
+            change(places.copy(map = it))
+        }
+        field(R.string.event_link, places.link, PlaceProblem.LINK, keyboard = KeyboardType.Uri) {
+            change(places.copy(link = it))
+        }
+        field(R.string.event_link_name, places.linkName, PlaceProblem.LINK_NAME, MAX_NAME) {
+            change(places.copy(linkName = it))
+        }
+        // The voice room of the event is opened by its organizer, who needs the right to.
+        if (places.speakers != null || LocalReaderActions.current?.account?.rights?.startsRooms != false) {
+            SwitchRow(
+                stringResource(R.string.event_voice),
+                places.speakers != null,
+                { change(places.copy(speakers = if (it) "manual" else null)) },
+                supporting = stringResource(R.string.event_voice_hint),
+            )
+        }
+        places.speakers?.let { speakers ->
+            ChoiceField(
+                stringResource(R.string.event_speakers),
+                listOf("manual", "everyone", "followers", "following", "mutuals"),
+                speakers,
+                {
+                    stringResource(
+                        when (it) {
+                            "manual" -> R.string.event_nobody
+                            "everyone" -> R.string.event_everyone
+                            else -> visibility[it] ?: R.string.event_other
+                        },
+                    )
+                },
+                { change(places.copy(speakers = it)) },
+            )
+        }
+    }
+}
+
+/** What is wrong with the places, each with the field that has to change. */
+internal enum class PlaceProblem(val message: Int) {
+    VENUE(R.string.event_venue_error),
+    ADDRESS(R.string.event_address_error),
+    MAP(R.string.event_map_error),
+    LINK(R.string.event_link_wrong),
+    LINK_NAME(R.string.event_link_name_error),
+}
+
+internal fun EventPlaces.errors(): Set<PlaceProblem> = buildSet {
+    if (venue.isBlank() && (address.isNotBlank() || map.isNotBlank())) add(PlaceProblem.VENUE)
+    if (address.isBlank() && venue.isNotBlank()) add(PlaceProblem.ADDRESS)
+    if (map.isNotBlank() && !validUrl(map)) add(PlaceProblem.MAP)
+    if (if (link.isBlank()) linkName.isNotBlank() else !validUrl(link)) add(PlaceProblem.LINK)
+    if (link.isNotBlank() && linkName.isBlank()) add(PlaceProblem.LINK_NAME)
+}
+
+internal fun EventPlaces.valid(): Boolean = errors().isEmpty() && venue.characters() <= MAX_NAME &&
+    address.characters() <= MAX_ADDRESS && linkName.characters() <= MAX_NAME
+
+private fun EventPlaces.trimmed() =
+    EventPlaces(venue.trim(), address.trim(), map.trim(), linkName.trim(), link.trim(), speakers)
+
+private val PlacesSaver = listSaver<EventPlaces, String?>(
+    save = { listOf(it.venue, it.address, it.map, it.linkName, it.link, it.speakers) },
+    restore = {
+        val (venue, address, map, name, link) = it
+        EventPlaces(venue.orEmpty(), address.orEmpty(), map.orEmpty(), name.orEmpty(), link.orEmpty(), it[5])
+    },
+)
 
 internal fun validUrl(value: String) = runCatching {
     val url = URI(value)
@@ -44,266 +388,14 @@ internal fun validUrl(value: String) = runCatching {
         url.userInfo == null
 }.getOrDefault(false)
 
-internal fun EventPlaces.valid(): Boolean {
-    if (venue.length > 100 || address.length > 500 || linkName.length > 100) return false
-    if (venue.isBlank() != address.isBlank()) return false
-    if (map.isNotBlank() && (venue.isBlank() || !validUrl(map))) return false
-    if (link.isBlank() != linkName.isBlank()) return false
-    return link.isBlank() || validUrl(link)
-}
+private val writers = mapOf(
+    "organizer" to R.string.event_organizer_only,
+    "coorganizers" to R.string.event_with_coorganizers,
+    "readers" to R.string.event_readers,
+)
 
-@Composable
-internal fun EventDate.label(zone: String): String =
-    label(zone, dev.mycroblog.core.designsystem.LocalTimeZone.current.toZoneId())
-
-internal fun EventDate.label(zone: String, viewerZone: ZoneId): String {
-    val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-    fun line(location: ZoneId): String = with(formatter.withZone(location)) {
-        format(Instant.ofEpochMilli(start)) + " – " + format(Instant.ofEpochMilli(end)) + " · " + location.id
-    }
-    val eventZone = runCatching { ZoneId.of(zone) }.getOrDefault(viewerZone)
-    return if (eventZone == viewerZone) line(viewerZone) else line(viewerZone) + "\n" + line(eventZone)
-}
-
-private fun tomorrow(): EventDate {
-    val start = Instant.now().truncatedTo(ChronoUnit.HOURS).toEpochMilli() + DAY
-    return EventDate(start, start + 3600000)
-}
-
-@Composable
-private fun DateControl(label: Int, value: Long, zone: String, change: (Long) -> Unit) {
-    val context = LocalContext.current
-    val local = Instant.ofEpochMilli(value).atZone(runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault()))
-    OutlinedButton(onClick = {
-        DatePickerDialog(context, { _, year, month, day ->
-            TimePickerDialog(context, { _, hour, minute ->
-                val picked = java.time.LocalDate.of(year, month + 1, day).atTime(hour, minute).atZone(local.zone)
-                change(picked.toInstant().toEpochMilli())
-            }, local.hour, local.minute, DateFormat.is24HourFormat(context)).show()
-        }, local.year, local.monthValue - 1, local.dayOfMonth).show()
-    }) {
-        Text(stringResource(label) + " · " + local.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
-    }
-}
-
-@Composable
-private fun DateEditor(date: EventDate, zone: String, change: (EventDate) -> Unit) {
-    DateControl(R.string.event_start, date.start, zone) { change(EventDate(it, it + date.end - date.start)) }
-    DateControl(R.string.event_end, date.end, zone) { change(date.copy(end = it)) }
-}
-
-@Composable
-internal fun EventScreen.Editor(info: EventInfo?) {
-    val previous = info?.settings
-    var title by rememberSaveable { mutableStateOf(previous?.title.orEmpty()) }
-    var description by rememberSaveable { mutableStateOf(previous?.description.orEmpty()) }
-    var capacity by rememberSaveable { mutableStateOf((previous?.capacity ?: 0).toString()) }
-    val accountZone = dev.mycroblog.core.designsystem.LocalTimeZone.current.id
-    var zone by rememberSaveable { mutableStateOf(previous?.timeZone ?: accountZone) }
-    var audience by rememberSaveable { mutableStateOf(previous?.visibility ?: "public") }
-    var disclosure by rememberSaveable { mutableStateOf(previous?.disclosure ?: "approved") }
-    var board by rememberSaveable { mutableStateOf(previous?.writers ?: "coorganizers") }
-    var approval by rememberSaveable { mutableStateOf(previous?.approval ?: "manual") }
-    var venue by rememberSaveable { mutableStateOf(previous?.places?.venue.orEmpty()) }
-    var address by rememberSaveable { mutableStateOf(previous?.places?.address.orEmpty()) }
-    var map by rememberSaveable { mutableStateOf(previous?.places?.map.orEmpty()) }
-    var linkName by rememberSaveable { mutableStateOf(previous?.places?.linkName.orEmpty()) }
-    var link by rememberSaveable { mutableStateOf(previous?.places?.link.orEmpty()) }
-    var voice by rememberSaveable { mutableStateOf(previous?.places?.speakers) }
-    var poll by rememberSaveable { mutableStateOf(false) }
-    var fix by rememberSaveable { mutableStateOf(info?.state != "unscheduled") }
-    val initial = remember { info?.date ?: tomorrow() }
-    var times by rememberSaveable { mutableStateOf(listOf(initial.start, initial.end)) }
-    val dates = times.chunked(2).map { EventDate(it[0], it[1]) }.take(if (poll) 20 else 1)
-    val place = EventPlaces(venue.trim(), address.trim(), map.trim(), linkName.trim(), link.trim(), voice)
-    val settings =
-        EventSettings(
-            title.trim(),
-            description,
-            zone,
-            capacity.toIntOrNull() ?: -1,
-            audience,
-            disclosure,
-            board,
-            approval,
-            place,
-        )
-    val dateValid = !fix || (
-        dates.distinct().size == dates.size && dates.all {
-            (info?.state == "scheduled" && it == info.date) || it.valid(System.currentTimeMillis())
-        }
-        )
-    val changed =
-        info == null || settings != previous || (fix && (info.state == "unscheduled" || dates.first() != info.date))
-    val validZone = runCatching { ZoneId.of(zone) }.isSuccess
-    val valid =
-        title.isNotBlank() && title.length <= 100 && description.length <= 3000 && settings.capacity in 0..10000 &&
-            validZone && place.valid() && dateValid && changed
-    if (info != null && (!info.manager || !info.active)) {
-        Label(R.string.event_closed)
-        return
-    }
-    Form {
-        Field(R.string.event_title, title) { title = it }
-        Field(R.string.event_description, description, true) { description = it }
-        Field(R.string.event_zone, zone) { zone = it }
-        if (!validZone) Text(stringResource(R.string.event_zone_hint))
-        if (info == null) Toggle(R.string.event_unscheduled, poll) { poll = it }
-        if (info?.state == "unscheduled") Toggle(R.string.event_fix, fix) { fix = it }
-        if (fix) {
-            for ((index, date) in dates.withIndex()) {
-                DateEditor(date, zone) { next ->
-                    times = times.toMutableList().apply {
-                        set(index * 2, next.start)
-                        set(index * 2 + 1, next.end)
-                    }
-                }
-                if (poll && dates.size > 1) {
-                    Option(R.string.event_remove) {
-                        times = times.filterIndexed { i, _ -> i / 2 != index }
-                    }
-                }
-            }
-            if (!dateValid) Text(stringResource(R.string.event_dates_hint))
-            if (poll && dates.size < 20) {
-                Option(R.string.event_add_date) {
-                    times = times + listOf(dates.last().start + DAY, dates.last().end + DAY)
-                }
-            }
-        }
-        Field(R.string.event_capacity, capacity) { capacity = it }
-        if (info?.organizer != false) {
-            Choices(R.string.event_visibility, visibility, audience) { audience = it }
-            Choices(R.string.event_writers, writers, board) { board = it }
-        }
-        Choices(
-            R.string.event_approval,
-            mapOf("manual" to R.string.event_manual, "automatic" to R.string.event_automatic),
-            approval,
-        ) {
-            approval =
-                it
-        }
-        Choices(
-            R.string.event_disclosure,
-            mapOf(
-                "approved" to R.string.event_approved,
-                "viewers" to R.string.event_viewers,
-            ),
-            disclosure,
-        ) { disclosure = it }
-        Label(R.string.event_places)
-        Field(R.string.event_venue, venue) { venue = it }
-        Field(R.string.event_address, address, true) { address = it }
-        Field(R.string.event_map, map) { map = it }
-        Field(R.string.event_link_name, linkName) { linkName = it }
-        Field(R.string.event_link, link) { link = it }
-        if (!place.valid()) Text(stringResource(R.string.event_places_hint))
-        Toggle(R.string.event_voice, voice != null) { voice = if (it) "manual" else null }
-        if (voice != null) {
-            Choices(
-                R.string.event_speakers,
-                mapOf(
-                    "manual" to R.string.event_manual,
-                    "everyone" to R.string.event_everyone,
-                    "followers" to R.string.event_followers,
-                    "following" to R.string.event_following,
-                    "mutuals" to R.string.event_mutuals,
-                ),
-                voice,
-            ) { voice = it }
-        }
-        Submit(if (info == null) R.string.event_create else R.string.event_save, ready && valid) {
-            change(
-                if (info ==
-                    null
-                ) {
-                    EventChange.Create(settings, dates, poll)
-                } else {
-                    EventChange.Edit(info, settings, dates.first().takeIf { fix })
-                },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun EventScreen.Candidates(info: EventInfo) {
-    val canVote = info.state == "unscheduled"
-    var confirm by rememberSaveable { mutableStateOf<String?>(null) }
-    val zone = info.settings.timeZone
-    var date by remember { mutableStateOf(tomorrow()) }
-    Form {
-        Text(info.settings.title, style = MaterialTheme.typography.titleLarge)
-        if (page.loaded && page.dates.isEmpty()) Label(R.string.event_empty)
-        for (candidate in page.dates) {
-            if (candidate.confirmed) Label(R.string.event_confirmed)
-            Text(candidate.date.label(zone))
-            Text(stringResource(R.string.event_counts, candidate.yes, candidate.maybe, candidate.no))
-            if (canVote) {
-                Choices(R.string.event_vote, votes, candidate.vote, ready) {
-                    change(EventChange.Vote(candidate.id, it))
-                }
-            }
-            FlowRow {
-                Option(R.string.event_ballots) { navigate(EventVotesKey(info.id, candidate.id)) }
-                if (info.manager && canVote) {
-                    Option(R.string.event_confirm, ready) { confirm = candidate.id }
-                    if (page.dates.size >
-                        1
-                    ) {
-                        Option(R.string.event_withdraw, ready) { change(EventChange.Withdraw(candidate.id)) }
-                    }
-                }
-            }
-            HorizontalDivider()
-        }
-        if (info.manager && canVote && page.dates.size < 20) {
-            Label(R.string.event_add_date)
-            DateEditor(date, zone) { date = it }
-            Submit(
-                R.string.event_add_date,
-                ready && date.valid(System.currentTimeMillis()) && page.dates.none { it.date == date },
-            ) {
-                change(EventChange.AddDate(date))
-            }
-        }
-    }
-    page.dates.find { it.id == confirm }?.let { selected ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Label(R.string.event_confirm_title) },
-            text = { Text(selected.date.label(zone)) },
-            confirmButton = {
-                Option(R.string.event_confirm, ready) {
-                    confirm = null
-                    change(EventChange.Confirm(selected.id))
-                }
-            },
-            dismissButton = { Option(android.R.string.cancel) { confirm = null } },
-        )
-    }
-}
-
-internal fun parseMinutes(text: String): List<Int>? {
-    if (text.isBlank()) return emptyList()
-    val values = text.split(',').map { it.trim().toIntOrNull() ?: return null }
-    return values.takeIf { it.size <= 3 && it.distinct().size == it.size && it.all { n -> n in 5..10080 } }
-}
-
-@Composable
-internal fun EventScreen.Reminders(settings: EventReminderSettings) {
-    var text by rememberSaveable { mutableStateOf(settings.minutes.joinToString(", ")) }
-    val minutes = parseMinutes(text)
-    Form {
-        Text(stringResource(R.string.event_reminder_hint))
-        if (settings.defaults) Label(R.string.event_defaults)
-        Field(R.string.event_minutes, text) { text = it }
-        Submit(R.string.event_save, ready && minutes != null) {
-            change(EventChange.Reminders(EventReminderSettings(checkNotNull(minutes))))
-        }
-        Option(R.string.event_restore, ready) {
-            change(EventChange.Reminders(EventReminderSettings(emptyList(), true)))
-        }
-    }
-}
+private const val MAX_TITLE = 100
+private const val MAX_DESCRIPTION = 3000
+private const val MAX_NAME = 100
+private const val MAX_ADDRESS = 500
+private const val MAX_CAPACITY = 10_000

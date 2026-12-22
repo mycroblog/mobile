@@ -9,48 +9,37 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,19 +49,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.mycroblog.core.designsystem.FormDialog
+import dev.mycroblog.core.designsystem.FormScreen
+import dev.mycroblog.core.designsystem.HandleText
 import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ProfileFieldInput
 import dev.mycroblog.core.model.ReaderContext
-import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialProfile
 import dev.mycroblog.core.model.profileMimeType
-import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialViewModel
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
@@ -80,14 +68,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class Changes(val original: ProfileDraft) {
-    var draft by mutableStateOf(original)
-    var avatar by mutableStateOf<ByteArray?>(null)
-    var header by mutableStateOf<ByteArray?>(null)
-    var submitted by mutableStateOf(false)
-    var headerSelected by mutableStateOf(false)
-    var decoding by mutableStateOf(false)
-    var failed by mutableStateOf(false)
+/** The entered text and choices, which outlive the process, and the photos, which only outlive a rotation. */
+private class Changes(
+    val original: ProfileDraft,
+    entered: MutableState<ProfileDraft>,
+    private val photos: ProfilePhotos,
+) {
+    var draft by entered
+    var avatar by photos::avatar
+    var header by photos::header
     val dirty get() = draft != original || avatar != null || header != null
 
     fun replace(index: Int, field: ProfileFieldInput) {
@@ -95,27 +84,35 @@ private class Changes(val original: ProfileDraft) {
     }
 }
 
-// Photos are intentionally kept out of saved instance state.
-private class ProfileEditor : ViewModel() {
-    var changes: Changes? = null
+private class ProfilePhotos : ViewModel() {
+    var avatar by mutableStateOf<ByteArray?>(null)
+    var header by mutableStateOf<ByteArray?>(null)
+    var decoding by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
 
-    fun select(resolver: ContentResolver, uri: Uri) {
-        val target = changes ?: return
-        val header = target.headerSelected
-        target.failed = false
-        target.decoding = true
+    fun select(resolver: ContentResolver, uri: Uri, isHeader: Boolean) {
+        failed = false
+        decoding = true
         viewModelScope.launch {
             try {
-                val bytes = withContext(Dispatchers.IO) { crop(resolver, uri, if (header) 3 else 1) }
-                if (header) target.header = bytes else target.avatar = bytes
+                val bytes = withContext(Dispatchers.IO) { crop(resolver, uri, if (isHeader) 3 else 1) }
+                if (isHeader) header = bytes else avatar = bytes
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                target.failed = true
+                failed = true
             } finally {
-                target.decoding = false
+                decoding = false
             }
         }
+    }
+
+    fun forget() {
+        avatar = null
+        header = null
+        failed = false
     }
 }
 
@@ -152,112 +149,64 @@ private fun crop(resolver: ContentResolver, uri: Uri, ratio: Int): ByteArray {
     return output.toByteArray()
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EditProfile(
-    profile: SocialProfile,
-    context: ReaderContext,
-    model: SocialViewModel,
-    feed: SocialFeed,
-    close: () -> Unit,
-) {
-    val editor = viewModel<ProfileEditor>(key = context.key) { ProfileEditor() }
-    val form = editor.changes ?: Changes(checkNotNull(profile.editor)).also { editor.changes = it }
-    val busy = model.writing || form.decoding
-    val resolver = LocalContext.current.contentResolver
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) editor.select(resolver, uri)
-    }
-    var discard by rememberSaveable { mutableStateOf(false) }
-    fun finish() {
-        editor.changes = null
+internal fun EditProfile(profile: SocialProfile, context: ReaderContext, model: SocialViewModel, close: () -> Unit) {
+    val photos = viewModel<ProfilePhotos>(key = context.key) { ProfilePhotos() }
+    val shown = checkNotNull(profile.editor)
+    // What the reader changed is told from what the profile was when they opened it, also after a restart.
+    val original = rememberSerializable(serializer = ProfileDraft.serializer()) { shown }
+    val entered = rememberSerializable(stateSerializer = ProfileDraft.serializer()) { mutableStateOf(original) }
+    val changes = remember(photos, original) { Changes(original, entered, photos) }
+    val form = rememberForm(model, "profile") {
+        photos.forget()
         close()
     }
-    fun cancel() {
-        if (!busy) {
-            if (form.dirty) discard = true else finish()
-        }
+    val busy = form.sending || photos.decoding
+    val resolver = LocalContext.current.contentResolver
+    var pickingHeader by rememberSaveable { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) photos.select(resolver, uri, pickingHeader)
     }
-    LaunchedEffect(form.submitted, model.writing) {
-        if (form.submitted && !model.writing) {
-            if (model.writeFailure == null) finish() else form.submitted = false
-        }
-    }
-    Dialog(onDismissRequest = ::cancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize().imePadding(),
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.profile_edit), maxLines = 1) },
-                    navigationIcon = {
-                        IconButton(onClick = ::cancel, enabled = !busy) {
-                            Icon(Icons.Filled.Close, stringResource(android.R.string.cancel))
-                        }
-                    },
-                    actions = {
-                        TextButton(
-                            enabled = !busy && form.dirty && form.draft.valid,
-                            onClick = {
-                                form.submitted = true
-                                model.update(context, feed, form.original, form.draft, form.avatar, form.header)
-                            },
-                        ) { Text(stringResource(R.string.profile_save)) }
-                    },
-                )
+    FormDialog(form.close) {
+        FormScreen(
+            title = stringResource(R.string.profile_edit),
+            confirm = stringResource(R.string.profile_save),
+            changed = changes.dirty,
+            canConfirm = !busy && !model.writing && changes.dirty && changes.draft.valid,
+            onConfirm = {
+                model.update(context, original, changes.draft, changes.avatar, changes.header, form.name)
             },
-        ) { padding ->
-            Column(Modifier.padding(padding)) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                SocialError(model.writeFailure)
-                if (form.failed) {
-                    Text(
-                        stringResource(R.string.profile_image_error),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Box(Modifier.fillMaxWidth()) {
-                        for (header in listOf(true, false)) {
-                            val bytes = if (header) form.header else form.avatar
-                            val url = if (header) profile.details.header else profile.account.avatar
-                            val modifier = if (header) {
-                                Modifier.padding(bottom = 44.dp).fillMaxWidth().aspectRatio(3f)
-                            } else {
-                                Modifier.align(Alignment.BottomStart).padding(start = 16.dp)
-                                    .background(MaterialTheme.colorScheme.surface, CircleShape)
-                                    .padding(4.dp).size(88.dp).clip(CircleShape)
-                            }
-                            EditablePhoto(header, bytes, url, modifier, busy, { change ->
-                                if (header) form.header = change else form.avatar = change
-                            }) {
-                                form.headerSelected = header
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }
-                        }
+            onClose = form.close,
+            sending = form.sending,
+            failure = form.failure,
+        ) {
+            if (photos.decoding) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (photos.failed) {
+                Text(stringResource(R.string.profile_image_error), color = MaterialTheme.colorScheme.error)
+            }
+            Box(Modifier.fillMaxWidth()) {
+                for (header in listOf(true, false)) {
+                    val bytes = if (header) changes.header else changes.avatar
+                    val url = if (header) profile.details.header else profile.account.avatar
+                    val modifier = if (header) {
+                        Modifier.padding(bottom = 44.dp).fillMaxWidth().aspectRatio(3f)
+                            .clip(MaterialTheme.shapes.medium)
+                    } else {
+                        Modifier.align(Alignment.BottomStart).padding(start = 16.dp)
+                            .background(MaterialTheme.colorScheme.surface, CircleShape)
+                            .padding(4.dp).size(88.dp).clip(CircleShape)
                     }
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        profile.account.handle?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        ProfileForm(form, busy)
+                    EditablePhoto(header, bytes, url, modifier, busy, { change ->
+                        if (header) changes.header = change else changes.avatar = change
+                    }) {
+                        pickingHeader = header
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
                 }
             }
+            profile.account.handle?.let { HandleText(it) }
+            ProfileForm(changes, busy)
         }
-    }
-    if (discard) {
-        AlertDialog(
-            onDismissRequest = { discard = false },
-            title = { Text(stringResource(R.string.profile_discard)) },
-            confirmButton = { TextButton(onClick = ::finish) { Text(stringResource(R.string.profile_drop)) } },
-            dismissButton = {
-                TextButton(onClick = { discard = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
     }
 }
 
@@ -413,7 +362,7 @@ private fun Field(
 @Composable
 private fun Option(label: Int, selected: Boolean, change: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
             selected,
             enabled = LocalEditing.current,
             role = Role.Switch,

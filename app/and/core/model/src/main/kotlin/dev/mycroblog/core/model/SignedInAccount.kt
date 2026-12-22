@@ -27,6 +27,10 @@ data class SignedInAccount(
     val needsSignIn: Boolean = false,
     val navigation: ServerNavigation? = null,
     val navigationOrder: NavigationOrder? = null,
+    /** Whether the reader was told of [needsSignIn], and answered. */
+    val signInAsked: Boolean = false,
+    /** What the server lets this account open, or null until it is read: the server then decides. */
+    val rights: AccountRights? = null,
 ) {
     /** The context of this account: the store keys its records by it, apart from every other account's. */
     val context: ReaderContext
@@ -40,6 +44,9 @@ data class SignedInAccount(
     val handle: String
         get() = "@$username@$host"
 }
+
+@Serializable
+data class AccountRights(val createsEvents: Boolean, val startsRooms: Boolean)
 
 /**
  * The timelines offered to an account signed in to a server: each whose audience is [TimelineAudience.EVERYONE] or
@@ -89,6 +96,15 @@ sealed interface SignInFailure {
 
     /** The server refused, with [reason] when it gave one. */
     data class Refused(val reason: String?) : SignInFailure
+
+    /** This device could not keep the account. */
+    data object NotSaved : SignInFailure
+
+    /**
+     * The server at [host] accepted the sign-in, and only the account could not be read, for [cause]. Trying again
+     * needs no browser.
+     */
+    data class AccountUnread(val host: String, val cause: SignInFailure) : SignInFailure
 }
 
 /**

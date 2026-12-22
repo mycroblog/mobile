@@ -31,11 +31,14 @@ public struct TimelineSnapshot: Sendable, Hashable {
     public var hasOlder: Bool
     /// Whether the timeline was ever loaded; an empty timeline that never was is still loading.
     public var wasLoaded: Bool
+    /// Whether the store let the older posts go, so that the last item is not the oldest post of the server.
+    public var isCutShort: Bool
 
-    public init(items: [TimelineItem], hasOlder: Bool, wasLoaded: Bool) {
+    public init(items: [TimelineItem], hasOlder: Bool, wasLoaded: Bool, isCutShort: Bool = false) {
         self.items = items
         self.hasOlder = hasOlder
         self.wasLoaded = wasLoaded
+        self.isCutShort = isCutShort
     }
 
     public static let empty = TimelineSnapshot(items: [], hasOlder: false, wasLoaded: false)
@@ -81,8 +84,10 @@ public protocol ReaderSync: Sendable {
     @concurrent func loadOlderNotifications(in context: ReaderContext) async throws
     @concurrent func resolveNotification(_ id: String, in context: ReaderContext) async throws -> NotificationItem?
     @concurrent func markNotifications(through id: String, in context: ReaderContext) async throws
-    @concurrent func dismissNotification(_ id: String, in context: ReaderContext) async throws
-    @concurrent func readNotification(_ id: String, in context: ReaderContext) async throws
+    /// Takes `ids` out of the list as far as the server did, then throws the first failure.
+    @concurrent func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws
+    /// Marks `ids` read, at once in the store. Returns those the server did not take, which are unread again.
+    @concurrent func readNotifications(_ ids: [String], in context: ReaderContext) async throws -> Set<String>
 
     /// Keeps a signed-in timeline current while a window shows it.
     @concurrent func follow(_ timeline: PublicTimeline, in context: ReaderContext) async throws

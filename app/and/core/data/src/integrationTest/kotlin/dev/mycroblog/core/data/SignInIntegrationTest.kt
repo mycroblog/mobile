@@ -9,12 +9,15 @@ import dev.mycroblog.core.data.auth.RefreshResult
 import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.OutboxDatabase
-import dev.mycroblog.core.model.AccountButton
-import dev.mycroblog.core.model.AccountSection
+import dev.mycroblog.core.model.AccountToolFailure
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.ArticleDraft
+import dev.mycroblog.core.model.Audience
+import dev.mycroblog.core.model.AudienceRule
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
+import dev.mycroblog.core.model.Delivery
+import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.EventChange
@@ -27,9 +30,15 @@ import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.FilterWord
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.Interaction
 import dev.mycroblog.core.model.MediaType
+import dev.mycroblog.core.model.NoticeKind
+import dev.mycroblog.core.model.NoticeRule
+import dev.mycroblog.core.model.NoticeSender
+import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
+import dev.mycroblog.core.model.PreferenceChange
 import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.RoomAction
@@ -203,8 +212,15 @@ class SignInIntegrationTest {
                 storage,
                 database,
                 TimelineSync(engine, database, readers, accounts),
-                ThreadSync(engine, database, accounts),
             )
+        val posts = PostRepository(
+            engine,
+            accounts,
+            TimelineSync(engine, database, readers, accounts),
+            ThreadSync(engine, database, accounts),
+            storage,
+            drafts,
+        )
         fun key() = UUID.randomUUID().toString()
         val title = "Draft " + key().take(7)
         val article =
@@ -219,8 +235,8 @@ class SignInIntegrationTest {
         try {
             val first = drafts.get(reader, created.id)
             assertTrue(drafts.preview(reader, article).html.contains("Introduction"))
-            drafts.save(reader, article.copy(text = "Revised"), null, key(), first)
-            val stale = runCatching { drafts.save(reader, article, null, key(), first) }.exceptionOrNull()
+            drafts.save(reader, first.draft.copy(text = "Revised"), null, key())
+            val stale = runCatching { drafts.save(reader, first.draft, null, key()) }.exceptionOrNull()
             assertTrue(stale is DraftConflict)
             drafts.act(reader, created.id, DraftAction.Schedule(System.currentTimeMillis() + 86400000), key())
             drafts.refresh(reader)
@@ -233,10 +249,11 @@ class SignInIntegrationTest {
                     title
             }
             try {
-                val source = drafts.article(reader, status.id)
+                val source = drafts.source(reader, status.id)
                 assertEquals("Revised", source.text)
-                drafts.edit(reader, status.id, source.copy(text = "Edited"), key())
-                assertEquals("Edited", drafts.article(reader, status.id).text)
+                val edit = source.copy(text = "Edited")
+                assertTrue(posts.send(posts.enqueue(reader, null, edit, delivery = Delivery(DeliveryKind.EDIT))))
+                assertEquals("Edited", drafts.source(reader, status.id).text)
             } finally {
                 HeadlessMy.changePost(token.accessToken, status.id)
             }
@@ -275,7 +292,7 @@ class SignInIntegrationTest {
         read(SocialKind.FEATURED_TAGS, other.id)
         read(SocialKind.SUGGESTIONS)
         val feed = SocialFeed(SocialKind.PROFILE, other.id)
-        suspend fun relationship() = checkNotNull(read(SocialKind.PROFILE, other.id).profile?.relation)
+        suspend fun relationship() = checkNotNull(read(SocialKind.ACCOUNT, other.id).profile?.relation)
         suspend fun change(action: CommunityAction) {
             val result = social.manage(context, feed, action, UUID.randomUUID().toString())
             assertEquals(action.toString(), TimelineLoad.Loaded, result)
@@ -410,54 +427,44 @@ class SignInIntegrationTest {
     fun accountToolsReadSettingsAndUpdateOnlyTheChosenNotificationRule() = runBlocking<Unit> {
         val context = add(HeadlessMy.layla).first.context
         val tools = AccountToolRepository(engine, accounts)
-        val sections = listOf(
-            AccountSection.ABOUT, AccountSection.RETENTION,
-            AccountSection.PUBLISHING, AccountSection.DELIVERY, AccountSection.SESSIONS,
-            AccountSection.APPS, AccountSection.SUBSCRIPTIONS, AccountSection.DOMAINS, AccountSection.TAGS,
-            AccountSection.INVITES, AccountSection.BADGES, AccountSection.ALIASES, AccountSection.DIRECTORY,
-            AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS, AccountSection.RESTRICTIONS,
-        )
-        for (section in sections) {
-            try {
-                tools.page(context, section)
-                assertFalse(section in listOf(AccountSection.SESSIONS, AccountSection.APPS, AccountSection.INVITES))
-            } catch (error: dev.mycroblog.core.model.AccountToolUnavailable) {
-                when (section) {
-                    AccountSection.SESSIONS, AccountSection.APPS, AccountSection.INVITES,
-                    AccountSection.EMOJIS, AccountSection.EMOJI_REQUESTS,
-                    -> assertEquals(403, error.status)
-
-                    AccountSection.RESTRICTIONS -> assertEquals(404, error.status)
-
-                    else -> throw AssertionError("Unexpected refusal of $section", error)
-                }
-            } catch (error: Exception) {
-                throw AssertionError("Could not load $section", error)
-            }
+        assertTrue(tools.about(context).name.isNotEmpty())
+        tools.retention(context)
+        assertTrue(tools.delivery(context).any { it.kind == NoticeKind.MENTION })
+        tools.subscriptions(context)
+        tools.mutedDomains(context)
+        tools.featuredTags(context)
+        tools.badges(context)
+        tools.aliases(context)
+        // The account may not make emoji, and the server does not show what it restricts.
+        suspend fun refused(status: Int, request: suspend () -> Unit) {
+            val failure = runCatching { request() }.exceptionOrNull()
+            assertEquals(status, (failure as? AccountToolFailure ?: throw AssertionError(failure)).status)
         }
-        suspend fun preferences() = tools.page(context, AccountSection.PUBLISHING)
-        val preferences = preferences()
-        val replies = preferences.items.single { it.target == "reply" }
-        assertTrue(replies.detail in replies.choices)
-        assertFalse("everyone · approve followers" in replies.choices)
-        val change = replies.choices.first { it != replies.detail && "approve" in it }
+        refused(403) { tools.ownEmojis(context) }
+        refused(403) { tools.emojiRequests(context) }
+        refused(404) { tools.restrictions(context) }
+
+        val preferences = tools.preferences(context)
+        val replies = preferences.rules.getValue(Interaction.REPLY)
+        val change = AudienceRule(Audience.MENTIONED, Audience.EVERYONE)
+            .takeIf { it != replies } ?: AudienceRule(Audience.FOLLOWERS, Audience.EVERYONE)
         try {
-            tools.apply(context, AccountSection.PUBLISHING, "reply", AccountButton.CHOOSE, change)
-            val changed = preferences()
-            assertEquals(change, changed.items.single { it.target == "reply" }.detail)
-            assertEquals(preferences.options, changed.options)
+            tools.change(context, PreferenceChange.Rule(Interaction.REPLY, change))
+            assertEquals(
+                preferences.copy(rules = preferences.rules + (Interaction.REPLY to change)),
+                tools.preferences(context),
+            )
         } finally {
-            tools.apply(context, AccountSection.PUBLISHING, "reply", AccountButton.CHOOSE, replies.detail)
+            tools.change(context, PreferenceChange.Rule(Interaction.REPLY, replies))
         }
-        suspend fun rules() = tools.page(context, AccountSection.REQUESTS).items.associate { it.target to it.detail }
-        val original = rules()
-        val before = original.getValue("new")
-        val after = if (before == "accept") "filter" else "accept"
+        val original = tools.noticeRules(context)
+        val before = original.getValue(NoticeSender.NEW_ACCOUNT)
+        val after = if (before == NoticeRule.ACCEPT) NoticeRule.FILTER else NoticeRule.ACCEPT
         try {
-            tools.apply(context, AccountSection.REQUESTS, "new", AccountButton.CHOOSE, after)
-            assertEquals(original + ("new" to after), rules())
+            tools.setNoticeRule(context, NoticeSender.NEW_ACCOUNT, after)
+            assertEquals(original + (NoticeSender.NEW_ACCOUNT to after), tools.noticeRules(context))
         } finally {
-            tools.apply(context, AccountSection.REQUESTS, "new", AccountButton.CHOOSE, before)
+            tools.setNoticeRule(context, NoticeSender.NEW_ACCOUNT, before)
         }
     }
 
@@ -471,7 +478,7 @@ class SignInIntegrationTest {
         val id = opened.room.id
         try {
             assertTrue(rooms.list(guest, false, "", null).entries.any { it.id == id })
-            rooms.edit(host, id, settings.copy(description = "Music"))
+            rooms.edit(host, id, settings, settings.copy(description = "Music"))
             val joined = rooms.join(guest, id)
             assertEquals("Music", joined.room.settings.description)
             assertFalse(joined.grant.json.isBlank())
@@ -553,7 +560,9 @@ class SignInIntegrationTest {
                 for (row in actions.pending(context).first()) assertTrue(actions.send(row.id))
                 assertTrue(actions.pending(context).first().isEmpty())
             }
-            suspend fun relation() = checkNotNull(page.first().profile?.relation)
+            val person = SocialFeed(SocialKind.ACCOUNT, ren.id)
+            assertEquals(TimelineLoad.Loaded, social.load(context, person))
+            suspend fun relation() = checkNotNull(social.observe(context, person).first().profile?.relation)
             if (!relation().following && !relation().requested) {
                 try {
                     relationship(ActionKind.FOLLOW)
@@ -596,7 +605,7 @@ class SignInIntegrationTest {
         try {
             val ren = page(SocialKind.ACCOUNTS, "ren").accounts.first { it.handle == "@ren" }
             assertEquals(ren.id, page(SocialKind.ACCOUNTS, checkNotNull(ren.url)).accounts.single().id)
-            assertEquals(ren.id, page(SocialKind.PROFILE, ren.id).profile?.account?.id)
+            assertEquals(ren.id, page(SocialKind.ACCOUNT, ren.id).profile?.account?.id)
             for (scope in ProfileScope.entries) {
                 val tag = "demo".takeIf { scope == ProfileScope.TAGGED }
                 val feed = SocialFeed(SocialKind.PROFILE, reader.id, scope, tag)
@@ -605,7 +614,6 @@ class SignInIntegrationTest {
                 assertEquals(scope in listOf(ProfileScope.POSTS, ProfileScope.REPLIES), posts.any { it.id == id })
             }
             assertTrue(page(SocialKind.PROFILE, reader.id).posts.any { it.id == id })
-            assertEquals("A saved post", actions.source(context, id))
             suspend fun change(kind: ActionKind, text: String = "") {
                 assertEquals(kind.name, TimelineLoad.Loaded, actions.act(context, SocialAction(kind, id, text)))
                 for (pending in actions.pending(context).first()) assertTrue(actions.send(pending.id))
@@ -617,8 +625,6 @@ class SignInIntegrationTest {
             assertEquals(1, pinned.posts.count { it.id == id })
             change(ActionKind.UNPIN)
             assertFalse(id in page(SocialKind.PROFILE, reader.id).pinnedIds)
-            change(ActionKind.EDIT, "Edited")
-            assertEquals("Edited", actions.source(context, id))
             change(ActionKind.BOOKMARK)
             assertTrue(page(SocialKind.BOOKMARKS).posts.any { it.id == id && it.post.bookmarked })
             change(ActionKind.FAVOURITE)
@@ -728,7 +734,7 @@ class SignInIntegrationTest {
                 assertEquals("@ren", received.first { it.type == "follow" }.account?.handle)
                 assertFalse(mentioned.read)
                 val unread = withTimeout(10_000) { state.first { it.unreadCount >= 4 }.unreadCount }
-                assertEquals(TimelineLoad.Loaded, notifications.markRead(context, mentioned.id))
+                assertEquals(NotificationChange(), notifications.markRead(context, listOf(mentioned.id)))
                 withTimeout(10_000) {
                     rows.first { items -> items.any { it.id == mentioned.id && it.read } }
                     state.first { it.unreadCount == unread - 1 }

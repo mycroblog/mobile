@@ -112,10 +112,10 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    /** Opens the sign-in page of the server at [address]. */
+    /** Opens the sign-in page of the server at [address], unless a sign-in is under way. */
     private fun startSignIn(address: ServerAddress) {
         lifecycleScope.launch {
-            val url = signIn.start(address).toUri()
+            val url = signIn.start(address)?.toUri() ?: return@launch
             if (CustomTabsClient.getPackageName(this@MainActivity, null) == null) {
                 signIn.fail(SignInFailure.NoBrowser)
                 return@launch

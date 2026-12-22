@@ -7,6 +7,8 @@ import dev.mycroblog.core.api.models.AccountFieldSource
 import dev.mycroblog.core.api.models.CredentialAccount
 import dev.mycroblog.core.api.models.FollowsVisibility
 import dev.mycroblog.core.api.models.UpdateCredentialsRequest
+import dev.mycroblog.core.model.Account as AccountRecord
+import dev.mycroblog.core.model.CustomEmoji
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.ProfileDetails
 import dev.mycroblog.core.model.ProfileDraft
@@ -21,6 +23,26 @@ internal fun CredentialAccount.profileDraft() = ProfileDraft(
     displayName, source.note, source.fields.map { ProfileFieldInput(it.name, it.value) }, locked,
     bot, discoverable, indexable, aiOptOut, feedEnabled.takeUnless { feedFollowsIndexable },
     followsVisibility.value, attributionDomains.joinToString("\n"),
+)
+
+internal fun CredentialAccount.toRecord(): AccountRecord {
+    val emojis = emojis.map { it.toModel() }
+    return AccountRecord(
+        id = id.toString(),
+        displayName = PostContentParser.parsePlainRuns(displayName.ifEmpty { username }, emojis),
+        handle = "@$acct",
+        avatar = (avatar?.animated?.small ?: avatar?.small)?.url?.toString(),
+        emojis = emojis,
+        url = url.toString(),
+    )
+}
+
+/** The parts of [details] that the owner's own form changes. */
+internal fun CredentialAccount.applyTo(details: ProfileDetails, emojis: List<CustomEmoji>) = details.copy(
+    header = (header?.animated?.medium ?: header?.large)?.url?.toString(),
+    locked = locked,
+    bot = bot,
+    fields = fields.map { ProfileField(it.name, PostContentParser.parseHtml(it.value, emojis)) },
 )
 
 internal suspend fun Account.details(client: HttpClient, owner: CredentialAccount?): ProfileDetails {

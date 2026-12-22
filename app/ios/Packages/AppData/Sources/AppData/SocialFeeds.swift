@@ -1,6 +1,7 @@
 import Domain
 import Foundation
 import GRDB
+import Synchronization
 
 /// References only. Posts, boosts and accounts are resolved from the same rows observed by timelines and threads.
 struct StoredSocialFeeds: SocialFeeds {
@@ -42,18 +43,118 @@ struct StoredSocialFeeds: SocialFeeds {
         }
     }
 
-    func load(_ feed: SocialFeed, cursor: String?) async throws {
-        try await sync.updates.run {
-            let page = try await client.page(feed, cursor: cursor)
+    func remove(_ id: String, from feed: SocialFeed) async throws {
+        try await sync.updates.run { try await sync.store.removeSocial(id, from: feed, in: context) }
+    }
+
+    func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int {
+        let count = Mutex(1)
+        try await sync.updates.run(lane: "social:" + feed.key) {
+            let page: SocialPage
+            if let cursor {
+                page = try await client.page(feed, cursor: cursor)
+            } else {
+                let newest = try await client.newest(pages, of: feed)
+                page = newest.page
+                count.withLock { $0 = newest.count }
+            }
             try Task.checkCancellation()
             try await sync.store.writeSocial(page, feed: feed, cursor: cursor, in: context)
+        }
+        return count.withLock { $0 }
+    }
+
+    func records<Value: Codable & Equatable & Sendable>(
+        _ kind: SocialRecordKind, id: String?, as type: Value.Type
+    ) -> AsyncThrowingStream<[SocialRecord<Value>], any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                let observation = ValueObservation.tracking { db in
+                    try TimelineStore.socialRecords(db, kind, id: id, as: type, in: context)
+                }.removeDuplicates()
+                do {
+                    for try await value in observation.values(in: sync.store.writer) { continuation.yield(value) }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func save<Value: Codable & Equatable & Sendable>(
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
+    ) async throws {
+        try await sync.store.saveSocial(records, as: kind, replacing: replacing, in: context)
+    }
+
+    func forget(_ kind: SocialRecordKind, id: String) async throws {
+        try await sync.store.forgetSocial(kind, id: id, in: context)
+    }
+}
+
+extension TimelineStore {
+    static func socialRecords<Value: Codable & Equatable & Sendable>(
+        _ db: Database, _ kind: SocialRecordKind, id: String?, as type: Value.Type, in context: ReaderContext
+    ) throws -> [SocialRecord<Value>] {
+        var sql = "SELECT id, record FROM socialRecord WHERE context = ? AND kind = ?"
+        var arguments: StatementArguments = [context.key, kind.rawValue]
+        if let id {
+            sql += " AND id = ?"
+            arguments += [id]
+        }
+        let decoder = JSONDecoder()
+        // The store is a cache: a record of an earlier version of the app is read from the server again.
+        return try Row.fetchAll(db, sql: sql + " ORDER BY position", arguments: arguments).compactMap { row in
+            (try? decoder.decode(type, from: row["record"] as Data)).map { SocialRecord(id: row["id"], value: $0) }
+        }
+    }
+
+    func saveSocial<Value: Codable & Equatable & Sendable>(
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool, in context: ReaderContext
+    ) async throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let rows = try records.map { ($0.id, try encoder.encode($0.value)) }
+        try await writer.write { db in
+            if replacing {
+                try db.execute(
+                    sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ?",
+                    arguments: [context.key, kind.rawValue])
+            }
+            for (position, row) in rows.enumerated() {
+                try db.execute(
+                    sql: """
+                        INSERT OR REPLACE INTO socialRecord (context, kind, id, position, record, readAt)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                    arguments: [
+                        context.key, kind.rawValue, row.0, position, row.1, Date.now.timeIntervalSince1970,
+                    ])
+            }
+        }
+    }
+
+    func forgetSocial(_ kind: SocialRecordKind, id: String, in context: ReaderContext) async throws {
+        try await writer.write { db in
+            try db.execute(
+                sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ? AND id = ?",
+                arguments: [context.key, kind.rawValue, id])
+        }
+    }
+
+    func removeSocial(_ id: String, from feed: SocialFeed, in context: ReaderContext) async throws {
+        let key = feed.key
+        try await writer.write { db in
+            try db.execute(
+                sql: "DELETE FROM socialEntry WHERE context = ? AND feed = ? AND id = ?",
+                arguments: [context.key, key, id])
         }
     }
 }
 
 extension TimelineStore {
     func updateConversation(_ id: String, hidden: Bool, in context: ReaderContext) async throws {
-        let key = try SocialFeed.conversations.key
+        let key = SocialFeed.conversations.key
         try await writer.write { db in
             let statement = hidden ? "DELETE FROM socialEntry" : "UPDATE socialEntry SET unread = 0"
             try db.execute(
@@ -62,7 +163,7 @@ extension TimelineStore {
     }
 
     static func socialPage(_ db: Database, feed: SocialFeed, in context: ReaderContext) throws -> SocialPage {
-        let key = try feed.key
+        let key = feed.key
         let rows = try Row.fetchAll(
             db, sql: "SELECT * FROM socialEntry WHERE context = ? AND feed = ? ORDER BY position",
             arguments: [context.key, key])
@@ -104,7 +205,7 @@ extension TimelineStore {
     func writeSocial(
         _ page: SocialPage, feed: SocialFeed, cursor: String?, in context: ReaderContext, live: Bool = false
     ) async throws {
-        let key = try feed.key
+        let key = feed.key
         try await writer.write { db in
             var position = 0
             if live {
@@ -207,10 +308,9 @@ extension TimelineStore {
 
 extension SocialFeed {
     fileprivate var key: String {
-        get throws {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .sortedKeys
-            return String(decoding: try encoder.encode(self), as: UTF8.self)
-        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        // Every case holds strings only, which always encode.
+        return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 }

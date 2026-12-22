@@ -17,10 +17,11 @@ struct NotificationActions: View {
         VStack(alignment: .leading) {
             if let result {
                 Text(verbatim: result).foregroundStyle(.secondary)
-            } else if item.kind == "follow", let id = item.account?.id, id != social.account.accountID {
+            } else if item.type == .follow, let id = item.account?.id, id != social.account.accountID {
                 Button("Follow Back", systemImage: "person.badge.plus") {
                     perform {
                         let relationship = try await social.client.relationship(id)
+                        await social.keep([id: relationship])
                         if relationship.following {
                             result = String(localized: "Following")
                         } else if relationship.requested {
@@ -66,12 +67,13 @@ struct NotificationActions: View {
                     case .moderation: Text("Moderation History")
                     case .reports: Text("My Reports")
                     case .announcements: Text("Announcements")
+                    case .announcement: Text("View Announcement")
                     case .follows: Text("Follow Requests")
                     default: Text("Interaction Requests")
                     }
                 }
             }
-            if item.kind == "follow", let id = item.account?.id,
+            if item.type == .follow, let id = item.account?.id,
                 let operation = social.pending(.follow(id, enabled: true))
             {
                 PendingActionRow(model: social, item: operation)
@@ -99,7 +101,6 @@ struct NotificationNotice: View {
     let social: SocialModel
     let openPost: (String) -> Void
     @Environment(\.openAuthor) private var author
-    @State private var readAnnouncement = false
     @State private var saving = false
     @State private var failure: String?
 
@@ -110,7 +111,9 @@ struct NotificationNotice: View {
                 NotificationSummary(item: item)
                 if item.status?.post.filterLabel == nil {
                     if let content = details.announcement { PostContentView(blocks: content) }
-                    if let id = details.announcementID, !readAnnouncement {
+                    if let id = details.announcementID, details.announcementRead != true,
+                        !social.readAnnouncements.contains(id)
+                    {
                         Button("Mark Announcement Read") {
                             saving = true
                             failure = nil
@@ -118,7 +121,6 @@ struct NotificationNotice: View {
                                 defer { saving = false }
                                 do {
                                     try await social.perform(.markAnnouncementRead(id))
-                                    readAnnouncement = true
                                 } catch { failure = socialError(error) }
                             }
                         }
@@ -126,9 +128,8 @@ struct NotificationNotice: View {
                         .disabled(saving)
                         if let failure { Text(verbatim: failure).foregroundStyle(.red) }
                     }
-                    if let reason = details.reason {
-                        Text(verbatim: reason.replacingOccurrences(of: "_", with: " "))
-                    }
+                    if let state = item.stateLabel { Text(state) }
+                    if let reason = details.reason, !reason.isEmpty { Text(verbatim: reason) }
                     if let days = details.retentionDays { Text("Post retention limit: \(days) days") }
                     if let date = details.date {
                         LabeledContent(dateLabel) { Text(date, format: .dateTime.year().month().day().hour().minute()) }
@@ -149,7 +150,7 @@ struct NotificationNotice: View {
                     if let id = details.movedTo ?? item.account?.id, let author {
                         Button("View Profile") { author.open(id) }
                     }
-                    if item.kind == "auto_delete_limit" {
+                    if item.type == .autoDeleteLimit {
                         Link(
                             "Post Retention Settings",
                             destination: social.account.origin.appending(path: "settings/account/auto-delete"))
@@ -169,10 +170,10 @@ struct NotificationNotice: View {
     }
 
     private var dateLabel: LocalizedStringKey {
-        switch item.kind {
-        case "scheduled_status_failed": "Scheduled for"
-        case "auto_delete_limit": "Effective from"
-        case "moderation_notice", "appeal_decided": "Expires"
+        switch item.type {
+        case .scheduledStatusFailed: "Scheduled for"
+        case .autoDeleteLimit: "Effective from"
+        case .moderationNotice, .appealDecided: "Expires"
         default: "Closure date"
         }
     }

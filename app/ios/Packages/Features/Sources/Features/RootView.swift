@@ -43,6 +43,8 @@ public struct RootView: View {
     /// The host being signed in to, while a sign-in runs.
     @State private var signingIn: String?
     @State private var signInFailure: SignInFailure?
+    @State private var signOutFailed = false
+    @State private var toldPostingUnavailable = false
 
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.openWindow) private var openWindow
@@ -89,6 +91,12 @@ public struct RootView: View {
         shownContext.flatMap { session.notifications(in: $0) }
     }
 
+    /// Nil until the shown account's list was read from the store.
+    private var unread: Int? {
+        if let notifications, !notifications.hasReadStore { return nil }
+        return session.unreadNotifications
+    }
+
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
         guard let context = shownContext else { return nil }
         if destination == .home { return session.model(of: .home, in: context) }
@@ -105,10 +113,12 @@ public struct RootView: View {
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
             hasUnsentWork: { account in
-                guard let outbox = session.outbox else { return false }
+                guard let outbox = session.outbox else { return session.postingUnavailable }
                 return (try? outbox.hasWork(in: account.context)) ?? true
             },
-            signOut: { account in Task { await session.signOut(account) } }
+            signOut: { account in
+                Task { do { try await session.signOut(account) } catch { signOutFailed = true } }
+            }
         )
     }
 
@@ -324,113 +334,112 @@ public struct RootView: View {
     }
 
     public var body: some View {
-        accountPrompts(start)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let call = session.voiceCalls.current, let entry = call.join,
-                    navigation.selection != .destination(.voice) || shownContext != call.account.context
-                {
-                    HStack {
-                        Button {
-                            shownAccount = call.account.id
-                            socialPaths[call.account.context, .voice] = []
-                            navigation.select(
-                                tab: .destination(.voice),
-                                in: session.navigationLayout(in: call.account.context, compact: isCompact))
-                        } label: {
-                            Label("Return to Voice Chat", systemImage: "phone.fill").lineLimit(1)
-                        }
-                        Spacer()
-                        if call.mic {
-                            Button("Mute", systemImage: "mic.slash") { call.microphone(false) }
-                                .labelStyle(.iconOnly)
-                        }
-                        Button("Leave", systemImage: "phone.down.fill", role: .destructive) { call.stop(notify: true) }
-                            .labelStyle(.iconOnly)
-                    }
-                    .id(entry.session)
-                    .padding(.horizontal)
-                    .frame(minHeight: 44)
-                    .background(.bar)
-                }
+        // The bar takes its own room above the tabs. As an inset of theirs it would cover the navigation bars inside
+        // them, which only the container that holds them can move. The tabs keep their place, with or without it.
+        VStack(spacing: 0) {
+            if let call = session.voiceCalls.current, let entry = call.join,
+                CallBar.isNeeded(for: call.account.context, in: shownContext, at: navigation.selection)
+            {
+                CallBar(call: call) { open(call) }.id(entry.session)
             }
-            .task(id: session.social(in: shownContext).map(ObjectIdentifier.init)) {
-                await session.social(in: shownContext)?.observe()
+            accountPrompts(start)
+        }
+        .task(id: session.social(in: shownContext).map(ObjectIdentifier.init)) {
+            await session.social(in: shownContext)?.observe()
+        }
+        .modifier(
+            PostingPresentation(
+                session: session,
+                openMessage: { id in
+                    guard let shownContext, navigation.selection == .destination(.directMessages),
+                        socialPaths[shownContext, .directMessages].isEmpty
+                    else { return }
+                    socialPaths[shownContext, .directMessages] = [.thread(id)]
+                }, account: session.account(of: shownContext))
+        )
+        .task(id: scenePhase == .active ? shownContext : nil) {
+            guard scenePhase == .active, let social = session.social(in: shownContext) else { return }
+            guard let feeds = social.feeds else { return }
+            let refreshes = await feeds.refreshes(for: .reconnect)
+            async let observing: Void = social.watchMessages()
+            if navigation.selection != .destination(.directMessages) {
+                _ = try? await feeds.load(.conversations, cursor: nil, pages: 1)
             }
-            .modifier(
-                PostingPresentation(
-                    session: session,
-                    openMessage: { id in
-                        guard let shownContext, navigation.selection == .destination(.directMessages),
-                            socialPaths[shownContext, .directMessages].isEmpty
-                        else { return }
-                        socialPaths[shownContext, .directMessages] = [.thread(id)]
-                    }, account: session.account(of: shownContext))
-            )
-            .task(id: scenePhase == .active ? shownContext : nil) {
-                guard scenePhase == .active, let social = session.social(in: shownContext) else { return }
-                guard let feeds = social.feeds else { return }
-                let refreshes = await feeds.refreshes(for: .reconnect)
-                async let observing: Void = social.watchMessages()
+            for await _ in refreshes {
+                // The list of messages reads again as far as the reader had loaded it, now or when it is back.
+                social.touch(.conversations)
                 if navigation.selection != .destination(.directMessages) {
-                    try? await feeds.load(.conversations, cursor: nil)
+                    _ = try? await feeds.load(.conversations, cursor: nil, pages: 1)
                 }
-                for await _ in refreshes {
-                    try? await feeds.load(.conversations, cursor: nil)
-                }
-                await observing
             }
-            // The user stream carries both home and notifications, even when neither tab is visible.
-            .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
-                guard scenePhase == .active, let notifications else { return }
-                async let observation: Void = notifications.observe()
-                await session.model(of: .home, in: notifications.context)?.followWhileVisible()
-                await observation
+            await observing
+        }
+        // The user stream carries both home and notifications, even when neither tab is visible.
+        .task(id: scenePhase == .active ? notifications.map(ObjectIdentifier.init) : nil) {
+            guard scenePhase == .active, let notifications else { return }
+            async let observation: Void = notifications.observe()
+            await session.model(of: .home, in: notifications.context)?.followWhileVisible()
+            await observation
+        }
+        .onChange(of: unread, initial: true) { _, count in if let count { session.showUnread?(count) } }
+        .onAppear {
+            if let account = session.account(of: windowContext) { shownAccount = account.id }
+            windowContext = shownContext
+        }
+        .onChange(of: shownContext) { _, context in
+            windowContext = context
+            if context != nil {
+                onboarding.address = ""
+                initialAddress = ""
+            } else {
+                serverLookup = nil
             }
-            .onAppear {
-                if let account = session.account(of: windowContext) { shownAccount = account.id }
-                windowContext = shownContext
-            }
-            .onChange(of: shownContext) { _, context in
-                windowContext = context
-                if context != nil {
-                    onboarding.address = ""
-                    initialAddress = ""
-                } else {
-                    serverLookup = nil
-                }
-                switchingAccounts = false
-                accountChoice = nil
-            }
-            .task(id: scenePhase == .active ? session.pendingNotification?.tap : nil) {
-                guard scenePhase == .active, let destination = session.pendingNotification else { return }
-                receive(destination)
-            }
-            .task(id: resolvingNotification?.tap) {
-                guard let destination = resolvingNotification else { return }
-                await resolve(destination)
-            }
-            .modifier(ReaderDisplay(account: session.account(of: shownContext), session: session))
-            .task { await session.refreshInstance() }
-            .onChange(of: serverLookup?.restorableAddress) { _, address in
-                serverAddress = address ?? ""
-            }
-            .onChange(of: serverLookup == nil) { _, isClosed in
-                isLookingUpAServer = !isClosed
-            }
-            .onAppear(perform: restoreServerLookup)
-            .onAppear(perform: dropRemovedContexts)
-            .onChange(of: remainingContexts) { dropRemovedContexts() }
-            .onChange(of: layout) {
-                tabsChangedAt = .now
-                if savedNavigation != nil { savedNavigation = navigation.rawValue }
-            }
+            switchingAccounts = false
+            accountChoice = nil
+        }
+        .task(id: scenePhase == .active ? session.pendingNotification?.tap : nil) {
+            guard scenePhase == .active, let destination = session.pendingNotification else { return }
+            receive(destination)
+        }
+        .task(id: resolvingNotification?.tap) {
+            guard let destination = resolvingNotification else { return }
+            await resolve(destination)
+        }
+        .modifier(ReaderDisplay(account: session.account(of: shownContext), session: session))
+        .onChange(of: serverLookup?.restorableAddress) { _, address in
+            serverAddress = address ?? ""
+        }
+        .onChange(of: serverLookup == nil) { _, isClosed in
+            isLookingUpAServer = !isClosed
+        }
+        .onAppear(perform: restoreServerLookup)
+        .onAppear(perform: dropRemovedContexts)
+        .onChange(of: remainingContexts) { dropRemovedContexts() }
+        .onChange(of: layout) {
+            tabsChangedAt = .now
+            if savedNavigation != nil { savedNavigation = navigation.rawValue }
+        }
+    }
+
+    private func open(_ call: VoiceModel) {
+        shownAccount = call.account.id
+        socialPaths[call.account.context, .voice] = []
+        navigation.select(
+            tab: .destination(.voice), in: session.navigationLayout(in: call.account.context, compact: isCompact))
     }
 
     private func signInErrors(_ content: some View, inSheet: Bool = false) -> some View {
         content
             .alert(
                 "Could Not Sign In", isPresented: isShowingSignInFailure(inSheet: inSheet), presenting: signInFailure,
-                actions: { _ in Button("OK", role: .cancel) {} },
+                actions: { failure in
+                    if failure.error.canRetry {
+                        Button("Try Again") { retrySignIn(to: failure.host ?? shownContext?.host ?? "") }
+                        Button("Cancel", role: .cancel) { Task { await session.abandonSignIn() } }
+                    } else {
+                        Button("OK", role: .cancel) {}
+                    }
+                },
                 message: { failure in Text(failure.message) }
             )
     }
@@ -452,6 +461,23 @@ public struct RootView: View {
                     )
                 }
             )
+            .alert("Could Not Sign Out", isPresented: $signOutFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("The account is still on this device. Check the space available and try again.")
+            }
+            .alert(
+                "Posting Is Unavailable",
+                isPresented: Binding(
+                    get: { session.postingUnavailable && !toldPostingUnavailable },
+                    set: { if !$0 { toldPostingUnavailable = true } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(
+                    "The app could not open your drafts and unsent posts. They are still on this device. Check the space available, then close the app and open it again."
+                )
+            }
             .onOpenURL { url in
                 if LoginLink(parsing: url.absoluteString) != nil {
                     receiveLoginLink(url.absoluteString)
@@ -523,10 +549,25 @@ public struct RootView: View {
             shownAccount = account.id
             serverLookup = nil
         } catch let error as SignInError {
-            signInFailure = SignInFailure(error: error)
+            signInFailure = SignInFailure(error: error, host: ReaderContext(origin: origin).host)
         } catch {
             // Only the user closing the browser's sheet ends a sign-in silently; anything else is told.
             if case .failed(let failure) = BrowserSignInEnd(error) { signInFailure = SignInFailure(error: failure) }
+        }
+    }
+
+    /// Goes on with a sign-in that the server has already accepted.
+    private func retrySignIn(to host: String) {
+        guard signingIn == nil else { return }
+        signingIn = host
+        Task {
+            defer { signingIn = nil }
+            do throws(SignInError) {
+                shownAccount = try await session.retrySignIn().id
+                serverLookup = nil
+            } catch {
+                signInFailure = SignInFailure(error: error, host: host)
+            }
         }
     }
 

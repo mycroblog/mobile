@@ -52,13 +52,38 @@ nonisolated struct ShareInput: Sendable {
         !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    var canPost: Bool {
-        account != nil && hasText && !draft.text.utf8.contains(0) && draft.language.count <= 35
-            && draft.media.count <= 4 && !requiresDescriptions && visibilities.contains(draft.visibility)
-            && draft.text.count <= (account?.postingDefaults?.limit ?? Int.max)
-            && (draft.visibility != .direct
-                || draft.text.split(whereSeparator: \.isWhitespace).contains { $0.hasPrefix("@") && $0.count > 1 })
+    /// Why Post is off.
+    enum Obstacle: Equatable {
+        case account, empty, tooLong, descriptions, recipient, unsupported
     }
+
+    /// The characters left, as the server counts them, or nil while its limit is not known.
+    var remaining: Int? {
+        account?.postingDefaults?.limit.map {
+            $0 - draft.text.unicodeScalars.count - draft.spoilerText.unicodeScalars.count
+        }
+    }
+
+    /// The first thing that keeps the post from being sent, or nil when it can be.
+    var obstacle: Obstacle? {
+        if account == nil { return .account }
+        if !hasText && draft.media.isEmpty { return .empty }
+        if let remaining, remaining < 0 { return .tooLong }
+        if requiresDescriptions { return .descriptions }
+        if draft.visibility == .direct, !namesRecipient { return .recipient }
+        if draft.text.utf8.contains(0) || draft.language.count > 35 || draft.media.count > 4
+            || !visibilities.contains(draft.visibility)
+        {
+            return .unsupported
+        }
+        return nil
+    }
+
+    private var namesRecipient: Bool {
+        draft.text.split(whereSeparator: \.isWhitespace).contains { $0.hasPrefix("@") && $0.count > 1 }
+    }
+
+    var canPost: Bool { obstacle == nil }
 
     mutating func add(text: String) throws {
         guard !text.utf8.contains(0) else { throw Failure.unsupported }

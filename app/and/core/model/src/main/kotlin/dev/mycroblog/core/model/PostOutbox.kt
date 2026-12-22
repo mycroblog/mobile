@@ -1,6 +1,8 @@
 package dev.mycroblog.core.model
 
+import java.io.File
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -15,6 +17,8 @@ data class DraftMedia(
     val remoteId: String? = null,
     val focus: DraftFocus? = null,
     val storedFocus: DraftFocus? = null,
+    /** The server's picture of a medium it already has. */
+    val preview: String? = null,
 )
 
 @Serializable
@@ -37,8 +41,14 @@ data class PostDraft(
     val quotedStatusId: String? = null,
     val article: ArticleDraft? = null,
     val policy: DraftPolicy? = null,
+    /** The ETag of the server draft this was read from, or null when it is not known. */
     val serverVersion: String? = null,
-    val savedArticleId: String? = null,
+    /** The server draft that this one replaces when it is saved, published or scheduled. */
+    @SerialName("savedArticleId") val serverDraftId: String? = null,
+    /** The published post or article that this one is the new content of. */
+    val editedPostId: String? = null,
+    /** When the person wants it published, or null for now. */
+    val scheduledAt: Long? = null,
     val refusalId: String? = null,
     val incoming: Boolean = false,
     val sharedReply: String? = null,
@@ -63,7 +73,13 @@ data class PostDraft(
     val validQuote: Boolean get() = visibility in quoteAudiences
 }
 
-enum class PostFailure { EXPIRED, REJECTED, MEDIA, SIGN_IN, DRAFT }
+enum class PostFailure { EXPIRED, REJECTED, MEDIA, SIGN_IN, DRAFT, CONFLICT, GONE, SCHEDULE }
+
+/** What the queue does with a draft. */
+enum class DeliveryKind { PUBLISH, SAVE, SCHEDULE, EDIT, DELETE_DRAFT }
+
+/** The [time] is when a [DeliveryKind.SCHEDULE] publishes. */
+data class Delivery(val kind: DeliveryKind = DeliveryKind.PUBLISH, val time: Long? = null)
 
 /** A pending post until delivered, or an unsent one when [failure] is set. */
 data class OutgoingPost(
@@ -73,6 +89,9 @@ data class OutgoingPost(
     val createdAt: Long,
     val failure: PostFailure? = null,
     val reason: String? = null,
+    val delivery: Delivery = Delivery(),
+    /** How much of the attachments has been sent, from 0 to 1, while they are being sent. */
+    val progress: Float? = null,
 )
 
 /** Local drafts and the durable send queue of a signed-in account (ADR-0008 §6). */
@@ -83,10 +102,19 @@ interface PostOutbox {
 
     suspend fun discardDraft(context: ReaderContext, draftId: String?)
 
+    /** The copy on this device of a medium, or null when only the server has it. */
+    fun file(context: ReaderContext, media: DraftMedia): File?
+
     suspend fun importMedia(context: ReaderContext, uriString: String): DraftMedia
 
     /** An incoming share has its own draft, independent of the account's unsent new post. */
-    suspend fun enqueue(context: ReaderContext, replyId: String?, draft: PostDraft, draftId: String? = replyId): String
+    suspend fun enqueue(
+        context: ReaderContext,
+        replyId: String?,
+        draft: PostDraft,
+        draftId: String? = replyId,
+        delivery: Delivery = Delivery(),
+    ): String
 
     fun observe(context: ReaderContext): Flow<List<OutgoingPost>>
 
@@ -94,6 +122,9 @@ interface PostOutbox {
     suspend fun redraft(context: ReaderContext, replyId: String?, draft: PostDraft): String
 
     suspend fun retry(context: ReaderContext, id: String)
+
+    /** Stops sending and keeps the post as an unsent draft. */
+    suspend fun cancel(context: ReaderContext, id: String)
 
     suspend fun discard(context: ReaderContext, id: String)
 }

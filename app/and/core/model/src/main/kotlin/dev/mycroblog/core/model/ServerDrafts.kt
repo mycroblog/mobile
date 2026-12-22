@@ -4,7 +4,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ArticleDraft(val title: String = "", val summary: String = "", val tags: String = "")
+data class ArticleDraft(val title: String = "", val summary: String = "", val tags: String = "") {
+    val hashtags: List<String> get() = tags.split(' ', ',', '\n').filter { it.isNotBlank() }
+}
 
 @Serializable
 data class Article(val title: String, val summary: String, val body: String)
@@ -24,6 +26,7 @@ data class DraftRule(val automatic: String, val manual: String? = null)
 @Serializable
 data class DraftPolicy(val reply: DraftRule? = null, val boost: DraftRule? = null, val quote: DraftRule? = null)
 
+/** The [failure] says why its last schedule published nothing: a reason of the API, or empty for an unknown one. */
 @Serializable
 data class ServerDraft(
     val id: String,
@@ -31,8 +34,7 @@ data class ServerDraft(
     val reply: String?,
     val updated: Long,
     val scheduled: Long?,
-    val outcome: String?,
-    val etag: String? = null,
+    val failure: String?,
 )
 
 data class DraftPage(val rows: List<ServerDraft> = emptyList(), val loaded: Boolean = false, val more: Boolean = false)
@@ -47,18 +49,18 @@ interface ServerDrafts {
     fun observe(reader: ReaderContext): Flow<DraftPage>
     suspend fun refresh(reader: ReaderContext, older: Boolean = false)
     suspend fun get(reader: ReaderContext, id: String): ServerDraft
-    suspend fun save(
-        reader: ReaderContext,
-        draft: PostDraft,
-        reply: String?,
-        key: String,
-        existing: ServerDraft? = null,
-    ): ServerDraft
+
+    /** Creates a server draft, or replaces the one that [draft] names if nobody changed it since. */
+    suspend fun save(reader: ReaderContext, draft: PostDraft, reply: String?, key: String): ServerDraft
     suspend fun act(reader: ReaderContext, id: String, action: DraftAction, key: String)
-    suspend fun article(reader: ReaderContext, id: String): PostDraft
-    suspend fun edit(reader: ReaderContext, id: String, draft: PostDraft, key: String)
+
+    /** What the author typed of a published post or article, to edit it. */
+    suspend fun source(reader: ReaderContext, id: String): PostDraft
     suspend fun preview(reader: ReaderContext, draft: PostDraft): ArticlePreview
     suspend fun insertImage(reader: ReaderContext, media: DraftMedia): String
 }
 
 class DraftConflict : Exception()
+
+/** The draft or post is no longer on the server. */
+class DraftGone : Exception()

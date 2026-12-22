@@ -167,7 +167,7 @@ internal suspend fun HttpClient.community(feed: SocialFeed, cursor: String?): Co
                     val counts = api.getNotificationRequestSummary().socialResult()
                     add(
                         CommunityEntry(
-                            "summary",
+                            REQUEST_SUMMARY,
                             CommunityDetails.RequestSummary(counts.accountsCount, counts.notificationsCount),
                         ),
                     )

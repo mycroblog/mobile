@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,10 +27,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ProgressButton
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignInSource
+import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
 import dev.mycroblog.feature.timeline.api.LocalTimelineKey
@@ -65,7 +67,11 @@ sealed interface HomeUiState {
 }
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(accounts: Accounts) : ViewModel() {
+class HomeViewModel @Inject constructor(accounts: Accounts, signIn: SignInSource) : ViewModel() {
+    val signingIn: StateFlow<Boolean> = signIn.status
+        .map { it is SignInStatus.InProgress }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
+
     val uiState: StateFlow<HomeUiState> = accounts.shown
         .map { shown ->
             when (shown) {
@@ -106,16 +112,26 @@ internal fun HomeRoute(
     onOpenMedia: (MediaViewerKey) -> Unit,
     onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
+    onLanguages: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(uiState, onChooseServer, onOpenTimeline, onSignIn = onSignIn, onUp = onUp) { handle ->
+    val signingIn by viewModel.signingIn.collectAsStateWithLifecycle()
+    HomeScreen(
+        uiState,
+        onChooseServer,
+        onOpenTimeline,
+        onSignIn = onSignIn,
+        signingIn = signingIn,
+        onUp = onUp,
+    ) { handle ->
         PublicTimelineRoute(
             title = stringResource(R.string.home_timeline_title),
             viewModel = hiltViewModel<HomeTimelineViewModel>(),
             onUp = onUp,
             onOpenThread = onOpenThread,
             onTag = onTag,
+            onLanguages = onLanguages,
             onCompose = onCompose,
             onOpenMedia = onOpenMedia,
             subtitle = stringResource(R.string.home_signed_in_message, handle.isolated()),
@@ -130,6 +146,7 @@ fun HomeScreen(
     onOpenTimeline: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
     onSignIn: (ServerAddress) -> Unit = {},
+    signingIn: Boolean = false,
     onUp: (() -> Unit)? = null,
     timeline: @Composable (String) -> Unit,
 ) {
@@ -154,6 +171,7 @@ fun HomeScreen(
             ),
             action = stringResource(R.string.home_sign_in),
             onAction = { onSignIn(uiState.server) },
+            busy = signingIn,
             secondary = uiState.firstTimeline?.let { stringResource(it.openLabel) },
             onSecondary = { uiState.firstTimeline?.let { onOpenTimeline(it.key) } },
             modifier = modifier,
@@ -166,6 +184,7 @@ fun HomeScreen(
             message = stringResource(R.string.home_needs_sign_in_message, uiState.handle.isolated()),
             action = stringResource(R.string.home_sign_in_again),
             onAction = { onSignIn(uiState.server) },
+            busy = signingIn,
             modifier = modifier,
             onUp = onUp,
         )
@@ -195,6 +214,7 @@ private fun HomeMessage(
     modifier: Modifier = Modifier,
     action: String? = null,
     onAction: () -> Unit = {},
+    busy: Boolean = false,
     secondary: String? = null,
     onSecondary: () -> Unit = {},
     onUp: (() -> Unit)? = null,
@@ -227,7 +247,7 @@ private fun HomeMessage(
                     textAlign = TextAlign.Center,
                 )
             }
-            if (action != null) Button(onClick = onAction) { Text(action) }
+            if (action != null) ProgressButton(action, busy, onClick = onAction)
             if (secondary != null) OutlinedButton(onClick = onSecondary) { Text(secondary) }
         }
     }

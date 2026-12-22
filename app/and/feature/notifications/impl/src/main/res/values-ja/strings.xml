@@ -1,51 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notifications_title">通知</string>
-    <string name="notifications_account">アカウント</string>
     <string name="notifications_choose">通知を選択してください</string>
     <string name="notifications_none">通知はまだありません</string>
     <string name="notifications_retry">再試行</string>
-    <string name="notifications_failed">通知を更新できませんでした</string>
-    <string name="notifications_mark_failed">通知を既読にできませんでした</string>
-    <string name="notifications_older">過去の通知を読み込む</string>
     <string name="notifications_unread">未読</string>
     <string name="notifications_profile">プロフィールを表示</string>
-    <string name="notifications_gone">このアカウントは利用できません</string>
-    <string name="notifications_unknown">誰か</string>
-    <string name="notifications_mention">%1$sさんがあなたにメンションしました</string>
-    <string name="notifications_favourite">%1$sさんがあなたの投稿をお気に入りに登録しました</string>
-    <string name="notifications_boost">%1$sさんがあなたの投稿をブーストしました</string>
-    <string name="notifications_follow">%1$sさんにフォローされました</string>
-    <string name="notifications_follow_request">%1$sさんからフォローリクエストが届きました</string>
-    <string name="notifications_follow_accepted">%1$sさんがフォローリクエストを承認しました</string>
-    <string name="notifications_quote">%1$sさんがあなたの投稿を引用しました</string>
-    <string name="notifications_reaction">%1$sさんがあなたの投稿にリアクションしました</string>
-    <string name="notifications_status">%1$sさんが投稿しました</string>
-    <string name="notifications_other">%1$s・%2$s</string>
-    <string name="notifications_enable">新着通知のアラートをオンにする</string>
-    <string name="notifications_requests">リクエスト</string>
+    <string name="notifications_enable">通知を受け取る</string>
+    <string name="notifications_requests">保留中の通知</string>
     <string name="notifications_mark_all">すべて既読にする</string>
     <string name="notifications_confirm_all">すべての端末で、最新の通知までを既読にしますか？</string>
     <string name="notifications_dismiss">通知を消す</string>
-    <string name="notifications_confirm_dismiss">すべての端末からこの通知を消しますか？</string>
     <string name="notifications_filtered">フィルターに一致：%1$s</string>
     <string name="notifications_all">すべて</string>
     <string name="notifications_mentions">メンション</string>
     <plurals name="notifications_held">
-        <item quantity="other">保留中の通知%1$d件（%2$dアカウントから）</item>
+        <item quantity="other">保留中の通知%1$d件</item>
     </plurals>
-    <string name="notifications_follows">フォローリクエスト（%1$s）</string>
-    <string name="notifications_interactions">承認待ち（%1$s）</string>
     <string name="notifications_done">承認済み</string>
     <string name="notifications_declined">拒否済み</string>
     <string name="notifications_follow_back">フォローバック</string>
     <string name="notifications_approve">承認</string>
     <string name="notifications_decline">拒否</string>
-    <string name="notifications_confirm_group">すべての端末からこのグループの通知をすべて消しますか？</string>
-    <plurals name="notifications_group">
-        <item quantity="other">%1$sさんとほか%2$d人</item>
-    </plurals>
-    <string name="notifications_follow_queued">フォローの送信待ち</string>
     <string name="notifications_notice_unavailable">この通知は利用できなくなりました。</string>
     <string name="notifications_retention">投稿の保存期間の設定</string>
+    <string name="notifications_enable_help">アプリを閉じているときも、新しい通知をお知らせします。</string>
+    <string name="notifications_turn_on">オンにする</string>
+    <string name="notifications_not_now">今はしない</string>
+    <string name="notifications_dismissed">通知を消しました</string>
+    <string name="notifications_undo">元に戻す</string>
+    <string name="notifications_no_mentions">メンションはまだありません</string>
+    <string name="notifications_waiting">対応待ち</string>
+    <plurals name="notifications_follow_requests">
+        <item quantity="other">フォローリクエスト%1$s件</item>
+    </plurals>
+    <plurals name="notifications_interaction_requests">
+        <item quantity="other">承認待ちの返信・ブースト・引用%1$s件</item>
+    </plurals>
+    <string name="notifications_following">フォロー中</string>
+    <string name="notifications_decline_question">このリクエストを拒否しますか？</string>
+    <plurals name="notifications_show_all">
+        <item quantity="other">%1$d人をすべて表示</item>
+    </plurals>
+    <string name="notifications_show_less">折りたたむ</string>
+    <string name="notifications_export">データをエクスポート</string>
+    <string name="notice_export_until">%1$sまでデータをエクスポートできます。</string>
+    <plurals name="notice_retention">
+        <item quantity="other">%2$sから、%1$d日より前の投稿が削除されます。</item>
+    </plurals>
+    <plurals name="notice_followers_lost">
+        <item quantity="other">フォロワーが%1$d人減りました。</item>
+    </plurals>
+    <plurals name="notice_following_lost">
+        <item quantity="other">%1$dアカウントのフォローが解除されました。</item>
+    </plurals>
+    <string name="notice_draft_restricted">アカウントが制限されています。</string>
+    <string name="notice_draft_reply">返信先の投稿を利用できません。</string>
+    <string name="notice_draft_quote">引用元の投稿を利用できません。</string>
+    <string name="notice_draft_media">添付ファイルを利用できません。</string>
+    <string name="notice_draft_invalid">投稿の内容がサーバーの条件を満たしていません。</string>
+    <string name="notice_draft_rejected">サーバーに投稿を拒否されました。</string>
+    <string name="notice_move_followed">新しいアカウントをフォローしました。</string>
+    <string name="notice_move_requested">新しいアカウントにフォローリクエストを送りました。</string>
+    <string name="notice_move_blocking">新しいアカウントをブロックしているため、フォローしていません。</string>
+    <string name="notice_move_blocked">新しいアカウントにブロックされているため、フォローしていません。</string>
+    <string name="notice_move_muted">引っ越し先のサーバーをミュートしているため、フォローしていません。</string>
+    <string name="notice_appeal_pending">異議申し立ては審査中です。</string>
+    <string name="notice_appeal_upheld">決定は変わりませんでした。</string>
+    <string name="notice_appeal_overturned">決定は取り消されました。</string>
+    <string name="notice_emoji_approved">承認されました</string>
+    <string name="notice_emoji_rejected">却下されました</string>
+    <string name="notice_emoji_withdrawn">取り下げられました</string>
+    <string name="notice_emoji_lapsed">審査されないまま期限が切れました</string>
+    <string name="notice_closure_announced">このサーバーは終了する予定です。</string>
+    <string name="notice_closure_rescheduled">終了日が変更されました。</string>
+    <string name="notice_closure_withdrawn">サーバーの終了は取りやめになりました。</string>
+    <string name="notice_severed_domain">ご利用のサーバーと相手のサーバーとの接続が停止されました。</string>
+    <string name="notice_severed_account">アカウントが凍結されました。</string>
+    <string name="notice_severed_allowlist">ご利用のサーバーは、承認したサーバーとだけ接続するようになりました。</string>
+    <string name="notice_planned">%1$sに投稿する予定でした。</string>
+    <string name="notice_until">%1$sまで</string>
+    <string name="notice_pay_by">%1$sまでにお支払い方法を更新してください。</string>
+    <string name="notice_plan_ends">%1$sに終了</string>
+    <string name="notice_closes">終了日：%1$s</string>
 </resources>

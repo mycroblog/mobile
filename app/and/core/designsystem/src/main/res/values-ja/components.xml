@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="state_no_answer">サーバーが応答しませんでした。接続を確かめて、もう一度お試しください。</string>
+    <string name="state_unexpected">問題が発生しました。もう一度お試しください。</string>
+    <string name="state_rate_limited">操作が多すぎます。少し待ってから、もう一度お試しください。</string>
+    <string name="state_not_offered">このサーバーでは提供されなくなりました。</string>
+    <string name="state_retry">再試行</string>
+    <string name="menu_more">その他の操作</string>
+    <string name="form_close">閉じる</string>
+    <string name="form_discard_title">変更を破棄しますか？</string>
+    <string name="form_discard">破棄</string>
+    <string name="form_keep_editing">編集を続ける</string>
+    <string name="time_now">たった今</string>
+    <string name="post_read_article">記事を読む</string>
+    <plurals name="voice_participants">
+        <item quantity="other">%d人が参加中</item>
+    </plurals>
+    <string name="voice_ended">このボイスルームは終了しました</string>
+    <string name="voice_join">参加</string>
+    <string name="poll_vote">投票</string>
+    <plurals name="poll_votes">
+        <item quantity="other">%d票</item>
+    </plurals>
+    <plurals name="poll_people">
+        <item quantity="other">%d人が投票</item>
+    </plurals>
+    <string name="poll_closed">終了</string>
+    <string name="poll_closes">%1$sに終了</string>
+    <string name="poll_own">自分の投票</string>
+    <string name="language_search">言語を検索</string>
+    <string name="language_none">一致する言語はありません</string>
+    <!-- How many characters were typed, and how many the server takes. -->
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">クリア</string>
+</resources>

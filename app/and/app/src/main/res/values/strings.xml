@@ -29,10 +29,25 @@
     <string name="sign_in_refused_reason">The server refused the sign-in: %1$s</string>
 
     <string name="share_choose_account">Choose an account to post from</string>
+    <string name="share_open">Open mycroblog</string>
+    <string name="share_sign_in_again">Sign in again</string>
     <string name="share_close">Close</string>
     <string name="share_sign_in">Sign in to mycroblog before sharing.</string>
     <string name="share_invalid">Could not open this share. Share text, a link or up to four images, videos or audio files.</string>
     <string name="share_too_large">Shared files must total 512 MiB or less. Choose smaller files and share again.</string>
     <string name="destination_events">Events</string>
     <string name="destination_voice">Voice chat</string>
+    <plurals name="message_count">
+        <item quantity="one">%1$d conversation with unread messages</item>
+        <item quantity="other">%1$d conversations with unread messages</item>
+    </plurals>
+    <string name="sign_in_not_saved">This device could not save the account. Free up some storage, then sign in again.</string>
+    <!-- %1$s is the server, such as example.social. -->
+    <string name="sign_in_unread_title">You signed in to %1$s, but your account could not be loaded</string>
+    <string name="sign_in_retry">Try again</string>
+    <string name="sign_in_expired_title">Sign in again</string>
+    <!-- %1$s is the account, such as @alice@example.social. -->
+    <string name="sign_in_expired_message">Your sign-in for %1$s has ended, and its notifications have stopped.</string>
+    <string name="sign_in_again">Sign in</string>
+    <string name="sign_in_later">Later</string>
 </resources>

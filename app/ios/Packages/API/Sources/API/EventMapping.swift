@@ -84,17 +84,32 @@ extension Components.Schemas.EventCreate {
 }
 
 extension Components.Schemas.EventUpdate {
-    package init(_ draft: EventDraft, organizer: Bool) throws {
-        guard let visibility = Components.Schemas.EventVisibility(rawValue: draft.audience.rawValue),
-            let writers = Components.Schemas.EventBoardWriters(rawValue: draft.writers.rawValue)
-        else { throw TimelineLoadError.invalidAnswer }
-        self.init(
-            title: draft.title, description: draft.details, visibility: organizer ? visibility : nil,
-            timeZone: draft.zone, placeDisclosure: draft.discloseToViewers ? .viewers : .approved,
-            capacity: draft.capacity,
-            boardWriters: organizer ? .init(value1: writers) : nil,
-            attendeeApproval: draft.automaticApproval ? .automatic : .manual,
-            places: try draft.places.map { try .init($0) })
+    /// Only what differs from `base`, so that an edit keeps what another organizer changed meanwhile.
+    package init(_ draft: EventDraft, base: EventDraft, organizer: Bool) throws {
+        self.init()
+        if draft.title != base.title { title = draft.title }
+        if draft.details != base.details { description = draft.details }
+        if draft.zone != base.zone { timeZone = draft.zone }
+        if draft.discloseToViewers != base.discloseToViewers {
+            placeDisclosure = draft.discloseToViewers ? .viewers : .approved
+        }
+        if draft.automaticApproval != base.automaticApproval {
+            attendeeApproval = draft.automaticApproval ? .automatic : .manual
+        }
+        if draft.capacity != base.capacity { capacity = draft.capacity }
+        if draft.places != base.places { places = try draft.places.map { try .init($0) } }
+        if organizer, draft.audience != base.audience {
+            guard let value = Components.Schemas.EventVisibility(rawValue: draft.audience.rawValue) else {
+                throw TimelineLoadError.invalidAnswer
+            }
+            visibility = value
+        }
+        if organizer, draft.writers != base.writers {
+            guard let value = Components.Schemas.EventBoardWriters(rawValue: draft.writers.rawValue) else {
+                throw TimelineLoadError.invalidAnswer
+            }
+            boardWriters = .init(value1: value)
+        }
         if case .fixed(let period) = draft.schedule {
             startsAt = period.start
             endsAt = period.end

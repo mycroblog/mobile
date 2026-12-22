@@ -41,6 +41,68 @@ struct PostComposerTests {
         #expect(routes[0].0.storageTarget != routes[1].0.storageTarget)
     }
 
+    /// The server counts code points, so an emoji of several of them takes several characters.
+    @Test func theCounterCountsCodePoints() {
+        var account = author
+        account.postingDefaults = PostingDefaults(visibility: .public, limit: 10)
+        let model = PostComposer(account: account, outbox: RecordingOutbox(), draft: PostDraft()) {}
+        model.draft.text = "👨‍👩‍👧"
+        #expect(model.remaining == 5)
+        model.draft.spoilerText = "e\u{301}"
+        #expect(model.remaining == 3)
+        model.draft.text = "👨‍👩‍👧👨‍👩‍👧"
+        #expect(model.remaining == -2)
+        #expect(!model.canSend)
+    }
+
+    @Test func aDraftCanBeThrownAwayAndDoesNotComeBack() {
+        let outbox = RecordingOutbox()
+        var finished = false
+        let model = PostComposer(account: author, outbox: outbox, draft: PostDraft()) { finished = true }
+        #expect(!model.hasContent)
+        model.draft.text = "@bob "
+        #expect(!model.hasContent)
+        model.draft.text = "@bob hello"
+        #expect(model.hasContent)
+        model.deleteDraft()
+        #expect(model.isFinished)
+        #expect(finished)
+        model.draft.text = "Late change"
+        #expect(outbox.draft(replyTo: nil, in: author.context) == nil)
+    }
+
+    @Test func addingMediaCanBeStopped() async {
+        let model = PostComposer(account: author, outbox: RecordingOutbox(), draft: PostDraft()) {}
+        model.importMedia([
+            {
+                try await Task.sleep(for: .seconds(60))
+                throw CocoaError(.fileReadUnknown)
+            }
+        ])
+        for _ in 0..<100 where !model.isAddingMedia { await Task.yield() }
+        #expect(model.isAddingMedia)
+        #expect(!model.canAttach)
+        model.cancelImport()
+        #expect(!model.isAddingMedia)
+        #expect(model.canAttach)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(model.errorMessage == nil)
+    }
+
+    @Test func aCropKeepsTheFocalPointAndTheEdges() {
+        #expect(FocalCrop.offset(length: 320, window: 160, focus: 0) == 0)
+        #expect(FocalCrop.offset(length: 320, window: 160, focus: 0.25) == -40)
+        #expect(FocalCrop.offset(length: 320, window: 160, focus: 1) == -80)
+        #expect(FocalCrop.offset(length: 160, window: 160, focus: -1) == 0)
+    }
+
+    @Test func postsCarryLanguagesWithoutTheRegion() {
+        #expect(LanguageNames.tag(for: "ja-JP") == "ja")
+        #expect(LanguageNames.tag(for: "en_GB") == "en")
+        #expect(LanguageNames.tag(for: "zh-Hant-TW") == "zh-Hant")
+        #expect(LanguageNames.unique(["ja", "en", "ja"]) == ["ja", "en"])
+    }
+
     @Test func federationRestrictionsCanLeaveNoPermittedQuoteAudience() throws {
         var account = author
         account.permittedVisibilities = [.local, .private, .direct]
@@ -385,12 +447,17 @@ private final class RecordingOutbox: PostOutbox {
     func uploadCover(_ media: DraftMedia, draftID: String, in context: ReaderContext) async throws -> String { "cover" }
     func recover(_ id: String, in context: ReaderContext) throws -> PostDraft { throw CancellationError() }
     func retry(_ id: String, in context: ReaderContext) {}
-    func discard(_ id: String, in context: ReaderContext) {}
+    func cancel(_ id: String, in context: ReaderContext) {}
+    func discard(_ id: String, in context: ReaderContext) {
+        saved.withLock { $0[context] = nil }
+    }
     func hasWork(in context: ReaderContext) -> Bool { false }
 
     @concurrent func stage(_ url: URL, mimeType: String, in context: ReaderContext) async throws -> DraftMedia {
         throw CocoaError(.fileReadUnknown)
     }
+
+    @concurrent func copy(of media: DraftMedia) async throws -> URL { throw CocoaError(.fileReadNoSuchFile) }
 
     func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error> {
         AsyncThrowingStream { $0.finish() }

@@ -3,17 +3,34 @@ import Foundation
 import GeneratedAPI
 
 extension APIClient: VoiceService {
-    public func rooms(history: Bool, tag: String, cursor: String?) async throws -> RoomPage {
+    /// Tells the failures of a call apart, so that it goes on through an outage and ends when the server says so.
+    /// An account that has to sign in again reads as a 401.
+    private func answering<Value>(_ request: () async throws -> Value) async throws -> Value {
+        do {
+            return try await request()
+        } catch let error as TimelineLoadError {
+            throw error
+        } catch {
+            do {
+                throw try Self.timelineError(error)
+            } catch is AuthenticationError {
+                throw TimelineLoadError.problem(title: String(localized: "Sign In Required"), status: 401)
+            }
+        }
+    }
+
+    public func rooms(history: Bool, tag: String, cursor: String?) async throws -> ItemsPage<RoomEntry> {
         if history {
             switch try await generated.listVoiceHistory(query: .init(cursor: cursor)) {
             case .ok(let response):
                 let page = try response.body.json
-                return RoomPage(
-                    page.value2.items.map {
-                        .init(
-                            id: $0.id, title: $0.name, subtitle: "", available: $0.endedAt == nil,
-                            openedAt: $0.openedAt,
-                            endedAt: $0.endedAt, endReason: $0.endReason?.value1.rawValue)
+                return ItemsPage(
+                    page.value2.items.map { room in
+                        var entry = RoomEntry(id: room.id, name: room.name, open: room.endedAt == nil)
+                        entry.openedAt = room.openedAt
+                        entry.endedAt = room.endedAt
+                        entry.endReason = room.endReason?.value1.rawValue
+                        return entry
                     }, cursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
@@ -24,35 +41,42 @@ extension APIClient: VoiceService {
         {
         case .ok(let response):
             let page = try response.body.json
-            return RoomPage(
-                page.value2.items.map {
-                    .init(
-                        id: $0.id, title: $0.name,
-                        subtitle: "@\($0.host.acct) · \($0.participantsCount)/\($0.maxParticipants)")
+            return ItemsPage(
+                page.value2.items.map { room in
+                    var entry = RoomEntry(id: room.id, name: room.name, open: true)
+                    entry.icon = room.icon?.runs ?? []
+                    entry.description = room.description
+                    entry.hashtags = room.hashtags
+                    entry.host = Account(room.host)
+                    entry.count = room.participantsCount
+                    entry.capacity = room.maxParticipants
+                    entry.openedAt = room.openedAt
+                    return entry
                 }, cursor: page.value1.nextCursor)
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }
 
-    public func invitations(_ id: String, cursor: String?) async throws -> RoomPage {
+    public func invitations(_ id: String, cursor: String?) async throws -> ItemsPage<RoomInvitation> {
         switch try await generated.listVoiceInvitations(path: .init(id: id), query: .init(cursor: cursor)) {
         case .ok(let response):
             let page = try response.body.json
-            return RoomPage(
-                page.value2.items.map {
-                    .init(id: $0.account.id, title: "@" + $0.account.acct, subtitle: $0.role.rawValue)
-                }, cursor: page.value1.nextCursor)
+            return ItemsPage(
+                page.value2.items.map { RoomInvitation(account: Account($0.account), speaker: $0.role == .speaker) },
+                cursor: page.value1.nextCursor)
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }
 
-    public func roomSummary(_ id: String) async throws -> RoomPage.Entry {
+    public func roomSummary(_ id: String) async throws -> RoomEntry {
         switch try await generated.getVoiceRoomSummary(path: .init(id: id)) {
         case .ok(let response):
             let value = try response.body.json
-            let detail = [value.host.map { "@" + $0.acct }, value.description].compactMap { $0 }.joined(
-                separator: " · ")
-            return .init(id: id, title: value.name ?? "", subtitle: detail, available: value.state == .open)
+            var entry = RoomEntry(id: id, name: value.name ?? "", open: value.state == .open)
+            entry.icon = value.icon?.runs ?? []
+            entry.description = value.description ?? ""
+            entry.host = value.host.map { Account($0) }
+            return entry
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }
@@ -112,42 +136,45 @@ extension APIClient: VoiceService {
     }
 
     public func heartbeat(_ id: String, session: String) async throws {
-        switch try await generated.sendVoiceHeartbeat(
-            path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString), body: .json(.init(session: session))
-        ) {
-        case .noContent: return
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        try await answering {
+            switch try await generated.sendVoiceHeartbeat(
+                path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString),
+                body: .json(.init(session: session))
+            ) {
+            case .noContent: return
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         }
     }
 
     public func renewGrant(_ id: String, session: String) async throws -> RoomGrant {
-        switch try await generated.refreshVoiceGrant(path: .init(id: id), body: .json(.init(session: session))) {
-        case .ok(let response): return try RoomGrant(response.body.json)
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        try await answering {
+            switch try await generated.refreshVoiceGrant(path: .init(id: id), body: .json(.init(session: session))) {
+            case .ok(let response): return try RoomGrant(response.body.json)
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         }
     }
 
     public func mic(_ id: String, session: String, on: Bool) async throws {
-        switch try await generated.setVoiceMic(
-            path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString),
-            body: .json(.init(session: session, on: on)))
-        {
-        case .noContent: return
-        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        try await answering {
+            switch try await generated.setVoiceMic(
+                path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString),
+                body: .json(.init(session: session, on: on)))
+            {
+            case .noContent: return
+            case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+            }
         }
     }
 
-    public func signal(_ id: String, json: String) async throws {
+    public func signal(_ id: String, json: String, key: String) async throws {
         let value = try JSONDecoder().decode(Components.Schemas.VoiceSignal.self, from: Data(json.utf8))
-        let key = UUID().uuidString
-        while true {
-            try Task.checkCancellation()
+        try await answering {
             switch try await generated.sendVoiceSignal(
                 path: .init(id: id), headers: .init(idempotencyKey: key), body: .json(value))
             {
             case .noContent: return
-            case .default(429, let problem):
-                try await Task.sleep(for: .seconds(max(problem.headers.retryAfter ?? 1, 1)))
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         }
@@ -267,6 +294,12 @@ extension RoomOptions {
     fileprivate var hashtags: [String] { tags.split { $0 == "," || $0.isWhitespace }.map(String.init) }
 }
 
+extension Components.Schemas.VoiceRoomIcon {
+    fileprivate var runs: [ContentRun] {
+        [ContentRun(content: emoji.flatMap { CustomEmoji($0) }.map { .emoji($0) } ?? .text(name))]
+    }
+}
+
 extension RoomInfo {
     init(_ value: Components.Schemas.VoiceRoom) {
         var options = RoomOptions()
@@ -279,12 +312,12 @@ extension RoomInfo {
         options.capacity = value.maxParticipants
         let people = value.participants.map {
             RoomMember(
-                id: $0.account.id, handle: "@" + $0.account.acct, speaker: $0.role == .speaker, host: $0.hosting,
-                cohost: $0.cohosting, hand: $0.handRaised, blocked: $0.blocked, session: $0.session)
+                account: Account($0.account), speaker: $0.role == .speaker, host: $0.hosting, cohost: $0.cohosting,
+                hand: $0.handRaised, blocked: $0.blocked, session: $0.session)
         }
         self.init(
-            id: value.id, options: options, host: "@" + value.host.acct, count: value.participantsCount, people: people,
-            canSpeak: value.canSpeak, hostID: value.host.id)
+            id: value.id, options: options, icon: value.icon?.runs ?? [], host: Account(value.host),
+            count: value.participantsCount, people: people, canSpeak: value.canSpeak)
     }
 }
 

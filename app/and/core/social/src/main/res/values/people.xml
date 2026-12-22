@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_search">Search people on this server</string>
+    <string name="people_none">Nobody found</string>
+    <string name="people_none_hint">Check the spelling. Only people on this server can be invited.</string>
+</resources>

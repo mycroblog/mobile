@@ -33,10 +33,14 @@ class ReaderActions(
     val compose: (replyId: String?) -> Unit,
     val quote: (PostRecord) -> Unit,
     val profile: (String) -> Unit,
+    val voice: (String) -> Unit,
     val reselected: Flow<Unit>,
 )
 
 val LocalReaderActions = staticCompositionLocalOf<ReaderActions?> { null }
+
+/** Whether this device is in a voice chat, whose sound other sound must not stop. */
+val LocalInCall = staticCompositionLocalOf { false }
 
 @Composable
 fun OnTabReselected(onReselect: suspend () -> Unit) {

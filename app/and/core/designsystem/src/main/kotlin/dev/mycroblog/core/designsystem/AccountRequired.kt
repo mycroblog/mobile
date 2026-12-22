@@ -27,8 +27,8 @@ sealed interface AccountAccess {
     /** An account is shown. */
     data object SignedIn : AccountAccess
 
-    /** A server is read without an account; [signIn] signs in to it. */
-    class SignedOut(val signIn: () -> Unit) : AccountAccess
+    /** A server is read without an account; [signIn] signs in to it, unless a sign-in is under way, [signingIn]. */
+    class SignedOut(val signingIn: Boolean, val signIn: () -> Unit) : AccountAccess
 
     /** No server is chosen and no account signed in to; [chooseServer] opens the server screen. */
     class NoServer(val chooseServer: () -> Unit) : AccountAccess
@@ -44,7 +44,7 @@ fun AccountRequired(title: String, access: AccountAccess, modifier: Modifier = M
 
             is AccountAccess.SignedOut -> {
                 AccessMessage(stringResource(R.string.placeholder_signed_out))
-                Button(onClick = access.signIn) { Text(stringResource(R.string.placeholder_sign_in)) }
+                ProgressButton(stringResource(R.string.placeholder_sign_in), access.signingIn, onClick = access.signIn)
             }
 
             is AccountAccess.NoServer -> {

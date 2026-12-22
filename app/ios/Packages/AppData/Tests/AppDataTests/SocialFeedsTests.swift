@@ -104,4 +104,108 @@ struct SocialFeedsTests {
         try await store.forget(context)
         #expect(try await read(.following("one")).entries.isEmpty)
     }
+
+    @Test func removingAnEntryKeepsTheOtherPagesAndTheCursor() async throws {
+        let store = try TimelineStore.inMemory()
+        let people = (1...4).map { Account(id: "\($0)", displayName: [], handle: nil, avatar: nil) }
+        let first = SocialPage(entries: people[..<2].map { .account($0) }, nextCursor: "2")
+        let second = SocialPage(entries: people[2...].map { .account($0) }, nextCursor: "4")
+        try await store.writeSocial(first, feed: .blocks, cursor: nil, in: context)
+        try await store.writeSocial(second, feed: .blocks, cursor: "2", in: context)
+        try await store.removeSocial("3", from: .blocks, in: context)
+        let page = try await store.writer.read { try TimelineStore.socialPage($0, feed: .blocks, in: context) }
+        #expect(page.entries.map(\.id) == ["1", "2", "4"])
+        #expect(page.nextCursor == "4")
+    }
+
+    @Test func recordsKeepTheOrderOfTheServerAndLeaveWithTheAccount() async throws {
+        let store = try TimelineStore.inMemory()
+        func names(in context: ReaderContext) async throws -> [String] {
+            try await store.writer.read {
+                try TimelineStore.socialRecords($0, .lists, id: nil, as: AccountList.self, in: context)
+            }.map(\.value.name)
+        }
+        func save(_ names: [String]) async throws {
+            let lists = names.map { SocialRecord(id: $0, value: AccountList(id: $0, name: $0, count: 0)) }
+            try await store.saveSocial(lists, as: .lists, replacing: true, in: context)
+        }
+        try await save(["z", "a", "m"])
+        #expect(try await names(in: context) == ["z", "a", "m"])
+        try await save(["m", "z"])
+        #expect(try await names(in: context) == ["m", "z"])
+        let other = ReaderContext(origin: context.origin, accountID: "other")
+        #expect(try await names(in: other).isEmpty)
+        try await store.prune(maxEntries: 100)
+        #expect(try await names(in: context) == ["m", "z"])
+        try await store.forget(context)
+        #expect(try await names(in: context).isEmpty)
+    }
+
+    @Test func aStoredProfileComesBackWithoutItsEditableSource() async throws {
+        let store = try TimelineStore.inMemory()
+        var profile = AccountProfile(
+            account: actor, bio: [], followers: 3, following: 0, locked: true, sourceName: "Bob", sourceBio: "Hi")
+        profile.details.fields = [ProfileField(name: "Site", value: [])]
+        profile.details.room = ProfileRoom(id: "room", name: "Chat", role: "host", participants: 2)
+        profile.editor = ProfileDraft()
+        let record = SocialRecord(id: actor.id, value: profile)
+        try await store.saveSocial([record], as: .profile, replacing: false, in: context)
+        let stored = try await store.writer.read {
+            try TimelineStore.socialRecords($0, .profile, id: actor.id, as: AccountProfile.self, in: context)
+        }
+        profile.editor = nil
+        #expect(stored.map(\.value) == [profile])
+    }
+
+    @Test func loadsOfDifferentLanesOverlapWhileAnUpdateWaitsForAll() async throws {
+        let updates = TimelineUpdates()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let (log, note) = AsyncStream<String>.makeStream()
+        let slow = Task {
+            try await updates.run(lane: "slow") {
+                note.yield("slow began")
+                for await _ in gate { break }
+                note.yield("slow ended")
+            }
+        }
+        var events = log.makeAsyncIterator()
+        #expect(await events.next() == "slow began")
+        // This returns although the other lane still waits.
+        try await updates.run(lane: "fast") { note.yield("fast") }
+        #expect(await events.next() == "fast")
+        async let live: Void = updates.run { note.yield("live") }
+        open.yield()
+        #expect(await events.next() == "slow ended")
+        #expect(await events.next() == "live")
+        try await slow.value
+        try await live
+    }
+
+    @Test func eventsAreStoredAndBoardPostsAreTheCanonicalRecords() async throws {
+        let store = try TimelineStore.inMemory()
+        let event = EventInfo(
+            id: "event", settings: EventDraft(schedule: .unchanged), organizer: actor,
+            dates: EventTime(start: Date(timeIntervalSince1970: 100_000)), state: .scheduled)
+        try await store.saveSocial([SocialRecord(id: "event", value: event)], as: .event, replacing: false, in: context)
+        func events() async throws -> [EventInfo] {
+            try await store.writer.read {
+                try TimelineStore.socialRecords($0, .event, id: "event", as: EventInfo.self, in: context)
+            }.map(\.value)
+        }
+        #expect(try await events() == [event])
+        try await store.forgetSocial(.event, id: "event", in: context)
+        #expect(try await events().isEmpty)
+
+        var post = Post(id: "note", accountID: actor.id, createdAt: .now, content: [])
+        func page() -> SocialPage {
+            SocialPage(entries: [.post(TimelineItem(id: post.id, post: post, author: actor))])
+        }
+        try await store.writeSocial(page(), feed: .eventBoard("event"), cursor: nil, in: context)
+        post.eventID = "event"
+        try await store.writeSocial(page(), feed: .bookmarks, cursor: nil, in: context)
+        let board = try await store.writer.read {
+            try TimelineStore.socialPage($0, feed: .eventBoard("event"), in: context)
+        }
+        #expect(board == page())
+    }
 }

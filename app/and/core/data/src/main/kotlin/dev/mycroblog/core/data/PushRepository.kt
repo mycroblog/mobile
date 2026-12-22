@@ -31,7 +31,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The account comes solely from the opaque relay registration. Neither the payload nor the shown account selects it. */
-data class ReceivedPush(val account: SignedInAccount, val notificationId: String?, val title: String?)
+data class ReceivedPush(
+    val account: SignedInAccount,
+    val notificationId: String?,
+    val title: String?,
+    val type: String? = null,
+)
 
 @Singleton
 class PushRepository @Inject constructor(
@@ -67,7 +72,7 @@ class PushRepository @Inject constructor(
                 ),
             )
         }.getOrNull()
-        return ReceivedPush(account, payload?.notificationId, payload?.title?.takeIf { it.isNotBlank() })
+        return ReceivedPush(account, payload?.notificationId, payload?.title?.takeIf { it.isNotBlank() }, payload?.type)
     }
 
     /** Null token means system notifications are off. A failed token lookup must retry instead. */
@@ -168,7 +173,9 @@ class PushRepository @Inject constructor(
 
                 is NetworkResult.Success -> {
                     val same = existing.data.endpoint.toString() == current.relay.endpoint
-                    if (same && existing.data.serverKey == current.serverKey) {
+                    // The set of types grows with the app, and an earlier version subscribed with its own.
+                    val types = existing.data.alerts.toSet() == alerts.toSet()
+                    if (same && types && existing.data.serverKey == current.serverKey) {
                         return existing.data.serverKey
                     }
                 }
@@ -206,13 +213,46 @@ class PushRepository @Inject constructor(
     private fun NetworkResult.Failure.missing() = (error as? NetworkError.Http)?.statusCode == 404
 
     private companion object {
-        val alerts = listOf(
-            NotificationType.MENTION,
-            NotificationType.FAVOURITE,
-            NotificationType.BOOST,
-            NotificationType.FOLLOW,
-        )
         const val RELAY = "https://mobile.mycroblog.dev"
         const val REGISTRATIONS = "/push/registrations"
     }
 }
+
+/**
+ * What arrives as a system notification, the types of shared/fixtures/web-push/alerts.json. The server takes 32 types
+ * at most; the others wait in the app's list.
+ */
+internal val alerts = listOf(
+    NotificationType.MENTION,
+    NotificationType.QUOTE,
+    NotificationType.STATUS,
+    NotificationType.REACTION,
+    NotificationType.FAVOURITE,
+    NotificationType.BOOST,
+    NotificationType.FOLLOW,
+    NotificationType.FOLLOW_REQUEST,
+    NotificationType.FOLLOW_ACCEPTED,
+    NotificationType.REPLY_REQUEST,
+    NotificationType.QUOTE_REQUEST,
+    NotificationType.BOOST_REQUEST,
+    NotificationType.INTERACTION_ACCEPTED,
+    NotificationType.INTERACTION_REJECTED,
+    NotificationType.POLL_CLOSED,
+    NotificationType.SCHEDULED_STATUS_FAILED,
+    NotificationType.ANNOUNCEMENT,
+    NotificationType.ACCOUNT_MOVED,
+    NotificationType.MODERATION_NOTICE,
+    NotificationType.REPORT_RESOLVED,
+    NotificationType.APPEAL_DECIDED,
+    NotificationType.SERVICE_CLOSURE,
+    NotificationType.VOICE_ROOM_STARTED,
+    NotificationType.VOICE_ROOM_INVITED,
+    NotificationType.EVENT_INVITED,
+    NotificationType.EVENT_SCHEDULE_CONFIRMED,
+    NotificationType.EVENT_CHANGED,
+    NotificationType.EVENT_CANCELED,
+    NotificationType.EVENT_REMINDER,
+    NotificationType.EVENT_STARTED,
+    NotificationType.EVENT_ROOM_UNAVAILABLE,
+    NotificationType.EVENT_BOARD_POSTED,
+)

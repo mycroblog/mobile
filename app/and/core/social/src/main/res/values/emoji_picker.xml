@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The picker of emoji is a view: it takes its colors from a theme of the system, which follows the wallpaper. -->
+    <attr name="colorAccent" format="color" />
+    <style name="EmojiPickerLight" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="colorAccent">?android:attr/colorAccent</item>
+    </style>
+    <style name="EmojiPickerDark" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="colorAccent">?android:attr/colorAccent</item>
+    </style>
+</resources>

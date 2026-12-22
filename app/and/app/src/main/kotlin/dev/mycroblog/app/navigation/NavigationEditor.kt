@@ -38,10 +38,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.model.FundingProgress
 import dev.mycroblog.core.model.NavigationOrder
+import dev.mycroblog.feature.settings.impl.ServerInformation
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,22 +139,7 @@ private fun OrderRow(row: TopLevelDestination?, index: Int, layout: NavigationLa
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FundingScreen(
-    meter: FundingProgress,
-    context: dev.mycroblog.core.model.ReaderContext,
-    up: (() -> Unit)?,
-) {
-    var section by androidx.compose.runtime.saveable.rememberSaveable(context.key) {
-        androidx.compose.runtime.mutableStateOf<dev.mycroblog.core.model.AccountSection?>(null)
-    }
-    val active = section?.takeIf {
-        it == dev.mycroblog.core.model.AccountSection.ABOUT ||
-            it == dev.mycroblog.core.model.AccountSection.RESTRICTIONS
-    }
-    if (active != null) {
-        dev.mycroblog.feature.settings.impl.InformationPage(context, active) { section = null }
-        return
-    }
+internal fun FundingScreen(meter: FundingProgress, origin: String, up: (() -> Unit)?, navigate: (NavKey) -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.destination_funding)) },
@@ -160,17 +147,18 @@ internal fun FundingScreen(
         )
     }) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(padding).verticalScroll(rememberScrollState()),
         ) {
-            Text(meter.month, style = MaterialTheme.typography.titleLarge)
-            LinearProgressIndicator(progress = {
-                (meter.percent / 100f).coerceIn(0f, 1f)
-            }, modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.funding_progress, meter.percent))
-            if (meter.covered) Text(stringResource(R.string.funding_covered))
-            if (meter.estimated) Text(stringResource(R.string.funding_estimated))
-            dev.mycroblog.feature.settings.impl.PublicInformation(context) { section = it }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(meter.month, style = MaterialTheme.typography.titleLarge)
+                LinearProgressIndicator(progress = {
+                    (meter.percent / 100f).coerceIn(0f, 1f)
+                }, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.funding_progress, meter.percent))
+                if (meter.covered) Text(stringResource(R.string.funding_covered))
+                if (meter.estimated) Text(stringResource(R.string.funding_estimated))
+            }
+            ServerInformation(origin, navigate)
         }
     }
 }

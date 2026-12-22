@@ -1,5 +1,4 @@
 <resources>
-    <string name="about_members">%1$s members</string>
     <string name="about_since">Started %1$s</string>
     <string name="about_closure">Server closure</string>
     <string name="about_closes">Service ends %1$s</string>

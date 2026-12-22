@@ -27,7 +27,7 @@ type Data = Record<string, string>;
 function apnsData(request: Recorded | undefined): Data {
   if (!request) throw new Error("APNs received nothing");
   const { aps, ...data } = json(request);
-  expect(aps).toEqual({ alert: { "loc-key": "push.new-notification" }, "mutable-content": 1 });
+  expect(aps).toEqual({ alert: { "loc-key": "push.new-notification" }, sound: "default", "mutable-content": 1 });
   return data as Data;
 }
 

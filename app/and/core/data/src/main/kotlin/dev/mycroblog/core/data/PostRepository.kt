@@ -3,6 +3,8 @@ package dev.mycroblog.core.data
 import dev.mycroblog.core.api.RetryAfterRecorder
 import dev.mycroblog.core.data.store.DraftEntity
 import dev.mycroblog.core.data.store.OutboxEntity
+import dev.mycroblog.core.model.Delivery
+import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.OutgoingPost
 import dev.mycroblog.core.model.PostDraft
@@ -10,8 +12,10 @@ import dev.mycroblog.core.model.PostFailure
 import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.ReaderContext
 import io.ktor.client.engine.HttpClientEngine
+import java.io.File
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +24,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** A draft is editable, a queued request is frozen. WorkManager may repeat it after any suspension point. */
@@ -32,11 +41,16 @@ class PostRepository(
     private val timelines: TimelineSync,
     private val threads: ThreadSync,
     private val storage: OutboxStorage,
+    private val drafts: DraftRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) : PostOutbox {
     private val dao = storage.dao
     private val json = storeJson()
     private val background = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val progress = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+    /** The posts being sent. The system can start a transfer and a worker for the same one. */
+    private val sending = ConcurrentHashMap.newKeySet<String>()
 
     private fun failedId(key: String?) = key?.takeIf { it.startsWith("unsent:") }?.substringAfter(':')
 
@@ -75,6 +89,9 @@ class PostRepository(
         Unit
     }
 
+    override fun file(context: ReaderContext, media: DraftMedia): File? =
+        storage.file(context.key, media.id).takeIf { it.exists() }
+
     override suspend fun importMedia(context: ReaderContext, uriString: String): DraftMedia = edit(context) {
         val (mime, stream) = storage.openMedia(uriString)
         storage.copy(context.key, mime, stream)
@@ -95,10 +112,19 @@ class PostRepository(
         replyId: String?,
         draft: PostDraft,
         draftId: String?,
+        delivery: Delivery,
     ): String = edit(context) {
         val id = UUID.randomUUID().toString()
         require(draft.validQuote)
-        val post = OutboxEntity(id, context.key, replyId, json.encodeToString(draft), now())
+        val post = OutboxEntity(
+            id = id,
+            context = context.key,
+            replyId = replyId,
+            draft = json.encodeToString(draft),
+            createdAt = now(),
+            kind = delivery.kind.name,
+            time = delivery.time,
+        )
         val failed = failedId(draftId)
         if (failed == null) {
             dao.enqueue(post, draftId.orEmpty())
@@ -119,7 +145,13 @@ class PostRepository(
     private suspend fun schedule(post: OutboxEntity) {
         if (expired(post)) return
         try {
-            storage.scheduler.schedule(post.context, post.id)
+            val uploads = json.decodeFromString<Map<String, String>>(post.uploads)
+            val bytes = json.decodeFromString<PostDraft>(post.draft).media
+                .filter { it.remoteId == null && it.id !in uploads }
+                .sumOf { storage.file(post.context, it.id).length() }
+            if (bytes < TRANSFER_BYTES || !storage.scheduler.transfer(post.context, post.id, bytes)) {
+                storage.scheduler.schedule(post.context, post.id)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -148,13 +180,16 @@ class PostRepository(
                         it.createdAt,
                         it.failure?.let(PostFailure::valueOf),
                         it.reason,
+                        Delivery(DeliveryKind.valueOf(it.kind), it.time),
                     )
                 },
             )
             val next = pending.minByOrNull { it.createdAt } ?: return@transformLatest
             delay(next.createdAt + LIFETIME - now())
             expired(next)
-        }.flowOn(Dispatchers.IO)
+        }.combine(progress) { posts, sent -> posts.map { it.copy(progress = sent[it.id]) } }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
 
     override suspend fun redraft(context: ReaderContext, replyId: String?, draft: PostDraft): String = edit(context) {
         val id = UUID.randomUUID().toString()
@@ -168,8 +203,31 @@ class PostRepository(
     override suspend fun retry(context: ReaderContext, id: String) = edit(context) {
         val old = dao.post(id)?.takeIf { it.context == context.key && it.failure != null } ?: return@edit
         if (old.failure == PostFailure.DRAFT.name) return@edit
-        val post = OutboxEntity(UUID.randomUUID().toString(), old.context, old.replyId, old.draft, now())
+        val post = OutboxEntity(
+            id = UUID.randomUUID().toString(),
+            context = old.context,
+            replyId = old.replyId,
+            draft = old.draft,
+            createdAt = now(),
+            kind = old.kind,
+            time = old.time,
+            saved = old.saved,
+        )
         if (dao.retry(id, post)) schedule(post)
+    }
+
+    /** Cancels a post by its id alone, as its notification does. */
+    suspend fun cancel(id: String) {
+        val key = dao.post(id)?.context ?: return
+        accounts.accounts.first().firstOrNull { it.context.key == key }?.let { cancel(it.context, id) }
+    }
+
+    override suspend fun cancel(context: ReaderContext, id: String) = edit(context) {
+        val post = dao.post(id)?.takeIf { it.context == context.key } ?: return@edit
+        if (dao.fail(post.id, PostFailure.DRAFT.name, null) == 0) return@edit
+        // Past its uploads the last request may already be on its way: its answer decides whether a draft is left.
+        val publishing = id in sending && progress.value[id].let { it == null || it >= 1f }
+        if (!publishing) storage.scheduler.stop(post.id)
     }
 
     override suspend fun discard(context: ReaderContext, id: String) = edit(context) {
@@ -182,35 +240,67 @@ class PostRepository(
     }
 
     /** One worker attempt. False asks WorkManager for a retry with backoff. */
-    suspend fun send(id: String): Boolean = withContext(Dispatchers.IO) {
-        val post = dao.post(id) ?: return@withContext true
-        if (post.failure != null || expired(post)) return@withContext true
-        if (now() < post.retryAt) return@withContext false
+    suspend fun send(id: String): Boolean {
+        if (!sending.add(id)) return false
+        return try {
+            withContext(Dispatchers.IO) { attempt(id) }
+        } finally {
+            sending -= id
+            progress.update { it - id }
+        }
+    }
+
+    /** How much of a post's attachments has been sent, for the notification of its transfer. */
+    fun progress(id: String): Flow<Float?> = progress.map { it[id] }.distinctUntilChanged()
+
+    private suspend fun attempt(id: String): Boolean {
+        val post = dao.post(id) ?: return true
+        if (post.failure != null || expired(post)) return true
+        if (now() < post.retryAt) return false
         val account = accounts.accounts.first().firstOrNull { it.context.key == post.context }
         if (account == null || account.needsSignIn) {
             dao.fail(id, PostFailure.SIGN_IN.name, null)
-            return@withContext true
+            return true
+        }
+        if (post.kind == DeliveryKind.SCHEDULE.name && now() >= checkNotNull(post.time)) {
+            dao.fail(id, PostFailure.SCHEDULE.name, null)
+            return true
         }
         val context = account.context
         val draft = json.decodeFromString<PostDraft>(post.draft)
         val retryAfter = RetryAfterRecorder()
-        try {
+        return try {
             val session = accounts.session(context) ?: throw PostRefused(PostFailure.SIGN_IN)
             val status = authorizedClient(engine, session, retryAfter).use { client ->
-                PostSender(client, storage, post).publish(draft) {
-                    !expired(post) && dao.post(id)?.let { it.failure == null } == true
-                }
+                PostSender(client, storage, post).deliver(
+                    draft,
+                    active = { !expired(post) && dao.post(id)?.let { it.failure == null } == true },
+                    onProgress = { sent -> progress.update { it + (id to (sent * 100).toInt() / 100f) } },
+                )
             }
             // A confirmed post is no longer pending even if the disposable timeline cache cannot be written.
             dao.remove(post.context, id)
             storage.removeFiles(post.context, draft)
-            if (draft.eventId == null) timelines.published(context, status)
-            post.replyId?.let { threads.refresh(context, it) }
+            if (status == null) {
+                updateDrafts(context)
+            } else {
+                if (draft.serverDraftId != null) updateDrafts(context)
+                when {
+                    post.kind == DeliveryKind.EDIT.name -> timelines.edited(context, status)
+                    draft.eventId == null -> timelines.published(context, status)
+                }
+                if (post.kind != DeliveryKind.EDIT.name) post.replyId?.let { threads.published(context, it, status) }
+            }
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: PostRefused) {
-            dao.refuse(id, e.failure.name, e.reason, json.encodeToString(draft.copy(refusalId = e.decision)))
+            dao.refuse(
+                id,
+                e.failure.name,
+                e.reason,
+                json.encodeToString(current(id, draft).copy(refusalId = e.decision)),
+            )
             true
         } catch (_: Exception) {
             retryAfter.value?.let { retryAtMillis(it, now()) }?.let { dao.delayRetry(id, it) }
@@ -218,7 +308,25 @@ class PostRepository(
         }
     }
 
+    /** The draft with what the attempt learned: the server draft it saved before it was refused. */
+    private suspend fun current(id: String, draft: PostDraft): PostDraft =
+        dao.post(id)?.let { json.decodeFromString<PostDraft>(it.draft) } ?: draft
+
+    /** The list reads itself again when it is opened, so a failure here has nothing to say. */
+    private suspend fun updateDrafts(context: ReaderContext) {
+        try {
+            drafts?.refresh(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+    }
+
     private companion object {
         const val LIFETIME = 24 * 60 * 60 * 1000L
+
+        /** What a worker's ten minutes are not enough for on a slow link. */
+        const val TRANSFER_BYTES = 10 * 1024 * 1024L
     }
 }

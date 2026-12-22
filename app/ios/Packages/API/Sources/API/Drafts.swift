@@ -48,7 +48,23 @@ extension SavedDraft {
             draft.poll = settings
         }
         self.init(
-            id: value.id, draft: draft, updated: value.updatedAt, failure: value.lastSchedule?.value1.reason?.rawValue)
+            id: value.id, draft: draft, updated: value.updatedAt,
+            failure: value.lastSchedule.flatMap { ScheduleFailure($0.value1) })
+    }
+}
+
+extension ScheduleFailure {
+    fileprivate init?(_ value: Components.Schemas.DraftScheduleOutcome) {
+        guard value.outcome == .failed else { return nil }
+        switch value.reason {
+        case .restricted: self = .restricted
+        case .replyUnavailable: self = .replyUnavailable
+        case .quoteUnavailable: self = .quoteUnavailable
+        case .mediaUnavailable: self = .mediaUnavailable
+        case .invalid: self = .invalid
+        case .rejected: self = .rejected
+        case nil: self = .unknown
+        }
     }
 }
 
@@ -129,6 +145,13 @@ extension APIClient {
         case .created(let response): return PostPage(status: try response.body.json)
         case .unprocessableContent(let response):
             throw Self.rejection(try response.body.applicationProblemJson)
+        case .default(let status, let response): throw Self.timelineError(status: status, response)
+        }
+    }
+
+    public func mediaPreview(_ id: String) async throws -> URL? {
+        switch try await generated.getMedia(path: .init(id: id)) {
+        case .ok(let response): return try response.body.json.previewUrl.flatMap { URL(string: $0) }
         case .default(let status, let response): throw Self.timelineError(status: status, response)
         }
     }

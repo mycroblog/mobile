@@ -12,6 +12,8 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.feature.events.api.EventBoardKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
+import dev.mycroblog.feature.settings.api.AccountSection
+import dev.mycroblog.feature.settings.api.AccountSectionKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.FederatedTimelineKey
@@ -41,6 +43,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
     signIn: (ServerAddress) -> Unit = {},
     homeIsTimeline: Boolean = false,
 ) {
+    val languages = { navigate(AccountSectionKey(AccountSection.PUBLISHING.name, "READING")) }
     val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ThreadPlaceholder() })
     entry<HomeTimelineKey>(metadata = if (homeIsTimeline) list else emptyMap()) { key ->
         HomeRoute(
@@ -48,6 +51,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onOpenTimeline = openDestination,
             onTag = { navigate(dev.mycroblog.feature.search.api.HashtagKey(it)) },
             onOpenThread = openDetail,
+            onLanguages = languages,
             onCompose = navigate,
             onOpenMedia = navigate,
             onSignIn = signIn,
@@ -60,6 +64,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<LocalTimelineViewModel>(),
             onUp = navigateUp(key),
             onOpenThread = openDetail,
+            onLanguages = languages,
             onCompose = navigate,
             onOpenMedia = navigate,
         )
@@ -70,6 +75,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             viewModel = hiltViewModel<FederatedTimelineViewModel>(),
             onUp = navigateUp(key),
             onOpenThread = openDetail,
+            onLanguages = languages,
             onCompose = navigate,
             onOpenMedia = navigate,
         )
@@ -91,7 +97,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onBack = back,
             context = key.context,
             onReply = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, id)) } },
-            onEditArticle = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, editArticleId = id)) } },
+            onEdit = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, editPostId = id)) } },
             onQuote = { id, visibility ->
                 key.accountId?.let {
                     navigate(ComposeKey(key.origin, it, quotedStatusId = id, quotedVisibility = visibility))

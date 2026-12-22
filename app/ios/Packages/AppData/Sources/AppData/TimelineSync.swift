@@ -57,7 +57,7 @@ public final class TimelineSync: ReaderSync {
     /// is read; older ones follow as the reader scrolls. Used when a timeline is opened and when it is pulled to
     /// refresh.
     @concurrent public func refresh(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
-        try await updates.run { try await self.refreshPage(timeline, in: context) }
+        try await updates.run(lane: timeline.rawValue) { try await self.refreshPage(timeline, in: context) }
     }
 
     private func refreshPage(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
@@ -103,7 +103,7 @@ public final class TimelineSync: ReaderSync {
 
     /// Appends the page older than the last entry of `timeline`, if there is one.
     @concurrent public func loadOlder(_ timeline: PublicTimeline, in context: ReaderContext) async throws {
-        try await updates.run { try await self.loadOlderPage(timeline, in: context) }
+        try await updates.run(lane: timeline.rawValue) { try await self.loadOlderPage(timeline, in: context) }
     }
 
     private func loadOlderPage(_ timeline: PublicTimeline, in context: ReaderContext) async throws {

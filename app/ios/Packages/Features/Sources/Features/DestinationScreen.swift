@@ -22,6 +22,8 @@ struct RootActions {
 /// Why a sign-in failed, in plain words.
 struct SignInFailure: Hashable {
     let error: SignInError
+    /// The server signed in to, when the sign-in began in this window.
+    var host: String?
 
     var message: String {
         switch error {
@@ -33,6 +35,11 @@ struct SignInFailure: Hashable {
         case .refused(let description):
             description ?? String(localized: "The server refused to sign in. Try again.")
         case .browserFailed: String(localized: "The server's sign-in page could not be opened. Try again in a moment.")
+        case .accountNotRead:
+            String(localized: "The server accepted the sign-in, but your account could not be loaded.")
+        case .notSaved:
+            String(
+                localized: "The account could not be saved on this device. Check the space available, then try again.")
         }
     }
 }

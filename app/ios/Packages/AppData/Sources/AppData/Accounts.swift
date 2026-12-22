@@ -40,8 +40,19 @@ public final class AccountManager: ReaderAccounts {
     private let sync: TimelineSync?
     private let pendingSignIn: PendingSignInStore
     private let state = Mutex(State())
+    /// Held while the account records are read, changed and saved, so that no change is lost to another.
+    private let records = Mutex(())
+
+    /// A sign-in the server accepted that has not become an account here. Its credential waits among the revocations
+    /// under `id`, so that it is revoked when the app ends before the sign-in does.
+    private struct UnfinishedSignIn {
+        let id = UUID().uuidString
+        let origin: URL
+        let credential: Credential
+    }
 
     private struct State {
+        var unfinished: UnfinishedSignIn?
         var socialQueues: [String: SocialQueue] = [:]
         weak var outbox: PostingQueue?
         weak var subscriptions: PushSubscriptions?
@@ -106,11 +117,11 @@ public final class AccountManager: ReaderAccounts {
         return stream
     }
 
-    private func change(_ body: (inout [SignedInAccount]) -> Void) {
-        var accounts = directory.load()
-        body(&accounts)
-        try? directory.save(accounts)
-        for observer in state.withLock({ Array($0.observers.values) }) { observer.yield(accounts) }
+    private func change(_ body: (inout [SignedInAccount]) -> Void) throws {
+        try records.withLock { _ in
+            let accounts = try directory.change(body)
+            for observer in state.withLock({ Array($0.observers.values) }) { observer.yield(accounts) }
+        }
     }
 
     /// The access token of `account`, one per account in this process so that its refreshes share one request.
@@ -142,7 +153,7 @@ public final class AccountManager: ReaderAccounts {
     }
 
     private func needsSignIn(_ key: String) {
-        change { accounts in
+        try? change { accounts in
             for index in accounts.indices where accounts[index].id == key { accounts[index].needsSignIn = true }
         }
     }
@@ -152,6 +163,8 @@ public final class AccountManager: ReaderAccounts {
     /// Starts a sign-in to the server at `origin`: the page to open in the browser. It is kept until its callback
     /// arrives, also in a later launch of the app when the system ended it meanwhile.
     public func beginSignIn(to origin: URL) async throws(SignInError) -> SignInRequest {
+        // What waited is left among the revocations.
+        state.withLock { $0.unfinished = nil }
         let request: AuthorizationRequest
         do {
             request = try await OAuthClient(configuration: configuration, session: session)
@@ -185,7 +198,7 @@ public final class AccountManager: ReaderAccounts {
             throw SignInError(error)
         }
         pendingSignIn.save(nil)
-        return try await add(credential, at: request.origin)
+        return try await complete(UnfinishedSignIn(origin: request.origin, credential: credential))
     }
 
     /// Signs in to the server at `origin` with tokens got another way, as a sign-in through the browser would: the
@@ -204,65 +217,126 @@ public final class AccountManager: ReaderAccounts {
             throw SignInError(error)
         }
         let tokens = TokenSet(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiresAt)
-        return try await add(Credential(server: server, configuration: configuration, tokens: tokens), at: origin)
+        let credential = Credential(server: server, configuration: configuration, tokens: tokens)
+        return try await complete(UnfinishedSignIn(origin: origin, credential: credential))
     }
 
-    private func add(_ credential: Credential, at origin: URL) async throws(SignInError) -> SignedInAccount {
+    /// Goes on with the sign-in whose account could not be read or kept.
+    public func retrySignIn() async throws(SignInError) -> SignedInAccount {
+        guard let signIn = state.withLock({ $0.unfinished }) else { throw .mismatchedCallback }
+        return try await complete(signIn)
+    }
+
+    /// Gives up the sign-in that waits to go on, and revokes its tokens.
+    public func abandonSignIn() async {
+        state.withLock { $0.unfinished = nil }
+        await sendPendingRevocations()
+    }
+
+    private func complete(_ signIn: UnfinishedSignIn) async throws(SignInError) -> SignedInAccount {
+        do {
+            let account = try await add(signIn)
+            state.withLock { $0.unfinished = nil }
+            return account
+        } catch {
+            state.withLock { $0.unfinished = error.canRetry ? signIn : nil }
+            try? revocations.save(signIn.credential, as: signIn.id)
+            throw error
+        }
+    }
+
+    private func add(_ signIn: UnfinishedSignIn) async throws(SignInError) -> SignedInAccount {
+        let credential = signIn.credential
+        let origin = signIn.origin
         let client = APIClient(
             origin: origin, session: session, tokens: FixedAccessToken(credential.tokens.accessToken))
         var account: SignedInAccount
         do {
             account = try await client.signedInAccount()
+        } catch is AuthenticationError {
+            throw .refused(description: nil)
         } catch {
-            throw SignInError(error)
+            throw .accountNotRead
         }
         if let instance = try? await client.instance() {
             account.publicTimelines = instance.publicTimelinesForAccounts
             account.remoteFollowing = instance.remoteFollowing
             account.navigation = instance.navigation
+            account.applyRestrictions(of: instance)
             account.postingDefaults = try? await client.postingDefaults(using: instance)
         }
-        do {
-            try credentials.save(credential, as: account.id)
-        } catch {
-            throw .refused(description: nil)
-        }
-        let added = account
-        change { accounts in
-            if let index = accounts.firstIndex(where: { $0.id == added.id }) {
-                accounts[index] = added
-            } else {
-                accounts.append(added)
-            }
-        }
+        try save(account, with: signIn)
         return account
     }
 
-    /// Reads each account's profile and what its server offers it again; an account whose refresh token expired is
-    /// marked as needing to sign in again. The app calls it when it opens.
-    public func refreshAccounts() async {
-        for account in accounts() where !account.needsSignIn {
-            let client = APIClient(origin: account.origin, session: session, tokens: tokens(of: account))
+    private func save(_ account: SignedInAccount, with signIn: UnfinishedSignIn) throws(SignInError) {
+        do {
+            // First, so that a credential in use never waits to be revoked.
+            try revocations.delete(signIn.id)
+            let previous = try credentials.credential(of: account.id)
+            try credentials.save(signIn.credential, as: account.id)
             do {
-                var updated = try await client.signedInAccount()
-                let instance = try? await client.instance()
-                updated.publicTimelines = instance?.publicTimelinesForAccounts ?? account.publicTimelines
-                updated.remoteFollowing = instance?.remoteFollowing ?? account.remoteFollowing
-                updated.navigation = instance?.navigation ?? account.navigation
-                updated.postingDefaults = account.postingDefaults
-                if let instance, let defaults = try? await client.postingDefaults(using: instance) {
-                    updated.postingDefaults = defaults
+                try change { accounts in
+                    if let index = accounts.firstIndex(where: { $0.id == account.id }) {
+                        accounts[index] = account
+                    } else {
+                        accounts.append(account)
+                    }
                 }
-                guard updated.accountID == account.accountID, updated != account else { continue }
-                change { accounts in
-                    for index in accounts.indices where accounts[index].id == account.id { accounts[index] = updated }
-                }
-            } catch AuthenticationError.signInAgain, AuthenticationError.signedOut {
-                // The extension may have already removed an invalid credential. Only the app edits the directory.
-                needsSignIn(account.id)
             } catch {
-                continue
+                if let previous {
+                    try? credentials.save(previous, as: account.id)
+                } else {
+                    try? credentials.delete(account.id)
+                }
+                throw error
             }
+        } catch {
+            throw .notSaved
+        }
+    }
+
+    /// Reads each account's profile and what its server offers it again, all at once; an account whose refresh token
+    /// expired is marked as needing to sign in again. The app calls it when it opens or comes back.
+    public func refreshAccounts() async {
+        await withTaskGroup(of: Void.self) { group in
+            for account in accounts() where !account.needsSignIn {
+                group.addTask { await self.refresh(account) }
+            }
+        }
+    }
+
+    private func refresh(_ account: SignedInAccount) async {
+        let client = APIClient(origin: account.origin, session: session, tokens: tokens(of: account))
+        do {
+            var updated = try await client.signedInAccount()
+            let instance = try? await client.instance()
+            if let instance {
+                updated.applyRestrictions(of: instance)
+            } else {
+                updated.createsEvents = account.createsEvents
+                updated.startsVoiceRooms = account.startsVoiceRooms
+            }
+            updated.publicTimelines = instance?.publicTimelinesForAccounts ?? account.publicTimelines
+            updated.remoteFollowing = instance?.remoteFollowing ?? account.remoteFollowing
+            updated.navigation = instance?.navigation ?? account.navigation
+            updated.postingDefaults = account.postingDefaults
+            if let instance, let defaults = try? await client.postingDefaults(using: instance) {
+                updated.postingDefaults = defaults
+            }
+            guard updated.accountID == account.accountID, updated != account else { return }
+            let latest = updated
+            try? change { accounts in
+                // One signed out, or told to sign in again, meanwhile stays so.
+                for index in accounts.indices where accounts[index].id == latest.id && !accounts[index].needsSignIn {
+                    accounts[index] = latest
+                }
+            }
+        } catch AuthenticationError.signInAgain, AuthenticationError.signedOut {
+            // The extension may have already removed an invalid credential. Only the app edits the directory.
+            needsSignIn(account.id)
+        } catch {
+            return
         }
     }
 
@@ -271,19 +345,33 @@ public final class AccountManager: ReaderAccounts {
     /// Signs `account` out (ADR-0007 §6): queues the revocation of its token and sends it, deletes its credential
     /// and its record, and deletes what the store holds of it. Offline, the revocation is sent later
     /// (``sendPendingRevocations()``) and the rest goes on.
-    public func signOut(_ account: SignedInAccount) async {
+    ///
+    /// When its credential or its record cannot be removed, this throws and the account stays as it was.
+    public func signOut(_ account: SignedInAccount) async throws {
+        let revocation = UUID().uuidString
         if let credential = try? credentials.credential(of: account.id) {
-            try? revocations.save(credential, as: UUID().uuidString)
+            try? revocations.save(credential, as: revocation)
         }
-        await forgetLocally(account)
+        do {
+            try await forgetLocally(account)
+        } catch {
+            try? revocations.delete(revocation)
+            throw error
+        }
         try? await sync?.forget(account.context)
         await sendPendingRevocations()
     }
 
-    private func forgetLocally(_ account: SignedInAccount) async {
-        try? credentials.delete(account.id)
-        // The record first, so that no sync of the account is made again once its sync is dropped.
-        change { accounts in accounts.removeAll { $0.id == account.id } }
+    private func forgetLocally(_ account: SignedInAccount) async throws {
+        let credential = try? credentials.credential(of: account.id)
+        try credentials.delete(account.id)
+        do {
+            // The record first, so that no sync of the account is made again once its sync is dropped.
+            try change { accounts in accounts.removeAll { $0.id == account.id } }
+        } catch {
+            if let credential { try? credentials.save(credential, as: account.id) }
+            throw error
+        }
         let removed = state.withLock { state in
             state.refreshers[account.id] = nil
             return state.syncs.removeValue(forKey: account.id)
@@ -304,6 +392,7 @@ public final class AccountManager: ReaderAccounts {
     /// Sends the revocations queued by signing out; one whose server does not answer stays queued.
     public func sendPendingRevocations() async {
         for key in (try? revocations.keys()) ?? [] {
+            if state.withLock({ $0.unfinished?.id == key }) { continue }
             guard let credential = try? revocations.credential(of: key) else {
                 try? revocations.delete(key)
                 continue
@@ -328,7 +417,7 @@ public final class AccountManager: ReaderAccounts {
     /// Deletes every account here without telling their servers: the test seam, before it signs in its own.
     public func forgetAllForTesting() async {
         for account in accounts() {
-            await forgetLocally(account)
+            try? await forgetLocally(account)
             try? await sync?.forget(account.context)
         }
         for key in (try? credentials.keys()) ?? [] { try? credentials.delete(key) }
@@ -383,7 +472,7 @@ extension AccountManager: SocialAccounts {
         let client = postingClient(for: account)
         let changed: @Sendable (SocialChange) async -> Void = { [weak self] change in
             guard let self else { return }
-            if case .profile = change { await refreshAccounts() }
+            if case .profile = change { await refresh(account) }
             guard let sync = sync(of: account) else { return }
             switch change {
             case .post(let page):
@@ -410,9 +499,17 @@ extension AccountManager: SocialAccounts {
                 case .favourite(let post, let enabled):
                     let result = try await client.changePost(
                         post, action: enabled ? .favourite : .unfavourite, key: key)
+                    if !enabled {
+                        try? await sync(of: account)?.store.removeSocial(
+                            post.id, from: .favourites, in: account.context)
+                    }
                     change = .post(result)
                 case .follow(let id, let enabled):
-                    _ = try await client.changeRelationship(id, action: enabled ? .follow : .unfollow, key: key)
+                    let result = try await client.changeRelationship(
+                        id, action: enabled ? .follow : .unfollow, key: key)
+                    try? await sync(of: account)?.store.saveSocial(
+                        [SocialRecord(id: id, value: result)], as: .relationship, replacing: false,
+                        in: account.context)
                     change = .relationship
                 }
                 try Task.checkCancellation()

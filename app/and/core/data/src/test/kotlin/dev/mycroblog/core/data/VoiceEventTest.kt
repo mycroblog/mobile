@@ -1,6 +1,7 @@
 package dev.mycroblog.core.data
 
 import dev.mycroblog.core.model.RoomEvent
+import dev.mycroblog.core.model.RoomExit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,7 +21,7 @@ class VoiceEventTest {
         parser.line("")
         val room = (receive("state", Fixtures.read("voice/state.json")) as RoomEvent.State).room
         assertEquals("room-session", room.people.single().session)
-        assertEquals(room.hostId, room.people.single().id)
+        assertEquals(room.host.id, room.people.single().id)
         assertEquals(true, room.people.single().speaker)
         val signal = """{"kind":"restart","from":"other-session"}"""
         assertEquals(RoomEvent.Signal(signal), receive("signal", signal))
@@ -38,9 +39,10 @@ class VoiceEventTest {
     fun microphoneAndSessionEndAreIndependentOfTimelineEvents() {
         assertEquals(RoomEvent.Microphone("aurora", true), receive("mic", Fixtures.read("voice/mic.json")))
         assertEquals(RoomEvent.Muted, receive("muted"))
-        for (reason in listOf("removed", "ended", "replaced")) {
-            assertEquals(RoomEvent.Closed, receive(reason))
-        }
+        assertEquals(RoomEvent.Closed(RoomExit.REMOVED), receive("removed", """{"reason":"blocked"}"""))
+        assertEquals(RoomEvent.Closed(RoomExit.LOST), receive("removed", """{"reason":"disconnected"}"""))
+        assertEquals(RoomEvent.Closed(RoomExit.ENDED), receive("ended", """{"reason":"host"}"""))
+        assertEquals(RoomEvent.Closed(RoomExit.REPLACED), receive("replaced"))
         assertNull(receive("future-event"))
     }
 }

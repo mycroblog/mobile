@@ -9,11 +9,10 @@
     <string name="report_legal">Illegal content</string>
     <string name="report_violation">Server rule violation</string>
     <string name="report_other">Other</string>
-    <string name="report_include">Choose more posts (up to 20)</string>
+    <string name="report_include">Posts to include (up to 20)</string>
     <string name="report_forward">Also forward your comment and selected posts to %1$s without your name</string>
-    <string name="report_comment">Optional comment (up to 1,000 characters)</string>
+    <string name="report_comment">Comment (optional)</string>
     <string name="report_submit">Send report</string>
     <string name="report_success">Your report was sent.</string>
-    <string name="report_error">Could not confirm delivery. Try again.</string>
     <string name="report_load_error">Could not load more posts.</string>
 </resources>

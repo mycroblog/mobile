@@ -89,7 +89,7 @@ struct ReactionTests {
         #expect(item.details.reaction?.emoji?.shortcode == "wave")
         let reactor: [String: Any] = ["account": account, "created_at": date, "emoji": custom]
         let listing = try await client(["items": [reactor]]).details("post", request: .reactions, cursor: nil)
-        #expect(listing.entries.first?.title == "@carol")
+        #expect(listing.entries.first?.account?.handle == "@carol")
         #expect(listing.entries.first?.reaction == item.details.reaction)
     }
 }

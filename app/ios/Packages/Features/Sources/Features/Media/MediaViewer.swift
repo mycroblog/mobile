@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import Combine
 import Domain
 import SwiftUI
 import UIKit
@@ -54,6 +55,8 @@ struct MediaViewer: View {
     @State private var page = 0
     /// Whether the pager shows the medium asked for.
     @State private var isReady = false
+    /// The images that loaded, by their place: their scroll views take the swipes.
+    @State private var loadedImages: Set<Int> = []
 
     var body: some View {
         TabView(selection: $page) {
@@ -62,6 +65,7 @@ struct MediaViewer: View {
                     attachment: media[position],
                     isCurrent: position == page,
                     close: close,
+                    imageLoaded: { loadedImages.insert(position) },
                     toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { isChromeHidden.toggle() } }
                 )
                 .tag(position)
@@ -87,6 +91,14 @@ struct MediaViewer: View {
                 .tint(.white)
                 .padding()
                 .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if !isChromeHidden, media.indices.contains(page), media[page].url != nil {
+                MediaExportButtons(attachment: media[page])
+                    .id(media[page].id)
+                    .padding()
+                    .transition(.opacity)
             }
         }
         .overlay(alignment: .bottom) {
@@ -121,7 +133,7 @@ struct MediaViewer: View {
     }
 
     private var isShowingImage: Bool {
-        media.indices.contains(page) && media[page].kind == .image
+        media.indices.contains(page) && media[page].kind == .image && loadedImages.contains(page)
     }
 
     /// A swipe down, or up, that closes the viewer when it goes far or fast enough. An image handles its own, since it
@@ -188,13 +200,16 @@ private struct MediaPage: View {
     let attachment: MediaAttachment
     let isCurrent: Bool
     let close: () -> Void
+    let imageLoaded: () -> Void
     let toggleChrome: () -> Void
 
     var body: some View {
         Group {
             switch attachment.kind {
             case .image:
-                ImagePage(attachment: attachment, isCurrent: isCurrent, close: close, toggleChrome: toggleChrome)
+                ImagePage(
+                    attachment: attachment, isCurrent: isCurrent, close: close, loaded: imageLoaded,
+                    toggleChrome: toggleChrome)
             case .video, .audio:
                 if let url = attachment.url {
                     PlayerPage(attachment: attachment, url: url, isCurrent: isCurrent)
@@ -220,10 +235,12 @@ private struct ImagePage: View {
     let attachment: MediaAttachment
     let isCurrent: Bool
     let close: () -> Void
+    let loaded: () -> Void
     let toggleChrome: () -> Void
 
     @State private var frames: ImageFrames?
     @State private var didFail = false
+    @State private var attempt = 0
 
     var body: some View {
         ZStack {
@@ -237,9 +254,7 @@ private struct ImagePage: View {
             } else {
                 MediaPlaceholder(attachment: attachment)
                 if didFail {
-                    Label("Could Not Load the Image", systemImage: "exclamationmark.triangle")
-                        .padding()
-                        .background(.regularMaterial, in: Capsule())
+                    MediaFailure(message: "Could Not Load the Image") { attempt += 1 }
                 } else {
                     ProgressView()
                         .controlSize(.large)
@@ -247,16 +262,34 @@ private struct ImagePage: View {
             }
         }
         .ignoresSafeArea()
-        .task(id: attachment.id) {
+        .task(id: attempt) {
+            guard frames == nil else { return }
+            didFail = false
             guard let url = attachment.url ?? attachment.preview else {
                 didFail = true
                 return
             }
-            let loaded = await ImageFrameCache.shared.load(url, pixels: 0)
+            let answer = await ImageFrameCache.shared.load(url, pixels: 0)
             guard !Task.isCancelled else { return }
-            frames = loaded
-            didFail = loaded == nil
+            frames = answer
+            didFail = answer == nil
+            if answer != nil { loaded() }
         }
+    }
+}
+
+/// Says that a medium did not load, with a way to try it again.
+private struct MediaFailure: View {
+    let message: LocalizedStringKey
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Label(message, systemImage: "exclamationmark.triangle")
+            Button("Try Again", action: retry).buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
@@ -289,17 +322,33 @@ private struct PlayerPage: View {
     let isCurrent: Bool
 
     @State private var player: AVPlayer?
+    @State private var didFail = false
+    @State private var attempt = 0
 
     var body: some View {
-        VideoPlayer(player: player) {
-            if attachment.kind == .audio {
-                AudioArtwork(attachment: attachment)
-                    .allowsHitTesting(false)
+        ZStack {
+            VideoPlayer(player: player) {
+                if attachment.kind == .audio {
+                    AudioArtwork(attachment: attachment)
+                        .allowsHitTesting(false)
+                }
+            }
+            .accessibilityLabel(attachment.kind == .audio ? Text("Audio") : Text("Video"))
+            if didFail {
+                MediaFailure(
+                    message: attachment.kind == .audio ? "Could Not Play the Audio" : "Could Not Play the Video"
+                ) {
+                    player = nil
+                    didFail = false
+                    attempt += 1
+                }
             }
         }
-        .accessibilityLabel(attachment.kind == .audio ? Text("Audio") : Text("Video"))
-        .task(id: url) {
-            if player == nil { player = AVPlayer(url: url) }
+        .task(id: attempt) {
+            let current = player ?? AVPlayer(url: url)
+            player = current
+            guard let item = current.currentItem else { return }
+            for await status in item.publisher(for: \.status).values where status == .failed { didFail = true }
         }
         .onChange(of: isCurrent) { _, isCurrent in
             if !isCurrent { player?.pause() }
@@ -341,12 +390,23 @@ private struct LoopPage: View {
     /// What the reader chose with the button, or nil until they used it.
     @State private var isPlayingByChoice: Bool?
     @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
+    @State private var didFail = false
+    @State private var attempt = 0
 
     private var isPlaying: Bool { isCurrent && (reduceMotion ? held : (isPlayingByChoice ?? true)) }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            if let loop {
+            if didFail {
+                MediaPlaceholder(attachment: attachment)
+                    .overlay {
+                        MediaFailure(message: "Could Not Play the Animation") {
+                            loop = nil
+                            didFail = false
+                            attempt += 1
+                        }
+                    }
+            } else if let loop {
                 LoopingPlayerView(player: loop.player)
                     .accessibilityElement()
                     .accessibilityLabel(Text("Animation"))
@@ -354,7 +414,7 @@ private struct LoopPage: View {
             } else {
                 MediaPlaceholder(attachment: attachment)
             }
-            if !reduceMotion {
+            if !reduceMotion, !didFail {
                 Button {
                     isPlayingByChoice = !isPlaying
                 } label: {
@@ -372,9 +432,13 @@ private struct LoopPage: View {
                 .padding(.bottom, 48)
             }
         }
-        .task(id: url) {
-            if loop == nil { loop = Loop(url: url) }
+        .task(id: attempt) {
+            let current = loop ?? Loop(url: url)
+            loop = current
             update()
+            for await status in current.looper.publisher(for: \.status).values where status == .failed {
+                didFail = true
+            }
         }
         .onChange(of: isPlaying) { update() }
         .onDisappear { loop?.player.pause() }
@@ -388,7 +452,7 @@ private struct LoopPage: View {
     /// A muted player that loops one item; the looper is kept for as long as the player plays.
     final class Loop {
         let player: AVQueuePlayer
-        private let looper: AVPlayerLooper
+        let looper: AVPlayerLooper
 
         init(url: URL) {
             let item = AVPlayerItem(url: url)

@@ -27,11 +27,18 @@ struct ComposerScreen: View {
     @State private var selection: TextSelection?
     @State private var emojiSelection: TextSelection?
     @State private var choosingFile = false
-    @State private var picked: PhotosPickerItem?
-    @State private var thumbnails = [String: CGImage]()
-    @ScaledMetric private var thumbnailSize: CGFloat = 80
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var closing = false
+    @State private var placing: FocalPoint?
     @ScaledMetric private var visibilityHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .title3) private var textHeight: CGFloat = 180
+
+    /// The attachment whose focal point is being set.
+    private struct FocalPoint: Identifiable {
+        let source: DraftThumbnail.Source
+        let point: Binding<AttachmentFocus?>
+        var id: String { source.id }
+    }
 
     var body: some View {
         NavigationStack {
@@ -64,11 +71,16 @@ struct ComposerScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        field = nil
-                        dismiss()
-                    }
-                    .disabled(model.hasUnsavedChanges || model.isAddingMedia || uploadingImage)
+                    Button("Close", action: close)
+                        .confirmationDialog(
+                            "Keep this draft?", isPresented: $closing, titleVisibility: .visible
+                        ) {
+                            if !model.hasUnsavedChanges { Button("Save Draft") { dismiss() } }
+                            Button(
+                                changesPublished ? LocalizedStringKey("Discard Changes") : "Delete Draft",
+                                role: .destructive, action: model.deleteDraft)
+                            Button("Keep Editing", role: .cancel) {}
+                        }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(model.draft.editingArticleID == nil ? LocalizedStringKey("Post") : "Save Changes") {
@@ -123,6 +135,9 @@ struct ComposerScreen: View {
                 Text(model.errorMessage ?? "")
             }
         }
+        .sheet(item: $placing) { focal in
+            FocalPointEditor(source: focal.source, outbox: model.outbox, client: client, point: focal.point)
+        }
         .interactiveDismissDisabled(model.hasUnsavedChanges || model.isAddingMedia || uploadingImage)
         .task(id: previewRequest) {
             if let client = client as? any SocialService { await model.restoreSource(using: client) }
@@ -139,7 +154,7 @@ struct ComposerScreen: View {
             if model.draft.article != nil, let previous = before.first, after.isEmpty,
                 let saved = model.draft.savedMedia?.first
             {
-                thumbnails[saved.id] = thumbnails.removeValue(forKey: previous.id)
+                DraftThumbnails.shared.rename(previous.id, to: saved.id)
             }
         }
         .onChange(of: inlineImage) { _, selected in
@@ -151,6 +166,21 @@ struct ComposerScreen: View {
                 }
                 return image.url
             }
+        }
+    }
+
+    /// Whether the draft changes something the server already has, which deleting the draft leaves as it is.
+    private var changesPublished: Bool { model.draft.editingArticleID != nil || model.draft.serverID != nil }
+
+    private func close() {
+        field = nil
+        model.cancelImport()
+        if model.hasContent {
+            closing = true
+        } else if changesPublished {
+            dismiss()
+        } else {
+            model.deleteDraft()
         }
     }
 
@@ -254,12 +284,22 @@ struct ComposerScreen: View {
         return model.draft.replyTo == nil ? "What’s happening?" : "Write a reply…"
     }
 
+    /// The editor is as high as its text, so that the screen scrolls as a whole and follows the cursor.
     private var editor: some View {
-        TextEditor(text: $model.draft.text, selection: $selection)
+        Text(verbatim: model.draft.text + "\n")
             .font(.title3)
-            .scrollContentBackground(.hidden)
-            .frame(height: min(textHeight, 320))
-            .focused($field, equals: .body)
+            .padding(.horizontal, 5).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: textHeight, alignment: .topLeading)
+            .hidden()
+            .overlay {
+                TextEditor(text: $model.draft.text, selection: $selection)
+                    .font(.title3)
+                    .scrollContentBackground(.hidden)
+                    .scrollDisabled(true)
+                    .focused($field, equals: .body)
+                    .accessibilityLabel("Post text")
+                    .accessibilityIdentifier("post-text")
+            }
             .overlay(alignment: .topLeading) {
                 if model.draft.text.isEmpty {
                     Text(prompt)
@@ -269,8 +309,6 @@ struct ComposerScreen: View {
                 }
             }
             .padding(.horizontal, -5)
-            .accessibilityLabel("Post text")
-            .accessibilityIdentifier("post-text")
     }
 
     private var warning: some View {
@@ -343,7 +381,9 @@ struct ComposerScreen: View {
     @ViewBuilder private var mediaButtons: some View {
         HStack(spacing: 0) {
             PhotosPicker(
-                selection: $picked, matching: model.draft.article == nil ? .any(of: [.images, .videos]) : .images,
+                selection: $picked, maxSelectionCount: max(1, model.attachmentRoom),
+                selectionBehavior: .ordered,
+                matching: model.draft.article == nil ? .any(of: [.images, .videos]) : .images,
                 preferredItemEncoding: .compatible
             ) {
                 Label(
@@ -352,45 +392,37 @@ struct ComposerScreen: View {
             }
             .accessibilityIdentifier("post-photos")
             TakePhotoButton { jpeg in
-                addMedia {
-                    let url = try await CameraPhoto.write(jpeg)
-                    return try ImportedMedia(url: url, temporary: true)
-                }
+                model.importMedia([
+                    {
+                        let url = try await CameraPhoto.write(jpeg)
+                        return try ImportedMedia(url: url, temporary: true)
+                    }
+                ])
             }
             .accessibilityIdentifier("take-photo")
             Button("Add media", systemImage: "paperclip") { choosingFile = true }
         }
         .disabled(!model.canAttach)
-        .onChange(of: picked) { _, item in
-            guard let item else { return }
-            picked = nil
-            addMedia {
-                guard let file = try await item.loadTransferable(type: PickedMedia.self) else {
-                    throw CocoaError(.fileReadUnknown)
-                }
-                return try ImportedMedia(url: file.url, temporary: true)
-            }
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            picked = []
+            model.importMedia(
+                items.map { item in
+                    {
+                        guard let file = try await item.loadTransferable(type: PickedMedia.self) else {
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        return try await ImportedMedia.convert(file.url, temporary: true)
+                    }
+                })
         }
         .fileImporter(
             isPresented: $choosingFile,
-            allowedContentTypes: model.draft.article == nil ? [.image, .movie, .audio] : [.image]
+            allowedContentTypes: model.draft.article == nil ? ImportedMedia.everything : ImportedMedia.images,
+            allowsMultipleSelection: model.attachmentRoom > 1
         ) { result in
-            Task { @MainActor in
-                guard case .success(let url) = result else { return }
-                addMedia { try ImportedMedia(url: url, temporary: false) }
-            }
-        }
-    }
-
-    private func addMedia(_ load: @escaping @MainActor () async throws -> ImportedMedia) {
-        Task {
-            var thumbnail: CGImage?
-            let attachment = await model.addMedia {
-                let source = try await load()
-                thumbnail = await ComposerThumbnail.make(source.url, mimeType: source.mimeType)
-                return source
-            }
-            if let attachment { thumbnails[attachment.id] = thumbnail }
+            guard case .success(let urls) = result else { return }
+            model.importMedia(urls.map { url in { try await ImportedMedia.convert(url, temporary: false) } })
         }
     }
 
@@ -402,7 +434,9 @@ struct ComposerScreen: View {
                         Button("Save Draft on Server", systemImage: "tray.and.arrow.down", action: model.saveOnServer)
                             .disabled(!model.canSaveOnServer || uploadingImage)
                         DisclosureGroup("Schedule Post") {
-                            LabeledContent("Time Zone", value: timeZone.identifier)
+                            if let zone = timeZone.nameWhenForeign() {
+                                LabeledContent("Time Zone", value: zone)
+                            }
                             DatePicker("Publish At", selection: $publishAt, in: Date.now...)
                             Button("Schedule Post") { model.schedule(at: publishAt) }
                                 .disabled(
@@ -430,8 +464,7 @@ struct ComposerScreen: View {
                     {
                         NavigationLink("Interaction Settings") { InteractionEditor(draft: $model.draft) }
                     }
-                    TextField("Language", text: $model.draft.language)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    LanguagePicker(title: "Language", language: $model.draft.language, unset: "Account Default")
                 } footer: {
                     if model.draft.eventID != nil {
                         Text("Only readers of this event’s board can see your post.")
@@ -440,10 +473,6 @@ struct ComposerScreen: View {
                     }
                     if let ceiling = model.account.permittedVisibilities?.first, ceiling != .public {
                         Text("Your account can post up to \(Text(ceiling.title)).")
-                    }
-                    Text("Enter a language tag such as en or ja, or leave blank for your account default.")
-                    if model.draft.language.count > 35 {
-                        Text("Use at most 35 characters for the language tag.").foregroundStyle(.red)
                     }
                 }
             }
@@ -542,73 +571,62 @@ struct ComposerScreen: View {
 
     @ViewBuilder private var media: some View {
         if model.draft.article != nil { Text("Cover Image").font(.headline) }
-        if let saved = Binding($model.draft.savedMedia) {
-            ForEach(saved) { $attachment in
-                attachmentRow(
-                    id: attachment.id, name: nil, symbol: "photo", description: $attachment.description,
-                    focus: attachment.fromPost != true && model.draft.editingArticleID == nil ? $attachment.focus : nil
+        let saved = model.draft.savedMedia?.count ?? 0
+        if let attachments = Binding($model.draft.savedMedia) {
+            ForEach(Array(attachments.enumerated()), id: \.element.id) { index, $attachment in
+                AttachmentRow(
+                    source: .server(attachment), name: "Attachment \(index + 1)", outbox: model.outbox, client: client,
+                    description: $attachment.description, field: $field, focusValue: .description(attachment.id),
+                    move: movement(from: index, in: \.savedMedia, count: saved),
+                    placeFocus: attachment.fromPost != true && model.draft.editingArticleID == nil
+                        ? { placing = FocalPoint(source: .server(attachment), point: $attachment.focus) } : nil
                 ) {
                     let id = attachment.id
                     model.draft.savedMedia?.removeAll { $0.id == id }
                 }
             }
         }
-        ForEach($model.draft.media) { $attachment in
-            let image = attachment.mimeType.hasPrefix("image/")
-            let video = attachment.mimeType.hasPrefix("video/")
-            attachmentRow(
-                id: attachment.id, name: attachment.name, symbol: image ? "photo" : video ? "video" : "waveform",
-                description: $attachment.description, focus: image ? $attachment.focus : nil
+        ForEach(Array($model.draft.media.enumerated()), id: \.element.id) { index, $attachment in
+            AttachmentRow(
+                source: .staged(attachment), name: name(of: attachment, at: saved + index + 1), outbox: model.outbox,
+                client: client, description: $attachment.description, field: $field,
+                focusValue: .description(attachment.id),
+                move: movement(from: index, in: \.stagedMedia, count: model.draft.media.count),
+                placeFocus: attachment.mimeType.hasPrefix("image/")
+                    ? { placing = FocalPoint(source: .staged(attachment), point: $attachment.focus) } : nil
             ) {
                 let id = attachment.id
                 model.draft.media.removeAll { $0.id == id }
             }
         }
-        if model.isAddingMedia { ProgressView("Adding media…") }
+        if let importing = model.importing {
+            HStack {
+                ProgressView(value: Double(importing.done), total: Double(importing.total)) {
+                    Text("Adding media… \(importing.done) of \(importing.total)")
+                }
+                Button("Cancel", action: model.cancelImport).buttonStyle(.bordered)
+            }
+        }
         if model.needsDescriptions { Text("Describe each attachment before posting.").foregroundStyle(.orange) }
         if model.draft.attachmentCount > 0 || model.draft.article != nil {
             Toggle("Sensitive media", isOn: $model.draft.sensitive)
         }
     }
 
-    private func attachmentRow(
-        id: String, name: String?, symbol: String, description: Binding<String>, focus: Binding<AttachmentFocus?>?,
-        remove: @escaping () -> Void
-    ) -> some View {
-        VStack(alignment: .leading) {
-            HStack(alignment: .top) {
-                ZStack {
-                    Color.secondary.opacity(0.1)
-                    if let thumbnail = thumbnails[id] {
-                        Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
-                    } else {
-                        Image(systemName: symbol).font(.title2)
-                    }
-                }
-                .frame(width: thumbnailSize, height: thumbnailSize)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    if let name, thumbnails[id] == nil {
-                        Text(verbatim: name).lineLimit(1).truncationMode(.middle).font(.caption)
-                    }
-                    TextField("Media description", text: description, axis: .vertical)
-                        .lineLimit(2...5)
-                        .focused($field, equals: .description(id))
-                }
-                Button("Remove", systemImage: "xmark.circle.fill", role: .destructive) {
-                    thumbnails[id] = nil
-                    remove()
-                }
-                .labelStyle(.iconOnly).buttonStyle(ComposerIconStyle())
-            }
-            if let focus {
-                DisclosureGroup("Image Options") { AttachmentFocusEditor(point: focus) }
-                    .font(.subheadline)
-            }
+    private func name(of media: DraftMedia, at number: Int) -> LocalizedStringKey {
+        if media.mimeType.hasPrefix("image/") { return "Photo \(number)" }
+        return media.mimeType.hasPrefix("video/") ? "Video \(number)" : "Audio \(number)"
+    }
+
+    /// Moves the attachment at `index` by one place, where there is one to go to.
+    private func movement<Media>(
+        from index: Int, in list: WritableKeyPath<PostDraft, [Media]?>, count: Int
+    ) -> AttachmentMove {
+        func step(_ target: Int) -> (() -> Void)? {
+            guard (0..<count).contains(target) else { return nil }
+            return { model.draft[keyPath: list]?.swapAt(index, target) }
         }
-        .padding(12)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+        return AttachmentMove(earlier: step(index - 1), later: step(index + 1))
     }
 
     private func uploadInlineImage(_ load: @escaping @MainActor () async throws -> URL) {
@@ -699,27 +717,62 @@ extension PostVisibility {
     }
 }
 
-private struct AttachmentFocusEditor: View {
-    @Binding var point: AttachmentFocus?
+extension PostDraft {
+    /// The local attachments, in the form of the server's.
+    fileprivate var stagedMedia: [DraftMedia]? {
+        get { media }
+        set { media = newValue ?? [] }
+    }
+}
+
+private struct AttachmentMove {
+    let earlier: (() -> Void)?
+    let later: (() -> Void)?
+}
+
+/// An attachment with its picture, its description and a menu of what can be done with it.
+private struct AttachmentRow<Field: Hashable>: View {
+    let source: DraftThumbnail.Source
+    let name: LocalizedStringKey
+    let outbox: any PostOutbox
+    let client: (any DraftService)?
+    @Binding var description: String
+    let field: FocusState<Field?>.Binding
+    let focusValue: Field
+    let move: AttachmentMove
+    /// Opens the editor of the focal point, where the attachment has one.
+    let placeFocus: (() -> Void)?
+    let remove: () -> Void
+    @ScaledMetric private var size: CGFloat = 80
+    @ScaledMetric private var target: CGFloat = 44
+
     var body: some View {
-        Toggle(
-            "Set Image Focal Point", isOn: Binding(get: { point != nil }, set: { point = $0 ? AttachmentFocus() : nil })
-        )
-        if let value = Binding($point) {
-            Slider(value: value.x, in: -1...1, step: 0.05) {
-                Text("Horizontal")
-            } minimumValueLabel: {
-                Text("Left")
-            } maximumValueLabel: {
-                Text("Right")
+        HStack(alignment: .top, spacing: 12) {
+            DraftThumbnail(source: source, outbox: outbox, client: client)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.caption).foregroundStyle(.secondary)
+                TextField("Media description", text: $description, axis: .vertical)
+                    .lineLimit(2...5)
+                    .focused(field, equals: focusValue)
             }
-            Slider(value: value.y, in: -1...1, step: 0.05) {
-                Text("Vertical")
-            } minimumValueLabel: {
-                Text("Bottom")
-            } maximumValueLabel: {
-                Text("Top")
+            Menu {
+                if let placeFocus {
+                    Button("Focal Point", systemImage: "viewfinder", action: placeFocus)
+                }
+                if let earlier = move.earlier { Button("Move Up", systemImage: "arrow.up", action: earlier) }
+                if let later = move.later { Button("Move Down", systemImage: "arrow.down", action: later) }
+                Button("Remove", systemImage: "trash", role: .destructive, action: remove)
+            } label: {
+                Label("Attachment Options", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(minWidth: max(44, target), minHeight: max(44, target))
+                    .contentShape(Rectangle())
             }
         }
+        .padding(12)
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
     }
 }

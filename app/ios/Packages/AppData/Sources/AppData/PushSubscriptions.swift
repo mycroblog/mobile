@@ -8,6 +8,7 @@ public actor PushSubscriptions {
     private let accounts: AccountManager
     private let registry: PushRegistry
     private let relay: PushRelay
+    private let topics: PushTopics
     private var token: String?
     private var enabled = false
     private var worker: Task<Void, Never>?
@@ -15,11 +16,13 @@ public actor PushSubscriptions {
     private var needsServerCheck = false
 
     public init(
-        accounts: AccountManager, registry: PushRegistry = PushRegistry(), relay: PushRelay = PushRelay()
+        accounts: AccountManager, registry: PushRegistry = PushRegistry(), relay: PushRelay = PushRelay(),
+        topics: PushTopics = PushTopics()
     ) {
         self.accounts = accounts
         self.registry = registry
         self.relay = relay
+        self.topics = topics
         accounts.attach(self)
     }
 
@@ -27,7 +30,7 @@ public actor PushSubscriptions {
         registry.account(for: registration, among: accounts.accounts())?.context
     }
 
-    /// On return from Settings, and whenever the set of signed-in accounts changes.
+    /// On return from Settings, and whenever the set of signed-in accounts or of chosen topics changes.
     public func refresh(enabled: Bool) async {
         self.enabled = enabled
         await reconcile(checkServer: true)
@@ -97,7 +100,9 @@ public actor PushSubscriptions {
                 guard checkServer else { return }
                 let subscription = try await client.pushSubscription()
                 guard isCurrent(account, token: token) else { return }
-                if subscription?.endpoint == entry.relay.endpoint, subscription?.serverKey == entry.vapidKey {
+                if subscription?.endpoint == entry.relay.endpoint, subscription?.serverKey == entry.vapidKey,
+                    entry.alerts == topics.alerts
+                {
                     return
                 }
                 try await subscribe(entry, for: account, using: client, token: token)
@@ -126,14 +131,18 @@ public actor PushSubscriptions {
     private func subscribe(
         _ entry: PushRegistration, for account: SignedInAccount, using client: APIClient, token: String
     ) async throws {
-        let subscription = try await client.subscribe(endpoint: entry.relay.endpoint, keys: entry.keys)
-        guard subscription.serverKey != entry.vapidKey, isCurrent(account, token: token) else { return }
-        if try await relay.update(entry.relay, token: token, vapidKey: subscription.serverKey),
-            isCurrent(account, token: token)
-        {
-            try registry.save(
-                PushRegistration(relay: entry.relay, keys: entry.keys, vapidKey: subscription.serverKey), for: account)
+        let alerts = topics.alerts
+        let subscription = try await client.subscribe(endpoint: entry.relay.endpoint, keys: entry.keys, alerts: alerts)
+        guard isCurrent(account, token: token) else { return }
+        if subscription.serverKey != entry.vapidKey {
+            guard try await relay.update(entry.relay, token: token, vapidKey: subscription.serverKey),
+                isCurrent(account, token: token)
+            else { return }
         }
+        try registry.save(
+            PushRegistration(
+                relay: entry.relay, keys: entry.keys, vapidKey: subscription.serverKey, alerts: alerts),
+            for: account)
     }
 
     func forget(_ account: SignedInAccount) {

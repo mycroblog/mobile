@@ -6,17 +6,17 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.core.data.AccountRepository
-import dev.mycroblog.core.data.PushRepository
 import dev.mycroblog.core.model.ReaderContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Only a private notification intent can enqueue a tap. The public launcher never accepts account extras. */
 @AndroidEntryPoint
 class PushEntryActivity : ComponentActivity() {
-    @Inject lateinit var push: PushRepository
+    @Inject lateinit var notifications: PushNotifications
 
     @Inject lateinit var accounts: AccountRepository
 
@@ -26,10 +26,7 @@ class PushEntryActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
             try {
-                val registration = intent.getStringExtra(PushNotifications.REGISTRATION) ?: return@launch
-                val account = push.account(registration)?.takeUnless { it.needsSignIn } ?: return@launch
-                accounts.show(account)
-                pending.tap.value = PushTap(account.context, intent.getStringExtra(PushNotifications.NOTIFICATION))
+                open(intent)
                 startActivity(
                     Intent(this@PushEntryActivity, MainActivity::class.java).addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -39,6 +36,19 @@ class PushEntryActivity : ComponentActivity() {
             } finally {
                 finish()
             }
+        }
+    }
+
+    /** An account that has to sign in again is only shown, since its screen asks for that. */
+    private suspend fun open(tapped: Intent) {
+        tapped.getStringExtra(PushNotifications.REGISTRATION)?.let {
+            notifications.opened(it, tapped.getStringExtra(PushNotifications.TAG))
+        }
+        val key = tapped.getStringExtra(PushNotifications.ACCOUNT)
+        val account = accounts.accounts.first().find { it.context.key == key } ?: return
+        accounts.show(account)
+        if (!account.needsSignIn) {
+            pending.tap.value = PushTap(account.context, tapped.getStringExtra(PushNotifications.NOTIFICATION))
         }
     }
 }

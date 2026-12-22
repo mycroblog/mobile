@@ -1,6 +1,7 @@
 import API
 import Domain
 import Foundation
+import GeneratedAPI
 import HTTPTypes
 import Testing
 
@@ -40,6 +41,21 @@ struct EventAPITests {
         #expect(event.invited)
         #expect(!event.editable)
         #expect(event.canReadBoard && !event.canWriteBoard)
+    }
+
+    @Test func anEditSendsOnlyWhatChanged() throws {
+        var base = EventDraft(schedule: .unchanged)
+        base.title = "Book Club"
+        base.details = "Bring a book"
+        var draft = base
+        draft.title = "Reading Club"
+        draft.audience = .followers
+        func body(organizer: Bool) throws -> [String: String] {
+            let update = try Components.Schemas.EventUpdate(draft, base: base, organizer: organizer)
+            return try JSONDecoder().decode([String: String].self, from: JSONEncoder().encode(update))
+        }
+        #expect(try body(organizer: false) == ["title": "Reading Club"])
+        #expect(try body(organizer: true) == ["title": "Reading Club", "visibility": "followers"])
     }
 
     @Test func aBoardDraftNeverGoesToAnOrdinaryTimelineOrAnotherEvent() async {

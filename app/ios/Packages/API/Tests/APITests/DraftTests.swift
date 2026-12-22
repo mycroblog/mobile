@@ -48,7 +48,8 @@ struct DraftTests {
         let result = try await APIClient(origin: origin, transport: transport).composerEmojis()
         #expect(result.first?.aliases == ["kitten"])
         #expect(result.first?.category == "Pets")
-        #expect(result.first?.image?.lastPathComponent == "a.png")
+        #expect(result.first?.image?.lastPathComponent == "a.gif")
+        #expect(result.first?.staticImage?.lastPathComponent == "a.png")
     }
 
     @Test func draftsRetainTheETagAndExistingCoverForReplacement() async throws {

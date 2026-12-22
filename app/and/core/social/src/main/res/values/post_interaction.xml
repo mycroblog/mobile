@@ -1,7 +1,7 @@
 <resources>
     <string name="inline_emoji">Emoji</string>
-    <string name="inline_emoji_search">Search emoji by name or category</string>
-    <string name="inline_emoji_failed">Retry server emoji</string>
+    <string name="inline_emoji_search">Search, or type an emoji</string>
+    <string name="inline_emoji_failed">Could not load the server’s emoji</string>
     <string name="inline_emoji_use">Use %1$s</string>
     <string name="inline_reply">Reply</string>
     <string name="inline_react">React</string>
