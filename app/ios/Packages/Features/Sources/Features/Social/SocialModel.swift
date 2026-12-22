@@ -37,7 +37,10 @@ struct SocialPaths: Hashable, Sendable, RawRepresentable {
     }
 
     var rawValue: String {
-        guard let encoded = try? JSONEncoder().encode(paths) else { return "{}" }
+        // Values with a raw value are compared by it, so equal paths need equal text.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let encoded = try? encoder.encode(paths) else { return "{}" }
         return String(decoding: encoded, as: UTF8.self)
     }
 
