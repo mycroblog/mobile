@@ -271,16 +271,23 @@ class PostRepository(
         val retryAfter = RetryAfterRecorder()
         return try {
             val session = accounts.session(context) ?: throw PostRefused(PostFailure.SIGN_IN)
-            val status = authorizedClient(engine, session, retryAfter).use { client ->
-                PostSender(client, storage, post).deliver(
-                    draft,
-                    active = { !expired(post) && dao.post(id)?.let { it.failure == null } == true },
-                    onProgress = { sent -> progress.update { it + (id to (sent * 100).toInt() / 100f) } },
-                )
+            val status = try {
+                authorizedClient(engine, session, retryAfter).use { client ->
+                    PostSender(client, storage, post).deliver(
+                        draft,
+                        active = { !expired(post) && dao.post(id)?.let { it.failure == null } == true },
+                        onProgress = { sent -> progress.update { it + (id to (sent * 100).toInt() / 100f) } },
+                    )
+                }
+            } finally {
+                drafts?.changed(context)
             }
             // A confirmed post is no longer pending even if the disposable timeline cache cannot be written.
             dao.remove(post.context, id)
             storage.removeFiles(post.context, draft)
+            if (status != null || post.kind == DeliveryKind.DELETE_DRAFT.name) {
+                draft.serverDraftId?.let { drafts?.gone(context, it) }
+            }
             if (status == null) {
                 updateDrafts(context)
             } else {

@@ -17,6 +17,8 @@ final class PagedRows<Item: Identifiable & Sendable> {
     private(set) var question = 0
     /// The pages the list had when its place was kept, until they are read again.
     private var keptPages = 1
+    /// What was removed during the last request, whose answer may still have it.
+    @ObservationIgnored private var removed = Set<Item.ID>()
 
     /// With `keepingLength`, a refresh reads as many pages as were loaded, so that it does not cut the list.
     func load(
@@ -26,6 +28,7 @@ final class PagedRows<Item: Identifiable & Sendable> {
         generation += 1
         let request = generation
         loading = true
+        removed = []
         error = nil
         retryMore = more
         defer { if request == generation { loading = false } }
@@ -41,7 +44,7 @@ final class PagedRows<Item: Identifiable & Sendable> {
             pages = more ? pages + 1 : read
             keptPages = 1
             if !more { items = [] }
-            var ids = Set(items.map(\.id))
+            var ids = removed.union(items.map(\.id))
             items += page.items.filter { ids.insert($0.id).inserted }
             cursor = more && cursor == page.cursor ? nil : page.cursor
         } catch {
@@ -81,11 +84,13 @@ final class PagedRows<Item: Identifiable & Sendable> {
 
     func remove(_ id: Item.ID) {
         items.removeAll { $0.id == id }
+        removed.insert(id)
     }
 
     /// Puts `item` first, in the place of the one it replaces.
     func add(_ item: Item) {
         remove(item.id)
+        removed.remove(item.id)
         items.insert(item, at: 0)
     }
 }

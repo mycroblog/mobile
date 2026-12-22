@@ -14,9 +14,6 @@ internal class WriteJournal {
 
         data class Notification(val id: String) : Part
 
-        /** What the reader is to the account [id]. */
-        data class Relation(val id: String) : Part
-
         /** What the person [id] says of themselves. */
         data class Profile(val id: String) : Part
 
@@ -45,6 +42,9 @@ internal class WriteJournal {
 
     /** What an answer wrote, and when it was asked for. */
     private val answered = mutableMapOf<Pair<String, Part>, Long>()
+
+    /** What the reader is to accounts, as learned while a request is open, and when that was so. */
+    private val relations = mutableMapOf<Pair<String, String>, Pair<Long, String>>()
     private val holds = mutableMapOf<Pair<String, String>, Hold>()
     private val loose = mutableMapOf<Pair<String, String>, MutableMap<String, Long>>()
 
@@ -68,7 +68,21 @@ internal class WriteJournal {
         written.clear()
         removed.clear()
         answered.clear()
+        relations.clear()
     }
+
+    /** Notes the [relation] to the account [id], from an answer asked for at [asked] or else from a change. */
+    @Synchronized
+    fun related(context: String, id: String, relation: String, asked: Long? = null) {
+        if (open.isEmpty()) return
+        val time = asked ?: ++clock
+        if ((relations[context to id]?.first ?: 0) <= time) relations[context to id] = time to relation
+    }
+
+    /** The relation to the account [id] that is newer than an answer asked for at [asked], or null. */
+    @Synchronized
+    fun newerRelation(context: String, id: String, asked: Long): String? =
+        relations[context to id]?.takeIf { it.first > asked }?.second
 
     @Synchronized
     fun wrote(context: String, part: Part) {

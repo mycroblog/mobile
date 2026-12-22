@@ -135,13 +135,13 @@ internal class DraftListModel @Inject constructor(val drafts: ServerDrafts, priv
             val done = attempt {
                 drafts.act(reader, id, action, keys.getOrPut(request) { UUID.randomUUID().toString() })
             }
+            acting = false
             if (done) {
                 keys -= request
                 failure = !attempt { drafts.refresh(reader) }
             } else {
                 actionFailure = true
             }
-            acting = false
         }
     }
 

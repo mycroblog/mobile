@@ -12,6 +12,8 @@ final class StubSocial: SocialService {
     var relationshipRequests: [[String]] = []
     var fails = false
     var following = Set<String>()
+    /// Runs while a request for relationships waits for its answer, which tells what was true before.
+    var duringRelationships: () async throws -> Void = {}
     var changes: [String] = []
     var feeds: StubFeeds?
     var outbox: (any SocialOutbox)?
@@ -41,7 +43,9 @@ final class StubSocial: SocialService {
 
     @MainActor func relationships(_ ids: [String]) async throws -> [String: Relationship] {
         relationshipRequests.append(ids)
-        return Dictionary(uniqueKeysWithValues: ids.map { ($0, Self.relationship(following: following.contains($0))) })
+        let known = following
+        try await duringRelationships()
+        return Dictionary(uniqueKeysWithValues: ids.map { ($0, Self.relationship(following: known.contains($0))) })
     }
 
     static func relationship(following: Bool) -> Relationship {

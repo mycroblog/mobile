@@ -501,7 +501,6 @@ extension AccountManager: SocialAccounts {
                 }
                 let client = postingClient(for: account)
                 let key = row.id.uuidString
-                let change: SocialChange
                 switch row.action {
                 case .favourite(let post, let enabled):
                     let result = try await client.changePost(
@@ -510,17 +509,18 @@ extension AccountManager: SocialAccounts {
                         try? await sync(of: account)?.store.removeSocial(
                             post.id, from: .favourites, in: account.context)
                     }
-                    change = .post(result)
+                    try Task.checkCancellation()
+                    await changed(.post(result))
                 case .follow(let id, let enabled):
                     let result = try await client.changeRelationship(
                         id, action: enabled ? .follow : .unfollow, key: key)
                     try? await sync(of: account)?.store.saveSocial(
                         [SocialRecord(id: id, value: result)], as: .relationship, replacing: false,
                         in: account.context)
-                    change = .relationship
+                    try Task.checkCancellation()
+                    // The follow is done and stored. The next one of this account does not wait for the timeline.
+                    Task { await changed(.relationship) }
                 }
-                try Task.checkCancellation()
-                await changed(change)
             }
             state.socialQueues[account.id] = queue
             return queue

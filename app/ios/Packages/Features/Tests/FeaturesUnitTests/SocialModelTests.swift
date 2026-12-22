@@ -183,6 +183,33 @@ struct SocialModelTests {
         #expect(model.relationships["a"]?.following == true)
         #expect(model.relationships["b"]?.following == false)
     }
+
+    @Test func aSlowAnswerKeepsAFollowMadeMeanwhile() async throws {
+        let service = StubSocial()
+        let model = service.model
+        service.duringRelationships = { try await model.change(.follow, of: "a") }
+        try await model.loadRelationships(["a", "b"])
+        #expect(model.relationships["a"]?.following == true)
+        #expect(model.relationships["b"]?.following == false)
+    }
+
+    @Test func aSlowAnswerKeepsWhatTheStoreLearnedMeanwhile() async throws {
+        let service = StubSocial()
+        let feeds = StubFeeds()
+        service.feeds = feeds
+        let model = service.model
+        let watching = Task { await model.observe() }
+        defer { watching.cancel() }
+        service.duringRelationships = {
+            // As the queue does when it sent a follow.
+            let followed = SocialRecord(id: "a", value: StubSocial.relationship(following: true))
+            try await feeds.save([followed], as: .relationship, replacing: false)
+            #expect(await eventually { model.relationships["a"] != nil })
+        }
+        try await model.loadRelationships(["a"])
+        #expect(model.relationships["a"]?.following == true)
+        #expect(feeds.values(.relationship, as: Relationship.self).map(\.following) == [true])
+    }
 }
 
 private actor Told {

@@ -77,6 +77,8 @@ final class SocialModel {
     private(set) var unreadConversations = 0
     /// What the store knows of the reader's relationships, by account ID.
     private(set) var relationships: [String: Relationship] = [:]
+    /// When each relationship was last learned. An answer that was asked for before does not replace it.
+    @ObservationIgnored private var relationshipTimes: [String: Date] = [:]
     /// The posts whose content warning the reader opened, and those whose hidden media they showed, on any screen.
     private(set) var openedContentWarnings: Set<String> = []
     private(set) var shownMedia: Set<String> = []
@@ -155,7 +157,8 @@ final class SocialModel {
         do {
             for try await records in feeds.records(.relationship, id: nil, as: Relationship.self) {
                 guard !Task.isCancelled else { return }
-                relationships.merge(records.map { ($0.id, $0.value) }) { _, new in new }
+                let told = Dictionary(records.map { ($0.id, $0.value) }) { _, new in new }
+                learn(told.filter { relationships[$0.key] != $0.value })
             }
         } catch {}
     }
@@ -184,13 +187,22 @@ final class SocialModel {
     func loadRelationships(_ ids: [String]) async throws {
         let others = ids.filter { $0 != account.accountID }
         guard !others.isEmpty else { return }
-        await keep(try await client.relationships(others))
+        let start = Date.now
+        await keep(try await client.relationships(others), askedAt: start)
     }
 
-    func keep(_ values: [String: Relationship]) async {
-        relationships.merge(values) { _, new in new }
+    /// Keeps what a request told that was made at `start`, or with none what a change led to.
+    func keep(_ values: [String: Relationship], askedAt start: Date = .distantFuture) async {
+        learn(values.filter { relationshipTimes[$0.key, default: .distantPast] <= start })
         try? await feeds?.save(
-            values.map { SocialRecord(id: $0.key, value: $0.value) }, as: .relationship, replacing: false)
+            values.map { SocialRecord(id: $0.key, value: $0.value) }, as: .relationship, replacing: false,
+            unlessSavedSince: start)
+    }
+
+    private func learn(_ values: [String: Relationship]) {
+        guard !values.isEmpty else { return }
+        for id in values.keys { relationshipTimes[id] = .now }
+        relationships.merge(values) { _, new in new }
     }
 
     func change(_ action: RelationshipAction, of id: String) async throws {

@@ -11,6 +11,7 @@ final class StubFeeds: SocialFeeds {
         let yield: @MainActor () -> Void
     }
 
+    private var saved: [SocialRecordKind: [String: Date]] = [:]
     private(set) var records: [SocialRecordKind: [(id: String, data: Data)]] = [:]
     private var watchers: [Watcher] = []
     var conversations = SocialPage(entries: []) { didSet { for watch in pages { watch.yield(conversations) } } }
@@ -47,6 +48,8 @@ final class StubFeeds: SocialFeeds {
     @MainActor func save<Value: Codable & Equatable & Sendable>(
         _ new: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool, unlessSavedSince start: Date
     ) async throws {
+        let new = new.filter { saved[kind]?[$0.id] ?? .distantPast <= start }
+        for record in new { saved[kind, default: [:]][record.id] = .now }
         let ids = Set(new.map(\.id))
         let kept = replacing ? [] : (records[kind] ?? []).filter { !ids.contains($0.id) }
         records[kind] = kept + new.map { ($0.id, try! JSONEncoder().encode($0.value)) }

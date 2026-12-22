@@ -51,8 +51,10 @@ struct SavedDraftsScreen: View {
                         if item.draft.scheduledAt != nil {
                             Button("Unschedule", systemImage: "calendar.badge.minus") {
                                 perform {
+                                    let shown = rows
                                     try await client.unscheduleDraft(item.id)
-                                    await load(false)
+                                    shown.remove(item.id)
+                                    reload()
                                 }
                             }
                             .tint(.orange)
@@ -77,11 +79,13 @@ struct SavedDraftsScreen: View {
             ) { item in
                 Button("Delete", role: .destructive) {
                     perform {
+                        let shown = rows
                         try await client.deleteDraft(item.id)
+                        shown.remove(item.id)
+                        reload()
                         if let local = try outbox.draft(target: item.draft.storageTarget, in: account.context) {
                             try outbox.discard(local.id, in: account.context)
                         }
-                        await load(false)
                     }
                 }
             }
@@ -99,6 +103,11 @@ struct SavedDraftsScreen: View {
     private func load(_ more: Bool) async {
         let filter = scheduled
         await rows.load(more: more) { try await client.drafts(scheduled: filter, cursor: $0) }
+    }
+
+    /// Reads the list again after a change of it. The next change does not wait for that.
+    private func reload() {
+        Task { await load(false) }
     }
 
     private func perform(_ action: @escaping () async throws -> Void) {

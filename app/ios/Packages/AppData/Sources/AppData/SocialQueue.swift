@@ -7,7 +7,8 @@ actor SocialQueue: SocialOutbox {
     private let file: URL
     private let deliver: Delivery
     private let now: @Sendable () -> Date
-    private var sending: Task<Void, Never>?
+    /// The request on its way for each post or account. None waits for that of another.
+    private var sending = [String: Task<Void, Never>]()
     private var wake: Task<Void, Never>?
     private var observers = [UUID: AsyncStream<[PendingSocialItem]>.Continuation]()
     private var forgotten = false
@@ -51,7 +52,7 @@ actor SocialQueue: SocialOutbox {
     func forget() {
         forgotten = true
         wake?.cancel()
-        sending?.cancel()
+        for task in sending.values { task.cancel() }
         try? FileManager.default.removeItem(at: file)
         for observer in observers.values {
             observer.yield([])
@@ -88,14 +89,29 @@ actor SocialQueue: SocialOutbox {
     }
 
     func resume() {
-        guard !forgotten, sending == nil else { return }
+        guard !forgotten else { return }
         wake?.cancel()
-        sending = Task {
-            defer { sending = nil }
+        do {
+            let date = now()
+            let waiting = try read().filter { !$0.failed && sending[$0.action.target] == nil }
+            for row in waiting where due(row) <= date { start(row) }
+            if let next = waiting.map(due).filter({ $0 > date }).min() {
+                schedule(after: next.timeIntervalSince(date))
+            }
+        } catch {
+            schedule(after: 30)
+        }
+    }
+
+    private func start(_ row: PendingSocialItem) {
+        sending[row.action.target] = Task {
             do {
-                while !Task.isCancelled, try await attempt() {}
+                try await attempt(row)
+                sending[row.action.target] = nil
+                resume()
             } catch {
                 // A storage failure leaves the last durable key intact.
+                sending[row.action.target] = nil
                 schedule(after: 30)
             }
         }
@@ -109,17 +125,9 @@ actor SocialQueue: SocialOutbox {
         }
     }
 
-    private func attempt() async throws -> Bool {
-        let pending = try read().filter { !$0.failed }
-        let date = now()
-        guard let row = pending.min(by: { due($0) < due($1) }) else { return false }
-        let wait = due(row).timeIntervalSince(date)
-        if wait > 0 {
-            schedule(after: wait)
-            return false
-        }
+    private func attempt(_ row: PendingSocialItem) async throws {
         var replacement: PendingSocialItem?
-        if date.timeIntervalSince(row.created) >= lifetime {
+        if now().timeIntervalSince(row.created) >= lifetime {
             replacement = row
             replacement?.failed = true
         } else {
@@ -145,13 +153,12 @@ actor SocialQueue: SocialOutbox {
             }
         }
         // A newer tap can replace this request while its response is in flight.
-        guard !forgotten else { return false }
+        guard !forgotten else { return }
         var rows = try read()
         if let index = rows.firstIndex(where: { $0.id == row.id }) {
             if let replacement { rows[index] = replacement } else { rows.remove(at: index) }
             try save(rows)
         }
-        return true
     }
 
     private func due(_ item: PendingSocialItem) -> Date {

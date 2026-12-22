@@ -70,6 +70,19 @@ struct EventModelTests {
         #expect(draft.text.isEmpty)
     }
 
+    @Test func whatWasDeletedDuringARefreshStaysOut() async {
+        let rows = PagedRows<Account>()
+        await rows.load { _ in ItemsPage(["a", "b"].map(StubSocial.person), cursor: nil) }
+        await rows.load { _ in
+            rows.remove("a")
+            return ItemsPage(["a", "b"].map(StubSocial.person), cursor: nil)
+        }
+        #expect(rows.items.map(\.id) == ["b"])
+        // A later request asks anew.
+        await rows.load { _ in ItemsPage(["a", "b"].map(StubSocial.person), cursor: nil) }
+        #expect(rows.items.map(\.id) == ["a", "b"])
+    }
+
     @Test func paginationFollowsAnEmptyFilteredPageAndIgnoresRepeatedCursors() async {
         let rows = PagedRows<Account>()
         await rows.load { _ in ItemsPage([], cursor: "more") }
