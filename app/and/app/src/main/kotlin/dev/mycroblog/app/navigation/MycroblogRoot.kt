@@ -83,6 +83,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.lifecycle.withResumed
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
@@ -93,6 +94,7 @@ import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.LocalInCall
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.ReaderActions
+import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -100,6 +102,7 @@ import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.navigation
+import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.events.impl.eventsEntries
 import dev.mycroblog.feature.messages.impl.MessagesViewModel
@@ -122,6 +125,8 @@ import dev.mycroblog.feature.timeline.impl.timelineEntries
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
 import dev.mycroblog.feature.voice.impl.VoiceCallBar
 import dev.mycroblog.feature.voice.impl.voiceEntries
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -327,10 +332,11 @@ private fun ContextRoot(
                 notifications.follow(reader)
             }
         }
-        val state by remember(reader) { notifications.state(reader) }.collectAsStateWithLifecycle(null)
+        val news by remember(reader) { notifications.state(reader).map { it.unreadCount }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(0)
         val conversations by remember(reader) { messages.unread(reader) }.collectAsStateWithLifecycle(0)
         mapOf(
-            TopLevelDestination.NOTIFICATIONS to (state?.unreadCount ?: 0),
+            TopLevelDestination.NOTIFICATIONS to news,
             TopLevelDestination.MESSAGES to conversations,
         )
     } else {
@@ -426,6 +432,10 @@ private fun ContextRoot(
         }
         entry<MoreKey> { MoreScreen(state.moreItems, state::select, unread) }
     }
+    // Inside the other two, so that what the rows of a screen open keeps its state and models with it.
+    val rowDialogs = remember {
+        NavEntryDecorator<NavKey>(decorate = { entry -> RowDialogHost { entry.Content() } })
+    }
     // Each back stack keeps the saved state and the ViewModels of its entries while another one is shown.
     val entries = (state.stacks.values + listOf(state.moreStack)).associateWith { stack ->
         rememberDecoratedNavEntries(
@@ -433,6 +443,7 @@ private fun ContextRoot(
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
+                rowDialogs,
             ),
             entryProvider = entryProvider,
         )
@@ -491,12 +502,12 @@ private fun ContextRoot(
                 navigate = state::navigate,
             )
         }
-        SnackbarHost(
-            snackbars,
-            Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = under))),
-        )
+        val clear = Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = under)))
+        SnackbarHost(snackbars, clear)
+        // Clear of the button that most screens float there, as their own messages are.
+        WriteFailures(if (immersive) clear else clear.padding(bottom = ButtonSpace))
     }
 }
 
@@ -632,6 +643,9 @@ private fun RootNavigationBar(state: RootNavigationState, unread: Unread) {
 }
 
 private val BarItemSpacing = 8.dp
+
+/** The room that the floating button of a screen and its margin take. */
+private val ButtonSpace = 72.dp
 
 /**
  * The navigation rail shows all places above the divider and More for the others. Its items scroll when the

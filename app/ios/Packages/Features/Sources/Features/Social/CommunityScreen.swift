@@ -8,7 +8,7 @@ struct CommunityScreen: View {
     var body: some View {
         switch page {
         case .overview:
-            List {
+            AlignedList {
                 Section("Reading") {
                     link(.lists, "Lists", "list.bullet")
                     link(.tags, "Followed Hashtags", "number")
@@ -175,7 +175,7 @@ struct StoredList<Item: Codable & Equatable & Identifiable & Sendable, Row: View
     }
 
     var body: some View {
-        List {
+        AlignedList {
             ForEach(items.items) { item in row(item).keepsRow(item.id) }
             if items.items.isEmpty {
                 Group {
@@ -232,7 +232,7 @@ struct CommunityList<Item: Codable & Equatable & Identifiable & Sendable, Row: V
 
     var body: some View {
         let shown = rows.items.filter { !hidden.contains($0.id) }
-        List {
+        AlignedList {
             ForEach(shown) { item in row(item).keepsRow(item.id) }
             PageFooter(rows: rows, empty: "Nothing to show.", isEmpty: shown.isEmpty, load: fetch)
         }

@@ -48,8 +48,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -68,12 +70,12 @@ import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.ReaderControls
 import dev.mycroblog.core.designsystem.StateMessage
-import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
@@ -87,7 +89,6 @@ import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.social.PostPreview
 import dev.mycroblog.core.social.SocialViewModel
-import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.core.social.noticeText
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
@@ -106,11 +107,12 @@ internal fun NotificationsScreen(
     requestPush: (() -> Unit)?,
     requests: (SocialKind) -> Unit,
     profile: (String) -> Unit,
+    social: SocialViewModel = hiltViewModel(),
     open: (NotificationGroup) -> Unit,
 ) {
-    val social = hiltViewModel<SocialViewModel>()
-    val stored by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
-    val page by remember(context) { model.state(context) }.collectAsStateWithLifecycle(StoredNotifications())
+    val inbox by remember(context) { model.inbox(context) }.collectAsStateWithLifecycle()
+    val stored = inbox?.items.orEmpty()
+    val page = inbox?.page ?: StoredNotifications()
     val rows = remember(stored, model.hidden) { stored.filterNot { it.id in model.hidden } }
     LaunchedEffect(context) { model.load(context) }
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
@@ -134,10 +136,7 @@ internal fun NotificationsScreen(
     Messages(context, model, snackbars)
     val actions = LocalReaderActions.current
     Scaffold(
-        snackbarHost = {
-            SnackbarHost(snackbars)
-            WriteFailures(context, social, rowsTell = true)
-        },
+        snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = {
             if (actions?.account?.takeUnless { it.needsSignIn }?.context == context) {
                 ComposeButton { actions.compose(null) }
@@ -154,7 +153,7 @@ internal fun NotificationsScreen(
                             MenuAction(
                                 stringResource(R.string.notifications_mark_all),
                                 Icons.Outlined.DoneAll,
-                                enabled = newest != null && page.unreadCount > 0 && !model.changing,
+                                enabled = newest != null && page.unreadCount > 0 && !model.marking(context),
                             ) { marking = true },
                             MenuAction(stringResource(R.string.notifications_requests), Icons.Outlined.Inbox) {
                                 requests(SocialKind.NOTIFICATION_REQUESTS)
@@ -179,30 +178,24 @@ internal fun NotificationsScreen(
                 Tab(!mentions, { mentions = false }, text = { Text(stringResource(R.string.notifications_all)) })
                 Tab(mentions, { mentions = true }, text = { Text(stringResource(R.string.notifications_mentions)) })
             }
-            Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
+            // A list without its entries would lose the place it comes back to.
+            if (inbox != null) {
+                Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
+            }
         }
     }
 }
 
-/** Offers to take a dismissal back for a while before it is sent, and to try again what the server did not take. */
+/** Offers to take a dismissal back for a while before it is sent. */
 @Composable
 private fun Messages(context: ReaderContext, model: NotificationsViewModel, snackbars: SnackbarHostState) {
     val dismissed = stringResource(R.string.notifications_dismissed)
     val undo = stringResource(R.string.notifications_undo)
-    val retry = stringResource(R.string.notifications_retry)
     val dismissing = model.dismissing
     LaunchedEffect(dismissing) {
         if (dismissing == null) return@LaunchedEffect
         val result = snackbars.showSnackbar(dismissed, undo, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) model.undoDismissal() else model.sendDismissal(context)
-    }
-    val failed = model.failedChange
-    val message = failed?.let { failureMessage(it.failure) }
-    LaunchedEffect(failed) {
-        if (failed == null || message == null) return@LaunchedEffect
-        val result = snackbars.showSnackbar(message, retry, withDismissAction = true, SnackbarDuration.Long)
-        model.forgetFailure()
-        if (result == SnackbarResult.ActionPerformed) failed.again()
     }
 }
 
@@ -223,9 +216,15 @@ private fun Inbox(
     val groups = remember(rows, mentions) { groupNotifications(rows, mentions) }
     val list = rememberTabListState()
     val newest = groups.firstOrNull()?.latest?.id
-    // Capture the position before lazy layout anchors the old first notification by key.
-    val followNewest = remember(context, newest, mentions) { !list.canScrollBackward }
-    LaunchedEffect(context, newest) { if (followNewest && newest != null) list.scrollToItem(0) }
+    // Capture the position before lazy layout anchors the old first notification by key. The list knows its position
+    // also before it is measured, as on coming back to it.
+    val followNewest = remember(context, newest, mentions) {
+        Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+    }
+    val busy by rememberUpdatedState(LocalRowDialogs.current?.busy == true)
+    LaunchedEffect(context, newest) { if (followNewest && !busy && newest != null) list.scrollToItem(0) }
+    val followers = groups.filter { it.latest.type == "follow" }.mapNotNull { it.latest.account?.id }.distinct()
+    LaunchedEffect(context, followers) { model.checkFollowed(context, followers) }
     LoadOlderAtEnd(
         list,
         page.hasOlder && !model.loading && !model.loadingOlder && model.olderFailure == null,
@@ -268,7 +267,7 @@ private fun Inbox(
                     }
                 }
             }
-            items(groups, key = { it.latest.id }, contentType = { "notification" }) { group ->
+            items(groups, key = { it.key }, contentType = { "notification" }) { group ->
                 NotificationRow(context, group, model, social, profile) { open(group) }
                 HorizontalDivider()
             }

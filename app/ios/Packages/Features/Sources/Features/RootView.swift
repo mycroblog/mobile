@@ -159,22 +159,24 @@ public struct RootView: View {
             tabContent(destination, fromMenu: true).id(destination)
         } else {
             NavigationStack(path: overflowPath) {
-                List(layout.menu, id: \.self) { destination in
-                    if isReader(destination), !isCompact {
-                        Button {
-                            show(destination)
-                        } label: {
-                            Label(destination.title, systemImage: destination.systemImage)
+                AlignedList {
+                    ForEach(layout.menu, id: \.self) { destination in
+                        if isReader(destination), !isCompact {
+                            Button {
+                                show(destination)
+                            } label: {
+                                Label(destination.title, systemImage: destination.systemImage)
+                            }
+                            .foregroundStyle(.primary)
+                            .badge(badge(destination))
+                            .menuRowSeparator()
+                        } else {
+                            NavigationLink(value: SocialRoute.tab(destination)) {
+                                Label(destination.title, systemImage: destination.systemImage)
+                            }
+                            .badge(badge(destination))
+                            .menuRowSeparator()
                         }
-                        .foregroundStyle(.primary)
-                        .badge(badge(destination))
-                        .menuRowSeparator()
-                    } else {
-                        NavigationLink(value: SocialRoute.tab(destination)) {
-                            Label(destination.title, systemImage: destination.systemImage)
-                        }
-                        .badge(badge(destination))
-                        .menuRowSeparator()
                     }
                 }
                 .navigationTitle("More")

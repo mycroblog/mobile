@@ -2,13 +2,18 @@ package dev.mycroblog.core.data
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.mycroblog.core.api.ApiJson
+import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.data.store.ThreadEntity
+import dev.mycroblog.core.data.store.ThreadEntryEntity
 import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.ThreadRole
 import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -22,6 +27,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -264,6 +270,33 @@ class SocialRepositoryTest {
         val page = repository.observe(context, list).first()
         assertEquals(listOf(FakeMy.id(2), FakeMy.id(1)), page.posts.map { it.id })
         assertEquals(cursor, database.timelines().social(context.key, list.key).first().cursor)
+    }
+
+    @Test
+    fun aMessageThatArrivesJoinsTheOpenConversationOnce() = runBlocking {
+        val messages = SocialFeed(SocialKind.MESSAGES)
+        val threads = ThreadRepository(database)
+        suspend fun shown() = threads.thread(context, FakeMy.id(1)).first().posts.map { it.id }
+        fun message(n: Int, parent: Int) = StreamEvent(
+            "conversation",
+            """{"id":"$conversation","accounts":[],"unread":true,"last_status":${JsonObject(
+                FakeMy.status(n) + ("in_reply_to_id" to JsonPrimitive(FakeMy.id(parent))),
+            )}}""",
+        )
+        val first = ApiJson.decodeFromString<Status>(FakeMy.status(1).toString()).toRecords()
+        database.timelines().writeThread(
+            first.posts.map { it.toEntity(context) },
+            first.accounts.map { it.toEntity(context) },
+            ThreadEntity(context.key, FakeMy.id(1), 0),
+            listOf(ThreadEntryEntity(context.key, FakeMy.id(1), 0, FakeMy.id(1), ThreadRole.FOCUS.name, 0)),
+        )
+        // The list of conversations was not read.
+        repeat(2) { repository.applyEvent(context, messages, message(2, parent = 1)) }
+        assertEquals(listOf(1, 2).map(FakeMy::id), shown())
+        repository.applyEvent(context, messages, message(4, parent = 3))
+        assertEquals(listOf(1, 2).map(FakeMy::id), shown())
+        assertNull(threads.post(context, FakeMy.id(4)).first())
+        assertFalse(repository.observe(context, messages).first().loaded)
     }
 
     @Test

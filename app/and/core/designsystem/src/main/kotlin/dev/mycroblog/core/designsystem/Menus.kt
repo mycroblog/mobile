@@ -45,6 +45,7 @@ fun OverflowMenu(
     val shown = groups.filter { it.isNotEmpty() }
     if (shown.isEmpty()) return
     var open by remember { mutableStateOf(false) }
+    if (open) LocalRowDialogs.current?.HoldMenu()
     Box(modifier) {
         button { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

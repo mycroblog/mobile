@@ -12,7 +12,7 @@ struct NotificationRequestScreen: View {
     @State private var failure: String?
 
     var body: some View {
-        List {
+        AlignedList {
             if let request {
                 ProfileLink(account: request.account) { PersonRow(account: request.account) }
                 HStack {

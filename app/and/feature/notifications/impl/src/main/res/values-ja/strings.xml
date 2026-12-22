@@ -3,7 +3,6 @@
     <string name="notifications_title">通知</string>
     <string name="notifications_choose">通知を選択してください</string>
     <string name="notifications_none">通知はまだありません</string>
-    <string name="notifications_retry">再試行</string>
     <string name="notifications_unread">未読</string>
     <string name="notifications_profile">プロフィールを表示</string>
     <string name="notifications_enable">通知を受け取る</string>

@@ -17,7 +17,7 @@ struct RecipientPicker: View {
     }
 
     var body: some View {
-        List {
+        AlignedList {
             if loading { ProgressView() }
             if let error { SocialFailure(message: error) { attempt += 1 } }
             if !loading && !query.isEmpty && matches.isEmpty && error == nil {
@@ -64,7 +64,7 @@ struct InteractionEditor: View {
     @Binding var draft: PostDraft
 
     var body: some View {
-        Form {
+        AlignedForm {
             setting("reply", title: "Replies")
             if draft.visibility != .direct && draft.visibility != .private {
                 setting("announce", title: "Boosts")
@@ -130,7 +130,7 @@ struct EmojiPicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 if forReaction, query.isEmpty {
                     LazyVGrid(columns: columns) {
                         ForEach(["👍", "❤️", "😂", "🎉", "🙏", "🔥", "🥰", "😭"], id: \.self) { glyph in

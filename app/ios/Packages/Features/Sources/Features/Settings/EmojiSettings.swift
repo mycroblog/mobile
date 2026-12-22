@@ -101,7 +101,7 @@ private struct OwnEmojiDetail: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
+        AlignedList {
             if let emoji = rows.items.first(where: { $0.id == id }) {
                 Section {
                     VStack(spacing: 8) {
@@ -379,7 +379,7 @@ private struct EmojiCard: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 MotionImage(url: emoji.image, pixels: 360, mode: .fit) { ProgressView() }
                     .frame(width: size, height: size)
                     .frame(maxWidth: .infinity)

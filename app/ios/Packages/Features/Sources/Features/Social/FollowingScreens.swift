@@ -39,7 +39,7 @@ struct ListMemberPicker: View {
     @State private var failure: String?
 
     var body: some View {
-        List {
+        AlignedList {
             Section {
                 ForEach(people.items) { account in row(account) }
                 PageFooter(rows: people, empty: query.isEmpty ? "No accounts to show." : "No results.", load: load)
@@ -139,7 +139,7 @@ struct ProfileMemberships: View {
     @State private var failure: String?
 
     var body: some View {
-        List {
+        AlignedList {
             ForEach(lists) { list in
                 Toggle(
                     list.name,

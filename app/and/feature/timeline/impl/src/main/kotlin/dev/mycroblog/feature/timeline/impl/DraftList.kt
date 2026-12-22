@@ -58,6 +58,7 @@ import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.ComposerSource
 import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftPage
@@ -291,8 +292,6 @@ internal fun scheduleFailure(reason: String): Int = when (reason) {
     else -> R.string.schedule_unknown
 }
 
-private enum class DraftDialog { PUBLISH, DELETE, SCHEDULE }
-
 @Composable
 private fun DraftRow(
     item: ServerDraft,
@@ -301,8 +300,33 @@ private fun DraftRow(
     edit: () -> Unit,
     act: (DraftAction) -> Unit,
 ) {
-    var dialog by rememberSaveable(item.id) { mutableStateOf<DraftDialog?>(null) }
     val scheduled = item.scheduled
+    val schedule = rememberRowDialog("schedule:${item.id}") { close ->
+        ScheduleDialog(defaults, scheduled, { act(DraftAction.Schedule(it)) }, close)
+    }
+    val publish = rememberRowDialog("publish:${item.id}") { close ->
+        ConfirmDialog(
+            title = stringResource(R.string.drafts_confirm_publish),
+            confirm = stringResource(R.string.drafts_publish),
+            onConfirm = {
+                close()
+                act(DraftAction.Publish)
+            },
+            onDismiss = close,
+        )
+    }
+    val delete = rememberRowDialog("delete:${item.id}") { close ->
+        ConfirmDialog(
+            title = stringResource(R.string.drafts_confirm_delete),
+            confirm = stringResource(R.string.drafts_delete),
+            destructive = true,
+            onConfirm = {
+                close()
+                act(DraftAction.Delete)
+            },
+            onDismiss = close,
+        )
+    }
     ListItem(
         modifier = Modifier.clickable(enabled = enabled, onClick = edit),
         leadingContent = { Icon(item.draft.kindIcon, null) },
@@ -335,14 +359,16 @@ private fun DraftRow(
                             stringResource(R.string.drafts_publish),
                             Icons.AutoMirrored.Outlined.Send,
                             enabled,
-                        ) { dialog = DraftDialog.PUBLISH },
+                            onClick = publish,
+                        ),
                         MenuAction(
                             stringResource(
                                 if (scheduled == null) R.string.drafts_schedule else R.string.drafts_reschedule,
                             ),
                             Icons.Outlined.Schedule,
                             enabled,
-                        ) { dialog = DraftDialog.SCHEDULE },
+                            onClick = schedule,
+                        ),
                         MenuAction(
                             stringResource(R.string.drafts_unschedule),
                             Icons.Outlined.CancelScheduleSend,
@@ -355,35 +381,11 @@ private fun DraftRow(
                             Icons.Outlined.Delete,
                             enabled,
                             destructive = true,
-                        ) { dialog = DraftDialog.DELETE },
+                            onClick = delete,
+                        ),
                     ),
                 )
             }
         },
     )
-    when (dialog) {
-        null -> return
-
-        DraftDialog.SCHEDULE -> ScheduleDialog(
-            defaults,
-            scheduled,
-            { act(DraftAction.Schedule(it)) },
-        ) { dialog = null }
-
-        else -> {
-            val publish = dialog == DraftDialog.PUBLISH
-            ConfirmDialog(
-                title = stringResource(
-                    if (publish) R.string.drafts_confirm_publish else R.string.drafts_confirm_delete,
-                ),
-                confirm = stringResource(if (publish) R.string.drafts_publish else R.string.drafts_delete),
-                destructive = !publish,
-                onConfirm = {
-                    dialog = null
-                    act(if (publish) DraftAction.Publish else DraftAction.Delete)
-                },
-                onDismiss = { dialog = null },
-            )
-        }
-    }
 }

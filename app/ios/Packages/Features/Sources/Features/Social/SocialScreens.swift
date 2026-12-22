@@ -329,7 +329,7 @@ struct SocialList<Header: View>: View {
             if feed.displaysPosts {
                 posts
             } else {
-                List {
+                AlignedList {
                     header()
                     ForEach(results.entries) { entry in row(entry).keepsRow(entry.id) }
                     footer

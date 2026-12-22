@@ -61,16 +61,18 @@ struct OutboxScreen: View {
 
     var body: some View {
         NavigationStack {
-            List(posts ?? []) { post in
-                VStack(alignment: .leading, spacing: 10) {
-                    OutboxPost(post: post, outbox: outbox, client: social?.client)
-                    ViewThatFits(in: .horizontal) {
-                        HStack { actions(of: post) }
-                        VStack(alignment: .leading) { actions(of: post) }
+            AlignedList {
+                ForEach(posts ?? []) { post in
+                    VStack(alignment: .leading, spacing: 10) {
+                        OutboxPost(post: post, outbox: outbox, client: social?.client)
+                        ViewThatFits(in: .horizontal) {
+                            HStack { actions(of: post) }
+                            VStack(alignment: .leading) { actions(of: post) }
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
             }
             .overlay {
                 if posts?.isEmpty == true {

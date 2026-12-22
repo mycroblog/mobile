@@ -38,7 +38,7 @@ public struct ServerLookupScreen: View {
     }
 
     public var body: some View {
-        Form {
+        AlignedForm {
             if model.loginLink == nil {
                 Section {
                     Button {

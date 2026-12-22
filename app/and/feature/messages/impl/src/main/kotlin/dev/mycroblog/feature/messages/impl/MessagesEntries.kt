@@ -56,7 +56,7 @@ private fun Messages(
 ) {
     val account = checkNotNull(reader.accountId)
     val compose = { navigate(ComposeKey(reader.origin, account, direct = true)) }
-    val unsent by remember(reader) { messages.unsent(reader) }.collectAsStateWithLifecycle(emptyList())
+    val unsent by remember(reader) { messages.unsent(reader) }.collectAsStateWithLifecycle()
     var hiding by rememberSaveable { mutableStateOf<String?>(null) }
     hiding?.let { id ->
         ConfirmDialog(
@@ -87,7 +87,7 @@ private fun Messages(
                 ConversationRow(
                     message,
                     account,
-                    enabled = !model.writing,
+                    enabled = !model.sending(reader, message.id),
                     open = {
                         if (message.unread) model.readConversation(reader, message.id)
                         navigate(ThreadKey(reader, message.post.post.id))

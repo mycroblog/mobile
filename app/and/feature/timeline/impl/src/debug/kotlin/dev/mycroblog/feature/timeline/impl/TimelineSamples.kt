@@ -24,7 +24,7 @@ import dev.mycroblog.core.model.TimelinePost
 
 /** In-memory fixtures for Studio. A preview has neither the network nor access to fixture files. */
 class TimelineSamples : PreviewParameterProvider<PublicTimelineUiState> {
-    private val initial = PublicTimelineUiState(server = ServerAddress.parse("my.example"))
+    private val initial = PublicTimelineUiState(server = ServerAddress.parse("my.example"), read = true)
     private val empty = initial.copy(loaded = true)
     private val author = Account("carol", listOf(TextRun("Carol")), "@carol@remote.example", null, emptyList(), null)
     private val cover = Media(MediaType.IMAGE, "A book cover", null, "LEHV6nWB2yk8pyo0adR*.7kCMdnj")

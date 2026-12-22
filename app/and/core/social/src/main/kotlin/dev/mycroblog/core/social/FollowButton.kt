@@ -66,7 +66,7 @@ fun FollowButton(
             onDismiss = { asking = false },
         )
     }
-    val enabled = change == null && !model.writing && (following || allowed)
+    val enabled = change == null && (following || allowed)
     if (following) {
         OutlinedButton(
             onClick = { if (relation.requested) send(ActionKind.UNFOLLOW) else asking = true },
@@ -109,10 +109,14 @@ fun FollowFailure(context: ReaderContext, accountId: String, model: SocialViewMo
             style = MaterialTheme.typography.bodyMedium,
         )
         Row {
-            TextButton(onClick = { model.resolve(context, change.id, retry = true) }, enabled = !model.writing) {
+            TextButton(onClick = {
+                model.resolve(context, change.id, retry = true)
+            }, enabled = !model.sending(context, change.id)) {
                 Text(stringResource(R.string.social_retry))
             }
-            TextButton(onClick = { model.resolve(context, change.id, retry = false) }, enabled = !model.writing) {
+            TextButton(onClick = {
+                model.resolve(context, change.id, retry = false)
+            }, enabled = !model.sending(context, change.id)) {
                 Text(stringResource(R.string.follow_discard))
             }
         }

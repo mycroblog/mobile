@@ -131,6 +131,9 @@ interface Socials {
     suspend fun conversation(context: ReaderContext, id: String, hide: Boolean): TimelineLoad
     suspend fun searchOptions(context: ReaderContext): SearchOptionsResult
 
+    /** Which of the accounts [ids] the reader follows or asked to follow, or null when the server does not tell. */
+    suspend fun followed(context: ReaderContext, ids: List<String>): Set<String>?
+
     /** How many of the stored conversations are unread. */
     fun unreadConversations(context: ReaderContext): Flow<Int>
 
