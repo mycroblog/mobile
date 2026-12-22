@@ -56,7 +56,7 @@ import dev.mycroblog.core.model.SocialAction
 /**
  * What a signed-in reader does with a post, with how often others did it, by its weight: a reply, passing it on, then
  * the lighter answers. Quoting and saving are in the [menu], to which the screen may add what else it offers. An action
- * that the post does not allow keeps its place, dimmed, so that each one stays where the reader expects it.
+ * that the post does not allow, or not yet, keeps its place, dimmed, so that each one stays where the reader expects it.
  */
 @Composable
 fun InlineActions(
@@ -79,7 +79,9 @@ fun InlineActions(
     }
     val favourite = pending?.let { it.action.kind == ActionKind.FAVOURITE } ?: post.favourited
     fun send(action: SocialAction) = model.act(context, action)
-    ReactionChips(post, !model.writing && pending == null, ::send)
+    // Another change of this post waits for the one on its way. Those of other posts do not.
+    val ready = !model.sending(context, post.id)
+    ReactionChips(post, ready && pending == null, ::send)
     val counts = post.counts
     val boosted = post.boosted || post.pendingBoost
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +91,6 @@ fun InlineActions(
             count = counts.replies,
             unit = DesignR.plurals.post_replies,
             allowed = onReply != null && post.allowsReply,
-            enabled = !model.writing,
         ) { onReply?.invoke() }
         PlacedAction(
             Icons.Outlined.Repeat,
@@ -97,8 +98,7 @@ fun InlineActions(
             active = boosted,
             count = counts.boosts,
             unit = DesignR.plurals.post_boosts,
-            allowed = boosted || post.canBoost(context.accountId),
-            enabled = !model.writing,
+            allowed = ready && (boosted || post.canBoost(context.accountId)),
         ) { send(SocialAction(if (boosted) ActionKind.UNBOOST else ActionKind.BOOST, post.id)) }
         PlacedAction(
             if (favourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -106,18 +106,16 @@ fun InlineActions(
             active = favourite,
             count = counts.favourites,
             unit = DesignR.plurals.post_favourites,
-            enabled = !model.writing,
         ) { send(SocialAction(if (favourite) ActionKind.UNFAVOURITE else ActionKind.FAVOURITE, post.id)) }
         PlacedAction(
             Icons.Outlined.AddReaction,
             stringResource(R.string.inline_react),
             Modifier.testTag("react-${post.id}"),
             active = post.reaction != null,
-            enabled = !model.writing && pending == null,
+            allowed = ready && pending == null,
         ) { picking = true }
         menu(savingActions(context, post, onQuote, ::send))
     }
-    if (model.lastTarget == (context to post.id)) SocialError(model.writeFailure)
     if (picking) {
         EmojiDialog(context, { picking = false }) { code ->
             send(
@@ -171,10 +169,9 @@ internal fun RowScope.PlacedAction(
     count: Int = 0,
     unit: Int? = null,
     allowed: Boolean = true,
-    enabled: Boolean = true,
     onClick: () -> Unit,
 ) = Box(Modifier.weight(1f)) {
-    PostAction(icon, label, modifier.offset(x = -TARGET_MARGIN), active, count, unit, allowed, enabled, onClick)
+    PostAction(icon, label, modifier.offset(x = -TARGET_MARGIN), active, count, unit, allowed, onClick)
 }
 
 /**
@@ -191,7 +188,6 @@ private fun PostAction(
     count: Int = 0,
     unit: Int? = null,
     allowed: Boolean = true,
-    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -202,7 +198,7 @@ private fun PostAction(
     }
     Row(
         modifier.clip(CircleShape)
-            .clickable(enabled = allowed && enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = allowed, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .heightIn(min = 32.dp)
             .padding(horizontal = TARGET_MARGIN)

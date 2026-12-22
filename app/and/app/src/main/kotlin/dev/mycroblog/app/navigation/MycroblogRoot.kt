@@ -100,6 +100,7 @@ import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
 import dev.mycroblog.core.model.navigation
+import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.feature.bookmarks.impl.bookmarksEntries
 import dev.mycroblog.feature.events.impl.eventsEntries
 import dev.mycroblog.feature.messages.impl.MessagesViewModel
@@ -491,12 +492,12 @@ private fun ContextRoot(
                 navigate = state::navigate,
             )
         }
-        SnackbarHost(
-            snackbars,
-            Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = under))),
-        )
+        val clear = Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = under)))
+        SnackbarHost(snackbars, clear)
+        // Clear of the button that most screens float there, as their own messages are.
+        WriteFailures(if (immersive) clear else clear.padding(bottom = ButtonSpace))
     }
 }
 
@@ -632,6 +633,9 @@ private fun RootNavigationBar(state: RootNavigationState, unread: Unread) {
 }
 
 private val BarItemSpacing = 8.dp
+
+/** The room that the floating button of a screen and its margin take. */
+private val ButtonSpace = 72.dp
 
 /**
  * The navigation rail shows all places above the divider and More for the others. Its items scroll when the

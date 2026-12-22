@@ -63,7 +63,7 @@ fun AccountMuteDialog(context: ReaderContext, author: Account, model: SocialView
             }
         },
         confirmButton = {
-            TextButton(enabled = !model.writing, onClick = {
+            TextButton(onClick = {
                 close()
                 model.act(
                     context,

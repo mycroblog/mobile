@@ -43,7 +43,6 @@ internal fun ProfileLists(reader: ReaderContext, id: String, model: SocialViewMo
     val page by remember(reader, id) { model.observe(reader, feed) }.collectAsStateWithLifecycle(SocialPage())
     var creating by rememberSaveable { mutableStateOf(false) }
     val load = remember(reader, feed) { model.load(reader, feed) }
-    val mine = model.writingForm == MEMBERSHIP
     val finish = {
         model.closed(MEMBERSHIP)
         close()
@@ -54,10 +53,10 @@ internal fun ProfileLists(reader: ReaderContext, id: String, model: SocialViewMo
         title = { Text(stringResource(R.string.profile_lists)) },
         text = {
             Column {
-                if ((!page.loaded && load.loading) || (mine && model.writing)) {
+                if ((!page.loaded && load.loading) || page.tools.any { model.sending(reader, it.id to id) }) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                ErrorText(load.failure ?: model.writeFailure.takeIf { mine })
+                ErrorText(load.failure ?: page.tools.firstNotNullOfOrNull { model.failure(reader, it.id to id) })
                 if (load.failure != null) {
                     TextButton(onClick = { model.refresh(reader, feed, false) }) {
                         Text(stringResource(R.string.community_retry))
@@ -67,12 +66,12 @@ internal fun ProfileLists(reader: ReaderContext, id: String, model: SocialViewMo
                 LazyColumn(Modifier.heightIn(max = 350.dp)) {
                     items(page.tools, key = { it.id }) { item ->
                         val list = item.details as? CommunityDetails.NamedList ?: return@items
-                        CheckRow(list.member, !model.writing, { member ->
+                        CheckRow(list.member, !model.sending(reader, item.id to id), { member ->
                             model.manage(reader, feed, CommunityAction.Membership(item.id, id, member), MEMBERSHIP)
                         }) { Text(list.name) }
                     }
                 }
-                TextButton(onClick = { creating = true }, enabled = !model.writing) {
+                TextButton(onClick = { creating = true }) {
                     Icon(Icons.Filled.Add, null)
                     Text(stringResource(R.string.community_new_list))
                 }
@@ -128,7 +127,7 @@ internal fun NameDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !model.writing && length in 1..LIST_NAME_MAX && value.trim() != initial,
+                enabled = !form.sending && length in 1..LIST_NAME_MAX && value.trim() != initial,
                 onClick = { submit(value.trim(), form.name) },
             ) { Text(stringResource(R.string.profile_save)) }
         },

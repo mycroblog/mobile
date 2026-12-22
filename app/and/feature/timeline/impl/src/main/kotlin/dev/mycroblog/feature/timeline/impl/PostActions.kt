@@ -45,7 +45,6 @@ import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.AccountMuteDialog
 import dev.mycroblog.core.social.PostOverflow
-import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.muteServerAction
 import dev.mycroblog.core.social.reportAction
@@ -87,8 +86,6 @@ internal fun PostMenu(
         if (own) ownActions(post, routes, ::act) { dialog = it } else otherActions(post, ::act),
         if (own) deleteActions(post) { dialog = it } else authorActions(context, item) { dialog = it },
     )
-    // A failure of the post itself shows below its actions already.
-    if (model.lastTarget == (context to item.author.id)) SocialError(model.writeFailure)
     PostDialogs(context, item, dialog, model, routes) { dialog = null }
     detail?.let { DetailSheet(context, model, item, it, routes) { detail = null } }
 }

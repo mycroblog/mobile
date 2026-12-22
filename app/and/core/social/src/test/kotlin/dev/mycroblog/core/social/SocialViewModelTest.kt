@@ -1,5 +1,7 @@
 package dev.mycroblog.core.social
 
+import androidx.lifecycle.ViewModelStore
+import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.ProfileDraft
@@ -14,6 +16,7 @@ import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -62,18 +66,30 @@ class SocialViewModelTest {
 
     private val actions = object : SocialActions {
         override suspend fun details(context: ReaderContext, request: PostDetailRequest) = error("Not asked for")
-        override suspend fun act(context: ReaderContext, action: SocialAction) = answer
+        override suspend fun act(context: ReaderContext, action: SocialAction): TimelineLoad {
+            sent += action
+            return held[action]?.await() ?: answer
+        }
         override fun pending(context: ReaderContext) = flowOf(emptyList<Nothing>())
         override suspend fun retry(context: ReaderContext, id: String) = Unit
         override suspend fun discard(context: ReaderContext, id: String) = Unit
     }
 
+    private val sent = mutableListOf<SocialAction>()
+
+    /** The answers that wait until a test gives them. */
+    private val held = mutableMapOf<SocialAction, CompletableDeferred<TimelineLoad>>()
+    private val accounts = SignedIn(context)
+    private val screens = ViewModelStore()
+    private lateinit var writes: Writes
     private lateinit var model: SocialViewModel
 
     @Before
     fun open() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        model = SocialViewModel(socials, actions)
+        writes = Writes(accounts)
+        model = SocialViewModel(socials, actions, writes)
+        screens.put("screen", model)
     }
 
     @After
@@ -84,16 +100,13 @@ class SocialViewModelTest {
         val name = CommunityAction.NameList(null, "Friends")
         answer = offline
         model.manage(context, lists, name, "list")
-        assertEquals("list", model.writingForm)
-        assertEquals(TimelineFailure.NoAnswer, model.writeFailure)
-        assertNull(model.savedForm)
+        assertEquals(FormWrite.Failed(TimelineFailure.NoAnswer), model.form("list"))
+        assertTrue(writes.failures.isEmpty())
         answer = TimelineLoad.Loaded
         model.manage(context, lists, name, "list")
-        assertEquals("list", model.savedForm)
-        assertNull(model.writeFailure)
-        assertFalse(model.writing)
+        assertEquals(FormWrite.Saved, model.form("list"))
         model.closed("list")
-        assertNull(model.savedForm)
+        assertNull(model.form("list"))
     }
 
     @Test
@@ -102,11 +115,86 @@ class SocialViewModelTest {
         answer = offline
         model.manage(context, lists, name)
         answer = TimelineLoad.Loaded
-        model.retryWrite()
+        checkNotNull(writes.failures.single().again).invoke()
+        assertTrue(writes.failures.isEmpty())
         assertEquals(1, keys.distinct().size)
         model.manage(context, lists, name)
         assertEquals(3, keys.size)
         assertNotEquals(keys.first(), keys.last())
+    }
+
+    private val boost = SocialAction(ActionKind.BOOST, "post")
+    private val delete = SocialAction(ActionKind.DELETE, "post")
+    private val block = SocialAction(ActionKind.BLOCK, "person")
+
+    private fun hold(action: SocialAction) = CompletableDeferred<TimelineLoad>().also { held[action] = it }
+
+    @Test
+    fun onlyTheTargetOfAnActionWaitsForIt() {
+        val boosting = hold(boost)
+        model.act(context, boost)
+        assertTrue(model.sending(context, "post"))
+        assertFalse(model.sending(context, "person"))
+        model.act(context, block)
+        assertEquals(listOf(boost, block), sent)
+        // Another change of the post is neither lost nor sent before the first one has its answer.
+        model.act(context, delete)
+        assertEquals(listOf(boost, block), sent)
+        boosting.complete(TimelineLoad.Loaded)
+        assertEquals(listOf(boost, block, delete), sent)
+        assertFalse(model.sending(context, "post"))
+    }
+
+    @Test
+    fun aSecondTapOnTheSameButtonSendsNothingMore() {
+        val boosting = hold(boost)
+        model.act(context, boost)
+        model.act(context, boost)
+        boosting.complete(TimelineLoad.Loaded)
+        assertEquals(listOf(boost), sent)
+    }
+
+    @Test
+    fun anActionEndsOnItsOwnAfterItsScreenClosedAndItsFailureIsTold() {
+        val blocking = hold(block)
+        model.act(context, block)
+        screens.clear()
+        // The next screen of the person sees that it is on its way.
+        assertTrue(SocialViewModel(socials, actions, writes).sending(context, "person"))
+        blocking.complete(offline)
+        val failed = writes.failures.single()
+        assertEquals(TimelineFailure.NoAnswer, failed.failure)
+        held -= block
+        checkNotNull(failed.again).invoke()
+        assertEquals(listOf(block, block), sent)
+        assertTrue(writes.failures.isEmpty())
+    }
+
+    @Test
+    fun aFormThatClosedLeavesItsFailureToTheApp() {
+        answer = offline
+        val deleting = hold(delete)
+        model.act(context, delete, "form")
+        assertEquals(FormWrite.Sending, model.form("form"))
+        model.closed("form")
+        deleting.complete(offline)
+        assertNull(model.form("form"))
+        assertEquals("post", writes.failures.single().target)
+    }
+
+    @Test
+    fun signingOutEndsWhatIsOnItsWayAndForgetsWhatFailed() {
+        answer = offline
+        model.act(context, block)
+        assertEquals(1, writes.failures.size)
+        val boosting = hold(boost)
+        model.act(context, boost)
+        model.act(context, delete)
+        accounts.accounts.value = emptyList()
+        boosting.complete(TimelineLoad.Loaded)
+        assertEquals(listOf(block, boost), sent)
+        assertTrue(writes.failures.isEmpty())
+        assertFalse(model.sending(context, "post"))
     }
 
     @Test

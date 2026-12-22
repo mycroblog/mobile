@@ -90,7 +90,7 @@ internal fun FilterEditor(
             title = stringResource(if (original == null) R.string.community_add_filter else R.string.community_filter),
             confirm = stringResource(R.string.profile_save),
             changed = changed,
-            canConfirm = valid && !model.writing,
+            canConfirm = valid,
             onConfirm = { submit(filter, form.name) },
             onClose = form.close,
             sending = form.sending,

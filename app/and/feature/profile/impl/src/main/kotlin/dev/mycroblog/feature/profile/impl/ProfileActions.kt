@@ -40,6 +40,7 @@ import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialProfile
 import dev.mycroblog.core.model.SocialRelation
 import dev.mycroblog.core.social.AccountMuteDialog
+import dev.mycroblog.core.social.FormWrite
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.linkActions
 import dev.mycroblog.core.social.muteServerAction
@@ -69,7 +70,7 @@ internal fun profileActions(
     val own = id == reader.accountId
     var open by rememberSaveable(id) { mutableStateOf<Open?>(null) }
     val close = { open = null }
-    val enabled = !model.writing
+    val enabled = !model.sending(reader, id)
     fun manage(action: CommunityAction) = model.manage(reader, feed, action)
     when (open) {
         Open.EDIT -> if (profile.editor != null) EditProfile(profile, reader, model, close)
@@ -164,6 +165,7 @@ private fun safety(
 ): List<MenuAction> {
     val id = profile.account.id
     val relation = profile.relation
+    val enabled = !model.sending(reader, id)
     fun undo(kind: ActionKind) = model.act(reader, SocialAction(kind, id))
     val mute = when {
         relation == null -> null
@@ -171,13 +173,13 @@ private fun safety(
         relation.muting -> MenuAction(
             stringResource(R.string.profile_unmute),
             Icons.AutoMirrored.Outlined.VolumeUp,
-            !model.writing,
+            enabled,
         ) { undo(ActionKind.UNMUTE) }
 
         else -> MenuAction(
             stringResource(R.string.profile_mute),
             Icons.AutoMirrored.Outlined.VolumeOff,
-            !model.writing,
+            enabled,
             destructive = true,
         ) { open(Open.MUTE) }
     }
@@ -187,13 +189,13 @@ private fun safety(
         relation.blocking -> MenuAction(
             stringResource(R.string.profile_unblock),
             Icons.Outlined.Block,
-            !model.writing,
+            enabled,
         ) { undo(ActionKind.UNBLOCK) }
 
         else -> MenuAction(
             stringResource(R.string.profile_block),
             Icons.Outlined.Block,
-            !model.writing,
+            enabled,
             destructive = true,
         ) { open(Open.BLOCK) }
     }
@@ -218,7 +220,7 @@ private fun NoteEditor(
             title = stringResource(R.string.community_note),
             confirm = stringResource(R.string.profile_save),
             changed = text != original,
-            canConfirm = !model.writing && text != original && length <= NOTE_MAX,
+            canConfirm = text != original && length <= NOTE_MAX,
             onConfirm = {
                 model.manage(reader, SocialFeed(SocialKind.ACCOUNT, id), CommunityAction.Note(id, text), form.name)
             },
@@ -264,9 +266,9 @@ internal fun rememberForm(model: SocialViewModel, name: String, close: () -> Uni
         model.closed(name)
         close()
     }
-    LaunchedEffect(model.savedForm) { if (model.savedForm == name) finish() }
-    val mine = model.writingForm == name
-    return FormState(name, mine && model.writing, model.writeFailure.takeIf { mine }, finish)
+    val write = model.form(name)
+    LaunchedEffect(write) { if (write == FormWrite.Saved) finish() }
+    return FormState(name, write == FormWrite.Sending, (write as? FormWrite.Failed)?.failure, finish)
 }
 
 private const val NOTE_MAX = 2000

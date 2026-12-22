@@ -73,7 +73,6 @@ import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.ReaderControls
 import dev.mycroblog.core.designsystem.StateMessage
-import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
@@ -87,7 +86,6 @@ import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.social.PostPreview
 import dev.mycroblog.core.social.SocialViewModel
-import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.core.social.noticeText
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
@@ -134,10 +132,7 @@ internal fun NotificationsScreen(
     Messages(context, model, snackbars)
     val actions = LocalReaderActions.current
     Scaffold(
-        snackbarHost = {
-            SnackbarHost(snackbars)
-            WriteFailures(context, social, rowsTell = true)
-        },
+        snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = {
             if (actions?.account?.takeUnless { it.needsSignIn }?.context == context) {
                 ComposeButton { actions.compose(null) }
@@ -154,7 +149,7 @@ internal fun NotificationsScreen(
                             MenuAction(
                                 stringResource(R.string.notifications_mark_all),
                                 Icons.Outlined.DoneAll,
-                                enabled = newest != null && page.unreadCount > 0 && !model.changing,
+                                enabled = newest != null && page.unreadCount > 0 && !model.marking(context),
                             ) { marking = true },
                             MenuAction(stringResource(R.string.notifications_requests), Icons.Outlined.Inbox) {
                                 requests(SocialKind.NOTIFICATION_REQUESTS)
@@ -184,25 +179,16 @@ internal fun NotificationsScreen(
     }
 }
 
-/** Offers to take a dismissal back for a while before it is sent, and to try again what the server did not take. */
+/** Offers to take a dismissal back for a while before it is sent. */
 @Composable
 private fun Messages(context: ReaderContext, model: NotificationsViewModel, snackbars: SnackbarHostState) {
     val dismissed = stringResource(R.string.notifications_dismissed)
     val undo = stringResource(R.string.notifications_undo)
-    val retry = stringResource(R.string.notifications_retry)
     val dismissing = model.dismissing
     LaunchedEffect(dismissing) {
         if (dismissing == null) return@LaunchedEffect
         val result = snackbars.showSnackbar(dismissed, undo, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) model.undoDismissal() else model.sendDismissal(context)
-    }
-    val failed = model.failedChange
-    val message = failed?.let { failureMessage(it.failure) }
-    LaunchedEffect(failed) {
-        if (failed == null || message == null) return@LaunchedEffect
-        val result = snackbars.showSnackbar(message, retry, withDismissAction = true, SnackbarDuration.Long)
-        model.forgetFailure()
-        if (result == SnackbarResult.ActionPerformed) failed.again()
     }
 }
 

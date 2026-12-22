@@ -1,6 +1,7 @@
 package dev.mycroblog.core.social
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -24,40 +25,68 @@ import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.adds
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** How the change that a form sent stands. */
+sealed interface FormWrite {
+    data object Sending : FormWrite
+    data object Saved : FormWrite
+    data class Failed(val failure: TimelineFailure) : FormWrite
+}
+
+/** What an action changes. A queued one changes only what waits on this device, and holds nothing else up. */
+val SocialAction.target: Any
+    get() = when (kind) {
+        ActionKind.FAVOURITE, ActionKind.UNFAVOURITE, ActionKind.FOLLOW, ActionKind.UNFOLLOW -> "queue" to id
+        ActionKind.REVOKE_QUOTE -> id to text
+        else -> id
+    }
+
+/** What a change of an account tool changes. New lists and filters are told apart from those there are. */
+val CommunityAction.target: Any
+    get() = when (this) {
+        is CommunityAction.Note -> id
+        is CommunityAction.ShowBoosts -> id
+        is CommunityAction.Subscribe -> id
+        is CommunityAction.RemoveFollower -> id
+        is CommunityAction.NameList -> id ?: "new list"
+        is CommunityAction.DeleteList -> id
+        is CommunityAction.Membership -> list to account
+        is CommunityAction.Hashtag -> "#$name"
+        is CommunityAction.SaveFilter -> id ?: "new filter"
+        is CommunityAction.DeleteFilter -> id
+        is CommunityAction.Read -> id
+        is CommunityAction.Decide -> id
+        is CommunityAction.Restore -> id
+    }
+
 /** Scoped to one navigation entry. A changed search or tab cancels only the obsolete page request. */
 @HiltViewModel
-class SocialViewModel @Inject constructor(private val repository: Socials, private val actions: SocialActions) :
-    ViewModel() {
+class SocialViewModel @Inject constructor(
+    private val repository: Socials,
+    private val actions: SocialActions,
+    private val writes: Writes,
+) : ViewModel() {
     private val loads = mutableMapOf<Pair<ReaderContext, SocialFeed>, FeedLoad>()
     private val shown = mutableMapOf<String, Pair<ReaderContext, SocialFeed>>()
 
-    var writing by mutableStateOf(false)
-        private set
-    var writeFailure by mutableStateOf<TimelineFailure?>(null)
-        private set
+    /** Why the last change of a target failed, until it is made again. */
+    private val refused = mutableStateMapOf<Pair<ReaderContext, Any>, TimelineFailure>()
 
-    /** The form that sent the last change; null for a button, whose failure the screen tells. */
-    var writingForm by mutableStateOf<String?>(null)
-        private set
+    /** The forms that sent a change, until [closed]. */
+    private val forms = mutableStateMapOf<String, FormWrite>()
 
-    /** The form whose change the server has taken, until [closed]. */
-    var savedForm by mutableStateOf<String?>(null)
-        private set
+    /** The changes whose answer did not come, with the key that lets the server recognize them. */
+    private val unanswered = mutableMapOf<Pair<ReaderContext, CommunityAction>, String>()
 
     /** What the server offers a search, or null when it is not known. */
     var options by mutableStateOf<SearchOptions?>(null)
         private set
     var optionsFailure by mutableStateOf<TimelineFailure?>(null)
         private set
-
-    private var retry: Pair<CommunityAction, String>? = null
-    private var lastChange: (() -> Unit)? = null
 
     fun observe(context: ReaderContext, feed: SocialFeed) = repository.observe(context, feed)
 
@@ -89,13 +118,12 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
         load(context, feed).older { repository.load(context, feed, older = true) }
 
     fun manage(context: ReaderContext, feed: SocialFeed, action: CommunityAction, form: String? = null) =
-        change(form = form) {
+        change(context, action.target, action, form) {
             // The same change sent again is the same to the server, whose answer may have been lost.
-            val token = retry?.takeIf { it.first == action }?.second ?: UUID.randomUUID().toString()
-            retry = action to token
-            repository.manage(context, feed, action, token).also {
+            val key = unanswered.getOrPut(context to action) { UUID.randomUUID().toString() }
+            repository.manage(context, feed, action, key).also {
                 if (it == TimelineLoad.Loaded) {
-                    retry = null
+                    unanswered -= context to action
                     if (action.adds) refresh(context, feed, pulled = false)
                 }
             }
@@ -103,8 +131,6 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
 
     // All rows on a screen share a single observer of pending favourites for this account.
     private val queues = mutableMapOf<ReaderContext, StateFlow<List<PendingAction>>>()
-    var lastTarget by mutableStateOf<Pair<ReaderContext, String>?>(null)
-        private set
 
     fun pending(context: ReaderContext) = queues.getOrPut(context) {
         actions.pending(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000, 0), emptyList())
@@ -121,12 +147,11 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
     }
 
     fun conversation(context: ReaderContext, id: String, hide: Boolean) =
-        change { repository.conversation(context, id, hide) }
+        change(context, id, hide) { repository.conversation(context, id, hide) }
 
-    /** Opening a conversation reads it, beside whatever else is sent. It stays unread when that fails. */
-    fun readConversation(context: ReaderContext, id: String) {
-        viewModelScope.launch { repository.conversation(context, id, hide = false) }
-    }
+    /** Opening a conversation reads it. It stays unread when that fails. */
+    fun readConversation(context: ReaderContext, id: String) =
+        writes.send(context, id, "read", { repository.conversation(context, id, hide = false) })
 
     fun update(
         context: ReaderContext,
@@ -135,59 +160,53 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
         avatar: ByteArray?,
         header: ByteArray?,
         form: String,
-    ) = change(form = form) { repository.updateProfile(context, original, changes, avatar, header) }
+    ) = change(context, form, changes, form) { repository.updateProfile(context, original, changes, avatar, header) }
 
-    fun act(context: ReaderContext, action: SocialAction) = change(context to action.id) {
-        actions.act(context, action)
-    }
+    fun act(context: ReaderContext, action: SocialAction, form: String? = null) =
+        change(context, action.target, action, form) { actions.act(context, action) }
 
     fun vote(context: ReaderContext, post: PostRecord, choices: List<Int>) {
         val poll = post.poll ?: return
         act(context, SocialAction(ActionKind.VOTE, post.id, pollId = poll.id, choices = choices))
     }
 
-    fun resolve(context: ReaderContext, id: String, retry: Boolean) = change {
+    fun resolve(context: ReaderContext, id: String, retry: Boolean) = change(context, id, retry) {
         if (retry) actions.retry(context, id) else actions.discard(context, id)
         TimelineLoad.Loaded
     }
 
-    /** Sends the change that failed last once more. */
-    fun retryWrite() {
-        lastChange?.invoke()
-    }
+    /** Whether a change of [target] is on its way, from this screen or another. Only [target] waits for it. */
+    fun sending(context: ReaderContext, target: Any): Boolean = writes.sending(context, target)
 
-    fun forgetWriteFailure() {
-        writeFailure = null
-    }
+    /** Why the last change of [target] made here failed. */
+    fun failure(context: ReaderContext, target: Any): TimelineFailure? = refused[context to target]
+
+    /** What became of the change that the form [name] sent last. */
+    fun form(name: String): FormWrite? = forms[name]
 
     /** The [form] has closed, or opens without what became of it before. */
     fun closed(form: String) {
-        if (savedForm == form) savedForm = null
-        if (writingForm == form) writeFailure = null
+        forms -= form
     }
 
+    override fun onCleared() = forms.clear()
+
+    /** The [form] tells of a failure while it is open. Otherwise the app does, wherever the reader is by then. */
     private fun change(
-        target: Pair<ReaderContext, String>? = null,
+        context: ReaderContext,
+        target: Any,
+        change: Any,
         form: String? = null,
-        block: suspend () -> TimelineLoad,
+        send: suspend () -> TimelineLoad,
     ) {
-        if (writing) return
-        lastChange = { change(target, form, block) }
-        lastTarget = target
-        writingForm = form
-        writing = true
-        writeFailure = null
-        savedForm = null
-        viewModelScope.launch {
-            try {
-                writeFailure = (block() as? TimelineLoad.Failed)?.failure
-                if (writeFailure == null) savedForm = form
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                writeFailure = TimelineFailure.Unexpected
-            } finally {
-                writing = false
+        refused -= context to target
+        if (form != null) forms[form] = FormWrite.Sending
+        writes.send(context, target, change, send) { failure ->
+            if (failure != null) refused[context to target] = failure
+            if (form != null && form in forms) {
+                forms[form] = if (failure == null) FormWrite.Saved else FormWrite.Failed(failure)
+            } else if (failure != null) {
+                writes.tell(context, target, failure) { change(context, target, change, send = send) }
             }
         }
     }

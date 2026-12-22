@@ -1,6 +1,8 @@
 package dev.mycroblog.feature.events.impl
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
+import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventDate
 import dev.mycroblog.core.model.EventFeed
@@ -11,12 +13,17 @@ import dev.mycroblog.core.model.EventResult
 import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.Events
 import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.social.Writes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -47,8 +54,40 @@ class EventEditorTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val writes by lazy {
+        Writes(
+            object : Accounts {
+                override val accounts = flowOf(listOf(SignedInAccount(context.origin, "me", "me", "Me", null)))
+                override val shown = emptyFlow<ShownContext>()
+                override suspend fun show(account: SignedInAccount) = Unit
+                override suspend fun showGuest(context: ReaderContext) = Unit
+                override suspend fun signOut(account: SignedInAccount) = Unit
+            },
+        )
+    }
+
     private fun editor(id: String?, state: SavedStateHandle = SavedStateHandle()) =
-        EventEditorViewModel(context, id, server, state)
+        EventEditorViewModel(context, id, server, state, writes)
+
+    @Test
+    fun aFormWhoseScreenClosedIsStillSentAndTheAppTellsThatItFailed() {
+        server.holds(event)
+        val waiting = CompletableDeferred<Unit>()
+        server.sending = waiting::await
+        server.outcome = TimelineLoad.Failed(TimelineFailure.NoAnswer)
+        val model = editor("party")
+        ViewModelStore().apply { put("screen", model) }.also {
+            model.save(settings.copy(title = "Big party"), null)
+            it.clear()
+        }
+        assertTrue(writes.failures.isEmpty())
+        waiting.complete(Unit)
+        assertEquals(TimelineFailure.NoAnswer, writes.failures.single().failure)
+        server.outcome = TimelineLoad.Loaded
+        writes.failures.single().again?.invoke()
+        assertEquals(1, server.changes.map { it.second }.distinct().size)
+        assertTrue(writes.failures.isEmpty())
+    }
 
     @Test
     fun theFormWaitsForTheEventAsTheServerHasIt() {
@@ -134,6 +173,7 @@ class EventEditorTest {
         val stored = MutableStateFlow(EventPage())
         var answer: suspend () -> TimelineLoad = { TimelineLoad.Loaded }
         var outcome: TimelineLoad = TimelineLoad.Loaded
+        var sending: suspend () -> Unit = {}
         val changes = mutableListOf<Pair<EventChange, String>>()
 
         fun holds(event: EventInfo) {
@@ -152,6 +192,7 @@ class EventEditorTest {
             key: String,
         ): EventResult {
             changes += change to key
+            sending()
             return EventResult(outcome, id ?: "created")
         }
 

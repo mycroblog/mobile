@@ -184,10 +184,11 @@ private fun CommunityFeed(
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var decided by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(decided, model.writing) {
-        if (decided && !model.writing) {
+    val deciding = model.sending(reader, feed.value)
+    LaunchedEffect(decided, deciding) {
+        if (decided && !deciding) {
             decided = false
-            if (model.writeFailure == null) up?.invoke()
+            if (model.failure(reader, feed.value) == null) up?.invoke()
         }
     }
     val submit = { action: CommunityAction ->
@@ -282,7 +283,7 @@ private fun FollowHashtag(reader: ReaderContext, feed: SocialFeed, model: Social
     val name = entered.trim().removePrefix("#")
     val form = rememberForm(model, "hashtag") { entered = "" }
     fun follow() {
-        if (name.isNotEmpty() && !model.writing) {
+        if (name.isNotEmpty() && !form.sending) {
             model.manage(reader, feed, CommunityAction.Hashtag(name, true), form.name)
         }
     }
@@ -304,7 +305,7 @@ private fun FollowHashtag(reader: ReaderContext, feed: SocialFeed, model: Social
         ),
         keyboardActions = KeyboardActions(onDone = { follow() }),
         trailingIcon = {
-            TextButton(onClick = ::follow, enabled = name.isNotEmpty() && !model.writing) {
+            TextButton(onClick = ::follow, enabled = name.isNotEmpty() && !form.sending) {
                 Text(stringResource(R.string.community_follow))
             }
         },

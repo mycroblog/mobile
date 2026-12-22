@@ -280,7 +280,7 @@ private fun Contents(
                 style = MaterialTheme.typography.labelLarge,
             )
 
-            waiting -> Decide(item, !model.changing) { model.decide(context, item, it) }
+            waiting -> Decide(item, !model.deciding(context, item)) { model.decide(context, item, it) }
         }
     }
 }
@@ -307,10 +307,9 @@ private fun FollowBack(
     if (followed) {
         Text(stringResource(R.string.notifications_following), style = MaterialTheme.typography.labelLarge)
     } else if (change == null) {
-        FilledTonalButton(
-            onClick = { social.act(context, SocialAction(ActionKind.FOLLOW, actor.id)) },
-            enabled = !social.writing,
-        ) { Text(stringResource(R.string.notifications_follow_back)) }
+        FilledTonalButton(onClick = {
+            social.act(context, SocialAction(ActionKind.FOLLOW, actor.id))
+        }) { Text(stringResource(R.string.notifications_follow_back)) }
     }
     FollowFailure(context, actor.id, social)
 }

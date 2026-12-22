@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +64,7 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.social.FormWrite
 import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialPost
 import dev.mycroblog.core.social.SocialViewModel
@@ -116,13 +117,15 @@ internal fun DetailSheet(
         }
         request = null
     }
-    LaunchedEffect(removing, model.writing) {
+    val sending = removing?.let { model.sending(context, id to it) } == true
+    LaunchedEffect(removing, sending) {
         val quote = removing ?: return@LaunchedEffect
-        if (!model.writing) {
-            if (model.writeFailure == null) page = page.copy(entries = page.entries.filter { it.post?.id != quote })
+        if (!sending && model.form(REVOKING) == FormWrite.Saved) {
+            page = page.copy(entries = page.entries.filter { it.post?.id != quote })
             removing = null
         }
     }
+    DisposableEffect(model) { onDispose { model.closed(REVOKING) } }
     fun load() {
         page = page.copy(failure = null)
         request = PostDetailRequest(id, kind, language, page.nextCursor)
@@ -145,7 +148,7 @@ internal fun DetailSheet(
                     }
                 }
                 if (kind == PostDetail.REACTIONS) ReactionFilter(page.entries, filter) { filter = it }
-                if (kind == PostDetail.QUOTES) SocialError(model.writeFailure)
+                if (kind == PostDetail.QUOTES) SocialError((model.form(REVOKING) as? FormWrite.Failed)?.failure)
             }
             val shown = page.entries.filter { filter == null || it.reaction?.name == filter }
             itemsIndexed(shown) { index, entry ->
@@ -179,12 +182,15 @@ internal fun DetailSheet(
             onConfirm = {
                 pending = null
                 removing = quote
-                model.act(context, SocialAction(ActionKind.REVOKE_QUOTE, id, quote))
+                model.act(context, SocialAction(ActionKind.REVOKE_QUOTE, id, quote), REVOKING)
             },
             onDismiss = { pending = null },
         )
     }
 }
+
+/** The form that takes a quote back tells of its failure over the screen. */
+private const val REVOKING = "revoke"
 
 /** The language a post is translated to. */
 @Composable

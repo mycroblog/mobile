@@ -87,7 +87,7 @@ private fun Messages(
                 ConversationRow(
                     message,
                     account,
-                    enabled = !model.writing,
+                    enabled = !model.sending(reader, message.id),
                     open = {
                         if (message.unread) model.readConversation(reader, message.id)
                         navigate(ThreadKey(reader, message.post.post.id))

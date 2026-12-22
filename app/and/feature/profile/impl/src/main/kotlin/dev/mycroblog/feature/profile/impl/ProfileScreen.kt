@@ -46,7 +46,6 @@ import dev.mycroblog.core.social.EmptyFeed
 import dev.mycroblog.core.social.FeedPane
 import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.SocialViewModel
-import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.feature.settings.api.AccountSettingsKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
@@ -102,7 +101,6 @@ internal fun ProfileScreen(
                 },
             )
         },
-        snackbarHost = { WriteFailures(reader, model) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             val failure = load.failure

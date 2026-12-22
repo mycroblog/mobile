@@ -24,10 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -223,7 +219,6 @@ fun SocialList(
             )
         },
         floatingActionButton = { floatingActionButton?.invoke() },
-        snackbarHost = { WriteFailures(context, model) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             below()
@@ -239,23 +234,6 @@ fun SocialList(
             )
         }
     }
-}
-
-/** Tells of a change that failed and was sent by a button; a form tells of its own, and so does a post's row. */
-@Composable
-fun WriteFailures(context: ReaderContext, model: SocialViewModel, rowsTell: Boolean = false) {
-    val snackbars = remember { SnackbarHostState() }
-    val failure = model.writeFailure?.takeIf {
-        model.writingForm == null && !(rowsTell && model.lastTarget?.first == context)
-    }
-    val message = failure?.let { failureMessage(it) }
-    val retry = stringResource(R.string.social_retry)
-    LaunchedEffect(failure) {
-        if (message == null) return@LaunchedEffect
-        val result = snackbars.showSnackbar(message, retry, withDismissAction = true, SnackbarDuration.Long)
-        if (result == SnackbarResult.ActionPerformed) model.retryWrite() else model.forgetWriteFailure()
-    }
-    SnackbarHost(snackbars)
 }
 
 /** The entries of [feed]. Each kind of feed that a screen switches between keeps its own reading position. */

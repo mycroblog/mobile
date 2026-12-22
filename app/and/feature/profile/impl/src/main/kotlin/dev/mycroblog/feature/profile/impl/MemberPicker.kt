@@ -51,6 +51,7 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialPage
+import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.social.SocialViewModel
 import kotlinx.coroutines.delay
 
@@ -72,6 +73,10 @@ internal fun MemberPicker(reader: ReaderContext, members: SocialFeed, model: Soc
         close()
     }
     val chosen = chosenMembers(reader, members, model)
+    fun change(id: String, add: Boolean) {
+        chosen.set(id, add)
+        model.manage(reader, members, CommunityAction.Membership(members.value, id, add), FORM)
+    }
     FormDialog(finish) {
         Scaffold(
             topBar = {
@@ -103,7 +108,10 @@ internal fun MemberPicker(reader: ReaderContext, members: SocialFeed, model: Soc
                         }
                     },
                 )
-                model.writeFailure?.takeIf { model.writingForm == FORM }?.let { FailureBanner(it, model::retryWrite) }
+                val refused = chosen.asked.filterKeys { chosen.failure(it) != null }
+                refused.keys.firstNotNullOfOrNull { chosen.failure(it) }?.let {
+                    FailureBanner(it, { refused.forEach(::change) })
+                }
                 val feed = if (query.isEmpty()) {
                     SocialFeed(SocialKind.FOLLOWING, checkNotNull(reader.accountId))
                 } else {
@@ -112,15 +120,8 @@ internal fun MemberPicker(reader: ReaderContext, members: SocialFeed, model: Soc
                 key(feed) {
                     People(reader, feed, model) { account, followed ->
                         val member = chosen.contains(account.id)
-                        MemberRow(account, member, followed || member, !model.writing) { add ->
-                            chosen.set(account.id, add)
-                            model.manage(
-                                reader,
-                                members,
-                                CommunityAction.Membership(members.value, account.id, add),
-                                FORM,
-                            )
-                        }
+                        val enabled = !model.sending(reader, members.value to account.id)
+                        MemberRow(account, member, followed || member, enabled) { change(account.id, it) }
                     }
                 }
             }
@@ -128,27 +129,22 @@ internal fun MemberPicker(reader: ReaderContext, members: SocialFeed, model: Soc
     }
 }
 
-/** The members the server told of, on all pages, with the changes made here on top. */
-private class Chosen {
+/** The members the server told of, on all pages, with the changes asked for here on top until they fail. */
+private class Chosen(val failure: (String) -> TimelineFailure?) {
     val known = mutableStateMapOf<String, Boolean>()
-    private var last by mutableStateOf<Pair<String, Boolean>?>(null)
+    val asked = mutableStateMapOf<String, Boolean>()
 
-    fun contains(id: String) = known[id] == true
+    fun contains(id: String) = asked[id].takeIf { failure(id) == null } ?: (known[id] == true)
 
     fun set(id: String, member: Boolean) {
-        last = id to member
-        known[id] = member
-    }
-
-    fun undo() {
-        last?.let { (id, member) -> known[id] = !member }
-        last = null
+        known[id] = contains(id)
+        asked[id] = member
     }
 }
 
 @Composable
 private fun chosenMembers(reader: ReaderContext, members: SocialFeed, model: SocialViewModel): Chosen {
-    val chosen = remember(members) { Chosen() }
+    val chosen = remember(reader, members) { Chosen { model.failure(reader, members.value to it) } }
     val page by remember(reader, members) { model.observe(reader, members) }.collectAsStateWithLifecycle(SocialPage())
     val load = remember(reader, members) { model.load(reader, members) }
     LaunchedEffect(page.tools) { for (item in page.tools) chosen.known.putIfAbsent(item.id, true) }
@@ -156,9 +152,6 @@ private fun chosenMembers(reader: ReaderContext, members: SocialFeed, model: Soc
         if (page.hasOlder && !load.loading && !load.loadingOlder && load.olderFailure == null) {
             model.loadOlder(reader, members)
         }
-    }
-    LaunchedEffect(model.writeFailure) {
-        if (model.writeFailure != null && model.writingForm == FORM) chosen.undo()
     }
     return chosen
 }

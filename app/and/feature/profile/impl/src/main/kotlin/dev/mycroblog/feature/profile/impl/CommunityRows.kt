@@ -99,7 +99,7 @@ private class Rows(
     private val submit: (CommunityAction) -> Unit,
 ) {
     private val id = item.id
-    private val enabled = !model.writing
+    private val enabled = !model.sending(reader, id)
 
     @Composable
     private fun Person(
@@ -124,7 +124,7 @@ private class Rows(
             trailing = {
                 IconButton(
                     onClick = { submit(CommunityAction.Membership(feed.value, id, false)) },
-                    enabled = enabled,
+                    enabled = !model.sending(reader, feed.value to id),
                 ) { Icon(Icons.Outlined.PersonRemove, stringResource(R.string.community_remove_member)) }
             },
         )
@@ -259,7 +259,7 @@ private class Rows(
                     {
                         OutlinedButton(
                             onClick = { submit(CommunityAction.Hashtag(info.name, false)) },
-                            enabled = enabled,
+                            enabled = !model.sending(reader, "#${info.name}"),
                         ) { Text(stringResource(R.string.profile_unfollow)) }
                     }
                 }
