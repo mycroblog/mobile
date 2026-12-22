@@ -1,6 +1,6 @@
 import Foundation
 
-public struct AccountList: Sendable, Identifiable {
+public struct AccountList: Codable, Equatable, Sendable, Identifiable {
     public let id: String
     public let name: String
     public let count: Int
@@ -12,14 +12,14 @@ public struct AccountList: Sendable, Identifiable {
     }
 }
 
-public struct FollowedTag: Sendable, Identifiable {
+public struct FollowedTag: Codable, Equatable, Sendable, Identifiable {
     public let name: String
     public var id: String { name }
 
     public init(name: String) { self.name = name }
 }
 
-public struct ServerAnnouncement: Sendable, Identifiable {
+public struct ServerAnnouncement: Codable, Equatable, Sendable, Identifiable {
     public let id: String
     public let title: String
     public let content: [ContentBlock]
@@ -38,13 +38,15 @@ public struct ServerAnnouncement: Sendable, Identifiable {
     }
 }
 
-public struct KeywordRule: Sendable, Identifiable, Hashable {
-    public enum Context: String, Sendable, CaseIterable { case home, notifications, `public`, thread, account }
-    public struct Word: Sendable, Hashable, Identifiable {
-        public let id = UUID()
+public struct KeywordRule: Codable, Sendable, Identifiable, Hashable {
+    public enum Context: String, Codable, Sendable, CaseIterable { case home, notifications, `public`, thread, account }
+    public struct Word: Codable, Sendable, Hashable, Identifiable {
+        public let id: UUID
         public var text: String
         public var whole: Bool
+
         public init(text: String = "", whole: Bool = false) {
+            id = UUID()
             self.text = text
             self.whole = whole
         }

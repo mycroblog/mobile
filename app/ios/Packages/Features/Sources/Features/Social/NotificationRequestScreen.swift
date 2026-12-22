@@ -50,7 +50,7 @@ struct NotificationRequestScreen: View {
     }
 
     private func load(_ more: Bool) async {
-        await rows.load(more: more) { cursor in
+        await rows.load(more: more, keepingLength: true) { cursor in
             if cursor == nil {
                 do {
                     request = try await model.client.notificationRequest(id)

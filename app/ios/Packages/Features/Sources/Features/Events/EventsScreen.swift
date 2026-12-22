@@ -77,20 +77,26 @@ private struct EventList: View {
     }
 }
 
+/// The end of a paged list: the next page comes by itself, a failure waits for Try Again.
 struct PageFooter<Item: Identifiable & Sendable>: View {
     let rows: PagedRows<Item>
     let empty: LocalizedStringKey
+    /// Whether the screen shows no row, when it hides some of those it has.
+    var isEmpty: Bool?
     let load: (Bool) async -> Void
 
     var body: some View {
-        if let error = rows.error {
-            SocialFailure(message: error) { Task { await load(rows.retryMore) } }
-        } else if rows.loading {
-            ProgressView().frame(maxWidth: .infinity)
-        } else if rows.cursor != nil {
-            Button("Load More") { Task { await load(true) } }
-        } else if rows.items.isEmpty {
-            Text(empty).foregroundStyle(.secondary)
+        if let error = rows.error, rows.items.isEmpty, rows.cursor == nil {
+            FailureView(message: error) { await load(false) }
+        } else if rows.error != nil || rows.cursor != nil || rows.pages == 0 {
+            OlderPages(
+                hasOlder: rows.cursor != nil, loading: rows.loading || rows.pages == 0, failure: rows.error,
+                page: rows.cursor
+            ) {
+                await load(rows.error == nil || rows.retryMore)
+            }
+        } else if isEmpty ?? rows.items.isEmpty {
+            Text(empty).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
     }
 }

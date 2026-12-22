@@ -9,6 +9,8 @@ struct EditProfile: View {
     let saved: (AccountProfile) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ProfileDraft
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 88
+    @ScaledMetric(relativeTo: .body) private var target: CGFloat = 44
     @State private var busy = false
     @State private var editingDomains = false
     @State private var discard = false
@@ -32,11 +34,11 @@ struct EditProfile: View {
                         ProfilePicture(
                             header: true, url: profile.details.header, data: $draft.header, busy: $busy, error: $error
                         )
-                        .padding(.bottom, 44)
+                        .padding(.bottom, avatarSize / 2)
                         ProfilePicture(
                             header: false, url: profile.account.avatar, data: $draft.avatar, busy: $busy, error: $error
                         )
-                        .frame(width: 88, height: 88)
+                        .frame(width: avatarSize, height: avatarSize)
                         .clipShape(Circle())
                         .overlay(Circle().stroke(.background, lineWidth: 4))
                         .padding(.leading, 16)
@@ -135,7 +137,7 @@ struct EditProfile: View {
                     }
                     .buttonStyle(.borderless)
                     .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: target, minHeight: target)
                 }
             }
             if draft.fields.count < 4 {

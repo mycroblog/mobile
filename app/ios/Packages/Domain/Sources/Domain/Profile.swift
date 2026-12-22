@@ -48,15 +48,40 @@ public struct ProfileDraft: Sendable, Equatable {
     }
 }
 
-public struct ProfileDetails: Sendable {
+public struct ProfileField: Codable, Equatable, Sendable {
+    public let name: String
+    public let value: [ContentBlock]
+
+    public init(name: String, value: [ContentBlock]) {
+        self.name = name
+        self.value = value
+    }
+}
+
+/// The voice room the account is in now.
+public struct ProfileRoom: Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let role: String
+    public let participants: Int
+
+    public init(id: String, name: String, role: String, participants: Int) {
+        self.id = id
+        self.name = name
+        self.role = role
+        self.participants = participants
+    }
+}
+
+public struct ProfileDetails: Codable, Equatable, Sendable {
     public var header: URL?
     public var joined: Date?
     public var bot = false
     public var badges = [String]()
-    public var fields = [(name: String, value: [ContentBlock])]()
+    public var fields = [ProfileField]()
     public var moved: Account?
     public var unavailable = false
-    public var room: (id: String, name: String, role: String, participants: Int)?
+    public var room: ProfileRoom?
     public var posts: Int64?
     public var requests: Int64?
 

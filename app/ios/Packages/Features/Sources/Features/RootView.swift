@@ -372,10 +372,14 @@ public struct RootView: View {
                 let refreshes = await feeds.refreshes(for: .reconnect)
                 async let observing: Void = social.watchMessages()
                 if navigation.selection != .destination(.directMessages) {
-                    try? await feeds.load(.conversations, cursor: nil)
+                    _ = try? await feeds.load(.conversations, cursor: nil, pages: 1)
                 }
                 for await _ in refreshes {
-                    try? await feeds.load(.conversations, cursor: nil)
+                    // The list of messages reads again as far as the reader had loaded it, now or when it is back.
+                    social.touch(.conversations)
+                    if navigation.selection != .destination(.directMessages) {
+                        _ = try? await feeds.load(.conversations, cursor: nil, pages: 1)
+                    }
                 }
                 await observing
             }

@@ -131,7 +131,7 @@ struct NotificationsScreen: View {
             await loadRequests()
         }
         .task { await model.refresh() }
-        .task(id: socialModel?.revision) { await loadRequests() }
+        .task(id: socialModel?.answers) { await loadRequests() }
         .onChange(of: model.snapshot.items.first?.id) {
             if model.snapshot.items.first?.requestAction != nil { Task { await loadRequests() } }
         }

@@ -1,10 +1,6 @@
 import Domain
 import SwiftUI
 
-extension EnvironmentValues {
-    @Entry var addingListID: String?
-}
-
 struct CommunityScreen: View {
     let model: SocialModel
     let page: CommunityRoute
@@ -33,22 +29,22 @@ struct CommunityScreen: View {
             }
             .navigationTitle("Manage Account")
         case .lists: AccountListsScreen(model: model)
+        case .profile(let id): ProfileScreen(model: model, id: id)
         case .list(let id):
-            SocialList(model: model, feed: .list(id)) {
-                ListSummary(model: model, id: id)
-            }.navigationTitle("List Timeline")
+            ListTimeline(model: model, id: id)
         case .members(let id):
             SocialList(model: model, feed: .members(id)) {
-                link(.addMember(id), "Add from Following", "person.badge.plus")
+                link(.addMember(id), "Add Accounts", "person.badge.plus")
             }.navigationTitle("List Members")
         case .addMember(let id):
-            SocialList(model: model, feed: .following(model.account.accountID)) { EmptyView() }
-                .environment(\.addingListID, id)
-                .navigationTitle("Add to List")
+            ListMemberPicker(model: model, list: id)
         case .tags:
-            CommunityList(model: model, load: { _ in ItemsPage(try await model.client.followedTags()) }) { tag in
+            StoredList(
+                model: model, kind: .tags, empty: "No followed hashtags.", symbol: "number",
+                load: { try await model.client.followedTags() }
+            ) { (tag: FollowedTag) in
                 NavigationLink(value: SocialRoute.hashtag(tag.name)) { Text(verbatim: "#" + tag.name) }
-                    .swipeActions {
+                    .swipeActions(allowsFullSwipe: false) {
                         CommunityButton(
                             model: model, title: "Unfollow", action: .tag(tag.name, follow: false), destructive: true)
                     }
@@ -67,10 +63,10 @@ struct CommunityScreen: View {
             InteractionRequests(model: model)
         case .filters: KeywordFiltersScreen(model: model)
         case .announcements:
-            CommunityList(
-                model: model, updates: .announcements, load: { _ in ItemsPage(try await model.client.announcements()) }
-            ) {
-                announcement in
+            StoredList(
+                model: model, kind: .announcements, updates: .announcements, empty: "No announcements.",
+                symbol: "megaphone", load: { try await model.client.announcements() }
+            ) { (announcement: ServerAnnouncement) in
                 AnnouncementRow(model: model, announcement: announcement)
             }.navigationTitle("Announcements")
                 .toolbar { link(.announcementHistory, "Announcement History", "clock.arrow.circlepath") }
@@ -84,7 +80,7 @@ struct CommunityScreen: View {
                         Text(item.published, style: .date)
                         if item.ended {
                             Text("Ended").foregroundStyle(.secondary)
-                        } else if !item.read {
+                        } else if !item.read, !model.readAnnouncements.contains(item.id) {
                             Label("Unread", systemImage: "circle.fill")
                         }
                     }
@@ -110,19 +106,131 @@ struct CommunityScreen: View {
     }
 }
 
-struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
+/// A collection the server answers as a whole. It is shown from the store and refreshed beside that.
+@Observable
+final class StoredItems<Item: Codable & Equatable & Identifiable & Sendable> where Item.ID == String {
+    let kind: SocialRecordKind
+    private(set) var items: [Item] = []
+    private(set) var loaded = false
+    private(set) var error: String?
+    private var generation = 0
+
+    init(_ kind: SocialRecordKind) { self.kind = kind }
+
+    func follow(using model: SocialModel, fetch: @escaping () async throws -> [Item]) async {
+        let first = Task { await refresh(using: model, fetch: fetch) }
+        defer { first.cancel() }
+        if let feeds = model.feeds {
+            do {
+                for try await records in feeds.records(kind, id: nil, as: Item.self) {
+                    guard !Task.isCancelled else { break }
+                    items = records.map(\.value)
+                }
+            } catch {}
+        }
+        await first.value
+    }
+
+    func refresh(using model: SocialModel, fetch: () async throws -> [Item]) async {
+        generation += 1
+        let current = generation
+        error = nil
+        do {
+            let new = try await fetch()
+            guard current == generation, !Task.isCancelled else { return }
+            items = new
+            loaded = true
+            try? await model.feeds?.save(
+                new.map { SocialRecord(id: $0.id, value: $0) }, as: kind, replacing: true)
+        } catch {
+            if current == generation, !Task.isCancelled { self.error = socialError(error) }
+        }
+    }
+}
+
+struct StoredList<Item: Codable & Equatable & Identifiable & Sendable, Row: View>: View where Item.ID == String {
     let model: SocialModel
-    var updates: SocialRefresh? = nil
-    let load: (String?) async throws -> ItemsPage<Item>
-    @ViewBuilder let row: (Item) -> Row
-    @State private var rows = PagedRows<Item>()
+    let kind: SocialRecordKind
+    let updates: SocialRefresh?
+    let empty: LocalizedStringKey
+    let symbol: String
+    let load: () async throws -> [Item]
+    let row: (Item) -> Row
+    @State private var items: StoredItems<Item>
+
+    init(
+        model: SocialModel, kind: SocialRecordKind, updates: SocialRefresh? = nil, empty: LocalizedStringKey,
+        symbol: String, load: @escaping () async throws -> [Item], @ViewBuilder row: @escaping (Item) -> Row
+    ) {
+        self.model = model
+        self.kind = kind
+        self.updates = updates
+        self.empty = empty
+        self.symbol = symbol
+        self.load = load
+        self.row = row
+        _items = State(initialValue: StoredItems(kind))
+    }
 
     var body: some View {
         List {
-            ForEach(rows.items) { item in row(item) }
-            PageFooter(rows: rows, empty: "Nothing to show.", load: fetch)
+            ForEach(items.items) { item in row(item) }
+            if items.items.isEmpty {
+                Group {
+                    if let error = items.error {
+                        FailureView(message: error) { await refresh() }
+                    } else if items.loaded {
+                        ContentUnavailableView(empty, systemImage: symbol)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+                .listRowSeparator(.hidden)
+            }
         }
-        .task(id: model.revision) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let error = items.error, !items.items.isEmpty { RetryBar(message: error) { await refresh() } }
+        }
+        .task(id: model.version(of: kind)) { await items.follow(using: model, fetch: load) }
+        .task {
+            guard let updates, let feeds = model.feeds else { return }
+            for await _ in await feeds.refreshes(for: updates) { await refresh() }
+        }
+        .refreshable { await refresh() }
+    }
+
+    private func refresh() async { await items.refresh(using: model, fetch: load) }
+}
+
+/// A paged list read from the server while it is open. A refresh keeps its length.
+struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
+    let model: SocialModel
+    let updates: SocialRefresh?
+    let hidden: Set<Item.ID>
+    let load: (String?) async throws -> ItemsPage<Item>
+    let row: (Item) -> Row
+    @State private var rows: PagedRows<Item>
+
+    init(
+        model: SocialModel, updates: SocialRefresh? = nil, hidden: Set<Item.ID> = [],
+        rows: PagedRows<Item> = PagedRows(),
+        load: @escaping (String?) async throws -> ItemsPage<Item>, @ViewBuilder row: @escaping (Item) -> Row
+    ) {
+        self.model = model
+        self.updates = updates
+        self.hidden = hidden
+        self.load = load
+        self.row = row
+        _rows = State(initialValue: rows)
+    }
+
+    var body: some View {
+        let shown = rows.items.filter { !hidden.contains($0.id) }
+        List {
+            ForEach(shown) { item in row(item) }
+            PageFooter(rows: rows, empty: "Nothing to show.", isEmpty: shown.isEmpty, load: fetch)
+        }
+        .task {
             let changes: AsyncStream<Void>?
             if let updates, let feeds = model.feeds {
                 changes = await feeds.refreshes(for: updates)
@@ -137,7 +245,7 @@ struct CommunityList<Item: Identifiable & Sendable, Row: View>: View {
         .refreshable { await fetch(false) }
     }
 
-    private func fetch(_ more: Bool) async { await rows.load(more: more, fetch: load) }
+    private func fetch(_ more: Bool) async { await rows.load(more: more, keepingLength: true, fetch: load) }
 }
 
 private struct InteractionRequests: View {
@@ -169,8 +277,11 @@ private struct RequestList: View {
         if let summary {
             Text("\(summary.notifications) notifications from \(summary.accounts) accounts").font(.subheadline)
         }
-        CommunityList(model: model, updates: kind == .notifications ? .notificationRequests : nil, load: load) {
-            request in
+        // An answered request leaves at once, also when it was answered from the inbox or its own screen.
+        CommunityList(
+            model: model, updates: kind == .notifications ? .notificationRequests : nil, hidden: model.answered,
+            load: load
+        ) { request in
             RequestRow(model: model, kind: kind, request: request)
         }
     }
@@ -183,48 +294,65 @@ private struct RequestList: View {
     }
 }
 
+/// The row opens one place: the waiting notifications, or the post that asks. The answers stay in the row.
 private struct RequestRow: View {
     let model: SocialModel
     let kind: AccountRequestKind
     let request: AccountRequest
-    @State private var revealed = false
+    @Environment(\.openSocial) private var openSocial
+
+    private var destination: SocialRoute {
+        if request.count != nil { return .community(.notificationRequest(request.id)) }
+        return (request.post?.post.id).map(SocialRoute.thread) ?? .profile(request.account.id)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            NavigationLink(value: SocialRoute.profile(request.account.id)) { AccountLabel(account: request.account) }
-            if let count = request.count {
-                NavigationLink(value: SocialRoute.community(.notificationRequest(request.id))) {
-                    Text("View notifications (\(count))").font(.subheadline)
+            NavigationLink(value: destination) { summary }
+            HStack {
+                CommunityButton(model: model, title: "Accept", action: .request(kind, request.id, accept: true))
+                CommunityButton(
+                    model: model, title: kind == .notifications ? "Dismiss" : "Reject",
+                    action: .request(kind, request.id, accept: false), destructive: true)
+                Spacer()
+                if let id = request.original, let openSocial {
+                    Button("Open My Post") { openSocial.open(.thread(id)) }.buttonStyle(.borderless)
                 }
+            }
+        }
+        .padding(.vertical, 6)
+        .contextMenu {
+            if let openSocial {
+                Button("View Profile", systemImage: "person.crop.circle") {
+                    openSocial.open(.profile(request.account.id))
+                }
+            }
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AccountLabel(account: request.account)
+            if let count = request.count {
+                Text("\(count) waiting notifications").font(.subheadline).foregroundStyle(.secondary)
             } else {
                 switch request.kind {
                 case "announce": Text("Boost")
                 case "reply": Text("Reply")
                 case "quote": Text("Quote")
-                default: Text(verbatim: request.kind)
+                default: Text("Interaction")
                 }
             }
             if let item = request.post {
-                if let warning = item.post.displayedWarning, !revealed {
+                if let warning = item.post.displayedWarning {
                     RunsText(runs: warning, textStyle: .subheadline)
-                    Button("Show Content") { revealed = true }.buttonStyle(.bordered)
                 } else if let article = item.post.article {
                     Text(verbatim: article.title)
                 } else {
                     PostContentView(blocks: item.post.content)
                 }
             }
-            if let id = request.original {
-                NavigationLink("Open My Post", value: SocialRoute.thread(id))
-            }
-            HStack {
-                CommunityButton(model: model, title: "Accept", action: .request(kind, request.id, accept: true))
-                CommunityButton(
-                    model: model, title: kind == .notifications ? "Dismiss" : "Reject",
-                    action: .request(kind, request.id, accept: false), destructive: true)
-            }
         }
-        .padding(.vertical, 6)
     }
 }
 
@@ -237,7 +365,7 @@ private struct ReportRow: View {
                 switch report.state {
                 case "open": Text("Awaiting Review")
                 case "resolved": Text("Resolved")
-                default: Text(verbatim: report.state)
+                default: Text("Unknown Status")
                 }
             }.font(.headline)
             Text(report.filed, style: .date).foregroundStyle(.secondary)
@@ -246,14 +374,13 @@ private struct ReportRow: View {
             case .spam: Text("Spam")
             case .legal: Text("Illegal Content")
             case .violation: Text("Server Rule Violation")
-            case .other: Text("Other")
-            case nil: Text(verbatim: report.category)
+            case .other, nil: Text("Other")
             }
             if !report.comment.isEmpty { Text(verbatim: report.comment) }
             if let event = report.event { NavigationLink("Event", value: SocialRoute.event(event)) }
             if let room = report.room { NavigationLink("Voice Room", value: SocialRoute.voice(room)) }
-            ForEach(report.statuses, id: \.self) { id in
-                NavigationLink("Reported Post", value: SocialRoute.thread(id))
+            ForEach(Array(report.statuses.enumerated()), id: \.element) { index, id in
+                NavigationLink(value: SocialRoute.thread(id)) { Text("Reported Post \(index + 1)") }
             }
         }
         .padding(.vertical, 6)
@@ -277,9 +404,10 @@ private struct AnnouncementRow: View {
             } else if let end = announcement.endsAt {
                 Text("Ends \(end.formatted())").font(.caption)
             }
-            if !announcement.read && !announcement.ended {
+            let read = announcement.read || model.readAnnouncements.contains(announcement.id)
+            if !read && !announcement.ended {
                 CommunityButton(model: model, title: "Mark Read", action: .markAnnouncementRead(announcement.id))
-            } else if announcement.read {
+            } else if read {
                 Label("Read", systemImage: "checkmark").font(.caption)
             }
         }
@@ -292,6 +420,7 @@ struct CommunityButton: View {
     let title: LocalizedStringKey
     let action: CommunityAction
     var destructive = false
+    var done: () -> Void = {}
     @State private var saving = false
     @State private var error: String?
 
@@ -300,7 +429,10 @@ struct CommunityButton: View {
             saving = true
             Task {
                 defer { saving = false }
-                do { try await model.perform(action) } catch { self.error = socialError(error) }
+                do {
+                    try await model.perform(action)
+                    done()
+                } catch { self.error = socialError(error) }
             }
         }
         .buttonStyle(.bordered)
@@ -319,8 +451,6 @@ struct SocialAccountRow: View {
     let model: SocialModel
     let feed: SocialFeed
     let account: Account
-    @Environment(\.addingListID) private var listID
-    @Environment(\.dismiss) private var dismiss
     @State private var saving = false
     @State private var error: String?
 
@@ -341,8 +471,6 @@ struct SocialAccountRow: View {
                     CommunityButton(
                         model: model, title: "Remove from List",
                         action: .member(list: id, account: account.id, add: false), destructive: true)
-                case .following:
-                    if listID != nil { Button("Add to List") { act(nil) } }
                 default: EmptyView()
                 }
             }
@@ -352,18 +480,12 @@ struct SocialAccountRow: View {
         }
     }
 
-    private func act(_ action: RelationshipAction?) {
+    private func act(_ action: RelationshipAction) {
         saving = true
         Task {
             defer { saving = false }
             do {
-                if let action {
-                    _ = try await model.client.changeRelationship(account.id, action: action)
-                    await model.changed(.relationship)
-                } else if let listID {
-                    try await model.perform(.member(list: listID, account: account.id, add: true))
-                    dismiss()
-                }
+                try await model.change(action, of: account.id)
             } catch { self.error = socialError(error) }
         }
     }
@@ -382,14 +504,17 @@ struct FollowTagButton: View {
                 if let url = tag.url { ShareLink(item: url) }
                 CommunityButton(
                     model: model, title: following ? "Unfollow Hashtag" : "Follow Hashtag",
-                    action: .tag(name, follow: !following))
+                    action: .tag(name, follow: !following)
+                ) {
+                    self.tag = TagInfo(name: tag.name, url: tag.url, following: !following)
+                }
             } else if let error {
                 SocialFailure(message: error) { Task { await load() } }
             } else {
                 ProgressView()
             }
         }
-        .task(id: model.revision) { await load() }
+        .task { await load() }
     }
 
     private func load() async {

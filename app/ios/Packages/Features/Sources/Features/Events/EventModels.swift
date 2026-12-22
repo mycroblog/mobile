@@ -10,9 +10,14 @@ final class PagedRows<Item: Identifiable & Sendable> {
     private(set) var loading = false
     private(set) var error: String?
     private(set) var retryMore = false
+    /// The pages read since the last refresh.
+    private(set) var pages = 0
     private var generation = 0
 
-    func load(more: Bool = false, fetch: (String?) async throws -> ItemsPage<Item>) async {
+    /// With `keepingLength`, a refresh reads as many pages as were loaded, so that it does not cut the list.
+    func load(
+        more: Bool = false, keepingLength: Bool = false, fetch: (String?) async throws -> ItemsPage<Item>
+    ) async {
         if more && (loading || cursor == nil) { return }
         generation += 1
         let request = generation
@@ -21,8 +26,15 @@ final class PagedRows<Item: Identifiable & Sendable> {
         retryMore = more
         defer { if request == generation { loading = false } }
         do {
-            let page = try await fetch(more ? cursor : nil)
+            var page = try await fetch(more ? cursor : nil)
+            var read = 1
+            while !more, keepingLength, read < pages, let next = page.cursor {
+                let older = try await fetch(next)
+                page = ItemsPage(page.items + older.items, cursor: older.cursor == next ? nil : older.cursor)
+                read += 1
+            }
             guard request == generation, !Task.isCancelled else { return }
+            pages = more ? pages + 1 : read
             if !more { items = [] }
             var ids = Set(items.map(\.id))
             items += page.items.filter { ids.insert($0.id).inserted }
@@ -35,6 +47,11 @@ final class PagedRows<Item: Identifiable & Sendable> {
             }
             self.error = socialError(error)
         }
+    }
+
+    func replace(_ item: Item) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index] = item
     }
 }
 

@@ -111,23 +111,37 @@ private struct MessageThread: View {
             if let postID {
                 SocialThread(session: session, model: model, id: postID)
             } else if let error {
-                SocialFailure(message: error) { Task { await load() } }
+                FailureView(message: error, retry: open)
             } else {
                 ProgressView("Opening Conversation…")
             }
         }
-        .task { if postID == nil { await load() } }
+        .task { await open() }
     }
 
-    private func load() async {
+    /// The stored conversation opens at once. Marking it read happens beside that, and a failure leaves it unread.
+    private func open() async {
         error = nil
+        if postID == nil { postID = await stored() }
         do {
             let conversation = try await model.markRead(id)
-            postID = conversation.latest.post.id
-            model.reload()
+            if postID == nil { postID = conversation.latest.post.id }
         } catch {
-            if !Task.isCancelled { self.error = socialError(error) }
+            if !Task.isCancelled, postID == nil { self.error = socialError(error) }
         }
+    }
+
+    private func stored() async -> String? {
+        guard let feeds = model.feeds else { return nil }
+        do {
+            for try await page in feeds.observe(.conversations) {
+                for case .conversation(let conversation) in page.entries where conversation.id == id {
+                    return conversation.latest.post.id
+                }
+                return nil
+            }
+        } catch {}
+        return nil
     }
 }
 
@@ -156,23 +170,26 @@ private struct SearchScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Search In", selection: $scope) {
-                Text("Accounts").tag(Scope.accounts)
-                Text("Hashtags").tag(Scope.tags)
-                if searchablePosts { Text("Posts").tag(Scope.posts) }
-            }
-            .pickerStyle(.segmented)
-            .padding()
-            if let error {
-                SocialFailure(message: error) { Task { await checkAvailability() } }
-            }
+        Group {
             if let feed {
                 SocialList(model: model, feed: feed) { EmptyView() }.id(feed)
             } else if scope == .accounts && text.isEmpty && model.account.postingDefaults?.singleUser != true {
                 AccountSuggestions(model: model)
             } else {
-                ContentUnavailableView("Enter a Search", systemImage: "magnifyingglass")
+                ContentUnavailableView {
+                    Label("Enter a Search", systemImage: "magnifyingglass")
+                } description: {
+                    if searchablePosts {
+                        Text("Search accounts, hashtags and posts.")
+                    } else {
+                        Text("Search accounts and hashtags.")
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let error {
+                RetryBar(message: error) { await checkAvailability() }
             }
         }
         .toolbar {
@@ -181,6 +198,11 @@ private struct SearchScreen: View {
             }
         }
         .searchable(text: $text)
+        .searchScopes($scope, activation: .onSearchPresentation) {
+            Text("Accounts").tag(Scope.accounts)
+            Text("Hashtags").tag(Scope.tags)
+            if searchablePosts { Text("Posts").tag(Scope.posts) }
+        }
         .onSubmit(of: .search) {
             if text.hasPrefix("#") { scope = .tags }
             if text.hasPrefix("@") { scope = .accounts }
@@ -231,7 +253,7 @@ private struct MessagesScreen: View {
                     OutboxRows(
                         context: model.account.context, threadID: nil, outbox: posting.outbox, messagesOnly: true
                     ) {
-                        model.reload()
+                        model.touch(.conversations)
                     }
                 }
             }
@@ -246,7 +268,19 @@ struct SocialList<Header: View>: View {
     @State private var results = SocialResults()
     @State private var failure: String?
     @State private var updating = false
+    @State private var hiding: Conversation?
     @State private var savedPosition: ReadingPosition?
+
+    private struct Source: Hashable {
+        let feed: SocialFeed
+        let version: Int
+    }
+
+    /// Only search results offer Follow in the row.
+    private var followable: [String] {
+        guard case .accounts = feed else { return [] }
+        return results.entries.map(\.id)
+    }
 
     var body: some View {
         Group {
@@ -262,14 +296,28 @@ struct SocialList<Header: View>: View {
                 .scrollOnTabReselection(to: results.entries.first?.id)
             }
         }
-        .task(id: model.revision) { await results.follow(feed, using: model, restoring: savedPosition) }
+        .loadsRelationships(of: followable, in: model)
+        .task(id: Source(feed: feed, version: model.version(of: feed))) {
+            await results.follow(feed, using: model, restoring: savedPosition)
+        }
         .task(id: feed) {
+            // The stream brings single entries. What it missed while it was away comes with a new page.
             guard case .list = feed, let feeds = model.feeds else { return }
             for await _ in await feeds.refreshes(for: .reconnect) {
                 await results.load(feed, using: model)
             }
         }
+        .onChange(of: feed) { savedPosition = nil }
         .refreshable { await results.load(feed, using: model) }
+        .alert(
+            "Hide this conversation?", isPresented: Binding(get: { hiding != nil }, set: { if !$0 { hiding = nil } }),
+            presenting: hiding
+        ) { conversation in
+            Button("Hide", role: .destructive) { change { try await model.hide(conversation.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("It comes back when a new message arrives.")
+        }
         .alert(
             "Could Not Update Conversation",
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
@@ -297,22 +345,26 @@ struct SocialList<Header: View>: View {
                         .measuredPost(item.id, in: geometry)
                 }
             }
-            footer.frame(maxWidth: .infinity).padding()
+            footer.frame(maxWidth: .infinity).padding(.horizontal)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// A page the server filtered to nothing is not the end: the next one follows while the list is empty.
     @ViewBuilder private var footer: some View {
-        if let error = results.error {
-            SocialFailure(message: error) {
-                Task { await results.load(feed, using: model, more: results.retryMore) }
+        if let error = results.error, results.entries.isEmpty, results.cursor == nil {
+            FailureView(message: error) { await results.load(feed, using: model) }
+                .listRowSeparator(.hidden)
+        } else if results.error != nil || results.cursor != nil || (results.entries.isEmpty && results.pages == 0) {
+            OlderPages(
+                hasOlder: results.cursor != nil, loading: results.loading || results.pages == 0,
+                failure: results.error, page: results.cursor
+            ) {
+                await results.load(feed, using: model, more: results.error == nil || results.retryMore)
             }
-        } else if results.loading {
-            ProgressView().frame(maxWidth: .infinity)
-        } else if results.cursor != nil {
-            Button("Load More") { Task { await results.load(feed, using: model, more: true) } }
         } else if results.entries.isEmpty {
-            Text(emptyMessage).foregroundStyle(.secondary)
+            ContentUnavailableView(emptyMessage, systemImage: emptySymbol)
+                .listRowSeparator(.hidden)
         }
     }
 
@@ -321,9 +373,26 @@ struct SocialList<Header: View>: View {
         case .bookmarks: "No bookmarks yet."
         case .favourites: "No favourites yet."
         case .conversations: "No messages yet."
-        case .accountPosts, .hashtag: "No posts to show."
-        case .followers, .following: "No accounts to show."
-        default: "No results."
+        case .accountPosts, .hashtag, .list: "No posts to show."
+        case .followers, .following, .members: "No accounts to show."
+        case .blocks: "No blocked accounts."
+        case .mutes: "No muted accounts."
+        case .followRequests: "No follow requests."
+        case .accounts, .posts, .tags: "No results."
+        }
+    }
+
+    private var emptySymbol: String {
+        switch feed {
+        case .bookmarks: "bookmark"
+        case .favourites: "star"
+        case .conversations: "envelope"
+        case .accountPosts, .hashtag, .list: "text.bubble"
+        case .followers, .following, .members: "person.2"
+        case .blocks: "nosign"
+        case .mutes: "speaker.slash"
+        case .followRequests: "person.badge.plus"
+        case .accounts, .posts, .tags: "magnifyingglass"
         }
     }
 
@@ -348,32 +417,77 @@ struct SocialList<Header: View>: View {
             SocialPost(item: item, pinned: results.pinnedIDs.contains(item.id), remember: { _ in })
         case .conversation(let conversation):
             NavigationLink(value: SocialRoute.conversation(conversation.id)) {
-                ConversationSummary(conversation: conversation)
+                ConversationSummary(conversation: conversation, reader: model.account.accountID)
             }
-            .swipeActions {
-                Button("Hide", systemImage: "eye.slash", role: .destructive) { change(conversation, hide: true) }
+            .swipeActions(allowsFullSwipe: false) {
+                Button("Hide", systemImage: "eye.slash") { hiding = conversation }.tint(.red)
                 if conversation.unread {
-                    Button("Mark Read", systemImage: "envelope.open") { change(conversation, hide: false) }
+                    Button("Mark Read", systemImage: "envelope.open") {
+                        change { _ = try await model.markRead(conversation.id) }
+                    }
                 }
             }
             .disabled(updating)
         }
     }
 
-    private func change(_ conversation: Conversation, hide: Bool) {
+    private func change(_ operation: @escaping () async throws -> Void) {
         guard !updating else { return }
         updating = true
         Task {
             defer { updating = false }
-            do {
-                if hide {
-                    try await model.hide(conversation.id)
-                    results.remove(conversation.id)
-                } else {
-                    _ = try await model.markRead(conversation.id)
-                }
-                model.reload()
-            } catch { failure = socialError(error) }
+            do { try await operation() } catch { failure = socialError(error) }
+        }
+    }
+}
+
+/// One line over or under a list whose rows stay usable.
+struct RetryBar: View {
+    let message: String
+    let retry: () async -> Void
+
+    var body: some View {
+        HStack {
+            Text(verbatim: message).font(.footnote).foregroundStyle(.secondary)
+            Spacer()
+            Button("Try Again") { Task { await retry() } }.buttonStyle(.bordered)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+extension View {
+    /// Reads the relationships with the accounts of a list, a page at a time, for the Follow buttons in its rows.
+    func loadsRelationships(of ids: [String], in model: SocialModel) -> some View {
+        modifier(RelationshipLoading(model: model, ids: ids))
+    }
+}
+
+private struct RelationshipLoading: ViewModifier {
+    let model: SocialModel
+    let ids: [String]
+    @State private var known = Set<String>()
+    @State private var failure: String?
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: ids) { await load() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let failure { RetryBar(message: failure, retry: load) }
+            }
+    }
+
+    private func load() async {
+        let new = ids.filter { !known.contains($0) }
+        guard !new.isEmpty else { return }
+        do {
+            try await model.loadRelationships(new)
+            known.formUnion(new)
+            failure = nil
+        } catch {
+            if !Task.isCancelled { failure = socialError(error) }
         }
     }
 }
@@ -427,22 +541,74 @@ private struct SocialPost: View {
 
 private struct ConversationSummary: View {
     let conversation: Conversation
+    let reader: String
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var dotSize: CGFloat = 10
+
+    private var people: [Account] {
+        conversation.accounts.isEmpty ? [conversation.latest.author] : conversation.accounts
+    }
+
+    private var names: [ContentRun] {
+        Array(people.map(\.displayName).joined(separator: [ContentRun(content: .text(", "))]))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if conversation.unread { Label("Unread", systemImage: "circle.fill").font(.caption).foregroundStyle(.tint) }
-            ForEach(conversation.accounts) { account in
-                RunsText(runs: account.displayName, textStyle: .headline)
+        HStack(alignment: .top, spacing: 8) {
+            Circle()
+                .fill(conversation.unread ? Color.accentColor : Color.clear)
+                .frame(width: dotSize, height: dotSize)
+                .frame(height: avatarSize)
+                .accessibilityHidden(true)
+            avatars
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    RunsText(runs: names, textStyle: .headline).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(
+                        conversation.latest.post.createdAt,
+                        format: .relative(presentation: .numeric, unitsStyle: .abbreviated)
+                    )
+                    .font(.caption).foregroundStyle(.secondary).fixedSize()
+                }
+                preview.foregroundStyle(conversation.unread ? .primary : .secondary)
             }
-            if conversation.accounts.isEmpty {
-                RunsText(runs: conversation.latest.author.displayName, textStyle: .headline)
-            }
-            if let warning = conversation.latest.post.displayedWarning {
-                RunsText(runs: warning, textStyle: .subheadline)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(conversation.unread ? Text("Unread") : Text(verbatim: ""))
+    }
+
+    private var preview: some View {
+        let post = conversation.latest.post
+        let text = post.displayedWarning?.plainText ?? post.content.plainText
+        return Group {
+            if text.isEmpty {
+                Text("Attachment")
+            } else if conversation.latest.author.id == reader {
+                Text("You: \(text)")
             } else {
-                PostContentView(blocks: conversation.latest.post.content).lineLimit(2)
+                Text(verbatim: text)
             }
-            Text(conversation.latest.post.createdAt, style: .relative).font(.caption).foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .lineLimit(2)
+    }
+
+    /// A group shows its first two people, overlapping in the space of one.
+    @ViewBuilder private var avatars: some View {
+        if people.count > 1 {
+            ZStack {
+                Avatar(url: people[0].avatar)
+                    .frame(width: avatarSize * 0.7, height: avatarSize * 0.7)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Avatar(url: people[1].avatar)
+                    .frame(width: avatarSize * 0.7, height: avatarSize * 0.7)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 8))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+            .frame(width: avatarSize, height: avatarSize)
+        } else {
+            Avatar(url: people[0].avatar).frame(width: avatarSize, height: avatarSize)
         }
     }
 }
