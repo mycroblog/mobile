@@ -1,9 +1,6 @@
 package dev.mycroblog.core.designsystem
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.text.Spanned
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicTextField
@@ -73,14 +70,15 @@ class NotoEmojiTest {
     }
 
     @Test
-    fun `the font draws a glyph in color`() {
-        val drawn = EmojiCompat.get().process("🔥") as Spanned
-        val span = drawn.getSpans(0, drawn.length, EmojiSpan::class.java).single()
-        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 48f }
-        span.typefaceRasterizer.draw(Canvas(bitmap), 0f, 48f, paint)
-        val pixels = IntArray(64 * 64).also { bitmap.getPixels(it, 0, 64, 0, 0, 64, 64) }
-        assertTrue(pixels.count { it ushr 24 > 200 && (it shr 16 and 0xFF) - (it and 0xFF) > 60 } > 100)
+    fun `the picture of a cell has the glyph of the font whole and in color`() {
+        val picture = emojiPicture("🔥", 96)
+        val pixels = IntArray(96 * 96).also { picture.getPixels(it, 0, 96, 0, 0, 96, 96) }
+        assertTrue(pixels.count { it ushr 24 > 200 && (it shr 16 and 0xFF) - (it and 0xFF) > 60 } > 1_000)
+        // A full square, which shows a glyph that is cut: it leaves an even edge above and below.
+        val square = emojiPicture("🟥", 96)
+        val rows = (0 until 96).filter { square.getPixel(48, it) ushr 24 > 200 }
+        assertTrue(rows.first() > 0 && rows.last() < 95)
+        assertEquals(rows.first().toFloat(), 95f - rows.last(), 6f)
     }
 
     @Test

@@ -38,7 +38,6 @@
     </plurals>
     <string name="report_more">過去の投稿を表示</string>
     <string name="inline_emoji_clear">消去</string>
-    <string name="inline_emoji_all">すべての絵文字</string>
     <string name="inline_emoji_server">サーバーの絵文字</string>
     <string name="inline_emoji_none">このサーバー独自の絵文字はありません</string>
     <string name="inline_emoji_no_match">「%1$s」に一致する絵文字はありません</string>

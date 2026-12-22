@@ -40,7 +40,6 @@
     </plurals>
     <string name="report_more">Show older posts</string>
     <string name="inline_emoji_clear">Clear</string>
-    <string name="inline_emoji_all">All emoji</string>
     <string name="inline_emoji_server">From this server</string>
     <string name="inline_emoji_none">This server has no emoji of its own</string>
     <string name="inline_emoji_no_match">No emoji for “%1$s”</string>
