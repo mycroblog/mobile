@@ -1,13 +1,15 @@
 package dev.mycroblog.core.social
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.filled.Bookmark
@@ -29,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -80,38 +83,35 @@ fun InlineActions(
     val counts = post.counts
     val boosted = post.boosted || post.pendingBoost
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PostAction(
+        PlacedAction(
             Icons.AutoMirrored.Outlined.Reply,
             stringResource(R.string.inline_reply),
-            Modifier.weight(1f),
             count = counts.replies,
             unit = DesignR.plurals.post_replies,
             allowed = onReply != null && post.allowsReply,
             enabled = !model.writing,
         ) { onReply?.invoke() }
-        PostAction(
+        PlacedAction(
             Icons.Outlined.Repeat,
             stringResource(if (boosted) R.string.inline_unboost else R.string.inline_boost),
-            Modifier.weight(1f),
             active = boosted,
             count = counts.boosts,
             unit = DesignR.plurals.post_boosts,
             allowed = boosted || post.canBoost(context.accountId),
             enabled = !model.writing,
         ) { send(SocialAction(if (boosted) ActionKind.UNBOOST else ActionKind.BOOST, post.id)) }
-        PostAction(
+        PlacedAction(
             if (favourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
             stringResource(if (favourite) R.string.inline_unfavourite else R.string.inline_favourite),
-            Modifier.weight(1f),
             active = favourite,
             count = counts.favourites,
             unit = DesignR.plurals.post_favourites,
             enabled = !model.writing,
         ) { send(SocialAction(if (favourite) ActionKind.UNFAVOURITE else ActionKind.FAVOURITE, post.id)) }
-        PostAction(
+        PlacedAction(
             Icons.Outlined.AddReaction,
             stringResource(R.string.inline_react),
-            Modifier.weight(1f).testTag("react-${post.id}"),
+            Modifier.testTag("react-${post.id}"),
             active = post.reaction != null,
             enabled = !model.writing && pending == null,
         ) { picking = true }
@@ -157,13 +157,30 @@ private fun savingActions(
 fun PostOverflow(vararg groups: List<MenuAction>) {
     val label = stringResource(DesignR.string.menu_more)
     OverflowMenu(*groups, label = label, button = { open ->
-        PostAction(Icons.Filled.MoreHoriz, label, Modifier.widthIn(min = 48.dp), end = true, onClick = open)
+        PostAction(Icons.Filled.MoreHoriz, label, Modifier.offset(x = TARGET_MARGIN), onClick = open)
     })
 }
 
+/** An action at the start of its share of the row, which keeps the place of the next one. Only the action reacts. */
+@Composable
+internal fun RowScope.PlacedAction(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    count: Int = 0,
+    unit: Int? = null,
+    allowed: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) = Box(Modifier.weight(1f)) {
+    PostAction(icon, label, modifier.offset(x = -TARGET_MARGIN), active, count, unit, allowed, enabled, onClick)
+}
+
 /**
- * A small icon with its count. It is lower than the 48 dp of a touch target: Compose extends the target of a clickable
- * element into the free room above and below it, so nothing taller may be drawn around it.
+ * A small icon with its count, and the same margin on both sides that a press shows on. It is smaller than the 48 dp of
+ * a touch target: Compose extends the target of a clickable element evenly into the free room around it, so nothing
+ * larger may be drawn around it.
  */
 @Composable
 private fun PostAction(
@@ -175,7 +192,6 @@ private fun PostAction(
     unit: Int? = null,
     allowed: Boolean = true,
     enabled: Boolean = true,
-    end: Boolean = false,
     onClick: () -> Unit,
 ) {
     val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -185,11 +201,12 @@ private fun PostAction(
         label + ", " + LocalResources.current.getQuantityString(unit, count, count)
     }
     Row(
-        modifier.heightIn(min = 32.dp)
+        modifier.clip(CircleShape)
             .clickable(enabled = allowed && enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
+            .heightIn(min = 32.dp)
+            .padding(horizontal = TARGET_MARGIN)
             .alpha(if (allowed) 1f else DIMMED),
-        horizontalArrangement = if (end) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(18.dp), tint = color)
@@ -206,3 +223,6 @@ private fun PostAction(
 }
 
 private const val DIMMED = 0.38f
+
+/** From the edge of an action to its icon, which stays in line with the text of the post. */
+private val TARGET_MARGIN = 7.dp

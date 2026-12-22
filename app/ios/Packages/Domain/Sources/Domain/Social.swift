@@ -238,7 +238,7 @@ public struct Relationship: Codable, Sendable, Hashable {
     }
 }
 
-public enum RelationshipAction: Sendable {
+public enum RelationshipAction: Hashable, Sendable {
     case follow, unfollow, block, unblock, unmute
     case mute(seconds: Int, hideNotifications: Bool)
     case subscribe, unsubscribe, removeFollower
