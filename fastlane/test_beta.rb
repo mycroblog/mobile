@@ -74,6 +74,10 @@ raise if export.key?(:testFlightInternalTestingOnly)
 expect_error(/Expected an App Store profile/) { Beta.ios_spec(profiles, "45", push: true) }
 profiles["Mycroblog"]["Entitlements"]["get-task-allow"] = true
 expect_error(/Expected an Ad Hoc profile/) { Beta.ios_spec(profiles, "45", push: true, adhoc: true) }
+
+shell = Class.new { def message(text) = text }.prepend(Beta::PrivateLinks).new
+raise if shell.message("https://firebaseappdistribution.googleapis.com/app-binary-downloads/projects/1")
+raise unless shell.message("Distributing release.")
 puts "Beta settings passed"
 
 def arguments_in(text)
