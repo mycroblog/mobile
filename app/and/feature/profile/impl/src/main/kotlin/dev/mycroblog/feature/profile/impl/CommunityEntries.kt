@@ -59,7 +59,6 @@ import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
-import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.social.EmptyFeed
 import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.SocialList
@@ -184,10 +183,11 @@ private fun CommunityFeed(
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var decided by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(decided, model.writing) {
-        if (decided && !model.writing) {
+    val deciding = model.sending(reader, feed.value)
+    LaunchedEffect(decided, deciding) {
+        if (decided && !deciding) {
             decided = false
-            if (model.writeFailure == null) up?.invoke()
+            if (model.failure(reader, feed.value) == null) up?.invoke()
         }
     }
     val submit = { action: CommunityAction ->
@@ -272,8 +272,8 @@ private fun CommunityFeed(
 private fun listName(reader: ReaderContext, feed: SocialFeed, model: SocialViewModel): String? {
     if (feed.kind != SocialKind.LIST_POSTS) return null
     val lists by remember(reader) { model.observe(reader, SocialFeed(SocialKind.LISTS)) }
-        .collectAsStateWithLifecycle(SocialPage())
-    return (lists.tools.find { it.id == feed.value }?.details as? CommunityDetails.NamedList)?.name
+        .collectAsStateWithLifecycle()
+    return (lists?.tools?.find { it.id == feed.value }?.details as? CommunityDetails.NamedList)?.name
 }
 
 @Composable
@@ -282,7 +282,7 @@ private fun FollowHashtag(reader: ReaderContext, feed: SocialFeed, model: Social
     val name = entered.trim().removePrefix("#")
     val form = rememberForm(model, "hashtag") { entered = "" }
     fun follow() {
-        if (name.isNotEmpty() && !model.writing) {
+        if (name.isNotEmpty() && !form.sending) {
             model.manage(reader, feed, CommunityAction.Hashtag(name, true), form.name)
         }
     }
@@ -304,7 +304,7 @@ private fun FollowHashtag(reader: ReaderContext, feed: SocialFeed, model: Social
         ),
         keyboardActions = KeyboardActions(onDone = { follow() }),
         trailingIcon = {
-            TextButton(onClick = ::follow, enabled = name.isNotEmpty() && !model.writing) {
+            TextButton(onClick = ::follow, enabled = name.isNotEmpty() && !form.sending) {
                 Text(stringResource(R.string.community_follow))
             }
         },

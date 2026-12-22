@@ -312,6 +312,29 @@ struct VoiceCallTests {
         await lobby.load()
         #expect(lobby.rows.items.map(\.id) == ["two"])
     }
+
+    @Test func theLobbyShowsTheStoredRoomsUntilTheServerAnswers() async throws {
+        let api = TestVoiceService()
+        let feeds = StubFeeds()
+        var books = RoomEntry(id: "two", name: "two", open: true)
+        books.hashtags = ["Books"]
+        await api.open(["": ItemsPage([RoomEntry(id: "one", name: "one", open: true), books])])
+        await VoiceLobby(service: api, feeds: feeds).load()
+
+        await api.setOutages(100)
+        let later = VoiceLobby(service: api, feeds: feeds)
+        await later.load()
+        #expect(later.rows.items.map(\.id) == ["one", "two"])
+        #expect(later.rows.error != nil)
+        // The rooms of a hashtag are among the stored ones, and do not take their place.
+        later.choose(.init(tag: "books"))
+        await later.load()
+        #expect(later.rows.items == [books])
+        later.choose(.init(history: true))
+        await later.load()
+        #expect(later.rows.items.isEmpty)
+        #expect(feeds.values(.voiceRooms, as: RoomEntry.self).count == 2)
+    }
 }
 
 @MainActor
@@ -379,7 +402,8 @@ private actor TestVoiceService: VoiceService {
         _ id: String, session: String, receive: @escaping @Sendable (VoiceEvent) async throws -> Void
     ) async throws { try await Task.sleep(for: .seconds(60)) }
     func rooms(history: Bool, tag: String, cursor: String?) async throws -> ItemsPage<RoomEntry> {
-        lobbies[tag] ?? ItemsPage([])
+        try reach()
+        return lobbies[tag] ?? ItemsPage([])
     }
     func invitations(_ id: String, cursor: String?) async throws -> ItemsPage<RoomInvitation> {
         ItemsPage([])

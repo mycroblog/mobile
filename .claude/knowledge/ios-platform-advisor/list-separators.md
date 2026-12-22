@@ -1,0 +1,12 @@
+# List row separators (leading edge)
+
+- `.listRowSeparatorLeading` (iOS 16) aligns the leading end of a row's bottom separator with a guide of a view in the cell content; no default rule for SwiftUI views is documented [https://developer.apple.com/documentation/swiftui/horizontalalignment/listrowseparatorleading, checked 2026-12-22]
+- UIKit: with system content configurations the separator aligns to the primary text; custom subviews must constrain `separatorLayoutGuide` [https://developer.apple.com/documentation/uikit/uicollectionviewlistcell/separatorlayoutguide, checked 2026-12-22]
+- iOS 16+ SwiftUI aligns to the leading text of the row when there is text, not to a leading icon (undocumented) [https://nilcoalescing.com/blog/AdjustListRowSeparatorInsets/, checked 2026-12-22]
+- A modifier on a `Group` affects all of its members [https://developer.apple.com/documentation/swiftui/group, checked 2026-12-22]
+- `ModifiedContent` conforms to `DynamicViewContent` when its content does -> a modified `ForEach` can keep `onDelete`/`onMove` [https://developer.apple.com/documentation/swiftui/modifiedcontent, checked 2026-12-22]
+- OpenSwiftUI (reimplementation): the alignment-guide modifier is a `MultiViewModifier` (applies per element), and an outer guide of the same key replaces the inner one (undocumented) [https://github.com/OpenSwiftUIProject/OpenSwiftUI/blob/main/Sources/OpenSwiftUI/Layout/Alignment/AlignmentWritingModifier.swift, checked 2026-12-22]
+- `Group(sections:)`/`ForEach(subviews:)` (iOS 18) hand out proxies, built on demand; the docs do not say that `onDelete`/`onMove` survive rebuilding [https://developer.apple.com/documentation/swiftui/group/init(sections:transform:), checked 2026-12-22]
+- UIKit `UICollectionLayoutListConfiguration.itemSeparatorHandler` sets separators per item of a list you build yourself; no SwiftUI list-wide leading setting was found [https://developer.apple.com/documentation/uikit/uicollectionlayoutlistconfiguration-swift.struct/itemseparatorhandler-swift.property, checked 2026-12-22]
+- HIG Lists and tables says nothing about separators or their leading edge [https://developer.apple.com/design/human-interface-guidelines/lists-and-tables, checked 2026-12-22]
+- Built-in horizontal guides merge explicit values of several children as their mean; how the separator guide merges is not documented [https://developer.apple.com/documentation/swiftui/horizontalalignment/combineexplicit(_:), checked 2026-12-22]

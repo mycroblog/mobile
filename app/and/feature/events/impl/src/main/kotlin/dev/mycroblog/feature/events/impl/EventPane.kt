@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -65,9 +66,8 @@ internal fun EventScreen.EventFrame(
 
 @Composable
 internal fun EventScreen.page(feed: EventFeed): EventPage {
-    val flow = remember(feed) { model.observe(feed) }
-    val page by flow.collectAsStateWithLifecycle(EventPage())
-    return page
+    val page by remember(feed) { model.observe(feed) }.collectAsStateWithLifecycle()
+    return page ?: EventPage()
 }
 
 /** The event [id] itself, which says what this account may do about it. */
@@ -99,6 +99,10 @@ internal fun EventScreen.EventRows(
     val load = model.load(feed)
     val failure = load.failure
     Follow(feed)
+    val stored by remember(feed) { model.observe(feed) }.collectAsStateWithLifecycle()
+    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    // A list without its entries would lose the place it comes back to. A header has nothing to lose at its start.
+    if (stored == null && (header == null || scrolled)) return
     LoadOlderAtEnd(
         list,
         canLoad = page.more && !load.loading && !load.loadingOlder && load.olderFailure == null,

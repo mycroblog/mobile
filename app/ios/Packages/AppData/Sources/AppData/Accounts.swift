@@ -306,7 +306,9 @@ public final class AccountManager: ReaderAccounts {
         }
     }
 
-    private func refresh(_ account: SignedInAccount) async {
+    private func refresh(_ asked: SignedInAccount) async {
+        // What the server does not answer now stays as it was known last, not as the caller once knew it.
+        let account = accounts().first { $0.id == asked.id } ?? asked
         let client = APIClient(origin: account.origin, session: session, tokens: tokens(of: account))
         do {
             var updated = try await client.signedInAccount()

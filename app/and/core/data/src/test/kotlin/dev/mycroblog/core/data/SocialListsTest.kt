@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
+import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.ProfileDraft
@@ -13,6 +14,7 @@ import dev.mycroblog.core.model.RefusalDraft
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -20,11 +22,13 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -49,11 +53,12 @@ class SocialListsTest {
     private val profile = SocialFeed(SocialKind.ACCOUNT, FakeMy.id(20))
     private var blocked = listOf(1, 2, 3, 4)
     private var failing = emptySet<String>()
+    private val held = mutableMapOf<String, CompletableDeferred<Unit>>()
     private var slow: CompletableDeferred<Unit>? = null
     private lateinit var preferences: ReaderPreferences
     private lateinit var repository: SocialRepository
     private lateinit var moderation: ModerationRepository
-    private val requests = mutableListOf<String>()
+    private val requests = Collections.synchronizedList(mutableListOf<String>())
 
     private fun person(n: Int) = JsonObject(
         FakeMy.status(1).getValue("account").jsonObject + mapOf(
@@ -80,6 +85,7 @@ class SocialListsTest {
     private val engine = MockEngine { request ->
         val path = request.url.encodedPath.removePrefix("/api/v1/")
         requests += path
+        held[path]?.await()
         if (path in failing) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
         val body = when {
             path == "blocks" -> {
@@ -111,6 +117,13 @@ class SocialListsTest {
             path == "accounts/${FakeMy.id(20)}" -> person(20).toString()
 
             path == "accounts/${FakeMy.id(20)}/statuses" -> """{"items":[${FakeMy.status(1)}]}"""
+
+            path == "accounts/${FakeMy.id(21)}" -> person(21).toString()
+
+            path == "accounts/${FakeMy.id(21)}/statuses" -> """{"items":[${FakeMy.status(1)}]}"""
+
+            path == "accounts/relationships" ->
+                """{"items":[{"id":"${FakeMy.queryValue(request, "id")}","following":true}]}"""
 
             path == "events" -> """{"items":[]}"""
 
@@ -165,7 +178,7 @@ class SocialListsTest {
         val search = SocialFeed(SocialKind.POSTS, "slow")
         val waiting = async { repository.load(context, search) }
         withTimeout(10_000) {
-            while ("statuses/search" !in requests) kotlinx.coroutines.yield()
+            while ("statuses/search" !in requests) yield()
             assertEquals(TimelineLoad.Loaded, repository.load(context, blocks))
         }
         assertFalse(waiting.isCompleted)
@@ -199,6 +212,58 @@ class SocialListsTest {
         assertEquals("New name", shown.name)
         assertEquals("New bio", shown.source)
         assertEquals(listOf("accounts/update_credentials"), requests.drop(before))
+    }
+
+    @Test
+    fun aSlowReadOfTheOwnProfileKeepsAnEditMadeMeanwhile() = runBlocking {
+        assertEquals(TimelineLoad.Loaded, repository.load(context, profile))
+        val draft = checkNotNull(repository.observe(context, profile).first().profile?.editor)
+        val path = "accounts/${FakeMy.id(20)}"
+        held[path] = CompletableDeferred()
+        requests.clear()
+        withTimeout(10_000) {
+            val reading = async { repository.load(context, profile) }
+            while (path !in requests) yield()
+            repository.updateProfile(context, draft, draft.copy(name = "New name"), null, null)
+            held.getValue(path).complete(Unit)
+            assertEquals(TimelineLoad.Loaded, reading.await())
+        }
+        val shown = checkNotNull(repository.observe(context, profile).first().profile)
+        assertEquals("New name", shown.name)
+        assertEquals("New name", shown.editor?.name)
+    }
+
+    @Test
+    fun noPartOfAProfileWaitsForAnother() = runBlocking {
+        val id = FakeMy.id(21)
+        val other = SocialFeed(SocialKind.ACCOUNT, id)
+        val posts = SocialFeed(SocialKind.PROFILE, id)
+        suspend fun shown() = repository.observe(context, other).first()
+        for (path in listOf("accounts/$id", "accounts/relationships", "events")) held[path] = CompletableDeferred()
+        assertNull(shown().profile)
+        // The author of a post is known before the server tells of them.
+        val author = Account(id, listOf(TextRun("Author")), "@author", null, emptyList(), null)
+        database.timelines().upsertAccounts(listOf(author.toEntity(context)))
+        assertEquals("@author", shown().profile?.account?.handle)
+        assertFalse(shown().loaded)
+        withTimeout(10_000) {
+            val reading = async { repository.load(context, other) }
+            while (!requests.containsAll(held.keys)) yield()
+            assertEquals(TimelineLoad.Loaded, repository.load(context, posts))
+            held.getValue("accounts/$id").complete(Unit)
+            repository.observe(context, other).first { it.loaded && it.profile?.account?.handle == "@person21" }
+            assertNull(shown().profile?.relation)
+            held.getValue("accounts/relationships").complete(Unit)
+            repository.observe(context, other).first { it.profile?.relation?.following == true }
+            assertFalse(reading.isCompleted)
+            failing = setOf("events")
+            held.getValue("events").complete(Unit)
+            assertEquals(TimelineLoad.Loaded, reading.await())
+        }
+        // The relation cannot be read: what is known of the person stays, and the screen can try again.
+        failing = setOf("accounts/relationships")
+        assertTrue(repository.load(context, other) is TimelineLoad.Failed)
+        assertTrue(shown().profile?.relation?.following == true)
     }
 
     @Test

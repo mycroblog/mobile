@@ -9,7 +9,7 @@ struct SettingsScreen: View {
     @State private var editing: SignedInAccount?
 
     var body: some View {
-        List {
+        AlignedList {
             DisplaySettings().id(TabListAnchor.start)
             if let account {
                 Section {

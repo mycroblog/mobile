@@ -49,7 +49,7 @@ private struct LanguageList: View {
     }
 
     var body: some View {
-        List {
+        AlignedList {
             if query.isEmpty {
                 Section {
                     if let unset { row("", Text(unset)) }

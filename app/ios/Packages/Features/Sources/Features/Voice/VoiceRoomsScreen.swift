@@ -13,7 +13,22 @@ final class VoiceLobby {
     let rows = PagedRows<RoomEntry>()
     private(set) var query = Query()
 
-    init(service: any VoiceService) { self.service = service }
+    private let feeds: (any SocialFeeds)?
+
+    init(service: any VoiceService, feeds: (any SocialFeeds)? = nil) {
+        self.service = service
+        self.feeds = feeds
+    }
+
+    /// The rows that the store has for what is chosen. It has the open rooms of every hashtag together.
+    var stored: StoredRows<RoomEntry> {
+        if query.history { return StoredRows(.pastVoiceRooms) }
+        guard !query.tag.isEmpty else { return StoredRows(.voiceRooms) }
+        let tag = query.tag
+        return StoredRows(.voiceRooms, part: tag) { room in
+            room.hashtags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
+        }
+    }
 
     func choose(_ query: Query) {
         guard query != self.query else { return }
@@ -22,11 +37,16 @@ final class VoiceLobby {
     }
 
     /// A read of the first page keeps the length of the list, so that coming back to it does not cut it.
-    func load(more: Bool = false) async {
+    /// The stored rooms show at once.
+    func load(more: Bool = false, keptPages: Int? = nil) async {
         let query = query
+        let stored = stored
+        await rows.show(stored, of: feeds, pages: keptPages)
+        guard query == self.query, !Task.isCancelled else { return }
         await rows.load(more: more, keepingLength: true) { [service] cursor in
             try await service.rooms(history: query.history, tag: query.tag, cursor: cursor)
         }
+        if query == self.query { await rows.save(stored, to: feeds) }
     }
 }
 
@@ -54,7 +74,11 @@ struct VoiceRoomsScreen: View {
             }
         }
         .sheet(item: $starting) { model in RoomEditor(model: model, initial: nil) }
-        .onAppear { if lobby == nil { lobby = service.map(VoiceLobby.init) } }
+        .onAppear {
+            if lobby == nil {
+                lobby = service.map { VoiceLobby(service: $0, feeds: session.social(in: account.context)?.feeds) }
+            }
+        }
     }
 
     private func start() {
@@ -71,6 +95,7 @@ private struct VoiceRoomList: View {
     let account: SignedInAccount
     let start: () -> Void
     @State private var tag = ""
+    @Environment(\.keptScreen) private var kept
     @Environment(\.openSocial) private var openSocial
 
     private var history: Binding<Bool> {
@@ -80,7 +105,7 @@ private struct VoiceRoomList: View {
     }
 
     var body: some View {
-        List {
+        AlignedList {
             Section {
                 Picker("Rooms", selection: history) {
                     Text("Open Rooms").tag(false)
@@ -96,11 +121,14 @@ private struct VoiceRoomList: View {
             }
             Section {
                 ForEach(lobby.rows.items) { entry in
-                    if entry.open {
-                        NavigationLink(value: SocialRoute.voice(entry.id)) { RoomRow(entry: entry) }
-                    } else {
-                        RoomRow(entry: entry)
+                    Group {
+                        if entry.open {
+                            NavigationLink(value: SocialRoute.voice(entry.id)) { RoomRow(entry: entry) }
+                        } else {
+                            RoomRow(entry: entry)
+                        }
                     }
+                    .keepsRow(entry.id)
                 }
                 footer
             }
@@ -116,7 +144,11 @@ private struct VoiceRoomList: View {
                 }
             }
         }
-        .task(id: lobby.query) { await lobby.load() }
+        .keepsPlace(
+            in: lobby.stored.name, rows: lobby.rows.items.map(\.id), loaded: lobby.rows.pages > 0,
+            pages: lobby.rows.pages
+        )
+        .task(id: lobby.query) { await lobby.load(keptPages: kept.place(in: lobby.stored.name)?.pages) }
         .refreshable { await lobby.load() }
         .onAppear { tag = lobby.query.tag }
     }
@@ -233,6 +265,7 @@ private struct RoomRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+        .menuRowSeparator()
     }
 
     /// The host sees one's own rooms in the history, so it names their times instead.

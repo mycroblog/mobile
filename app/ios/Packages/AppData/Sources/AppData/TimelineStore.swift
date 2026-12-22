@@ -156,7 +156,10 @@ public final class TimelineStore: ReaderStore {
         _ timeline: PublicTimeline,
         in context: ReaderContext
     ) -> AsyncThrowingStream<TimelineSnapshot, any Error> {
-        observe(in: context) { db in try Self.snapshot(db, timeline: timeline, context: context) }
+        let decoded = DecodedRecords()
+        return observe(in: context) { db in
+            try Self.snapshot(db, timeline: timeline, context: context, reusing: decoded)
+        }
     }
 
     /// The thread around the post `postID` of `context` now.
@@ -170,36 +173,13 @@ public final class TimelineStore: ReaderStore {
         of postID: String,
         in context: ReaderContext
     ) -> AsyncThrowingStream<ThreadSnapshot, any Error> {
-        let writer = writer
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    try Self.thread(db, postID: postID, context: context)
-                }.removeDuplicates()
-                do {
-                    for try await snapshot in observation.values(in: writer) { continuation.yield(snapshot) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        let decoded = DecodedRecords()
+        return publish { db in try Self.thread(db, postID: postID, context: context, reusing: decoded) }
     }
 
-    private static func accountsByID(
-        _ db: Database, of posts: some Collection<Post>, context: ReaderContext, decoder: JSONDecoder
-    ) throws -> [String: Account] {
-        var accounts: [String: Account] = [:]
-        for account in try fetchAccounts(
-            db, ids: Array(Set(posts.map(\.accountID))), context: context, decoder: decoder)
-        {
-            accounts[account.id] = account
-        }
-        return accounts
-    }
-
-    private static func thread(_ db: Database, postID: String, context: ReaderContext) throws -> ThreadSnapshot {
+    private static func thread(
+        _ db: Database, postID: String, context: ReaderContext, reusing decoded: DecodedRecords? = nil
+    ) throws -> ThreadSnapshot {
         let row = try Row.fetchOne(
             db,
             sql: "SELECT ancestors, descendants, isGone FROM thread WHERE context = ? AND focusID = ?",
@@ -212,13 +192,8 @@ public final class TimelineStore: ReaderStore {
         let ancestorIDs = try ids("ancestors")
         let descendantIDs = try ids("descendants")
         let isGone: Bool = row.flatMap { $0["isGone"] as Bool? } ?? false
-        var posts: [String: Post] = [:]
-        for post in try fetchPosts(
-            db, ids: ancestorIDs + [postID] + descendantIDs, context: context, decoder: decoder)
-        {
-            posts[post.id] = post
-        }
-        let accounts = try accountsByID(db, of: posts.values, context: context, decoder: decoder)
+        let (posts, accounts) = try records(
+            db, ids: ancestorIDs + [postID] + descendantIDs, context: context, reusing: decoded)
         guard !isGone, let focus = posts[postID] else {
             return ThreadSnapshot(items: [], wasLoaded: row != nil, isGone: isGone)
         }
@@ -257,15 +232,15 @@ public final class TimelineStore: ReaderStore {
             arguments: [context.key, timeline.rawValue])
     }
 
-    private static func snapshot(_ db: Database, timeline: PublicTimeline, context: ReaderContext) throws
-        -> TimelineSnapshot
-    {
+    static func snapshot(
+        _ db: Database, timeline: PublicTimeline, context: ReaderContext, reusing decoded: DecodedRecords? = nil
+    ) throws -> TimelineSnapshot {
         let ids = try entryIDs(db, timeline: timeline, context: context)
         let state = try Row.fetchOne(
             db,
             sql: "SELECT olderCursor, reachedEnd, isCutShort FROM timelineState WHERE context = ? AND timeline = ?",
             arguments: [context.key, timeline.rawValue])
-        let (posts, accounts) = try records(db, ids: ids, context: context)
+        let (posts, accounts) = try records(db, ids: ids, context: context, reusing: decoded)
         let cursor: String? = state.flatMap { $0["olderCursor"] as String? }
         let reachedEnd: Bool = state.flatMap { $0["reachedEnd"] as Bool? } ?? false
         let exclusions = try Exclusions(db, in: context)
@@ -278,42 +253,59 @@ public final class TimelineStore: ReaderStore {
         )
     }
 
-    static func records(_ db: Database, ids: [String], extraAccounts: [String] = [], context: ReaderContext) throws
-        -> ([String: Post], [String: Account])
-    {
+    /// The posts `ids` with those they boost, and the accounts of all of them. An observation gives what it `decoded`
+    /// before.
+    static func records(
+        _ db: Database, ids: [String], extraAccounts: [String] = [], context: ReaderContext,
+        reusing decoded: DecodedRecords? = nil
+    ) throws -> ([String: Post], [String: Account]) {
         let decoder = JSONDecoder()
         var posts: [String: Post] = [:]
-        for post in try fetchPosts(db, ids: ids, context: context, decoder: decoder) { posts[post.id] = post }
+        for post in try fetchPosts(db, ids: ids, context: context, decoder: decoder, reusing: decoded) {
+            posts[post.id] = post
+        }
         let boosted = posts.values.compactMap(\.boostOf).filter { posts[$0] == nil }
-        for post in try fetchPosts(db, ids: boosted, context: context, decoder: decoder) { posts[post.id] = post }
+        for post in try fetchPosts(db, ids: boosted, context: context, decoder: decoder, reusing: decoded) {
+            posts[post.id] = post
+        }
         let accountIDs = Set(posts.values.map(\.accountID)).union(extraAccounts)
         var accounts: [String: Account] = [:]
-        for account in try fetchAccounts(db, ids: Array(accountIDs), context: context, decoder: decoder) {
+        for account in try fetchAccounts(
+            db, ids: Array(accountIDs), context: context, decoder: decoder, reusing: decoded)
+        {
             accounts[account.id] = account
         }
+        decoded?.keep(posts: Set(posts.keys), accounts: Set(accounts.keys))
         return (posts, accounts)
     }
 
-    private static func fetchPosts(_ db: Database, ids: [String], context: ReaderContext, decoder: JSONDecoder) throws
-        -> [Post]
-    {
+    private static func fetchPosts(
+        _ db: Database, ids: [String], context: ReaderContext, decoder: JSONDecoder, reusing decoded: DecodedRecords?
+    ) throws -> [Post] {
         guard !ids.isEmpty else { return [] }
         let rows = try Row.fetchAll(
             db,
-            sql: "SELECT record FROM post WHERE context = ? AND id IN (\(placeholders(ids.count)))",
+            sql: "SELECT id, record FROM post WHERE context = ? AND id IN (\(placeholders(ids.count)))",
             arguments: StatementArguments([context.key] + ids))
-        return try rows.map { try decoder.decode(Post.self, from: $0["record"] as Data) }
+        return try rows.map { row in
+            let data: Data = row["record"]
+            return try decoded?.post(row["id"], from: data, with: decoder) ?? decoder.decode(Post.self, from: data)
+        }
     }
 
-    private static func fetchAccounts(_ db: Database, ids: [String], context: ReaderContext, decoder: JSONDecoder)
-        throws -> [Account]
-    {
+    private static func fetchAccounts(
+        _ db: Database, ids: [String], context: ReaderContext, decoder: JSONDecoder, reusing decoded: DecodedRecords?
+    ) throws -> [Account] {
         guard !ids.isEmpty else { return [] }
         let rows = try Row.fetchAll(
             db,
-            sql: "SELECT record FROM account WHERE context = ? AND id IN (\(placeholders(ids.count)))",
+            sql: "SELECT id, record FROM account WHERE context = ? AND id IN (\(placeholders(ids.count)))",
             arguments: StatementArguments([context.key] + ids))
-        return try rows.map { try decoder.decode(Account.self, from: $0["record"] as Data) }
+        return try rows.map { row in
+            let data: Data = row["record"]
+            return try decoded?.account(row["id"], from: data, with: decoder)
+                ?? decoder.decode(Account.self, from: data)
+        }
     }
 
     private static func placeholders(_ count: Int) -> String {
@@ -325,21 +317,7 @@ public final class TimelineStore: ReaderStore {
     public func observeDisplayStates(in context: ReaderContext) -> AsyncThrowingStream<
         [String: PostDisplayState], any Error
     > {
-        let writer = writer
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    try Self.displayStates(db, context: context)
-                }.removeDuplicates()
-                do {
-                    for try await states in observation.values(in: writer) { continuation.yield(states) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        publish { db in try Self.displayStates(db, context: context) }
     }
 
     /// What the reader opened or showed of the posts of `context`, by post ID; a post that is missing has its content
@@ -583,7 +561,9 @@ public final class TimelineStore: ReaderStore {
                 .union(journal.ownPosts(in: name, of: context))
             journal.joinOwn(to: name, asked: asked, in: context)
             let released = journal.release(name, asked: asked, in: context).map(\.id)
-            let stored = Set(try Self.fetchPosts(db, ids: released, context: context, decoder: JSONDecoder()).map(\.id))
+            let stored = Set(
+                try Self.fetchPosts(db, ids: released, context: context, decoder: JSONDecoder(), reusing: nil).map(\.id)
+            )
             let held = released.filter { stored.contains($0) && !seen.contains($0) }
             let arrived = held + current.filter { new.contains($0) && !seen.contains($0) && !held.contains($0) }
             let covered = Set(refresh.covered)
@@ -677,7 +657,7 @@ public final class TimelineStore: ReaderStore {
                     """,
                 arguments: [context.key, postID, lists[0], lists[1], Date.now.timeIntervalSince1970])
             let replies = journal.arrivals(in: name, since: asked, in: context)
-            let known = try Self.fetchPosts(db, ids: replies, context: context, decoder: JSONDecoder())
+            let known = try Self.fetchPosts(db, ids: replies, context: context, decoder: JSONDecoder(), reusing: nil)
             for id in replies {
                 guard let parent = known.first(where: { $0.id == id })?.inReplyToID else { continue }
                 try insertReply(db, id, to: parent, inThreadOf: postID, in: context)
@@ -719,7 +699,7 @@ public final class TimelineStore: ReaderStore {
         else { return }
         var ids = try decoder.decode([String].self, from: Data(json.utf8))
         guard !ids.contains(id) else { return }
-        let known = try Self.fetchPosts(db, ids: ids, context: context, decoder: decoder)
+        let known = try Self.fetchPosts(db, ids: ids, context: context, decoder: decoder, reusing: nil)
         let parents = Dictionary(known.map { ($0.id, $0.inReplyToID) }, uniquingKeysWith: { first, _ in first })
         ids.insert(id, at: Self.end(ofReplies: parent, in: ids, parents: parents))
         try db.execute(
@@ -789,67 +769,57 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
-    /// Keeps at most `maxEntries` entries of each timeline, the newest, and the `maxThreads` threads of each context
-    /// read last, and deletes the posts and accounts neither uses. A timeline cut short pages no further back until it
-    /// is replaced (ADR-0008 §3). The blocks, the mutes and the muted servers stay: they decide what is shown.
-    func prune(maxEntries: Int, maxThreads: Int = TimelineStore.maxThreads) async throws {
+    /// Keeps at most `maxEntries` entries of each list, the newest, and the `maxThreads` threads and the feeds of each
+    /// context read last, and deletes the posts and accounts that nothing uses. A timeline cut short pages no further
+    /// back until it is replaced (ADR-0008 §3). The blocks, the mutes and the muted servers stay: they decide what is
+    /// shown.
+    ///
+    /// `kept` names the entries where readers are, and the posts whose threads are open. A list with a reader past the
+    /// first half of its limit stays whole, so that no cut comes near them, and so do those threads. With `context`,
+    /// only what belongs to it is cut.
+    func prune(
+        maxEntries: Int, maxThreads: Int = TimelineStore.maxThreads, keeping kept: Set<String> = [],
+        in context: ReaderContext? = nil
+    ) async throws {
+        let encoded = String(decoding: try JSONEncoder().encode(kept), as: UTF8.self)
         try await writer.write { db in
+            let limit = Limit(entries: maxEntries, kept: kept, context: context?.key)
             try db.execute(
                 sql: """
-                    DELETE FROM thread WHERE (
+                    DELETE FROM thread WHERE (? IS NULL OR context = ?) AND (
                         SELECT COUNT(*) FROM thread t
                         WHERE t.context = thread.context AND t.readAt > thread.readAt) >= ?
+                    AND focusID NOT IN (SELECT value FROM json_each(?))
                     """,
-                arguments: [maxThreads])
-            try db.execute(
-                sql: """
-                    UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1, isCutShort = 1
-                    WHERE EXISTS (
-                        SELECT 1 FROM timelineEntry e
-                        WHERE e.context = timelineState.context AND e.timeline = timelineState.timeline
-                        LIMIT 1 OFFSET ?)
-                    """,
-                arguments: [maxEntries])
-            // Live inserts use negative positions and deletions leave holes. Count actual entries.
-            try db.execute(
-                sql: """
-                    DELETE FROM timelineEntry WHERE rowid IN (
-                        SELECT id FROM (
-                            SELECT rowid AS id,
-                                ROW_NUMBER() OVER (PARTITION BY context, timeline ORDER BY position) AS rank
-                            FROM timelineEntry
-                        ) WHERE rank > ?)
-                    """,
-                arguments: [maxEntries])
-            try db.execute(
-                sql: """
-                    UPDATE notificationState SET olderCursor = NULL
-                    WHERE EXISTS (
-                        SELECT 1 FROM notification n WHERE n.context = notificationState.context LIMIT 1 OFFSET ?)
-                    """, arguments: [maxEntries])
-            try db.execute(
-                sql: """
-                    DELETE FROM notification WHERE rowid IN (
-                        SELECT id FROM (
-                            SELECT rowid AS id, ROW_NUMBER() OVER (PARTITION BY context ORDER BY position) AS rank
-                            FROM notification
-                        ) WHERE rank > ?)
-                    """, arguments: [maxEntries])
+                arguments: [context?.key, context?.key, maxThreads, encoded])
+            for timeline in try Self.cut("timelineEntry", by: "timeline", id: "postID", to: limit, db) {
+                try db.execute(
+                    sql: """
+                        UPDATE timelineState SET olderCursor = NULL, reachedEnd = 1, isCutShort = 1
+                        WHERE context = ? AND timeline = ?
+                        """, arguments: [timeline.context, timeline.name])
+            }
+            for list in try Self.cut("notification", by: nil, id: "id", to: limit, db) {
+                try db.execute(
+                    sql: "UPDATE notificationState SET olderCursor = NULL WHERE context = ?", arguments: [list.context])
+            }
             try db.execute(
                 sql: """
                     DELETE FROM socialState WHERE rowid IN (
                         SELECT id FROM (
                             SELECT rowid AS id, ROW_NUMBER() OVER (PARTITION BY context ORDER BY readAt DESC) AS rank
                             FROM socialState
-                        ) WHERE rank > 24);
-                    """)
-            try db.execute(
-                sql: """
-                    UPDATE socialState SET olderCursor = NULL
-                    WHERE EXISTS (SELECT 1 FROM socialEntry e WHERE e.context = socialState.context
-                        AND e.feed = socialState.feed AND e.position >= ?);
-                    DELETE FROM socialEntry WHERE position >= ?;
-                    """, arguments: [maxEntries, maxEntries])
+                        ) WHERE rank > 24)
+                    AND (? IS NULL OR context = ?)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM socialEntry e WHERE e.context = socialState.context AND e.feed = socialState.feed
+                        AND e.id IN (SELECT value FROM json_each(?)))
+                    """, arguments: [context?.key, context?.key, encoded])
+            for feed in try Self.cut("socialEntry", by: "feed", id: "id", to: limit, db) {
+                try db.execute(
+                    sql: "UPDATE socialState SET olderCursor = NULL WHERE context = ? AND feed = ?",
+                    arguments: [feed.context, feed.name])
+            }
             try db.execute(
                 sql: """
                     DELETE FROM socialRecord WHERE rowid IN (
@@ -861,13 +831,15 @@ public final class TimelineStore: ReaderStore {
                                 json_extract(CAST(record AS TEXT), '$.blocking')
                                 OR json_extract(CAST(record AS TEXT), '$.muting')))
                         ) WHERE rank > ?)
+                    AND (? IS NULL OR context = ?)
                     """,
                 arguments: [
                     SocialRecordKind.mutedServers.rawValue, SocialRecordKind.relationship.rawValue, maxEntries,
+                    context?.key, context?.key,
                 ])
             try db.execute(
                 sql: """
-                    DELETE FROM post WHERE NOT EXISTS (
+                    DELETE FROM post WHERE (? IS NULL OR context = ?) AND NOT EXISTS (
                         SELECT 1 FROM socialEntry s WHERE s.context = post.context AND s.postID = post.id)
                     AND NOT EXISTS (
                         SELECT 1 FROM socialEntry s JOIN post b ON b.context = s.context AND b.id = s.postID
@@ -887,22 +859,57 @@ public final class TimelineStore: ReaderStore {
                             t.focusID = post.id
                             OR EXISTS (SELECT 1 FROM json_each(t.ancestors) a WHERE a.value = post.id)
                             OR EXISTS (SELECT 1 FROM json_each(t.descendants) d WHERE d.value = post.id)))
-                    """)
+                    """, arguments: [context?.key, context?.key])
             try db.execute(
                 sql: """
-                    DELETE FROM account WHERE NOT EXISTS (
+                    DELETE FROM account WHERE (? IS NULL OR context = ?) AND NOT EXISTS (
                         SELECT 1 FROM socialEntry s JOIN json_each(s.actors) actor
                         WHERE s.context = account.context AND actor.value = account.id)
                     AND NOT EXISTS (
                         SELECT 1 FROM notification n WHERE n.context = account.context AND n.accountID = account.id)
                     AND NOT EXISTS (
                         SELECT 1 FROM post p WHERE p.context = account.context AND p.accountID = account.id)
-                    """)
+                    """, arguments: [context?.key, context?.key])
             try db.execute(
                 sql: """
                     DELETE FROM postDisplay WHERE NOT EXISTS (
                         SELECT 1 FROM post p WHERE p.context = postDisplay.context AND p.id = postDisplay.postID)
                     """)
+        }
+    }
+
+    private struct Limit {
+        let entries: Int
+        let kept: Set<String>
+        let context: String?
+    }
+
+    /// Cuts each list of `table`, which `column` tells apart within a context, and returns those that were cut.
+    private static func cut(
+        _ table: String, by column: String?, id: String, to limit: Limit, _ db: Database
+    ) throws -> [(context: String, name: String?)] {
+        let list = column.map { ["context", $0] } ?? ["context"]
+        let same = list.map { "\($0) = ?" }.joined(separator: " AND ")
+        let long = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT \(list.joined(separator: ", ")) FROM \(table) WHERE ? IS NULL OR context = ?
+                GROUP BY \(list.joined(separator: ", ")) HAVING COUNT(*) > ?
+                """, arguments: [limit.context, limit.context, limit.entries])
+        return try long.compactMap { row in
+            let name: String? = column.flatMap { row[$0] }
+            let arguments = StatementArguments([row["context"] as String] + (name.map { [$0] } ?? []))
+            // Live inserts use negative positions and deletions leave holes. Count actual entries.
+            let past = "SELECT rowid FROM \(table) WHERE \(same) ORDER BY position LIMIT -1 OFFSET ?"
+            if !limit.kept.isEmpty {
+                let far = try String.fetchAll(
+                    db, sql: "SELECT \(id) FROM \(table) WHERE rowid IN (\(past))",
+                    arguments: arguments + [limit.entries / 2])
+                guard limit.kept.isDisjoint(with: far) else { return nil }
+            }
+            try db.execute(
+                sql: "DELETE FROM \(table) WHERE rowid IN (\(past))", arguments: arguments + [limit.entries])
+            return (row["context"], name)
         }
     }
 }

@@ -99,4 +99,7 @@ public protocol ReaderSync: Sendable {
     func saveDisplayState(_ state: PostDisplayState, of postID: String, in context: ReaderContext) async throws
     func forget(_ context: ReaderContext) async throws
     func prune() async throws
+    /// Cuts the lists of `context` during a session, but none near the entries `kept`, where readers are, and no thread
+    /// of a post of `kept`.
+    func prune(keeping kept: Set<String>, in context: ReaderContext) async throws
 }

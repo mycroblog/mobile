@@ -20,11 +20,10 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     }
     /// The posts whose threads are open.
     var openPosts: Set<String> {
-        var routes = path + pagePath
-        if let page { routes.append(page.root) }
-        return Set(
-            [selection].compactMap { $0 } + routes.compactMap { if case .thread(let id) = $0 { id } else { nil } })
+        Set([selection].compactMap { $0 } + openScreens.compactMap { if case .thread(let id) = $0 { id } else { nil } })
     }
+    /// The screens that are open, but for the selection.
+    var openScreens: [SocialRoute] { path + (page.map { [$0.root] + $0.path } ?? []) }
     var hasDetail: Bool { selection != nil || page != nil }
     var hasPushedDetail: Bool { !path.isEmpty || !pagePath.isEmpty }
 

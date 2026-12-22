@@ -25,8 +25,8 @@ import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
 import dev.mycroblog.core.social.FeedLoad
+import dev.mycroblog.core.social.Writes
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** Runs [request], and gives why it failed. */
@@ -42,8 +42,9 @@ private suspend fun attempt(request: suspend () -> Unit): TimelineFailure? = try
 private suspend fun outcome(request: suspend () -> Unit): TimelineLoad =
     attempt(request)?.let { TimelineLoad.Failed(it) } ?: TimelineLoad.Loaded
 
-/** Changes that run beside each other, each of them once at a time. */
-internal class Changes(private val scope: CoroutineScope) {
+/** The changes of the room [id]: they run beside each other, each of them once at a time, and end on their own. */
+internal class Changes(private val context: ReaderContext, private val id: String, private val writes: Writes) {
+    private var closed = false
     var pending by mutableStateOf(emptySet<String>())
         private set
 
@@ -51,16 +52,22 @@ internal class Changes(private val scope: CoroutineScope) {
     var failure by mutableStateOf<TimelineFailure?>(null)
 
     fun run(name: String, change: suspend () -> Unit) {
-        if (name in pending) return
+        val target = id to name
         pending += name
         failure = null
-        scope.launch {
-            try {
-                attempt(change)?.let { failure = it }
-            } finally {
-                pending -= name
+        writes.send(context, target, name, { outcome(change) }) { failed ->
+            pending -= name
+            when {
+                failed == null -> Unit
+                closed -> writes.tell(context, target, failed) { run(name, change) }
+                else -> failure = failed
             }
         }
+    }
+
+    /** The screen is gone, and the app tells what fails. */
+    fun close() {
+        closed = true
     }
 }
 
@@ -129,6 +136,7 @@ class VoiceRoomViewModel @AssistedInject constructor(
     @Assisted val id: String,
     private val api: VoiceRooms,
     val active: ActiveVoice,
+    writes: Writes,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -147,7 +155,9 @@ class VoiceRoomViewModel @AssistedInject constructor(
     val joined get() = session?.joined == true
     val room get() = session?.takeIf { it.joined }?.room ?: preview
     val load = FeedLoad(viewModelScope)
-    internal val changes = Changes(viewModelScope)
+    internal val changes = Changes(context, id, writes)
+
+    override fun onCleared() = changes.close()
 
     private fun here(call: VoiceSession) = call.context == context && (call.room?.id ?: call.target) == id
 
@@ -203,6 +213,7 @@ internal class VoiceInvitationsViewModel @AssistedInject constructor(
     @Assisted private val context: ReaderContext,
     @Assisted private val id: String,
     private val api: VoiceRooms,
+    writes: Writes,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -212,11 +223,13 @@ internal class VoiceInvitationsViewModel @AssistedInject constructor(
     var page by mutableStateOf<RoomInvitations?>(null)
         private set
     val load = FeedLoad(viewModelScope)
-    val changes = Changes(viewModelScope)
+    val changes = Changes(context, id, writes)
 
     init {
         refresh(pulled = false)
     }
+
+    override fun onCleared() = changes.close()
 
     fun refresh(pulled: Boolean = true) = load.refresh(pulled) { outcome { page = api.invitations(context, id, null) } }
 

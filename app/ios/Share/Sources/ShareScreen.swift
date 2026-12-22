@@ -97,63 +97,69 @@ struct ShareScreen: View {
 
     private var editor: some View {
         Form {
-            Section {
-                accountRow
-                if model.input.sharedLink != nil {
-                    Button("Use Share Link Details") { Task { await model.useLink() } }
+            Group {
+                Section {
+                    accountRow
+                    if model.input.sharedLink != nil {
+                        Button("Use Share Link Details") { Task { await model.useLink() } }
+                    }
+                    if model.input.draft.replyTo != nil { target("Replying to") }
+                    if model.input.draft.quoteID != nil { target("Quoting") }
+                    if model.input.draft.missingTarget == true {
+                        Text("Original post unavailable. This is a new post.")
+                    }
+                    if model.input.draft.needsApproval == true { Text("The author must approve this interaction.") }
+                    TextEditor(text: $model.input.draft.text)
+                        .frame(minHeight: textHeight)
+                        .accessibilityLabel("Post text")
+                        .accessibilityIdentifier("post-text")
+                    TextField("Content warning", text: $model.input.draft.spoilerText, axis: .vertical)
+                } footer: {
+                    if let obstacle = model.input.obstacle, let reason = reason(obstacle) {
+                        Text(reason)
+                    } else if let remaining = model.input.remaining {
+                        Text("Characters remaining: \(remaining)")
+                    }
                 }
-                if model.input.draft.replyTo != nil { target("Replying to") }
-                if model.input.draft.quoteID != nil { target("Quoting") }
-                if model.input.draft.missingTarget == true { Text("Original post unavailable. This is a new post.") }
-                if model.input.draft.needsApproval == true { Text("The author must approve this interaction.") }
-                TextEditor(text: $model.input.draft.text)
-                    .frame(minHeight: textHeight)
-                    .accessibilityLabel("Post text")
-                    .accessibilityIdentifier("post-text")
-                TextField("Content warning", text: $model.input.draft.spoilerText, axis: .vertical)
-            } footer: {
-                if let obstacle = model.input.obstacle, let reason = reason(obstacle) {
-                    Text(reason)
-                } else if let remaining = model.input.remaining {
-                    Text("Characters remaining: \(remaining)")
-                }
-            }
-            if !model.input.draft.media.isEmpty {
-                Section("Media") {
-                    ForEach(model.input.draft.media) { media in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                preview(of: media)
-                                Spacer()
-                                Button("Remove", role: .destructive) { model.remove(media) }
-                                    .buttonStyle(.borderless)
+                if !model.input.draft.media.isEmpty {
+                    Section("Media") {
+                        ForEach(model.input.draft.media) { media in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    preview(of: media)
+                                    Spacer()
+                                    Button("Remove", role: .destructive) { model.remove(media) }
+                                        .buttonStyle(.borderless)
+                                }
+                                TextField("Media description", text: description(of: media), axis: .vertical)
                             }
-                            TextField("Media description", text: description(of: media), axis: .vertical)
+                        }
+                        Toggle("Sensitive media", isOn: $model.input.draft.sensitive)
+                    }
+                }
+                Section {
+                    Picker("Visibility", selection: $model.input.draft.visibility) {
+                        ForEach(model.input.visibilities, id: \.self) { value in
+                            Text(visibilityTitle(value))
+                                .tag(value)
                         }
                     }
-                    Toggle("Sensitive media", isOn: $model.input.draft.sensitive)
-                }
-            }
-            Section {
-                Picker("Visibility", selection: $model.input.draft.visibility) {
-                    ForEach(model.input.visibilities, id: \.self) { value in
-                        Text(visibilityTitle(value))
-                            .tag(value)
-                    }
-                }
-                .pickerStyle(.menu)
-                NavigationLink {
-                    ShareLanguages(language: $model.input.draft.language)
-                } label: {
-                    LabeledContent("Language") {
-                        if model.input.draft.language.isEmpty {
-                            Text("Automatic")
-                        } else {
-                            Text(verbatim: LanguageNames.name(of: model.input.draft.language))
+                    .pickerStyle(.menu)
+                    NavigationLink {
+                        ShareLanguages(language: $model.input.draft.language)
+                    } label: {
+                        LabeledContent("Language") {
+                            if model.input.draft.language.isEmpty {
+                                Text("Automatic")
+                            } else {
+                                Text(verbatim: LanguageNames.name(of: model.input.draft.language))
+                            }
                         }
                     }
                 }
             }
+            // The lines start at the margin of the row, not behind a picture.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .disabled(model.preparingLink)
         .scrollDismissesKeyboard(.interactively)

@@ -270,6 +270,17 @@ struct StoreOrderTests {
         #expect(try await home() == ["new"])
     }
 
+    @Test func anOlderPageDoesNotFollowAListThatWasCut() async throws {
+        await server.set(home: ids("p", 20).map { StubServer.post($0) })
+        try await sync.refresh(.home, in: context)
+        let before = try await home()
+        let load: @Sendable () async throws -> Void = { [sync, context] in
+            try await sync.loadOlder(.home, in: context)
+        }
+        try await during("older", load) { try await store.prune(maxEntries: 5, in: context) }
+        #expect(try await home() == Array(before.prefix(5)))
+    }
+
     @Test func notificationsKeepWhatCameWasReadAndWasDismissed() async throws {
         await server.set(notices: ["z", "y", "x"].map(notice))
         try await sync.refreshNotifications(in: context)

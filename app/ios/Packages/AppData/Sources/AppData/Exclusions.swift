@@ -119,12 +119,11 @@ extension TimelineStore {
     func observe<Value: Equatable & Sendable>(
         in context: ReaderContext, _ fetch: @escaping @Sendable (Database) throws -> Value
     ) -> AsyncThrowingStream<Value, any Error> {
-        AsyncThrowingStream { continuation in
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let task = Task {
                 async let _ = self.watchMutes(in: context)
                 do {
-                    let observation = ValueObservation.tracking(fetch).removeDuplicates()
-                    for try await value in observation.values(in: self.writer) { continuation.yield(value) }
+                    for try await value in self.publish(fetch) { continuation.yield(value) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

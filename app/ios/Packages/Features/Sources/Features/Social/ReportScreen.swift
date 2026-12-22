@@ -60,7 +60,7 @@ struct ReportScreen: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 Section {
                     Text(verbatim: draft.target.title)
                     Text("Your server’s moderators receive the report. The person you report won’t see who sent it.")

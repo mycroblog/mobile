@@ -13,7 +13,7 @@ struct RoomInvitations: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 if let failure = model.failure { Text(verbatim: failure).foregroundStyle(.red) }
                 Picker("Invite As", selection: $asSpeaker) {
                     Text("Listener").tag(false)

@@ -8,7 +8,7 @@ struct PushTopicsScreen: View {
     @State private var muted: Set<PushTopic> = []
 
     var body: some View {
-        List {
+        AlignedList {
             Section {
                 ForEach(PushTopic.allCases, id: \.self) { topic in
                     Toggle(topic.title, isOn: shows(topic))

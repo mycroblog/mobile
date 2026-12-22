@@ -138,7 +138,7 @@ struct ParticipantSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 Section {
                     PersonRow(account: member.account)
                     LabeledContent("Role") { Text(member.roleLabel) }

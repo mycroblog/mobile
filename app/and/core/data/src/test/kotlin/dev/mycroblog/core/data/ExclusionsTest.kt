@@ -97,6 +97,8 @@ class ExclusionsTest {
 
             "accounts/search" -> items(listOf(bob))
 
+            "accounts/$bobId" -> bob.toString()
+
             "notifications/marker" -> """{"unread_count":5}"""
 
             "accounts/relationships" -> """{"items":[{"id":"$bobId",$relationship}]}"""
@@ -340,6 +342,18 @@ class ExclusionsTest {
         assertTrue(isMuted())
         save(muting = true, hides = true, until = System.currentTimeMillis() - 1)
         assertFalse(isMuted())
+    }
+
+    @Test
+    fun aProfileNoLongerSaysMutedAfterATimedMute() = runBlocking {
+        relationship = """"muting":true"""
+        val feed = SocialFeed(SocialKind.ACCOUNT, bobId)
+        assertEquals(TimelineLoad.Loaded, social.load(context, feed))
+        suspend fun isMuted() = social.observe(context, feed).first().profile?.relation?.muting
+        save(muting = true, hides = true, until = System.currentTimeMillis() + 60_000)
+        assertEquals(true, isMuted())
+        save(muting = true, hides = true, until = System.currentTimeMillis() - 1)
+        assertEquals(false, isMuted())
     }
 
     @Test

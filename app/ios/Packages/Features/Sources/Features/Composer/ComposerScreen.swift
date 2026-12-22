@@ -103,7 +103,7 @@ struct ComposerScreen: View {
             }
             .sheet(isPresented: $editingPoll, onDismiss: { field = .body }) {
                 NavigationStack {
-                    Form { PollEditor(poll: $model.draft.poll) }
+                    AlignedForm { PollEditor(poll: $model.draft.poll) }
                         .navigationTitle("Poll")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -433,7 +433,7 @@ struct ComposerScreen: View {
 
     private var settings: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 if canUseServer {
                     Section {
                         Button("Save Draft on Server", systemImage: "tray.and.arrow.down", action: model.saveOnServer)

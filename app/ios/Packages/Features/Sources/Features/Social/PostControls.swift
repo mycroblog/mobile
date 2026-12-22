@@ -227,7 +227,6 @@ struct PostWorker {
 struct PendingActionRow: View {
     let model: SocialModel
     let item: PendingSocialItem
-    @State private var error: String?
 
     private var title: LocalizedStringKey {
         switch item.action {
@@ -242,23 +241,14 @@ struct PendingActionRow: View {
                 Label("Unsent · \(Text(title))", systemImage: "exclamationmark.circle").foregroundStyle(.red)
                 if let reason = item.reason { Text(verbatim: reason).font(.footnote) }
                 HStack {
-                    Button("Retry") { update(retry: true) }
-                    Button("Discard", role: .destructive) { update(retry: false) }
+                    Button("Retry") { Task { await model.retry(item) } }
+                    Button("Discard", role: .destructive) { Task { await model.discard(item) } }
                 }
                 .buttonStyle(.bordered)
             } else {
                 Label("Sending · \(Text(title))", systemImage: "paperplane").foregroundStyle(.secondary)
             }
-            if let error { Text(verbatim: error).foregroundStyle(.red) }
-        }
-    }
-
-    private func update(retry: Bool) {
-        guard let outbox = model.outbox else { return }
-        Task {
-            do {
-                if retry { try await outbox.retry(item.id) } else { try await outbox.discard(item.id) }
-            } catch { self.error = socialError(error) }
+            if let error = model.pendingFailures[item.id] { Text(verbatim: error).foregroundStyle(.red) }
         }
     }
 }

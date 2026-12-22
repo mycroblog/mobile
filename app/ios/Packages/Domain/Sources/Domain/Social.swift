@@ -333,6 +333,11 @@ public enum SocialRecordKind: String, Sendable, Hashable {
     case relationship, profile, lists, tags, filters, announcements
     /// One event by its ID, and the lists of the upcoming ones, of the past ones and of those the reader organizes.
     case event, events, pastEvents, ownEvents
+    /// The open voice rooms, and those that the reader hosted.
+    case voiceRooms, pastVoiceRooms
+    /// What waits for the reader's answer.
+    case notificationRequests, interactionRequests
+    case reports, moderation, announcementHistory
     /// The servers that the reader mutes, by domain, as far as they are known here.
     case mutedServers
 }

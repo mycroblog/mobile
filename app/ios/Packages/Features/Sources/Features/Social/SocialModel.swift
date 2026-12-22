@@ -65,12 +65,15 @@ struct SocialPaths: Hashable, Sendable, RawRepresentable {
 
 @Observable
 final class SocialModel {
-    let account: SignedInAccount
+    /// The account as the server last told of it: what it may do can change while the model lives.
+    private(set) var account: SignedInAccount
     let client: any SocialService
     private let session: SocialSession
     private(set) var pending: [PendingSocialItem] = []
     /// The queued action of each target apart, so that a row depends only on that of its own post or account.
     @ObservationIgnored private var queued: [String: QueuedAction] = [:]
+    /// Why the last retry or discard of a pending action failed, by the action, for every row that shows it.
+    private(set) var pendingFailures: [PendingSocialItem.ID: String] = [:]
     private(set) var unreadConversations = 0
     /// What the store knows of the reader's relationships, by account ID.
     private(set) var relationships: [String: Relationship] = [:]
@@ -93,6 +96,10 @@ final class SocialModel {
         self.account = account
         self.session = session
         client = session.service
+    }
+
+    func update(_ account: SignedInAccount) {
+        if account.context == self.account.context, account != self.account { self.account = account }
     }
 
     var feeds: (any SocialFeeds)? { session.feeds }
@@ -227,8 +234,24 @@ final class SocialModel {
 
     private func show(_ items: [PendingSocialItem]) {
         pending = items
+        let ids = Set(items.map(\.id))
+        if pendingFailures.contains(where: { !ids.contains($0.key) }) {
+            pendingFailures = pendingFailures.filter { ids.contains($0.key) }
+        }
         let newest = Dictionary(items.map { ($0.action.target, $0) }) { _, last in last }
         for (target, action) in queued where action.item != newest[target] { action.item = newest[target] }
+    }
+
+    func retry(_ item: PendingSocialItem) async { await settle(item) { try await $0.retry(item.id) } }
+
+    func discard(_ item: PendingSocialItem) async { await settle(item) { try await $0.discard(item.id) } }
+
+    private func settle(_ item: PendingSocialItem, _ change: (any SocialOutbox) async throws -> Void) async {
+        guard let outbox else { return }
+        pendingFailures[item.id] = nil
+        do { try await change(outbox) } catch {
+            if pending.contains(where: { $0.id == item.id }) { pendingFailures[item.id] = socialError(error) }
+        }
     }
 
     func follow(_ id: String, enabled: Bool) async throws {
@@ -333,6 +356,7 @@ final class SocialModel {
         switch action {
         case .request(let kind, let id, _):
             answered.insert(id)
+            try? await feeds?.forget(kind.records, id: id)
             answers += 1
             if kind == .notifications { await changed(.notificationRequests) }
         case .followRequest(let id, let accept):
@@ -391,23 +415,29 @@ final class SocialResults {
     private(set) var retryMore = false
     /// The pages read since the reader opened the feed. A refresh reads as many, so that it never cuts the list.
     private(set) var pages = 0
+    /// The pages the list had when its place was kept, until they are read again.
+    private var keptPages = 1
     private var generation = 0
     @ObservationIgnored private var feed: SocialFeed?
     @ObservationIgnored private var loadedVersion: Int?
 
     /// Shows the stored feed at once and reads the newest page beside it. Coming back to a list that is still current
     /// keeps the pages and the row the reader left.
-    func follow(_ feed: SocialFeed, using model: SocialModel, restoring position: ReadingPosition?) async {
+    func follow(_ feed: SocialFeed, using model: SocialModel, restoring place: ListPlace?) async {
         if self.feed != feed { reset(to: feed) }
+        if pages == 0 { keptPages = place?.pages ?? 1 }
         let current =
             loadedVersion == model.version(of: feed)
-            && (pages > 1 || position.map { place in entries.contains { $0.id == place.anchorID } } == true)
+            && (pages > 1 || place.map { place in entries.contains { $0.id == place.position.anchorID } } == true)
         async let first: Void = current ? () : load(feed, using: model)
         if let feeds = model.feeds {
             do {
                 for try await page in feeds.observe(feed) {
                     guard !Task.isCancelled else { break }
+                    // The store may let the list go while another screen covers it.
+                    let isGone = page.entries.isEmpty && page.nextCursor == nil && !entries.isEmpty
                     show(page)
+                    if isGone, pages > 0, !loading { await load(feed, using: model) }
                 }
             } catch {
                 if !Task.isCancelled { self.error = socialError(error) }
@@ -442,7 +472,7 @@ final class SocialResults {
         loading = true
         retryMore = more
         defer { if current == generation { loading = false } }
-        let count = min(max(pages, 1), Self.maxPages)
+        let count = min(max(pages, keptPages), Self.maxPages)
         do {
             let read: Int
             if let feeds = model.feeds {
@@ -467,6 +497,7 @@ final class SocialResults {
                 pages += read
             } else {
                 pages = read
+                keptPages = 1
                 loadedVersion = version
             }
         } catch {

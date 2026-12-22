@@ -17,6 +17,9 @@ internal class WriteJournal {
         /** What the reader is to the account [id]. */
         data class Relation(val id: String) : Part
 
+        /** What the person [id] says of themselves. */
+        data class Profile(val id: String) : Part
+
         data object Marker : Part
 
         /** The order of the list [name]. */

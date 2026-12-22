@@ -79,7 +79,7 @@ private struct AccountListEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 Section {
                     TextField("List name", text: $name)
                 } footer: {
@@ -203,7 +203,7 @@ private struct KeywordEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 Section {
                     TextField("Filter name", text: $rule.title)
                     Picker("Matching Posts", selection: $rule.hide) {

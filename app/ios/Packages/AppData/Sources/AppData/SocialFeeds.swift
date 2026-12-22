@@ -14,22 +14,16 @@ struct StoredSocialFeeds: SocialFeeds {
     }
 
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error> {
-        sync.store.observe(in: context) { [context] db in try TimelineStore.socialPage(db, feed: feed, in: context) }
+        let decoded = DecodedRecords()
+        return sync.store.observe(in: context) { [context] db in
+            try TimelineStore.socialPage(db, feed: feed, in: context, reusing: decoded)
+        }
     }
 
     func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    let (posts, accounts) = try TimelineStore.records(db, ids: [id], context: context)
-                    return TimelineItem(id: id, posts: posts, accounts: accounts)
-                }.removeDuplicates()
-                do {
-                    for try await value in observation.values(in: sync.store.writer) { continuation.yield(value) }
-                    continuation.finish()
-                } catch { continuation.finish(throwing: error) }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        sync.store.publish { [context] db in
+            let (posts, accounts) = try TimelineStore.records(db, ids: [id], context: context)
+            return TimelineItem(id: id, posts: posts, accounts: accounts)
         }
     }
 
@@ -214,7 +208,9 @@ extension TimelineStore {
         }
     }
 
-    static func socialPage(_ db: Database, feed: SocialFeed, in context: ReaderContext) throws -> SocialPage {
+    static func socialPage(
+        _ db: Database, feed: SocialFeed, in context: ReaderContext, reusing decoded: DecodedRecords? = nil
+    ) throws -> SocialPage {
         let key = feed.key
         let rows = try Row.fetchAll(
             db, sql: "SELECT * FROM socialEntry WHERE context = ? AND feed = ? ORDER BY position",
@@ -228,7 +224,7 @@ extension TimelineStore {
         }
         let (posts, accounts) = try records(
             db, ids: rows.compactMap { $0["postID"] as String? },
-            extraAccounts: actors.flatMap { $0 }, context: context)
+            extraAccounts: actors.flatMap { $0 }, context: context, reusing: decoded)
         let exclusions = try feed.place.map { ($0, try Exclusions(db, in: context)) }
         let entries = zip(rows, actors).compactMap { row, ids -> SocialEntry? in
             let id: String = row["id"]

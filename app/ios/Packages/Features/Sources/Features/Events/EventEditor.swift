@@ -96,7 +96,7 @@ private struct EventFields: View {
     private var event: EventInfo? { form.base }
 
     var body: some View {
-        Form {
+        AlignedForm {
             Section {
                 TextField("Title", text: $form.draft.title)
                 TextField("Description", text: $form.draft.details, axis: .vertical).lineLimit(3...12)

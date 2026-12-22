@@ -1,97 +1,64 @@
 package dev.mycroblog.core.social
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PublicOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
-import dev.mycroblog.core.designsystem.failureMessage
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.AccountToolFailure
 import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.ReaderContext
-import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.TimelineLoad
 import javax.inject.Inject
-import kotlinx.coroutines.launch
 
 @HiltViewModel
-internal class ServerMuteModel @Inject constructor(val tools: AccountTools) : ViewModel()
+internal class ServerMuteModel @Inject constructor(private val tools: AccountTools, private val writes: Writes) :
+    ViewModel() {
+    fun mute(context: ReaderContext, host: String) {
+        writes.send(context, "server:$host", "mute", {
+            try {
+                tools.muteDomain(context, host)
+                TimelineLoad.Loaded
+            } catch (error: AccountToolFailure) {
+                TimelineLoad.Failed(error.failure)
+            }
+        }) { failure -> if (failure != null) writes.tell(context, "server:$host", failure) { mute(context, host) } }
+    }
+}
 
 /** The server of a remote [account], which a person can mute as a whole. */
 private fun serverOf(account: Account) =
     account.handle?.removePrefix("@")?.substringAfter('@', "")?.takeIf { it.isNotBlank() }
-
-@Composable
-fun MuteServerButton(context: ReaderContext, author: Account) {
-    for (action in muteServerAction(context, author)) TextButton(onClick = action.onClick) { Text(action.label) }
-}
 
 /** Mutes the server of [account], after a question that this shows; nothing for an account of the reader's server. */
 @Composable
 fun muteServerAction(context: ReaderContext, account: Account): List<MenuAction> {
     val host = serverOf(account) ?: return emptyList()
     val model = hiltViewModel<ServerMuteModel>()
-    val scope = rememberCoroutineScope()
-    var confirm by rememberSaveable(host) { mutableStateOf(false) }
-    var failure by remember(host) { mutableStateOf<TimelineFailure?>(null) }
-    var busy by remember(host) { mutableStateOf(false) }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirm = false },
-            title = { Text(stringResource(R.string.social_mute_domain, host)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(stringResource(R.string.social_mute_server_help))
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    failure?.let { Text(failureMessage(it), color = MaterialTheme.colorScheme.error) }
-                }
+    val confirm = rememberRowDialog("mute server:$host") { close ->
+        ConfirmDialog(
+            title = stringResource(R.string.social_mute_domain, host),
+            message = stringResource(R.string.social_mute_server_help),
+            confirm = stringResource(R.string.social_mute_server),
+            onConfirm = {
+                close()
+                model.mute(context, host)
             },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    busy = true
-                    failure = null
-                    scope.launch {
-                        try {
-                            model.tools.muteDomain(context, host)
-                            confirm = false
-                        } catch (error: AccountToolFailure) {
-                            failure = error.failure
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }) { Text(stringResource(R.string.social_mute_server)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }, enabled = !busy) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            onDismiss = close,
         )
     }
     return listOf(
-        MenuAction(stringResource(R.string.social_mute_server), Icons.Outlined.PublicOff, destructive = true) {
-            failure = null
-            confirm = true
-        },
+        MenuAction(
+            stringResource(R.string.social_mute_server),
+            Icons.Outlined.PublicOff,
+            destructive = true,
+            onClick = confirm,
+        ),
     )
 }

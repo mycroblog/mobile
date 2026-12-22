@@ -2,6 +2,8 @@ package dev.mycroblog.core.data
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.mycroblog.core.api.ApiJson
+import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
@@ -275,8 +277,8 @@ class StoreOrderTest {
         test { assertTrue(dao.threadEntries(context.key, FakeMy.id(2)).isEmpty()) }
     }
 
-    private fun storeRecords(status: JsonObject) = dev.mycroblog.core.api.ApiJson
-        .decodeFromString(dev.mycroblog.core.api.models.Status.serializer(), status.toString()).toRecords()
+    private fun storeRecords(status: JsonObject) = ApiJson
+        .decodeFromString(Status.serializer(), status.toString()).toRecords()
         .let { records -> records.posts.map { it.toEntity(context) } to records.accounts.map { it.toEntity(context) } }
 
     @Test
@@ -288,6 +290,14 @@ class StoreOrderTest {
             sync.reload(context, HomeTimeline)
         }
         test { assertEquals(ids(50), shown()) }
+    }
+
+    @Test
+    fun anOlderPageDoesNotFollowAListThatWasCut() {
+        home = (20 downTo 1).toList()
+        test { sync.reload(context, HomeTimeline) }
+        during("timelines/home older", { sync.loadOlder(context, HomeTimeline) }) { dao.prune(2, 10) }
+        test { assertEquals(ids(20, 19), shown()) }
     }
 
     @Test

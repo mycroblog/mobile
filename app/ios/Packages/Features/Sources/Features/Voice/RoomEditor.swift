@@ -30,7 +30,7 @@ struct RoomEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 if let failure = model.failure {
                     Label {
                         Text(verbatim: failure)
