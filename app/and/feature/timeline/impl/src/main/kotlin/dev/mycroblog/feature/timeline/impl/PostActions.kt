@@ -25,16 +25,13 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.PostDetail
 import dev.mycroblog.core.model.PostRecord
@@ -45,7 +42,6 @@ import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.AccountMuteDialog
 import dev.mycroblog.core.social.PostOverflow
-import dev.mycroblog.core.social.SocialError
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.muteServerAction
 import dev.mycroblog.core.social.reportAction
@@ -77,20 +73,21 @@ internal fun PostMenu(
 ) {
     val post = item.post
     val own = post.accountId == context.accountId
-    var dialog by rememberSaveable(context.key, post.id) { mutableStateOf<PostDialog?>(null) }
-    var detail by rememberSaveable(context.key, post.id) { mutableStateOf<PostDetail?>(null) }
+    val dialogs = PostDialog.entries.associateWith { kind ->
+        rememberRowDialog("$kind:${post.id}") { close -> PostDialogs(context, item, kind, model, routes, close) }
+    }
+    val details = PostDetail.entries.associateWith { kind ->
+        rememberRowDialog("$kind:${post.id}") { close -> DetailSheet(context, model, item, kind, routes, close) }
+    }
+    val ask = { kind: PostDialog -> dialogs.getValue(kind)() }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, post.id))
     PostOverflow(
         saving,
         post.url?.let { linkActions(it) }.orEmpty(),
-        aboutActions(post, own, routes, { detail = it }) { act(ActionKind.UNREACT) },
-        if (own) ownActions(post, routes, ::act) { dialog = it } else otherActions(post, ::act),
-        if (own) deleteActions(post) { dialog = it } else authorActions(context, item) { dialog = it },
+        aboutActions(post, own, routes, { details.getValue(it)() }) { act(ActionKind.UNREACT) },
+        if (own) ownActions(post, routes, ::act, ask) else otherActions(post, ::act),
+        if (own) deleteActions(post, ask) else authorActions(context, item, ask),
     )
-    // A failure of the post itself shows below its actions already.
-    if (model.lastTarget == (context to item.author.id)) SocialError(model.writeFailure)
-    PostDialogs(context, item, dialog, model, routes) { dialog = null }
-    detail?.let { DetailSheet(context, model, item, it, routes) { detail = null } }
 }
 
 @Composable
@@ -228,15 +225,13 @@ private fun authorActions(context: ReaderContext, item: TimelinePost, ask: (Post
 private fun PostDialogs(
     context: ReaderContext,
     item: TimelinePost,
-    dialog: PostDialog?,
+    dialog: PostDialog,
     model: SocialViewModel,
     routes: PostRoutes,
     close: () -> Unit,
 ) {
     val post = item.post
     when (dialog) {
-        null -> return
-
         PostDialog.POLICY -> PolicyDialog(post, close) { kind, rule ->
             close()
             model.act(context, SocialAction(ActionKind.POLICY, post.id, kind, rule = rule))

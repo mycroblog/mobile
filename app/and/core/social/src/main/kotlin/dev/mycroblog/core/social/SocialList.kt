@@ -24,22 +24,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +61,7 @@ import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.EmojiRun
+import dev.mycroblog.core.model.PostState
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialMessage
@@ -109,18 +104,31 @@ fun SocialError(failure: TimelineFailure?) {
     Text(failureMessage(failure), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
 }
 
+/** A post of a list. What the reader opens of it stays open on every other screen. */
 @Composable
 fun SocialPost(
     item: TimelinePost,
     open: (String) -> Unit,
     media: (String, Int) -> Unit,
-    context: ReaderContext? = null,
+    context: ReaderContext,
     showDivider: Boolean = true,
+    actions: Boolean = true,
 ) {
-    var content by rememberSaveable(item.id) { mutableStateOf(false) }
-    var sensitive by rememberSaveable(item.id) { mutableStateOf(false) }
+    val model = hiltViewModel<SocialViewModel>()
+    val id = item.post.id
+    val states by model.postStates(context).collectAsStateWithLifecycle()
+    val state = states[id] ?: PostState()
     FeedPost(
-        item, context, content, { content = !content }, sensitive, { sensitive = !sensitive }, open, media, showDivider,
+        item,
+        context,
+        state.contentOpen,
+        { model.setPostState(context, id, state.copy(contentOpen = !state.contentOpen)) },
+        state.mediaShown,
+        { model.setPostState(context, id, state.copy(mediaShown = !state.mediaShown)) },
+        open,
+        media,
+        showDivider,
+        actions,
     )
 }
 
@@ -135,8 +143,9 @@ fun FeedPost(
     open: (String) -> Unit,
     media: (String, Int) -> Unit,
     showDivider: Boolean = true,
+    offersActions: Boolean = true,
 ) {
-    val actions = LocalReaderActions.current
+    val actions = LocalReaderActions.current.takeIf { offersActions }
     val controls: (@Composable () -> Unit)? =
         if (actions != null && context?.accountId != null && actions.account?.context == context &&
             actions.account?.needsSignIn == false
@@ -223,7 +232,6 @@ fun SocialList(
             )
         },
         floatingActionButton = { floatingActionButton?.invoke() },
-        snackbarHost = { WriteFailures(context, model) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             below()
@@ -239,23 +247,6 @@ fun SocialList(
             )
         }
     }
-}
-
-/** Tells of a change that failed and was sent by a button; a form tells of its own, and so does a post's row. */
-@Composable
-fun WriteFailures(context: ReaderContext, model: SocialViewModel, rowsTell: Boolean = false) {
-    val snackbars = remember { SnackbarHostState() }
-    val failure = model.writeFailure?.takeIf {
-        model.writingForm == null && !(rowsTell && model.lastTarget?.first == context)
-    }
-    val message = failure?.let { failureMessage(it) }
-    val retry = stringResource(R.string.social_retry)
-    LaunchedEffect(failure) {
-        if (message == null) return@LaunchedEffect
-        val result = snackbars.showSnackbar(message, retry, withDismissAction = true, SnackbarDuration.Long)
-        if (result == SnackbarResult.ActionPerformed) model.retryWrite() else model.forgetWriteFailure()
-    }
-    SnackbarHost(snackbars)
 }
 
 /** The entries of [feed]. Each kind of feed that a screen switches between keeps its own reading position. */
@@ -298,7 +289,11 @@ fun FeedPane(
     LaunchedEffect(context, feed) { model.open(context, feed) }
     val load = remember(context, feed) { model.load(context, feed) }
     val flow = remember(context, feed) { model.observe(context, feed) }
-    val page by flow.collectAsStateWithLifecycle(SocialPage())
+    val stored by flow.collectAsStateWithLifecycle()
+    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 1 } }
+    // A list without its entries would lose the place it comes back to. A header has nothing to lose at its start.
+    if (stored == null && (header == null || scrolled)) return
+    val page = stored ?: SocialPage()
     val failure = load.failure
     LoadOlderAtEnd(
         list,

@@ -51,7 +51,6 @@ import dev.mycroblog.core.social.FeedPane
 import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.FollowButton
 import dev.mycroblog.core.social.SocialViewModel
-import dev.mycroblog.core.social.WriteFailures
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.search.api.HashtagKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
@@ -99,7 +98,6 @@ internal fun SearchScreen(
                 resolve = true
             }
         },
-        snackbarHost = { WriteFailures(reader, model, rowsTell = true) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             PrimaryTabRow(tabs.indexOf(current)) {

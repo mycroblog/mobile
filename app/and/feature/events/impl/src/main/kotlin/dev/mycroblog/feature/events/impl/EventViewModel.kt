@@ -15,6 +15,7 @@ import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventDate
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventInfo
+import dev.mycroblog.core.model.EventPage
 import dev.mycroblog.core.model.EventReminderSettings
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.EventSettings
@@ -25,12 +26,15 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.social.FeedLoad
+import dev.mycroblog.core.social.Writes
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -40,6 +44,7 @@ internal class EventViewModel @AssistedInject constructor(
     @Assisted val context: ReaderContext,
     private val events: Events,
     private val outbox: PostOutbox,
+    private val writes: Writes,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -52,8 +57,13 @@ internal class EventViewModel @AssistedInject constructor(
     var pending by mutableStateOf(emptySet<String>())
         private set
 
-    /** Why the last change failed, until it is told. */
+    /** Why the calendar file could not be stored, until it is told. */
     var failure by mutableStateOf<TimelineFailure?>(null)
+
+    /** Why the change that the open form sent failed. */
+    var formFailure by mutableStateOf<TimelineFailure?>(null)
+        private set
+    private var closed = false
 
     /** The changes whose answer did not come, with the key that lets the server recognize them. */
     private val unanswered = mutableMapOf<EventChange, String>()
@@ -61,7 +71,14 @@ internal class EventViewModel @AssistedInject constructor(
     /** The calendar file of an event, once it is downloaded and until it is stored. */
     var calendar by mutableStateOf<String?>(null)
 
-    fun observe(feed: EventFeed) = events.observe(context, feed)
+    private val pages = mutableMapOf<EventFeed, StateFlow<EventPage?>>()
+
+    /** What the store holds of [feed], or null until it was read; it outlives the screen being covered or turned. */
+    fun observe(feed: EventFeed): StateFlow<EventPage?> =
+        pages.getOrPut(feed) { events.observe(context, feed).held(null) }
+
+    private fun <T> Flow<T>.held(initial: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), initial)
 
     fun load(feed: EventFeed) = loads.getOrPut(feed) { FeedLoad(viewModelScope) }
 
@@ -78,16 +95,50 @@ internal class EventViewModel @AssistedInject constructor(
 
     fun loadOlder(feed: EventFeed) = load(feed).older { events.load(context, feed, older = true) }
 
-    /** Makes [action], reads [feed] again when it holds more than the event, and then calls [done]. */
-    fun change(feed: EventFeed, name: String, action: EventChange, done: () -> Unit = {}) = run(name) {
-        val key = unanswered.getOrPut(action) { UUID.randomUUID().toString() }
-        val outcome = events.change(context, feed.eventId, action, key).outcome
-        if (outcome is TimelineLoad.Failed) {
-            failure = outcome.failure
-        } else {
-            unanswered -= action
-            if (feed.section != EventSection.DETAILS) refresh(feed, pulled = false)
-            done()
+    /**
+     * Makes [action], and reads [feed] again when it holds more than the event. The app tells why it failed, or the
+     * form that gives [saved] does while it is open.
+     */
+    fun change(feed: EventFeed, name: String, action: EventChange, saved: (() -> Unit)? = null) {
+        formFailure = null
+        val target = feed.eventId.orEmpty() to name
+        write(name, target, action, {
+            val key = unanswered.getOrPut(action) { UUID.randomUUID().toString() }
+            events.change(context, feed.eventId, action, key).outcome
+        }) { failure ->
+            when {
+                failure == null -> {
+                    unanswered -= action
+                    if (feed.section != EventSection.DETAILS) refresh(feed, pulled = false)
+                    saved?.invoke()
+                }
+
+                saved != null && !closed -> formFailure = failure
+
+                else -> writes.tell(context, target, failure) { change(feed, name, action) }
+            }
+        }
+    }
+
+    fun formClosed() {
+        formFailure = null
+    }
+
+    override fun onCleared() {
+        closed = true
+    }
+
+    private fun write(
+        name: String,
+        target: Any,
+        change: Any,
+        send: suspend () -> TimelineLoad,
+        done: (TimelineFailure?) -> Unit,
+    ) {
+        pending += name
+        writes.send(context, target, change, send) { failure ->
+            if (!writes.sending(context, target)) pending -= name
+            done(failure)
         }
     }
 
@@ -102,12 +153,25 @@ internal class EventViewModel @AssistedInject constructor(
         calendar = null
     }
 
-    fun waiting(event: String) = outbox.observe(context)
-        .map { posts -> posts.filter { it.draft.eventId == event } }.distinctUntilChanged()
+    private val queues = mutableMapOf<String, StateFlow<List<OutgoingPost>>>()
 
-    fun retry(post: OutgoingPost) = run(post.id) { outbox.retry(context, post.id) }
-    fun cancel(post: OutgoingPost) = run(post.id) { outbox.cancel(context, post.id) }
-    fun discard(post: OutgoingPost) = run(post.id) { outbox.discard(context, post.id) }
+    fun waiting(event: String): StateFlow<List<OutgoingPost>> = queues.getOrPut(event) {
+        outbox.observe(context).map { posts -> posts.filter { it.draft.eventId == event } }.held(emptyList())
+    }
+
+    fun retry(post: OutgoingPost) = queue(post, "retry") { outbox.retry(context, post.id) }
+    fun cancel(post: OutgoingPost) = queue(post, "cancel") { outbox.cancel(context, post.id) }
+    fun discard(post: OutgoingPost) = queue(post, "discard") { outbox.discard(context, post.id) }
+
+    private fun queue(post: OutgoingPost, change: String, block: suspend () -> Unit): Unit = write(
+        post.id,
+        post.id,
+        change,
+        {
+            block()
+            TimelineLoad.Loaded
+        },
+    ) { failure -> if (failure != null) writes.tell(context, post.id, failure) { queue(post, change, block) } }
 
     private fun run(name: String, block: suspend () -> Unit) {
         if (name in pending) return
@@ -127,13 +191,16 @@ internal class EventViewModel @AssistedInject constructor(
     }
 }
 
+private const val STOP_MILLIS = 5_000L
+
 /** A form on its way to the server. The same content sent again is recognized by the server. */
 internal class Submission(
     private val context: ReaderContext,
     private val events: Events,
-    private val scope: CoroutineScope,
+    private val writes: Writes,
     private val state: SavedStateHandle,
 ) {
+    private var closed = false
     var sending by mutableStateOf(false)
         private set
     var failure by mutableStateOf<TimelineFailure?>(null)
@@ -152,15 +219,24 @@ internal class Submission(
             ?: UUID.randomUUID().toString()
         state[KEY] = key
         state[CONTENT] = content
-        scope.launch {
-            try {
-                val result = events.change(context, id, change, key)
-                failure = (result.outcome as? TimelineLoad.Failed)?.failure
-                if (failure == null) saved = result.id.orEmpty()
-            } finally {
-                sending = false
+        var answer: String? = null
+        writes.send(context, "event form" to id, change, {
+            val result = events.change(context, id, change, key)
+            answer = result.id
+            result.outcome
+        }) { refused ->
+            sending = false
+            when {
+                refused == null -> saved = answer.orEmpty()
+                closed -> writes.tell(context, "event form" to id, refused) { send(id, change) }
+                else -> failure = refused
             }
         }
+    }
+
+    /** The form is gone, and the app tells what becomes of the change it sent. */
+    fun close() {
+        closed = true
     }
 
     private companion object {
@@ -176,6 +252,7 @@ internal class EventEditorViewModel @AssistedInject constructor(
     @Assisted private val id: String?,
     private val events: Events,
     private val state: SavedStateHandle,
+    writes: Writes,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -197,11 +274,13 @@ internal class EventEditorViewModel @AssistedInject constructor(
     var form by mutableIntStateOf(state[FORM] ?: 0)
         private set
     val load = FeedLoad(viewModelScope)
-    val submission = Submission(context, events, viewModelScope, state)
+    val submission = Submission(context, events, writes, state)
 
     init {
         if (id != null && base == null) read()
     }
+
+    override fun onCleared() = submission.close()
 
     fun read() = load.refresh(pulled = false) {
         val (outcome, event) = fetch()
@@ -261,6 +340,7 @@ internal class RemindersViewModel @AssistedInject constructor(
     @Assisted private val context: ReaderContext,
     private val events: Events,
     state: SavedStateHandle,
+    writes: Writes,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -271,11 +351,13 @@ internal class RemindersViewModel @AssistedInject constructor(
     var base by mutableStateOf<EventReminderSettings?>(null)
         private set
     val load = FeedLoad(viewModelScope)
-    val submission = Submission(context, events, viewModelScope, state)
+    val submission = Submission(context, events, writes, state)
 
     init {
         read()
     }
+
+    override fun onCleared() = submission.close()
 
     fun read() = load.refresh(pulled = false) {
         val feed = EventFeed(EventSection.REMINDERS)

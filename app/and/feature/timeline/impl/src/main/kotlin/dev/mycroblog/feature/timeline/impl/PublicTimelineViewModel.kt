@@ -17,6 +17,7 @@ import dev.mycroblog.core.model.TimelineLoader
 import dev.mycroblog.core.model.TimelinePosition
 import dev.mycroblog.core.model.TimelineStore
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -76,29 +78,33 @@ abstract class PublicTimelineViewModel(
         }
     }
 
+    /** What is read together is shown together, and only then does the network change it. */
     private suspend fun read(current: ReaderContext) = coroutineScope {
+        val position = if (state.value.positionReady) null else repository.position(current, timeline)
+        val first = CompletableDeferred<Unit>()
         launch {
-            repository.posts(current, timeline).collect { posts -> state.update { it.copy(posts = posts) } }
-        }
-        launch {
-            repository.postStates(current).collect { states ->
-                state.update {
-                    it.copy(
-                        openContent = states.filterValues { s -> s.contentOpen }.keys,
-                        shownMedia = states.filterValues { s -> s.mediaShown }.keys,
+            combine(
+                repository.posts(current, timeline),
+                repository.state(current, timeline),
+                repository.postStates(current),
+            ) { posts, stored, states ->
+                { shown: PublicTimelineUiState ->
+                    shown.positionLoaded(position).copy(
+                        read = true,
+                        posts = posts,
+                        loaded = stored.loaded,
+                        hasOlder = stored.hasOlder,
+                        trimmed = stored.trimmed,
+                        openContent = states.filterValues { it.contentOpen }.keys,
+                        shownMedia = states.filterValues { it.mediaShown }.keys,
                     )
                 }
+            }.collect { change ->
+                state.update(change)
+                first.complete(Unit)
             }
         }
-        launch {
-            repository.state(current, timeline).collect { stored ->
-                state.update { it.copy(loaded = stored.loaded, hasOlder = stored.hasOlder, trimmed = stored.trimmed) }
-            }
-        }
-        if (!state.value.positionReady) {
-            val position = repository.position(current, timeline)
-            state.update { it.positionLoaded(position) }
-        }
+        first.await()
         if (current.accountId == null) {
             refresh()
         } else {

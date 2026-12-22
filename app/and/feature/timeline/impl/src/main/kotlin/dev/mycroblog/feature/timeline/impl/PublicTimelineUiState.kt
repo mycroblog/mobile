@@ -12,6 +12,8 @@ data class PublicTimelineUiState(
     val server: ServerAddress? = null,
     /** The context the timeline is read in: the server, and the account when one is signed in to it. */
     val context: ReaderContext? = null,
+    /** Whether the store was read. Until then nothing is known of the posts, not even that there are none. */
+    val read: Boolean = false,
     /** The posts the store holds, newest first. */
     val posts: List<TimelinePost> = emptyList(),
     /** Whether the store has loaded the timeline at least once, so that no posts means it is empty. */
@@ -46,12 +48,13 @@ data class PublicTimelineUiState(
 
     internal fun positionResolved(): PublicTimelineUiState = copy(restore = null, positionReady = true)
 
-    /** The first load is under way and nothing is stored yet. */
-    val initialLoading: Boolean get() = posts.isEmpty() && (refreshing || !loaded) && refreshFailure == null
+    /** Nothing is read from the store yet, or nothing is stored and the first load is under way. */
+    val initialLoading: Boolean
+        get() = !read || (posts.isEmpty() && (refreshing || !loaded) && refreshFailure == null)
 
     /** Whether an older page can be asked for now. */
     val canLoadOlder: Boolean get() = hasOlder && !loadingOlder && olderFailure == null && !rateLimited
 
     /** The timeline was loaded and holds no posts. */
-    val empty: Boolean get() = posts.isEmpty() && loaded && !refreshing && refreshFailure == null
+    val empty: Boolean get() = read && posts.isEmpty() && loaded && !refreshing && refreshFailure == null
 }

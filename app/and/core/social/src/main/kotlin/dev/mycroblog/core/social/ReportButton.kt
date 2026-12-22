@@ -43,8 +43,8 @@ import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.RadioRow
 import dev.mycroblog.core.designsystem.SectionHeader
-import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.ModerationFailure
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReportDraft
@@ -53,6 +53,7 @@ import dev.mycroblog.core.model.ReportRule
 import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.Reports
 import dev.mycroblog.core.model.TimelineFailure
+import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelinePost
 import java.util.UUID
 import javax.inject.Inject
@@ -62,7 +63,7 @@ import kotlinx.coroutines.launch
 
 /** The requests of the one report that is open. The form keeps what the reader entered. */
 @HiltViewModel
-internal class ReportModel @Inject constructor(private val service: Reports) : ViewModel() {
+internal class ReportModel @Inject constructor(private val service: Reports, private val writes: Writes) : ViewModel() {
     var rules by mutableStateOf<List<ReportRule>?>(null)
         private set
     var rulesFailed by mutableStateOf(false)
@@ -116,21 +117,27 @@ internal class ReportModel @Inject constructor(private val service: Reports) : V
     }
 
     fun send(context: ReaderContext, draft: ReportDraft, token: String) {
-        if (sending) return
         sending = true
         failure = null
-        viewModelScope.launch {
+        writes.send(context, draft.target, token, {
             try {
                 service.submit(context, draft, token)
-                sent = token
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failure = (e as? ModerationFailure)?.failure ?: TimelineFailure.Unexpected
-            } finally {
-                sending = false
+                TimelineLoad.Loaded
+            } catch (e: ModerationFailure) {
+                TimelineLoad.Failed(e.failure)
+            }
+        }) { result ->
+            sending = false
+            when {
+                result == null -> sent = token
+                opened != null -> failure = result
+                else -> writes.tell(context, draft.target, result) { send(context, draft, token) }
             }
         }
+    }
+
+    override fun onCleared() {
+        opened = null
     }
 
     private fun attempt(failed: (Boolean) -> Unit, done: () -> Unit = {}, block: suspend () -> Unit): Job {
@@ -148,16 +155,10 @@ internal class ReportModel @Inject constructor(private val service: Reports) : V
     }
 }
 
-@Composable
-fun ReportButton(context: ReaderContext, target: ReportTarget) {
-    for (action in reportAction(context, target)) TextButton(onClick = action.onClick) { Text(action.label) }
-}
-
 /** Reports [target] in a form that this shows; nothing for the reader's own things. */
 @Composable
 fun reportAction(context: ReaderContext, target: ReportTarget): List<MenuAction> {
     if (context.accountId == null || context.accountId == target.accountId) return emptyList()
-    var open by rememberSaveable(context.key, target.accountId) { mutableStateOf(false) }
     val label = stringResource(
         when (target) {
             is ReportTarget.Event -> R.string.report_event
@@ -165,8 +166,13 @@ fun reportAction(context: ReaderContext, target: ReportTarget): List<MenuAction>
             is ReportTarget.Person -> if (target.post == null) R.string.report_account else R.string.report_post
         },
     )
-    if (open) ReportForm(context, target, label) { open = false }
-    return listOf(MenuAction(label, Icons.Outlined.Flag, destructive = true) { open = true })
+    val about = when (target) {
+        is ReportTarget.Event -> target.id
+        is ReportTarget.Voice -> target.id
+        is ReportTarget.Person -> target.post?.post?.id ?: target.accountId
+    }
+    val open = rememberRowDialog("report:$about") { close -> ReportForm(context, target, label, close) }
+    return listOf(MenuAction(label, Icons.Outlined.Flag, destructive = true, onClick = open))
 }
 
 @Composable

@@ -71,6 +71,7 @@ import dev.mycroblog.core.designsystem.PersonRow
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.relativeTime
+import dev.mycroblog.core.designsystem.rememberRowDialog
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.NotificationItem
@@ -280,12 +281,12 @@ private fun Contents(
                 style = MaterialTheme.typography.labelLarge,
             )
 
-            waiting -> Decide(item, !model.changing) { model.decide(context, item, it) }
+            waiting -> Decide(item, !model.deciding(context, item)) { model.decide(context, item, it) }
         }
     }
 }
 
-/** Follows the new follower. The list keeps that it did, as the notification itself does not tell. */
+/** Follows the new follower, unless the reader follows them already, which the notification itself does not tell. */
 @Composable
 private fun FollowBack(
     context: ReaderContext,
@@ -303,40 +304,39 @@ private fun FollowBack(
             null -> Unit
         }
     }
-    val followed = model.decisions[id] == true || change?.failed == false
+    val known = model.followed[actor.id]
+    val followed = known == true || model.decisions[id] == true || change?.failed == false
     if (followed) {
         Text(stringResource(R.string.notifications_following), style = MaterialTheme.typography.labelLarge)
-    } else if (change == null) {
-        FilledTonalButton(
-            onClick = { social.act(context, SocialAction(ActionKind.FOLLOW, actor.id)) },
-            enabled = !social.writing,
-        ) { Text(stringResource(R.string.notifications_follow_back)) }
+    } else if (change == null && known != null) {
+        FilledTonalButton(onClick = {
+            social.act(context, SocialAction(ActionKind.FOLLOW, actor.id))
+        }) { Text(stringResource(R.string.notifications_follow_back)) }
     }
     FollowFailure(context, actor.id, social)
 }
 
 @Composable
 private fun Decide(item: NotificationItem, enabled: Boolean, decide: (Boolean) -> Unit) {
-    var asking by rememberSaveable(item.id) { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { decide(true) }, enabled = enabled) {
-            Text(stringResource(R.string.notifications_approve))
-        }
-        OutlinedButton(onClick = { asking = true }, enabled = enabled) {
-            Text(stringResource(R.string.notifications_decline))
-        }
-    }
-    if (asking) {
+    val ask = rememberRowDialog("decline:${item.id}") { close ->
         ConfirmDialog(
             title = stringResource(R.string.notifications_decline_question),
             confirm = stringResource(R.string.notifications_decline),
             destructive = true,
             onConfirm = {
-                asking = false
+                close()
                 decide(false)
             },
-            onDismiss = { asking = false },
+            onDismiss = close,
         )
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { decide(true) }, enabled = enabled) {
+            Text(stringResource(R.string.notifications_approve))
+        }
+        OutlinedButton(onClick = ask, enabled = enabled) {
+            Text(stringResource(R.string.notifications_decline))
+        }
     }
 }
 
@@ -345,7 +345,7 @@ private fun Decide(item: NotificationItem, enabled: Boolean, decide: (Boolean) -
 private fun People(group: NotificationGroup, profile: (String) -> Unit) {
     val people = group.items.mapNotNull { it.account }.distinctBy { it.id }
     if (people.size < 2) return
-    var open by rememberSaveable(group.latest.id) { mutableStateOf(false) }
+    var open by rememberSaveable(group.key) { mutableStateOf(false) }
     TextButton(onClick = { open = !open }, Modifier.padding(start = 60.dp)) {
         Text(
             if (open) {

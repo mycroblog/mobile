@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.CommunityAction
+import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
@@ -15,21 +16,38 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.Socials
+import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.social.Writes
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** A change that the server did not take, for the message that offers to try [again]. */
-internal class FailedChange(val failure: TimelineFailure, val again: () -> Unit)
+/** The notifications with what the store knows of their list, which only tell something together. */
+internal data class StoredInbox(val items: List<NotificationItem>, val page: StoredNotifications)
 
 /** The root owns one instance per reader so the badge keeps following events while another destination is open. */
 @HiltViewModel
-class NotificationsViewModel @Inject constructor(private val source: Notifications, private val social: Socials) :
-    ViewModel() {
+class NotificationsViewModel @Inject constructor(
+    private val source: Notifications,
+    private val social: Socials,
+    private val writes: Writes,
+) : ViewModel() {
     fun state(context: ReaderContext) = source.state(context)
     internal fun items(context: ReaderContext) = source.items(context)
+
+    private val inboxes = mutableMapOf<ReaderContext, StateFlow<StoredInbox?>>()
+
+    /** The stored notifications, or null until they were read. They outlive the list being covered or turned. */
+    internal fun inbox(context: ReaderContext): StateFlow<StoredInbox?> = inboxes.getOrPut(context) {
+        combine(source.items(context), source.state(context), ::StoredInbox)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
+    }
 
     internal var requests by mutableStateOf(NotificationRequests())
         private set
@@ -49,12 +67,6 @@ class NotificationsViewModel @Inject constructor(private val source: Notificatio
     internal var olderFailure by mutableStateOf<TimelineFailure?>(null)
         private set
 
-    /** A change of the reader is on its way. */
-    internal var changing by mutableStateOf(false)
-        private set
-    internal var failedChange by mutableStateOf<FailedChange?>(null)
-        private set
-
     /** The group the reader has just dismissed. It can still be taken back, and is not sent before that has passed. */
     internal var dismissing by mutableStateOf<List<String>?>(null)
         private set
@@ -67,11 +79,31 @@ class NotificationsViewModel @Inject constructor(private val source: Notificatio
         requests = source.requests(context, requests)
     }
 
-    internal fun decide(context: ReaderContext, item: NotificationItem, accept: Boolean): Unit =
-        change({ decide(context, item, accept) }) {
-            val follow = item.type == "follow_request"
-            val id = checkNotNull(if (follow) item.account?.id else item.details.interactionId)
-            val feed = SocialFeed(if (follow) SocialKind.FOLLOW_REQUESTS else SocialKind.INTERACTION_REQUESTS)
+    /** Whether the reader follows a new follower. Nothing is offered before it was asked. */
+    internal val followed = mutableStateMapOf<String, Boolean>()
+
+    /** Asks about the [people] who are not known to be followed, as the reader may have followed them elsewhere. */
+    internal suspend fun checkFollowed(context: ReaderContext, people: List<String>) {
+        val asked = people.filter { followed[it] != true }
+        if (asked.isEmpty()) return
+        val answer = social.followed(context, asked)
+        // Without an answer the offer does no harm: following twice is following once.
+        for (id in asked) followed[id] = if (answer == null) followed[id] == true else id in answer
+    }
+
+    /** What a request asks to decide on. */
+    private fun subject(item: NotificationItem): String? =
+        if (item.type == "follow_request") item.account?.id else item.details.interactionId
+
+    internal fun deciding(context: ReaderContext, item: NotificationItem): Boolean =
+        subject(item)?.let { writes.sending(context, it) } == true
+
+    internal fun decide(context: ReaderContext, item: NotificationItem, accept: Boolean) {
+        val id = subject(item) ?: return
+        val feed = SocialFeed(
+            if (item.type == "follow_request") SocialKind.FOLLOW_REQUESTS else SocialKind.INTERACTION_REQUESTS,
+        )
+        change(context, id, accept) {
             val key = tokens.getOrPut(item.id to accept) { UUID.randomUUID().toString() }
             val result = social.manage(context, feed, CommunityAction.Decide(id, accept), key)
             if (result == TimelineLoad.Loaded) {
@@ -79,8 +111,9 @@ class NotificationsViewModel @Inject constructor(private val source: Notificatio
                 tokens.remove(item.id to accept)
                 refreshRequests(context)
             }
-            (result as? TimelineLoad.Failed)?.failure
+            result
         }
+    }
 
     suspend fun follow(context: ReaderContext) {
         source.stream(context, onRequests = { held, senders ->
@@ -117,9 +150,10 @@ class NotificationsViewModel @Inject constructor(private val source: Notificatio
         }
     }
 
-    internal fun markThrough(context: ReaderContext, id: String): Unit = change({ markThrough(context, id) }) {
-        (source.markThrough(context, id) as? TimelineLoad.Failed)?.failure
-    }
+    internal fun marking(context: ReaderContext): Boolean = writes.sending(context, ALL)
+
+    internal fun markThrough(context: ReaderContext, id: String) =
+        change(context, ALL, id) { source.markThrough(context, id) }
 
     internal fun dismiss(context: ReaderContext, items: List<NotificationItem>) {
         sendDismissal(context)
@@ -136,42 +170,38 @@ class NotificationsViewModel @Inject constructor(private val source: Notificatio
     internal fun sendDismissal(context: ReaderContext) {
         val ids = dismissing ?: return
         dismissing = null
-        viewModelScope.launch {
-            val result = source.dismiss(context, ids)
-            hidden = hidden - ids.toSet()
-            result.failure?.let { failure ->
-                failedChange = FailedChange(failure) {
-                    dismissing = result.failed.toList()
-                    hidden = hidden + result.failed
-                    sendDismissal(context)
-                }
-            }
+        partly(context, "dismissal" to ids, { source.dismiss(context, ids).also { hidden = hidden - ids.toSet() } }) {
+            dismissing = it
+            hidden = hidden + it
+            sendDismissal(context)
         }
     }
 
-    internal fun read(context: ReaderContext, ids: List<String>) {
-        viewModelScope.launch {
-            val result = source.markRead(context, ids)
-            result.failure?.let { failure ->
-                failedChange = FailedChange(failure) { read(context, result.failed.toList()) }
-            }
+    internal fun read(context: ReaderContext, ids: List<String>): Unit =
+        partly(context, "reading" to ids, { source.markRead(context, ids) }) { read(context, it) }
+
+    private fun change(context: ReaderContext, target: Any, change: Any, send: suspend () -> TimelineLoad): Unit =
+        writes.send(context, target, change, send) { failure ->
+            if (failure != null) writes.tell(context, target, failure) { change(context, target, change, send) }
         }
+
+    /** Sends a change of several notifications. What the server did not take can be sent [again]. */
+    private fun partly(
+        context: ReaderContext,
+        target: Any,
+        send: suspend () -> NotificationChange,
+        again: (List<String>) -> Unit,
+    ) {
+        var failed = emptyList<String>()
+        writes.send(context, target, target, {
+            val result = send()
+            failed = result.failed.toList()
+            result.failure?.let { TimelineLoad.Failed(it) } ?: TimelineLoad.Loaded
+        }) { failure -> if (failure != null) writes.tell(context, target, failure) { again(failed) } }
     }
 
-    internal fun forgetFailure() {
-        failedChange = null
-    }
-
-    private fun change(again: () -> Unit, action: suspend () -> TimelineFailure?) {
-        if (changing) return
-        changing = true
-        failedChange = null
-        viewModelScope.launch {
-            try {
-                failedChange = action()?.let { FailedChange(it, again) }
-            } finally {
-                changing = false
-            }
-        }
+    private companion object {
+        const val ALL = "all notifications"
+        const val STOP_MILLIS = 5_000L
     }
 }

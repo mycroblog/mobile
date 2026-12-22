@@ -14,7 +14,10 @@ import dev.mycroblog.core.model.Socials
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The conversations of an account beside their list: how many are unread, and the messages not sent yet. */
@@ -30,8 +33,12 @@ class MessagesViewModel @Inject constructor(private val socials: Socials, privat
     /** The root keeps the conversations current, so that the badge follows them on every screen. */
     suspend fun follow(context: ReaderContext) = socials.followConversations(context)
 
-    internal fun unsent(context: ReaderContext): Flow<List<OutgoingPost>> =
+    private val queues = mutableMapOf<ReaderContext, StateFlow<List<OutgoingPost>>>()
+
+    internal fun unsent(context: ReaderContext): StateFlow<List<OutgoingPost>> = queues.getOrPut(context) {
         outbox.observe(context).map { posts -> posts.filter { it.draft.visibility == PostVisibility.DIRECT } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), emptyList())
+    }
 
     internal fun retry(context: ReaderContext, id: String) = change { outbox.retry(context, id) }
 
@@ -50,3 +57,5 @@ class MessagesViewModel @Inject constructor(private val socials: Socials, privat
         }
     }
 }
+
+private const val STOP_MILLIS = 5_000L

@@ -47,6 +47,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.mycroblog.core.designsystem.ComposeButton
 import dev.mycroblog.core.designsystem.LoadingState
+import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OnTabReselected
 import dev.mycroblog.core.designsystem.ReaderControls
@@ -266,15 +268,18 @@ private fun Posts(
     val listState = rememberLazyListState()
     val auto = dev.mycroblog.core.designsystem.LocalReaderOptions.current.autoInsert
     val first = uiState.posts.firstOrNull()?.id
-    var presented by remember(uiState.context, auto) { mutableStateOf(first) }
+    // Kept with the scroll of the list, so that the posts held back stay so on coming back.
+    var presented by rememberSaveable(uiState.context, auto) { mutableStateOf(first) }
     val waiting = uiState.posts.indexOfFirst { it.id == presented }.coerceAtLeast(0)
     val visible = if (auto) uiState else uiState.copy(posts = uiState.posts.drop(waiting))
     val atTop by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
+    // A list that scrolls would take the row of an open menu or picker away.
+    val busy = LocalRowDialogs.current?.busy == true
     SideEffect {
         if (waiting == 0) presented = first
-        if (waiting > 0 && auto && atTop && uiState.positionReady && !listState.isScrollInProgress) {
+        if (waiting > 0 && auto && !busy && atTop && uiState.positionReady && !listState.isScrollInProgress) {
             listState.requestScrollToItem(0)
             presented = first
         }
@@ -411,15 +416,17 @@ private fun FollowedTags(tags: List<String>, open: (String) -> Unit) {
     }
 }
 
-/** Scrolls once to the saved anchor when it is in the list; when it is gone, the list starts at the newest. */
+/**
+ * Scrolls once to the saved anchor when it is in the list; when it is gone, the list starts at the newest. An empty list
+ * says nothing about the anchor. It scrolls with the first layout, before the list has a position of its own to save.
+ */
 @Composable
 private fun RestorePosition(uiState: PublicTimelineUiState, listState: LazyListState, onRestored: () -> Unit) {
     val restore = uiState.restore ?: return
-    // The stored posts come before the network answers; with none stored, wait for the first load.
-    if (uiState.posts.isEmpty() && (uiState.refreshing || !uiState.loaded)) return
-    LaunchedEffect(restore) {
+    if (uiState.posts.isEmpty()) return
+    SideEffect {
         val index = uiState.posts.indexOfFirst { it.id == restore.anchorId }
-        if (index >= 0) listState.scrollToItem(index, restore.offset)
+        if (index >= 0) listState.requestScrollToItem(index, restore.offset)
         onRestored()
     }
 }

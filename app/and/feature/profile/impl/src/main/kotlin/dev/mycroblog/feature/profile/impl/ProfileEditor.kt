@@ -172,7 +172,7 @@ internal fun EditProfile(profile: SocialProfile, context: ReaderContext, model: 
             title = stringResource(R.string.profile_edit),
             confirm = stringResource(R.string.profile_save),
             changed = changes.dirty,
-            canConfirm = !busy && !model.writing && changes.dirty && changes.draft.valid,
+            canConfirm = !busy && changes.dirty && changes.draft.valid,
             onConfirm = {
                 model.update(context, original, changes.draft, changes.avatar, changes.header, form.name)
             },

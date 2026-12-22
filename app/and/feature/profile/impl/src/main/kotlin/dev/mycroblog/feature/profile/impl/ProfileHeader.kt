@@ -189,7 +189,7 @@ private fun OtherActions(
     if (relation.blocking) {
         OutlinedButton(
             onClick = { model.act(reader, SocialAction(ActionKind.UNBLOCK, account.id)) },
-            enabled = !model.writing,
+            enabled = !model.sending(reader, account.id),
         ) { Text(stringResource(R.string.profile_unblock)) }
         return
     }

@@ -22,6 +22,7 @@ import dev.mycroblog.core.model.VoiceMedia
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
 import dev.mycroblog.core.model.VoiceSound
+import dev.mycroblog.core.social.Writes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -105,12 +106,14 @@ class VoiceSessionTest {
         assertTrue(media.mic)
         advanceTimeBy(15_001)
         assertEquals(1, api.beats)
-        val reopened = VoiceRoomViewModel(user.context, "room", api, active)
+        val writes = Writes(signedIn)
+        val reopened = VoiceRoomViewModel(user.context, "room", api, active, writes)
         reopened.attach()
         assertTrue(reopened.joined)
         assertTrue(reopened.session?.mic == true)
         assertSame(session, active.current)
-        val another = VoiceRoomViewModel(user.context.copy(accountId = "other"), "room", api, active)
+        val other = user.context.copy(accountId = "other")
+        val another = VoiceRoomViewModel(other, "room", api, active, writes)
         another.attach()
         assertFalse(another.joined)
         assertEquals(1, api.joins)

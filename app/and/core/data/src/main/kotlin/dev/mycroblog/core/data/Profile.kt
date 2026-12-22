@@ -1,10 +1,9 @@
 package dev.mycroblog.core.data
 
-import dev.mycroblog.core.api.client.EventsClient
-import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.models.Account
 import dev.mycroblog.core.api.models.AccountFieldSource
 import dev.mycroblog.core.api.models.CredentialAccount
+import dev.mycroblog.core.api.models.Event
 import dev.mycroblog.core.api.models.FollowsVisibility
 import dev.mycroblog.core.api.models.UpdateCredentialsRequest
 import dev.mycroblog.core.model.Account as AccountRecord
@@ -45,31 +44,21 @@ internal fun CredentialAccount.applyTo(details: ProfileDetails, emojis: List<Cus
     fields = fields.map { ProfileField(it.name, PostContentParser.parseHtml(it.value, emojis)) },
 )
 
-internal suspend fun Account.details(client: HttpClient, owner: CredentialAccount?): ProfileDetails {
-    val upcoming = if (unavailable == true || moved != null) {
-        emptyList()
-    } else {
-        when (val response = EventsClient(client).listEvents(limit = 3, organizerId = id)) {
-            is NetworkResult.Success -> response.data.items.map {
-                ProfileEvent(
-                    it.id.toString(),
-                    it.title,
-                    it.startsAt.toString().takeUnless { _ -> it.state.value == "unscheduled" },
-                )
-            }
-
-            is NetworkResult.Failure -> emptyList()
-        }
-    }
+/** What the server tells of the person themselves. What is asked for beside that stays as it is [known]. */
+internal fun Account.details(known: ProfileDetails): ProfileDetails {
     val custom = toAccount().emojis
+    val present = unavailable != true && moved == null
     return ProfileDetails(
         (header?.animated?.medium ?: header?.large)?.url?.toString(), locked, bot, createdAt.toString(),
         fields.map { ProfileField(it.name, PostContentParser.parseHtml(it.value, custom)) },
         badges.map { it.label }, moved?.id?.toString(), moved?.acct, unavailable == true,
         voiceRoom?.let { ProfileRoom(it.id.toString(), it.name, it.role.value, it.participantsCount) },
-        upcoming, owner?.statusesCount, owner?.followRequestsCount,
+        if (present) known.events else emptyList(), known.posts, known.requests,
     )
 }
+
+internal fun Event.profileEvent() =
+    ProfileEvent(id.toString(), title, startsAt.toString().takeUnless { state.value == "unscheduled" })
 
 internal suspend fun HttpClient.profileImageId(image: ByteArray?, purpose: String): String? = when {
     image == null -> null

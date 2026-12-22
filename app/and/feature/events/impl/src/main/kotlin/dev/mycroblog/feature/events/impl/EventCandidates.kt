@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -196,6 +197,7 @@ private fun EventScreen.AddDate(feed: EventFeed, event: EventInfo, taken: List<E
         else -> null
     }
     val zone = runCatching { ZoneId.of(event.settings.timeZone) }.getOrDefault(ZoneId.systemDefault())
+    DisposableEffect(model) { onDispose { model.formClosed() } }
     FormDialog(close) {
         FormScreen(
             title = stringResource(R.string.event_add_date),
@@ -205,7 +207,7 @@ private fun EventScreen.AddDate(feed: EventFeed, event: EventInfo, taken: List<E
             onConfirm = { model.change(feed, "date", EventChange.AddDate(date), close) },
             onClose = close,
             sending = "date" in model.pending,
-            failure = model.failure,
+            failure = model.formFailure,
         ) {
             DateFields(date, zone, error) {
                 start = it.start
