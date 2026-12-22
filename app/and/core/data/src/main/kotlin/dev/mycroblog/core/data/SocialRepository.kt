@@ -146,6 +146,7 @@ class SocialRepository @Inject constructor(
                 val message = ApiJson.decodeFromString<Conversation>(event.data)
                 val row = SocialEntity(context.key, feed.key, 0, message.id.toString())
                 receive(context, message.entry(row), message.lastStatus, message.accounts.map { it.toAccount() })
+                reply(context, message.lastStatus)
             }
 
             event.kind == "list_update" && feed.kind == SocialKind.LIST_POSTS -> {
@@ -161,6 +162,21 @@ class SocialRepository @Inject constructor(
 
             (event.kind == "announcement" || event.kind == "announcement_removed") &&
                 feed.kind == SocialKind.ANNOUNCEMENTS -> read(context, feed, Read.CATCH_UP)
+        }
+    }
+
+    /** Adds the message [status] to the open threads that hold what it answers, whether or not the list was read. */
+    private suspend fun reply(context: ReaderContext, status: Status) {
+        val parent = status.inReplyToId?.toString() ?: return
+        val records = status.toRecords()
+        accounts.writeIfSignedIn(context) {
+            if (dao.threadsHolding(context.key, parent).isEmpty()) return@writeIfSignedIn
+            dao.addReply(
+                context.key,
+                parent,
+                records.posts.map { it.toEntity(context) },
+                records.accounts.map { it.toEntity(context) },
+            )
         }
     }
 
