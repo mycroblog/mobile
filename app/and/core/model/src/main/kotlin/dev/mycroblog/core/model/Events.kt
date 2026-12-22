@@ -81,8 +81,10 @@ data class EventFeed(
     val candidate: String? = null,
     val organizer: String? = null,
     val vote: String? = null,
+    /** Lists the events that have ended, the latest first, in place of those that have not. */
+    val ended: Boolean = false,
 ) {
-    val key get() = "events:${section.name}:$eventId:$candidate:$organizer:$vote"
+    val key get() = "events:${section.name}:$eventId:$candidate:$organizer:$vote${if (ended) ":ended" else ""}"
 }
 
 data class EventPage(

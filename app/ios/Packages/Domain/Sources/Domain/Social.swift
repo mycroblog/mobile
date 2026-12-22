@@ -97,6 +97,8 @@ public enum ProfileScope: Hashable, Sendable, Codable {
 
 public enum SocialFeed: Hashable, Sendable, Codable {
     case accounts(String)
+    /// The accounts that match among those the reader follows. A server before 0.4.1 searches all.
+    case followedAccounts(String)
     case posts(String)
     case tags(String)
     case hashtag(String)
@@ -316,8 +318,8 @@ extension SocialService {
 /// What the store keeps of an account besides its feeds.
 public enum SocialRecordKind: String, Sendable, Hashable {
     case relationship, profile, lists, tags, filters, announcements
-    /// One event by its ID, and the lists of the upcoming ones and of those the reader organizes.
-    case event, events, ownEvents
+    /// One event by its ID, and the lists of the upcoming ones, of the past ones and of those the reader organizes.
+    case event, events, pastEvents, ownEvents
 }
 
 public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Sendable {

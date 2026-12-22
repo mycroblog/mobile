@@ -180,8 +180,12 @@ extension TimelineStore {
             sql: """
                 UPDATE notification SET isRead = 1
                 WHERE context = ? AND isRead = 0 AND (
-                    ? = 0 OR id = ? OR position >= (
+                    ? = 0 OR position >= (
                         SELECT position FROM notification WHERE context = ? AND id = ?))
-                """, arguments: [context.key, marker.unreadCount, marker.id, context.key, marker.lastReadID])
+                """, arguments: [context.key, marker.unreadCount, context.key, marker.lastReadID])
+        for id in (marker.ids ?? []) + [marker.id].compactMap({ $0 }) {
+            try db.execute(
+                sql: "UPDATE notification SET isRead = 1 WHERE context = ? AND id = ?", arguments: [context.key, id])
+        }
     }
 }

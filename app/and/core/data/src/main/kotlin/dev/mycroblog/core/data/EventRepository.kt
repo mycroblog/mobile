@@ -46,6 +46,8 @@ import io.ktor.client.engine.HttpClientEngine
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -154,11 +156,18 @@ class EventRepository @Inject constructor(
             val api = EventsClient(client)
             fun id() = UUID.fromString(feed.eventId)
             return when (feed.section) {
-                EventSection.LIST -> api.listEvents(
-                    organizerId = feed.organizer?.let(UUID::fromString),
-                    cursor = cursor,
-                ).result()
-                    .also { it.items.forEach(::addEvent) }.nextCursor
+                EventSection.LIST -> {
+                    val page = api.listEvents(
+                        ended = true.takeIf { feed.ended },
+                        organizerId = feed.organizer?.let(UUID::fromString),
+                        cursor = cursor,
+                    ).result()
+                    // A server before 0.4.1 does not know the ended ones and answers with the others.
+                    val latest = Clock.System.now() + CLOCK_DIFFERENCE
+                    val events = if (feed.ended) page.items.filter { it.endsAt <= latest } else page.items
+                    events.forEach(::addEvent)
+                    page.nextCursor.takeIf { events.size == page.items.size }
+                }
 
                 EventSection.DETAILS -> {
                     addEvent(api.getEvent(id()).result())
@@ -374,3 +383,6 @@ class EventRepository @Inject constructor(
         is NetworkResult.Failure -> throw Failed(error)
     }
 }
+
+/** How far the clock of this device may be behind the server's. */
+private val CLOCK_DIFFERENCE = 5.minutes

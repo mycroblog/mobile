@@ -93,12 +93,14 @@
     <string name="event_none">No upcoming events</string>
     <string name="event_none_hint">Create one and invite people.</string>
     <string name="event_none_mine">You are not organizing an event</string>
+    <string name="event_none_past">No past events</string>
     <string name="event_not_eligible">The organizer cannot open a voice room</string>
     <string name="event_open_room">Open voice room</string>
     <string name="event_organizer">Organizer</string>
     <string name="event_organizer_only">Organizer</string>
     <string name="event_organizes">Organizer</string>
     <string name="event_other">Other</string>
+    <string name="event_past">Past</string>
     <string name="event_places">Places</string>
     <string name="event_post">Post</string>
     <string name="event_public_event">Public</string>

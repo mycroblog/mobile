@@ -44,11 +44,20 @@ data class SocialFeed(
     val scope: ProfileScope = ProfileScope.POSTS,
     val tag: String? = null,
     val resolve: Boolean = false,
+    /** Searches only the accounts that the reader follows. A server before 0.4.1 searches all. */
+    val followed: Boolean = false,
 ) {
     val key: String get() = if (kind == SocialKind.PROFILE) {
         "${kind.name}:$value:$scope:${tag.orEmpty()}"
     } else {
-        if (resolve) "resolve:${kind.name}:$value" else "${kind.name}:$value"
+        val scope = if (resolve) {
+            "resolve:"
+        } else if (followed) {
+            "followed:"
+        } else {
+            ""
+        }
+        "$scope${kind.name}:$value"
     }
 }
 

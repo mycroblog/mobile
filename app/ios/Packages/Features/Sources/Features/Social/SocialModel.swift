@@ -300,7 +300,9 @@ extension SocialFeed {
     var displaysPosts: Bool {
         switch self {
         case .posts, .accountPosts, .hashtag, .bookmarks, .favourites, .list, .eventBoard: true
-        case .accounts, .tags, .followers, .following, .conversations, .members, .blocks, .mutes, .followRequests: false
+        case .accounts, .followedAccounts, .tags, .followers, .following, .conversations, .members, .blocks, .mutes,
+            .followRequests:
+            false
         }
     }
 }

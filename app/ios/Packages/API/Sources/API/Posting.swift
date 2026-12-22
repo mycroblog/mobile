@@ -73,7 +73,7 @@ extension APIClient {
             case .ok(let response):
                 switch try response.body.json.state {
                 case .ready: return true
-                case .processing: return false
+                case .processing, .unrecognized: return false
                 case .failed: throw TimelineLoadError.invalidAnswer
                 }
             case .default(let status, let response):

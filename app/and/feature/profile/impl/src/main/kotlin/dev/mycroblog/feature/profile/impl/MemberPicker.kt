@@ -55,8 +55,8 @@ import dev.mycroblog.core.social.SocialViewModel
 import kotlinx.coroutines.delay
 
 /**
- * Chooses the members of the list of [members]. Without a search it offers the people the reader follows, the only
- * ones the server takes; a search also finds others, which it explains. It stays open for several.
+ * Chooses the members of the list of [members] among the people the reader follows, the only ones the server takes. The
+ * search of a server before 0.4.1 also finds others, which it explains. It stays open for several.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,7 +107,7 @@ internal fun MemberPicker(reader: ReaderContext, members: SocialFeed, model: Soc
                 val feed = if (query.isEmpty()) {
                     SocialFeed(SocialKind.FOLLOWING, checkNotNull(reader.accountId))
                 } else {
-                    SocialFeed(SocialKind.SEARCH_ACCOUNTS, query)
+                    SocialFeed(SocialKind.SEARCH_ACCOUNTS, query, followed = true)
                 }
                 key(feed) {
                     People(reader, feed, model) { account, followed ->

@@ -35,6 +35,13 @@ struct NotificationActionTests {
         #expect(transport.sent.first?.request.path?.hasSuffix("/notifications/one/dismiss") == true)
     }
 
+    @Test func severalAreChangedInOneRequest() async throws {
+        let transport = StubTransport(status: .noContent, contentType: nil, body: nil)
+        try await ThreadRequestTests.client(transport).dismissNotifications(["one", "two"])
+        try await ThreadRequestTests.client(transport).readNotifications(["one", "two"])
+        #expect(transport.sent.map(\.request.path) == ["/notifications/dismiss", "/notifications/read"])
+    }
+
     @Test func requestedNotificationsStaySeparateFromTheInbox() async throws {
         let transport = ThreadRequestTests.answer(
             .ok,

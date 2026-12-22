@@ -1,5 +1,5 @@
 {
-  "rule": "The notification types a subscription asks for, by the topic that the device turns off as a whole. The server takes at most 32 of them and none of its moderators' types. The app words each one without the server's title, for a message that arrives without its body.",
+  "rule": "The notification types a subscription asks for, by the topic that the device turns off as a whole. It has none of the moderators' types. A server before 0.4.1 takes at most 32 types and is asked for all but those of `later`. The app words each one without the server's title, for a message that arrives without its body.",
   "topics": [
     {"id": "mentions", "types": ["mention", "quote"]},
     {"id": "reactions", "types": ["favourite", "boost", "reaction"]},
@@ -7,6 +7,7 @@
     {"id": "posts", "types": ["status", "poll_closed", "scheduled_status_failed", "reply_request", "boost_request", "quote_request", "interaction_accepted", "interaction_rejected"]},
     {"id": "events", "types": ["event_invited", "event_schedule_confirmed", "event_changed", "event_canceled", "event_reminder", "event_started", "event_room_unavailable", "event_board_posted"]},
     {"id": "voice", "types": ["voice_room_invited", "voice_room_started"]},
-    {"id": "notices", "types": ["moderation_notice", "report_resolved", "appeal_decided", "announcement", "service_closure"]}
-  ]
+    {"id": "notices", "types": ["moderation_notice", "report_resolved", "appeal_decided", "announcement", "service_closure", "relationships_severed", "custom_emoji_request_decided", "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired", "supporter_service_closure", "auto_delete_limit"]}
+  ],
+  "later": ["relationships_severed", "custom_emoji_request_decided", "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired", "supporter_service_closure", "auto_delete_limit"]
 }

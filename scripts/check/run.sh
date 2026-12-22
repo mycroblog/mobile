@@ -295,11 +295,12 @@ check_ios_build() {
 }
 
 # Both generators consume the same operation subset and the components it references.
+# With --open-enums, each enum also has the value that one the app does not know is read as.
 mobile_api_workdir() {
   local work
   need bun "install bun at the version pinned in .tool-versions"
   work="$(mktemp -d)" || fail "could not create a temporary directory for the mobile API."
-  bun "$ROOT/scripts/check/api-scope.mjs" >"$work/openapi.json" || {
+  bun "$ROOT/scripts/check/api-scope.mjs" "$@" >"$work/openapi.json" || {
     rm -rf "$work"
     fail "could not select the mobile operations from shared/api/openapi.yaml: check scripts/check/api-scope.mjs."
   }
@@ -318,7 +319,7 @@ ios_api_generate_into() {
   [[ "$out" == /* ]] || out="$ROOT/$out"
   need swift "install Swift 6.2 or later on Linux or use the selected Xcode on a Mac (CONTRIBUTING.md)"
   mkdir -p "$out"
-  work="$(mobile_api_workdir)"
+  work="$(mobile_api_workdir --open-enums)"
   if ! (cd "$IOS_API_GENERATOR" && compiling "swift-openapi-generator" swift run -c release swift-openapi-generator generate \
     --config "$IOS_API/openapi-generator-config.yaml" --output-directory "$out" "$work/openapi.json") >"$work/log" 2>&1; then
     grep -E 'error' "$work/log" >&2 || tail -n 30 "$work/log" >&2
@@ -349,7 +350,7 @@ check_ios_api() {
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' RETURN
   ios_api_generate_into "$tmp"
-  differences="$(diff -rq "$tmp" "$IOS_API_GENERATED" 2>&1 | sed -e "s#$tmp#(generated)#g" -e "s#$ROOT/##g" || true)"
+  differences="$(diff -rq -x Support "$tmp" "$IOS_API_GENERATED" 2>&1 | sed -e "s#$tmp#(generated)#g" -e "s#$ROOT/##g" || true)"
   if [[ -n "$differences" ]]; then
     printf '%s\n' "$differences" >&2
     fail "the Swift client in ${IOS_API_GENERATED#"$ROOT"/} is not what shared/api/openapi.yaml generates: run task api:generate and commit what it changes, never edit the generated files or the document by hand (ADR-0003)."

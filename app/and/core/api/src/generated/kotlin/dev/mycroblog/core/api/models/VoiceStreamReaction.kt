@@ -19,4 +19,13 @@ public data class VoiceStreamReaction(
    */
   @SerialName("emoji")
   public val emoji: String,
+  /**
+   * A custom emoji that a text uses. The text has it as `:shortcode:`.
+   * An emoji that is disabled or deleted, or whose images come from a domain whose media the
+   * instance rejects, is not listed, and its `:shortcode:` stays text. Clients show
+   * `static_url` when animations should not play (`prefers-reduced-motion`), and `url`
+   * otherwise.
+   */
+  @SerialName("custom_emoji")
+  public val customEmoji: CustomEmoji? = null,
 )

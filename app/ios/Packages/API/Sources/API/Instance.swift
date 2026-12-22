@@ -2,7 +2,6 @@
 import Domain
 import Foundation
 import GeneratedAPI
-import HTTPTypes
 import OpenAPIRuntime
 
 extension APIClient {
@@ -65,8 +64,8 @@ extension Instance {
         maxPostCharacters = instance.limits.maxPostCharacters
         requireMediaDescription = instance.limits.requireMediaDescription
         navigation = ServerNavigation(
-            bar: instance.navigation.bar.map(\.rawValue),
-            menu: instance.navigation.menu.map(\.rawValue),
+            bar: instance.navigation.bar.filter { $0 != .unrecognized }.map(\.rawValue),
+            menu: instance.navigation.menu.filter { $0 != .unrecognized }.map(\.rawValue),
             voiceEnabled: instance.voiceEnabled,
             supporters: InstanceAudience(instance.supporterListVisibility),
             plansEnabled: instance.supportersEnabled, tipsEnabled: instance.tipsEnabled,
@@ -85,37 +84,9 @@ extension Instance {
 extension InstanceAudience {
     init(_ audience: Components.Schemas.InstanceAudience) {
         switch audience {
-        case .off: self = .off
+        case .off, .unrecognized: self = .off
         case .signedIn: self = .signedIn
         case .everyone: self = .everyone
         }
-    }
-}
-
-/// NavigationPlace is an open list on the wire and a closed enum in the generated Swift client.
-/// A new server destination must not prevent discovery, sign-in, or the remaining destinations.
-struct NavigationPlaceMiddleware: ClientMiddleware {
-    @concurrent func intercept(
-        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
-        next: @concurrent @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        let (response, answer) = try await next(request, body, baseURL)
-        guard operationID == "getInstance", response.status == .ok, let answer else { return (response, answer) }
-        let data = try await Data(collecting: answer, upTo: .max)
-        guard var instance = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            var places = instance["navigation"] as? [String: [String]]
-        else { return (response, HTTPBody(data)) }
-        var changed = false
-        for section in ["bar", "menu"] {
-            guard let values = places[section] else { continue }
-            let known = values.filter { Components.Schemas.NavigationPlace(rawValue: $0) != nil }
-            if known != values {
-                places[section] = known
-                changed = true
-            }
-        }
-        guard changed else { return (response, HTTPBody(data)) }
-        instance["navigation"] = places
-        return (response, HTTPBody(try JSONSerialization.data(withJSONObject: instance)))
     }
 }

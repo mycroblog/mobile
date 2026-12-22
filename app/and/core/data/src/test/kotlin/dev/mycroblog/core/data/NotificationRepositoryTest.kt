@@ -8,6 +8,7 @@ import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TimelineLoad
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -18,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -45,6 +47,11 @@ class NotificationRepositoryTest {
     private val cursor = FakeMy.cursorAfter(2)
     private var markers = 0
     private val refused = mutableSetOf<String>()
+
+    /** Whether the server changes several notifications in one request, as from 0.4.1 on. */
+    private var together = true
+    private val gone = mutableSetOf<String>()
+    private val bodies = mutableListOf<String>()
     private val engine = MockEngine { request ->
         val path = request.url.encodedPath
         if (path in refused) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
@@ -63,6 +70,15 @@ class NotificationRepositoryTest {
                 """{"unread_count":$count}"""
             }
 
+            "/api/v1/notifications/read", "/api/v1/notifications/dismiss" -> {
+                val body = request.body.toByteArray().decodeToString()
+                read += path
+                if (!together || gone.any { it in body }) return@MockEngine respond("", HttpStatusCode.NotFound)
+                bodies += body
+                count -= Json.parseToJsonElement(body).jsonObject.getValue("ids").jsonArray.size
+                return@MockEngine respond("", HttpStatusCode.NoContent)
+            }
+
             "/api/v1/notifications/requests/summary" -> """{"notifications_count":5,"accounts_count":2}"""
 
             "/api/v1/follow_requests" -> """{"items":[${FakeMy.status(1).getValue("account")}]}"""
@@ -77,6 +93,7 @@ class NotificationRepositoryTest {
 
             else -> {
                 read += path
+                if (gone.any { it in path }) return@MockEngine respond("", HttpStatusCode.NotFound)
                 count--
                 return@MockEngine respond("", HttpStatusCode.NoContent)
             }
@@ -191,6 +208,7 @@ class NotificationRepositoryTest {
         notifications.refresh(context)
         notifications.loadOlder(context)
         markers = 0
+        together = false
         refused += "/api/v1/notifications/${FakeMy.id(2)}/read"
         val change = notifications.markRead(context, listOf(3, 2, 1).map(FakeMy::id))
         assertEquals(setOf(FakeMy.id(2)), change.failed)
@@ -200,6 +218,51 @@ class NotificationRepositoryTest {
         refused.clear()
         assertEquals(NotificationChange(), notifications.markRead(context, change.failed.toList()))
         assertTrue(notifications.items(context).first().all { it.read })
+    }
+
+    @Test
+    fun severalAreChangedInOneRequest() = runBlocking {
+        notifications.refresh(context)
+        notifications.loadOlder(context)
+        val ids = listOf(3, 2, 1).map(FakeMy::id)
+        assertEquals(NotificationChange(), notifications.markRead(context, ids))
+        assertTrue(notifications.items(context).first().all { it.read })
+        assertEquals(34, notifications.state(context).first().unreadCount)
+        assertEquals(NotificationChange(), notifications.dismiss(context, ids.take(2)))
+        assertEquals(ids.takeLast(1), notifications.items(context).first().map { it.id })
+        assertEquals(listOf("/api/v1/notifications/read", "/api/v1/notifications/dismiss"), read)
+        val sent = Json.parseToJsonElement(bodies.first()).jsonObject.getValue("ids").jsonArray
+        assertEquals(ids, sent.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun oneThatIsGoneDoesNotKeepTheOthersFromChanging() = runBlocking {
+        notifications.refresh(context)
+        notifications.loadOlder(context)
+        gone += FakeMy.id(2)
+        assertEquals(NotificationChange(), notifications.dismiss(context, listOf(3, 2).map(FakeMy::id)))
+        assertEquals(listOf(FakeMy.id(1)), notifications.items(context).first().map { it.id })
+        assertEquals(3, read.size)
+    }
+
+    @Test
+    fun severalFailTogetherWhenTheServerIsNotThere() = runBlocking {
+        notifications.refresh(context)
+        refused += "/api/v1/notifications/read"
+        val ids = listOf(3, 2).map(FakeMy::id)
+        assertEquals(ids.toSet(), notifications.markRead(context, ids).failed)
+        assertTrue(notifications.items(context).first().none { it.read })
+        assertTrue(read.isEmpty())
+    }
+
+    @Test
+    fun severalReadOnAnotherDeviceShowAsRead() = runBlocking {
+        notifications.refresh(context)
+        notifications.loadOlder(context)
+        val event = """{"unread_count":7,"ids":["${FakeMy.id(3)}","${FakeMy.id(1)}"]}"""
+        notifications.applyEvent(context, StreamEvent("notifications_read", event))
+        assertEquals(listOf(true, false, true), notifications.items(context).first().map { it.read })
+        assertEquals(7, notifications.state(context).first().unreadCount)
     }
 
     @Test

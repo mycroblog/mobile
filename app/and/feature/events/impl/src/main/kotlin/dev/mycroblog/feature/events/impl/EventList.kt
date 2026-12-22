@@ -1,5 +1,6 @@
 package dev.mycroblog.feature.events.impl
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,12 +55,23 @@ import dev.mycroblog.feature.events.api.EventRemindersKey
 import java.time.Instant
 import java.time.format.TextStyle
 
+private enum class EventScope(@param:StringRes val label: Int, @param:StringRes val empty: Int) {
+    UPCOMING(R.string.event_upcoming, R.string.event_none),
+    PAST(R.string.event_past, R.string.event_none_past),
+    MINE(R.string.event_mine, R.string.event_none_mine),
+}
+
 @Composable
 internal fun EventScreen.EventList() {
-    var mine by rememberSaveable { mutableStateOf(false) }
+    var shown by rememberSaveable { mutableStateOf(EventScope.UPCOMING) }
     // Until the server has said who may, it decides.
     val creates = LocalReaderActions.current?.account?.rights?.createsEvents != false
-    val feed = EventFeed(EventSection.LIST, organizer = reader.accountId.takeIf { mine })
+    val feed = EventFeed(
+        EventSection.LIST,
+        organizer = reader.accountId.takeIf { shown == EventScope.MINE },
+        ended =
+            shown == EventScope.PAST,
+    )
     val page = page(feed)
     EventFrame(
         R.string.event_events,
@@ -82,11 +94,13 @@ internal fun EventScreen.EventList() {
             SingleChoiceSegmentedButtonRow(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                listOf(R.string.event_upcoming, R.string.event_mine).forEachIndexed { index, label ->
-                    SegmentedButton(mine == (index == 1), {
-                        mine = index == 1
-                    }, SegmentedButtonDefaults.itemShape(index, 2)) {
-                        Text(stringResource(label))
+                EventScope.entries.forEachIndexed { index, scope ->
+                    SegmentedButton(
+                        shown == scope,
+                        { shown = scope },
+                        SegmentedButtonDefaults.itemShape(index, EventScope.entries.size),
+                    ) {
+                        Text(stringResource(scope.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -96,9 +110,9 @@ internal fun EventScreen.EventList() {
                     page,
                     page.events.size,
                     EmptyFeed(
-                        stringResource(if (mine) R.string.event_none_mine else R.string.event_none),
+                        stringResource(shown.empty),
                         Icons.Outlined.Event,
-                        if (creates) stringResource(R.string.event_none_hint) else null,
+                        if (creates && shown != EventScope.PAST) stringResource(R.string.event_none_hint) else null,
                     ),
                     if (creates) BUTTON_SPACE else 16,
                 ) {

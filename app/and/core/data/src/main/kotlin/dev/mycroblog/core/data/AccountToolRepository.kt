@@ -254,6 +254,10 @@ class AccountToolRepository @Inject constructor(
         CustomEmojisClient(http).deleteOwnCustomEmoji(UUID.fromString(id), key).socialResult()
     }
 
+    override suspend fun emojiImageLimit(context: ReaderContext) = public(context) { instance ->
+        instance.getInstance().socialResult().limits.maxCustomEmojiBytes
+    }
+
     override suspend fun submitEmoji(context: ReaderContext, request: EmojiSubmission, data: ByteArray, mime: String) {
         require(request.valid)
         write(context) { http, key ->

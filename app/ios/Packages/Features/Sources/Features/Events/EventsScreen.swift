@@ -5,7 +5,7 @@ struct EventsScreen: View {
     let session: ReaderSession
     let account: SignedInAccount
     @State private var client: (any EventService)?
-    @State private var own = false
+    @State private var scope = EventScope.upcoming
     @State private var creating = false
     @State private var reminders = false
     @Environment(\.openSocial) private var openSocial
@@ -15,9 +15,9 @@ struct EventsScreen: View {
             if let client {
                 EventList(
                     client: client, feeds: session.social(in: account.context)?.feeds,
-                    organizer: own ? account.accountID : nil, own: $own
+                    reader: account.accountID, scope: $scope
                 )
-                .id(own)
+                .id(scope)
                 .toolbar {
                     if account.createsEvents != false {
                         ToolbarItem(placement: .primaryAction) {
@@ -44,18 +44,45 @@ struct EventsScreen: View {
     }
 }
 
+private enum EventScope: CaseIterable {
+    case upcoming, past, organizing
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .upcoming: "Upcoming"
+        case .past: "Past"
+        case .organizing: "Organizing"
+        }
+    }
+
+    var empty: LocalizedStringKey {
+        switch self {
+        case .upcoming: "No upcoming events."
+        case .past: "No past events."
+        case .organizing: "You are not organizing an upcoming event."
+        }
+    }
+
+    var records: SocialRecordKind {
+        switch self {
+        case .upcoming: .events
+        case .past: .pastEvents
+        case .organizing: .ownEvents
+        }
+    }
+}
+
 private struct EventList: View {
     let client: any EventService
     let feeds: (any SocialFeeds)?
-    let organizer: String?
-    @Binding var own: Bool
+    let reader: String
+    @Binding var scope: EventScope
     @State private var rows = PagedRows<EventInfo>()
 
     var body: some View {
         List {
-            Picker("Show Events", selection: $own) {
-                Text("Upcoming").tag(false)
-                Text("Organizing").tag(true)
+            Picker("Show Events", selection: $scope) {
+                ForEach(EventScope.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented)
             .id(TabListAnchor.start)
@@ -71,9 +98,7 @@ private struct EventList: View {
                     .padding(.vertical, 6)
                 }
             }
-            PageFooter(
-                rows: rows, empty: own ? "You are not organizing an upcoming event." : "No upcoming events.", load: load
-            )
+            PageFooter(rows: rows, empty: scope.empty, load: load)
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
         .task {
@@ -83,22 +108,23 @@ private struct EventList: View {
         .refreshable { await load(false) }
     }
 
-    private var kind: SocialRecordKind { organizer == nil ? .events : .ownEvents }
-
     private func showStored() async {
         guard rows.pages == 0, let feeds else { return }
         do {
-            for try await records in feeds.records(kind, id: nil, as: EventInfo.self) {
+            for try await records in feeds.records(scope.records, id: nil, as: EventInfo.self) {
                 return rows.show(stored: records.map(\.value))
             }
         } catch {}
     }
 
     private func load(_ more: Bool) async {
-        await rows.load(more: more) { try await client.events(organizer: organizer, cursor: $0) }
+        await rows.load(more: more) {
+            try await client.events(
+                organizer: scope == .organizing ? reader : nil, ended: scope == .past, cursor: $0)
+        }
         guard rows.error == nil, !Task.isCancelled, let feeds else { return }
         let records = rows.items.map { SocialRecord(id: $0.id, value: $0) }
-        try? await feeds.save(records, as: kind, replacing: true)
+        try? await feeds.save(records, as: scope.records, replacing: true)
         try? await feeds.save(records, as: .event, replacing: false)
     }
 }

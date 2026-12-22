@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { scopedDocument } from './api-scope.mjs';
+import { openEnums, scopedDocument } from './api-scope.mjs';
 
 const ref = (name) => ({ $ref: '#/components/schemas/' + name });
 const source = {
@@ -38,4 +38,12 @@ test('a removed operation or missing component fails generation', () => {
   const broken = structuredClone(source);
   delete broken.components.schemas.Media;
   assert.throws(() => scopedDocument(broken, ['read']), /Media/);
+});
+
+test('an open enum has the value that one the app does not know is read as, and nothing else changes', () => {
+  const schema = { properties: { kind: { type: 'string', enum: ['a'] }, enum: { type: 'string' }, list: [1, null] } };
+  const opened = structuredClone(schema);
+  opened.properties.kind.enum.push('UNRECOGNIZED');
+  assert.deepEqual(openEnums(schema), opened);
+  assert.deepEqual(schema.properties.kind.enum, ['a']);
 });

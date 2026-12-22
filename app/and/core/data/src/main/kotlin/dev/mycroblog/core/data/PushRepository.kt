@@ -182,15 +182,16 @@ class PushRepository @Inject constructor(
             }
         }
         val encoder = Base64.getUrlEncoder().withoutPadding()
-        val request = PushSubscriptionRequest(
-            current.relay.endpoint,
-            PushSubscriptionKeys(
-                encoder.encodeToString(current.keys.publicKey),
-                encoder.encodeToString(current.keys.authSecret),
-            ),
-            alerts,
+        val keys = PushSubscriptionKeys(
+            encoder.encodeToString(current.keys.publicKey),
+            encoder.encodeToString(current.keys.authSecret),
         )
-        val result = server.putPushSubscription(request)
+        suspend fun put(types: List<NotificationType>) =
+            server.putPushSubscription(PushSubscriptionRequest(current.relay.endpoint, keys, types))
+        var result = put(alerts)
+        if (((result as? NetworkResult.Failure)?.error as? NetworkError.Http)?.statusCode == 422) {
+            result = put(alerts - laterAlerts)
+        }
         if (result !is NetworkResult.Success || result.data.endpoint.toString() != current.relay.endpoint) return null
         return result.data.serverKey
     }
@@ -218,10 +219,18 @@ class PushRepository @Inject constructor(
     }
 }
 
-/**
- * What arrives as a system notification, the types of shared/fixtures/web-push/alerts.json. The server takes 32 types
- * at most; the others wait in the app's list.
- */
+/** The types of [alerts] that a server before 0.4.1, which takes 32 at most, is not asked for. */
+internal val laterAlerts = setOf(
+    NotificationType.RELATIONSHIPS_SEVERED,
+    NotificationType.CUSTOM_EMOJI_REQUEST_DECIDED,
+    NotificationType.SUPPORTER_PAYMENT_FAILED,
+    NotificationType.SUPPORTER_SUBSCRIPTION_ENDED,
+    NotificationType.SUPPORTER_PLAN_RETIRED,
+    NotificationType.SUPPORTER_SERVICE_CLOSURE,
+    NotificationType.AUTO_DELETE_LIMIT,
+)
+
+/** What arrives as a system notification, the types of shared/fixtures/web-push/alerts.json. */
 internal val alerts = listOf(
     NotificationType.MENTION,
     NotificationType.QUOTE,
@@ -255,4 +264,4 @@ internal val alerts = listOf(
     NotificationType.EVENT_STARTED,
     NotificationType.EVENT_ROOM_UNAVAILABLE,
     NotificationType.EVENT_BOARD_POSTED,
-)
+) + laterAlerts

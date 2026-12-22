@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.AccountToolFailure
 import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.EmojiChange
 import dev.mycroblog.core.model.EmojiRequest
@@ -157,6 +158,20 @@ class AccountToolsViewModel @AssistedInject constructor(
         tools.deleteEmoji(context, id)
         val gone = { page: OwnEmojiPage -> page.copy(emojis = page.emojis.without(id, OwnEmoji::id)) }
         gone
+    }
+
+    /** The largest file the server takes for an emoji; null when it does not tell, and then its answer does. */
+    suspend fun emojiImageLimit(): Long? = try {
+        tools.emojiImageLimit(context)
+    } catch (_: AccountToolFailure) {
+        null
+    }
+
+    /** Whether the image at [uri] has more than [limit] bytes. One that cannot be read fails when it is sent. */
+    suspend fun isLarger(uri: String, limit: Long): Boolean = try {
+        images.read(uri).data.size > limit
+    } catch (_: AccountToolFailure) {
+        false
     }
 
     /** Asks for a new emoji, or a new image of one, with the image at [uri]. */

@@ -11,6 +11,33 @@ private actor NotificationServer: NotificationSource {
     var refusesMarker = false
     var markers = 0
     var refused = Set<String>()
+    var gone = Set<String>()
+    /// Whether it changes several notifications in one request, as from 0.4.1 on.
+    var together = true
+    var requests = 0
+
+    func change(together: Bool, gone: Set<String> = []) {
+        self.together = together
+        self.gone = gone
+    }
+
+    private func check(_ ids: [String]) throws {
+        requests += 1
+        if !together || !gone.isDisjoint(with: ids) { throw TimelineLoadError.notFound }
+        if !refused.isDisjoint(with: ids) { throw TimelineLoadError.unreachable }
+    }
+
+    func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws {
+        try check(ids)
+        items.removeAll { ids.contains($0.id) }
+        count -= ids.count
+    }
+
+    func readNotifications(_ ids: [String], in context: ReaderContext) async throws {
+        try check(ids)
+        opened += ids
+        count -= ids.count
+    }
 
     func refuse(_ ids: Set<String>) { refused = ids }
 
@@ -46,6 +73,8 @@ private actor NotificationServer: NotificationSource {
     }
 
     func dismissNotification(_ id: String, in context: ReaderContext) async throws {
+        requests += 1
+        if gone.contains(id) { throw TimelineLoadError.notFound }
         if refused.contains(id) { throw TimelineLoadError.unreachable }
         if let index = items.firstIndex(where: { $0.id == id }) {
             if index < count { count -= 1 }
@@ -149,6 +178,7 @@ struct NotificationTests {
         await server.offer([item("a"), item("b"), item("c")], unread: 3)
         try await sync.refreshNotifications(in: context)
         let before = await server.markers
+        await server.change(together: false)
         await server.refuse(["a", "c"])
         #expect(try await sync.readNotifications(["a", "b", "c"], in: context) == ["a", "c"])
         #expect(await server.markers == before + 1)
@@ -159,6 +189,37 @@ struct NotificationTests {
             try await sync.dismissNotifications(["a", "b"], in: context)
         }
         #expect(try await store.notifications(in: context).items.map(\.id) == ["a", "c"])
+    }
+
+    @Test func severalAreChangedInOneRequest() async throws {
+        await server.offer([item("a"), item("b"), item("c")], unread: 3)
+        try await sync.refreshNotifications(in: context)
+        #expect(try await sync.readNotifications(["a", "b"], in: context).isEmpty)
+        #expect(await server.requests == 1)
+        #expect(try await store.notifications(in: context).items.map(\.isRead) == [true, true, false])
+        try await sync.dismissNotifications(["a", "b"], in: context)
+        #expect(await server.requests == 2)
+        #expect(try await store.notifications(in: context).items.map(\.id) == ["c"])
+    }
+
+    @Test func oneThatIsGoneDoesNotKeepTheOthersFromChanging() async throws {
+        await server.offer([item("a"), item("b"), item("c")], unread: 3)
+        try await sync.refreshNotifications(in: context)
+        await server.change(together: true, gone: ["b"])
+        try await sync.dismissNotifications(["a", "b"], in: context)
+        #expect(await server.requests == 3)
+        #expect(try await store.notifications(in: context).items.map(\.id) == ["c"])
+    }
+
+    @Test func severalReadOnAnotherDeviceShowAsRead() async throws {
+        await server.offer([item("a"), item("b"), item("c")], unread: 9)
+        try await sync.refreshNotifications(in: context)
+        let json = #"{"unread_count":7,"ids":["a","c"]}"#
+        let marker = try JSONDecoder().decode(NotificationMarker.self, from: Data(json.utf8))
+        try await sync.apply(.notificationsRead(marker), to: .home, in: context)
+        let read = try await store.notifications(in: context)
+        #expect(read.items.map(\.isRead) == [true, false, true])
+        #expect(read.unreadCount == 7)
     }
 
     @Test func anUnavailableMarkerDoesNotStopHomeOrLoseAnEvent() async throws {

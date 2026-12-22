@@ -2,6 +2,7 @@ package dev.mycroblog.core.api.models
 
 import kotlin.Boolean
 import kotlin.Int
+import kotlin.Long
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,6 +23,13 @@ public data class InstanceLimits(
    */
   @SerialName("require_media_description")
   public val requireMediaDescription: Boolean,
+  /**
+   * The largest image file, in bytes, that a custom emoji of this server may have as uploaded
+   * (the server setting `custom_emoji_max_bytes`). A larger one is a 422 with the reason
+   * `too_large`.
+   */
+  @SerialName("max_custom_emoji_bytes")
+  public val maxCustomEmojiBytes: Long? = null,
   /**
    * The limits of drafts and scheduled posts (the instance settings of the same names). A save or a
    * schedule past one is a 422 that names it; lowering a limit deletes no draft and cancels no

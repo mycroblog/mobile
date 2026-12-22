@@ -494,6 +494,8 @@ public protocol AccountTools: ServerInformationSource {
     func deleteEmoji(_ id: String) async throws
     func emojiRequests(cursor: String?) async throws -> ItemsPage<EmojiRequest>
     func withdrawEmojiRequest(_ id: String) async throws -> EmojiRequest
+    /// The largest file in bytes that the server takes for an emoji; nil when it does not tell.
+    func emojiImageLimit() async throws -> Int64?
     func submitEmoji(_ request: EmojiSubmission, data: Data, mime: String) async throws -> EmojiRequest
 
     func supporterStatus() async throws -> SupporterStatus

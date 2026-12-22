@@ -93,12 +93,14 @@
     <string name="event_none">今後のイベントはありません</string>
     <string name="event_none_hint">イベントを作成して、みんなを招待しましょう。</string>
     <string name="event_none_mine">主催しているイベントはありません</string>
+    <string name="event_none_past">終了したイベントはありません</string>
     <string name="event_not_eligible">主催者はボイスルームを開けません</string>
     <string name="event_open_room">ボイスルームを開く</string>
     <string name="event_organizer">主催者</string>
     <string name="event_organizer_only">主催者</string>
     <string name="event_organizes">主催者</string>
     <string name="event_other">その他</string>
+    <string name="event_past">終了</string>
     <string name="event_places">場所</string>
     <string name="event_post">投稿</string>
     <string name="event_public_event">公開</string>

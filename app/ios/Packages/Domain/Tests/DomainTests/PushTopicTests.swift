@@ -10,6 +10,7 @@ struct PushTopicTests {
             let types: [String]
         }
         let topics: [Topic]
+        let later: [String]
     }
 
     @Test func theTopicsAreTheSharedOnes() throws {
@@ -17,7 +18,9 @@ struct PushTopicTests {
         let topics = PushTopic.allCases.map { Fixture.Topic(id: $0.rawValue, types: $0.kinds.map(\.rawValue)) }
         #expect(topics == fixture.topics)
         let types = topics.flatMap(\.types)
-        #expect(types.count <= 32 && Set(types).count == types.count)
+        #expect(types.count <= 128 && Set(types).count == types.count)
+        #expect(PushTopic.later.map(\.rawValue) == fixture.later)
+        #expect(types.count - fixture.later.count == 32)
     }
 
     @Test func aMutedTopicLeavesItsTypesOut() {

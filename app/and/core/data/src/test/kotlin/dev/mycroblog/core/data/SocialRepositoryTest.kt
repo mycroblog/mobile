@@ -38,6 +38,7 @@ class SocialRepositoryTest {
     private var serverFailed = false
     private var newest = listOf(3, 2)
     private var next = true
+    private val followed = mutableListOf<String?>()
     private val conversation = FakeMy.id(21)
     private var unread = true
     private lateinit var preferences: ReaderPreferences
@@ -83,6 +84,7 @@ class SocialRepositoryTest {
 
             "accounts/search" -> {
                 assertEquals(query, FakeMy.queryValue(request, "q"))
+                followed += FakeMy.queryValue(request, "following")
                 """{"items":[${FakeMy.status(3).getValue("account")}]}"""
             }
 
@@ -192,6 +194,17 @@ class SocialRepositoryTest {
         val relation = page.relationships.getValue(page.accounts.single().id)
         assertTrue(relation.following)
         assertFalse(relation.showBoosts)
+    }
+
+    @Test
+    fun aSearchAmongTheFollowedIsOneOfItsOwn() = runBlocking {
+        val all = SocialFeed(SocialKind.SEARCH_ACCOUNTS, query)
+        val some = all.copy(followed = true)
+        assertEquals(TimelineLoad.Loaded, repository.load(context, some))
+        assertEquals(1, repository.observe(context, some).first().accounts.size)
+        assertFalse(repository.observe(context, all).first().loaded)
+        assertEquals(TimelineLoad.Loaded, repository.load(context, all))
+        assertEquals(listOf("true", null), followed)
     }
 
     @Test

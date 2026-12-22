@@ -8,6 +8,9 @@ public protocol NotificationSource: TimelineSource {
     func updateNotificationMarker(through id: String, in context: ReaderContext) async throws -> NotificationMarker
     func dismissNotification(_ id: String, in context: ReaderContext) async throws
     func readNotification(_ id: String, in context: ReaderContext) async throws
+    /// These two take 100 at most and change all or none. A server before 0.4.1 does not have them.
+    func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws
+    func readNotifications(_ ids: [String], in context: ReaderContext) async throws
 }
 
 extension RemoteTimelineSource: NotificationSource {
@@ -35,6 +38,14 @@ extension RemoteTimelineSource: NotificationSource {
 
     public func readNotification(_ id: String, in context: ReaderContext) async throws {
         try await client(of: context).readNotification(id)
+    }
+
+    public func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws {
+        try await client(of: context).dismissNotifications(ids)
+    }
+
+    public func readNotifications(_ ids: [String], in context: ReaderContext) async throws {
+        try await client(of: context).readNotifications(ids)
     }
 }
 
@@ -101,7 +112,11 @@ extension TimelineSync {
 
     @concurrent public func dismissNotifications(_ ids: [String], in context: ReaderContext) async throws {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return }
-        let failures = await Self.send(ids) { try await source.dismissNotification($0, in: context) }
+        let failures = await Self.change(ids) {
+            try await source.dismissNotifications($0, in: context)
+        } single: {
+            try await source.dismissNotification($0, in: context)
+        }
         let gone = ids.filter { failures[$0] == nil }
         if !gone.isEmpty {
             let marker = try? await source.notificationMarker(in: context)
@@ -116,7 +131,12 @@ extension TimelineSync {
     @concurrent public func readNotifications(_ ids: [String], in context: ReaderContext) async throws -> Set<String> {
         guard context.isSignedIn, let source = source as? any NotificationSource else { return [] }
         try await store.setNotifications(ids, read: true, in: context)
-        let failed = Set(await Self.send(ids) { try await source.readNotification($0, in: context) }.keys)
+        let failures = await Self.change(ids) {
+            try await source.readNotifications($0, in: context)
+        } single: {
+            try await source.readNotification($0, in: context)
+        }
+        let failed = Set(failures.keys)
         let read = ids.filter { !failed.contains($0) }
         let marker = read.isEmpty ? nil : try? await source.notificationMarker(in: context)
         try await updates.run { [store] in
@@ -128,7 +148,28 @@ extension TimelineSync {
         return failed
     }
 
-    /// The server takes one notification per request. A few run side by side, and the account's queue stays free.
+    /// The failures of a change of `ids`. The server changes all or none: when it does not know one of them any more,
+    /// or as a server before 0.4.1 no request for several, each is sent on its own.
+    private static func change(
+        _ ids: [String], together: ([String]) async throws -> Void,
+        single: @escaping @Sendable (String) async throws -> Void
+    ) async -> [String: any Error] {
+        var failures: [String: any Error] = [:]
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            let batch = Array(ids[start..<min(start + 100, ids.count)])
+            do {
+                guard batch.count > 1 else { throw TimelineLoadError.notFound }
+                try await together(batch)
+            } catch TimelineLoadError.notFound, TimelineLoadError.invalidAnswer, TimelineLoadError.problem(_, 405) {
+                failures.merge(await send(batch, single)) { $1 }
+            } catch {
+                for id in batch { failures[id] = error }
+            }
+        }
+        return failures
+    }
+
+    /// One request per notification. A few run side by side, and the account's queue stays free.
     private static func send(
         _ ids: [String], _ request: @escaping @Sendable (String) async throws -> Void
     ) async -> [String: any Error] {
@@ -139,6 +180,9 @@ extension TimelineSync {
                 group.addTask {
                     do {
                         try await request(id)
+                        return (id, nil)
+                    } catch TimelineLoadError.notFound {
+                        // One that is gone needs no change any more.
                         return (id, nil)
                     } catch { return (id, error) }
                 }

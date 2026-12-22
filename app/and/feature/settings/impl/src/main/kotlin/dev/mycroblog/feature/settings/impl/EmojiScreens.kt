@@ -1,6 +1,7 @@
 package dev.mycroblog.feature.settings.impl
 
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -120,6 +123,7 @@ internal fun OwnEmojiScreen(model: AccountToolsViewModel, origin: String, up: ()
     if (asking) {
         val emoji = state.value?.emojis?.items?.firstOrNull { it.id == replacing }
         EmojiRequestForm(
+            model,
             emoji,
             replacing,
             state.saves[AccountToolsViewModel.NEW],
@@ -261,6 +265,7 @@ internal fun aliasesOf(text: String): List<String> =
 /** Asks the server's staff for a new emoji, or for a new image of [emoji], whose id is [replacing]. */
 @Composable
 private fun EmojiRequestForm(
+    model: AccountToolsViewModel,
     emoji: OwnEmoji?,
     replacing: String?,
     save: Save?,
@@ -273,6 +278,13 @@ private fun EmojiRequestForm(
         if (uri?.scheme == "content") image = uri
     }
     LaunchedEffect(save) { if (save == Save.Done) onClose() }
+    val limit by produceState<Long?>(null) { value = model.emojiImageLimit() }
+    val tooLarge by produceState(false, image, limit) {
+        value = false
+        val file = image
+        val bytes = limit
+        if (file != null && bytes != null) value = model.isLarger(file.toString(), bytes)
+    }
     val submission = EmojiSubmission(code.trim(), replacing)
     val sending = save == Save.Sending
     FormDialog(onClose) {
@@ -288,7 +300,7 @@ private fun EmojiRequestForm(
             ),
             confirm = stringResource(R.string.emoji_send),
             changed = code.isNotEmpty() || image != null,
-            canConfirm = submission.valid && image != null,
+            canConfirm = submission.valid && image != null && !tooLarge,
             onConfirm = { image?.let { onSubmit(submission, it) } },
             onClose = onClose,
             sending = sending,
@@ -330,10 +342,15 @@ private fun EmojiRequestForm(
                 Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.padding(end = 8.dp).size(18.dp))
                 Text(stringResource(if (picked == null) R.string.emoji_pick else R.string.emoji_pick_other))
             }
+            val size = limit?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
             Text(
-                stringResource(R.string.emoji_image_rule),
+                when {
+                    size == null -> stringResource(R.string.emoji_image_rule)
+                    tooLarge -> stringResource(R.string.emoji_image_too_large, size)
+                    else -> stringResource(R.string.emoji_image_rule_size, size)
+                },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (tooLarge) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
