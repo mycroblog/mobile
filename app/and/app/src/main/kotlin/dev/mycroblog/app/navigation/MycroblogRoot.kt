@@ -4,6 +4,9 @@ import android.Manifest.permission.RECORD_AUDIO
 import android.content.pm.PackageManager
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -463,7 +466,13 @@ private fun ContextRoot(
                     predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
                 )
             } else {
-                NavDisplay(shown, sceneStrategies = listOf(listDetail), onBack = state::back)
+                NavDisplay(
+                    shown,
+                    sceneStrategies = listOf(listDetail),
+                    onBack = state::back,
+                    transitionSpec = { fadeThrough() },
+                    popTransitionSpec = { fadeThrough() },
+                )
             }
         }
     }
@@ -519,6 +528,13 @@ private fun ContextRoot(
         )
     }
 }
+
+/** One screen fades out before the next fades in, so that what stands in the same place never shows through. */
+private fun fadeThrough() =
+    fadeIn(tween(FADE_IN_MILLIS, delayMillis = FADE_OUT_MILLIS)) togetherWith fadeOut(tween(FADE_OUT_MILLIS))
+
+private const val FADE_OUT_MILLIS = 90
+private const val FADE_IN_MILLIS = 210
 
 /** The sign-in that waits only for its account to be read, when this is how it ended. */
 private val SignInStatus.Finished.accountUnread: SignInFailure.AccountUnread?

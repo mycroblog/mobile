@@ -98,10 +98,12 @@ class RootNavigationState(
 
     /**
      * What the Up button of the screen of [key] does, or null when it has none: a screen above the root of its
-     * destination goes back, and so does the root of a destination opened from the "More" list.
+     * destination goes back, and so does the root of a destination opened from the "More" list. The answer does not
+     * depend on what is selected, since a screen asks again while it leaves for another destination.
      */
     fun navigateUp(key: NavKey): (() -> Unit)? {
-        val hasUp = key != MoreKey && (selected.key != key || selected in moreItems)
+        val root = TopLevelDestination.entries.firstOrNull { it.key == key }
+        val hasUp = key != MoreKey && (root == null || root in moreItems)
         return if (hasUp) ::back else null
     }
 
