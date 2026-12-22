@@ -24,23 +24,23 @@ dependencies {
 
 /** The emoji that both apps offer and their license, in the assets as `shared/emoji` has them. */
 abstract class EmojiAssets
-    @Inject
-    constructor(private val files: FileSystemOperations) : DefaultTask() {
-        @get:InputFiles
-        @get:PathSensitive(PathSensitivity.NAME_ONLY)
-        abstract val emoji: ConfigurableFileCollection
+@Inject
+constructor(private val files: FileSystemOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val emoji: ConfigurableFileCollection
 
-        @get:OutputDirectory
-        abstract val assets: DirectoryProperty
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
 
-        @TaskAction
-        fun copy() {
-            files.sync {
-                from(emoji)
-                into(assets.dir("emoji"))
-            }
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(emoji)
+            into(assets.dir("emoji"))
         }
     }
+}
 
 val emojiAssets = tasks.register<EmojiAssets>("emojiAssets") {
     val shared = layout.settingsDirectory.dir("../../shared/emoji")
