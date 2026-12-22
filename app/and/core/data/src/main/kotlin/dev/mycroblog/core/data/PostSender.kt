@@ -27,8 +27,10 @@ import dev.mycroblog.core.api.problem
 import dev.mycroblog.core.data.store.OutboxEntity
 import dev.mycroblog.core.model.DeliveryKind
 import dev.mycroblog.core.model.DraftMedia
+import dev.mycroblog.core.model.NO_LANGUAGE
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostFailure
+import dev.mycroblog.core.model.chosenLanguage
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeoutConfig
@@ -143,7 +145,8 @@ internal class PostSender(
 
     private suspend fun edit(draft: PostDraft, media: List<StatusMediaItem>): Status {
         val id = UUID.fromString(checkNotNull(draft.editedPostId))
-        val language = draft.language.trim().ifEmpty { null }
+        // An edit without a language would take the account's default.
+        val language = draft.language.chosenLanguage() ?: NO_LANGUAGE
         val article = draft.article
         val api = StatusesClient(client)
         return if (article != null) {
@@ -168,7 +171,7 @@ internal class PostSender(
     }
 
     private suspend fun publish(draft: PostDraft, media: List<StatusMediaItem>): Status {
-        val language = draft.language.trim().ifEmpty { null }
+        val language = draft.language.chosenLanguage()
         val poll = draft.poll?.let { PollInput(it.options, it.seconds, it.multiple, it.hideTotals) }
         draft.eventId?.let { board ->
             val request = EventBoardPostCreate(

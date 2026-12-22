@@ -23,6 +23,7 @@ import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.PostingDefaults
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.newPostLanguage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import java.util.UUID
@@ -52,10 +53,15 @@ class ComposerRepository @Inject constructor(
             authorizedClient(engine, checkNotNull(accounts.session(reader))).use { block(it) }
         }
 
-    override suspend fun cached(reader: ReaderContext) = accounts.posting(reader) ?: PostingDefaults()
+    override suspend fun cached(reader: ReaderContext) = resolved(observed(reader))
+
+    private suspend fun observed(reader: ReaderContext) = accounts.posting(reader) ?: PostingDefaults()
+
+    private fun resolved(defaults: PostingDefaults) =
+        defaults.copy(language = defaults.newPostLanguage(accounts.deviceLocale()))
 
     override suspend fun defaults(reader: ReaderContext): PostingDefaults {
-        val cached = cached(reader)
+        val cached = observed(reader)
         val latest = request(reader) { client ->
             coroutineScope {
                 val credentials = async { AccountsClient(client).verifyAccountCredentials().value() }
@@ -104,7 +110,7 @@ class ComposerRepository @Inject constructor(
             }
         }
         if (latest != cached) accounts.cachePosting(reader, latest)
-        return latest
+        return resolved(latest)
     }
 
     override suspend fun emoji(reader: ReaderContext) = request(reader) { client ->

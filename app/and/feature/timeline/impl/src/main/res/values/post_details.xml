@@ -33,4 +33,5 @@
     <string name="post_reactions_all">All</string>
     <string name="post_translate_to">Translate to %1$s</string>
     <string name="post_translated">%1$s to %2$s</string>
+    <string name="post_translated_to">Translated to %1$s</string>
 </resources>

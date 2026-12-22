@@ -258,6 +258,51 @@ class ComposeViewModelTest {
         assertEquals("Later" to Delivery(DeliveryKind.SCHEDULE, time), outbox.queue.single())
     }
 
+    @Test
+    fun aDraftWithoutALanguageShowsThatOfNewPostsAndStaysAsItWas() {
+        for (language in listOf("", "und")) {
+            val stored = PostDraft("Old", language = language, serverVersion = "v1", serverDraftId = "draft")
+            server.read = { ServerDraft("draft", stored, null, 0, null, null) }
+            editing(ComposeKey(origin, "me", serverDraftId = "draft")) { editor ->
+                assertEquals("en", editor.language)
+                composer.answer.complete(PostingDefaults(language = "ja"))
+                assertEquals("ja", editor.language)
+                assertEquals(stored, editor.draft)
+                editor.close()
+                assertNull(editor.leaving)
+                assertTrue(editor.closed)
+            }
+            composer.answer = CompletableDeferred()
+            outbox.drafts["unsent:1"] = PostDraft("Again", language = language)
+            editing(ComposeKey(origin, "me", recoveryId = "unsent:1")) { assertEquals("en", it.language) }
+        }
+    }
+
+    @Test
+    fun aSharedTextStartsWithTheLanguageOfNewPosts() {
+        outbox.drafts["share:1"] = PostDraft("Look", incoming = true)
+        editing(ComposeKey(origin, "me", shareId = "share:1")) { assertEquals("en", it.draft?.language) }
+    }
+
+    @Test
+    fun anEditedPostWithoutALanguageKeepsNoneUntilOneIsChosen() {
+        for (language in listOf("", "und")) {
+            server.source = PostDraft("Old", language = language, editedPostId = "post")
+            editing(ComposeKey(origin, "me", editPostId = "post")) { editor ->
+                assertNull(editor.language)
+                editor.close()
+                assertNull(editor.leaving)
+                assertTrue(editor.closed)
+            }
+        }
+        editing(ComposeKey(origin, "me", editPostId = "post")) { editor ->
+            editor.edit(checkNotNull(editor.draft).copy(language = "fr"))
+            assertEquals("fr", editor.language)
+            editor.send()
+            assertEquals("fr", outbox.sent.single().language)
+        }
+    }
+
     private class FakeOutbox : PostOutbox {
         val drafts = mutableMapOf<String?, PostDraft>()
         val sent = mutableListOf<PostDraft>()
@@ -317,9 +362,9 @@ class ComposeViewModelTest {
     }
 
     private class FakeComposer : ComposerSource {
-        val answer = CompletableDeferred<PostingDefaults>()
+        var answer = CompletableDeferred<PostingDefaults>()
 
-        override suspend fun cached(reader: ReaderContext) = PostingDefaults()
+        override suspend fun cached(reader: ReaderContext) = PostingDefaults(language = "en")
         override suspend fun defaults(reader: ReaderContext) = answer.await()
         override suspend fun emoji(reader: ReaderContext): List<PickerEmoji> = emptyList()
         override suspend fun target(reader: ReaderContext, id: String?, uri: String?): TimelinePost? = null

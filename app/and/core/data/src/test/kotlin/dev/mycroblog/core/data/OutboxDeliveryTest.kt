@@ -8,25 +8,34 @@ import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.OAuthConfig
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.OutboxDatabase
+import dev.mycroblog.core.data.store.OutboxEntity
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.Delivery
 import dev.mycroblog.core.model.DeliveryKind
+import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostFailure
+import dev.mycroblog.core.model.PostingDefaults
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.ThreadRole
+import dev.mycroblog.core.model.VoiceSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,7 +50,7 @@ import org.junit.rules.TemporaryFolder
 class OutboxDeliveryTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private class Call(val name: String, val key: String?, val version: String?)
+    private class Call(val name: String, val key: String?, val version: String?, val body: String)
 
     private val account = SignedInAccount("https://example.social", "user", "alice", "Alice")
     private val context = account.context
@@ -55,13 +64,22 @@ class OutboxDeliveryTest {
     private var now = 1_000L
     private val draftId = FakeMy.id(50)
 
+    /** More fields of the draft on the server. */
+    private var written = ""
+
     /** Takes over the answer to a call by its name. */
     private val answers = mutableMapOf<String, suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData?>()
     private val my = FakeMy()
     private val engine = MockEngine { request ->
         val path = request.url.encodedPath.removePrefix("/api/v1")
         val name = "${request.method.value} ${path.replace(Regex("/[0-9a-f-]{36}"), "/id")}"
-        calls += Call(name, request.headers["Idempotency-Key"], request.headers["If-Match"])
+        calls +=
+            Call(
+                name,
+                request.headers["Idempotency-Key"],
+                request.headers["If-Match"],
+                request.body.toByteArray().decodeToString(),
+            )
         answers[name]?.invoke(this, request)?.let { return@MockEngine it }
         when {
             name.endsWith("/publish") || name == "POST /statuses" -> respond(
@@ -74,7 +92,7 @@ class OutboxDeliveryTest {
 
             name.contains("/drafts") -> json(
                 """{"id":"$draftId","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",""" +
-                    """"text":"Body","spoiler_text":"","sensitive":false,"visibility":"public","media":[]}""",
+                    """"text":"Body","spoiler_text":"","sensitive":false,"visibility":"public","media":[]$written}""",
                 "\"v${calls.count { it.name.startsWith("P") }}\"",
             )
 
@@ -96,6 +114,8 @@ class OutboxDeliveryTest {
     private lateinit var preferences: ReaderPreferences
     private lateinit var storage: OutboxStorage
     private lateinit var posts: PostRepository
+    private lateinit var accounts: AccountRepository
+    private lateinit var drafts: DraftRepository
 
     @Before
     fun open() = runBlocking<Unit> {
@@ -121,7 +141,7 @@ class OutboxDeliveryTest {
         val vault = MemoryVault()
         vault.write(context.key, Tokens("access", "refresh", Long.MAX_VALUE))
         val readers = ReaderRepository(engine, preferences.store)
-        val accounts = AccountRepository(
+        accounts = AccountRepository(
             engine,
             preferences.store,
             vault,
@@ -131,8 +151,9 @@ class OutboxDeliveryTest {
             CountingRevocations(),
             storage,
         )
+        accounts.deviceLocale = { Locale.forLanguageTag("ja-JP") }
         val timelines = TimelineSync(engine, cache, readers, accounts)
-        val drafts = DraftRepository(engine, accounts, storage, cache, timelines)
+        drafts = DraftRepository(engine, accounts, storage, cache, timelines)
         posts =
             PostRepository(engine, accounts, timelines, ThreadSync(engine, cache, accounts), storage, drafts) { now }
     }
@@ -255,6 +276,111 @@ class OutboxDeliveryTest {
         assertEquals(listOf(10, 11, 1, 12).map(FakeMy::id), stored.map { it.id })
         assertEquals(ThreadRole.DESCENDANT, stored[2].role)
         assertEquals(2, stored[2].depth)
+    }
+
+    private fun Call.language() = Json.parseToJsonElement(body).jsonObject["language"]?.jsonPrimitive?.content
+
+    /** The languages of the requests that wrote something with a content. */
+    private fun languages() = writes().filter { it.body.startsWith("{\"") && "text" in it.body }.map { it.language() }
+
+    @Test
+    fun aPostWithoutALanguageGoesOutInThatOfTheDevice() = runBlocking<Unit> {
+        accounts.cachePosting(context, PostingDefaults(language = "und"))
+        for (language in listOf("", "und", "fr")) {
+            posts.send(posts.enqueue(context, null, PostDraft("Hello", language = language)))
+        }
+        val later = Delivery(DeliveryKind.SCHEDULE, 9_000)
+        posts.send(posts.enqueue(context, null, PostDraft("Later", language = "und"), delivery = later))
+        assertEquals(listOf("ja", "ja", "fr", "ja"), languages())
+    }
+
+    @Test
+    fun theDefaultThatTheAccountChoseComesBeforeTheDevice() = runBlocking<Unit> {
+        accounts.cachePosting(context, PostingDefaults(language = "en"))
+        posts.send(posts.enqueue(context, null, PostDraft("Hello")))
+        posts.send(posts.enqueue(context, null, article))
+        posts.send(posts.enqueue(context, null, PostDraft("Hello", eventId = FakeMy.id(7))))
+        assertEquals(listOf("en", "en", "en"), languages())
+    }
+
+    @Test
+    fun anUnsentDraftWithoutALanguageGetsOneWhenItIsRetried() = runBlocking<Unit> {
+        val row = PostDraft("Old", language = "und")
+        val id = posts.enqueue(context, null, row, delivery = Delivery(DeliveryKind.SAVE))
+        posts.cancel(context, id)
+        assertEquals("und", posts.observe(context).first().single().draft.language)
+        posts.send(posts.enqueue(context, null, checkNotNull(posts.load(context, "unsent:$id")), "unsent:$id"))
+        assertEquals(listOf("ja"), languages())
+    }
+
+    @Test
+    fun aRetryWritesTheMissingLanguageIntoTheDraftThatWasSavedAlready() = runBlocking<Unit> {
+        val draft = storeJson().encodeToString(PostDraft("Old", serverDraftId = draftId, serverVersion = "\"v0\""))
+        queue.posts().insert(
+            OutboxEntity("old", context.key, null, draft, 0, failure = PostFailure.REJECTED.name, saved = true),
+        )
+        posts.retry(context, "old")
+        assertTrue(posts.send(posts.observe(context).first().single().id))
+        assertEquals(listOf("PUT /drafts/id", "POST /drafts/id/publish"), writes().map { it.name })
+        assertEquals(listOf("ja"), languages())
+    }
+
+    @Test
+    fun anEditOfAPostWithoutALanguageSaysThatItHasNone() = runBlocking<Unit> {
+        accounts.cachePosting(context, PostingDefaults(language = "en"))
+        val edit = Delivery(DeliveryKind.EDIT)
+        val draft = PostDraft("Second", editedPostId = FakeMy.id(1))
+        posts.send(posts.enqueue(context, null, draft, delivery = edit))
+        posts.send(posts.enqueue(context, null, draft.copy(article = ArticleDraft("Title")), delivery = edit))
+        posts.send(posts.enqueue(context, null, draft.copy(language = "fr"), delivery = edit))
+        assertEquals(listOf("und", "und", "fr"), languages())
+    }
+
+    @Test
+    fun aDraftOfTheServerGetsALanguageBeforeItGoesOutFromTheList() = runBlocking<Unit> {
+        drafts.act(context, draftId, DraftAction.Publish, "a")
+        drafts.act(context, draftId, DraftAction.Schedule(9_000), "b")
+        assertEquals(
+            listOf("PUT /drafts/id", "POST /drafts/id/publish", "PUT /drafts/id", "PUT /drafts/id/schedule"),
+            writes().map { it.name },
+        )
+        assertEquals(listOf("ja", "ja"), languages())
+        assertEquals("\"v0\"", writes().first().version)
+
+        calls.clear()
+        written = ""","language":"fr""""
+        drafts.act(context, draftId, DraftAction.Publish, "c")
+        written = ""
+        drafts.act(context, draftId, DraftAction.Schedule(null), "d")
+        assertEquals(listOf("POST /drafts/id/publish", "DELETE /drafts/id/schedule"), writes().map { it.name })
+    }
+
+    @Test
+    fun aRepeatedPublishOfADraftThatIsGoneStillAsksForItsAnswer() = runBlocking<Unit> {
+        answers["GET /drafts/id"] = { respond("", HttpStatusCode.NotFound) }
+        drafts.act(context, draftId, DraftAction.Publish, "a")
+        assertEquals("a", writes().single().key)
+    }
+
+    @Test
+    fun theComposerNeverStartsWithoutALanguageAndTheDefaultStaysAsItIs() = runBlocking<Unit> {
+        val composer = ComposerRepository(accounts, engine)
+        assertEquals("ja", composer.cached(context).language)
+        accounts.cachePosting(context, PostingDefaults(language = "und"))
+        assertEquals("ja", composer.cached(context).language)
+        // The answers of this server tell nothing new.
+        assertEquals("ja", composer.defaults(context).language)
+        assertEquals("und", accounts.posting(context)?.language)
+    }
+
+    @Test
+    fun thePostOfAVoiceRoomHasALanguage() = runBlocking<Unit> {
+        val rooms = VoiceRepository(engine, accounts, cache)
+        for (language in listOf("und", "fr")) {
+            runCatching { rooms.open(context, VoiceSettings("Room", post = "Come in", postLanguage = language)) }
+        }
+        val sent = writes().map { Json.parseToJsonElement(it.body).jsonObject.getValue("post").jsonObject }
+        assertEquals(listOf("ja", "fr"), sent.map { it.getValue("language").jsonPrimitive.content })
     }
 
     private fun threadEngine() = MockEngine { request ->

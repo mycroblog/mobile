@@ -111,6 +111,17 @@ class AccountToolRepositoryTest {
     }
 
     @Test
+    fun theLanguageOfPostsCanFollowTheDeviceAgain() = signedIn {
+        body = PREFERENCES
+        assertEquals("ja", tools.change(context, PreferenceChange.PostLanguage("ja")).postLanguage)
+        body = PREFERENCES.replace("\"default_post_language\":\"ja\"", "\"default_post_language\":\"und\"")
+
+        assertNull(tools.change(context, PreferenceChange.PostLanguage(null)).postLanguage)
+
+        assertEquals(listOf("ja", "und").map { """{"default_post_language":"$it"}""" }, sent)
+    }
+
+    @Test
     fun aRefusalSaysWhatTheServerSaid() = signedIn {
         status = HttpStatusCode.UnprocessableEntity
         body = """{"type":"about:blank","title":"Invalid request","status":422,"detail":"Not a time zone."}"""

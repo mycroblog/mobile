@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.LanguageSearch
-import dev.mycroblog.core.designsystem.LanguageSheet
 import dev.mycroblog.core.designsystem.RadioRow
 import dev.mycroblog.core.designsystem.SearchSheet
 import dev.mycroblog.core.designsystem.SectionHeader
@@ -147,35 +146,30 @@ private fun LazyListScope.reading(
 private fun LazyListScope.region(model: AccountToolsViewModel, preferences: AccountPreferences) {
     val display = preferences.display
     item {
-        LanguageRow(R.string.pref_locale, display.language, device = true) {
-            model.change(PreferenceChange.Language(it.ifEmpty { null }))
+        LanguageRow(R.string.pref_locale, display.language) {
+            model.change(PreferenceChange.Language(it))
         }
     }
     item { ZoneRow(display.zone) { model.change(PreferenceChange.Zone(it)) } }
 }
 
-/** One language. With [device], null follows the device, and the choice of it is the empty string. */
+/** One language. Null follows the device. */
 @Composable
-private fun LanguageRow(@StringRes title: Int, selected: String?, device: Boolean = false, choose: (String) -> Unit) {
+private fun LanguageRow(@StringRes title: Int, selected: String?, choose: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val follows = stringResource(R.string.pref_device)
     ValueRow(stringResource(title), selected?.let { languageName(it) } ?: follows) { open = true }
     if (!open) return
-    val first = listOfNotNull(selected) + deviceLanguages()
-    if (!device) {
-        LanguageSheet(selected.orEmpty(), first, choose) { open = false }
-    } else {
-        val pick = { language: String ->
-            open = false
-            choose(language)
-        }
-        LanguageSearch(
-            first,
-            close = { open = false },
-            header = { DeviceChoice(follows, selected == null) { pick("") } },
-        ) { tag ->
-            RadioRow(languageName(tag), tag == selected, Modifier.padding(horizontal = 16.dp)) { pick(tag) }
-        }
+    val pick = { language: String? ->
+        open = false
+        choose(language)
+    }
+    LanguageSearch(
+        listOfNotNull(selected) + deviceLanguages(),
+        close = { open = false },
+        header = { DeviceChoice(follows, selected == null) { pick(null) } },
+    ) { tag ->
+        RadioRow(languageName(tag), tag == selected, Modifier.padding(horizontal = 16.dp)) { pick(tag) }
     }
 }
 

@@ -184,7 +184,7 @@ internal fun ComposerOptions(view: ComposeViewModel, draft: PostDraft, close: ()
             OptionRow(
                 Icons.Outlined.Language,
                 R.string.compose_language,
-                if (draft.language.isBlank()) stringResource(R.string.drafts_default) else languageName(draft.language),
+                view.language?.let { languageName(it) } ?: stringResource(R.string.compose_language_none),
             ) { language = true }
             if (!view.editing && !view.board) {
                 if (!view.conflict && draft.scheduledAt == null) {
@@ -197,8 +197,8 @@ internal fun ComposerOptions(view: ComposeViewModel, draft: PostDraft, close: ()
         }
     }
     if (language) {
-        val first = listOf(draft.language, view.defaults.language) + deviceLanguages()
-        LanguageSheet(draft.language, first, { view.edit(draft.copy(language = it)) }) { language = false }
+        val first = listOfNotNull(view.language, view.defaults.language) + deviceLanguages()
+        LanguageSheet(view.language.orEmpty(), first, { view.edit(draft.copy(language = it)) }) { language = false }
     }
     if (schedule) {
         ScheduleDialog(view.defaults, null, {

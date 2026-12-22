@@ -43,6 +43,7 @@ import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerDraft
 import dev.mycroblog.core.model.ServerDrafts
+import dev.mycroblog.core.model.chosenLanguage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpSend
@@ -139,7 +140,7 @@ internal fun PostDraft.request(reply: String?, items: List<StatusMediaItem>) = D
     text = text,
     spoilerText = spoilerText.ifBlank { null },
     sensitive = sensitive,
-    language = language.ifBlank { null },
+    language = language.chosenLanguage(),
     visibility = Visibility.valueOf(visibility.name),
     inReplyToId = reply,
     quotedStatusId = quotedStatusId,
@@ -309,6 +310,20 @@ class DraftRepository @Inject constructor(
             stored.copy(draft = stored.draft.copy(serverVersion = etag))
         }
 
+    /** Writes the language of a new post into the draft [id] that has none, before it goes out as it is. */
+    private suspend fun giveLanguage(reader: ReaderContext, client: HttpClient, id: UUID, key: String) {
+        val drafts = DraftClient(client)
+        val answer = drafts.api.getDraft(id)
+        // A repeated request may find the draft published already, which its own answer tells.
+        if (((answer as? NetworkResult.Failure)?.error as? NetworkError.Http)?.statusCode == 404) return
+        val stored = answer.draftResult()
+        if (stored.language.chosenLanguage() != null) return
+        val draft = stored.model().draft.copy(language = accounts.newPostLanguage(reader))
+        val media = stored.article?.cover?.let(::listOf) ?: stored.media
+        val body = draft.request(stored.inReplyToId?.toString(), media)
+        drafts.save(body, id, checkNotNull(drafts.etag), "$key:language").draftResult()
+    }
+
     override suspend fun act(reader: ReaderContext, id: String, action: DraftAction, key: String) {
         val uuid = UUID.fromString(id)
         when (action) {
@@ -318,7 +333,10 @@ class DraftRepository @Inject constructor(
             }
 
             DraftAction.Publish -> {
-                val post = change(reader) { DraftsClient(it).publishDraft(uuid, key).draftResult() }
+                val post = change(reader) {
+                    giveLanguage(reader, it, uuid, key)
+                    DraftsClient(it).publishDraft(uuid, key).draftResult()
+                }
                 gone(reader, id)
                 timelines.published(reader, post)
             }
@@ -332,6 +350,7 @@ class DraftRepository @Inject constructor(
                     ) {
                         api.unscheduleDraft(uuid, key)
                     } else {
+                        giveLanguage(reader, client, uuid, key)
                         api.scheduleDraft(time, uuid, key)
                     }
                     result.draftResult()
@@ -352,7 +371,7 @@ class DraftRepository @Inject constructor(
         PostDraft(
             text = source.text,
             spoilerText = source.spoilerText,
-            language = source.language.takeUnless { it == "und" }.orEmpty(),
+            language = source.language.chosenLanguage().orEmpty(),
             sensitive = current.sensitive,
             visibility = PostVisibility.valueOf(current.visibility.name),
             article = article?.let { ArticleDraft(it.title, it.summary, it.tags.joinToString(" ")) },

@@ -109,7 +109,6 @@
     <string name="voice_tag_limit">Too many hashtags (limit: %1$d)</string>
     <string name="voice_capacity_error">Enter 2 or more</string>
     <string name="voice_capacity_hint">Leave empty for the limit of the server</string>
-    <string name="voice_language_default">Default for your posts</string>
     <plurals name="voice_people">
         <item quantity="one">%1$d person</item>
         <item quantity="other">%1$d people</item>

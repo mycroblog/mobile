@@ -45,7 +45,7 @@ data class PickerEmoji(
 }
 
 interface ComposerSource {
-    /** The defaults observed last, without a request. */
+    /** The defaults observed last, without a request. Their language is that of a new post, never empty. */
     suspend fun cached(reader: ReaderContext): PostingDefaults
 
     suspend fun defaults(reader: ReaderContext): PostingDefaults
