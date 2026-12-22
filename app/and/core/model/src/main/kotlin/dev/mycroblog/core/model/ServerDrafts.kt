@@ -1,6 +1,7 @@
 package dev.mycroblog.core.model
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -8,11 +9,23 @@ data class ArticleDraft(val title: String = "", val summary: String = "", val ta
     val hashtags: List<String> get() = tags.split(' ', ',', '\n').filter { it.isNotBlank() }
 }
 
+/** What makes a post an article. Its [body] is empty where the server sent the summary alone. */
 @Serializable
-data class Article(val title: String, val summary: String, val body: String)
+data class Article(
+    val title: String,
+    val summary: String,
+    @SerialName("blocks") val body: List<ContentBlock> = emptyList(),
+) {
+    /** The images in the body, as the media viewer goes through them after the cover. */
+    val images: List<Media>
+        get() = body.mapNotNull { it.image }.map { image ->
+            val ratio = image.height?.let { height -> image.width?.toFloat()?.div(height) }
+            Media(MediaType.IMAGE, image.description, image.url, null, ratio, image.url, image.url)
+        }
+}
 
 data class ArticlePreview(
-    val html: String,
+    val body: List<ContentBlock>,
     val summary: String,
     val bytes: Int,
     val maxBytes: Int,

@@ -44,8 +44,14 @@ class MediaViewerViewModel @AssistedInject constructor(@Assisted key: MediaViewe
     init {
         viewModelScope.launch {
             repository.post(key.context, key.postId).collect { post ->
-                state.update { it.copy(post = post, read = true) }
+                state.update { it.copy(post = post?.withArticleImages(), read = true) }
             }
         }
     }
+}
+
+/** The post with the images in its article after its cover, as [ArticleBody] counts them. */
+private fun TimelinePost.withArticleImages(): TimelinePost {
+    val images = post.article?.images.orEmpty()
+    return if (images.isEmpty()) this else copy(post = post.copy(media = post.media + images))
 }

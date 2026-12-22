@@ -4,14 +4,16 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The content of the shared fixtures, in the shape shared/fixtures/post-content/cases.json describes, as the types of
- * this module: a run has `text` or `emoji`, optional `styles` and an optional `link`; a block has a `type` and `runs`.
- * An unknown name fails the test that reads it.
+ * this module: a run has `text` or `emoji`, optional `styles` and an optional `link`; a block has a `type` and what
+ * a block of that type has. An unknown name fails the test that reads it.
  */
 object ContentJson {
     fun emojis(array: JsonArray): List<CustomEmoji> = array.map { element ->
@@ -23,7 +25,26 @@ object ContentJson {
 
     fun blocks(array: JsonArray): List<ContentBlock> = array.map { element ->
         val block = element.jsonObject
-        ContentBlock(BlockType.valueOf(block.text("type").uppercase()), runs(block.getValue("runs").jsonArray))
+        ContentBlock(
+            type = BlockType.valueOf(block.text("type").uppercase()),
+            runs = block["runs"]?.let { runs(it.jsonArray) }.orEmpty(),
+            level = block["level"]?.jsonPrimitive?.int,
+            image = block["src"]?.jsonPrimitive?.content?.let { source ->
+                ContentImage(
+                    source,
+                    block["alt"]?.jsonPrimitive?.content,
+                    block["width"]?.jsonPrimitive?.int,
+                    block["height"]?.jsonPrimitive?.int,
+                )
+            },
+            rows = block["rows"]?.jsonArray.orEmpty().map { row ->
+                row.jsonArray.map { element ->
+                    val cell = element.jsonObject
+                    val header = cell["header"]?.jsonPrimitive?.boolean == true
+                    ContentCell(header, runs(cell.getValue("runs").jsonArray))
+                }
+            },
+        )
     }
 
     private fun run(run: JsonObject): ContentRun {

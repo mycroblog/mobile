@@ -49,22 +49,40 @@ enum ContentJSON {
         }
     }
 
-    /// A block: its type (`paragraph`, `quote`, `code` or `list_item`) and its runs.
+    /// A cell of a table: its runs, and whether it is a header.
+    struct Cell: Decodable, Hashable, Sendable {
+        let header: Bool?
+        let runs: [Run]
+    }
+
+    /// A block: its type, and what a block of that type has.
     struct Block: Decodable, Hashable, Sendable, CustomStringConvertible {
         let type: String
-        let runs: [Run]
-
-        init(type: String, runs: [Run]) {
-            self.type = type
-            self.runs = runs
-        }
+        let runs: [Run]?
+        let level: Int?
+        let src: String?
+        let alt: String?
+        let width: Int?
+        let height: Int?
+        let rows: [[Cell]]?
 
         /// The block as the client made it.
         init(_ block: ContentBlock) {
-            self.init(type: block.kind.rawValue, runs: block.runs.map(Run.init))
+            type = block.kind.rawValue
+            runs = block.runs.isEmpty ? nil : block.runs.map(Run.init)
+            level = block.level
+            src = block.image?.url.absoluteString
+            alt = block.image?.description
+            width = block.image?.width
+            height = block.image?.height
+            rows = block.rows?.map { row in
+                row.map { Cell(header: $0.isHeader ? true : nil, runs: $0.runs.map(Run.init)) }
+            }
         }
 
-        var description: String { "\(type) \(runs)" }
+        var description: String {
+            "\(type)\(level.map { " \($0)" } ?? "") \(runs ?? []) \(src ?? "") \(alt ?? "") \(rows ?? [])"
+        }
     }
 
     /// A custom emoji of a fixture's input, as the API gives it.

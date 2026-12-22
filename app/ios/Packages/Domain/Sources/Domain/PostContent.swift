@@ -18,22 +18,80 @@ public struct CustomEmoji: Sendable, Hashable, Codable {
     }
 }
 
-/// A block of a text: a paragraph, a quote, a code block, or an item of a list.
+/// An image in a text.
+public struct ContentImage: Sendable, Hashable, Codable {
+    public var url: URL
+    /// The alternative text, or nil when the author gave none.
+    public var description: String?
+    public var width: Int?
+    public var height: Int?
+
+    public init(url: URL, description: String? = nil, width: Int? = nil, height: Int? = nil) {
+        self.url = url
+        self.description = description
+        self.width = width
+        self.height = height
+    }
+
+    /// The width divided by the height, when the text gives both.
+    public var aspectRatio: Double? {
+        guard let width, let height else { return nil }
+        return Double(width) / Double(height)
+    }
+}
+
+/// A cell of a table.
+public struct ContentCell: Sendable, Hashable, Codable {
+    public var isHeader: Bool
+    public var runs: [ContentRun]
+
+    public init(isHeader: Bool, runs: [ContentRun]) {
+        self.isHeader = isHeader
+        self.runs = runs
+    }
+}
+
+/// A block of a text: a paragraph, a heading, a quote, a code block, an item of a list, an image or a table.
 public struct ContentBlock: Sendable, Hashable, Codable {
     public enum Kind: String, Sendable, Hashable, Codable {
         case paragraph
         case quote
         case code
         case listItem = "list_item"
+        case heading
+        case image
+        case table
     }
 
     public var kind: Kind
-    /// The runs of the block, never empty.
+    /// The runs of the block, empty only for an image and a table.
     public var runs: [ContentRun]
+    /// The level of a heading, from 1 to 6.
+    public var level: Int?
+    /// The image of an image block.
+    public var image: ContentImage?
+    /// The rows of a table.
+    public var rows: [[ContentCell]]?
 
-    public init(kind: Kind, runs: [ContentRun]) {
+    public init(
+        kind: Kind, runs: [ContentRun] = [], level: Int? = nil, image: ContentImage? = nil,
+        rows: [[ContentCell]]? = nil
+    ) {
         self.kind = kind
         self.runs = runs
+        self.level = level
+        self.image = image
+        self.rows = rows
+    }
+
+    /// The runs of the block and of its cells.
+    public var allRuns: [ContentRun] { runs + (rows ?? []).joined().flatMap(\.runs) }
+
+    /// What the block reads as: an image as its description, a table as a line for each row.
+    public var plainText: String {
+        if let image { return image.description ?? "" }
+        guard let rows else { return runs.plainText }
+        return rows.map { $0.map(\.runs.plainText).joined(separator: " · ") }.joined(separator: "\n")
     }
 }
 
@@ -118,7 +176,7 @@ extension Array where Element == ContentRun {
 
 extension Array where Element == ContentBlock {
     /// What the blocks read as, one line each.
-    public var plainText: String { map(\.runs.plainText).joined(separator: "\n") }
+    public var plainText: String { map(\.plainText).joined(separator: "\n") }
 }
 
 /// Turns the content of a post into blocks of runs.
@@ -130,7 +188,7 @@ public enum PostContentParser {
         while let token = tokenizer.next() {
             builder.consume(token)
         }
-        builder.flush()
+        builder.finish()
         return builder.blocks
     }
 
@@ -139,7 +197,7 @@ public enum PostContentParser {
     public static func blocks(text: String, emojis: [CustomEmoji]) -> [ContentBlock] {
         var builder = BlockBuilder(emojis: emojis)
         builder.consume(.text(text))
-        builder.flush()
+        builder.finish()
         return builder.blocks
     }
 
@@ -182,6 +240,11 @@ private struct BlockBuilder {
     private var stack: [OpenElement] = []
     private var pending: [RawRun] = []
     private var pendingKind: ContentBlock.Kind = .paragraph
+    private var pendingLevel: Int?
+    /// The rows of the table being read, or nil outside one.
+    private var rows: [[ContentCell]]?
+    /// Whether the cell being read is a header, or nil outside a cell.
+    private var isHeaderCell: Bool?
 
     init(emojis: [CustomEmoji]) {
         self.emojis = Dictionary(emojis.map { ($0.shortcode, $0) }, uniquingKeysWith: { first, _ in first })
@@ -196,13 +259,26 @@ private struct BlockBuilder {
                 if !isHidden { appendBreak() }
                 return
             }
-            if Self.blockElements.contains(name) { flush() }
+            if name == "img" {
+                if !isHidden { append(image: attributes) }
+                return
+            }
+            if rows != nil {
+                startInTable(name)
+            } else if Self.blockElements.contains(name) {
+                flush()
+                if name == "table" { rows = [] }
+            }
             if Self.voidElements.contains(name) || selfClosing { return }
             let classes = Set((attributes["class"] ?? "").split(whereSeparator: \.isWhitespace).map(String.init))
             stack.append(OpenElement(name: name, classes: classes, href: attributes["href"]))
         case .end(let name):
             guard let index = stack.lastIndex(where: { $0.name == name }) else { return }
-            if Self.blockElements.contains(name) { flush() }
+            if rows != nil {
+                endInTable(name)
+            } else if Self.blockElements.contains(name) {
+                flush()
+            }
             let closed = stack[index...]
             if !isHidden, closed.contains(where: { $0.name == "span" && $0.classes.contains("ellipsis") }) {
                 stack.removeSubrange((index + 1)...)
@@ -210,6 +286,71 @@ private struct BlockBuilder {
             }
             stack.removeSubrange(index...)
         }
+    }
+
+    /// Ends the text, and a table left open in it.
+    mutating func finish() {
+        if rows != nil { endInTable("table") }
+        flush()
+    }
+
+    private mutating func startInTable(_ name: String) {
+        switch name {
+        case "tr":
+            endCell()
+            rows?.append([])
+        case "td", "th":
+            endCell()
+            if rows?.isEmpty == true { rows?.append([]) }
+            isHeaderCell = name == "th"
+        default:
+            if Self.blockElements.contains(name) { append(text: " ") }
+        }
+    }
+
+    private mutating func endInTable(_ name: String) {
+        switch name {
+        case "tr", "td", "th":
+            endCell()
+        case "table":
+            endCell()
+            let read = (rows ?? []).filter { !$0.isEmpty }
+            rows = nil
+            if read.joined().contains(where: { !$0.runs.isEmpty }) {
+                blocks.append(ContentBlock(kind: .table, rows: read))
+            }
+        default:
+            if Self.blockElements.contains(name) { append(text: " ") }
+        }
+    }
+
+    /// Adds the cell being read to its row; what is outside a cell is a block of its own.
+    private mutating func endCell() {
+        guard let isHeader = isHeaderCell, let last = rows?.indices.last else { return flush() }
+        let cell = ContentCell(isHeader: isHeader, runs: resolved(Self.collapsingWhitespace(pending)))
+        rows?[last].append(cell)
+        pending = []
+        isHeaderCell = nil
+    }
+
+    private mutating func append(image attributes: [String: String]) {
+        guard let source = attributes["src"], let url = URL(string: source),
+            ["http", "https"].contains(url.scheme?.lowercased())
+        else { return }
+        let description = attributes["alt"].flatMap { $0.isEmpty ? nil : $0 }
+        if rows != nil {
+            append(text: description ?? "")
+            return
+        }
+        flush()
+        var image = ContentImage(url: url, description: description)
+        if let width = attributes["width"].flatMap(Int.init), let height = attributes["height"].flatMap(Int.init),
+            width > 0, height > 0
+        {
+            image.width = width
+            image.height = height
+        }
+        blocks.append(ContentBlock(kind: .image, image: image))
     }
 
     private var isHidden: Bool {
@@ -224,6 +365,7 @@ private struct BlockBuilder {
             case "pre": return .code
             case "li": return .listItem
             case "blockquote": return .quote
+            case "h1", "h2", "h3", "h4", "h5", "h6": return .heading
             default: continue
             }
         }
@@ -253,7 +395,12 @@ private struct BlockBuilder {
     }
 
     private mutating func startIfEmpty() {
-        if pending.isEmpty { pendingKind = kind }
+        guard pending.isEmpty else { return }
+        pendingKind = kind
+        pendingLevel =
+            pendingKind == .heading
+            ? stack.last { $0.name.count == 2 && $0.name.hasPrefix("h") && $0.name != "hr" }
+                .flatMap { Int($0.name.dropFirst()) } : nil
     }
 
     private mutating func append(text: String) {
@@ -270,7 +417,13 @@ private struct BlockBuilder {
     /// Ends the block being built, if it has any runs.
     mutating func flush() {
         defer { pending = [] }
-        let raw = pendingKind == .code ? pending : Self.collapsingWhitespace(pending)
+        let runs = resolved(pendingKind == .code ? pending : Self.collapsingWhitespace(pending))
+        guard !runs.isEmpty else { return }
+        blocks.append(ContentBlock(kind: pendingKind, runs: runs, level: pendingLevel))
+    }
+
+    /// The runs of `raw`, with its emoji, those alike joined.
+    private func resolved(_ raw: [RawRun]) -> [ContentRun] {
         var runs: [ContentRun] = []
         for piece in raw where !piece.text.isEmpty {
             for run in splitEmoji(piece) {
@@ -283,8 +436,7 @@ private struct BlockBuilder {
                 }
             }
         }
-        guard !runs.isEmpty else { return }
-        blocks.append(ContentBlock(kind: pendingKind, runs: runs))
+        return runs
     }
 
     /// Collapses each stretch of whitespace to one space, drops the whitespace at both ends and around a line break.

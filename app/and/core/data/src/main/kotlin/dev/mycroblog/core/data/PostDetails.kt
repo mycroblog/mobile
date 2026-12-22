@@ -10,7 +10,6 @@ import dev.mycroblog.core.api.models.InteractionRule
 import dev.mycroblog.core.api.models.QuoteState
 import dev.mycroblog.core.api.models.StatusTranslationRequest
 import dev.mycroblog.core.api.queryValue
-import dev.mycroblog.core.model.EmojiRun
 import dev.mycroblog.core.model.PostAudience
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostDetail
@@ -20,17 +19,9 @@ import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostRule
 import dev.mycroblog.core.model.PostTranslation
 import dev.mycroblog.core.model.SocialAction
-import dev.mycroblog.core.model.TextRun
 import java.util.UUID
 
-private fun text(html: String) = PostContentParser.parseHtml(html, emptyList()).joinToString("\n") { block ->
-    block.runs.joinToString("") {
-        when (it) {
-            is TextRun -> it.text
-            is EmojiRun -> ":${it.shortcode}:"
-        }
-    }
-}
+private fun text(html: String) = PostContentParser.parseHtml(html, emptyList()).joinToString("\n") { it.plainText }
 
 private fun lines(values: List<String?>) = values.filterNotNull().filter { it.isNotBlank() }.joinToString("\n")
 

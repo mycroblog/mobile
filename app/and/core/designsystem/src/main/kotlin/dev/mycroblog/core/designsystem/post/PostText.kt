@@ -79,6 +79,12 @@ internal fun postAnnotatedString(blocks: List<ContentBlock>, colors: PostTextCol
                     ) {
                         appendRuns(block.runs, colors)
                     }
+
+                    BlockType.HEADING -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                        appendRuns(block.runs, colors)
+                    }
+
+                    BlockType.IMAGE, BlockType.TABLE -> append(block.plainText)
                 }
                 // A blank line before the next block, except between the items of a list.
                 val next = blocks.getOrNull(index + 1)?.type

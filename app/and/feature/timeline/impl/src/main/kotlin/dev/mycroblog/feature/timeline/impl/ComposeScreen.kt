@@ -75,6 +75,7 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.post.ArticleBlocks
 import dev.mycroblog.core.designsystem.post.QuotePreview
 import dev.mycroblog.core.model.EventPoll
 import dev.mycroblog.core.model.PostDraft
@@ -505,7 +506,7 @@ private fun ArticlePreviewSheet(preview: dev.mycroblog.core.model.ArticlePreview
                     preview.maxImages,
                 ),
             )
-            RenderArticle(preview.html)
+            ArticleBlocks(preview.body, emptyList())
         }
     }
 }

@@ -60,6 +60,6 @@ struct PostContentFixtureTests {
     @Test(arguments: cases.filter { $0.format == "text" })
     func plainTextRunsAreTheRunsOfItsParagraph(_ testCase: Case) {
         let runs = PostContentParser.runs(text: testCase.input, emojis: testCase.customEmoji).map(ContentJSON.Run.init)
-        #expect(runs == testCase.blocks.flatMap(\.runs), "\(testCase.name): \(runs)")
+        #expect(runs == testCase.blocks.flatMap { $0.runs ?? [] }, "\(testCase.name): \(runs)")
     }
 }

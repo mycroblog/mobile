@@ -134,9 +134,11 @@ struct RunsText: View {
     }
 }
 
-/// The blocks of a post's content: paragraphs, quotes, code blocks and list items.
+/// The blocks of a post's content.
 struct PostContentView: View {
     let blocks: [ContentBlock]
+    /// Opens an image of the text, or nil where there is no viewer.
+    var openImage: ((ContentImage) -> Void)?
 
     @ScaledMetric(relativeTo: .body) private var quoteBarWidth: CGFloat = 3
     @ScaledMetric(relativeTo: .body) private var codePadding: CGFloat = 8
@@ -147,7 +149,7 @@ struct PostContentView: View {
                 blockView(block)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Each block runs in the direction of its own text, such as right to left for Arabic.
-                    .environment(\.layoutDirection, block.runs.isRightToLeft ? .rightToLeft : .leftToRight)
+                    .environment(\.layoutDirection, block.allRuns.isRightToLeft ? .rightToLeft : .leftToRight)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,6 +181,93 @@ struct PostContentView: View {
                     .accessibilityHidden(true)
                 RunsText(runs: block.runs)
             }
+        case .heading:
+            heading(block)
+        case .image:
+            if let image = block.image { ContentImageView(image: image, open: openImage) }
+        case .table:
+            ContentTable(rows: block.rows ?? [])
+        }
+    }
+
+    /// The title of an article is above all of these.
+    @ViewBuilder private func heading(_ block: ContentBlock) -> some View {
+        let text = RunsText(runs: block.runs).accessibilityAddTraits(.isHeader)
+        switch block.level ?? 2 {
+        case 1, 2: text.font(.title2.bold()).padding(.top, 8).accessibilityHeading(.h2)
+        case 3: text.font(.title3.bold()).padding(.top, 4).accessibilityHeading(.h3)
+        case 4: text.fontWeight(.semibold).accessibilityHeading(.h4)
+        case 5: text.fontWeight(.semibold).accessibilityHeading(.h5)
+        default: text.fontWeight(.semibold).accessibilityHeading(.h6)
+        }
+    }
+}
+
+/// An image of a text, as wide as the text.
+private struct ContentImageView: View {
+    let image: ContentImage
+    let open: ((ContentImage) -> Void)?
+
+    var body: some View {
+        if let open {
+            Button {
+                open(image)
+            } label: {
+                picture
+            }
+            .buttonStyle(.plain)
+        } else {
+            picture
+        }
+    }
+
+    private var picture: some View {
+        MotionImage(url: image.url, pixels: 1600, mode: .fit) {
+            // Its place is kept before it loads, so that the text under it stays where it is read.
+            Rectangle().fill(.fill.secondary)
+                .aspectRatio(image.aspectRatio.map { CGFloat($0) } ?? 16.0 / 9.0, contentMode: .fit)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(image.description.map { Text("\(Text("Image")): \($0)") } ?? Text("Image"))
+        .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// A table whose columns share the width, and which scrolls sideways when they would be too narrow to read.
+private struct ContentTable: View {
+    let rows: [[ContentCell]]
+
+    @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var minimumColumn: CGFloat = 120
+
+    var body: some View {
+        let columns = max(1, rows.map(\.count).max() ?? 1)
+        let column = max(minimumColumn, width / CGFloat(columns))
+        ScrollView(.horizontal) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows.indices, id: \.self) { row in
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(rows[row].indices, id: \.self) { index in
+                            RunsText(runs: rows[row][index].runs)
+                                .fontWeight(rows[row][index].isHeader ? .semibold : nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.vertical, 8)
+                                .padding(.trailing, 12)
+                                .frame(width: column, alignment: .leading)
+                        }
+                    }
+                    Divider().frame(width: column * CGFloat(columns))
+                }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .font(.body)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            width = newWidth
         }
     }
 }

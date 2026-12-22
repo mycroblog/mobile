@@ -106,7 +106,7 @@ private fun Status.toPostRecord(includeQuote: Boolean = true): PostRecord {
         filterTitles = filtered.map { it.filter.title },
         contentWarning = (filtered.map { it.filter.title } + spoilerText).filter(String::isNotBlank)
             .joinToString(" · ").takeIf(String::isNotEmpty)?.let { PostContentParser.parsePlainRuns(it, emojis) },
-        article = article?.let { Article(it.title, it.summary, content) },
+        article = article?.let { Article(it.title, it.summary, PostContentParser.parseHtml(content, emojis)) },
         content =
             article?.let {
                 PostContentParser.parsePlainText(
