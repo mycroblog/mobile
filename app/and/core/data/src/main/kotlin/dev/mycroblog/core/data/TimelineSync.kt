@@ -29,6 +29,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -48,6 +49,8 @@ class TimelineSync @Inject constructor(
 ) : TimelineLoader {
     private val dao = database.timelines()
     private val writing = Mutex()
+    private val records = DecodedCache(PostRecord.serializer())
+    private val authors = DecodedCache(Account.serializer())
     internal val accountStreams = accounts?.accountStreams ?: AccountStreams { contextClient(engine, null, it) }
 
     /**
@@ -69,6 +72,7 @@ class TimelineSync @Inject constructor(
         var cursor: String? = null
         var tail = emptyList<String>()
         var trimmed = false
+        var covered = emptyList<String>()
         for (number in 1..MAX_PAGES) {
             val page = when (val result = fetch(context, timeline, cursor)) {
                 is Fetched.Page -> result.page
@@ -77,8 +81,10 @@ class TimelineSync @Inject constructor(
             // Keep the whole overlap: edits and deletions may have happened while disconnected.
             statuses += page.items
             cursor = page.nextCursor
+            if (cursor == null) covered = stored
             if (cursor == null) break
             val last = page.items.mapNotNull { positions[it.id.toString()] }.maxOrNull() ?: continue
+            covered = stored.take(last + 1)
             tail = stored.drop(last + 1)
             if (tail.isNotEmpty()) {
                 val state = dao.timeline(context.key, timeline.apiName)
@@ -87,9 +93,20 @@ class TimelineSync @Inject constructor(
             }
             break
         }
-        val ids = (statuses.map { it.id.toString() } + tail).distinct()
+        val answered = statuses.map { it.id.toString() }.distinct()
+        val ids = (keeping(hidden(context, timeline), covered, answered) + tail).distinct()
         write(context, timeline, statuses, ids, cursor, trimmed)
         return TimelineLoad.Loaded
+    }
+
+    /** The entries of [timeline] that a block or a mute hides now. */
+    private suspend fun hidden(context: ReaderContext, timeline: Timeline): Set<String> {
+        val exclusions = dao.exclusions(context).first()
+        if (exclusions.isEmpty) return emptySet()
+        return withContext(Dispatchers.Default) {
+            dao.rows(context.key, timeline.apiName).first().mapNotNull { it.toPost(records, authors) }
+                .filter { exclusions.hides(it, timeline.place) }.mapTo(mutableSetOf()) { it.id }
+        }
     }
 
     private suspend fun loadNewestPage(context: ReaderContext, timeline: Timeline): TimelineLoad {
@@ -176,7 +193,10 @@ class TimelineSync @Inject constructor(
         if (timeline == HomeTimeline) {
             accountStreams.collect(
                 context,
-                onOpen = { onRefresh(refresh(context, timeline)) },
+                onOpen = {
+                    onRefresh(refresh(context, timeline))
+                    refreshExclusions(context)
+                },
                 onEvent = { applyEvent(context, timeline, it) },
             )
             return
@@ -188,6 +208,13 @@ class TimelineSync @Inject constructor(
             onNotOffered = { onRefresh(fail(context, timeline, TimelineFailure.NotOffered)) },
             onEvent = { applyEvent(context, timeline, it) },
         )
+    }
+
+    internal suspend fun refreshExclusions(context: ReaderContext) {
+        guarded {
+            contextClient(engine, accounts, context).use { it.refreshExclusions(context, dao, accounts) }
+            TimelineLoad.Loaded
+        }
     }
 
     /** Edits affect every timeline and thread of this context. Only a new entry changes the order. */

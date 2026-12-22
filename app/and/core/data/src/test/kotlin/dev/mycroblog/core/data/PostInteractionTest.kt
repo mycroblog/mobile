@@ -134,7 +134,7 @@ class PostInteractionTest {
             assertTrue(dao.hasPost(first.key, post.id))
             assertTrue(dao.quotingPosts(first.key).isEmpty())
             assertEquals(post.id, dao.quotingPosts(second.key).single().id)
-            dao.expireQuotes(second.key, null, original.account.id.toString())
+            dao.expireQuotes(second.key, null)
             assertTrue(dao.quotingPosts(second.key).isEmpty())
         } finally {
             database.close()

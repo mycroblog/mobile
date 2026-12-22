@@ -1,8 +1,19 @@
 package dev.mycroblog.feature.voice.impl
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -13,10 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.ChoiceField
 import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.FormField
@@ -25,18 +39,28 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.SwitchRow
 import dev.mycroblog.core.designsystem.characters
+import dev.mycroblog.core.designsystem.post.ReactionGlyph
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.VoiceSettings
+import dev.mycroblog.core.social.EmojiDialog
+import dev.mycroblog.core.social.rememberEmojiCatalog
 import java.util.Locale
 
 /** The form of a room. It closes only once the server has opened or changed the room. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun VoiceEditor(model: VoiceEditorViewModel, new: Boolean, close: () -> Unit, opened: (String) -> Unit) {
+internal fun VoiceEditor(
+    context: ReaderContext,
+    model: VoiceEditorViewModel,
+    new: Boolean,
+    close: () -> Unit,
+    opened: (String) -> Unit,
+) {
     LaunchedEffect(model.opened) { model.opened?.let(opened) }
     LaunchedEffect(model.saved) { if (model.saved) close() }
     val original = if (new) VoiceSettings() else model.original
     if (original != null) {
-        RoomForm(model, original, new, close)
+        RoomForm(context, model, original, new, close)
         return
     }
     Scaffold(
@@ -57,7 +81,13 @@ internal fun VoiceEditor(model: VoiceEditorViewModel, new: Boolean, close: () ->
 }
 
 @Composable
-private fun RoomForm(model: VoiceEditorViewModel, original: VoiceSettings, new: Boolean, close: () -> Unit) {
+private fun RoomForm(
+    context: ReaderContext,
+    model: VoiceEditorViewModel,
+    original: VoiceSettings,
+    new: Boolean,
+    close: () -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf(original.name) }
     var icon by rememberSaveable { mutableStateOf(original.icon) }
     var description by rememberSaveable { mutableStateOf(original.description) }
@@ -73,7 +103,7 @@ private fun RoomForm(model: VoiceEditorViewModel, original: VoiceSettings, new: 
     val linked = new && visibility in LINKED
     val value = VoiceSettings(
         name.trim(),
-        icon.trim(),
+        icon,
         description.trim(),
         hashtags,
         visibility,
@@ -97,12 +127,7 @@ private fun RoomForm(model: VoiceEditorViewModel, original: VoiceSettings, new: 
         failure = model.failure,
     ) {
         FormField(stringResource(R.string.voice_name), name, { name = it }, limit = MAX_NAME)
-        FormField(
-            stringResource(R.string.voice_emoji),
-            icon,
-            { icon = it },
-            hint = stringResource(R.string.voice_emoji_hint),
-        )
+        IconRow(context, icon) { icon = it }
         FormField(
             stringResource(R.string.voice_description),
             description,
@@ -173,6 +198,46 @@ private fun RoomForm(model: VoiceEditorViewModel, original: VoiceSettings, new: 
     }
 }
 
+/** Opens the picker of emoji, and shows the chosen one as it looks before the name. */
+@Composable
+private fun IconRow(context: ReaderContext, icon: String, change: (String) -> Unit) {
+    val catalog = rememberEmojiCatalog(context)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button) { choosing = true },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.voice_emoji), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.voice_emoji_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (icon.isEmpty()) {
+                Icon(Icons.Outlined.AddReaction, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val code = iconCode(icon)
+                ReactionGlyph(code, catalog[code])
+            }
+        }
+        if (icon.isNotEmpty()) {
+            IconButton(onClick = { change("") }) {
+                Icon(Icons.Filled.Clear, stringResource(R.string.voice_remove_emoji))
+            }
+        }
+    }
+    // The server names its own without the colons that the picker writes.
+    if (choosing) EmojiDialog(catalog, { choosing = false }) { change(it.trim(':')) }
+}
+
+/** The icon of a room as the picker writes it. */
+internal fun iconCode(icon: String): String =
+    if (icon.isNotEmpty() && icon.all { it.code < ASCII_END }) ":$icon:" else icon
+
 @Composable
 private fun deviceLanguages(): List<String> {
     val locales = LocalConfiguration.current.locales
@@ -197,3 +262,4 @@ private const val MAX_NAME = 100
 private const val MAX_DESCRIPTION = 500
 private const val MAX_TAGS = 5
 private const val MIN_PEOPLE = 2
+private const val ASCII_END = 128

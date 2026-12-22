@@ -81,8 +81,7 @@ private struct EventContents: View {
     let event: EventInfo
     let session: ReaderSession
     let account: SignedInAccount
-    @Environment(\.openVoiceRoom) private var openVoiceRoom
-    @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.openSocial) private var openSocial
     @State private var editing = false
     @State private var canceling = false
     @State private var addingOrganizer = false
@@ -197,7 +196,7 @@ private struct EventContents: View {
                     if !place.address.isEmpty { Text(verbatim: place.address).textSelection(.enabled) }
                     if let link = place.link { Link(link.absoluteString, destination: link) }
                     if let room = place.roomID {
-                        Button("Open Voice Room") { openVoiceRoom?.open(room) }.disabled(openVoiceRoom == nil)
+                        Button("Open Voice Room") { openSocial?.open(.voice(room)) }.disabled(openSocial == nil)
                     } else if let reason = place.roomUnavailable {
                         switch reason {
                         case "disabled": Text("Voice chat is disabled on this server.")
@@ -263,9 +262,9 @@ private struct EventContents: View {
 
     private var participants: some View {
         Section("Organizers") {
-            PersonRow(account: event.organizer, open: { openAuthor?.open(event.organizer.id) })
+            PersonRow(account: event.organizer, open: { openSocial?.open(.profile(event.organizer.id)) })
             ForEach(event.coorganizers) { person in
-                PersonRow(account: person, open: { openAuthor?.open(person.id) })
+                PersonRow(account: person, open: { openSocial?.open(.profile(person.id)) })
                     .swipeActions(allowsFullSwipe: false) {
                         if event.organizerAccess && event.editable {
                             Button("Remove") { removing = person }.tint(.red).disabled(detail.busy)

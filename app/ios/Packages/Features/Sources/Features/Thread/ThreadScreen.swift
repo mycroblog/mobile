@@ -22,7 +22,7 @@ struct ThreadScreen: View {
     @ScaledMetric(relativeTo: .body) private var replyLineWidth: CGFloat = 2
     /// The widest the posts run, so that lines stay readable in a wide window.
     @ScaledMetric(relativeTo: .body) private var readableWidth: CGFloat = 640
-    let savedPosition: ReadingPosition?
+    let savedPosition: () -> ReadingPosition?
     let savePosition: (ReadingPosition?) -> Void
 
     /// The deepest level that is indented further: three levels in compact width, where the text needs the width,
@@ -31,6 +31,7 @@ struct ThreadScreen: View {
 
     var body: some View {
         content
+            .presentsPosts(as: socialModel?.account.context == model.context ? socialModel : nil)
             .modifier(
                 PostingControls(
                     context: model.context, isThread: true,
@@ -39,8 +40,8 @@ struct ThreadScreen: View {
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: model.attempt) { await model.run() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await model.refresh() } }
+            .onChange(of: scenePhase.isOnScreen) { _, onScreen in
+                if onScreen { Task { await model.refresh() } }
             }
             .onDisappear { revealedFilter = nil }
             .modifier(PendingReplies(context: model.context, posts: $pending))
@@ -174,7 +175,7 @@ struct ThreadScreen: View {
             rowIdentifier: "thread-post-\(item.id)",
             part: entry.part
         )
-        .environment(\.socialModel, socialModel?.account.context == model.context ? socialModel : nil)
+        .equatable()
         .accessibilityValue(item.entry.depth > 0 ? Text("Reply, level \(item.entry.depth)") : Text(verbatim: ""))
         .accessibilityAddTraits(isFocus && (entry.part == .whole || entry.part == .opening) ? .isHeader : [])
         .padding(.leading, indent)

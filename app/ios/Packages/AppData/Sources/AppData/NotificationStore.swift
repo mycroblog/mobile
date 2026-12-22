@@ -10,20 +10,7 @@ extension TimelineStore {
 
     public func observeNotifications(in context: ReaderContext) -> AsyncThrowingStream<NotificationSnapshot, any Error>
     {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    try Self.notifications(db, in: context)
-                }.removeDuplicates()
-                do {
-                    for try await value in observation.values(in: self.writer) { continuation.yield(value) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        observe(in: context) { db in try Self.notifications(db, in: context) }
     }
 
     private static func notifications(_ db: Database, in context: ReaderContext) throws -> NotificationSnapshot {
@@ -36,14 +23,17 @@ extension TimelineStore {
             db, ids: rows.compactMap { $0["postID"] as String? },
             extraAccounts: rows.compactMap { $0["accountID"] as String? }, context: context)
         let decoder = JSONDecoder()
-        let items = try rows.map { row in
+        let exclusions = try Exclusions(db, in: context)
+        let items = try rows.compactMap { row -> NotificationItem? in
             let data: Data? = row["details"]
             let actor: String? = row["accountID"]
             let post: String? = row["postID"]
+            let account = actor.flatMap { accounts[$0] }
+            if let account, exclusions.hidesNotification(from: account) { return nil }
             return NotificationItem(
                 id: row["id"], kind: row["kind"], createdAt: Date(timeIntervalSince1970: row["createdAt"]),
-                isRead: row["isRead"], account: actor.flatMap { accounts[$0] },
-                status: post.flatMap { TimelineItem(id: $0, posts: posts, accounts: accounts) },
+                isRead: row["isRead"], account: account,
+                status: post.flatMap { TimelineItem(id: $0, posts: posts, accounts: accounts) }.map(exclusions.applied),
                 eventID: row["eventID"], voiceRoomID: row["voiceRoomID"],
                 details: try data.map { try decoder.decode(NotificationDetails.self, from: $0) } ?? .init())
         }
@@ -55,9 +45,46 @@ extension TimelineStore {
     }
 
     func notificationIDs(in context: ReaderContext) async throws -> [String] {
-        try await writer.read { db in
-            try String.fetchAll(
-                db, sql: "SELECT id FROM notification WHERE context = ? ORDER BY position", arguments: [context.key])
+        try await writer.read { db in try Self.notificationIDs(db, in: context) }
+    }
+
+    private static func notificationIDs(_ db: Database, in context: ReaderContext) throws -> [String] {
+        try String.fetchAll(
+            db, sql: "SELECT id FROM notification WHERE context = ? ORDER BY position", arguments: [context.key])
+    }
+
+    /// The rows among `ids` that the server leaves out of a page because of a block or a mute.
+    private static func hiddenNotifications(_ db: Database, among ids: Set<String>, in context: ReaderContext) throws
+        -> [Row]
+    {
+        let exclusions = try Exclusions(db, in: context)
+        guard !exclusions.isEmpty else { return [] }
+        let rows = try Row.fetchAll(
+            db, sql: "SELECT * FROM notification WHERE context = ? AND accountID IS NOT NULL", arguments: [context.key]
+        ).filter { ids.contains($0["id"]) }
+        let (_, accounts) = try records(db, ids: [], extraAccounts: rows.map { $0["accountID"] }, context: context)
+        return rows.filter { row in
+            accounts[row["accountID"]].map(exclusions.hidesNotification(from:)) ?? false
+        }
+    }
+
+    /// Puts the `hidden` rows back where they were in the order `before`.
+    private static func keep(_ db: Database, _ hidden: [Row], before: [String], in context: ReaderContext) throws {
+        guard !hidden.isEmpty else { return }
+        let fresh = try notificationIDs(db, in: context)
+        for row in hidden {
+            let columns = Array(row.columnNames)
+            try db.execute(
+                sql: """
+                    INSERT OR IGNORE INTO notification (\(columns.joined(separator: ",")))
+                    VALUES (\(columns.map { _ in "?" }.joined(separator: ",")))
+                    """, arguments: StatementArguments(Array(row.databaseValues)))
+        }
+        let order = keeping(Set(hidden.map { $0["id"] }), of: before, in: fresh)
+        for (position, id) in order.enumerated() {
+            try db.execute(
+                sql: "UPDATE notification SET position = ? WHERE context = ? AND id = ?",
+                arguments: [position, context.key, id])
         }
     }
 
@@ -87,8 +114,12 @@ extension TimelineStore {
         try await writer.write { db in
             var append = false
             var changeCursor = true
+            var hidden: [Row] = []
+            let before = try Self.notificationIDs(db, in: context)
             switch placement {
             case .refresh(let last):
+                let covered = page.nextCursor == nil ? before[...] : before.prefix(through: last)
+                hidden = try Self.hiddenNotifications(db, among: Set(covered), in: context)
                 if let last, page.nextCursor != nil {
                     try db.execute(
                         sql: """
@@ -134,6 +165,7 @@ extension TimelineStore {
                         try encoder.encode(item.details),
                     ])
             }
+            try Self.keep(db, hidden, before: before, in: context)
             if changeCursor {
                 try db.execute(
                     sql: """
@@ -187,5 +219,12 @@ extension TimelineStore {
             try db.execute(
                 sql: "UPDATE notification SET isRead = 1 WHERE context = ? AND id = ?", arguments: [context.key, id])
         }
+    }
+}
+
+extension [String] {
+    /// The elements up to `last` and with it, or none without it.
+    fileprivate func prefix(through last: String?) -> ArraySlice<String> {
+        firstIndex { $0 == last }.map { self[...$0] } ?? []
     }
 }

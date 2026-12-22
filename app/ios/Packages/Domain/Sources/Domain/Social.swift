@@ -142,7 +142,7 @@ public enum SocialEntry: Hashable, Sendable, Identifiable {
     }
 }
 
-public struct MuteDetails: Codable, Equatable, Sendable {
+public struct MuteDetails: Codable, Hashable, Sendable {
     public let hideNotifications: Bool
     public let expiresAt: Date?
 
@@ -220,6 +220,9 @@ public struct Relationship: Codable, Sendable, Hashable {
     public let followsYou: Bool
     public let muting: Bool
     public let blocking: Bool
+    /// The settings of the mute, or nil while they are unknown: the answer of the server to another change than a mute
+    /// tells `muting` alone.
+    public var mute: MuteDetails?
 
     public let note: String
     public let subscribed: Bool
@@ -294,7 +297,13 @@ public protocol SocialService: CommunityService, DraftService, PostDetailService
 public enum SocialChange: Sendable {
     case post(PostPage)
     case deleted(String)
-    case profile, relationship, notificationRequests
+    case profile, notificationRequests
+    /// Whom the reader follows, and what of them Home shows. It hides nothing that is stored.
+    case relationship
+    /// A block, a mute or a muted server began or ended. What the store knows of them decides what it shows.
+    case audience
+    /// A keyword filter, which only the server can apply, changed.
+    case filters
 }
 
 public enum SocialRefresh: Sendable, Equatable {
@@ -320,6 +329,8 @@ public enum SocialRecordKind: String, Sendable, Hashable {
     case relationship, profile, lists, tags, filters, announcements
     /// One event by its ID, and the lists of the upcoming ones, of the past ones and of those the reader organizes.
     case event, events, pastEvents, ownEvents
+    /// The servers that the reader mutes, by domain, as far as they are known here.
+    case mutedServers
 }
 
 public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Sendable {
@@ -335,8 +346,15 @@ public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Se
 public protocol SocialFeeds: Sendable {
     func refreshes(for target: SocialRefresh) async -> AsyncStream<Void>
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error>
+    /// The post `id`, now and after every change; nil while the store does not have it.
+    func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error>
+    /// What the reader opened of the posts, by post ID, now and after every change.
+    func observeDisplayStates() -> AsyncThrowingStream<[String: PostDisplayState], any Error>
+    func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws
     /// Reads the page at `cursor`, or the newest `pages` pages without one. Returns how many pages it read.
     @discardableResult func load(_ feed: SocialFeed, cursor: String?, pages: Int) async throws -> Int
+    /// Who the stored posts and lists say that `id` is.
+    func account(_ id: String) async -> Account?
     /// Takes one entry out of a stored feed, after the server did.
     func remove(_ id: String, from feed: SocialFeed) async throws
     /// The records of `kind`, or only the one with `id`, in the order of the server.

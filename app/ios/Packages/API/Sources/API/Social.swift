@@ -219,7 +219,24 @@ extension APIClient: SocialService {
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         }
+        try await readMutes(of: &result)
         return result
+    }
+
+    /// Fills in the settings of the mutes among `relationships`, which only the list of the mutes tells. A mute whose
+    /// settings cannot be read keeps none.
+    private func readMutes(of relationships: inout [String: Relationship]) async throws {
+        var left = Set(relationships.filter(\.value.muting).keys)
+        var cursor: String?
+        while !left.isEmpty {
+            guard let page = try? await page(.mutes, cursor: cursor) else {
+                try Task.checkCancellation()
+                return
+            }
+            for (id, details) in page.mutes where left.remove(id) != nil { relationships[id]?.mute = details }
+            guard let next = page.nextCursor, next != cursor else { return }
+            cursor = next
+        }
     }
 
     public func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship {
@@ -272,7 +289,12 @@ extension APIClient: SocialService {
                     path: .init(id: id), headers: .init(idempotencyKey: key),
                     body: .json(.init(hideNotifications: hideNotifications, duration: seconds)))
                 {
-                case .ok(let response): return Relationship(try response.body.json)
+                case .ok(let response):
+                    var relationship = Relationship(try response.body.json)
+                    relationship.mute = MuteDetails(
+                        hideNotifications: hideNotifications,
+                        expiresAt: seconds > 0 ? Date.now.addingTimeInterval(TimeInterval(seconds)) : nil)
+                    return relationship
                 case .default(let status, let problem): throw Self.timelineError(status: status, problem)
                 }
             case .unmute:

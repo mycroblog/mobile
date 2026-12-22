@@ -338,7 +338,7 @@ public final class ReaderSession {
     }
 
     /// The unread notifications of the accounts read since the app started.
-    var unreadNotifications: Int { notificationModels.values.reduce(0) { $0 + $1.snapshot.unreadCount } }
+    var unreadNotifications: Int { notificationModels.values.reduce(0) { $0 + $1.unreadCount } }
 
     /// The same account's windows share a list and an unread count, but choose their own notification.
     func notifications(in context: ReaderContext) -> NotificationsModel? {

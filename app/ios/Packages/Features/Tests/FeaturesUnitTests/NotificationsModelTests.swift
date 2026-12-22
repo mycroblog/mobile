@@ -15,6 +15,7 @@
             #expect(model.snapshot.items.count == 1)
             #expect(model.snapshot.hasOlder)
             #expect(model.snapshot.unreadCount == 7)
+            #expect(model.unreadCount == 7)
 
             let first = try #require(model.snapshot.items.first)
             #expect(first.excerpt == "Weekend reading")
@@ -51,10 +52,35 @@
                 item("10", "status", first),
             ]
             let groups = NotificationGroup.rows(input, mentions: false)
-            #expect(groups.map(\.id) == ["1", "2", "3", "6", "7", "8", "9", "10"])
+            #expect(groups.map(\.first.id) == ["1", "2", "3", "6", "7", "8", "9", "10"])
             #expect(groups.first?.items.map(\.id) == ["1", "4"])
             #expect(groups.first?.summary.isRead == false)
             #expect(NotificationGroup.rows(input, mentions: true).map(\.id) == ["2", "9", "10"])
+        }
+
+        @Test func aGroupStaysTheSameWhenItGetsANewMember() async throws {
+            let model = TimelineFixture.posts.model()
+            await model.run()
+            let post = try #require(model.items.first)
+            func boost(_ id: String) -> NotificationItem {
+                NotificationItem(id: id, kind: "boost", createdAt: .now, isRead: false, status: post)
+            }
+            let mention = NotificationItem(id: "2", kind: "mention", createdAt: .now, isRead: false, status: post)
+            let before = NotificationGroup.rows([mention, boost("1")], mentions: false)
+            let after = NotificationGroup.rows([boost("4"), boost("3"), mention, boost("1")], mentions: false)
+            #expect(after.map(\.id) == before.reversed().map(\.id))
+            #expect(after.first?.items.map(\.id) == ["4", "3", "1"])
+            #expect(Set(after.map(\.id)).count == after.count)
+        }
+
+        @Test func whatWasAnsweredOutlivesTheRow() async throws {
+            let answers = NotificationAnswers()
+            answers.perform("1") { "Approved" }
+            answers.perform("2") { throw TimelineLoadError.notFound }
+            while answers["1"].working || answers["2"].working { await Task.yield() }
+            #expect(answers["1"].result == "Approved")
+            #expect(answers["2"].result == nil)
+            #expect(answers["2"].problem != nil)
         }
 
         @Test func approvalUsesTheRequestIDAndNeverTheNotificationID() {

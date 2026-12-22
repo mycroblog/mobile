@@ -18,10 +18,10 @@ import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.api.models.StatusPage
 import dev.mycroblog.core.api.pathValue
 import dev.mycroblog.core.api.queryValue
+import dev.mycroblog.core.data.store.RelationshipEntity
 import dev.mycroblog.core.data.store.SocialEntity
 import dev.mycroblog.core.data.store.SocialRow
 import dev.mycroblog.core.data.store.StoreDatabase
-import dev.mycroblog.core.data.store.TimelineRow
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
@@ -94,19 +94,27 @@ class SocialRepository @Inject constructor(
 
     override fun observe(context: ReaderContext, feed: SocialFeed): Flow<SocialPage> {
         val rows = dao.socialRows(context.key, feed.key)
-        val cached = when (feed.kind) {
-            SocialKind.MESSAGES -> rows.combine(dao.participants(context.key)) { stored, people ->
+        val place = feed.kind.place
+        val pages = when {
+            feed.kind == SocialKind.MESSAGES -> rows.combine(dao.participants(context.key)) { stored, people ->
                 page(feed, stored, people.mapNotNull { authors.decode(it.data) }.associateBy { it.id })
             }
 
             // Until the profile was read, the person is known as the author of a post or from a list.
-            SocialKind.ACCOUNT -> rows.combine(dao.accountData(context.key, feed.value)) { stored, person ->
+            feed.kind == SocialKind.ACCOUNT ->
+                rows.combine(dao.accountData(context.key, feed.value)) { stored, person ->
+                    val page = page(feed, stored)
+                    if (page.profile != null) page else page.copy(profile = person?.let(authors::decode)?.let(::known))
+                }
+
+            place != null -> rows.combine(dao.exclusions(context)) { stored, exclusions ->
                 val page = page(feed, stored)
-                if (page.profile != null) page else page.copy(profile = person?.let(authors::decode)?.let(::known))
+                page.copy(posts = page.posts.filterNot { exclusions.hides(it, place) }.map(exclusions::applyTo))
             }
 
             else -> rows.map { page(feed, it) }
-        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+        }
+        val cached = pages.distinctUntilChanged().flowOn(Dispatchers.Default)
         when (feed.kind) {
             SocialKind.LIST_POSTS, SocialKind.ANNOUNCEMENTS,
             SocialKind.NOTIFICATION_REQUESTS, SocialKind.REQUEST_ITEMS,
@@ -224,13 +232,6 @@ class SocialRepository @Inject constructor(
         }
     }
 
-    private fun TimelineRow.decode(): TimelinePost? {
-        val post = posts.decode(post) ?: return null
-        val author = authors.decode(account) ?: return null
-        val original = boostAccount?.let(authors::decode)
-        return timelinePost(post, author, boost?.let(posts::decode)) { original?.takeIf { a -> a.id == it } }
-    }
-
     private fun page(
         feed: SocialFeed,
         rows: List<SocialRow>,
@@ -259,7 +260,7 @@ class SocialRepository @Inject constructor(
         val relationships = mutableMapOf<String, SocialRelation>()
         for (row in rows.drop(1)) {
             val entry = row.entry
-            val post = row.status?.decode()
+            val post = row.status?.toPost(posts, authors)
             when (feed.kind) {
                 SocialKind.ACCOUNTS, SocialKind.FOLLOWERS, SocialKind.FOLLOWING ->
                     row.person?.let(authors::decode)?.let(accounts::add)
@@ -313,15 +314,16 @@ class SocialRepository @Inject constructor(
         )
     }
 
-    /** The action writer already holds the account's write lock. */
-    internal suspend fun relationship(context: ReaderContext, value: Relationship) {
+    /**
+     * Stores the answer to a change of a relationship, with the settings of the [mute] when it was one. The action
+     * writer already holds the account's write lock.
+     */
+    internal suspend fun relationship(context: ReaderContext, value: Relationship, mute: MuteSettings?) {
+        dao.saveRelationships(listOf(value.toEntity(context, mute, System.currentTimeMillis())))
         dao.relationship(context.key, value.id.toString(), value.encoded())
         val id = value.id.toString()
         if (value.blocking != true) dao.removeSocial(context.key, SocialFeed(SocialKind.BLOCKS).key, id)
         if (value.muting != true) dao.removeSocial(context.key, SocialFeed(SocialKind.MUTES).key, id)
-        if (value.blocking == true || value.muting == true) {
-            dao.expireQuotes(context.key, null, value.id.toString())
-        }
     }
 
     private fun Relationship.encoded() = json.encodeToString(
@@ -411,6 +413,7 @@ class SocialRepository @Inject constructor(
                     }
                     arrived + fetched + tail to if (tail.isEmpty()) cursor else stored.first().cursor
                 }
+                dao.saveRelationships(incoming.relationships, header.loadedAt)
                 dao.writeSocial(
                     (if (older) stored.first() else incoming.header).copy(cursor = next),
                     rows.distinctBy { it.id },
@@ -429,6 +432,7 @@ class SocialRepository @Inject constructor(
             val id = UUID.fromString(feed.value)
             val self = context.accountId == feed.value
             val users = AccountsClient(client)
+            val asked = System.currentTimeMillis()
             val before = dao.social(context.key, feed.key).firstOrNull()
             val person = async { users.getAccount(id) }
             val relation = if (self) null else async { users.getRelationships(listOf(id)) }
@@ -445,7 +449,12 @@ class SocialRepository @Inject constructor(
                 }
                 launch {
                     val answer = relation?.await()?.orNull()?.items?.find { it.id == id } ?: return@launch
+                    val mute = users.muteSettings(listOf(answer))[feed.value]
                     accounts.writeIfSignedIn(context) {
+                        dao.saveRelationships(
+                            listOf(answer.toEntity(context, mute, System.currentTimeMillis())),
+                            asked,
+                        )
                         val row = dao.social(context.key, feed.key).firstOrNull() ?: return@writeIfSignedIn
                         // An action of the reader meanwhile knows better.
                         if (row.relation == before?.relation) {
@@ -514,6 +523,13 @@ class SocialRepository @Inject constructor(
         val rows = mutableListOf<SocialEntity>()
         val posts = mutableListOf<PostRecord>()
         val people = mutableListOf<Account>()
+        val relationships = mutableListOf<RelationshipEntity>()
+
+        private suspend fun keep(values: List<Relationship>) {
+            val settings = users.muteSettings(values)
+            val now = System.currentTimeMillis()
+            values.mapTo(relationships) { it.toEntity(context, settings[it.id.toString()], now) }
+        }
 
         private fun row(id: String) = SocialEntity(context.key, feed.key, 0, id)
 
@@ -575,8 +591,10 @@ class SocialRepository @Inject constructor(
                         accountMatches(value.removePrefix("@"))
                     }
                     val ids = results.map { it.id }.distinct().filter { it.toString() != context.accountId }
-                    val relations = ids.chunked(40).flatMap { users.getRelationships(it).socialResult().items }
-                        .associateBy { it.id.toString() }
+                    val answers =
+                        ids.chunked(MAX_RELATIONSHIPS).flatMap { users.getRelationships(it).socialResult().items }
+                    keep(answers)
+                    val relations = answers.associateBy { it.id.toString() }
                     for (result in results) {
                         person(result)
                         val row = rows.last()
@@ -752,10 +770,11 @@ class SocialRepository @Inject constructor(
     ): TimelineLoad = request(context) { client ->
         val relation = client.manageCommunity(feed.kind, action, key)
         accounts.writeIfSignedIn(context) {
-            relation?.let { relationship(context, it) }
-            if (action is CommunityAction.SaveFilter) dao.expireQuotes(context.key, null, null)
+            relation?.let { relationship(context, it, null) }
+            if (action is CommunityAction.SaveFilter) dao.expireQuotes(context.key, null)
             applyChange(context, feed, action)
         }
+        if (action is CommunityAction.Restore) accounts.refreshUnread(context, client)
     }
 
     /** What a change made of the stored lists, whichever page of them it is on. */

@@ -57,6 +57,19 @@ struct ThreadModelTests {
         #expect(model.wasLoaded)
     }
 
+    /// A conversation stays at the thread the reader has open while the messages that arrive belong to it.
+    @Test func aThreadTakesTheAnswersToItsPostAndToThoseBelow() async throws {
+        let model = try Self.model(StubPostSource(threads: ["f": ["r1"]]))
+        let running = Task { await model.run() }
+        defer { running.cancel() }
+        #expect(model.takes(StubPostSource.post("new", replyingTo: "f")))
+        #expect(!model.takes(StubPostSource.post("new", replyingTo: "r1")))
+        #expect(await eventually { model.wasLoaded })
+        #expect(model.takes(StubPostSource.post("new", replyingTo: "r1")))
+        #expect(!model.takes(StubPostSource.post("new", replyingTo: "elsewhere")))
+        #expect(!model.takes(StubPostSource.post("new")))
+    }
+
     @Test func aRefreshShowsTheRepliesThatCameSince() async throws {
         let posts = StubPostSource(threads: ["f": ["r1"]])
         let model = try Self.model(posts)

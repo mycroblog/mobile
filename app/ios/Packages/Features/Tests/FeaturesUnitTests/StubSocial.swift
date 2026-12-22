@@ -11,6 +11,8 @@ final class StubSocial: SocialService {
     var keys: [String] = []
     var relationshipRequests: [[String]] = []
     var fails = false
+    var following = Set<String>()
+    var changes: [String] = []
 
     static let account = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "me", username: "me", displayName: "Me")
@@ -33,7 +35,7 @@ final class StubSocial: SocialService {
 
     @MainActor func relationships(_ ids: [String]) async throws -> [String: Relationship] {
         relationshipRequests.append(ids)
-        return Dictionary(uniqueKeysWithValues: ids.map { ($0, Self.relationship(following: false)) })
+        return Dictionary(uniqueKeysWithValues: ids.map { ($0, Self.relationship(following: following.contains($0))) })
     }
 
     static func relationship(following: Bool) -> Relationship {
@@ -41,6 +43,7 @@ final class StubSocial: SocialService {
     }
 
     @MainActor func changeRelationship(_ id: String, action: RelationshipAction) async throws -> Relationship {
+        changes.append(id)
         if case .follow = action { return Self.relationship(following: true) }
         return Self.relationship(following: false)
     }
@@ -64,7 +67,9 @@ final class StubSocial: SocialService {
     func relationship(_ id: String) async throws -> Relationship { try unused() }
     func conversation(_ id: String, markRead: Bool) async throws -> Conversation { try unused() }
     func hideConversation(_ id: String) async throws { try unused() as Void }
-    func source(_ id: String) async throws -> PostSource { try unused() }
+    func source(_ id: String) async throws -> PostSource {
+        PostSource(text: "On the server", warning: "", language: "en")
+    }
     func deletePost(_ id: String) async throws { try unused() as Void }
     func reportRules() async throws -> [ReportRule] { try unused() }
     func reportPosts(account: String, cursor: String?) async throws -> PostPage { try unused() }

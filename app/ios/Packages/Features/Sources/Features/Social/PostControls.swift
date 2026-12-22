@@ -2,33 +2,25 @@ import Domain
 import SwiftUI
 import UIKit
 
-/// The same actions on the list and in the thread, always targeting the original post.
+/// The same actions on the list and in the thread, always targeting the original post. The presenter of the screen holds
+/// everything that the reader would miss when the list makes the row again.
 struct SocialPostControls: View {
     let model: SocialModel
+    let presenter: PostPresenter
     let item: TimelineItem
     let open: (String) -> Void
-    @Environment(\.posting) private var posting
-    @State private var detail: PostDetail?
-    @State private var reacting = false
     let contentVisible: Bool
+    @Environment(\.posting) private var posting
     @ScaledMetric private var targetSize: CGFloat = 44
     /// How far a target reaches past its icon on both sides. The icon itself stays in line with the text of the post.
     @ScaledMetric private var targetMargin: CGFloat = 13
-    @State private var confirmed: Post?
-    @Environment(\.openAuthor) private var openAuthor
-    @Environment(\.openVoiceRoom) private var openVoiceRoom
+    @Environment(\.openSocial) private var openSocial
     @Environment(\.openURL) private var openURL
-    @State private var editing = false
-    @State private var choosingMute = false
-    @State private var mutedHost: String?
-    @State private var reporting = false
-    @State private var blockingAuthor = false
-    @State private var deleting = false
-    @State private var redrafting = false
-    @State private var updating = false
-    @State private var error: String?
 
-    private var post: Post { confirmed ?? item.post }
+    private var work: PostWork { presenter.work(on: item.post.id) }
+    private var worker: PostWorker { PostWorker(model: model, item: item, work: work) }
+    private var post: Post { worker.post }
+    private var updating: Bool { work.updating }
     private var writer: Posting? {
         posting.flatMap { $0.account.context == model.account.context ? $0 : nil }
     }
@@ -38,18 +30,20 @@ struct SocialPostControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if contentVisible, let room = post.voiceRoomID, let openVoiceRoom {
-                Button("Open Voice Room", systemImage: "headphones") { openVoiceRoom.open(room) }
+            if contentVisible, let room = post.voiceRoomID, let openSocial {
+                Button("Open Voice Room", systemImage: "headphones") { openSocial.open(.voice(room)) }
             }
             // The post itself shows a poll that takes no vote from the reader. This one turns into its results here.
             if contentVisible, item.post.poll?.isOpen() == true, let poll = post.poll {
-                PollView(poll: poll) { choices in act(.vote(poll: poll.id, choices: choices)) }
-                    .id(poll.id)
-                    .disabled(updating)
-                    .padding(.vertical, 4)
+                PollView(poll: poll, choices: Bindable(work).choices) { choices in
+                    worker.act(.vote(poll: poll.id, choices: choices))
+                }
+                .id(poll.id)
+                .disabled(updating)
+                .padding(.vertical, 4)
             }
             if contentVisible, !post.reactions.isEmpty {
-                PostReactions(post: post, send: act)
+                PostReactions(post: post, send: worker.act)
                     .disabled(updating || pending != nil)
             }
             HStack(alignment: .bottom, spacing: 0) {
@@ -77,56 +71,11 @@ struct SocialPostControls: View {
             }
             if updating { ProgressView() }
             if let pending, pending.failed { PendingActionRow(model: model, item: pending) }
-            if let error { Text(verbatim: error).foregroundStyle(.red) }
+            if let error = work.error { Text(verbatim: error).foregroundStyle(.red) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 4)
-        .onChange(of: item.post) { confirmed = nil }
-        .confirmationDialog("Delete this post?", isPresented: $deleting) {
-            Button("Delete Post", role: .destructive) {
-                perform { try await model.delete(post.id) }
-            }
-        }
-        .confirmationDialog(
-            "Delete this post and start a new draft?", isPresented: $redrafting, titleVisibility: .visible
-        ) {
-            Button("Delete and Redraft", role: .destructive) {
-                guard let posting, posting.account.context == model.account.context else { return }
-                perform {
-                    var draft: PostDraft
-                    if post.article != nil {
-                        draft = try await model.client.articleSource(post)
-                        draft.editingArticleID = nil
-                        draft.separateDraft = true
-                        draft.rules = post.actions?.rules ?? [:]
-                    } else {
-                        draft = PostComposer.redraft(post, source: try await model.client.source(post.id))
-                    }
-                    // Make the copy durable before asking the server to remove the original.
-                    try posting.outbox.save(draft, in: model.account.context)
-                    try await model.delete(post.id)
-                    posting.present(draft)
-                }
-            }
-        } message: {
-            Text("Boosts and favourites will be lost. The copy stays in your drafts until you publish it.")
-        }
-        .sheet(item: $detail) { kind in
-            PostDetailsScreen(kind: kind, model: model, post: post, open: open) { openAuthor?.open($0) }
-        }
-        .sheet(isPresented: $reacting) {
-            EmojiPicker(client: model.client, forReaction: true) { emoji in act(.react(emoji)) }
-                .presentationDetents([.medium, .large])
-        }
-        .sheet(isPresented: $editing) { EditPost(model: model, post: post) }
-        .sheet(isPresented: $choosingMute) {
-            AccountMuteSheet(handle: item.author.handle ?? item.author.displayName.plainText, apply: changeAuthor)
-        }
-        .modifier(MuteServerConfirmation(model: model, host: $mutedHost))
-        .confirmationDialog("Block this account and end any mutual follows?", isPresented: $blockingAuthor) {
-            Button("Block", role: .destructive) { changeAuthor(.block) }
-        }
-        .sheet(isPresented: $reporting) { ReportScreen(model: model, target: .person(item.author), post: post) }
+        .onChange(of: item.post) { work.forget() }
     }
 
     /// An action that the post does not allow keeps its place, dimmed, so that each one stays where the reader expects it.
@@ -168,15 +117,15 @@ struct SocialPostControls: View {
             boosted ? "Undo Boost" : "Boost", "arrow.2.squarepath", count: post.counts.boosts, active: boosted,
             allowed: boosted || post.canBoost(by: model.account.accountID)
         ) {
-            act(boosted ? .unboost : .boost)
+            worker.act(boosted ? .unboost : .boost)
         }
         action(
             favourite ? "Remove Favourite" : "Favourite", favourite ? "star.fill" : "star",
             count: post.counts.favourites, active: favourite
         ) {
-            perform { try await model.favourite(post, enabled: !favourite) }
+            worker.perform { try await model.favourite(post, enabled: !favourite) }
         }.disabled(pending != nil)
-        action("React", "face.smiling", active: post.actions?.reaction != nil) { reacting = true }
+        action("React", "face.smiling", active: post.actions?.reaction != nil) { ask(.react) }
             .accessibilityIdentifier("react-\(post.id)")
             .disabled(pending != nil)
     }
@@ -197,49 +146,80 @@ struct SocialPostControls: View {
     private func choose(_ choice: PostChoice) {
         switch choice {
         case .quote: writer?.openQuote(item)
-        case .bookmark(let on): act(on ? .bookmark : .unbookmark)
-        case .profile: openAuthor?.open(item.author.id)
+        case .bookmark(let on): worker.act(on ? .bookmark : .unbookmark)
+        case .profile: openSocial?.open(.profile(item.author.id))
         case .share: break
         case .copyLink: UIPasteboard.general.url = post.url
         case .original: if let url = post.url { openURL(url) }
-        case .unreact: act(.unreact)
-        case .reactions: detail = .reactions
-        case .muteThread(let on): act(on ? .muteThread : .unmuteThread)
-        case .translation: detail = .translation
-        case .history: detail = .history
-        case .policy: detail = .policy
-        case .pin(let on): act(on ? .pin : .unpin)
-        case .quotes: detail = .quotes
+        case .unreact: worker.act(.unreact)
+        case .reactions: ask(.details(.reactions))
+        case .muteThread(let on): worker.act(on ? .muteThread : .unmuteThread)
+        case .translation: ask(.details(.translation))
+        case .history: ask(.details(.history))
+        case .policy: ask(.details(.policy))
+        case .pin(let on): worker.act(on ? .pin : .unpin)
+        case .quotes: ask(.details(.quotes))
         case .quoted(let id): open(id)
-        case .editArticle: perform { writer?.present(try await model.client.articleSource(post)) }
-        case .edit: editing = true
-        case .redraft: redrafting = true
-        case .delete: deleting = true
-        case .muteAuthor: choosingMute = true
-        case .muteServer(let server): mutedHost = server
-        case .blockAuthor: blockingAuthor = true
-        case .report: reporting = true
+        case .editArticle: worker.perform { writer?.present(try await model.client.articleSource(post)) }
+        case .edit: ask(.edit)
+        case .redraft: ask(.redraft)
+        case .delete: ask(.delete)
+        case .muteAuthor: ask(.muteAuthor)
+        case .muteServer(let server): ask(.muteServer(server))
+        case .blockAuthor: ask(.blockAuthor)
+        case .report: ask(.report)
         }
     }
 
-    private func changeAuthor(_ action: RelationshipAction) {
+    private func ask(_ kind: PostPresenter.Request.Kind) { presenter.present(kind, for: item, open: open) }
+}
+
+/// Does what the reader chose with a post, and keeps how it went with the screen.
+struct PostWorker {
+    let model: SocialModel
+    let item: TimelineItem
+    let work: PostWork
+
+    var post: Post { work.post(item.post) }
+
+    func delete() {
+        perform { try await model.delete(post.id) }
+    }
+
+    func redraft(using posting: Posting?) {
+        guard let posting, posting.account.context == model.account.context else { return }
         perform {
-            _ = try await model.client.changeRelationship(item.author.id, action: action)
-            await model.changed(.relationship)
+            var draft: PostDraft
+            if post.article != nil {
+                draft = try await model.client.articleSource(post)
+                draft.editingArticleID = nil
+                draft.separateDraft = true
+                draft.rules = post.actions?.rules ?? [:]
+            } else {
+                draft = PostComposer.redraft(post, source: try await model.client.source(post.id))
+            }
+            // Make the copy durable before asking the server to remove the original.
+            try posting.outbox.save(draft, in: model.account.context)
+            try await model.delete(post.id)
+            posting.present(draft)
         }
     }
 
-    private func act(_ action: PostAction) {
-        perform { confirmed = try await model.apply(action, to: post) }
+    func changeAuthor(_ action: RelationshipAction) {
+        perform { try await model.change(action, of: item.author.id) }
     }
 
-    private func perform(_ operation: @escaping @MainActor () async throws -> Void) {
-        guard !updating else { return }
-        updating = true
-        error = nil
+    func act(_ action: PostAction) {
+        perform { work.answered(try await model.apply(action, to: post), to: item.post) }
+    }
+
+    func perform(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !work.updating else { return }
+        work.updating = true
+        work.error = nil
         Task {
-            defer { updating = false }
-            do { try await operation() } catch { self.error = socialError(error) }
+            defer { work.updating = false }
+            do { try await operation() } catch { work.error = socialError(error) }
         }
     }
 }
@@ -278,77 +258,6 @@ struct PendingActionRow: View {
         Task {
             do {
                 if retry { try await outbox.retry(item.id) } else { try await outbox.discard(item.id) }
-            } catch { self.error = socialError(error) }
-        }
-    }
-}
-
-private struct EditPost: View {
-    let model: SocialModel
-    let post: Post
-    @Environment(\.dismiss) private var dismiss
-    @State private var source = PostSource(text: "", warning: "", language: "")
-    /// What the server has, to tell whether there is something to lose.
-    @State private var original: PostSource?
-    @State private var asking = false
-    @State private var updating = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if original != nil {
-                    TextField("Post text", text: $source.text, axis: .vertical).lineLimit(3...14)
-                    TextField("Content warning", text: $source.warning, axis: .vertical)
-                    LanguagePicker(title: "Language", language: $source.language, unset: "Account Default")
-                    if let error { Text(verbatim: error).foregroundStyle(.red) }
-                } else if let error {
-                    SocialFailure(message: error) { Task { await load() } }
-                } else {
-                    ProgressView()
-                }
-            }
-            .disabled(updating)
-            .navigationTitle("Edit Post")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if changed { asking = true } else { dismiss() } }.disabled(updating)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(
-                            !changed || updating || source.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-        .discardGuard(changed: changed, sending: updating, asking: $asking) { dismiss() }
-        .task { if original == nil { await load() } }
-    }
-
-    private var changed: Bool {
-        guard let original else { return false }
-        return source.text != original.text || source.warning != original.warning
-            || source.language != original.language
-    }
-
-    private func load() async {
-        error = nil
-        do {
-            let current = try await model.client.source(post.id)
-            source = current
-            original = current
-        } catch {
-            if !Task.isCancelled { self.error = socialError(error) }
-        }
-    }
-
-    private func save() {
-        updating = true
-        Task {
-            defer { updating = false }
-            do {
-                try await model.apply(.edit(source), to: post)
-                dismiss()
             } catch { self.error = socialError(error) }
         }
     }

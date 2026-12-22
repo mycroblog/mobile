@@ -2,7 +2,7 @@ import Foundation
 
 /// A single nonrecursive preview. Missing and inaccessible sources never carry the author's identity.
 public struct PostQuote: Sendable, Hashable, Codable {
-    public let state: String
+    public private(set) var state: String
     public private(set) var postID: String?
     public private(set) var author: Account?
     public private(set) var content = [ContentBlock]()
@@ -33,6 +33,13 @@ public struct PostQuote: Sendable, Hashable, Codable {
         filterLabel = post.filterLabel
         visibility = post.visibility
         isSensitive = post.isSensitive
+    }
+
+    /// The same preview under another state that shows its source.
+    public func inState(_ state: String) -> PostQuote {
+        var quote = self
+        quote.state = state
+        return quote
     }
 
     private static func excerpt(_ blocks: [ContentBlock]) -> [ContentBlock] {

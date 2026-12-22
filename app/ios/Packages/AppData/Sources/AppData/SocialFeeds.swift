@@ -14,10 +14,15 @@ struct StoredSocialFeeds: SocialFeeds {
     }
 
     func observe(_ feed: SocialFeed) -> AsyncThrowingStream<SocialPage, any Error> {
+        sync.store.observe(in: context) { [context] db in try TimelineStore.socialPage(db, feed: feed, in: context) }
+    }
+
+    func observe(post id: String) -> AsyncThrowingStream<TimelineItem?, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 let observation = ValueObservation.tracking { db in
-                    try TimelineStore.socialPage(db, feed: feed, in: context)
+                    let (posts, accounts) = try TimelineStore.records(db, ids: [id], context: context)
+                    return TimelineItem(id: id, posts: posts, accounts: accounts)
                 }.removeDuplicates()
                 do {
                     for try await value in observation.values(in: sync.store.writer) { continuation.yield(value) }
@@ -26,6 +31,14 @@ struct StoredSocialFeeds: SocialFeeds {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    func observeDisplayStates() -> AsyncThrowingStream<[String: PostDisplayState], any Error> {
+        sync.store.observeDisplayStates(in: context)
+    }
+
+    func saveDisplayState(_ state: PostDisplayState, of postID: String) async throws {
+        try await sync.saveDisplayState(state, of: postID, in: context)
     }
 
     func markRead(_ id: String) async throws -> Conversation {
@@ -42,6 +55,8 @@ struct StoredSocialFeeds: SocialFeeds {
             try await sync.store.updateConversation(id, hidden: true, in: context)
         }
     }
+
+    func account(_ id: String) async -> Account? { try? await sync.store.account(id, in: context) }
 
     func remove(_ id: String, from feed: SocialFeed) async throws {
         try await sync.updates.run { try await sync.store.removeSocial(id, from: feed, in: context) }
@@ -67,17 +82,8 @@ struct StoredSocialFeeds: SocialFeeds {
     func records<Value: Codable & Equatable & Sendable>(
         _ kind: SocialRecordKind, id: String?, as type: Value.Type
     ) -> AsyncThrowingStream<[SocialRecord<Value>], any Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    try TimelineStore.socialRecords(db, kind, id: id, as: type, in: context)
-                }.removeDuplicates()
-                do {
-                    for try await value in observation.values(in: sync.store.writer) { continuation.yield(value) }
-                    continuation.finish()
-                } catch { continuation.finish(throwing: error) }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        sync.store.observe(in: context) { [context] db in
+            try TimelineStore.socialRecords(db, kind, id: id, as: type, in: context)
         }
     }
 
@@ -109,13 +115,22 @@ extension TimelineStore {
         }
     }
 
+    /// Writes `records`, but not over one that was saved after `start`, when these were asked for.
     func saveSocial<Value: Codable & Equatable & Sendable>(
-        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool, in context: ReaderContext
+        _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool,
+        unlessSavedSince start: Date = .distantFuture, in context: ReaderContext
     ) async throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let rows = try records.map { ($0.id, try encoder.encode($0.value)) }
         try await writer.write { db in
+            let rows = try records.map { record -> (String, Data) in
+                // Only a mute and the list of the mutes tell the settings: another answer leaves them as they are.
+                guard var value = record.value as? Relationship, value.muting, value.mute == nil else {
+                    return (record.id, try encoder.encode(record.value))
+                }
+                value.mute = try Self.mute(db, of: record.id, in: context)
+                return (record.id, try encoder.encode(value))
+            }
             if replacing {
                 try db.execute(
                     sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ?",
@@ -124,21 +139,35 @@ extension TimelineStore {
             for (position, row) in rows.enumerated() {
                 try db.execute(
                     sql: """
-                        INSERT OR REPLACE INTO socialRecord (context, kind, id, position, record, readAt)
+                        INSERT INTO socialRecord (context, kind, id, position, record, readAt)
                         VALUES (?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(context, kind, id) DO UPDATE SET
+                            position = excluded.position, record = excluded.record, readAt = excluded.readAt
+                        WHERE socialRecord.readAt <= ?
                         """,
                     arguments: [
                         context.key, kind.rawValue, row.0, position, row.1, Date.now.timeIntervalSince1970,
+                        start.timeIntervalSince1970,
                     ])
             }
         }
     }
 
-    func forgetSocial(_ kind: SocialRecordKind, id: String, in context: ReaderContext) async throws {
+    func forgetSocial(
+        _ kind: SocialRecordKind, id: String, unlessSavedSince start: Date = .distantFuture, in context: ReaderContext
+    ) async throws {
         try await writer.write { db in
             try db.execute(
-                sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ? AND id = ?",
-                arguments: [context.key, kind.rawValue, id])
+                sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ? AND id = ? AND readAt <= ?",
+                arguments: [context.key, kind.rawValue, id, start.timeIntervalSince1970])
+        }
+    }
+
+    func account(_ id: String, in context: ReaderContext) async throws -> Account? {
+        try await writer.read { db in
+            let record = try Data.fetchOne(
+                db, sql: "SELECT record FROM account WHERE context = ? AND id = ?", arguments: [context.key, id])
+            return try record.map { try JSONDecoder().decode(Account.self, from: $0) }
         }
     }
 
@@ -177,6 +206,7 @@ extension TimelineStore {
         let (posts, accounts) = try records(
             db, ids: rows.compactMap { $0["postID"] as String? },
             extraAccounts: actors.flatMap { $0 }, context: context)
+        let exclusions = try feed.place.map { ($0, try Exclusions(db, in: context)) }
         let entries = zip(rows, actors).compactMap { row, ids -> SocialEntry? in
             let id: String = row["id"]
             if let count = row["tagCount"] as Int64? { return .tag(name: id, count: count) }
@@ -186,7 +216,8 @@ extension TimelineStore {
                     return .conversation(
                         Conversation(id: id, accounts: ids.compactMap { accounts[$0] }, latest: item, unread: unread))
                 }
-                return .post(item)
+                guard let (place, exclusions) = exclusions else { return .post(item) }
+                return exclusions.hides(item, at: place) ? nil : .post(exclusions.applied(to: item))
             }
             return accounts[id].map(SocialEntry.account)
         }

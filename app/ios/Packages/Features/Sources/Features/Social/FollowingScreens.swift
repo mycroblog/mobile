@@ -228,7 +228,7 @@ struct QuickFollow: View {
 
 struct HomeSuggestions: View {
     let model: SocialModel
-    @Environment(\.openAuthor) private var openAuthor
+    @Environment(\.openSocial) private var openSocial
     @State private var suggestions = [Account]()
 
     var body: some View {
@@ -236,7 +236,7 @@ struct HomeSuggestions: View {
             if !suggestions.isEmpty {
                 Text("Suggested Accounts").font(.headline)
                 ForEach(suggestions) { account in
-                    PersonRow(account: account, open: { openAuthor?.open(account.id) }) {
+                    PersonRow(account: account, open: { openSocial?.open(.profile(account.id)) }) {
                         QuickFollow(model: model, account: account).buttonStyle(.bordered)
                     }
                 }

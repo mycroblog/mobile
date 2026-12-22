@@ -59,7 +59,7 @@ fun EntryProviderScope<NavKey>.voiceEntries(
                 it.create(reader, key.roomId)
             }
             val close = navigateUp(key) ?: {}
-            VoiceEditor(model, new = key.roomId == null, close) { room ->
+            VoiceEditor(reader, model, new = key.roomId == null, close) { room ->
                 close()
                 navigate(VoiceRoomKey(room))
             }

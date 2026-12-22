@@ -2,6 +2,7 @@ import API
 import Domain
 import Foundation
 import HTTPTypes
+import OpenAPIRuntime
 import Testing
 
 struct CommunityTests {
@@ -52,6 +53,20 @@ struct CommunityTests {
         #expect(result.mutes[account.id] == MuteDetails(hideNotifications: true, expiresAt: nil))
     }
 
+    @Test func aMutedAccountIsReadWithTheSettingsOfItsMute() async throws {
+        let body = try JSONSerialization.jsonObject(with: SharedFixture.data("thread/status.json"))
+        let author = try #require((body as? [String: Any])?["account"] as? [String: Any])
+        let id = try #require(author["id"] as? String)
+        let muted = try JSONSerialization.data(withJSONObject: ["items": [["id": id, "muting": true]]])
+        let mutes = try JSONSerialization.data(withJSONObject: [
+            "items": [["account": author, "hide_notifications": false, "expires_at": "2030-01-01T00:00:00Z"]]
+        ])
+        let transport = RoutedTransport { $0 == "listMutes" ? mutes : muted }
+        let result = try await APIClient(origin: origin, transport: transport).relationships([id])
+        let end = try Date("2030-01-01T00:00:00Z", strategy: .iso8601)
+        #expect(result[id]?.mute == MuteDetails(hideNotifications: false, expiresAt: end))
+    }
+
     @Test func filterMatchesFoldAPostWithoutChangingItsContentWarning() throws {
         let status = String(decoding: try SharedFixture.data("thread/status.json"), as: UTF8.self)
         let match = #""filtered":[{"filter":{"id":"id","title":"Football"},"keyword_matches":["cup"]}]"#
@@ -81,5 +96,16 @@ struct CommunityTests {
         #expect(value.valid)
         value.contexts.removeAll()
         #expect(!value.valid)
+    }
+}
+
+/// Answers each operation with the JSON that `body` gives for its name.
+private struct RoutedTransport: ClientTransport {
+    let body: @Sendable (String) -> Data
+
+    func send(_ request: HTTPRequest, body _: HTTPBody?, baseURL: URL, operationID: String) async throws
+        -> (HTTPResponse, HTTPBody?)
+    {
+        (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(body(operationID)))
     }
 }

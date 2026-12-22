@@ -155,22 +155,7 @@ public final class TimelineStore: ReaderStore {
         _ timeline: PublicTimeline,
         in context: ReaderContext
     ) -> AsyncThrowingStream<TimelineSnapshot, any Error> {
-        let writer = writer
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    try Self.snapshot(db, timeline: timeline, context: context)
-                }.removeDuplicates()
-                let values = observation.values(in: writer)
-                do {
-                    for try await snapshot in values { continuation.yield(snapshot) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        observe(in: context) { db in try Self.snapshot(db, timeline: timeline, context: context) }
     }
 
     /// The thread around the post `postID` of `context` now.
@@ -264,7 +249,7 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
-    private static func entryIDs(_ db: Database, timeline: PublicTimeline, context: ReaderContext) throws -> [String] {
+    static func entryIDs(_ db: Database, timeline: PublicTimeline, context: ReaderContext) throws -> [String] {
         try String.fetchAll(
             db,
             sql: "SELECT postID FROM timelineEntry WHERE context = ? AND timeline = ? ORDER BY position",
@@ -282,8 +267,10 @@ public final class TimelineStore: ReaderStore {
         let (posts, accounts) = try records(db, ids: ids, context: context)
         let cursor: String? = state.flatMap { $0["olderCursor"] as String? }
         let reachedEnd: Bool = state.flatMap { $0["reachedEnd"] as Bool? } ?? false
+        let exclusions = try Exclusions(db, in: context)
         return TimelineSnapshot(
-            items: ids.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) },
+            items: ids.compactMap { TimelineItem(id: $0, posts: posts, accounts: accounts) }
+                .filter { !exclusions.hides($0, at: timeline.place) }.map(exclusions.applied),
             hasOlder: cursor != nil && !reachedEnd,
             wasLoaded: state != nil,
             isCutShort: state.flatMap { $0["isCutShort"] as Bool? } ?? false
@@ -479,7 +466,7 @@ public final class TimelineStore: ReaderStore {
         }
     }
 
-    /// A new block, mute or keyword filter can make an old quote preview unsafe to display.
+    /// Only the server knows which quote previews a new keyword filter matches: none shows until it is read again.
     func expireQuotes(in context: ReaderContext) async throws {
         try await writer.write { db in try Self.clearQuotes(db, source: nil, in: context) }
     }
@@ -662,7 +649,7 @@ public final class TimelineStore: ReaderStore {
 
     /// Keeps at most `maxEntries` entries of each timeline, the newest, and the `maxThreads` threads of each context
     /// read last, and deletes the posts and accounts neither uses. A timeline cut short pages no further back until it
-    /// is replaced (ADR-0008 §3).
+    /// is replaced (ADR-0008 §3). The blocks, the mutes and the muted servers stay: they decide what is shown.
     func prune(maxEntries: Int, maxThreads: Int = TimelineStore.maxThreads) async throws {
         try await writer.write { db in
             try db.execute(
@@ -728,8 +715,14 @@ public final class TimelineStore: ReaderStore {
                             SELECT rowid AS id,
                                 ROW_NUMBER() OVER (PARTITION BY context, kind ORDER BY readAt DESC) AS rank
                             FROM socialRecord
+                            WHERE kind <> ? AND NOT (kind = ? AND (
+                                json_extract(CAST(record AS TEXT), '$.blocking')
+                                OR json_extract(CAST(record AS TEXT), '$.muting')))
                         ) WHERE rank > ?)
-                    """, arguments: [maxEntries])
+                    """,
+                arguments: [
+                    SocialRecordKind.mutedServers.rawValue, SocialRecordKind.relationship.rawValue, maxEntries,
+                ])
             try db.execute(
                 sql: """
                     DELETE FROM post WHERE NOT EXISTS (

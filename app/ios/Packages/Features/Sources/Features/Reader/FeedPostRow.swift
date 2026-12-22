@@ -47,12 +47,21 @@ struct FeedPostRow: View {
                     },
                     rowIdentifier: "timeline-entry-\(item.id)"
                 )
+                .equatable()
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
             .modifier(FeedWidth())
             .background(selected ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear))
             Divider()
         }
+    }
+}
+
+/// As for ``PostView``: its closures do the same for the same post.
+extension FeedPostRow: Equatable {
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.item == other.item && one.selected == other.selected && one.showFollowedTags == other.showFollowedTags
+            && one.pinned == other.pinned && one.contentOpen == other.contentOpen && one.mediaShown == other.mediaShown
     }
 }
 
