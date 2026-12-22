@@ -15,6 +15,7 @@ import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventDate
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventInfo
+import dev.mycroblog.core.model.EventPage
 import dev.mycroblog.core.model.EventReminderSettings
 import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.EventSettings
@@ -28,9 +29,12 @@ import dev.mycroblog.core.social.FeedLoad
 import dev.mycroblog.core.social.Writes
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -67,7 +71,14 @@ internal class EventViewModel @AssistedInject constructor(
     /** The calendar file of an event, once it is downloaded and until it is stored. */
     var calendar by mutableStateOf<String?>(null)
 
-    fun observe(feed: EventFeed) = events.observe(context, feed)
+    private val pages = mutableMapOf<EventFeed, StateFlow<EventPage?>>()
+
+    /** What the store holds of [feed], or null until it was read; it outlives the screen being covered or turned. */
+    fun observe(feed: EventFeed): StateFlow<EventPage?> =
+        pages.getOrPut(feed) { events.observe(context, feed).held(null) }
+
+    private fun <T> Flow<T>.held(initial: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), initial)
 
     fun load(feed: EventFeed) = loads.getOrPut(feed) { FeedLoad(viewModelScope) }
 
@@ -142,8 +153,11 @@ internal class EventViewModel @AssistedInject constructor(
         calendar = null
     }
 
-    fun waiting(event: String) = outbox.observe(context)
-        .map { posts -> posts.filter { it.draft.eventId == event } }.distinctUntilChanged()
+    private val queues = mutableMapOf<String, StateFlow<List<OutgoingPost>>>()
+
+    fun waiting(event: String): StateFlow<List<OutgoingPost>> = queues.getOrPut(event) {
+        outbox.observe(context).map { posts -> posts.filter { it.draft.eventId == event } }.held(emptyList())
+    }
 
     fun retry(post: OutgoingPost) = queue(post, "retry") { outbox.retry(context, post.id) }
     fun cancel(post: OutgoingPost) = queue(post, "cancel") { outbox.cancel(context, post.id) }
@@ -176,6 +190,8 @@ internal class EventViewModel @AssistedInject constructor(
         }
     }
 }
+
+private const val STOP_MILLIS = 5_000L
 
 /** A form on its way to the server. The same content sent again is recognized by the server. */
 internal class Submission(

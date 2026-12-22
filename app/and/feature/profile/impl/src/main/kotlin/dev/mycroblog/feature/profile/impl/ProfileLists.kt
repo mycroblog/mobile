@@ -40,7 +40,8 @@ import dev.mycroblog.core.social.SocialViewModel
 @Composable
 internal fun ProfileLists(reader: ReaderContext, id: String, model: SocialViewModel, close: () -> Unit) {
     val feed = SocialFeed(SocialKind.LISTS, id)
-    val page by remember(reader, id) { model.observe(reader, feed) }.collectAsStateWithLifecycle(SocialPage())
+    val stored by remember(reader, id) { model.observe(reader, feed) }.collectAsStateWithLifecycle()
+    val page = stored ?: SocialPage()
     var creating by rememberSaveable { mutableStateOf(false) }
     val load = remember(reader, feed) { model.load(reader, feed) }
     val finish = {

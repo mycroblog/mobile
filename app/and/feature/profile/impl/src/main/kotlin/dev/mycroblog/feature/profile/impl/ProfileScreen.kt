@@ -72,7 +72,8 @@ internal fun ProfileScreen(
     val person = SocialFeed(SocialKind.ACCOUNT, id)
     LaunchedEffect(reader, person) { model.open(reader, person, place = "person") }
     val load = remember(reader, person) { model.load(reader, person) }
-    val page by remember(reader, person) { model.observe(reader, person) }.collectAsStateWithLifecycle(SocialPage())
+    val stored by remember(reader, person) { model.observe(reader, person) }.collectAsStateWithLifecycle()
+    val page = stored ?: SocialPage()
     val profile = page.profile
     val own = reader.accountId == id
     val handle = profile?.account?.handle

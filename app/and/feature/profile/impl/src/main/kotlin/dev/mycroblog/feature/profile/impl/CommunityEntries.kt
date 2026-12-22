@@ -59,7 +59,6 @@ import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
-import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.social.EmptyFeed
 import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.SocialList
@@ -273,8 +272,8 @@ private fun CommunityFeed(
 private fun listName(reader: ReaderContext, feed: SocialFeed, model: SocialViewModel): String? {
     if (feed.kind != SocialKind.LIST_POSTS) return null
     val lists by remember(reader) { model.observe(reader, SocialFeed(SocialKind.LISTS)) }
-        .collectAsStateWithLifecycle(SocialPage())
-    return (lists.tools.find { it.id == feed.value }?.details as? CommunityDetails.NamedList)?.name
+        .collectAsStateWithLifecycle()
+    return (lists?.tools?.find { it.id == feed.value }?.details as? CommunityDetails.NamedList)?.name
 }
 
 @Composable

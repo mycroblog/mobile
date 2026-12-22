@@ -1,0 +1,183 @@
+package dev.mycroblog.feature.timeline.impl
+
+import android.app.Application
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
+import dev.mycroblog.core.designsystem.LocalReaderOptions
+import dev.mycroblog.core.model.Account
+import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.DisplayOptions
+import dev.mycroblog.core.model.PostContentParser
+import dev.mycroblog.core.model.PostCounts
+import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.PostState
+import dev.mycroblog.core.model.PublicTimeline
+import dev.mycroblog.core.model.Reader
+import dev.mycroblog.core.model.ReaderContext
+import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.core.model.ShownContext
+import dev.mycroblog.core.model.SignedInAccount
+import dev.mycroblog.core.model.StoredTimeline
+import dev.mycroblog.core.model.Timeline
+import dev.mycroblog.core.model.TimelineLoad
+import dev.mycroblog.core.model.TimelineLoader
+import dev.mycroblog.core.model.TimelinePosition
+import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.TimelineStore
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Where a timeline stands when its reader comes back to it, from another screen or after the process ended. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class TimelineReturnTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val author = Account("author", emptyList(), "@author", null, emptyList(), null)
+    private val store = Store()
+    private var shown by mutableStateOf(true)
+    private var options by mutableStateOf(DisplayOptions())
+
+    private fun posts(range: IntProgression) = range.map { number ->
+        val record = PostRecord(
+            "$number", "author", null, 0, null, null,
+            PostContentParser.parsePlainText(
+                "post number $number",
+                emptyList(),
+            ),
+            false, emptyList(), 0,
+            false, PostCounts(0, 0, 0), emptyList(),
+        )
+        TimelinePost("$number", null, author, record)
+    }
+
+    private fun open() {
+        val shownContext = ShownContext.Anonymous(
+            Reader(checkNotNull(ServerAddress.parse("my.example")), listOf(PublicTimeline.LOCAL)),
+        )
+        val accounts = object : Accounts {
+            override val accounts = flowOf(emptyList<SignedInAccount>())
+            override val shown = flowOf<ShownContext>(shownContext)
+            override suspend fun show(account: SignedInAccount) = Unit
+            override suspend fun showGuest(context: ReaderContext) = Unit
+            override suspend fun signOut(account: SignedInAccount) = Unit
+        }
+        val loader = object : TimelineLoader {
+            override suspend fun stream(
+                context: ReaderContext,
+                timeline: Timeline,
+                onRefresh: (TimelineLoad) -> Unit,
+            ) = awaitCancellation()
+
+            override suspend fun refresh(context: ReaderContext, timeline: Timeline) = TimelineLoad.Loaded
+            override suspend fun loadOlder(context: ReaderContext, timeline: Timeline) = awaitCancellation()
+            override suspend fun reload(context: ReaderContext, timeline: Timeline) = awaitCancellation()
+        }
+        // The entry of the back stack keeps the model while another screen covers it.
+        val model = LocalTimelineViewModel(accounts, store, loader)
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalReaderOptions provides options) {
+                    val entries = rememberSaveableStateHolder()
+                    if (shown) {
+                        entries.SaveableStateProvider("home") {
+                            PublicTimelineRoute("Local", model, null, {}, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun leaveAndComeBack(meanwhile: () -> Unit = {}) {
+        shown = false
+        compose.waitForIdle()
+        meanwhile()
+        shown = true
+        compose.waitForIdle()
+    }
+
+    private fun scrollTo(index: Int) = compose.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+    private fun post(number: Int) = compose.onNodeWithText("post number $number")
+
+    @Test
+    fun theListStaysWhereItWasLeft() {
+        store.posts.tryEmit(posts(100 downTo 1))
+        open()
+        scrollTo(40)
+        post(60).assertIsDisplayed()
+        leaveAndComeBack()
+        post(60).assertIsDisplayed()
+    }
+
+    @Test
+    fun thePositionIsRestoredAlsoWhenThePostsComeLast() {
+        store.position = TimelinePosition("50", 0)
+        open()
+        compose.mainClock.advanceTimeBy(5_000)
+        assertTrue(store.saved.isEmpty())
+        // The server stored nothing yet, then the posts come.
+        store.posts.tryEmit(emptyList())
+        compose.mainClock.advanceTimeBy(5_000)
+        assertTrue(store.saved.isEmpty())
+        store.posts.tryEmit(posts(100 downTo 1))
+        compose.waitForIdle()
+        post(50).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(5_000)
+        assertEquals(setOf("50"), store.saved.map { it.anchorId }.toSet())
+    }
+
+    @Test
+    fun thePostsHeldBackStaySoOnComingBack() {
+        options = DisplayOptions(autoInsert = false)
+        store.posts.tryEmit(posts(100 downTo 1))
+        open()
+        post(100).assertIsDisplayed()
+        store.posts.tryEmit(posts(103 downTo 1))
+        compose.waitForIdle()
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+        leaveAndComeBack()
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+        post(100).assertIsDisplayed()
+        post(103).assertDoesNotExist()
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+    }
+
+    private class Store : TimelineStore {
+        val posts = MutableSharedFlow<List<TimelinePost>>(replay = 1)
+        var position: TimelinePosition? = null
+        val saved = mutableListOf<TimelinePosition>()
+
+        override fun posts(context: ReaderContext, timeline: Timeline): Flow<List<TimelinePost>> = posts
+        override fun state(context: ReaderContext, timeline: Timeline) =
+            MutableStateFlow(StoredTimeline(loaded = true, hasOlder = true))
+
+        override suspend fun position(context: ReaderContext, timeline: Timeline) = position
+        override suspend fun savePosition(context: ReaderContext, timeline: Timeline, position: TimelinePosition?) {
+            saved += checkNotNull(position)
+        }
+
+        override fun postStates(context: ReaderContext) = flowOf(emptyMap<String, PostState>())
+        override suspend fun setPostState(context: ReaderContext, postId: String, state: PostState) = Unit
+    }
+}

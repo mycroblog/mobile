@@ -10,22 +10,29 @@ import dev.mycroblog.core.model.EventInfo
 import dev.mycroblog.core.model.EventPage
 import dev.mycroblog.core.model.EventPlaces
 import dev.mycroblog.core.model.EventResult
+import dev.mycroblog.core.model.EventSection
 import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.Events
+import dev.mycroblog.core.model.PostOutbox
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ShownContext
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.social.Writes
+import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -87,6 +94,20 @@ class EventEditorTest {
         writes.failures.single().again?.invoke()
         assertEquals(1, server.changes.map { it.second }.distinct().size)
         assertTrue(writes.failures.isEmpty())
+    }
+
+    @Test
+    fun theEventsAreStillThereWhenTheListComesBack() = runTest {
+        val feed = EventFeed(EventSection.LIST)
+        val model = EventViewModel(context, server, unusedOutbox, writes)
+        assertNull(model.observe(feed).value)
+        server.holds(event)
+        server.stored.value = EventPage(loaded = true, events = listOf(event))
+        val shown = launch(Dispatchers.Main) { model.observe(feed).collect {} }
+        runCurrent()
+        shown.cancel()
+        advanceTimeBy(60_000)
+        assertEquals(listOf(event), model.observe(feed).value?.events)
     }
 
     @Test
@@ -168,6 +189,14 @@ class EventEditorTest {
         assertEquals(5, server.changes.size)
         assertTrue(model.submission.failure == null)
     }
+
+    private val unusedOutbox = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PostOutbox::class.java)) {
+            _,
+            _,
+            _,
+        ->
+        error("Not expected")
+    } as PostOutbox
 
     private class Server : Events {
         val stored = MutableStateFlow(EventPage())

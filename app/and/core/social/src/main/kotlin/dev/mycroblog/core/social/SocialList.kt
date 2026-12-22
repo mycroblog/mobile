@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -276,7 +277,11 @@ fun FeedPane(
     LaunchedEffect(context, feed) { model.open(context, feed) }
     val load = remember(context, feed) { model.load(context, feed) }
     val flow = remember(context, feed) { model.observe(context, feed) }
-    val page by flow.collectAsStateWithLifecycle(SocialPage())
+    val stored by flow.collectAsStateWithLifecycle()
+    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 1 } }
+    // A list without its entries would lose the place it comes back to. A header has nothing to lose at its start.
+    if (stored == null && (header == null || scrolled)) return
+    val page = stored ?: SocialPage()
     val failure = load.failure
     LoadOlderAtEnd(
         list,

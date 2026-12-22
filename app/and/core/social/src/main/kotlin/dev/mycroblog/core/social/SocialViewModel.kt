@@ -19,6 +19,7 @@ import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.SocialActions
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
+import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.model.Socials
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
@@ -88,7 +89,15 @@ class SocialViewModel @Inject constructor(
     var optionsFailure by mutableStateOf<TimelineFailure?>(null)
         private set
 
-    fun observe(context: ReaderContext, feed: SocialFeed) = repository.observe(context, feed)
+    private val pages = mutableMapOf<Pair<ReaderContext, SocialFeed>, StateFlow<SocialPage?>>()
+
+    /**
+     * What the store holds of [feed], or null until it was read. It outlives the screen being covered or turned, so
+     * that a list has its entries in the first frame after that, and keeps its place.
+     */
+    fun observe(context: ReaderContext, feed: SocialFeed): StateFlow<SocialPage?> = pages.getOrPut(context to feed) {
+        repository.observe(context, feed).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
+    }
 
     fun load(context: ReaderContext, feed: SocialFeed): FeedLoad =
         loads.getOrPut(context to feed) { FeedLoad(viewModelScope) }
@@ -103,7 +112,10 @@ class SocialViewModel @Inject constructor(
         if (previous != null && previous != target) {
             loads[previous]?.cancel()
             // A search leaves a feed for each term.
-            if (previous.second.kind != SocialKind.PROFILE) loads.remove(previous)
+            if (previous.second.kind != SocialKind.PROFILE) {
+                loads.remove(previous)
+                pages.remove(previous)
+            }
         }
         if (feed == null) return
         val load = load(context, feed)
@@ -133,7 +145,7 @@ class SocialViewModel @Inject constructor(
     private val queues = mutableMapOf<ReaderContext, StateFlow<List<PendingAction>>>()
 
     fun pending(context: ReaderContext) = queues.getOrPut(context) {
-        actions.pending(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000, 0), emptyList())
+        actions.pending(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), emptyList())
     }
 
     suspend fun search(context: ReaderContext, feed: SocialFeed) = repository.load(context, feed)
@@ -214,6 +226,8 @@ class SocialViewModel @Inject constructor(
     suspend fun details(context: ReaderContext, request: PostDetailRequest) = actions.details(context, request)
 
     private companion object {
+        const val STOP_MILLIS = 5_000L
+
         /** The lists whose newest page takes the place of all the pages read. */
         val restarting = setOf(
             SocialKind.ACCOUNT, SocialKind.PROFILE, SocialKind.BLOCKS, SocialKind.MUTES, SocialKind.FOLLOW_REQUESTS,

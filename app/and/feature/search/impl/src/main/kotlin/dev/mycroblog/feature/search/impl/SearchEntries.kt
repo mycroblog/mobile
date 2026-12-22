@@ -24,7 +24,6 @@ import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
-import dev.mycroblog.core.model.SocialPage
 import dev.mycroblog.core.social.EmptyFeed
 import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.SocialList
@@ -66,10 +65,10 @@ private fun HashtagScreen(
 ) {
     val followed = SocialFeed(SocialKind.FOLLOWED_TAGS, name)
     val tags by remember(reader, followed) { model.observe(reader, followed) }
-        .collectAsStateWithLifecycle(SocialPage())
+        .collectAsStateWithLifecycle()
     LaunchedEffect(reader, followed) { model.open(reader, followed, place = "tag") }
     val load = remember(reader, followed) { model.load(reader, followed) }
-    val tag = tags.tools.firstOrNull()?.details as? CommunityDetails.Hashtag
+    val tag = tags?.tools?.firstOrNull()?.details as? CommunityDetails.Hashtag
     SocialList(
         "#$name",
         reader,

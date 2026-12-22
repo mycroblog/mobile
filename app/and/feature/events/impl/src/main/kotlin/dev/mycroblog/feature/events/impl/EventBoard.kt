@@ -53,7 +53,7 @@ internal fun EventScreen.Board(id: String) {
     val page = page(feed)
     val event = event(id)
     val flow = remember(id) { model.waiting(id) }
-    val waiting by flow.collectAsStateWithLifecycle(emptyList())
+    val waiting by flow.collectAsStateWithLifecycle()
     // A post that left the queue is on the board now.
     var before by remember { mutableIntStateOf(0) }
     LaunchedEffect(waiting.size) {

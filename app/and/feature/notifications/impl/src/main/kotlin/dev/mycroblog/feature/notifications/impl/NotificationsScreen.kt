@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -104,11 +105,12 @@ internal fun NotificationsScreen(
     requestPush: (() -> Unit)?,
     requests: (SocialKind) -> Unit,
     profile: (String) -> Unit,
+    social: SocialViewModel = hiltViewModel(),
     open: (NotificationGroup) -> Unit,
 ) {
-    val social = hiltViewModel<SocialViewModel>()
-    val stored by remember(context) { model.items(context) }.collectAsStateWithLifecycle(emptyList())
-    val page by remember(context) { model.state(context) }.collectAsStateWithLifecycle(StoredNotifications())
+    val inbox by remember(context) { model.inbox(context) }.collectAsStateWithLifecycle()
+    val stored = inbox?.items.orEmpty()
+    val page = inbox?.page ?: StoredNotifications()
     val rows = remember(stored, model.hidden) { stored.filterNot { it.id in model.hidden } }
     LaunchedEffect(context) { model.load(context) }
     val latestRequest = rows.firstOrNull { it.type.endsWith("_request") }
@@ -174,7 +176,10 @@ internal fun NotificationsScreen(
                 Tab(!mentions, { mentions = false }, text = { Text(stringResource(R.string.notifications_all)) })
                 Tab(mentions, { mentions = true }, text = { Text(stringResource(R.string.notifications_mentions)) })
             }
-            Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
+            // A list without its entries would lose the place it comes back to.
+            if (inbox != null) {
+                Inbox(context, model, social, rows, page, mentions, requestPush, requests, profile, open)
+            }
         }
     }
 }
@@ -209,8 +214,11 @@ private fun Inbox(
     val groups = remember(rows, mentions) { groupNotifications(rows, mentions) }
     val list = rememberTabListState()
     val newest = groups.firstOrNull()?.latest?.id
-    // Capture the position before lazy layout anchors the old first notification by key.
-    val followNewest = remember(context, newest, mentions) { !list.canScrollBackward }
+    // Capture the position before lazy layout anchors the old first notification by key. The list knows its position
+    // also before it is measured, as on coming back to it.
+    val followNewest = remember(context, newest, mentions) {
+        Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+    }
     LaunchedEffect(context, newest) { if (followNewest && newest != null) list.scrollToItem(0) }
     LoadOlderAtEnd(
         list,

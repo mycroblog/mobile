@@ -145,7 +145,8 @@ private class Chosen(val failure: (String) -> TimelineFailure?) {
 @Composable
 private fun chosenMembers(reader: ReaderContext, members: SocialFeed, model: SocialViewModel): Chosen {
     val chosen = remember(reader, members) { Chosen { model.failure(reader, members.value to it) } }
-    val page by remember(reader, members) { model.observe(reader, members) }.collectAsStateWithLifecycle(SocialPage())
+    val stored by remember(reader, members) { model.observe(reader, members) }.collectAsStateWithLifecycle()
+    val page = stored ?: SocialPage()
     val load = remember(reader, members) { model.load(reader, members) }
     LaunchedEffect(page.tools) { for (item in page.tools) chosen.known.putIfAbsent(item.id, true) }
     LaunchedEffect(page.hasOlder, load.loading, load.loadingOlder) {
@@ -165,7 +166,8 @@ private fun People(
 ) {
     LaunchedEffect(reader, feed) { model.open(reader, feed, place = "people") }
     val load = remember(reader, feed) { model.load(reader, feed) }
-    val page by remember(reader, feed) { model.observe(reader, feed) }.collectAsStateWithLifecycle(SocialPage())
+    val stored by remember(reader, feed) { model.observe(reader, feed) }.collectAsStateWithLifecycle()
+    val page = stored ?: SocialPage()
     val following = feed.kind == SocialKind.FOLLOWING
     val failure = load.failure
     val list = rememberLazyListState()

@@ -16,12 +16,20 @@ import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.Socials
+import dev.mycroblog.core.model.StoredNotifications
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.social.Writes
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** The notifications with what the store knows of their list, which only tell something together. */
+internal data class StoredInbox(val items: List<NotificationItem>, val page: StoredNotifications)
 
 /** The root owns one instance per reader so the badge keeps following events while another destination is open. */
 @HiltViewModel
@@ -32,6 +40,14 @@ class NotificationsViewModel @Inject constructor(
 ) : ViewModel() {
     fun state(context: ReaderContext) = source.state(context)
     internal fun items(context: ReaderContext) = source.items(context)
+
+    private val inboxes = mutableMapOf<ReaderContext, StateFlow<StoredInbox?>>()
+
+    /** The stored notifications, or null until they were read. They outlive the list being covered or turned. */
+    internal fun inbox(context: ReaderContext): StateFlow<StoredInbox?> = inboxes.getOrPut(context) {
+        combine(source.items(context), source.state(context), ::StoredInbox)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
+    }
 
     internal var requests by mutableStateOf(NotificationRequests())
         private set
@@ -174,5 +190,6 @@ class NotificationsViewModel @Inject constructor(
 
     private companion object {
         const val ALL = "all notifications"
+        const val STOP_MILLIS = 5_000L
     }
 }
