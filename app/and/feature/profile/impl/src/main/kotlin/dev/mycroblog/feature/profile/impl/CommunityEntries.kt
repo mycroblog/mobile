@@ -1,18 +1,35 @@
 package dev.mycroblog.feature.profile.impl
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,54 +43,77 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
-import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.core.model.SocialPage
-import dev.mycroblog.core.model.TimelineFailure
-import dev.mycroblog.core.model.TimelineLoad
-import dev.mycroblog.core.social.AccountRow
-import dev.mycroblog.core.social.SocialError
+import dev.mycroblog.core.social.EmptyFeed
+import dev.mycroblog.core.social.FeedRows
 import dev.mycroblog.core.social.SocialList
-import dev.mycroblog.core.social.SocialPost
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.WithAccount
-import dev.mycroblog.core.social.plain
-import dev.mycroblog.feature.events.api.EventKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.profile.api.ProfileFeedKey
 import dev.mycroblog.feature.profile.api.ProfileToolsKey
-import dev.mycroblog.feature.search.api.HashtagKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
-import dev.mycroblog.feature.voice.api.VoiceRoomKey
-import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
-private val tools = linkedMapOf(
-    SocialKind.LISTS to R.string.community_lists,
-    SocialKind.FOLLOWED_TAGS to R.string.community_tags,
-    SocialKind.SUGGESTIONS to R.string.community_suggestions,
-    SocialKind.FOLLOW_REQUESTS to R.string.community_follow_requests,
-    SocialKind.NOTIFICATION_REQUESTS to R.string.community_notifications,
-    SocialKind.INTERACTION_REQUESTS to R.string.community_interactions,
-    SocialKind.ANNOUNCEMENTS to R.string.community_announcements,
-    SocialKind.FILTERS to R.string.community_filters,
-    SocialKind.BLOCKS to R.string.community_blocks,
-    SocialKind.MUTES to R.string.community_mutes,
-    SocialKind.REPORTS to R.string.community_reports,
+/** An account tool: its name, its icon, and what its list says when it is empty. */
+private class Tool(val label: Int, val icon: ImageVector, val empty: Int)
+
+private val tools = mapOf(
+    SocialKind.LISTS to
+        Tool(R.string.community_lists, Icons.AutoMirrored.Outlined.List, R.string.community_no_lists),
+    SocialKind.FOLLOWED_TAGS to Tool(R.string.community_tags, Icons.Outlined.Tag, R.string.community_no_tags),
+    SocialKind.SUGGESTIONS to
+        Tool(R.string.community_suggestions, Icons.Outlined.GroupAdd, R.string.community_no_suggestions),
+    SocialKind.FOLLOW_REQUESTS to
+        Tool(R.string.community_follow_requests, Icons.Outlined.PersonAdd, R.string.community_no_requests),
+    SocialKind.NOTIFICATION_REQUESTS to
+        Tool(R.string.community_notifications, Icons.Outlined.Inbox, R.string.community_no_held),
+    SocialKind.INTERACTION_REQUESTS to
+        Tool(R.string.community_interactions, Icons.Outlined.TaskAlt, R.string.community_no_requests),
+    SocialKind.ANNOUNCEMENTS to
+        Tool(R.string.community_announcements, Icons.Outlined.Campaign, R.string.community_no_announcements),
+    SocialKind.FILTERS to Tool(R.string.community_filters, Icons.Outlined.FilterAlt, R.string.community_no_filters),
+    SocialKind.BLOCKS to Tool(R.string.community_blocks, Icons.Outlined.Block, R.string.community_no_blocks),
+    SocialKind.MUTES to
+        Tool(R.string.community_mutes, Icons.AutoMirrored.Outlined.VolumeOff, R.string.community_no_mutes),
+    SocialKind.REPORTS to Tool(R.string.community_reports, Icons.Outlined.Flag, R.string.community_no_reports),
+    SocialKind.FAVOURITES to
+        Tool(R.string.community_favourites, Icons.Outlined.StarBorder, R.string.community_no_favourites),
+    SocialKind.REQUEST_ITEMS to
+        Tool(R.string.community_request_items, Icons.Outlined.Inbox, R.string.community_no_held),
+    SocialKind.LIST_ACCOUNTS to Tool(R.string.community_members, Icons.Outlined.Group, R.string.community_no_members),
+    SocialKind.LIST_POSTS to
+        Tool(R.string.community_timeline, Icons.AutoMirrored.Outlined.List, R.string.community_no_list_posts),
+    SocialKind.FEATURED_TAGS to Tool(R.string.community_featured, Icons.Outlined.Tag, R.string.community_no_featured),
+)
+
+private val menu = listOf(
+    R.string.community_group_follow to
+        listOf(SocialKind.LISTS, SocialKind.FOLLOWED_TAGS, SocialKind.SUGGESTIONS),
+    R.string.community_group_inbox to listOf(
+        SocialKind.FOLLOW_REQUESTS,
+        SocialKind.NOTIFICATION_REQUESTS,
+        SocialKind.INTERACTION_REQUESTS,
+        SocialKind.ANNOUNCEMENTS,
+    ),
+    R.string.community_group_safety to
+        listOf(SocialKind.FILTERS, SocialKind.BLOCKS, SocialKind.MUTES, SocialKind.REPORTS),
 )
 
 internal fun EntryProviderScope<NavKey>.communityEntries(
@@ -84,427 +124,189 @@ internal fun EntryProviderScope<NavKey>.communityEntries(
 ) {
     entry<ProfileToolsKey> { key ->
         val title = stringResource(R.string.community_tools)
-        WithAccount(title, context, access, up(key)) { reader, _ -> Menu(title, up(key), navigate, reader) }
+        WithAccount(title, context, access, up(key)) { reader, model ->
+            ToolMenu(title, up(key), reader, model) { navigate(ProfileFeedKey(it)) }
+        }
     }
     entry<ProfileFeedKey> { key ->
-        val label = when (key.kind) {
-            SocialKind.FAVOURITES -> R.string.community_favourites
-            SocialKind.REQUEST_ITEMS -> R.string.community_request_items
-            SocialKind.LIST_ACCOUNTS -> R.string.community_members
-            SocialKind.LIST_POSTS -> R.string.community_timeline
-            SocialKind.FEATURED_TAGS -> R.string.community_featured
-            else -> tools.getValue(key.kind)
-        }
-        val title = if (key.kind == SocialKind.ANNOUNCEMENTS && key.value == "history") {
-            stringResource(R.string.community_history)
-        } else {
-            stringResource(label)
-        }
-        WithAccount(title, context, access, up(key)) { reader, model ->
-            val feed = SocialFeed(key.kind, key.value)
-            var decision by rememberSaveable { mutableStateOf(false) }
-            LaunchedEffect(decision, model.writing) {
-                if (decision && !model.writing) {
-                    decision = false
-                    if (model.writeFailure == null) up(key)?.invoke()
-                }
-            }
-            val screen = Management(reader, model, feed, navigate) { decision = true }
-            SocialList(
-                title, reader, feed, model, up(key),
-                header = { screen.Header() },
-                open = { navigate(ThreadKey(reader, it)) },
-                media = { id, index -> navigate(MediaViewerKey(reader, id, index)) },
-                tool = { screen.Item(it) },
-            )
+        val history = key.kind == SocialKind.ANNOUNCEMENTS && key.value == HISTORY
+        val label = if (history) R.string.community_history else tools.getValue(key.kind).label
+        WithAccount(stringResource(label), context, access, up(key)) { reader, model ->
+            CommunityFeed(stringResource(label), SocialFeed(key.kind, key.value), reader, model, up(key), navigate)
         }
     }
 }
+
+/** The value of the feed of all announcements; the feed without one has only the current ones. */
+internal const val HISTORY = "history"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Menu(title: String, up: (() -> Unit)?, navigate: (NavKey) -> Unit, reader: ReaderContext) {
-    val model = hiltViewModel<SocialViewModel>()
+private fun ToolMenu(
+    title: String,
+    up: (() -> Unit)?,
+    reader: ReaderContext,
+    model: SocialViewModel,
+    open: (SocialKind) -> Unit,
+) {
     LaunchedEffect(reader) { model.checkSearch(reader) }
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(title) }, navigationIcon = {
-            if (up !=
-                null
-            ) {
-                NavigateUpButton(onClick = up)
-            }
-        })
-    }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(title) }, navigationIcon = { if (up != null) NavigateUpButton(onClick = up) })
+        },
+    ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
-            for ((kind, label) in tools) {
-                if (kind == SocialKind.SUGGESTIONS && !model.options.suggestions) continue
-                ListItem(
-                    modifier = Modifier.clickable { navigate(ProfileFeedKey(kind)) },
-                    content = { Text(stringResource(label)) },
-                )
-                HorizontalDivider()
+            for ((group, kinds) in menu) {
+                SectionHeader(stringResource(group))
+                for (kind in kinds) {
+                    if (kind == SocialKind.SUGGESTIONS && model.options?.suggestions != true) continue
+                    val tool = tools.getValue(kind)
+                    ListItem(
+                        modifier = Modifier.clickable { open(kind) },
+                        leadingContent = { Icon(tool.icon, null) },
+                        content = { Text(stringResource(tool.label)) },
+                        trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
+                    )
+                }
             }
         }
     }
 }
 
-private class Management(
-    val reader: ReaderContext,
-    val model: SocialViewModel,
-    val feed: SocialFeed,
-    val navigate: (NavKey) -> Unit,
-    val decided: () -> Unit,
+@Composable
+private fun CommunityFeed(
+    label: String,
+    feed: SocialFeed,
+    reader: ReaderContext,
+    model: SocialViewModel,
+    up: (() -> Unit)?,
+    navigate: (NavKey) -> Unit,
 ) {
-    private fun submit(action: CommunityAction) {
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var decided by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(decided, model.writing) {
+        if (decided && !model.writing) {
+            decided = false
+            if (model.writeFailure == null) up?.invoke()
+        }
+    }
+    val submit = { action: CommunityAction ->
         if (feed.kind == SocialKind.REQUEST_ITEMS && action is CommunityAction.Decide) {
+            // The held notifications of an account end with its request.
             model.manage(reader, SocialFeed(SocialKind.NOTIFICATION_REQUESTS), action)
-            decided()
+            decided = true
         } else {
             model.manage(reader, feed, action)
         }
     }
-
-    @Composable
-    private fun Option(label: Int, click: () -> Unit) {
-        TextButton(enabled = !model.writing, onClick = click) { Text(stringResource(label)) }
+    val tool = tools.getValue(feed.kind)
+    val create = when (feed.kind) {
+        SocialKind.LISTS -> R.string.community_new_list
+        SocialKind.FILTERS -> R.string.community_add_filter
+        SocialKind.LIST_ACCOUNTS -> R.string.community_add
+        else -> null
     }
+    SocialList(
+        title = listName(reader, feed, model) ?: label,
+        context = reader,
+        feed = feed,
+        model = model,
+        up = up,
+        empty = EmptyFeed(
+            stringResource(tool.empty),
+            tool.icon,
+            action = create?.let { stringResource(it) },
+            onAction = { creating = true },
+        ),
+        rows = FeedRows(
+            open = { navigate(ThreadKey(reader, it)) },
+            media = { id, index -> navigate(MediaViewerKey(reader, id, index)) },
+            person = { navigate(AccountProfileKey(it)) },
+            tool = { CommunityRow(it, feed, reader, model, navigate, submit) },
+        ),
+        actions = {
+            when (feed.kind) {
+                SocialKind.LIST_POSTS -> IconButton(
+                    onClick = { navigate(ProfileFeedKey(SocialKind.LIST_ACCOUNTS, feed.value)) },
+                ) { Icon(Icons.Outlined.Group, stringResource(R.string.community_members)) }
 
-    @Composable
-    fun Header() {
-        var editing by rememberSaveable { mutableStateOf(false) }
-        when (feed.kind) {
-            SocialKind.ANNOUNCEMENTS -> if (feed.value.isBlank()) {
-                Option(R.string.community_history) { navigate(ProfileFeedKey(feed.kind, "history")) }
-            }
-
-            SocialKind.LISTS -> {
-                Option(R.string.community_new_list) { editing = true }
-                if (editing) {
-                    NameDialog("") { name ->
-                        editing = false
-                        if (name != null) submit(CommunityAction.NameList(null, name))
-                    }
-                }
-            }
-
-            SocialKind.LIST_POSTS -> Option(R.string.community_members) {
-                navigate(ProfileFeedKey(SocialKind.LIST_ACCOUNTS, feed.value))
-            }
-
-            SocialKind.LIST_ACCOUNTS -> {
-                Option(R.string.community_add) { editing = true }
-                if (editing) {
-                    SelectAccount(reader, model) { account ->
-                        editing = false
-                        if (account != null) submit(CommunityAction.Membership(feed.value, account, true))
-                    }
-                }
-            }
-
-            SocialKind.FOLLOWED_TAGS -> {
-                var name by rememberSaveable { mutableStateOf("") }
-                OutlinedTextField(
-                    name,
-                    { name = it },
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.community_tag)) },
-                    trailingIcon = {
-                        val value = name.trim().removePrefix("#")
-                        TextButton(enabled = !model.writing && value.isNotBlank(), onClick = {
-                            submit(CommunityAction.Hashtag(value, true))
-                        }) { Text(stringResource(R.string.community_follow)) }
-                    },
-                )
-            }
-
-            SocialKind.FILTERS -> {
-                Option(R.string.community_add_filter) { editing = true }
-                if (editing) {
-                    FilterEditor(null) { filter ->
-                        editing = false
-                        if (filter != null) submit(CommunityAction.SaveFilter(null, filter))
-                    }
-                }
-            }
-
-            else -> Unit
-        }
-    }
-
-    @Composable
-    fun Item(item: CommunityItem) {
-        val id = item.id
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            item.account?.let { account -> AccountRow(account) { navigate(AccountProfileKey(account.id)) } }
-            when (val info = item.details) {
-                CommunityDetails.Member -> when (feed.kind) {
-                    SocialKind.FOLLOW_REQUESTS -> Decide(id)
-
-                    SocialKind.BLOCKS -> Option(R.string.profile_unblock) { submit(CommunityAction.Restore(id)) }
-
-                    SocialKind.LIST_ACCOUNTS -> Option(R.string.community_remove) {
-                        submit(CommunityAction.Membership(feed.value, id, false))
-                    }
-
-                    else -> Unit
-                }
-
-                is CommunityDetails.Mute -> {
-                    if (info.notifications) Text(stringResource(R.string.community_silenced))
-                    info.until?.let { Text(stringResource(R.string.community_until, date(it))) }
-                    Option(R.string.profile_unmute) { submit(CommunityAction.Restore(id)) }
-                }
-
-                is CommunityDetails.NamedList -> ListEntry(id, info)
-
-                is CommunityDetails.Hashtag -> {
-                    info.count?.let { Text(stringResource(R.string.profile_tag_count, it)) }
-                    info.lastAt?.let { Text(stringResource(R.string.profile_last_used, date(it))) }
-                    FlowRow {
-                        TextButton(onClick = {
-                            if (feed.kind == SocialKind.FEATURED_TAGS) {
-                                navigate(AccountProfileKey(feed.value, info.name))
-                            } else {
-                                navigate(HashtagKey(info.name))
-                            }
-                        }) { Text("#${info.name}") }
-                        if (feed.kind == SocialKind.FEATURED_TAGS) {
-                            TextButton(onClick = { navigate(HashtagKey(info.name)) }) {
-                                Text(stringResource(R.string.profile_tag_all, info.name))
-                            }
-                        }
-                        if (feed.kind ==
-                            SocialKind.FOLLOWED_TAGS
-                        ) {
-                            Option(R.string.community_unfollow) {
-                                submit(CommunityAction.Hashtag(info.name, false))
-                            }
-                        }
+                SocialKind.ANNOUNCEMENTS -> if (feed.value.isEmpty()) {
+                    IconButton(onClick = { navigate(ProfileFeedKey(feed.kind, HISTORY)) }) {
+                        Icon(Icons.Outlined.History, stringResource(R.string.community_history))
                     }
                 }
 
-                is CommunityDetails.Filter -> FilterEntry(id, info)
-
-                is CommunityDetails.Announcement -> {
-                    Text(info.title, style = MaterialTheme.typography.titleMedium)
-                    Text(date(info.published))
-                    Text(info.body.joinToString("\n") { it.runs.plain() })
-                    if (feed.value.isEmpty() || feed.value == "history") {
-                        Option(R.string.community_announcement_detail) { navigate(ProfileFeedKey(feed.kind, id)) }
-                    } else {
-                        info.revisedAt?.takeIf { it > info.published }?.let {
-                            Text(stringResource(R.string.community_revised, date(it)))
-                        }
-                        info.endsAt?.let { Text(stringResource(R.string.community_end, date(it))) }
-                    }
-                    when {
-                        info.ended -> Text(stringResource(R.string.community_ended))
-                        info.read -> Text(stringResource(R.string.community_seen))
-                        else -> Option(R.string.community_read) { submit(CommunityAction.Read(id)) }
-                    }
-                }
-
-                is CommunityDetails.RequestSummary -> Text(
-                    stringResource(R.string.community_request_total, info.accounts, info.notifications),
-                )
-
-                is CommunityDetails.PendingNotification -> {
-                    Text(info.type.replace('_', ' ') + " · " + date(info.time))
-                    Post(item)
-                    info.event?.let { event -> Option(R.string.community_open_event) { navigate(EventKey(event)) } }
-                    info.room?.let { room -> Option(R.string.community_open_room) { navigate(VoiceRoomKey(room)) } }
-                }
-
-                is CommunityDetails.NotificationRequest -> {
-                    if (feed.kind == SocialKind.NOTIFICATION_REQUESTS) {
-                        Option(R.string.community_request_items) {
-                            navigate(ProfileFeedKey(SocialKind.REQUEST_ITEMS, id))
-                        }
-                    }
-                    Text(stringResource(R.string.community_count, info.count))
-                    info.latest?.let { Text(it.replace('_', ' ')) }
-                    Post(item)
-                    Decide(id)
-                }
-
-                is CommunityDetails.Interaction -> {
-                    Text(
-                        stringResource(
-                            when (info.kind) {
-                                "reply" -> R.string.community_reply
-                                "announce" -> R.string.community_boost
-                                else -> R.string.community_quote
-                            },
-                        ),
-                    )
-                    Post(item)
-                    Option(R.string.community_original) { navigate(ThreadKey(reader, info.original)) }
-                    Decide(id)
-                }
-
-                is CommunityDetails.Report -> {
-                    val state =
-                        stringResource(if (info.resolved) R.string.community_resolved else R.string.community_open)
-                    Text(state + " · " + date(info.filed), style = MaterialTheme.typography.titleMedium)
-                    Text(info.category)
-                    if (info.forwarded) Text(stringResource(R.string.community_forwarded))
-                    if (info.comment.isNotEmpty()) Text(info.comment)
-                    info.posts.forEachIndexed { index, post ->
-                        TextButton(onClick = { navigate(ThreadKey(reader, post)) }) {
-                            Text(
-                                stringResource(
-                                    R.string.community_post,
-                                    index + 1,
-                                ),
-                            )
-                        }
-                    }
-                    info.room?.let { room -> Option(R.string.community_room) { navigate(VoiceRoomKey(room)) } }
-                    info.event?.let { event -> Option(R.string.community_event) { navigate(EventKey(event)) } }
-                }
-            }
-        }
-        HorizontalDivider()
-    }
-
-    @Composable
-    private fun Post(item: CommunityItem) {
-        item.post?.let { post ->
-            SocialPost(post, {
-                navigate(ThreadKey(reader, it))
-            }, { id, index -> navigate(MediaViewerKey(reader, id, index)) }, showDivider = false)
-        }
-    }
-
-    @Composable
-    private fun Decide(id: String) {
-        FlowRow {
-            Option(R.string.community_accept) { submit(CommunityAction.Decide(id, true)) }
-            Option(
-                if (feed.kind in listOf(SocialKind.NOTIFICATION_REQUESTS, SocialKind.REQUEST_ITEMS)) {
-                    R.string.community_dismiss
-                } else {
-                    R.string.community_reject
-                },
-            ) {
-                submit(CommunityAction.Decide(id, false))
-            }
-        }
-    }
-
-    @Composable
-    private fun ListEntry(id: String, info: CommunityDetails.NamedList) {
-        var editing by rememberSaveable { mutableStateOf(false) }
-        Text(info.name, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.community_members_count, info.count))
-        FlowRow {
-            Option(R.string.community_timeline) { navigate(ProfileFeedKey(SocialKind.LIST_POSTS, id)) }
-            Option(R.string.community_members) { navigate(ProfileFeedKey(SocialKind.LIST_ACCOUNTS, id)) }
-            Option(R.string.community_rename) { editing = true }
-            Delete(info.name) { submit(CommunityAction.DeleteList(id)) }
-        }
-        if (editing) {
-            NameDialog(info.name) { name ->
-                editing = false
-                if (name != null) submit(CommunityAction.NameList(id, name))
-            }
-        }
-    }
-
-    @Composable
-    private fun FilterEntry(id: String, info: CommunityDetails.Filter) {
-        var editing by rememberSaveable { mutableStateOf(false) }
-        Text(info.title, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(if (info.hide) R.string.community_hide else R.string.community_warn))
-        Text(info.words.joinToString { it.text })
-        if (info.expired) {
-            Text(stringResource(R.string.community_expired))
-        } else {
-            info.expires?.let { Text(stringResource(R.string.community_until, date(it))) }
-        }
-        FlowRow {
-            Option(R.string.community_edit) { editing = true }
-            Delete(info.title) { submit(CommunityAction.DeleteFilter(id)) }
-        }
-        if (editing) {
-            FilterEditor(info) { filter ->
-                editing = false
-                if (filter != null) submit(CommunityAction.SaveFilter(id, filter))
-            }
-        }
-    }
-
-    @Composable
-    private fun Delete(name: String, confirm: () -> Unit) {
-        var open by rememberSaveable { mutableStateOf(false) }
-        Option(R.string.community_delete) { open = true }
-        if (open) {
-            AlertDialog(
-                onDismissRequest = { open = false },
-                title = { Text(stringResource(R.string.community_confirm, name)) },
-                confirmButton = {
-                    Option(R.string.community_delete) {
-                        open = false
-                        confirm()
-                    }
-                },
-                dismissButton = { Option(android.R.string.cancel) { open = false } },
-            )
-        }
-    }
-}
-
-@Composable
-private fun date(timestamp: Long): String = Instant.ofEpochMilli(timestamp)
-    .atZone(dev.mycroblog.core.designsystem.LocalTimeZone.current.toZoneId())
-    .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-
-@Composable
-internal fun NameDialog(initial: String, close: (String?) -> Unit) {
-    var value by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = { close(null) },
-        title = { Text(stringResource(R.string.community_name)) },
-        text = { OutlinedTextField(value, { value = it }, singleLine = true) },
-        confirmButton = {
-            TextButton(enabled = value.isNotBlank() && value.trim().length <= 50, onClick = { close(value.trim()) }) {
-                Text(stringResource(R.string.profile_save))
+                else -> Unit
             }
         },
-        dismissButton = { TextButton(onClick = { close(null) }) { Text(stringResource(android.R.string.cancel)) } },
+        below = { if (feed.kind == SocialKind.FOLLOWED_TAGS) FollowHashtag(reader, feed, model) },
+        floatingActionButton = {
+            if (create != null) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(create)) },
+                    icon = { Icon(Icons.Filled.Add, null) },
+                    onClick = { creating = true },
+                )
+            }
+        },
     )
+    if (!creating) return
+    val close = { creating = false }
+    when (feed.kind) {
+        SocialKind.LISTS -> NameDialog("", model, close) { name, form ->
+            model.manage(reader, feed, CommunityAction.NameList(null, name), form)
+        }
+
+        SocialKind.FILTERS -> FilterEditor(null, model, close) { filter, form ->
+            model.manage(reader, feed, CommunityAction.SaveFilter(null, filter), form)
+        }
+
+        SocialKind.LIST_ACCOUNTS -> MemberPicker(reader, feed, model, close)
+
+        else -> Unit
+    }
+}
+
+/** The name of the list whose posts are shown, once the lists are known. */
+@Composable
+private fun listName(reader: ReaderContext, feed: SocialFeed, model: SocialViewModel): String? {
+    if (feed.kind != SocialKind.LIST_POSTS) return null
+    val lists by remember(reader) { model.observe(reader, SocialFeed(SocialKind.LISTS)) }
+        .collectAsStateWithLifecycle(SocialPage())
+    return (lists.tools.find { it.id == feed.value }?.details as? CommunityDetails.NamedList)?.name
 }
 
 @Composable
-private fun SelectAccount(reader: ReaderContext, model: SocialViewModel, close: (String?) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var search by rememberSaveable { mutableStateOf("") }
-    val lookup = SocialFeed(SocialKind.ACCOUNTS, search)
-    val results by remember(lookup) { model.observe(reader, lookup) }.collectAsStateWithLifecycle(SocialPage())
-    var failure by remember { mutableStateOf<TimelineFailure?>(null) }
-    LaunchedEffect(lookup) {
-        if (search.isNotEmpty()) failure = (model.search(reader, lookup) as? TimelineLoad.Failed)?.failure
+private fun FollowHashtag(reader: ReaderContext, feed: SocialFeed, model: SocialViewModel) {
+    var entered by rememberSaveable { mutableStateOf("") }
+    val name = entered.trim().removePrefix("#")
+    val form = rememberForm(model, "hashtag") { entered = "" }
+    fun follow() {
+        if (name.isNotEmpty() && !model.writing) {
+            model.manage(reader, feed, CommunityAction.Hashtag(name, true), form.name)
+        }
     }
-    AlertDialog(
-        onDismissRequest = { close(null) },
-        title = { Text(stringResource(R.string.community_add)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(query, {
-                    query = it
-                }, singleLine = true, label = { Text(stringResource(R.string.community_account)) })
-                TextButton(enabled = query.isNotBlank(), onClick = {
-                    search = query.trim()
-                }) { Text(stringResource(R.string.community_search)) }
-                SocialError(failure)
-                if (results.loaded && results.accounts.isEmpty()) Text(stringResource(R.string.community_none))
-                for (account in results.accounts) AccountRow(account) { close(account.id) }
+    val failure = form.failure
+    OutlinedTextField(
+        entered,
+        { entered = it },
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        enabled = !form.sending,
+        singleLine = true,
+        label = { Text(stringResource(R.string.community_tag)) },
+        prefix = { Text("#") },
+        isError = failure != null,
+        supportingText = if (failure == null) null else ({ ErrorText(failure) }),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { follow() }),
+        trailingIcon = {
+            TextButton(onClick = ::follow, enabled = name.isNotEmpty() && !model.writing) {
+                Text(stringResource(R.string.community_follow))
             }
         },
-        confirmButton = { TextButton(onClick = { close(null) }) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
