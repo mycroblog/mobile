@@ -90,3 +90,13 @@ sealed interface CommunityAction {
     data class Decide(val id: String, val accept: Boolean) : CommunityAction
     data class Restore(val id: String) : CommunityAction
 }
+
+/** Whether the change makes an entry that only the server can describe. */
+val CommunityAction.adds: Boolean
+    get() = when (this) {
+        is CommunityAction.NameList -> id == null
+        is CommunityAction.SaveFilter -> id == null
+        is CommunityAction.Hashtag -> follow
+        is CommunityAction.Membership -> add
+        else -> false
+    }

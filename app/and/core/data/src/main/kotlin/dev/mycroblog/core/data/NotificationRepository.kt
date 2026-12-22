@@ -16,10 +16,12 @@ import dev.mycroblog.core.data.store.NotificationStateEntity
 import dev.mycroblog.core.data.store.StoreDatabase
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.HomeTimeline
+import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.NotificationDetails
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
 import dev.mycroblog.core.model.Notifications
+import dev.mycroblog.core.model.PostReaction
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.StoredNotifications
@@ -31,6 +33,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -54,24 +59,37 @@ class NotificationRepository @Inject constructor(
     private val posts = DecodedCache(PostRecord.serializer())
     private val authors = DecodedCache(Account.serializer())
     private val writing = Mutex()
+    private val json = storeJson()
     private val details = DecodedCache(NotificationDetails.serializer())
 
-    override suspend fun requests(context: ReaderContext): NotificationRequests = withContext(Dispatchers.Default) {
-        require(context.accountId != null)
-        contextClient(engine, accounts, context).use { client ->
-            val held = (NotificationsClient(client).getNotificationRequestSummary() as? NetworkResult.Success)?.data
-            val follows = (AccountsClient(client).listFollowRequests() as? NetworkResult.Success)?.data
-            val interactions = (StatusesClient(client).listInteractionRequests() as? NetworkResult.Success)?.data
-            NotificationRequests(
-                follows = follows?.items.orEmpty().mapTo(mutableSetOf()) { it.id.toString() },
-                interactions = interactions?.items.orEmpty().mapTo(mutableSetOf()) { it.id.toString() },
-                moreFollows = follows?.nextCursor != null,
-                moreInteractions = interactions?.nextCursor != null,
-                held = held?.notificationsCount ?: 0L,
-                senders = held?.accountsCount ?: 0L,
-            )
+    override suspend fun requests(context: ReaderContext, previous: NotificationRequests): NotificationRequests =
+        withContext(Dispatchers.Default) {
+            require(context.accountId != null)
+            contextClient(engine, accounts, context).use { client ->
+                coroutineScope {
+                    val held = async { NotificationsClient(client).getNotificationRequestSummary() }
+                    val follows = async { AccountsClient(client).listFollowRequests() }
+                    val interactions = async { StatusesClient(client).listInteractionRequests() }
+                    var requests = previous
+                    (held.await() as? NetworkResult.Success)?.data?.let {
+                        requests = requests.copy(held = it.notificationsCount, senders = it.accountsCount)
+                    }
+                    (follows.await() as? NetworkResult.Success)?.data?.let { page ->
+                        requests = requests.copy(
+                            follows = page.items.mapTo(mutableSetOf()) { it.id.toString() },
+                            moreFollows = page.nextCursor != null,
+                        )
+                    }
+                    (interactions.await() as? NetworkResult.Success)?.data?.let { page ->
+                        requests = requests.copy(
+                            interactions = page.items.mapTo(mutableSetOf()) { it.id.toString() },
+                            moreInteractions = page.nextCursor != null,
+                        )
+                    }
+                    requests
+                }
+            }
         }
-    }
 
     override fun items(context: ReaderContext): Flow<List<NotificationItem>> = dao.notificationRows(context.key)
         .map { rows ->
@@ -150,16 +168,65 @@ class NotificationRepository @Inject constructor(
         }
     }
 
-    override suspend fun dismiss(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
-        api.dismissNotification(UUID.fromString(id), UUID.randomUUID().toString()).result()
-        accounts.writeForContext(context) { dao.deleteNotification(context.key, id) }
-        updateMarker(context, api)
+    override suspend fun dismiss(context: ReaderContext, ids: List<String>): NotificationChange =
+        change(context, ids, request = { api, id -> api.dismissNotification(id, UUID.randomUUID().toString()) }) {
+            it.forEach { id -> dao.deleteNotification(context.key, id) }
+        }
+
+    override suspend fun markRead(context: ReaderContext, ids: List<String>): NotificationChange {
+        accounts.writeForContext(context) { dao.setNotificationsSeen(context.key, ids, true) }
+        val change = change(
+            context,
+            ids,
+            request = { api, id -> api.readNotification(id, UUID.randomUUID().toString()) },
+            // A refresh meanwhile may have written the rows as they were.
+            apply = { dao.setNotificationsSeen(context.key, it, true) },
+        )
+        if (change.failed.isNotEmpty()) {
+            accounts.writeForContext(context) { dao.setNotificationsSeen(context.key, change.failed.toList(), false) }
+        }
+        return change
     }
 
-    override suspend fun markRead(context: ReaderContext, id: String): TimelineLoad = load(context) { api ->
-        api.readNotification(UUID.fromString(id), UUID.randomUUID().toString()).result()
-        accounts.writeForContext(context) { dao.markNotifications(context.key, id, null) }
-        updateMarker(context, api)
+    /** The server takes one notification at a time. The rest of the list does not wait for them. */
+    private suspend fun change(
+        context: ReaderContext,
+        ids: List<String>,
+        request: suspend (NotificationsClient, UUID) -> NetworkResult<*>,
+        apply: suspend (List<String>) -> Unit,
+    ): NotificationChange = withContext(Dispatchers.Default) {
+        val done = mutableListOf<String>()
+        val retry = RetryAfterRecorder()
+        var failure: TimelineFailure? = null
+        try {
+            require(context.accountId != null)
+            contextClient(engine, accounts, context, retry).use { client ->
+                val api = NotificationsClient(client)
+                for (batch in ids.chunked(PARALLEL_CHANGES)) {
+                    val results = coroutineScope {
+                        batch.map { id -> async { id to request(api, UUID.fromString(id)) } }.awaitAll()
+                    }
+                    for ((id, result) in results) {
+                        // One that is gone needs no change any more.
+                        val error = (result as? NetworkResult.Failure)?.error
+                        if (error == null || (error as? NetworkError.Http)?.statusCode == 404) done += id
+                        if (error != null && id !in done) failure = error.toFailure(retry.value)
+                    }
+                    if (failure is TimelineFailure.NoAnswer || failure is TimelineFailure.RateLimited) break
+                }
+                if (done.isNotEmpty()) {
+                    accounts.writeForContext(context) { apply(done) }
+                    updateMarker(context, api)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchFailed) {
+            // Only the count of unread ones is older than it could be; the next refresh brings it.
+        } catch (_: Exception) {
+            failure = TimelineFailure.Unexpected
+        }
+        NotificationChange(ids.toSet() - done.toSet(), failure)
     }
 
     private suspend fun updateMarker(context: ReaderContext, api: NotificationsClient) {
@@ -239,7 +306,7 @@ class NotificationRepository @Inject constructor(
                 it.voiceRoomId ?: it.voiceRoom?.id?.toString(),
                 it.account?.id?.toString(),
                 it.status?.id?.toString(),
-                it.storedDetails(),
+                it.details().takeUnless { extra -> extra == NotificationDetails() }?.let(json::encodeToString),
             )
         }
         val uniqueRows = (rows + tail).distinctBy { it.id }
@@ -273,6 +340,10 @@ class NotificationRepository @Inject constructor(
         is NetworkResult.Failure -> throw FetchFailed(error)
     }
 
+    private companion object {
+        const val PARALLEL_CHANGES = 5
+    }
+
     private fun Long.count(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 }
 
@@ -284,26 +355,53 @@ private data class NotificationsRead(
     @SerialName("unread_count") val unread: Long,
 )
 
-private fun Notification.storedDetails(): String? {
-    val extra = NotificationDetails(
+/** Values only: the screens word them in the reader's language. */
+internal fun Notification.details(): NotificationDetails {
+    val base = NotificationDetails(
         interactionId = interactionRequestId,
         draftId = scheduledStatusFailure?.draftId,
         movedTo = accountMove?.target?.id?.toString(),
         announcementId = announcement?.id?.toString(),
-        reaction = reaction?.let {
-            dev.mycroblog.core.model.PostReaction(it.name, 1, false, it.shortcode, it.domain, it.emoji?.toModel())
-        },
-        description = listOfNotNull(
-            reaction?.name, event?.title, voiceRoom?.name, announcement?.title,
-            scheduledStatusFailure?.let { "${it.publishAt} · ${it.reason.value.replace('_', ' ')}" },
-            accountMove?.target?.acct, accountMove?.outcome?.value,
-            moderationAction?.kindLabel, moderationAction?.publicReason,
-            hookAppeal?.state?.value, supporterSubscription?.planName, supporterSubscription?.state?.value,
-            customEmojiRequest?.shortcode, customEmojiRequest?.state?.value, customEmojiRequest?.reason,
-            serviceClosure?.change?.value, serviceClosure?.closesAt?.toString(),
-            relationshipSeverance?.domain, relationshipSeverance?.kind?.value,
-            autoDeleteLimit?.let { "${it.maxAgeDays} days · ${it.enforceFrom}" },
-        ).joinToString(" · ").ifEmpty { null },
+        reaction = reaction?.let { PostReaction(it.name, 1, false, it.shortcode, it.domain, it.emoji?.toModel()) },
+        subject = event?.title ?: voiceRoom?.name ?: announcement?.title,
+        exportUntil = serviceClosure?.exportUntil?.toEpochMilliseconds(),
+        followersLost = relationshipSeverance?.followersLost,
+        followingLost = relationshipSeverance?.followingLost,
     )
-    return if (extra == NotificationDetails()) null else storeJson().encodeToString(extra)
+    scheduledStatusFailure?.let {
+        return base.copy(reason = it.reason.value, date = it.publishAt.toEpochMilliseconds())
+    }
+    accountMove?.let {
+        return base.copy(subject = it.target?.acct?.let { name -> "@$name" }, reason = it.outcome?.value)
+    }
+    moderationAction?.let {
+        val appeal = it.appeal
+        return base.copy(
+            subject = it.kindLabel,
+            reason = appeal?.state?.value,
+            note = if (appeal == null) it.publicReason ?: it.reasonCategoryLabel else appeal.decisionReason,
+            date = it.expiresAt?.toEpochMilliseconds(),
+        )
+    }
+    hookAppeal?.let { return base.copy(reason = it.state.value) }
+    // A subscriber is told of a closure with the subscription that ends by it.
+    serviceClosure?.let {
+        return base.copy(
+            subject = supporterSubscription?.planName,
+            reason = it.change?.value,
+            date = it.closesAt?.toEpochMilliseconds(),
+        )
+    }
+    supporterSubscription?.let {
+        val end = if (type.value == "supporter_payment_failed") it.graceEndsAt else it.periodEndsAt
+        return base.copy(subject = it.planName, reason = it.state.value, date = end?.toEpochMilliseconds())
+    }
+    customEmojiRequest?.let {
+        return base.copy(subject = ":${it.shortcode}:", reason = it.state.value, note = it.reason)
+    }
+    relationshipSeverance?.let { return base.copy(subject = it.domain, reason = it.kind.value) }
+    autoDeleteLimit?.let {
+        return base.copy(days = it.maxAgeDays, date = it.enforceFrom.toEpochMilliseconds())
+    }
+    return base
 }

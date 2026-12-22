@@ -163,7 +163,23 @@ abstract class TimelineDao {
     abstract suspend fun deleteSocialPost(context: String, id: String)
 
     @Query("DELETE FROM social WHERE context = :context AND feed = :feed AND id = :id")
-    abstract suspend fun hideConversation(context: String, feed: String, id: String)
+    abstract suspend fun removeSocial(context: String, feed: String, id: String)
+
+    @Query(
+        "SELECT COUNT(*) FROM social WHERE context = :context AND feed = :feed AND position >= 0 AND unread = 1",
+    )
+    abstract fun unreadSocial(context: String, feed: String): Flow<Int>
+
+    /** The accounts that the conversations of a context name. */
+    @Query(
+        """
+        SELECT * FROM accounts WHERE context = :context AND id IN (
+            SELECT person.value FROM social s, json_each(s.metadata) person
+            WHERE s.context = :context AND s.feed = 'MESSAGES:'
+        )
+        """,
+    )
+    abstract fun participants(context: String): Flow<List<AccountEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun setSocial(rows: List<SocialEntity>)
@@ -238,6 +254,9 @@ abstract class TimelineDao {
 
     @Query("DELETE FROM notifications WHERE context = :context AND post_id = :id")
     abstract suspend fun deletePostNotifications(context: String, id: String)
+
+    @Query("UPDATE notifications SET seen = :seen WHERE context = :context AND id IN (:ids)")
+    abstract suspend fun setNotificationsSeen(context: String, ids: List<String>, seen: Boolean)
 
     @Query("UPDATE notifications SET seen = 1 WHERE context = :context AND (id = :id OR id <= :through)")
     abstract suspend fun markNotifications(context: String, id: String?, through: String?)
@@ -614,6 +633,9 @@ abstract class TimelineDao {
         """
         DELETE FROM accounts WHERE NOT EXISTS (
             SELECT 1 FROM social s WHERE s.context = accounts.context AND s.account_id = accounts.id
+        ) AND accounts.id NOT IN (
+            SELECT person.value FROM social s, json_each(s.metadata) person
+            WHERE s.context = accounts.context AND s.feed = 'MESSAGES:'
         ) AND NOT EXISTS (
             SELECT 1 FROM notifications n WHERE n.context = accounts.context AND n.actor_id = accounts.id
         ) AND NOT EXISTS (

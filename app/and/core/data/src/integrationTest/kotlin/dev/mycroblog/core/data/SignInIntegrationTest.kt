@@ -28,6 +28,7 @@ import dev.mycroblog.core.model.EventSettings
 import dev.mycroblog.core.model.FilterWord
 import dev.mycroblog.core.model.HomeTimeline
 import dev.mycroblog.core.model.MediaType
+import dev.mycroblog.core.model.NotificationChange
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ProfileScope
@@ -275,7 +276,7 @@ class SignInIntegrationTest {
         read(SocialKind.FEATURED_TAGS, other.id)
         read(SocialKind.SUGGESTIONS)
         val feed = SocialFeed(SocialKind.PROFILE, other.id)
-        suspend fun relationship() = checkNotNull(read(SocialKind.PROFILE, other.id).profile?.relation)
+        suspend fun relationship() = checkNotNull(read(SocialKind.ACCOUNT, other.id).profile?.relation)
         suspend fun change(action: CommunityAction) {
             val result = social.manage(context, feed, action, UUID.randomUUID().toString())
             assertEquals(action.toString(), TimelineLoad.Loaded, result)
@@ -553,7 +554,9 @@ class SignInIntegrationTest {
                 for (row in actions.pending(context).first()) assertTrue(actions.send(row.id))
                 assertTrue(actions.pending(context).first().isEmpty())
             }
-            suspend fun relation() = checkNotNull(page.first().profile?.relation)
+            val person = SocialFeed(SocialKind.ACCOUNT, ren.id)
+            assertEquals(TimelineLoad.Loaded, social.load(context, person))
+            suspend fun relation() = checkNotNull(social.observe(context, person).first().profile?.relation)
             if (!relation().following && !relation().requested) {
                 try {
                     relationship(ActionKind.FOLLOW)
@@ -596,7 +599,7 @@ class SignInIntegrationTest {
         try {
             val ren = page(SocialKind.ACCOUNTS, "ren").accounts.first { it.handle == "@ren" }
             assertEquals(ren.id, page(SocialKind.ACCOUNTS, checkNotNull(ren.url)).accounts.single().id)
-            assertEquals(ren.id, page(SocialKind.PROFILE, ren.id).profile?.account?.id)
+            assertEquals(ren.id, page(SocialKind.ACCOUNT, ren.id).profile?.account?.id)
             for (scope in ProfileScope.entries) {
                 val tag = "demo".takeIf { scope == ProfileScope.TAGGED }
                 val feed = SocialFeed(SocialKind.PROFILE, reader.id, scope, tag)
@@ -728,7 +731,7 @@ class SignInIntegrationTest {
                 assertEquals("@ren", received.first { it.type == "follow" }.account?.handle)
                 assertFalse(mentioned.read)
                 val unread = withTimeout(10_000) { state.first { it.unreadCount >= 4 }.unreadCount }
-                assertEquals(TimelineLoad.Loaded, notifications.markRead(context, mentioned.id))
+                assertEquals(NotificationChange(), notifications.markRead(context, listOf(mentioned.id)))
                 withTimeout(10_000) {
                     rows.first { items -> items.any { it.id == mentioned.id && it.read } }
                     state.first { it.unreadCount == unread - 1 }
