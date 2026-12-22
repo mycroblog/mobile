@@ -150,20 +150,30 @@ first. It runs beside the first one, which the tests keep using.
 ## Distribute an internal beta
 
 Run **Beta** from GitHub Actions on `main`. Select `ios` or `android` and give a positive build number greater
-than the last upload for the platform. With **Upload** off, iOS verifies signing and discards the IPA when the
-runner exits. Android saves the signed AAB as a seven-day artifact for manual Play setup.
-Turning it on sends the build to TestFlight internal testing or Google Play's internal track. The workflow has no
-push or pull request trigger. Set the deployment branch of each GitHub environment to `main`.
+than the last upload for the platform, and a destination:
+
+- `firebase` sends an Ad Hoc IPA or a signed APK to the group `internal` of Firebase App Distribution.
+- `store` sends the build to TestFlight internal testing or Google Play's internal track.
+- `none` uploads nothing. iOS verifies signing and discards the IPA when the runner exits. Android saves the signed
+  AAB as a seven-day artifact for manual Play setup.
+
+The workflow has no push or pull request trigger. Set the deployment branch of each GitHub environment to `main`.
 
 Use environment secrets for the table below. Encode each file using `openssl base64 -A -in FILE` for a name
 ending in `_BASE64`. Keep the original files outside the repository. For a local build, replace that suffix
 with `_PATH` and supply the absolute file path. Passwords, IDs and the key alias are plain values.
 
-| Environment | Needed for a signed file | Additional secrets for upload |
+| Environment | Needed for a signed file | Additional secrets for `store` |
 | --- | --- | --- |
 | `beta-ios` | `IOS_DISTRIBUTION_P12_BASE64`, `IOS_DISTRIBUTION_PASSWORD`, `IOS_APP_PROFILE_BASE64`, `IOS_SHARE_PROFILE_BASE64`, `IOS_NOTIFICATION_PROFILE_BASE64` | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64` |
 | `beta-android` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | `PLAY_SERVICE_ACCOUNT_BASE64` |
 
+- **Firebase** takes no key: the workflow logs in with the OIDC token of GitHub Actions. Both environments have the
+  variables `FIREBASE_APP_ID`, `FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`; mycroblog/infra
+  manages the last two. iOS signs with the certificate of `beta-ios` and the Ad Hoc profiles of the same three
+  identifiers, in `IOS_ADHOC_APP_PROFILE_BASE64`, `IOS_ADHOC_SHARE_PROFILE_BASE64` and
+  `IOS_ADHOC_NOTIFICATION_PROFILE_BASE64`. A new device needs new profiles and a new build. Android signs with the
+  keystore of `beta-android`, whose certificate must be in assetlinks.json for sign-in.
 - **TestFlight** uses an Apple Distribution certificate with its private key in a password-protected P12.
   Create App Store profiles for `dev.mycroblog.app`, `dev.mycroblog.app.share` and
   `dev.mycroblog.app.notification-service`, respectively. All three use `group.dev.mycroblog.app`.
@@ -184,7 +194,8 @@ environment variable `IOS_BETA_PUSH=true` and include production APNs in the app
 configuration. Local Android push testing needs that file and an FCM-enabled relay.
 
 For a local build use Ruby 3.4.2 and the platform toolchain described above. Outputs go to `.tmp/beta/`.
-Use `beta` in place of `package_beta` only for an actual upload.
+Use `beta` in place of `package_beta` only for an actual upload. The lanes `firebase` upload too, and read the path of a
+Google credential from `FIREBASE_CREDENTIALS_PATH`.
 
 ```bash
 bundle install
