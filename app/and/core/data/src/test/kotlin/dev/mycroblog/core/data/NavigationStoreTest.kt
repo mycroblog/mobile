@@ -54,7 +54,7 @@ class NavigationStoreTest {
             }
             val accounts = launch()
             accounts.saveNavigation(first.context, custom)
-            accounts.refreshInstances()
+            accounts.refresh()
             val default = checkNotNull(accounts.shown.first().navigation).order
             assertEquals("home", default.bar.first())
             preferences.close()

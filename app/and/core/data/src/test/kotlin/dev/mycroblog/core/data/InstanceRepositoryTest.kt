@@ -1,7 +1,7 @@
 package dev.mycroblog.core.data
 
+import dev.mycroblog.core.api.client.InstanceClient
 import dev.mycroblog.core.api.installApi
-import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.Instance
 import dev.mycroblog.core.model.InstanceLookup
 import dev.mycroblog.core.model.InstanceLookupFailure
@@ -19,7 +19,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.io.IOException
 import java.net.ConnectException
-import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -65,15 +64,13 @@ class InstanceRepositoryTest {
             }
         }
         HttpClient(engine) { installApi(address.origin) }.use { client ->
-            val page = serverBooks(client, AccountSection.ABOUT, 2026, LocalDate.of(2026, 1, 1))
-            val about = requireNotNull(page.about)
+            val about = serverProfile(InstanceClient(client))
             assertEquals("A longer introduction", about.introduction)
             assertEquals("admin@example.social", about.email)
             assertEquals("Members", about.rules.single().text)
             assertEquals("Be kind", about.rules.single().hint)
             assertEquals("https://example.social/terms", about.terms)
             assertEquals(null, about.members)
-            assertEquals(0, page.items.size)
         }
     }
 

@@ -22,7 +22,8 @@ sealed interface RefreshResult {
  * The tokens of one account (ADR-0007 §3, §4), kept in [vault] as the account's [context] key, and their refresh: one
  * at a time, in the one process every entry point of the Android app runs in. A refresh reads the vault again under
  * the lock and uses a token another refresh got, and keeps the new tokens as soon as they arrive. When the refresh
- * token no longer works, the tokens are forgotten and [onExpired] marks the account as needing to sign in again.
+ * token no longer works or the tokens cannot be read, the tokens are forgotten and [onExpired] marks the account as
+ * needing to sign in again.
  */
 class AccountSession internal constructor(
     val context: ReaderContext,
@@ -44,7 +45,7 @@ class AccountSession internal constructor(
      * it is about to expire. Null when the account has none, or the refresh failed.
      */
     suspend fun validAccessToken(): String? {
-        val tokens = vault.read(name) ?: return null
+        val tokens = vault.read(name) ?: return (refresh(null) as? RefreshResult.Refreshed)?.accessToken
         if (tokens.expiresAtMillis - EARLY_MILLIS > now()) return tokens.accessToken
         return (refresh(tokens.accessToken) as? RefreshResult.Refreshed)?.accessToken
     }
@@ -54,7 +55,11 @@ class AccountSession internal constructor(
      * replaced [used] in the meantime, its token is used and nothing is sent.
      */
     suspend fun refresh(used: String?): RefreshResult = refreshing.withLock {
-        val tokens = vault.read(name) ?: return@withLock RefreshResult.Expired
+        val tokens = vault.read(name) ?: run {
+            // The tokens can no longer be read, as when the key of the Keystore is gone.
+            withContext(NonCancellable) { onExpired() }
+            return@withLock RefreshResult.Expired
+        }
         if (used != null && tokens.accessToken != used) return@withLock RefreshResult.Refreshed(tokens.accessToken)
         when (val result = oauth.refresh(context.origin, tokens.refreshToken)) {
             is TokenResult.Issued -> {

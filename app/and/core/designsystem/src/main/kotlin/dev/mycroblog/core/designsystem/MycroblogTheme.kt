@@ -30,7 +30,6 @@ import kotlinx.coroutines.delay
 
 val LocalReaderOptions = staticCompositionLocalOf { DisplayOptions() }
 val LocalTimeZone = staticCompositionLocalOf { TimeZone.getDefault() }
-val LocalUpdateDisplay = staticCompositionLocalOf<(DisplayOptions) -> Unit> { {} }
 internal val LocalSystemReduced = staticCompositionLocalOf { !ValueAnimator.areAnimatorsEnabled() }
 val LocalReduceMotion = staticCompositionLocalOf { !ValueAnimator.areAnimatorsEnabled() }
 

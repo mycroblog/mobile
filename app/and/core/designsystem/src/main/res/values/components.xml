@@ -33,4 +33,6 @@
     <!-- %1$s is a time from now, such as "in 3 hours". -->
     <string name="poll_closes">Closes %1$s</string>
     <string name="poll_own">Your vote</string>
+    <string name="language_search">Search languages</string>
+    <string name="language_none">No matching languages</string>
 </resources>

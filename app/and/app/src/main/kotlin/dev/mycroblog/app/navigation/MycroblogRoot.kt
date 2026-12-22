@@ -71,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -131,6 +132,7 @@ fun MycroblogRoot(
     viewModel: RootViewModel = hiltViewModel(),
 ) {
     val current by viewModel.shown.collectAsStateWithLifecycle()
+    val displays by viewModel.displays.collectAsStateWithLifecycle()
     val liveKeys by viewModel.liveKeys.collectAsStateWithLifecycle()
     val holder = rememberSaveableStateHolder()
     // The contexts whose state the holder has: those composed, kept across process death to drop the gone ones.
@@ -147,12 +149,17 @@ fun MycroblogRoot(
         }
         composed = composed - gone.toSet()
     }
+    LifecycleStartEffect(viewModel) {
+        viewModel.refresh()
+        onStopOrDispose {}
+    }
     val shown = current ?: return
+    val display = displays ?: return
     val key = shown.context?.key.orEmpty()
     LaunchedEffect(key) { if (key !in composed) composed = composed + key }
     val parent = checkNotNull(LocalViewModelStoreOwner.current) { "the root needs a ViewModelStoreOwner" }
     val owner = remember(key, parent) { ContextViewModelStoreOwner(viewModel.viewModelStore(key), parent) }
-    ReaderDisplay(key, { viewModel.displayOptions(shown.context) }) {
+    ReaderDisplay(display[key]) {
         holder.SaveableStateProvider(key) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ContextRoot(
@@ -226,15 +233,17 @@ private fun ContextRoot(
     val snackbars = remember { SnackbarHostState() }
     val signInStatus by viewModel.signInStatus.collectAsStateWithLifecycle()
     val failedMessage = (signInStatus as? SignInStatus.Finished)?.result?.let { it as? SignInResult.Failed }
-        ?.failure?.let { signInFailureMessage(it) }
+        ?.failure?.takeUnless { it is SignInFailure.AccountUnread }?.let { signInFailureMessage(it) }
     LaunchedEffect(signInStatus) {
         val finished = signInStatus as? SignInStatus.Finished ?: return@LaunchedEffect
+        // Its dialog stays until the reader answers it.
+        if (finished.accountUnread != null) return@LaunchedEffect
         when (val result = finished.result) {
             is SignInResult.SignedIn -> viewModel.signedIn(result.account)
             is SignInResult.Failed -> failedMessage?.let { snackbars.showSnackbar(it) }
         }
         // Last: the status it changes is this effect's key.
-        viewModel.acknowledgeSignIn()
+        viewModel.acknowledgeSignIn(finished)
     }
     // After a sign-in, the context it started from closes the server screen it was started on, whether or not that
     // context is still shown, and the account signed in to opens its first destination.
@@ -265,6 +274,21 @@ private fun ContextRoot(
             },
         )
     }
+    val held = (signInStatus as? SignInStatus.Finished)?.accountUnread
+    val expired by viewModel.expired.collectAsStateWithLifecycle()
+    val asked = expired
+    if (held != null) {
+        AccountUnreadDialog(held, viewModel::retryAccount, viewModel::abandonAccount)
+    } else if (asked != null && proposal == null && signInStatus == SignInStatus.Idle) {
+        ExpiredDialog(
+            asked,
+            onSignIn = {
+                viewModel.signInAsked(asked)
+                ServerAddress.parse(asked.origin)?.let(onSignIn)
+            },
+            onLater = { viewModel.signInAsked(asked) },
+        )
+    }
     if (shown == ShownContext.None) {
         Box(Modifier.fillMaxSize()) {
             ChooseServerRoute(
@@ -282,8 +306,9 @@ private fun ContextRoot(
         return
     }
     // Read by the destinations' screens themselves, so that they follow the context as it changes.
+    val signingIn = signInStatus is SignInStatus.InProgress
     val accessState = rememberUpdatedState(
-        accountAccess(shown, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
+        accountAccess(shown, signingIn, onSignIn, onChooseServer = { state.navigate(ChooseServerKey) }),
     )
     val access = { accessState.value }
 
@@ -309,7 +334,7 @@ private fun ContextRoot(
     // Read the current access in the entry, not while composing the root that updates it.
     val notificationAccess = rememberUpdatedState(
         account?.takeIf { it.needsSignIn }?.let { expired ->
-            AccountAccess.SignedOut { ServerAddress.parse(expired.origin)?.let(onSignIn) }
+            AccountAccess.SignedOut(signingIn) { ServerAddress.parse(expired.origin)?.let(onSignIn) }
         },
     )
 
@@ -367,6 +392,7 @@ private fun ContextRoot(
             onNavigation = { state.navigate(NavigationEditorKey) },
             appIconSetting = { AppIconSetting() },
             context = reader,
+            shownContext = shown.context,
         )
         entry<NavigationEditorKey> {
             if (account != null) {
@@ -379,7 +405,7 @@ private fun ContextRoot(
             val context = shown.context
             if (context != null) {
                 shown.navigation?.funding?.let {
-                    FundingScreen(it, context, state.navigateUp(FundingKey))
+                    FundingScreen(it, context.origin, state.navigateUp(FundingKey), state::navigate)
                 }
             }
         }
@@ -458,6 +484,7 @@ private fun ContextRoot(
                 onAppSettings = { state.navigate(AppSettingsShortcutKey) },
                 onAddAccount = { state.navigate(ChooseServerKey) },
                 onSignIn = onSignIn,
+                navigate = state::navigate,
             )
         }
         SnackbarHost(
@@ -470,18 +497,23 @@ private fun ContextRoot(
     }
 }
 
+/** The sign-in that waits only for its account to be read, when this is how it ended. */
+private val SignInStatus.Finished.accountUnread: SignInFailure.AccountUnread?
+    get() = (result as? SignInResult.Failed)?.failure as? SignInFailure.AccountUnread
+
 /**
  * How the shown context reaches a destination that needs an account: with one, it does; without one, it signs in to
  * the server it reads ([onSignIn]), or first chooses a server ([onChooseServer]), as Home does.
  */
 private fun accountAccess(
     shown: ShownContext?,
+    signingIn: Boolean,
     onSignIn: (ServerAddress) -> Unit,
     onChooseServer: () -> Unit,
 ): AccountAccess = when (shown) {
     null -> AccountAccess.Loading
     ShownContext.None -> AccountAccess.NoServer(onChooseServer)
-    is ShownContext.Anonymous -> AccountAccess.SignedOut { onSignIn(shown.reader.server) }
+    is ShownContext.Anonymous -> AccountAccess.SignedOut(signingIn) { onSignIn(shown.reader.server) }
     is ShownContext.SignedIn -> AccountAccess.SignedIn
 }
 
@@ -514,23 +546,6 @@ private fun RootLayout(
 
 /** The height of the navigation bar, which a snackbar stays above. */
 private val BarHeight = 80.dp
-
-/** What the root says when a sign-in did not finish; nothing when the user closed the browser themselves. */
-@Composable
-private fun signInFailureMessage(failure: SignInFailure): String? = when (failure) {
-    SignInFailure.Cancelled -> null
-
-    SignInFailure.Denied -> stringResource(R.string.sign_in_denied)
-
-    SignInFailure.NoBrowser -> stringResource(R.string.sign_in_no_browser)
-
-    SignInFailure.Mismatch -> stringResource(R.string.sign_in_mismatch)
-
-    SignInFailure.NoAnswer -> stringResource(R.string.sign_in_no_answer)
-
-    is SignInFailure.Refused -> failure.reason?.let { stringResource(R.string.sign_in_refused_reason, it) }
-        ?: stringResource(R.string.sign_in_refused)
-}
 
 /**
  * The navigation bar: the destinations that fit and "More", every one labeled. The labels grow with the font scale

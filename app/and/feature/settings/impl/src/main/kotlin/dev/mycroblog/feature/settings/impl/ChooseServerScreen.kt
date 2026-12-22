@@ -401,12 +401,6 @@ private fun InstanceLookupFailure.message(host: String): String = when (this) {
     is InstanceLookupFailure.Problem -> stringResource(R.string.choose_server_problem, host, title)
 }
 
-/**
- * The host as a left-to-right isolate (LRI ... PDI) in the sentence it is put in: it reads left to right in any
- * language, and neither moves the sentence's punctuation nor decides the sentence's direction.
- */
-private fun String.isolated(): String = "\u2066$this\u2069"
-
 /** A sentence takes the direction of its own words, whatever the layout's direction. */
 private val SentenceDirection = TextDirection.Content
 

@@ -8,11 +8,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import dev.mycroblog.core.model.AccountSection
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.feature.events.api.EventBoardKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
+import dev.mycroblog.feature.settings.api.AccountSection
 import dev.mycroblog.feature.settings.api.AccountSectionKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.timeline.api.ComposeKey

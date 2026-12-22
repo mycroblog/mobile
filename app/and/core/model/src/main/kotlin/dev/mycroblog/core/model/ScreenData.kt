@@ -10,6 +10,8 @@ interface Accounts {
 
     suspend fun show(account: SignedInAccount)
     suspend fun showGuest(context: ReaderContext)
+
+    /** Signs [account] out. Throws an IOException when this device cannot record it; the account then stays. */
     suspend fun signOut(account: SignedInAccount)
 }
 

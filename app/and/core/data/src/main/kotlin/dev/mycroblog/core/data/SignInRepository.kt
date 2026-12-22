@@ -8,16 +8,20 @@ import dev.mycroblog.core.data.auth.OAuthClient
 import dev.mycroblog.core.data.auth.Pkce
 import dev.mycroblog.core.data.auth.TokenResult
 import dev.mycroblog.core.data.auth.randomToken
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInSource
 import dev.mycroblog.core.model.SignInStatus
+import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +45,7 @@ class SignInRepository @Inject constructor(
 ) : SignInSource {
     private val state = MutableStateFlow<SignInStatus>(SignInStatus.Idle)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val exchanges = AtomicInteger()
 
     /** Where signing in is. */
     override val status: StateFlow<SignInStatus> = state.asStateFlow()
@@ -49,26 +54,74 @@ class SignInRepository @Inject constructor(
     val redirectUri: URI
         get() = URI(oauth.config.redirectUri)
 
-    /** Starts a sign-in to the server at [address]: the URL of its authorization page, to open in the browser. */
-    suspend fun start(address: ServerAddress): String {
-        val pkce = Pkce.generate()
-        val state = randomToken(STATE_BYTES)
-        preferences.edit {
-            it[ORIGIN] = address.origin
-            it[STATE] = state
-            it[VERIFIER] = pkce.verifier
+    /**
+     * Starts a sign-in to the server at [address]: the URL of its authorization page, to open in the browser. Null
+     * while another one is under way, whose answer a second one would refuse, or when it could not be recorded.
+     */
+    suspend fun start(address: ServerAddress): String? {
+        val begun = SignInStatus.InProgress(address.origin)
+        while (true) {
+            val current = state.value
+            if (current is SignInStatus.InProgress) return null
+            if (state.compareAndSet(current, begun)) break
         }
-        this.state.value = SignInStatus.InProgress(address.origin)
-        return oauth.authorizeUrl(address.origin, pkce, state)
+        val pkce = Pkce.generate()
+        val token = randomToken(STATE_BYTES)
+        try {
+            preferences.edit {
+                it[ORIGIN] = address.origin
+                it[STATE] = token
+                it[VERIFIER] = pkce.verifier
+            }
+        } catch (e: CancellationException) {
+            state.compareAndSet(begun, SignInStatus.Idle)
+            throw e
+        } catch (_: IOException) {
+            fail(SignInFailure.NotSaved)
+            return null
+        }
+        return oauth.authorizeUrl(address.origin, pkce, token)
     }
 
     /**
      * Completes the sign-in with the [redirect] the server answered with: it checks its `state` and its issuer (RFC
      * 9207), exchanges its code, and adds the account. A redirect for no sign-in under way is refused.
      */
-    suspend fun complete(redirect: String): SignInResult {
-        val result = completeChecked(redirect)
-        finish(result)
+    suspend fun complete(redirect: String): SignInResult = exchanging { completeChecked(redirect) }
+
+    /** Reads the account again of a sign-in that ended with [SignInFailure.AccountUnread]. */
+    fun retryAccount() {
+        background.launch {
+            val origin = accounts.heldSignIn() ?: return@launch
+            state.value = SignInStatus.InProgress(origin)
+            exchanging { accounts.resumeSignIn(origin) }
+        }
+    }
+
+    /** Gives up a sign-in that ended with [SignInFailure.AccountUnread]: the server forgets it too. */
+    fun abandonAccount() {
+        state.value = SignInStatus.Idle
+        background.launch { accounts.abandonSignIns() }
+    }
+
+    /** Offers again a sign-in whose account was still to be read when the process ended. */
+    suspend fun restore() {
+        val origin = accounts.heldSignIn() ?: return
+        val unread = SignInFailure.AccountUnread(origin.host(), SignInFailure.NoAnswer)
+        state.compareAndSet(SignInStatus.Idle, SignInStatus.Finished(SignInResult.Failed(unread)))
+    }
+
+    /** Runs [work], the part of a sign-in after the browser, and says how it ended. The browser closing says nothing. */
+    private suspend fun exchanging(work: suspend () -> SignInResult): SignInResult {
+        exchanges.incrementAndGet()
+        val result = try {
+            work()
+        } catch (_: IOException) {
+            failed(SignInFailure.NotSaved)
+        } finally {
+            exchanges.decrementAndGet()
+        }
+        state.value = SignInStatus.Finished(result)
         return result
     }
 
@@ -82,12 +135,12 @@ class SignInRepository @Inject constructor(
 
     /** The sign-in ended without a redirect, for [failure], as when the user closed the browser. */
     fun fail(failure: SignInFailure) {
-        state.value = SignInStatus.Finished(SignInResult.Failed(failure))
+        if (exchanges.get() == 0) state.value = SignInStatus.Finished(SignInResult.Failed(failure))
     }
 
-    /** The screens showed how the last sign-in ended. */
-    fun acknowledge() {
-        if (state.value is SignInStatus.Finished) state.value = SignInStatus.Idle
+    /** The screens showed how the last sign-in ended, [shown]. One that ended since is still to be shown. */
+    fun acknowledge(shown: SignInStatus.Finished) {
+        state.compareAndSet(shown, SignInStatus.Idle)
     }
 
     /** Whether [uri] is a redirect of a sign-in: the redirect URI, with its query. */
@@ -106,6 +159,7 @@ class SignInRepository @Inject constructor(
         val pending = preferences.data.first()
         val origin = pending[ORIGIN] ?: return failed(SignInFailure.Mismatch)
         if (query["state"] == null || query["state"] != pending[STATE]) return failed(SignInFailure.Mismatch)
+        state.value = SignInStatus.InProgress(origin)
         // The redirect is for this sign-in: what it was started with is no longer needed, whatever comes next.
         val verifier = pending[VERIFIER]
         preferences.edit { it.clear() }
@@ -129,10 +183,6 @@ class SignInRepository @Inject constructor(
             TokenResult.InvalidGrant -> failed(SignInFailure.Refused(null))
             is TokenResult.Refused -> failed(SignInFailure.Refused(tokens.description))
         }
-    }
-
-    private fun finish(result: SignInResult) {
-        state.value = SignInStatus.Finished(result)
     }
 
     private fun failed(failure: SignInFailure) = SignInResult.Failed(failure)

@@ -2,8 +2,10 @@ package dev.mycroblog.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -59,17 +61,22 @@ object StoreModule {
     @Singleton
     @ReaderPreferences
     fun readerPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("reader") }
+        PreferenceDataStoreFactory.create(startAgain) { context.preferencesDataStoreFile("reader") }
 
     @Provides
     @Singleton
     @AccountPreferences
     fun accountPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("accounts") }
+        context.preferencesDataStoreFile("accounts").let { file ->
+            PreferenceDataStoreFactory.create(setAsideWhenCorrupt(file)) { file }
+        }
 
     @Provides
     @Singleton
     @SignInPreferences
     fun signInPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("sign_in") }
+        PreferenceDataStoreFactory.create(startAgain) { context.preferencesDataStoreFile("sign_in") }
+
+    /** The reader chooses the server again, or starts the sign-in again. */
+    private val startAgain = ReplaceFileCorruptionHandler { emptyPreferences() }
 }

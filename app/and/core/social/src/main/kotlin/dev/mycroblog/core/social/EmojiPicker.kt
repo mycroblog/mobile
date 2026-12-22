@@ -54,6 +54,7 @@ import androidx.emoji2.emojipicker.EmojiPickerView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.StateMessage
@@ -83,6 +84,8 @@ private val named: List<Pair<String, String>> by lazy {
 class EmojiCatalog internal constructor() {
     internal var custom by mutableStateOf(emptyList<PickerEmoji>())
         private set
+    internal var loaded by mutableStateOf(false)
+        private set
     internal var failed by mutableStateOf(false)
     internal var attempt by mutableStateOf(0)
     private var images by mutableStateOf(emptyMap<String, PickerEmoji>())
@@ -90,6 +93,7 @@ class EmojiCatalog internal constructor() {
     internal fun populate(items: List<PickerEmoji>) {
         images = items.associateBy { it.code }
         custom = items
+        loaded = true
     }
 
     operator fun get(code: String) = images[code]?.custom()
@@ -137,23 +141,7 @@ fun EmojiDialog(catalog: EmojiCatalog, close: () -> Unit, select: (String) -> Un
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(onDismissRequest = close, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT)) {
-            OutlinedTextField(
-                query,
-                { query = it },
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.inline_emoji_search)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = if (query.isEmpty()) {
-                    null
-                } else {
-                    {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Filled.Clear, stringResource(R.string.inline_emoji_clear))
-                        }
-                    }
-                },
-            )
+            EmojiSearch(query, stringResource(R.string.inline_emoji_search)) { query = it }
             if (query.isNotBlank()) {
                 FoundEmoji(catalog, query.trim(), ::choose)
                 return@Column
@@ -189,9 +177,62 @@ private fun SystemEmoji(select: (String) -> Unit) {
     )
 }
 
+/** Every emoji of the server by category, found by typing its code, an alias or its category. */
+@Composable
+fun EmojiDirectory(reader: ReaderContext, modifier: Modifier = Modifier, select: (PickerEmoji) -> Unit) {
+    val catalog = rememberEmojiCatalog(reader)
+    var query by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        EmojiSearch(query, stringResource(R.string.inline_emoji_directory_search)) { query = it }
+        val term = query.trim(':', ' ')
+        if (term.isEmpty()) {
+            ServerEmoji(catalog) { code -> catalog.custom.firstOrNull { it.code == code }?.let(select) }
+            return@Column
+        }
+        val found = remember(term, catalog.custom) { catalog.custom.matching(term) }
+        if (found.isEmpty()) {
+            StateMessage(stringResource(R.string.inline_emoji_no_match, term))
+        } else {
+            LazyVerticalGrid(GridCells.Adaptive(CELL), Modifier.fillMaxSize()) {
+                items(found, key = { it.code }) { item -> EmojiCell(item) { select(item) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmojiSearch(query: String, placeholder: String, change: (String) -> Unit) {
+    OutlinedTextField(
+        query,
+        change,
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        singleLine = true,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+        trailingIcon = if (query.isEmpty()) {
+            null
+        } else {
+            {
+                IconButton(onClick = { change("") }) {
+                    Icon(Icons.Filled.Clear, stringResource(R.string.inline_emoji_clear))
+                }
+            }
+        },
+    )
+}
+
+private fun List<PickerEmoji>.matching(term: String) = filter { item ->
+    item.code.contains(term, true) || item.aliases.any { it.contains(term, true) } ||
+        item.category?.contains(term, true) == true
+}
+
 @Composable
 private fun ServerEmoji(catalog: EmojiCatalog, select: (String) -> Unit) {
     if (catalog.custom.isEmpty()) {
+        if (!catalog.loaded && !catalog.failed) {
+            LoadingState()
+            return
+        }
         StateMessage(
             stringResource(if (catalog.failed) R.string.inline_emoji_failed else R.string.inline_emoji_none),
             action = if (catalog.failed) stringResource(R.string.social_retry) else null,
@@ -214,12 +255,7 @@ private fun ServerEmoji(catalog: EmojiCatalog, select: (String) -> Unit) {
 private fun FoundEmoji(catalog: EmojiCatalog, query: String, select: (String) -> Unit) {
     val typed = remember(query) { query.isSingleEmoji() }
     val term = query.trim(':', ' ')
-    val custom = remember(term, catalog.custom) {
-        catalog.custom.filter { item ->
-            item.code.contains(term, true) || item.aliases.any { it.contains(term, true) } ||
-                item.category?.contains(term, true) == true
-        }
-    }
+    val custom = remember(term, catalog.custom) { catalog.custom.matching(term) }
     val system = remember(term) { named.filter { it.second.contains(term, true) } }
     if (!typed && custom.isEmpty() && system.isEmpty()) {
         StateMessage(stringResource(R.string.inline_emoji_no_match, term))
