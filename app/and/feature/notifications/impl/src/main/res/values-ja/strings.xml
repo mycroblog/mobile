@@ -6,10 +6,6 @@
     <string name="notifications_retry">再試行</string>
     <string name="notifications_unread">未読</string>
     <string name="notifications_profile">プロフィールを表示</string>
-    <string name="notifications_mention">%1$sさんがあなたにメンションしました</string>
-    <string name="notifications_favourite">%1$sさんがあなたの投稿をお気に入りに登録しました</string>
-    <string name="notifications_boost">%1$sさんがあなたの投稿をブーストしました</string>
-    <string name="notifications_follow">%1$sさんにフォローされました</string>
     <string name="notifications_enable">通知を受け取る</string>
     <string name="notifications_requests">保留中の通知</string>
     <string name="notifications_mark_all">すべて既読にする</string>

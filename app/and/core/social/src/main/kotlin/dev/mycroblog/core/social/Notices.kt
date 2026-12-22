@@ -1,8 +1,8 @@
 package dev.mycroblog.core.social
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.TextRun
@@ -12,19 +12,23 @@ import dev.mycroblog.core.model.TextRun
  * did the same.
  */
 @Composable
-fun noticeText(type: String, account: Account?, others: Int = 0): List<ContentRun> {
+fun noticeText(type: String, account: Account?, others: Int = 0): List<ContentRun> =
+    LocalResources.current.noticeText(type, account, others)
+
+/** The same where nothing is composed, as in a system notification. */
+fun Resources.noticeText(type: String, account: Account?, others: Int = 0): List<ContentRun> {
     val sentence = sentence(type)
     if (sentence == null) {
-        val kind = stringResource(kind(type))
+        val kind = getString(kind(type))
         return if (account == null) listOf(TextRun(kind)) else account.displayName + TextRun(" · $kind")
     }
-    val actor = account?.displayName ?: listOf(TextRun(stringResource(R.string.notice_someone)))
+    val actor = account?.displayName ?: listOf(TextRun(getString(R.string.notice_someone)))
     val people = when {
-        others > 0 -> pluralStringResource(R.plurals.notice_group, others, NAME, others)
+        others > 0 -> getQuantityString(R.plurals.notice_group, others, NAME, others)
         account == null -> NAME
-        else -> stringResource(R.string.notice_person, NAME)
+        else -> getString(R.string.notice_person, NAME)
     }
-    val text = stringResource(sentence, people)
+    val text = getString(sentence, people)
     return listOf(TextRun(text.substringBefore(NAME))) + actor + TextRun(text.substringAfter(NAME))
 }
 

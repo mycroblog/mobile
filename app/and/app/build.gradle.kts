@@ -26,6 +26,7 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:social"))
     listOf(
         "timeline", "notifications", "search", "messages", "profile", "bookmarks",
         "events", "voice", "settings",
@@ -57,7 +58,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.serialization.json)
-    androidTestImplementation(project(":core:social"))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)

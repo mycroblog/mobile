@@ -14,7 +14,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.core.data.AccountRepository
 import dev.mycroblog.core.data.NotificationRepository
 import dev.mycroblog.core.data.PushRepository
-import dev.mycroblog.core.data.ReceivedPush
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import java.util.concurrent.TimeUnit
@@ -101,7 +100,7 @@ class PushDetailWorker @AssistedInject constructor(
         }
         val item = push.matching(repository.items(account.context).first(), id)
         if (item != null) {
-            notifications.update(registration, tag, ReceivedPush(account, item.id, null), item)
+            notifications.update(registration, tag, account, item)
             if (push.account(registration) == null) notifications.cancel(registration)
         }
         return Result.success()

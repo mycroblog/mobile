@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="push_new">New notification</string>
+    <string name="push_mentions">Mentions and posts</string>
+    <string name="push_reactions">Reactions, favourites and boosts</string>
+    <string name="push_follows">Follows</string>
+    <string name="push_events">Events</string>
+    <string name="push_voice">Voice chat</string>
+    <string name="push_other">Other</string>
 </resources>
