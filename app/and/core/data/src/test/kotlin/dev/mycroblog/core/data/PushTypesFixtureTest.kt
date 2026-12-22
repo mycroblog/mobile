@@ -7,15 +7,17 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Both apps ask for the types of shared/fixtures/web-push/alerts.json, no more than the 32 that the server takes. */
+/** Both apps ask for the types of shared/fixtures/web-push/alerts.json, and an older server for 32 of them. */
 class PushTypesFixtureTest {
-    private val types = ApiJson.parseToJsonElement(Fixtures.read("web-push/alerts.json")).jsonObject
-        .getValue("topics").jsonArray.flatMap { it.jsonObject.getValue("types").jsonArray }
+    private val fixture = ApiJson.parseToJsonElement(Fixtures.read("web-push/alerts.json")).jsonObject
+    private val types = fixture.getValue("topics").jsonArray.flatMap { it.jsonObject.getValue("types").jsonArray }
         .map { it.jsonPrimitive.content }
 
     @Test
     fun aSubscriptionAsksForTheTypesOfTheFixture() {
         assertEquals(types.sorted(), alerts.map { it.value }.sorted())
-        assertEquals(32, alerts.size)
+        val later = fixture.getValue("later").jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(later, laterAlerts.map { it.value })
+        assertEquals(32, (alerts - laterAlerts).size)
     }
 }

@@ -115,6 +115,7 @@ const operations = [
   'listNotifications',
   'getNotificationMarker',
   'readNotification',
+  'readNotifications',
   'getNotification',
   'getPushSubscription',
   'putPushSubscription',
@@ -224,6 +225,7 @@ const operations = [
   'acceptNotificationRequest',
   'dismissNotificationRequest',
   'dismissNotification',
+  'dismissNotifications',
   'updateNotificationMarker',
   'listOwnReports',
   'listInteractionRequests',
@@ -277,7 +279,17 @@ export function scopedDocument(document, ids = operations) {
   return { ...document, paths, components };
 }
 
+/** Gives each enum the value that a client reads one it does not know as. The Android generator adds its own. */
+export function openEnums(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(openEnums);
+  const opened = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, openEnums(child)]));
+  if (value.type === 'string' && Array.isArray(value.enum)) opened.enum = [...value.enum, 'UNRECOGNIZED'];
+  return opened;
+}
+
 if (import.meta.main) {
   const source = Bun.YAML.parse(await Bun.file(new URL('../../shared/api/openapi.yaml', import.meta.url)).text());
-  process.stdout.write(JSON.stringify(scopedDocument(source)));
+  const document = scopedDocument(source);
+  process.stdout.write(JSON.stringify(process.argv.includes('--open-enums') ? openEnums(document) : document));
 }

@@ -108,7 +108,8 @@ extension APIClient: VoiceService {
     public func editRoom(_ id: String, options: RoomOptions) async throws -> RoomInfo {
         let changes = Components.Schemas.VoiceRoomUpdate(
             name: options.name, icon: options.icon, description: options.description, hashtags: options.hashtags,
-            visibility: .init(rawValue: options.visibility), speakers: .init(rawValue: options.speakers),
+            // A value that this version does not know stays as the server has it.
+            visibility: .init(known: options.visibility), speakers: .init(known: options.speakers),
             maxParticipants: options.capacity)
         switch try await generated.updateVoiceRoom(
             path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString), body: .json(changes))

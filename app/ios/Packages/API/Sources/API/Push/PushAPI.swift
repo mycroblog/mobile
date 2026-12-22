@@ -6,8 +6,11 @@ import GeneratedAPI
 public struct PushSubscription: Sendable {
     public let endpoint: String
     public let serverKey: String
+    /// The notification types that the server pushes.
+    public let alerts: [String]
 
-    init(_ value: Components.Schemas.PushSubscription) {
+    init(_ value: Components.Schemas.PushSubscription, alerts: [String]? = nil) {
+        self.alerts = alerts ?? value.alerts.map(\.rawValue)
         endpoint = value.endpoint
         serverKey = value.serverKey
     }
@@ -42,7 +45,8 @@ extension APIClient {
         }
     }
 
-    /// Asks for pushes of the notification types `alerts`; none keeps the subscription silent.
+    /// Asks for pushes of the notification types `alerts`; none keeps the subscription silent. A server before 0.4.1
+    /// takes 32 at most: it refuses more, and is then asked for those of them that it has room for.
     public func subscribe(endpoint: String, keys: WebPushKeys, alerts: [String]) async throws -> PushSubscription {
         let request = Components.Schemas.PushSubscriptionRequest(
             endpoint: endpoint, keys: .init(p256dh: keys.p256dh, auth: keys.auth),
@@ -50,7 +54,10 @@ extension APIClient {
         switch try await generated.putPushSubscription(
             headers: .init(idempotencyKey: UUID().uuidString), body: .json(request))
         {
-        case .ok(let response): return PushSubscription(try response.body.json)
+        case .ok(let response): return PushSubscription(try response.body.json, alerts: alerts)
+        case .default(422, _) where alerts.count > 32:
+            let later = Set(PushTopic.later.map(\.rawValue))
+            return try await subscribe(endpoint: endpoint, keys: keys, alerts: alerts.filter { !later.contains($0) })
         case .default(let status, let response): throw Self.timelineError(status: status, response)
         }
     }

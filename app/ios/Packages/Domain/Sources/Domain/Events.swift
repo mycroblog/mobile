@@ -263,7 +263,8 @@ public struct DraftPollSettings: Sendable, Codable, Hashable {
 }
 
 public protocol EventService: Sendable {
-    func events(organizer: String?, cursor: String?) async throws -> ItemsPage<EventInfo>
+    /// The events that have not ended, or with `ended` those that have, the latest first.
+    func events(organizer: String?, ended: Bool, cursor: String?) async throws -> ItemsPage<EventInfo>
     func event(_ id: String) async throws -> EventInfo
     func createEvent(_ draft: EventDraft, key: String) async throws -> EventInfo
     func changeEvent(_ id: String, _ action: EventMutation, key: String) async throws -> EventInfo?

@@ -12,16 +12,23 @@ struct EmojiRequestForm: View {
     @State private var choosing = false
     @State private var image: EmojiFile?
     @State private var problem: EmojiFile.Problem?
-    @ScaledMetric(relativeTo: .title) private var size: CGFloat = 96
+    @State private var limit: Int64?
+    @ScaledMetric(relativeTo: .title) private var side: CGFloat = 96
 
     private var request: EmojiSubmission? {
         EmojiSubmission(shortcode: replacing?.shortcode ?? shortcode, replacing: replacing?.id)
     }
 
+    private var tooLarge: Bool {
+        guard let image, let limit else { return false }
+        return Int64(image.data.count) > limit
+    }
+
     var body: some View {
         SettingsSheet(
             title: replacing == nil ? "Request Emoji" : "Request Image Change", confirm: "Submit",
-            changed: image != nil || !shortcode.isEmpty, valid: image != nil && request != nil, save: submit
+            changed: image != nil || !shortcode.isEmpty, valid: image != nil && !tooLarge && request != nil,
+            save: submit
         ) {
             Section {
                 if let replacing {
@@ -41,17 +48,27 @@ struct EmojiRequestForm: View {
             Section {
                 if let image {
                     MotionImage(url: nil, data: image.data, pixels: 360, mode: .fit) { ProgressView() }
-                        .frame(width: size, height: size)
+                        .frame(width: side, height: side)
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel("Chosen Image")
                 }
                 Button(image == nil ? "Choose Image" : "Choose Another Image", systemImage: "photo") { choosing = true }
-                if let problem { Text(problem.message).foregroundStyle(.red) }
+                if let problem {
+                    Text(problem.message).foregroundStyle(.red)
+                } else if tooLarge, let limit {
+                    Text("The file is larger than \(size(limit)), the most this server takes.").foregroundStyle(.red)
+                }
             } footer: {
-                Text(
-                    "PNG, GIF or WebP, up to 1,024 pixels on each side. The server also limits the size of the file.")
+                if let limit {
+                    Text("PNG, GIF or WebP, up to 1,024 pixels on each side and \(size(limit)).")
+                } else {
+                    Text(
+                        "PNG, GIF or WebP, up to 1,024 pixels on each side. The server also limits the size of the file."
+                    )
+                }
             }
         }
+        .task { limit = try? await tools.emojiImageLimit() }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.png, .gif, .webP]) { result in
             guard let url = try? result.get() else { return }
             Task {
@@ -62,6 +79,8 @@ struct EmojiRequestForm: View {
             }
         }
     }
+
+    private func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 
     private func submit() async throws {
         guard let image, let request else { return }

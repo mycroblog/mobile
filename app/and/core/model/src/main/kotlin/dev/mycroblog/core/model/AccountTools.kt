@@ -278,6 +278,9 @@ interface AccountTools {
     suspend fun ownEmojis(context: ReaderContext, cursor: String? = null): OwnEmojiPage
     suspend fun changeEmoji(context: ReaderContext, id: String, change: EmojiChange): OwnEmoji
     suspend fun deleteEmoji(context: ReaderContext, id: String)
+
+    /** The largest file in bytes that the server takes for a custom emoji; null when it does not tell. */
+    suspend fun emojiImageLimit(context: ReaderContext): Long?
     suspend fun submitEmoji(context: ReaderContext, request: EmojiSubmission, data: ByteArray, mime: String)
 
     suspend fun emojiRequests(context: ReaderContext, cursor: String? = null): ToolPage<EmojiRequest>

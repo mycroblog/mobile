@@ -392,7 +392,7 @@ struct SocialList<Header: View>: View {
         case .blocks: "No blocked accounts."
         case .mutes: "No muted accounts."
         case .followRequests: "No follow requests."
-        case .accounts, .posts, .tags: "No results."
+        case .accounts, .followedAccounts, .posts, .tags: "No results."
         }
     }
 
@@ -406,7 +406,7 @@ struct SocialList<Header: View>: View {
         case .blocks: "nosign"
         case .mutes: "speaker.slash"
         case .followRequests: "person.badge.plus"
-        case .accounts, .posts, .tags: "magnifyingglass"
+        case .accounts, .followedAccounts, .posts, .tags: "magnifyingglass"
         }
     }
 

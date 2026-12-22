@@ -3,6 +3,7 @@ import Foundation
 import GeneratedAPI
 import HTTPTypes
 import OpenAPIRuntime
+import Synchronization
 import Testing
 
 @testable import API
@@ -34,6 +35,29 @@ struct PushTests {
         let removed = StubTransport(status: .noContent, contentType: nil, body: nil)
         try await APIClient(origin: origin, transport: removed).unsubscribe()
         #expect(removed.sent.first?.request.method == .delete)
+    }
+
+    @Test func aServerThatTakesFewerTypesIsAskedForThoseItTakes() async throws {
+        let types = PushTopic.allCases.flatMap(\.kinds).map(\.rawValue)
+        let answer = #"{"id":"server-id","endpoint":"\#(endpoint)","alerts":[],"server_key":"vapid"}"#
+        let refusals = Mutex(1)
+        let transport = StubTransport {
+            let refuses = refusals.withLock { left in
+                defer { left -= 1 }
+                return left > 0
+            }
+            var fields = HTTPFields()
+            fields[.contentType] = refuses ? "application/problem+json" : "application/json"
+            let body = refuses ? #"{"type":"about:blank","title":"Too many","status":422}"# : answer
+            return (
+                HTTPResponse(status: refuses ? .unprocessableContent : .ok, headerFields: fields), HTTPBody(body)
+            )
+        }
+        let subscription = try await APIClient(origin: origin, transport: transport)
+            .subscribe(endpoint: endpoint, keys: WebPushKeys(), alerts: types)
+        #expect(types.count > 32 && subscription.alerts.count == 32)
+        #expect(subscription.alerts == types.filter { !PushTopic.later.map(\.rawValue).contains($0) })
+        #expect(transport.sent.count == 2)
     }
 
     @Test func tokenChangeUsesOnlyTheRelayCredentialAndTheSameRegistration() throws {

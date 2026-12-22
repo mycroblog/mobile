@@ -41,20 +41,22 @@ public struct NotificationPage: Sendable {
     }
 }
 
-/// The stream also gives the ID of a notification marked read on its own, past the marker.
+/// The stream also gives the IDs of the notifications marked read past the marker, one alone or several together.
 public struct NotificationMarker: Sendable, Decodable {
     public let lastReadID: String?
     public let unreadCount: Int
     public let id: String?
+    public let ids: [String]?
 
-    public init(lastReadID: String? = nil, unreadCount: Int, id: String? = nil) {
+    public init(lastReadID: String? = nil, unreadCount: Int, id: String? = nil, ids: [String]? = nil) {
         self.lastReadID = lastReadID
         self.unreadCount = unreadCount
         self.id = id
+        self.ids = ids
     }
 
     enum CodingKeys: String, CodingKey {
-        case id
+        case id, ids
         case lastReadID = "last_read_id"
         case unreadCount = "unread_count"
     }
@@ -141,6 +143,26 @@ extension APIClient {
     public func dismissNotification(_ id: String) async throws {
         switch try await generated.dismissNotification(
             path: .init(id: id), headers: .init(idempotencyKey: UUID().uuidString))
+        {
+        case .noContent: return
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    /// Dismisses 100 notifications at most, all of them or none.
+    public func dismissNotifications(_ ids: [String]) async throws {
+        switch try await generated.dismissNotifications(
+            headers: .init(idempotencyKey: UUID().uuidString), body: .json(.init(ids: ids)))
+        {
+        case .noContent: return
+        case .default(let status, let problem): throw Self.timelineError(status: status, problem)
+        }
+    }
+
+    /// Marks 100 notifications read at most, all of them or none.
+    public func readNotifications(_ ids: [String]) async throws {
+        switch try await generated.readNotifications(
+            headers: .init(idempotencyKey: UUID().uuidString), body: .json(.init(ids: ids)))
         {
         case .noContent: return
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)

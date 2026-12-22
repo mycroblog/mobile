@@ -53,8 +53,6 @@ struct ListMemberPicker: View {
         .onSubmit(of: .search) { query = text.trimmingCharacters(in: .whitespacesAndNewlines) }
         .task(id: text) {
             let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            // A complete address can reach another server. Wait for an explicit submission.
-            guard !input.dropFirst().contains("@"), !input.contains("://") else { return }
             if !input.isEmpty {
                 do { try await Task.sleep(for: .milliseconds(320)) } catch { return }
             }
@@ -74,7 +72,7 @@ struct ListMemberPicker: View {
 
     private func row(_ account: Account) -> some View {
         let member = members.contains(account.id)
-        // The list without a search holds only accounts the reader follows.
+        // The list without a search, and the search of a server from 0.4.1 on, hold only accounts the reader follows.
         let allowed = member || query.isEmpty || model.relationships[account.id]?.following == true
         return Button {
             toggle(account.id, add: !member)
@@ -98,7 +96,7 @@ struct ListMemberPicker: View {
 
     private func load(_ more: Bool) async {
         await people.load(more: more) { cursor in
-            let feed: SocialFeed = query.isEmpty ? .following(model.account.accountID) : .accounts(query)
+            let feed: SocialFeed = query.isEmpty ? .following(model.account.accountID) : .followedAccounts(query)
             let page = try await model.client.page(feed, cursor: cursor)
             let accounts = page.entries.compactMap { entry -> Account? in
                 if case .account(let account) = entry { return account }

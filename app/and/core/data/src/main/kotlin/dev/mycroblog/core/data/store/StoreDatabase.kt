@@ -261,8 +261,8 @@ abstract class TimelineDao {
     @Query("UPDATE notifications SET seen = :seen WHERE context = :context AND id IN (:ids)")
     abstract suspend fun setNotificationsSeen(context: String, ids: List<String>, seen: Boolean)
 
-    @Query("UPDATE notifications SET seen = 1 WHERE context = :context AND (id = :id OR id <= :through)")
-    abstract suspend fun markNotifications(context: String, id: String?, through: String?)
+    @Query("UPDATE notifications SET seen = 1 WHERE context = :context AND (id IN (:ids) OR id <= :through)")
+    abstract suspend fun markNotifications(context: String, ids: List<String>, through: String?)
 
     @Transaction
     open suspend fun writeNotifications(
@@ -282,8 +282,8 @@ abstract class TimelineDao {
 
     /** An individual read leaves all the other rows beyond the shared marker untouched. */
     @Transaction
-    open suspend fun readNotifications(context: String, id: String?, through: String?, unread: Int) {
-        markNotifications(context, id, through)
+    open suspend fun readNotifications(context: String, ids: List<String>, through: String?, unread: Int) {
+        markNotifications(context, ids, through)
         val state = notificationState(context) ?: NotificationStateEntity(context)
         setNotificationState(state.copy(unread = unread))
     }

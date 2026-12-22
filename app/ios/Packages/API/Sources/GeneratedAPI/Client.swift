@@ -5580,6 +5580,9 @@ package struct Client: APIProtocol {
     /// accounts that the viewer follows, then the local accounts, then those with more
     /// followers. There is no paging.
     ///
+    /// With `following=true`, only the accounts that the viewer follows are searched, by the same
+    /// rules and in the same order.
+    ///
     ///
     /// - Remark: HTTP `GET /accounts/search`.
     /// - Remark: Generated from `#/paths//accounts/search/get(searchAccounts)`.
@@ -5603,6 +5606,13 @@ package struct Client: APIProtocol {
                     explode: true,
                     name: "q",
                     value: input.query.q
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "following",
+                    value: input.query.following
                 )
                 try converter.setQueryItemAsURI(
                     in: &request,
@@ -12298,6 +12308,211 @@ package struct Client: APIProtocol {
                     contentTypes: input.headers.accept
                 )
                 return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    let headers: Components.Responses.Problem.Headers = .init(
+                        contentLanguage: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "Content-Language",
+                            as: Swift.String.self
+                        ),
+                        cacheControl: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "Cache-Control",
+                            as: Swift.String.self
+                        ),
+                        wwwAuthenticate: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "WWW-Authenticate",
+                            as: Swift.String.self
+                        ),
+                        retryAfter: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "Retry-After",
+                            as: Swift.Int.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Components.Responses.Problem.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/problem+json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/problem+json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Problem.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .applicationProblemJson(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .`default`(
+                        statusCode: response.status.code,
+                        .init(
+                            headers: headers,
+                            body: body
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Dismiss several notifications
+    ///
+    /// Removes the notifications from the list and the unread count, all of them or none, as
+    /// `POST /notifications/{id}/dismiss` does for one. Dismissing one again changes nothing. When
+    /// any of the IDs is not a notification of the user, or is a moderator notification and the
+    /// client is not the server's own, the answer is a 404 and nothing is dismissed.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/dismiss`.
+    /// - Remark: Generated from `#/paths//notifications/dismiss/post(dismissNotifications)`.
+    package func dismissNotifications(_ input: Operations.DismissNotifications.Input) async throws -> Operations.DismissNotifications.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DismissNotifications.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/notifications/dismiss",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "Idempotency-Key",
+                    value: input.headers.idempotencyKey
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    let headers: Components.Responses.Problem.Headers = .init(
+                        contentLanguage: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "Content-Language",
+                            as: Swift.String.self
+                        ),
+                        cacheControl: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "Cache-Control",
+                            as: Swift.String.self
+                        ),
+                        wwwAuthenticate: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "WWW-Authenticate",
+                            as: Swift.String.self
+                        ),
+                        retryAfter: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "Retry-After",
+                            as: Swift.Int.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Components.Responses.Problem.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/problem+json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/problem+json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Problem.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .applicationProblemJson(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .`default`(
+                        statusCode: response.status.code,
+                        .init(
+                            headers: headers,
+                            body: body
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Mark several notifications read
+    ///
+    /// Marks the notifications read, all of them or none, wherever they are in the list, for every
+    /// client of the user, as `POST /notifications/{id}/read` does for one. Marking one again, or one
+    /// that the marker already passed, changes nothing. When any of the IDs is not a notification of
+    /// the user, or is a moderator notification and the client is not the server's own, the answer is
+    /// a 404 and nothing is marked read.
+    ///
+    ///
+    /// - Remark: HTTP `POST /notifications/read`.
+    /// - Remark: Generated from `#/paths//notifications/read/post(readNotifications)`.
+    package func readNotifications(_ input: Operations.ReadNotifications.Input) async throws -> Operations.ReadNotifications.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ReadNotifications.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/notifications/read",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "Idempotency-Key",
+                    value: input.headers.idempotencyKey
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
             },
             deserializer: { response, responseBody in
                 switch response.status.code {
@@ -25521,11 +25736,13 @@ package struct Client: APIProtocol {
             }
         )
     }
-    /// List the upcoming events
+    /// List the upcoming or the ended events
     ///
     /// The events that the user sees and that have not ended, the nearest start first; with
-    /// `organizer_id`, only those that the account organizes. A page may hold fewer events than
-    /// `limit` and still have a `next_cursor`.
+    /// `organizer_id`, only those that the account organizes. With `ended=true`, the events that
+    /// the user sees and that have ended, the latest start first. Neither lists a canceled event. A
+    /// page may hold fewer events than `limit` and still have a `next_cursor`; a cursor is of the
+    /// list that it came from, so send it with the same `ended`.
     ///
     ///
     /// - Remark: HTTP `GET /events`.
@@ -25550,6 +25767,13 @@ package struct Client: APIProtocol {
                     explode: true,
                     name: "organizer_id",
                     value: input.query.organizerId
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "ended",
+                    value: input.query.ended
                 )
                 try converter.setQueryItemAsURI(
                     in: &request,

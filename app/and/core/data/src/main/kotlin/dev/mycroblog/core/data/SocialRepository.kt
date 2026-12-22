@@ -425,7 +425,11 @@ class SocialRepository @Inject constructor(
 
         private suspend fun accountMatches(name: String): List<ApiAccount> {
             val url = name.startsWith("https://", true) || name.startsWith("http://", true)
-            val matches = if (url) emptyList() else users.searchAccounts(queryValue(name)).socialResult().items
+            val matches = if (url) {
+                emptyList()
+            } else {
+                users.searchAccounts(queryValue(name), following = true.takeIf { feed.followed }).socialResult().items
+            }
             if (feed.kind == SocialKind.SEARCH_ACCOUNTS && !feed.resolve) return matches
             val parts = name.split('@')
             val remote = parts.size == 2 && parts.all { it.isNotEmpty() && it.none(Char::isWhitespace) }

@@ -4,11 +4,22 @@ import GeneratedAPI
 import OpenAPIRuntime
 
 extension APIClient: EventService {
-    public func events(organizer: String?, cursor: String?) async throws -> ItemsPage<EventInfo> {
-        switch try await generated.listEvents(query: .init(organizerId: organizer, cursor: cursor)) {
+    public func events(organizer: String?, ended: Bool, cursor: String?) async throws -> ItemsPage<EventInfo> {
+        let query = Operations.ListEvents.Input.Query(
+            organizerId: organizer, ended: ended ? true : nil, cursor: cursor)
+        switch try await generated.listEvents(query: query) {
         case .ok(let response):
             let page = try response.body.json
-            return ItemsPage(try page.value2.items.map { try EventInfo($0) }, cursor: page.value1.nextCursor)
+            var items = page.value2.items
+            var cursor = page.value1.nextCursor
+            if ended {
+                // A server before 0.4.1 does not know the ended ones and answers with the others. The clock of this
+                // device may be some minutes behind the server's.
+                items.removeAll { $0.endsAt > .now + 300 }
+                if items.count < page.value2.items.count { cursor = nil }
+            }
+            // An event with a value that this version does not know is left out, not the page.
+            return ItemsPage(items.compactMap { try? EventInfo($0) }, cursor: cursor)
         case .default(let status, let problem): throw Self.timelineError(status: status, problem)
         }
     }

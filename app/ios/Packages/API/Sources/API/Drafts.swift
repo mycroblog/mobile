@@ -63,7 +63,7 @@ extension ScheduleFailure {
         case .mediaUnavailable: self = .mediaUnavailable
         case .invalid: self = .invalid
         case .rejected: self = .rejected
-        case nil: self = .unknown
+        case .unrecognized, nil: self = .unknown
         }
     }
 }

@@ -353,7 +353,9 @@ extension APIClient: AccountTools {
             switch try await generated.listCustomEmojiRequests(query: .init(cursor: cursor)) {
             case .ok(let response):
                 let page = try response.body.json
-                return ItemsPage(try page.value2.items.map(EmojiRequest.init), cursor: page.value1.nextCursor)
+                return ItemsPage(
+                    // A request in a state that this version does not know is left out, not the page.
+                    page.value2.items.compactMap { try? EmojiRequest($0) }, cursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.failure(status, problem)
             }
         }
@@ -366,6 +368,15 @@ extension APIClient: AccountTools {
             {
             case .ok(let response): return try EmojiRequest(response.body.json)
             case .conflict(let problem): throw Self.refusal(try problem.body.applicationProblemJson.value1)
+            case .default(let status, let problem): throw Self.failure(status, problem)
+            }
+        }
+    }
+
+    public func emojiImageLimit() async throws -> Int64? {
+        try await answer {
+            switch try await generated.getInstance() {
+            case .ok(let response): return try response.body.json.limits.maxCustomEmojiBytes
             case .default(let status, let problem): throw Self.failure(status, problem)
             }
         }

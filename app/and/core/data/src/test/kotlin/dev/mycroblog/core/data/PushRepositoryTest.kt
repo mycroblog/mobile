@@ -14,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -41,6 +42,7 @@ class PushRepositoryTest {
 
     /** The types that the server says it sends, or null while it has no subscription. */
     private var subscribed: List<String>? = null
+    private var most = 128
     private val scheduler = object : PushScheduler {
         override fun synchronize() = Unit
         override fun cancel(registrationId: String) {
@@ -90,6 +92,8 @@ class PushRepositoryTest {
                 assertFalse(body.contains("privateKey"))
                 assertFalse(body.contains("device-token"))
                 assertTrue(body.contains("mention"))
+                val types = Json.parseToJsonElement(body).jsonObject.getValue("alerts").jsonArray
+                if (types.size > most) return@MockEngine respond("", HttpStatusCode.UnprocessableEntity)
                 respond(
                     """{"id":"${FakeMy.id(1)}","endpoint":"$endpoint","alerts":[],"server_key":"server"}""",
                     headers = json,
@@ -213,10 +217,18 @@ class PushRepositoryTest {
     }
 
     @Test
+    fun aServerThatTakesFewerTypesIsAskedForThoseItTakes() = runBlocking {
+        most = 32
+        assertTrue(push.synchronize("device-token"))
+        assertEquals(2, registrations)
+        assertEquals(4, calls.count { it == "PUT /api/v1/push/subscription" })
+    }
+
+    @Test
     fun theTypesFitTheServersLimitAndIncludeEventsAndVoiceChatButNoModeration() {
         val types = alerts.map { it.value }
         assertEquals(types.distinct(), types)
-        assertTrue(types.size <= 32)
+        assertTrue(types.size <= 128)
         assertTrue(types.none { it.startsWith("admin_") })
         assertTrue(types.containsAll(listOf("event_reminder", "event_invited", "voice_room_invited", "reaction")))
     }

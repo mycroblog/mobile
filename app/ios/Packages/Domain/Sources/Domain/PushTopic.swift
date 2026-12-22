@@ -5,6 +5,12 @@ import Foundation
 public enum PushTopic: String, CaseIterable, Sendable {
     case mentions, reactions, follows, posts, events, voice, notices
 
+    /// The types that a server before 0.4.1, which takes 32 at most, is not asked for.
+    public static let later: [NotificationKind] = [
+        .relationshipsSevered, .customEmojiRequestDecided, .supporterPaymentFailed, .supporterSubscriptionEnded,
+        .supporterPlanRetired, .supporterServiceClosure, .autoDeleteLimit,
+    ]
+
     public var kinds: [NotificationKind] {
         switch self {
         case .mentions: [.mention, .quote]
@@ -21,7 +27,8 @@ public enum PushTopic: String, CaseIterable, Sendable {
                 .eventRoomUnavailable, .eventBoardPosted,
             ]
         case .voice: [.voiceRoomInvited, .voiceRoomStarted]
-        case .notices: [.moderationNotice, .reportResolved, .appealDecided, .announcement, .serviceClosure]
+        case .notices:
+            [.moderationNotice, .reportResolved, .appealDecided, .announcement, .serviceClosure] + Self.later
         }
     }
 }

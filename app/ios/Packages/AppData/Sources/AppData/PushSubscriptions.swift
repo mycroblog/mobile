@@ -131,8 +131,8 @@ public actor PushSubscriptions {
     private func subscribe(
         _ entry: PushRegistration, for account: SignedInAccount, using client: APIClient, token: String
     ) async throws {
-        let alerts = topics.alerts
-        let subscription = try await client.subscribe(endpoint: entry.relay.endpoint, keys: entry.keys, alerts: alerts)
+        let subscription = try await client.subscribe(
+            endpoint: entry.relay.endpoint, keys: entry.keys, alerts: topics.alerts)
         guard isCurrent(account, token: token) else { return }
         if subscription.serverKey != entry.vapidKey {
             guard try await relay.update(entry.relay, token: token, vapidKey: subscription.serverKey),
@@ -141,7 +141,7 @@ public actor PushSubscriptions {
         }
         try registry.save(
             PushRegistration(
-                relay: entry.relay, keys: entry.keys, vapidKey: subscription.serverKey, alerts: alerts),
+                relay: entry.relay, keys: entry.keys, vapidKey: subscription.serverKey, alerts: subscription.alerts),
             for: account)
     }
 

@@ -132,6 +132,14 @@ public struct PushMessage: Sendable {
         case .reportResolved: String(localized: "Your report was resolved")
         case .appealDecided: String(localized: "Your appeal was decided")
         case .announcement: String(localized: "Announcement from the server")
+        case .relationshipsSevered: String(localized: "You lost follows to a suspension by the moderators")
+        case .customEmojiRequestDecided: String(localized: "Your custom emoji request was decided")
+        case .supporterPaymentFailed: String(localized: "Your supporter payment failed")
+        case .supporterSubscriptionEnded: String(localized: "Your supporter membership has ended")
+        case .supporterPlanRetired: String(localized: "Your supporter plan is being retired")
+        case .supporterServiceClosure:
+            String(localized: "Your supporter membership ends because the server is closing")
+        case .autoDeleteLimit: String(localized: "The server limits how long posts are kept")
         case .serviceClosure:
             switch state {
             case "rescheduled": String(localized: "The server’s closure dates have changed")

@@ -52,6 +52,15 @@ struct SocialTests {
         #expect(transport.sent.last?.request.path?.contains("acct=carol&resolve=false") == true)
     }
 
+    @Test func aSearchAmongTheFollowedNeverLooksAnAccountUp() async throws {
+        let transport = StubTransport(status: .ok, contentType: "application/json", body: Data(#"{"items":[]}"#.utf8))
+        let page = try await APIClient(origin: origin, transport: transport)
+            .page(.followedAccounts("reader@remote.example"))
+        #expect(page.entries.isEmpty)
+        #expect(transport.sent.map(\.operationID) == ["searchAccounts"])
+        #expect(transport.sent.first?.request.path?.contains("following=true") == true)
+    }
+
     @Test func relationshipUpdatesAreScopedToTheSelectedProfile() async throws {
         let body = Data(#"{"id":"friend","note":"At school","notify":true}"#.utf8)
         let transport = StubTransport(status: .ok, contentType: "application/json", body: body)

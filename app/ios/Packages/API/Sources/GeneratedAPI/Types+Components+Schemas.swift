@@ -21,6 +21,7 @@ extension Components {
             case allow = "allow"
             case denyTraining = "deny_training"
             case deny = "deny"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An account, as clients show it.
         ///
@@ -1023,6 +1024,7 @@ extension Components {
             case mediaUnavailable = "media_unavailable"
             case invalid = "invalid"
             case rejected = "rejected"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A page of drafts, newest first.
         ///
@@ -1316,6 +1318,7 @@ extension Components {
             @frozen package enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case canceled = "canceled"
                 case failed = "failed"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// `canceled`: the user canceled the schedule or scheduled another time. `failed`: the post
             /// could not be published at its time, for `reason`.
@@ -1522,6 +1525,7 @@ extension Components {
         @frozen package enum ExchangeRateSource: String, Codable, Hashable, Sendable, CaseIterable {
             case native = "native"
             case plugin = "plugin"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An exchange rate as a decimal string above zero, never a JSON number: at most 12
         /// digits before the point and 12 after it, such as `150` or `0.0067`. The server answers it
@@ -1733,6 +1737,7 @@ extension Components {
                 case blocking = "blocking"
                 case blockedBy = "blocked_by"
                 case domainMuted = "domain_muted"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// What became of the user's follow of the moved account, for an `account_moved` only:
             /// `followed`, the user follows `target` instead; `requested`, the user's follow of
@@ -2001,6 +2006,7 @@ extension Components {
             @frozen package enum SourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case featured = "featured"
                 case recentlyActive = "recently_active"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Why the account is suggested: `featured` when the administrators feature it,
             /// `recently_active` when it posted recently.
@@ -2056,6 +2062,7 @@ extension Components {
             case legal = "legal"
             case violation = "violation"
             case other = "other"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// `warn`: a notice only. `mark_statuses_sensitive` and `delete_statuses`: actions on
         /// posts. `force_sensitive`: every attachment is shown as sensitive. `limit`: every post is
@@ -2077,6 +2084,7 @@ extension Components {
             case disableLogin = "disable_login"
             case suspend = "suspend"
             case ban = "ban"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A PNG rendition of a brand image, served at a URL whose content never changes.
         ///
@@ -2136,6 +2144,7 @@ extension Components {
             case logoMail = "logo-mail"
             case logoDarkMail = "logo-dark-mail"
             case preview1200x630 = "preview-1200x630"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The suppression of the primary email address: the server stops sending to it
         /// after a hard bounce or a complaint. A `hard_bounce` (the address does not exist or refuses
@@ -2150,6 +2159,7 @@ extension Components {
             @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case hardBounce = "hard_bounce"
                 case complaint = "complaint"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/EmailSuppression/kind`.
             package var kind: Components.Schemas.EmailSuppression.KindPayload
@@ -2339,6 +2349,7 @@ extension Components {
             case expired = "expired"
             case exhausted = "exhausted"
             case creatorIneligible = "creator_ineligible"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The problem of a user who may not create invites of their own now (403,
         /// `/api/v1/problems/invites-not-allowed`); `reason` says why, and `detail` says it to the
@@ -2400,6 +2411,7 @@ extension Components {
             case notPermitted = "not_permitted"
             case notApproved = "not_approved"
             case restricted = "restricted"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An invite that the user created as a member, which always has a limit of uses and an expiry.
         ///
@@ -2647,6 +2659,7 @@ extension Components {
             case pending = "pending"
             case upheld = "upheld"
             case overturned = "overturned"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The user's appeal of a post that the automated review refused.
         ///
@@ -2811,6 +2824,7 @@ extension Components {
             case local_status = "local.status"
             case inbound_actor = "inbound.actor"
             case local_profile = "local.profile"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Where the server is in its closure:
         ///
@@ -2827,6 +2841,7 @@ extension Components {
             case announced = "announced"
             case closed = "closed"
             case deliveryCompleted = "delivery_completed"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// What a `service_closure`, an `admin_service_closure_due`, or a `supporter_service_closure`
         /// tells of the closure of the service. `change` is what the event of a
@@ -2843,6 +2858,7 @@ extension Components {
                 case announced = "announced"
                 case rescheduled = "rescheduled"
                 case withdrawn = "withdrawn"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/ServiceClosureNotice/change`.
             package var change: Components.Schemas.ServiceClosureNotice.ChangePayload?
@@ -3482,6 +3498,7 @@ extension Components {
             case blue = "blue"
             case purple = "purple"
             case pink = "pink"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A source of the billing imports (`billing_sources`): a cloud provider, or `plugin`, the
         /// operator's plugin that aggregates any other providers.
@@ -3493,6 +3510,7 @@ extension Components {
             case gcp = "gcp"
             case cloudflare = "cloudflare"
             case plugin = "plugin"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A calendar date `YYYY-MM-DD` without a time or a time zone, such as the day
         /// of a payment on a card statement or an invoice.
@@ -3632,6 +3650,7 @@ extension Components {
         @frozen package enum CostBasis: String, Codable, Hashable, Sendable, CaseIterable {
             case amortized = "amortized"
             case cash = "cash"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The amount of a provider, category, and currency in a period. The costs group by the provider
         /// in NFKC and lower case, so `ConoHa`, `conoha`, and `ＣｏｎｏＨａ` share a line.
@@ -3692,6 +3711,7 @@ extension Components {
             case email = "email"
             case software = "software"
             case other = "other"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The periods of the totals: ISO 8601 weeks (Monday to Sunday), calendar months, or calendar
         /// years, cut by date.
@@ -3702,6 +3722,7 @@ extension Components {
             case week = "week"
             case month = "month"
             case year = "year"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A week, month, or year of the totals (`label`: `2026-W17`, `2026-04`, or `2026`): the total
         /// of each currency, sorted by currency code, and the breakdown by provider, category, and
@@ -3859,6 +3880,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/CostTotalsRules/week_start`.
             @frozen package enum WeekStartPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case monday = "monday"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/CostTotalsRules/week_start`.
             package var weekStart: Components.Schemas.CostTotalsRules.WeekStartPayload
@@ -4498,6 +4520,7 @@ extension Components {
             case limitReached = "limit_reached"
             case requestPending = "request_pending"
             case invalidReason = "invalid_reason"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A request of a holder of `create_custom_emojis` for a new local custom emoji, or for a new
         /// image of one they made, which a holder of `manage_custom_emojis` approves or rejects. A request is not an emoji: no picker, post, reaction, or other server shows
@@ -4630,6 +4653,7 @@ extension Components {
             case notPending = "not_pending"
             case requesterCannotCreate = "requester_cannot_create"
             case shortcodeTaken = "shortcode_taken"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// What a custom emoji request asks for: `create` a new local custom emoji,
         /// or `image` a new image of a local emoji that the requester made.
@@ -4639,6 +4663,7 @@ extension Components {
         @frozen package enum CustomEmojiRequestKind: String, Codable, Hashable, Sendable, CaseIterable {
             case create = "create"
             case image = "image"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A page of custom emoji requests.
         ///
@@ -4742,6 +4767,7 @@ extension Components {
             case rejected = "rejected"
             case withdrawn = "withdrawn"
             case lapsed = "lapsed"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Whether the emoji is shown; a disabled one stays `:shortcode:` text.
         ///
@@ -4749,6 +4775,7 @@ extension Components {
         @frozen package enum CustomEmojiState: String, Codable, Hashable, Sendable, CaseIterable {
             case enabled = "enabled"
             case disabled = "disabled"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A domain that the viewer mutes, with its subdomains.
         ///
@@ -5085,6 +5112,7 @@ extension Components {
             case going = "going"
             case maybe = "maybe"
             case declined = "declined"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An attendee of an event, who answered `going` or `maybe`.
         ///
@@ -5143,6 +5171,7 @@ extension Components {
         @frozen package enum EventAttendeeApproval: String, Codable, Hashable, Sendable, CaseIterable {
             case manual = "manual"
             case automatic = "automatic"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A page of the attendees of an event, in the order of their answers.
         ///
@@ -5384,6 +5413,7 @@ extension Components {
             case organizer = "organizer"
             case coorganizers = "coorganizers"
             case readers = "readers"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A page of the answers to a candidate date, in the order of the users' IDs.
         ///
@@ -5439,6 +5469,7 @@ extension Components {
             case moderator = "moderator"
             case organizerSuspended = "organizer_suspended"
             case organizerDeleted = "organizer_deleted"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The cancellation of an event by its organizer.
         ///
@@ -6112,6 +6143,7 @@ extension Components {
         @frozen package enum EventPlaceDisclosure: String, Codable, Hashable, Sendable, CaseIterable {
             case approved = "approved"
             case viewers = "viewers"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The kind of a place: `voice` a voice chat room of this server, `physical` a place to meet in
         /// person, and `url` a link such as a stream or a meeting of another service.
@@ -6122,6 +6154,7 @@ extension Components {
             case voice = "voice"
             case physical = "physical"
             case url = "url"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The reminders of events of the authenticated user.
         ///
@@ -6197,6 +6230,7 @@ extension Components {
             case notEligible = "not_eligible"
             case tooManyRooms = "too_many_rooms"
             case hostingElsewhere = "hosting_elsewhere"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An answer to an event.
         ///
@@ -6225,6 +6259,7 @@ extension Components {
             case unscheduled = "unscheduled"
             case scheduled = "scheduled"
             case canceled = "canceled"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Changes to an event; an omitted field keeps its value, and `places` replaces every place. A new
         /// date (`starts_at` and `ends_at` together) is checked as a new event's; on an `unscheduled`
@@ -6425,6 +6460,7 @@ extension Components {
             case following = "following"
             case mutuals = "mutuals"
             case invited = "invited"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An answer to a candidate date of an event's date poll.
         ///
@@ -6433,6 +6469,7 @@ extension Components {
             case yes = "yes"
             case maybe = "maybe"
             case no = "no"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An answer to a candidate date.
         ///
@@ -6496,6 +6533,7 @@ extension Components {
                 case created = "created"
                 case regressed = "regressed"
                 case others = "others"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/NotificationErrorGroup/change`.
             package var change: Components.Schemas.NotificationErrorGroup.ChangePayload
@@ -6728,6 +6766,7 @@ extension Components {
         @frozen package enum FinanceViewerIncome: String, Codable, Hashable, Sendable, CaseIterable {
             case totals = "totals"
             case plans = "plans"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// What the holders of `view_finance` read of the instance's finances beyond the totals and
         /// their breakdown, by instance settings: `item_names`
@@ -6778,6 +6817,7 @@ extension Components {
             case _private = "private"
             case totals = "totals"
             case breakdown = "breakdown"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The viewer's preferences of the follow; a preference left out keeps its value.
         ///
@@ -6823,6 +6863,7 @@ extension Components {
             case _public = "public"
             case followers = "followers"
             case _private = "private"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// How far this month's net income goes toward the instance's monthly target (the instance
         /// setting `funding_meter_visibility`): the income and the target are prorated as the totals
@@ -6845,6 +6886,7 @@ extension Components {
             @frozen package enum VisibilityPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case percent = "percent"
                 case amounts = "amounts"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// `percent`: only the percentage; `amounts`: also `income`, `target`, and `target_is_costs`.
             ///
@@ -7149,6 +7191,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules/week_start`.
             @frozen package enum WeekStartPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case monday = "monday"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/IncomeTotalsRules/week_start`.
             package var weekStart: Components.Schemas.IncomeTotalsRules.WeekStartPayload
@@ -7190,6 +7233,7 @@ extension Components {
             case _private = "private"
             case totals = "totals"
             case plans = "plans"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Public information about the instance.
         ///
@@ -7346,6 +7390,7 @@ extension Components {
             @frozen package enum ArticleAuthoringPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case everyone = "everyone"
                 case permission = "permission"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Who may write new articles (`createArticle`): `everyone` (every local user who is not
             /// limited) or `permission` (only the users whose roles have `create_articles`). Always given.
@@ -7362,6 +7407,7 @@ extension Components {
             @frozen package enum VoiceRoomStartersPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case everyone = "everyone"
                 case permitted = "permitted"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Who may open voice chat rooms: `everyone` (every local user who is not limited) or
             /// `permitted` (only the users whose roles have `start_voice_rooms`). `permitted` while the
@@ -7378,6 +7424,7 @@ extension Components {
             @frozen package enum EventCreatorsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case everyone = "everyone"
                 case permitted = "permitted"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Who may create events: `everyone` (every local user who is not limited) or `permitted`
             /// (only the users whose roles have `create_events`).
@@ -7869,6 +7916,7 @@ extension Components {
             @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case limit = "limit"
                 case suspend = "suspend"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// `suspend`: no federation with the domain at all. `limit`: its posts stay off the
             /// public timelines and its accounts reach only their followers.
@@ -7976,6 +8024,7 @@ extension Components {
                 case inbound = "inbound"
                 case outbound = "outbound"
                 case both = "both"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// The direction the instance federates in (the instance setting `federation_mode`):
             ///
@@ -8169,6 +8218,13 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceLimits/require_media_description`.
             package var requireMediaDescription: Swift.Bool
+            /// The largest image file, in bytes, that a custom emoji of this server may have as uploaded
+            /// (the server setting `custom_emoji_max_bytes`). A larger one is a 422 with the reason
+            /// `too_large`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceLimits/max_custom_emoji_bytes`.
+            package var maxCustomEmojiBytes: Swift.Int64?
             /// - Remark: Generated from `#/components/schemas/InstanceLimits/drafts`.
             package var drafts: Components.Schemas.InstanceDraftLimits?
             /// - Remark: Generated from `#/components/schemas/InstanceLimits/articles`.
@@ -8178,22 +8234,26 @@ extension Components {
             /// - Parameters:
             ///   - maxPostCharacters: The maximum number of characters in the text and content warning of a post.
             ///   - requireMediaDescription: Whether every media file attached to a post needs an alternative text (the instance
+            ///   - maxCustomEmojiBytes: The largest image file, in bytes, that a custom emoji of this server may have as uploaded
             ///   - drafts:
             ///   - articles:
             package init(
                 maxPostCharacters: Swift.Int,
                 requireMediaDescription: Swift.Bool,
+                maxCustomEmojiBytes: Swift.Int64? = nil,
                 drafts: Components.Schemas.InstanceDraftLimits? = nil,
                 articles: Components.Schemas.InstanceArticleLimits? = nil
             ) {
                 self.maxPostCharacters = maxPostCharacters
                 self.requireMediaDescription = requireMediaDescription
+                self.maxCustomEmojiBytes = maxCustomEmojiBytes
                 self.drafts = drafts
                 self.articles = articles
             }
             package enum CodingKeys: String, CodingKey {
                 case maxPostCharacters = "max_post_characters"
                 case requireMediaDescription = "require_media_description"
+                case maxCustomEmojiBytes = "max_custom_emoji_bytes"
                 case drafts
                 case articles
             }
@@ -8215,6 +8275,7 @@ extension Components {
                 case approval = "approval"
                 case invite = "invite"
                 case closed = "closed"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Who may sign up: `open` (anyone), `approval` (sign-ups wait for a moderator's
             /// approval), `invite` (only with an invite), or `closed` (nobody). It is the mode that
@@ -8324,6 +8385,7 @@ extension Components {
             case terms = "terms"
             case privacyPolicy = "privacy_policy"
             case commerceDisclosure = "commerce_disclosure"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Who may read something public about the instance, the value of the instance settings
         /// `local_timeline_visibility`, `federated_timeline_visibility`, `domain_actions_visibility`,
@@ -8337,6 +8399,7 @@ extension Components {
             case off = "off"
             case signedIn = "signed_in"
             case everyone = "everyone"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The full-text search of statuses on this server. It is separate from the search of accounts and
         /// hashtags, which every server has. Clients read this to know whether to show an entry to it,
@@ -8429,6 +8492,7 @@ extension Components {
             case events = "events"
             case supporters = "supporters"
             case funding = "funding"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The instance's theme, for clients that do not load the server's HTML shell: the
         /// stylesheet to apply and the overridden tokens. `Instance.theme` omits it when the
@@ -8946,6 +9010,7 @@ extension Components {
         @frozen package enum KeywordFilterAction: String, Codable, Hashable, Sendable, CaseIterable {
             case warn = "warn"
             case hide = "hide"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The user's keyword filters, oldest first, the expired ones too.
         ///
@@ -8977,6 +9042,7 @@ extension Components {
             case _public = "public"
             case thread = "thread"
             case account = "account"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A word of a keyword filter.
         ///
@@ -9297,6 +9363,7 @@ extension Components {
                 case video = "video"
                 case audio = "audio"
                 case unknown = "unknown"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// The kind of media. An accepted upload is an `image`, a `video`, or an `audio` file;
             /// a file that failed processing is `unknown`. `gifv` is a remote video that plays like
@@ -9314,6 +9381,7 @@ extension Components {
                 case processing = "processing"
                 case ready = "ready"
                 case failed = "failed"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// The processing state: `processing` until the server has re-encoded the file,
             /// then `ready`, or `failed` when the content could not be processed.
@@ -9837,6 +9905,7 @@ extension Components {
             case pending = "pending"
             case upheld = "upheld"
             case overturned = "overturned"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An amount of money: a decimal string in the major unit with the digits of
         /// its currency (`12.34` USD, `1650` JPY), never a JSON number, and its ISO 4217 code.
@@ -10477,6 +10546,26 @@ extension Components {
             case announcement = "announcement"
             case autoDeleteLimit = "auto_delete_limit"
             case scheduledStatusFailed = "scheduled_status_failed"
+            case unrecognized = "UNRECOGNIZED"
+        }
+        /// The notifications that one request dismisses or marks read.
+        ///
+        /// - Remark: Generated from `#/components/schemas/NotificationIdsRequest`.
+        package struct NotificationIdsRequest: Codable, Hashable, Sendable {
+            /// The IDs of the notifications; an ID given twice counts once.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationIdsRequest/ids`.
+            package var ids: [Components.Schemas.Id]
+            /// Creates a new `NotificationIdsRequest`.
+            ///
+            /// - Parameters:
+            ///   - ids: The IDs of the notifications; an ID given twice counts once.
+            package init(ids: [Components.Schemas.Id]) {
+                self.ids = ids
+            }
+            package enum CodingKeys: String, CodingKey {
+                case ids
+            }
         }
         /// How far the authenticated user has read the notifications, across all clients.
         ///
@@ -10644,6 +10733,7 @@ extension Components {
             case accept = "accept"
             case filter = "filter"
             case drop = "drop"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Changes of the authenticated user's notification policy; an omitted condition keeps its action.
         ///
@@ -10866,6 +10956,7 @@ extension Components {
                 case ordinary = "ordinary"
                 case moderator = "moderator"
                 case instance = "instance"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// The kind of the row: `ordinary` (what other users did; in the app on and email off by
             /// default), `moderator` (to the holders of the permission it needs; both on by default),
@@ -10946,6 +11037,7 @@ extension Components {
                 @frozen package enum ChannelPayload: String, Codable, Hashable, Sendable, CaseIterable {
                     case inApp = "in_app"
                     case email = "email"
+                    case unrecognized = "UNRECOGNIZED"
                 }
                 /// The channel to change.
                 ///
@@ -11156,6 +11248,7 @@ extension Components {
             case quoteRequest = "quote_request"
             case interactionAccepted = "interaction_accepted"
             case interactionRejected = "interaction_rejected"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A local custom emoji that the user made.
         ///
@@ -11488,6 +11581,7 @@ extension Components {
                 case user = "user"
                 case metadataDocument = "metadata_document"
                 case dynamic = "dynamic"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// How the app was registered: `first_party` for the server's own client, `user` for an app a
             /// user registered, `metadata_document` for a Client ID Metadata Document, and `dynamic` for
@@ -11651,6 +11745,7 @@ extension Components {
             case keepPostsLonger = "keep_posts_longer"
             case createArticles = "create_articles"
             case createEvents = "create_events"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A local custom emoji that the picker offers. Picking it inserts
         /// `:shortcode:` into the text.
@@ -12652,6 +12747,7 @@ extension Components {
         @frozen package enum LinkCardSize: String, Codable, Hashable, Sendable, CaseIterable {
             case large = "large"
             case small = "small"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Whom an interaction policy admits, narrowest first: `nobody` the author alone, `mentioned`
         /// the accounts the status mentions, `followers` the author's followers and the accounts the
@@ -12664,6 +12760,7 @@ extension Components {
             case mentioned = "mentioned"
             case followers = "followers"
             case everyone = "everyone"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The approval of the authenticated user's interaction (a reply, a boost, or a quote) by the
         /// author of the status it is with, while it is not given:
@@ -12677,6 +12774,7 @@ extension Components {
         @frozen package enum InteractionApprovalState: String, Codable, Hashable, Sendable, CaseIterable {
             case pending = "pending"
             case rejected = "rejected"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An interaction that an interaction policy governs (a reply, a boost, or a quote).
         ///
@@ -12685,6 +12783,7 @@ extension Components {
             case reply = "reply"
             case announce = "announce"
             case quote = "quote"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Who may reply to, boost, and quote a status. Whatever the policy, a followers-only status is
         /// boosted and quoted only by its author, a direct one is neither boosted nor quoted, and a reply
@@ -12761,6 +12860,7 @@ extension Components {
                 case pending = "pending"
                 case accepted = "accepted"
                 case rejected = "rejected"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// `pending` until the user answers; then `accepted` or `rejected`.
             ///
@@ -12991,6 +13091,7 @@ extension Components {
             case allowed = "allowed"
             case pending = "pending"
             case denied = "denied"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// What the authenticated user may do with a status, by each kind of interaction.
         ///
@@ -13168,6 +13269,7 @@ extension Components {
             case blockedAccount = "blocked_account"
             case blockedDomain = "blocked_domain"
             case mutedAccount = "muted_account"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The emoji to react with.
         ///
@@ -13370,6 +13472,7 @@ extension Components {
                 case domainSuspension = "domain_suspension"
                 case accountSuspension = "account_suspension"
                 case allowlistCutoff = "allowlist_cutoff"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/RelationshipSeverance/kind`.
             package var kind: Components.Schemas.RelationshipSeverance.KindPayload
@@ -13576,6 +13679,7 @@ extension Components {
             case active = "active"
             case expired = "expired"
             case lifted = "lifted"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Why the account is reported. `spam`: spam or unwanted promotion. `legal`: content that
         /// is illegal. `violation`: it breaks the instance rules that `rule_ids` cite. `other`:
@@ -13588,6 +13692,7 @@ extension Components {
             case legal = "legal"
             case violation = "violation"
             case other = "other"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A page of the user's reports, newest first.
         ///
@@ -13640,6 +13745,7 @@ extension Components {
         @frozen package enum ReportState: String, Codable, Hashable, Sendable, CaseIterable {
             case open = "open"
             case resolved = "resolved"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Whether the instance lets search engines index its pages (the instance setting
         /// `search_indexing`). `allow`: the profiles and public posts of the accounts
@@ -13651,6 +13757,7 @@ extension Components {
         @frozen package enum SearchIndexing: String, Codable, Hashable, Sendable, CaseIterable {
             case allow = "allow"
             case deny = "deny"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The content warning; omitted or empty for none. It counts toward `max_post_characters`.
         ///
@@ -16023,6 +16130,7 @@ extension Components {
             @frozen package enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case open = "open"
                 case ended = "ended"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Whether the room is open or ended.
             ///
@@ -16094,6 +16202,7 @@ extension Components {
             case notLocal = "not_local"
             case emailUnverified = "email_unverified"
             case restricted = "restricted"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Why a `lapsed`, `expired`, or `revoked` subscription lost the plan's role; omitted in the
         /// other states. `lapsed`: no payment succeeded within 7 days after a payment failed, or the
@@ -16112,6 +16221,7 @@ extension Components {
             case accountClosed = "account_closed"
             case staff = "staff"
             case canceled = "canceled"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// How often a subscription renews.
         ///
@@ -16119,6 +16229,7 @@ extension Components {
         @frozen package enum SupporterInterval: String, Codable, Hashable, Sendable, CaseIterable {
             case month = "month"
             case year = "year"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A member on the supporter list.
         ///
@@ -16509,6 +16620,7 @@ extension Components {
             case expired = "expired"
             case revoked = "revoked"
             case abandoned = "abandoned"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A hashtag that the prefix search of hashtags found.
         ///
@@ -16938,6 +17050,7 @@ extension Components {
             case unlisted = "unlisted"
             case _private = "private"
             case direct = "direct"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// Why a voice chat room ended: `host` the host ended it, `empty` nobody was left in it,
         /// `host_disconnected` the host lost the connection and nobody took over, `host_ineligible` the
@@ -16958,6 +17071,7 @@ extension Components {
             case disabled = "disabled"
             case hostAbsent = "host_absent"
             case unattended = "unattended"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// What the client of a session needs to connect to the audio of a room. `kind` is the method
         /// of the server (`p2p` or `sfu`); the client asks for a new grant before `expires_at`.
@@ -16983,6 +17097,7 @@ extension Components {
             @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case p2p = "p2p"
                 case sfu = "sfu"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/VoiceGrant/kind`.
             package var kind: Components.Schemas.VoiceGrant.KindPayload
@@ -17139,6 +17254,7 @@ extension Components {
         @frozen package enum VoiceRole: String, Codable, Hashable, Sendable, CaseIterable {
             case speaker = "speaker"
             case listener = "listener"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// An open voice chat room: its settings, its host, and its participants in the order they
         /// joined. Everyone who sees the room sees its participants.
@@ -17392,6 +17508,7 @@ extension Components {
             @frozen package enum RolePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case host = "host"
                 case speaker = "speaker"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Whether the account hosts the room or speaks in it.
             ///
@@ -17859,6 +17976,7 @@ extension Components {
             case following = "following"
             case mutuals = "mutuals"
             case manual = "manual"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// What the page of a voice chat room shows to a visitor who does not see the room, such as a
         /// visitor who is not signed in or a user of another server: only the users of this server
@@ -17878,6 +17996,7 @@ extension Components {
             @frozen package enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case open = "open"
                 case ended = "ended"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// Whether the room is open or ended.
             ///
@@ -18011,6 +18130,7 @@ extension Components {
             case following = "following"
             case mutuals = "mutuals"
             case invited = "invited"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// A session of the user in a voice chat room.
         ///
@@ -18144,6 +18264,7 @@ extension Components {
             case answer = "answer"
             case candidate = "candidate"
             case restart = "restart"
+            case unrecognized = "UNRECOGNIZED"
         }
         /// The data of the `removed`, `replaced`, and `ended` events of a voice chat room stream, after
         /// which the stream ends. The `reason` of `removed` is why the session left the room (`left`,
@@ -18174,6 +18295,7 @@ extension Components {
                 case disabled = "disabled"
                 case hostAbsent = "host_absent"
                 case unattended = "unattended"
+                case unrecognized = "UNRECOGNIZED"
             }
             /// - Remark: Generated from `#/components/schemas/VoiceStreamEnd/reason`.
             package var reason: Components.Schemas.VoiceStreamEnd.ReasonPayload
@@ -18248,21 +18370,32 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/VoiceStreamReaction/emoji`.
             package var emoji: Swift.String
+            /// The images of the custom emoji that `emoji` names, which may be one that
+            /// `GET /custom_emojis` does not list. Absent for a Unicode emoji, and for a custom emoji
+            /// that can no longer be shown, whose `:shortcode:` stays text.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceStreamReaction/custom_emoji`.
+            package var customEmoji: Components.Schemas.CustomEmoji?
             /// Creates a new `VoiceStreamReaction`.
             ///
             /// - Parameters:
             ///   - participant: The account ID of the participant who reacted.
             ///   - emoji: A Unicode emoji, or the `:shortcode:` of a custom emoji of this server.
+            ///   - customEmoji: The images of the custom emoji that `emoji` names, which may be one that
             package init(
                 participant: Swift.String,
-                emoji: Swift.String
+                emoji: Swift.String,
+                customEmoji: Components.Schemas.CustomEmoji? = nil
             ) {
                 self.participant = participant
                 self.emoji = emoji
+                self.customEmoji = customEmoji
             }
             package enum CodingKeys: String, CodingKey {
                 case participant
                 case emoji
+                case customEmoji = "custom_emoji"
             }
         }
         /// The data of a `signal` event of a voice chat room stream.

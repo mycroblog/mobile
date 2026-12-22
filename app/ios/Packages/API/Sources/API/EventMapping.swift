@@ -17,10 +17,8 @@ extension EventInfo {
         settings.writers = writers
         settings.discloseToViewers = event.placeDisclosure == .viewers
         settings.automaticApproval = event.attendeeApproval == .automatic
-        settings.places = try event.places.map { place in
-            guard let kind = EventPlace.Kind(rawValue: place.kind.rawValue) else {
-                throw TimelineLoadError.invalidAnswer
-            }
+        settings.places = event.places.compactMap { place in
+            guard let kind = EventPlace.Kind(rawValue: place.kind.rawValue) else { return nil }
             var result = EventPlace(kind)
             result.name = place.name ?? ""
             result.address = place.address ?? ""

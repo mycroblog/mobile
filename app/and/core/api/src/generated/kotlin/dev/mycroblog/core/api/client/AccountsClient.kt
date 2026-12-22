@@ -522,10 +522,15 @@ public class AccountsClient(
    * accounts that the viewer follows, then the local accounts, then those with more
    * followers. There is no paging.
    *
+   * With `following=true`, only the accounts that the viewer follows are searched, by the same
+   * rules and in the same order.
+   *
    *
    * Parameters:
    * 	 @param q The start of a username, a `username@domain`, or a word of a display name: 1 to 100
    * characters after a leading `@`, which is ignored. Anything else is a 400.
+   * 	 @param following Search only the accounts that the viewer follows, for example to pick the members of a
+   * list. A follow that waits for its approval does not count.
    * 	 @param limit The maximum number of results of a prefix search for the autocomplete.
    *
    * Returns:
@@ -534,6 +539,7 @@ public class AccountsClient(
    */
   public suspend fun searchAccounts(
     q: String,
+    following: Boolean? = null,
     limit: Int? = null,
     apiConfiguration: ApiConfiguration = ApiConfiguration(),
   ): NetworkResult<AccountList> {
@@ -543,6 +549,7 @@ public class AccountsClient(
       append("""/accounts/search""")
       val params = buildList {
         add("q=${q}")
+        following?.let { add("following=${it}") }
         limit?.let { add("limit=${it}") }
       }
       if (params.isNotEmpty()) append("?").append(params.joinToString("&"))

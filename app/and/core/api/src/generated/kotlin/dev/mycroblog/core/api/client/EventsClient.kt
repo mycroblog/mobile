@@ -36,6 +36,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import io.ktor.serialization.ContentConvertException
 import java.util.UUID
+import kotlin.Boolean
 import kotlin.Int
 import kotlin.String
 import kotlin.Unit
@@ -46,13 +47,17 @@ public class EventsClient(
   private val httpClient: HttpClient,
 ) {
   /**
-   * List the upcoming events
+   * List the upcoming or the ended events
    * The events that the user sees and that have not ended, the nearest start first; with
-   * `organizer_id`, only those that the account organizes. A page may hold fewer events than
-   * `limit` and still have a `next_cursor`.
+   * `organizer_id`, only those that the account organizes. With `ended=true`, the events that
+   * the user sees and that have ended, the latest start first. Neither lists a canceled event. A
+   * page may hold fewer events than `limit` and still have a `next_cursor`; a cursor is of the
+   * list that it came from, so send it with the same `ended`.
    *
    *
    * Parameters:
+   * 	 @param ended List the events that have ended in place of those that have not. An event whose date was
+   * never confirmed is in neither list once its last candidate date is over.
    * 	 @param limit The maximum number of items in the page.
    * 	 @param organizerId An account whose organized events to list, such as for its profile.
    * 	 @param cursor The `next_cursor` of the previous page; omitted for the first page.
@@ -62,6 +67,7 @@ public class EventsClient(
    * 	[NetworkResult.Failure] with a [NetworkError] if the request failed.
    */
   public suspend fun listEvents(
+    ended: Boolean? = null,
     limit: Int? = null,
     organizerId: UUID? = null,
     cursor: String? = null,
@@ -72,6 +78,7 @@ public class EventsClient(
       append(basePath)
       append("""/events""")
       val params = buildList {
+        ended?.let { add("ended=${it}") }
         limit?.let { add("limit=${it}") }
         organizerId?.let { add("organizer_id=${it}") }
         cursor?.let { add("cursor=${it}") }

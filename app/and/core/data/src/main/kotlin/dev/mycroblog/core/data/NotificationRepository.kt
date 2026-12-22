@@ -8,6 +8,7 @@ import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.NotificationsClient
 import dev.mycroblog.core.api.client.StatusesClient
 import dev.mycroblog.core.api.models.Notification
+import dev.mycroblog.core.api.models.NotificationIdsRequest
 import dev.mycroblog.core.api.models.NotificationMarkerUpdate
 import dev.mycroblog.core.api.models.NotificationRequestSummary
 import dev.mycroblog.core.api.queryValue
@@ -164,21 +165,26 @@ class NotificationRepository @Inject constructor(
         val body = NotificationMarkerUpdate(UUID.fromString(id))
         val marker = api.updateNotificationMarker(body, UUID.randomUUID().toString()).result()
         accounts.writeForContext(context) {
-            dao.readNotifications(context.key, null, marker.lastReadId?.toString(), marker.unreadCount.count())
+            dao.readNotifications(context.key, emptyList(), marker.lastReadId?.toString(), marker.unreadCount.count())
         }
     }
 
-    override suspend fun dismiss(context: ReaderContext, ids: List<String>): NotificationChange =
-        change(context, ids, request = { api, id -> api.dismissNotification(id, UUID.randomUUID().toString()) }) {
-            it.forEach { id -> dao.deleteNotification(context.key, id) }
-        }
+    override suspend fun dismiss(context: ReaderContext, ids: List<String>): NotificationChange = change(
+        context,
+        ids,
+        together = { api, some -> api.dismissNotifications(some, UUID.randomUUID().toString()) },
+        single = { api, id -> api.dismissNotification(id, UUID.randomUUID().toString()) },
+    ) {
+        it.forEach { id -> dao.deleteNotification(context.key, id) }
+    }
 
     override suspend fun markRead(context: ReaderContext, ids: List<String>): NotificationChange {
         accounts.writeForContext(context) { dao.setNotificationsSeen(context.key, ids, true) }
         val change = change(
             context,
             ids,
-            request = { api, id -> api.readNotification(id, UUID.randomUUID().toString()) },
+            together = { api, some -> api.readNotifications(some, UUID.randomUUID().toString()) },
+            single = { api, id -> api.readNotification(id, UUID.randomUUID().toString()) },
             // A refresh meanwhile may have written the rows as they were.
             apply = { dao.setNotificationsSeen(context.key, it, true) },
         )
@@ -188,11 +194,12 @@ class NotificationRepository @Inject constructor(
         return change
     }
 
-    /** The server takes one notification at a time. The rest of the list does not wait for them. */
+    /** Changes several notifications, without the rest of the list waiting for them. */
     private suspend fun change(
         context: ReaderContext,
         ids: List<String>,
-        request: suspend (NotificationsClient, UUID) -> NetworkResult<*>,
+        together: suspend (NotificationsClient, NotificationIdsRequest) -> NetworkResult<*>,
+        single: suspend (NotificationsClient, UUID) -> NetworkResult<*>,
         apply: suspend (List<String>) -> Unit,
     ): NotificationChange = withContext(Dispatchers.Default) {
         val done = mutableListOf<String>()
@@ -202,15 +209,9 @@ class NotificationRepository @Inject constructor(
             require(context.accountId != null)
             contextClient(engine, accounts, context, retry).use { client ->
                 val api = NotificationsClient(client)
-                for (batch in ids.chunked(PARALLEL_CHANGES)) {
-                    val results = coroutineScope {
-                        batch.map { id -> async { id to request(api, UUID.fromString(id)) } }.awaitAll()
-                    }
-                    for ((id, result) in results) {
-                        // One that is gone needs no change any more.
-                        val error = (result as? NetworkResult.Failure)?.error
-                        if (error == null || (error as? NetworkError.Http)?.statusCode == 404) done += id
-                        if (error != null && id !in done) failure = error.toFailure(retry.value)
+                for (batch in ids.chunked(MAX_CHANGES)) {
+                    for ((id, error) in send(api, batch, together, single)) {
+                        if (error == null) done += id else failure = error.toFailure(retry.value)
                     }
                     if (failure is TimelineFailure.NoAnswer || failure is TimelineFailure.RateLimited) break
                 }
@@ -229,10 +230,44 @@ class NotificationRepository @Inject constructor(
         NotificationChange(ids.toSet() - done.toSet(), failure)
     }
 
+    /**
+     * The error of each of [ids] that was sent, or null. The server changes them all or none: when it does not know one
+     * of them any more, or as a server before 0.4.1 no request for several, each is sent on its own.
+     */
+    private suspend fun send(
+        api: NotificationsClient,
+        ids: List<String>,
+        together: suspend (NotificationsClient, NotificationIdsRequest) -> NetworkResult<*>,
+        single: suspend (NotificationsClient, UUID) -> NetworkResult<*>,
+    ): List<Pair<String, NetworkError?>> {
+        if (ids.size > 1) {
+            val error = (
+                together(
+                    api,
+                    NotificationIdsRequest(ids.map(UUID::fromString)),
+                ) as? NetworkResult.Failure
+                )?.error
+            if ((error as? NetworkError.Http)?.statusCode !in SEPARATELY) return ids.map { it to error }
+        }
+        val sent = mutableListOf<Pair<String, NetworkError?>>()
+        for (batch in ids.chunked(PARALLEL_CHANGES)) {
+            sent += coroutineScope {
+                batch.map { id -> async { id to (single(api, UUID.fromString(id)) as? NetworkResult.Failure)?.error } }
+                    .awaitAll()
+            }.map { (id, error) ->
+                // One that is gone needs no change any more.
+                id to error.takeUnless { (it as? NetworkError.Http)?.statusCode == 404 }
+            }
+            val last = sent.takeLast(batch.size).mapNotNull { it.second }
+            if (last.any { it !is NetworkError.Http || it.statusCode == 429 }) break
+        }
+        return sent
+    }
+
     private suspend fun updateMarker(context: ReaderContext, api: NotificationsClient) {
         val marker = api.getNotificationMarker().result()
         accounts.writeForContext(context) {
-            dao.readNotifications(context.key, null, marker.lastReadId?.toString(), marker.unreadCount.count())
+            dao.readNotifications(context.key, emptyList(), marker.lastReadId?.toString(), marker.unreadCount.count())
         }
     }
 
@@ -277,7 +312,12 @@ class NotificationRepository @Inject constructor(
             "notifications_read" -> {
                 val read = ApiJson.decodeFromString<NotificationsRead>(event.data)
                 accounts.writeForContext(context) {
-                    dao.readNotifications(context.key, read.id, read.through, read.unread.count())
+                    dao.readNotifications(
+                        context.key,
+                        read.ids + listOfNotNull(read.id),
+                        read.through,
+                        read.unread.count(),
+                    )
                 }
             }
         }
@@ -342,15 +382,22 @@ class NotificationRepository @Inject constructor(
 
     private companion object {
         const val PARALLEL_CHANGES = 5
+
+        /** As many as the server takes in one request. */
+        const val MAX_CHANGES = 100
+
+        /** The answers to a request for several notifications after which each is sent on its own. */
+        val SEPARATELY = setOf(404, 405)
     }
 
     private fun Long.count(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 }
 
-/** The SSE payload also identifies a single notification read beyond the shared marker. */
+/** The SSE payload also identifies the notifications read beyond the shared marker, one alone or several together. */
 @Serializable
 private data class NotificationsRead(
     val id: String? = null,
+    val ids: List<String> = emptyList(),
     @SerialName("last_read_id") val through: String? = null,
     @SerialName("unread_count") val unread: Long,
 )

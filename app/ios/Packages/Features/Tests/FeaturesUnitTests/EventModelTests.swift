@@ -188,7 +188,7 @@ private final class StubEvents: EventService {
 
     private nonisolated func unused<Value>() throws -> Value { throw TimelineLoadError.invalidAnswer }
 
-    func events(organizer: String?, cursor: String?) async throws -> ItemsPage<EventInfo> { try unused() }
+    func events(organizer: String?, ended: Bool, cursor: String?) async throws -> ItemsPage<EventInfo> { try unused() }
     func createEvent(_ draft: EventDraft, key: String) async throws -> EventInfo { try unused() }
     func calendarFile(_ id: String) async throws -> Data { try unused() }
     func eventPeople(_ id: String, list: EventPeople, cursor: String?) async throws -> ItemsPage<EventPerson> {

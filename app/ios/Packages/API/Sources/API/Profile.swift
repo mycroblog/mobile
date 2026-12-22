@@ -4,7 +4,7 @@ import GeneratedAPI
 
 extension APIClient {
     public func organizedEvents(_ id: String) async throws -> [EventInfo] {
-        Array(try await events(organizer: id, cursor: nil).items.prefix(3))
+        Array(try await events(organizer: id, ended: false, cursor: nil).items.prefix(3))
     }
 
     public func editProfile(_ original: ProfileDraft, changes: ProfileDraft) async throws -> AccountProfile {
@@ -56,7 +56,7 @@ extension ProfileDraft {
         if indexable != original.indexable { request.indexable = indexable }
         if aiOptOut != original.aiOptOut { request.aiOptOut = aiOptOut }
         if feed != original.feed { request.feedEnabled = feed }
-        if follows != original.follows { request.followsVisibility = .init(rawValue: follows) }
+        if follows != original.follows { request.followsVisibility = .init(known: follows) }
         if websites != original.websites { request.attributionDomains = websites }
         return request
     }

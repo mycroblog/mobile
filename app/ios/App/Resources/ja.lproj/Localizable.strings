@@ -598,6 +598,7 @@
 "News" = "お知らせ";
 "No Mentions" = "メンションはありません";
 "No Notifications" = "通知はありません";
+"No past events." = "終了したイベントはありません。";
 "No Post Open" = "投稿が選択されていません";
 "No Posts Yet" = "投稿はまだありません";
 "No Posts in Your Languages" = "選択した言語の投稿がありません";
@@ -705,6 +706,7 @@
 "Participant" = "参加者";
 "Passkeys" = "パスキー";
 "Password" = "パスワード";
+"Past" = "終了";
 "Pause Animation" = "アニメーションを一時停止";
 "Payment overdue" = "支払いが遅れています";
 "People I do not follow" = "フォローしていない人";
@@ -717,6 +719,7 @@
 "Pinned" = "固定済み";
 "Places" = "場所";
 "Play Animation" = "アニメーションを再生";
+"PNG, GIF or WebP, up to 1,024 pixels on each side and %@." = "PNG、GIF、WebP形式で、縦横それぞれ1,024ピクセル、%@まで。";
 "PNG, GIF or WebP, up to 1,024 pixels on each side. The server also limits the size of the file." = "PNG、GIF、WebP形式で、縦横それぞれ1,024ピクセルまで。ファイルサイズの上限はサーバーによって異なります。";
 "Poll closed" = "投票は終了しました";
 "Poll for a Date" = "日程を投票で決める";
@@ -968,6 +971,7 @@
 "The date of an event is set" = "イベントの日程が決まりました";
 "The estimate may change before the billing period closes." = "請求期間が終了するまで見積額は変わることがあります。";
 "The event will stay visible but will no longer accept changes or responses." = "イベントは引き続き表示されますが、変更や回答はできなくなります。";
+"The file is larger than %@, the most this server takes." = "ファイルがこのサーバーの上限（%@）を超えています。";
 "The image is larger than 1,024 pixels on a side." = "画像の縦または横が1,024ピクセルを超えています。";
 "The new account blocks you, so you still follow the old one." = "引っ越し先からブロックされているため、元のアカウントのフォローを続けています。";
 "The organizer cannot host voice rooms." = "主催者にはボイスルームを開く権限がありません。";

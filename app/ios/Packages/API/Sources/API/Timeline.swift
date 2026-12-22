@@ -237,7 +237,7 @@ extension MediaAttachment {
             case .gifv: .gifv
             case .video: .video
             case .audio: .audio
-            case .unknown: .unknown
+            case .unknown, .unrecognized: .unknown
             }
         var aspectRatio: Double?
         if let width = attachment.meta.width, let height = attachment.meta.height, width > 0, height > 0 {
