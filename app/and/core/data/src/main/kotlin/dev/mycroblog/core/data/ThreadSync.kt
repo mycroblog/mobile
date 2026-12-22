@@ -92,6 +92,20 @@ class ThreadSync @Inject constructor(
         }
     }
 
+    /** Shows the reply [status] to [parent] in the threads read before it was sent, then reads the parent's again. */
+    internal suspend fun published(context: ReaderContext, parent: String, status: Status) {
+        val records = status.toRecords()
+        accounts.writeForContext(context) {
+            dao.addReply(
+                context.key,
+                parent,
+                records.posts.map { it.toEntity(context) },
+                records.accounts.map { it.toEntity(context) },
+            )
+        }
+        refresh(context, parent)
+    }
+
     private suspend fun failed(
         context: ReaderContext,
         postId: String,

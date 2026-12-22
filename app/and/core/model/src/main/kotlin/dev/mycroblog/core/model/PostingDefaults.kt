@@ -45,6 +45,9 @@ data class PickerEmoji(
 }
 
 interface ComposerSource {
+    /** The defaults observed last, without a request. */
+    suspend fun cached(reader: ReaderContext): PostingDefaults
+
     suspend fun defaults(reader: ReaderContext): PostingDefaults
     suspend fun emoji(reader: ReaderContext): List<PickerEmoji>
     suspend fun target(reader: ReaderContext, id: String?, uri: String?): TimelinePost?

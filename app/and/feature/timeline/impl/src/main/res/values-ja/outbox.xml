@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_title">未送信の投稿</string>
+    <string name="outbox_open">未送信の投稿を表示</string>
+    <plurals name="outbox_sending">
+        <item quantity="other">%1$d件を送信中</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="other">%1$d件を送信できませんでした</item>
+    </plurals>
+    <string name="outbox_saving">下書きを保存中…</string>
+    <string name="outbox_scheduling">予約中…</string>
+    <string name="outbox_editing">更新中…</string>
+    <string name="outbox_deleting">下書きを削除中…</string>
+    <string name="outbox_cancel">送信を中止</string>
+    <string name="outbox_discard_title">この投稿を破棄しますか？</string>
+    <string name="outbox_discard_message">本文と添付ファイルがこの端末から削除されます。</string>
+    <string name="outbox_action_failed">サーバーがこの操作を受け付けませんでした。</string>
+</resources>

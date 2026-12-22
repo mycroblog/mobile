@@ -18,6 +18,10 @@ data class PublicTimelineUiState(
     val loaded: Boolean = false,
     /** Whether older posts can be loaded. */
     val hasOlder: Boolean = false,
+    /** Whether this device dropped older posts, so that the last one here is not the oldest. */
+    val trimmed: Boolean = false,
+    /** How many of the loaded posts the reader's choice of languages leaves out of [posts]. */
+    val hidden: Int = 0,
     /** Whether the newest posts are being loaded, on open or by pull to refresh. */
     val refreshing: Boolean = false,
     /** Whether an older page is being loaded. */
@@ -44,6 +48,9 @@ data class PublicTimelineUiState(
 
     /** The first load is under way and nothing is stored yet. */
     val initialLoading: Boolean get() = posts.isEmpty() && (refreshing || !loaded) && refreshFailure == null
+
+    /** Whether an older page can be asked for now. */
+    val canLoadOlder: Boolean get() = hasOlder && !loadingOlder && olderFailure == null && !rateLimited
 
     /** The timeline was loaded and holds no posts. */
     val empty: Boolean get() = posts.isEmpty() && loaded && !refreshing && refreshFailure == null

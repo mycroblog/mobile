@@ -39,9 +39,9 @@ internal fun rememberPhotoCapture(view: ComposeViewModel): () -> Unit {
         if (saved) captured = name else name?.let { File(folder, it).delete() }
     }
     // A recreated activity may receive the result before the draft has loaded.
-    LaunchedEffect(captured, view.busy, view.draft != null) {
+    LaunchedEffect(captured, view.work, view.draft != null) {
         val file = captured?.let { File(folder, it) } ?: return@LaunchedEffect
-        if (view.draft != null && !view.busy) {
+        if (view.draft != null && view.work == null) {
             captured = null
             view.attach(listOf(uri(file).toString())) { file.delete() }
         }

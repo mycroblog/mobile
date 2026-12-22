@@ -5,22 +5,16 @@
     <string name="post_unpin">Unpin from profile</string>
     <string name="post_mute">Mute thread</string>
     <string name="post_unmute">Unmute thread</string>
-    <string name="post_react">React</string>
-    <string name="post_unreact">Remove reaction</string>
-    <string name="post_emoji">Emoji or custom emoji name</string>
-    <string name="post_react_info">A reaction replaces your favourite or previous reaction.</string>
+    <string name="post_unreact">Remove your reaction %1$s</string>
     <string name="post_reactions">Reactions</string>
     <string name="post_history">Edit history</string>
     <string name="post_translate">Translate</string>
-    <string name="post_language">Language code</string>
     <string name="post_translate_info">Your server may send the text to a translation provider. Monthly limits apply.</string>
     <string name="post_quote">Quote post</string>
     <string name="post_quoted">View quoted post</string>
-    <string name="post_quoted_hidden">Quoted post hidden · %1$s</string>
     <string name="post_quotes">Quotes</string>
     <string name="post_revoke">Revoke approval</string>
     <string name="post_revoke_question">Remove your post from this quote?</string>
-    <string name="post_details_more">Load more</string>
     <string name="post_details_empty">Nothing to show</string>
     <string name="post_details_show">Show content</string>
     <string name="post_policy">Interaction settings</string>
@@ -35,4 +29,10 @@
     <string name="post_policy_followers">Followers and mentions</string>
     <string name="post_policy_everyone">Everyone who can see this post</string>
     <string name="post_policy_note">Existing approvals remain. Mentioned accounts can always reply.</string>
+    <string name="post_quoted_muted">View quote from a muted account</string>
+    <string name="post_quoted_blocked">View quote from a blocked account</string>
+    <string name="post_quoted_domain">View quote from a blocked server</string>
+    <string name="post_reactions_all">All</string>
+    <string name="post_translate_to">Translate to %1$s</string>
+    <string name="post_translated">%1$s to %2$s</string>
 </resources>

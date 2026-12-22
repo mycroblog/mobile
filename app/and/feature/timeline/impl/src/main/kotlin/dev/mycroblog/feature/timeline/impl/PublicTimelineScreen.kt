@@ -1,25 +1,41 @@
 package dev.mycroblog.feature.timeline.impl
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -35,8 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -48,9 +66,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.mycroblog.core.designsystem.ComposeButton
+import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OnTabReselected
 import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.FeedPost
@@ -73,6 +93,7 @@ internal fun PublicTimelineRoute(
     onOpenMedia: (MediaViewerKey) -> Unit,
     subtitle: String? = null,
     onTag: ((String) -> Unit)? = null,
+    onLanguages: () -> Unit = {},
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, viewModel) {
@@ -81,6 +102,10 @@ internal fun PublicTimelineRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val options = dev.mycroblog.core.designsystem.LocalReaderOptions.current
     val context = uiState.context
+    val accepted = remember(uiState, options) {
+        val posts = uiState.posts.filter { options.accepts(it.post.language) }
+        uiState.copy(posts = posts, hidden = uiState.posts.size - posts.size)
+    }
     PublicTimelineScreen(
         title = title,
         compose = {
@@ -91,7 +116,9 @@ internal fun PublicTimelineRoute(
         pending = { if (context?.accountId != null) Outbox(context, edit = onCompose) },
         subtitle = subtitle,
         onTag = onTag,
-        uiState = uiState.copy(posts = uiState.posts.filter { options.accepts(it.post.language) }),
+        uiState = accepted,
+        onReload = viewModel::reload,
+        onLanguages = onLanguages,
         onRefresh = viewModel::refresh,
         onLoadOlder = viewModel::loadOlder,
         onRetryOlder = viewModel::retryOlder,
@@ -134,9 +161,23 @@ fun PublicTimelineScreen(
     onOpenMedia: (TimelinePost, Int) -> Unit = { _, _ -> },
     subtitle: String? = null,
     onTag: ((String) -> Unit)? = null,
+    onReload: () -> Unit = {},
+    onLanguages: () -> Unit = {},
 ) {
+    val snackbar = remember { SnackbarHostState() }
+    val refreshFailure = uiState.refreshFailure?.takeIf { uiState.posts.isNotEmpty() }
+    if (refreshFailure != null) {
+        val message = failureMessage(refreshFailure)
+        val retry = stringResource(R.string.timeline_retry).takeUnless { uiState.rateLimited }
+        LaunchedEffect(refreshFailure) {
+            val result = snackbar.showSnackbar(message, retry, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) onRefresh()
+        }
+    }
+    val pages = remember(uiState.context) { OlderPages() }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = compose,
         topBar = {
             Column {
@@ -164,10 +205,10 @@ fun PublicTimelineScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                uiState.initialLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                uiState.initialLoading && uiState.hidden == 0 -> LoadingState()
 
-                uiState.posts.isEmpty() && uiState.refreshFailure != null -> FullMessage(
-                    message = failureMessage(uiState.refreshFailure),
+                uiState.posts.isEmpty() && uiState.hidden == 0 && uiState.refreshFailure != null -> StateMessage(
+                    failureMessage(uiState.refreshFailure),
                     action = stringResource(R.string.timeline_retry),
                     actionEnabled = !uiState.rateLimited,
                     onAction = onRefresh,
@@ -178,14 +219,17 @@ fun PublicTimelineScreen(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    if (uiState.empty && !uiState.hasOlder) {
-                        FullMessage(message = stringResource(R.string.timeline_empty))
+                    if (uiState.posts.isEmpty() && uiState.hidden > 0) {
+                        FilteredOut(uiState, pages, onLoadOlder, onRetryOlder, onLanguages)
+                    } else if (uiState.empty && !uiState.hasOlder) {
+                        StateMessage(stringResource(R.string.timeline_empty))
                     } else {
                         Posts(
                             uiState,
-                            onRefresh,
+                            pages,
                             onLoadOlder,
                             onRetryOlder,
+                            onReload,
                             onPositionRestored,
                             onScrolled,
                             onToggleContent,
@@ -206,9 +250,10 @@ fun PublicTimelineScreen(
 @Composable
 private fun Posts(
     uiState: PublicTimelineUiState,
-    onRefresh: () -> Unit,
+    pages: OlderPages,
     onLoadOlder: () -> Unit,
     onRetryOlder: () -> Unit,
+    onReload: () -> Unit,
     onPositionRestored: () -> Unit,
     onScrolled: (String, Int) -> Unit,
     onToggleContent: (String) -> Unit,
@@ -264,18 +309,8 @@ private fun Posts(
             last >= listState.layoutInfo.totalItemsCount - OLDER_THRESHOLD
         }
     }
-    LaunchedEffect(nearEnd, uiState.hasOlder) {
-        if (nearEnd && uiState.hasOlder) onLoadOlder()
-    }
-    Column(Modifier.fillMaxSize()) {
-        uiState.refreshFailure?.let { failure ->
-            Banner(failureMessage(failure), enabled = !uiState.rateLimited, onRetry = onRefresh)
-        }
-        if (waiting > 0) {
-            OutlinedButton(onClick = ::showNewest) {
-                Text(stringResource(R.string.timeline_new_arrivals, waiting))
-            }
-        }
+    LoadOlder(uiState, pages, nearEnd, onLoadOlder)
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -283,10 +318,8 @@ private fun Posts(
         ) {
             items(visible.posts, key = { it.id }, contentType = { "post" }) { post ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (onTag != null && post.post.filterLabel == null) {
-                        for (tag in post.post.followedTags) {
-                            androidx.compose.material3.TextButton(onClick = { onTag(tag) }) { Text("#$tag") }
-                        }
+                    if (onTag != null && post.post.filterLabel == null && post.post.followedTags.isNotEmpty()) {
+                        FollowedTags(post.post.followedTags, onTag)
                     }
                     FeedPost(
                         item = post,
@@ -301,7 +334,78 @@ private fun Posts(
                 }
             }
             item(key = FOOTER_KEY, contentType = "footer") {
-                Footer(uiState, onRetryOlder)
+                Footer(uiState, pages, onRetryOlder, onLoadOlder, onReload)
+            }
+        }
+        if (waiting > 0) {
+            FilledTonalButton(::showNewest, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) {
+                Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(18.dp))
+                Text(
+                    pluralStringResource(R.plurals.timeline_new_posts, waiting, waiting),
+                    Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Asks for the next page while one is due. Every answer and every change of what is shown asks the question again. */
+@Composable
+private fun LoadOlder(uiState: PublicTimelineUiState, pages: OlderPages, nearEnd: Boolean, load: () -> Unit) {
+    val due = pages.due(uiState, nearEnd)
+    LaunchedEffect(due, uiState.posts.size + uiState.hidden) {
+        if (due) {
+            pages.loading(uiState.posts.size)
+            load()
+        }
+    }
+}
+
+/** The loaded posts are all in other languages. A few more pages are tried before the reader is asked. */
+@Composable
+private fun FilteredOut(
+    uiState: PublicTimelineUiState,
+    pages: OlderPages,
+    onLoadOlder: () -> Unit,
+    onRetryOlder: () -> Unit,
+    onLanguages: () -> Unit,
+) {
+    LoadOlder(uiState, pages, nearEnd = true, onLoadOlder)
+    if (uiState.loadingOlder) {
+        LoadingState()
+        return
+    }
+    val failure = uiState.olderFailure
+    StateMessage(
+        stringResource(R.string.timeline_filtered),
+        icon = Icons.Outlined.Language,
+        message = if (failure == null) stringResource(R.string.timeline_filtered_hint) else failureMessage(failure),
+        action = stringResource(R.string.timeline_languages),
+        onAction = onLanguages,
+        secondary = if (uiState.hasOlder) stringResource(R.string.timeline_load_older) else null,
+        onSecondary = {
+            pages.resume()
+            if (failure == null) onLoadOlder() else onRetryOlder()
+        },
+    )
+}
+
+/** Why a post is here: the tags of it that the reader follows, in line with its author like the booster of a boost. */
+@Composable
+private fun FollowedTags(tags: List<String>, open: (String) -> Unit) {
+    FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 40.dp, end = 16.dp)) {
+        tags.forEach { tag ->
+            Row(
+                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { open(tag) }.padding(end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Tag, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    tag,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -321,7 +425,13 @@ private fun RestorePosition(uiState: PublicTimelineUiState, listState: LazyListS
 }
 
 @Composable
-private fun Footer(uiState: PublicTimelineUiState, onRetryOlder: () -> Unit) {
+private fun Footer(
+    uiState: PublicTimelineUiState,
+    pages: OlderPages,
+    onRetryOlder: () -> Unit,
+    onLoadOlder: () -> Unit,
+    onReload: () -> Unit,
+) {
     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
         val failure = uiState.olderFailure
         when {
@@ -342,6 +452,20 @@ private fun Footer(uiState: PublicTimelineUiState, onRetryOlder: () -> Unit) {
 
             uiState.loadingOlder -> CircularProgressIndicator()
 
+            uiState.hasOlder && pages.stopped -> EndAction(
+                R.string.timeline_filtered_end,
+                R.string.timeline_load_older,
+            ) {
+                pages.resume()
+                onLoadOlder()
+            }
+
+            uiState.trimmed && uiState.posts.isNotEmpty() -> EndAction(
+                R.string.timeline_trimmed,
+                R.string.timeline_reload,
+                onReload,
+            )
+
             !uiState.hasOlder && uiState.posts.isNotEmpty() -> Text(
                 stringResource(R.string.timeline_end),
                 style = MaterialTheme.typography.bodyMedium,
@@ -351,42 +475,17 @@ private fun Footer(uiState: PublicTimelineUiState, onRetryOlder: () -> Unit) {
     }
 }
 
+/** What the end of the list says when there is more behind it, and the way there. */
 @Composable
-private fun Banner(message: String, enabled: Boolean, onRetry: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                message,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                style = LocalTextStyle.current.merge(Sentence),
-            )
-            OutlinedButton(onClick = onRetry, enabled = enabled) { Text(stringResource(R.string.timeline_retry)) }
-        }
-    }
-}
-
-/** A message in the middle of the screen, with an optional action; it scrolls, so that pull to refresh works. */
-@Composable
-private fun FullMessage(
-    message: String,
-    action: String? = null,
-    actionEnabled: Boolean = true,
-    onAction: () -> Unit = {},
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        Text(message, style = MaterialTheme.typography.bodyLarge.merge(Sentence), textAlign = TextAlign.Center)
-        if (action != null) Button(onClick = onAction, enabled = actionEnabled) { Text(action) }
+private fun EndAction(message: Int, action: Int, onAction: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        OutlinedButton(onAction) { Text(stringResource(action)) }
     }
 }
 

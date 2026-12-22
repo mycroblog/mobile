@@ -18,6 +18,7 @@ import dev.mycroblog.core.model.PostDetailEntry
 import dev.mycroblog.core.model.PostDetailPage
 import dev.mycroblog.core.model.PostDetailRequest
 import dev.mycroblog.core.model.PostRule
+import dev.mycroblog.core.model.PostTranslation
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TextRun
 import java.util.UUID
@@ -63,20 +64,22 @@ internal suspend fun StatusesClient.details(request: PostDetailRequest, retry: R
             id,
             UUID.randomUUID().toString(),
         ).page(retry) { translation ->
-            val language = "${translation.sourceLanguage} → ${translation.language}"
-            val title = listOfNotNull(language, translation.provider?.name).joinToString(" · ")
             val body = lines(
                 listOf(text(translation.content)) + translation.pollOptions +
                     translation.mediaAttachments.map { it.description },
             )
-            PostDetailPage(listOf(PostDetailEntry(title, body, translation.spoilerText)))
+            val languages =
+                PostTranslation(translation.sourceLanguage, translation.language, translation.provider?.name)
+            PostDetailPage(
+                listOf(PostDetailEntry(body = body, warning = translation.spoilerText, translation = languages)),
+            )
         }
 
         PostDetail.REACTIONS -> listStatusReactions(id, cursor = cursor).page(retry) { page ->
             PostDetailPage(
                 page.items.map {
                     PostDetailEntry(
-                        title = "@${it.account.acct}",
+                        account = it.account.toAccount(),
                         reaction = it.emoji.let { emoji ->
                             dev.mycroblog.core.model.PostReaction(
                                 emoji.name,
@@ -86,7 +89,6 @@ internal suspend fun StatusesClient.details(request: PostDetailRequest, retry: R
                                 emoji = emoji.emoji?.toModel(),
                             )
                         },
-                        profileId = it.account.id.toString(),
                         date = it.createdAt.toEpochMilliseconds(),
                     )
                 },
@@ -97,16 +99,8 @@ internal suspend fun StatusesClient.details(request: PostDetailRequest, retry: R
         PostDetail.QUOTES -> listStatusQuotes(id, cursor = cursor).page(retry) { page ->
             PostDetailPage(
                 page.items.map {
-                    val warning = (
-                        it.filtered.map { filter ->
-                            filter.filter.title
-                        } + it.spoilerText
-                        ).filter(String::isNotBlank)
                     PostDetailEntry(
-                        title = "@${it.account.acct}",
-                        body = if (warning.isEmpty()) text(it.content) else warning.joinToString(" · "),
-                        date = it.createdAt.toEpochMilliseconds(),
-                        postId = it.id.toString(),
+                        post = it.toTimelinePost(),
                         approved = it.quote?.state == QuoteState.ACCEPTED,
                     )
                 },

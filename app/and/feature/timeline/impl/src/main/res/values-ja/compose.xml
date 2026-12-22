@@ -7,7 +7,6 @@
     <string name="compose_reply_to">%1$sに返信中</string>
     <string name="compose_warning">閲覧注意</string>
     <string name="compose_language">言語</string>
-    <string name="compose_lang_hint">言語タグ（ja、enなど）。空欄で標準の言語を使います。</string>
     <string name="compose_audience">公開範囲</string>
     <string name="compose_public">公開</string>
     <string name="compose_local">ローカル</string>
@@ -15,9 +14,7 @@
     <string name="compose_private">フォロワー</string>
     <string name="compose_direct">メンションしたアカウント</string>
     <string name="compose_attach">メディアを追加</string>
-    <string name="compose_file">%1$d・%2$s</string>
     <string name="compose_description">メディアの説明</string>
-    <string name="compose_remove">削除</string>
     <string name="compose_sensitive">センシティブなメディア</string>
     <string name="compose_unsent">未送信</string>
     <string name="compose_sending">送信中…</string>

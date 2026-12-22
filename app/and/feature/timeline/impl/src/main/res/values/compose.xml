@@ -7,7 +7,6 @@
     <string name="compose_reply_to">Replying to %1$s</string>
     <string name="compose_warning">Content warning</string>
     <string name="compose_language">Language</string>
-    <string name="compose_lang_hint">Language tag, e.g. en or ja. Leave blank for your default.</string>
     <string name="compose_audience">Visibility</string>
     <string name="compose_public">Public</string>
     <string name="compose_local">Local</string>
@@ -15,9 +14,7 @@
     <string name="compose_private">Followers</string>
     <string name="compose_direct">Mentioned accounts</string>
     <string name="compose_attach">Add media</string>
-    <string name="compose_file">%1$d · %2$s</string>
     <string name="compose_description">Media description</string>
-    <string name="compose_remove">Remove</string>
     <string name="compose_sensitive">Sensitive media</string>
     <string name="compose_unsent">Unsent</string>
     <string name="compose_sending">Sending…</string>

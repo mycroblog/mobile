@@ -35,16 +35,23 @@
 
     <!-- The media of a post, full screen. -->
     <string name="media_close">Close</string>
-    <string name="media_play">Play</string>
     <!-- %1$d is the number of the medium shown, %2$d how many the post has. -->
     <string name="media_position">%1$d of %2$d</string>
     <string name="media_not_loaded">This attachment could not be shown.</string>
     <string name="media_gone">This post is no longer available.</string>
     <string name="compose_direct_title">New message</string>
     <string name="compose_direct_hint">Include the @handle of everyone who should receive this message.</string>
-    <string name="thread_voice_open">Open voice room · Participants %1$d</string>
-    <string name="thread_voice_ended">View ended voice room</string>
-    <string name="timeline_new_arrivals">Show new posts (%1$d)</string>
+    <string name="timeline_filtered">No posts in your languages</string>
+    <string name="timeline_filtered_hint">Your reading settings hide posts in other languages.</string>
+    <string name="timeline_filtered_end">The last posts loaded are in languages you do not read.</string>
+    <string name="timeline_languages">Change languages</string>
+    <string name="timeline_load_older">Load older posts</string>
+    <plurals name="timeline_new_posts">
+        <item quantity="one">%1$d new post</item>
+        <item quantity="other">%1$d new posts</item>
+    </plurals>
+    <string name="timeline_trimmed">Older posts are not kept on this device.</string>
+    <string name="timeline_reload">Reload from the newest</string>
     <string name="media_share">Share</string>
     <string name="media_save">Save to device</string>
     <string name="media_saved">Saved</string>

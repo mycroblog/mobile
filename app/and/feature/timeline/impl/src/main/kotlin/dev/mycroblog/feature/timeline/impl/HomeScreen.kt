@@ -106,6 +106,7 @@ internal fun HomeRoute(
     onOpenMedia: (MediaViewerKey) -> Unit,
     onSignIn: (ServerAddress) -> Unit,
     onUp: (() -> Unit)?,
+    onLanguages: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,6 +117,7 @@ internal fun HomeRoute(
             onUp = onUp,
             onOpenThread = onOpenThread,
             onTag = onTag,
+            onLanguages = onLanguages,
             onCompose = onCompose,
             onOpenMedia = onOpenMedia,
             subtitle = stringResource(R.string.home_signed_in_message, handle.isolated()),

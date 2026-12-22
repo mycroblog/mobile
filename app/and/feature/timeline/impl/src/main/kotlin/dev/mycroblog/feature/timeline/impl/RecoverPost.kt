@@ -1,7 +1,9 @@
 package dev.mycroblog.feature.timeline.impl
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -13,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,6 +32,7 @@ import dev.mycroblog.feature.timeline.api.ComposeKey
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -46,45 +50,67 @@ internal class RedraftModel @Inject constructor(
 }
 
 @Composable
-internal fun Redraft(context: ReaderContext, id: String, edit: (ComposeKey) -> Unit) {
+internal fun RedraftDialog(context: ReaderContext, id: String, edit: (ComposeKey) -> Unit, close: () -> Unit) {
     val model = hiltViewModel<RedraftModel>()
-    ConfirmRecovery(R.string.compose_redraft, R.string.compose_redraft_confirm, owner = model) { _, _ ->
-        edit(model.replace(context, id))
-    }
+    // The deletion goes on when the screen of the deleted post closes.
+    RecoveryDialog(
+        R.string.compose_redraft,
+        R.string.compose_redraft_confirm,
+        R.string.compose_redraft_failed,
+        model.viewModelScope,
+        close,
+    ) { _, _ -> edit(model.replace(context, id)) }
 }
 
 @Composable
-internal fun Appeal(moderation: Moderation, context: ReaderContext, decision: String, text: String) {
-    ConfirmRecovery(R.string.compose_appeal, R.string.compose_appeal_confirm, comment = true) { reason, key ->
-        moderation.appealRefusal(context, decision, text, reason, key)
-    }
-}
-
-@Composable
-private fun ConfirmRecovery(
-    label: Int,
-    message: Int,
-    comment: Boolean = false,
-    owner: ViewModel? = null,
-    submit: suspend (String, String) -> Unit,
+internal fun AppealDialog(
+    moderation: Moderation,
+    context: ReaderContext,
+    decision: String,
+    text: String,
+    close: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var open by rememberSaveable { mutableStateOf(false) }
-    var done by rememberSaveable { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    if (done && comment) {
-        Text(stringResource(R.string.compose_appealed))
+    var sent by rememberSaveable { mutableStateOf(false) }
+    if (sent) {
+        AlertDialog(
+            onDismissRequest = close,
+            text = { Text(stringResource(R.string.compose_appealed)) },
+            confirmButton = { TextButton(close) { Text(stringResource(android.R.string.ok)) } },
+        )
         return
     }
-    TextButton(onClick = { open = true }) { Text(stringResource(label)) }
-    if (!open) return
+    RecoveryDialog(
+        R.string.compose_appeal,
+        R.string.compose_appeal_confirm,
+        R.string.drafts_failed,
+        rememberCoroutineScope(),
+        close,
+        comment = true,
+    ) { reason, key ->
+        moderation.appealRefusal(context, decision, text, reason, key)
+        sent = true
+    }
+}
+
+@Composable
+private fun RecoveryDialog(
+    label: Int,
+    message: Int,
+    error: Int,
+    scope: CoroutineScope,
+    close: () -> Unit,
+    comment: Boolean = false,
+    submit: suspend (String, String) -> Unit,
+) {
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
     val key = rememberSaveable(reason) { UUID.randomUUID().toString() }
     AlertDialog(
-        onDismissRequest = { if (!busy) open = false },
+        onDismissRequest = { if (!busy) close() },
+        title = { Text(stringResource(label)) },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(message))
                 if (comment) {
                     OutlinedTextField(
@@ -94,17 +120,17 @@ private fun ConfirmRecovery(
                         label = { Text(stringResource(R.string.compose_reason)) },
                     )
                 }
-                if (failed) Text(stringResource(R.string.compose_queue_error))
+                if (failed) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(enabled = !busy && (!comment || reason.isNotBlank()), onClick = {
                 busy = true
-                (owner?.viewModelScope ?: scope).launch {
+                failed = false
+                scope.launch {
                     try {
                         submit(reason.trim(), key)
-                        open = false
-                        done = true
+                        if (!comment) close()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -116,7 +142,7 @@ private fun ConfirmRecovery(
             }) { Text(stringResource(label)) }
         },
         dismissButton = {
-            TextButton(onClick = { open = false }, enabled = !busy) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = close, enabled = !busy) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }

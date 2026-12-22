@@ -150,6 +150,8 @@ fun FeedPost(
         } else {
             null
         }
+    // The row that offers the actions also votes, with the same model.
+    val model = if (controls == null) null else hiltViewModel<SocialViewModel>()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         PostItem(
             item, contentOpen, onToggleContent, mediaShown, onToggleMedia,
@@ -163,6 +165,12 @@ fun FeedPost(
                 null
             },
             inlineActions = controls,
+            onVote = if (model == null || context == null || item.post.accountId == context.accountId) {
+                null
+            } else {
+                { choices -> model.vote(context, item.post, choices) }
+            },
+            onOpenVoice = actions?.voice?.takeIf { controls != null },
         )
     }
     if (showDivider) HorizontalDivider()

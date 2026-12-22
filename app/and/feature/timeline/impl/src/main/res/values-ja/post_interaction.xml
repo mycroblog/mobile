@@ -1,6 +1,5 @@
 <resources>
     <string name="quote_approval">引用には投稿者の承認が必要です。</string>
-    <string name="quote_context">引用元</string>
     <string name="quote_missing">引用元を読み込めません。再試行するか、引用を解除してください。</string>
     <string name="quote_change_audience">引用できる公開範囲を選ぶか、引用を解除してください。</string>
     <string name="quote_remote">他サーバーの投稿を引用するには、公開または未収載を選んでください。</string>

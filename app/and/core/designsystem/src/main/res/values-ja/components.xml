@@ -10,4 +10,21 @@
     <string name="form_discard_title">変更を破棄しますか？</string>
     <string name="form_discard">破棄</string>
     <string name="form_keep_editing">編集を続ける</string>
+    <string name="time_now">たった今</string>
+    <string name="post_read_article">記事を読む</string>
+    <plurals name="voice_participants">
+        <item quantity="other">%d人が参加中</item>
+    </plurals>
+    <string name="voice_ended">このボイスルームは終了しました</string>
+    <string name="voice_join">参加</string>
+    <string name="poll_vote">投票</string>
+    <plurals name="poll_votes">
+        <item quantity="other">%d票</item>
+    </plurals>
+    <plurals name="poll_people">
+        <item quantity="other">%d人が投票</item>
+    </plurals>
+    <string name="poll_closed">終了</string>
+    <string name="poll_closes">%1$sに終了</string>
+    <string name="poll_own">自分の投票</string>
 </resources>

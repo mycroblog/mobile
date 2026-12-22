@@ -92,7 +92,7 @@ abstract class PublicTimelineViewModel(
         }
         launch {
             repository.state(current, timeline).collect { stored ->
-                state.update { it.copy(loaded = stored.loaded, hasOlder = stored.hasOlder) }
+                state.update { it.copy(loaded = stored.loaded, hasOlder = stored.hasOlder, trimmed = stored.trimmed) }
             }
         }
         if (!state.value.positionReady) {
@@ -116,6 +116,17 @@ abstract class PublicTimelineViewModel(
         state.update { it.copy(refreshing = true, refreshFailure = null) }
         refreshJob = viewModelScope.launch {
             val load = sync.refresh(readerContext, timeline)
+            state.update { it.copy(refreshing = false, refreshFailure = load.failure()) }
+        }
+    }
+
+    /** Starts again from the newest page, when this device no longer has the place where the older ones continue. */
+    fun reload() {
+        val readerContext = context ?: return
+        if (refreshJob?.isActive == true || isBlocked()) return
+        state.update { it.copy(refreshing = true, refreshFailure = null) }
+        refreshJob = viewModelScope.launch {
+            val load = sync.reload(readerContext, timeline)
             state.update { it.copy(refreshing = false, refreshFailure = load.failure()) }
         }
     }

@@ -12,4 +12,25 @@
     <string name="form_discard_title">Discard your changes?</string>
     <string name="form_discard">Discard</string>
     <string name="form_keep_editing">Keep editing</string>
+    <string name="time_now">now</string>
+    <string name="post_read_article">Read article</string>
+    <plurals name="voice_participants">
+        <item quantity="one">%d participant</item>
+        <item quantity="other">%d participants</item>
+    </plurals>
+    <string name="voice_ended">This voice room has ended</string>
+    <string name="voice_join">Join</string>
+    <string name="poll_vote">Vote</string>
+    <plurals name="poll_votes">
+        <item quantity="one">%d vote</item>
+        <item quantity="other">%d votes</item>
+    </plurals>
+    <plurals name="poll_people">
+        <item quantity="one">%d person voted</item>
+        <item quantity="other">%d people voted</item>
+    </plurals>
+    <string name="poll_closed">Closed</string>
+    <!-- %1$s is a time from now, such as "in 3 hours". -->
+    <string name="poll_closes">Closes %1$s</string>
+    <string name="poll_own">Your vote</string>
 </resources>

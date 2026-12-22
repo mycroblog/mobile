@@ -1,6 +1,6 @@
 <resources>
     <string name="compose_quote_title">Quote post</string>
-    <string name="compose_options">Post options and drafts</string>
+    <string name="compose_options">Post options</string>
     <string name="compose_photo">Take photo</string>
     <string name="compose_camera_error">Unable to open the camera.</string>
 </resources>

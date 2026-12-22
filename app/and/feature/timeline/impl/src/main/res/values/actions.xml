@@ -1,23 +1,19 @@
 <resources>
     <string name="action_favourite">Favourite</string>
     <string name="action_unfavourite">Undo favourite</string>
-    <string name="action_boost">Boost</string>
-    <string name="action_unboost">Undo boost</string>
-    <string name="action_bookmark">Bookmark</string>
-    <string name="action_unbookmark">Remove bookmark</string>
     <string name="action_follow">Follow</string>
     <string name="action_unfollow">Unfollow</string>
-    <string name="action_profile">Profile</string>
     <string name="action_edit">Edit post</string>
     <string name="action_delete">Delete post</string>
     <string name="action_delete_question">Permanently delete this post?</string>
     <string name="action_report">Report post</string>
-    <string name="action_reason">Why are you reporting this post?</string>
-    <string name="action_save">Save</string>
-    <string name="action_vote">Vote</string>
-    <string name="action_closed">Poll closed</string>
     <string name="action_board">Event board</string>
     <string name="action_block_author">Block author</string>
     <string name="action_block_question">Block the author and end any mutual follows?</string>
     <string name="action_mute_author">Mute author</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="action_open_link">Open original page</string>
+    <string name="action_no_browser">No app can open this link.</string>
+    <string name="action_mute_server">Mute %1$s</string>
 </resources>

@@ -41,20 +41,25 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 internal class ReportModel @Inject constructor(val service: Reports) : ViewModel()
 
+private val ReportTarget.label: Int
+    get() = when (this) {
+        is ReportTarget.Event -> R.string.report_event
+        is ReportTarget.Voice -> R.string.report_voice
+        is ReportTarget.Person -> if (post == null) R.string.report_account else R.string.report_post
+    }
+
 @Composable
 fun ReportButton(context: ReaderContext, target: ReportTarget) {
     if (context.accountId == null || context.accountId == target.accountId) return
     var open by remember(context, target.accountId) { mutableStateOf(false) }
-    val label = stringResource(
-        when (target) {
-            is ReportTarget.Event -> R.string.report_event
-            is ReportTarget.Voice -> R.string.report_voice
-            is ReportTarget.Person -> if (target.post == null) R.string.report_account else R.string.report_post
-        },
-    )
-    TextButton(onClick = { open = true }) { Text(label) }
-    if (open) ReportDialog(context, target, label, hiltViewModel<ReportModel>().service) { open = false }
+    TextButton(onClick = { open = true }) { Text(stringResource(target.label)) }
+    if (open) ReportDialog(context, target) { open = false }
 }
+
+/** The report form for a screen that offers it from a menu. */
+@Composable
+fun ReportDialog(context: ReaderContext, target: ReportTarget, close: () -> Unit) =
+    ReportDialog(context, target, stringResource(target.label), hiltViewModel<ReportModel>().service, close)
 
 @Composable
 private fun ReportDialog(

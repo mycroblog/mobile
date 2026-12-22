@@ -87,14 +87,6 @@ class SocialActionRepository(
         authorizedClient(engine, session, retry).use { StatusesClient(it).details(request, retry) }
     }
 
-    override suspend fun source(context: ReaderContext, id: String): String? {
-        val session = accounts.session(context) ?: return null
-        return authorizedClient(engine, session).use {
-            val result = StatusesClient(it).getStatusSource(UUID.fromString(id))
-            (result as? NetworkResult.Success)?.data?.takeIf { source -> source.article == null }?.text
-        }
-    }
-
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun pending(context: ReaderContext): Flow<List<PendingAction>> = dao.actions(context.key)
         .transformLatest { rows ->
@@ -250,23 +242,6 @@ class SocialActionRepository(
                 id,
                 key,
             )
-
-            ActionKind.EDIT -> {
-                val current = posts.getStatus(id)
-                if (current is NetworkResult.Failure) return current
-                val old = (current as NetworkResult.Success).data
-                if ((old.omittedMediaCount ?: 0) > 0 || old.poll != null || old.article != null) {
-                    return NetworkResult.Failure(NetworkError.Serialization(IllegalStateException("Incomplete source")))
-                }
-                val edit = EditStatusRequest(
-                    action.text,
-                    old.spoilerText,
-                    old.sensitive,
-                    old.language.takeIf(String::isNotEmpty),
-                    old.mediaAttachments.map { StatusMediaItem(it.id, it.description) },
-                )
-                posts.editStatus(edit, id, key)
-            }
         }
     }
 

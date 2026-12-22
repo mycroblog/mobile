@@ -6,9 +6,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mycroblog.core.model.ActionKind
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostDetailRequest
+import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialAction
@@ -54,7 +56,7 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
 
     // All rows on a screen share a single observer of pending favourites for this account.
     private val queues = mutableMapOf<ReaderContext, StateFlow<List<PendingAction>>>()
-    internal var lastTarget by mutableStateOf<Pair<ReaderContext, String>?>(null)
+    var lastTarget by mutableStateOf<Pair<ReaderContext, String>?>(null)
         private set
 
     fun pending(context: ReaderContext) = queues.getOrPut(context) {
@@ -103,6 +105,11 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
         actions.act(context, action)
     }
 
+    fun vote(context: ReaderContext, post: PostRecord, choices: List<Int>) {
+        val poll = post.poll ?: return
+        act(context, SocialAction(ActionKind.VOTE, post.id, pollId = poll.id, choices = choices))
+    }
+
     fun resolve(context: ReaderContext, id: String, retry: Boolean) = change {
         if (retry) actions.retry(context, id) else actions.discard(context, id)
         TimelineLoad.Loaded
@@ -127,6 +134,4 @@ class SocialViewModel @Inject constructor(private val repository: Socials, priva
     }
 
     suspend fun details(context: ReaderContext, request: PostDetailRequest) = actions.details(context, request)
-
-    suspend fun source(context: ReaderContext, id: String) = actions.source(context, id)
 }

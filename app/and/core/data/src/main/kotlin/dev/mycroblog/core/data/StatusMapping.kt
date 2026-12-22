@@ -153,6 +153,9 @@ private fun Status.toPostRecord(includeQuote: Boolean = true): PostRecord {
                 ballot.options.mapIndexed { index, option ->
                     PollChoice(option.title, option.votesCount, index in ballot.ownVotes.orEmpty())
                 },
+                ballot.expiresAt?.toEpochMilliseconds(),
+                ballot.votesCount,
+                ballot.votersCount,
             )
         },
         eventId = eventBoard?.eventId?.toString(),
