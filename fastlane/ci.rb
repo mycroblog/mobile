@@ -3,7 +3,7 @@ require "tmpdir"
 require_relative "beta"
 
 platform, lane = ARGV
-abort "Invalid beta lane" unless %w[package_beta beta].include?(lane)
+abort "Invalid beta lane" unless %w[package_beta beta firebase].include?(lane)
 
 files = case platform
         when "ios"
@@ -20,6 +20,8 @@ files = case platform
         else
           abort "Invalid platform"
         end
+
+files["FIREBASE_SERVICE_ACCOUNT"] = "firebase-service-account.json" if lane == "firebase"
 
 Dir.mktmpdir("mycroblog-beta") do |directory|
   files.each do |key, name|

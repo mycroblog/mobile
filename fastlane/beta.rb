@@ -44,7 +44,20 @@ module Beta
     rights
   end
 
-  def self.ios_spec(profiles, build, push:)
+  # What an upload to Firebase App Distribution takes on both platforms, besides its `artifact`.
+  def self.firebase(artifact)
+    notes = IO.popen(["git", "-C", ROOT, "log", "-1", "--format=%h %s"], &:read).strip
+    { app: required("FIREBASE_APP_ID"), groups: "internal", release_notes: notes,
+      service_credentials_file: file("FIREBASE_SERVICE_ACCOUNT_PATH") }.merge(artifact)
+  end
+
+  # An Ad Hoc profile names the devices that it installs on; one for the App Store and TestFlight names none.
+  def self.kind?(profile, adhoc:)
+    return profile.fetch("Entitlements")["beta-reports-active"] unless adhoc
+    profile.fetch("ProvisionedDevices", []).any? && !profile.fetch("Entitlements")["get-task-allow"]
+  end
+
+  def self.ios_spec(profiles, build, push:, adhoc: false)
     spec = YAML.safe_load_file(File.join(IOS, "project.yml"))
     spec["name"] = "MycroblogBeta"
     team = spec.fetch("settings").fetch("base").fetch("DEVELOPMENT_TEAM")
@@ -54,9 +67,9 @@ module Beta
       id = settings.fetch("PRODUCT_BUNDLE_IDENTIFIER")
       profile = profiles.fetch(name)
       rights = profile.fetch("Entitlements")
-      unless rights["application-identifier"] == "#{team}.#{id}" && rights["beta-reports-active"] &&
+      unless rights["application-identifier"] == "#{team}.#{id}" && kind?(profile, adhoc: adhoc) &&
              rights.fetch("com.apple.security.application-groups", []).include?("group.#{APP_ID}")
-        raise "Expected an App Store profile with the shared App Group for #{id}"
+        raise "Expected an #{adhoc ? "Ad Hoc" : "App Store"} profile with the shared App Group for #{id}"
       end
       if name == "Mycroblog"
         raise "Missing Associated Domains for #{id}" unless rights["com.apple.developer.associated-domains"]
@@ -75,7 +88,8 @@ module Beta
       settings["PROVISIONING_PROFILE_SPECIFIER"] = profile.fetch("UUID")
       mapping[id] = profile.fetch("UUID")
     end
-    [spec, { signingStyle: "manual", teamID: team, provisioningProfiles: mapping,
-             manageAppVersionAndBuildNumber: false, testFlightInternalTestingOnly: true }]
+    options = { signingStyle: "manual", teamID: team, provisioningProfiles: mapping }
+    options.merge!(manageAppVersionAndBuildNumber: false, testFlightInternalTestingOnly: true) unless adhoc
+    [spec, options]
   end
 end

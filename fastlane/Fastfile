@@ -33,11 +33,36 @@ platform :android do
       skip_upload_screenshots: true, skip_upload_changelogs: true
     )
   end
+
+  desc "Distribute a signed APK to the testers of Firebase App Distribution"
+  lane :firebase do
+    number = Beta.number
+    key_alias = Beta.required("ANDROID_KEY_ALIAS")
+    Beta.required("ANDROID_STORE_PASSWORD")
+    Beta.required("ANDROID_KEY_PASSWORD")
+    store = Beta.file("ANDROID_KEYSTORE_PATH")
+    release = Beta.firebase(android_artifact_type: "APK")
+    project = File.join(Beta::ROOT, "app/and")
+    FileUtils.mkdir_p(Beta::OUTPUT)
+    signed = File.join(Beta::OUTPUT, "Mycroblog-#{number}.apk")
+
+    gradle(project_dir: project, task: ":app:assembleRelease", properties: { "betaVersionCode" => number })
+    signer = Dir[File.join(Beta.required("ANDROID_HOME"), "build-tools/*/apksigner")]
+             .max_by { |path| Gem::Version.new(File.basename(File.dirname(path)).tr("-", ".")) }
+    UI.user_error!("The Android SDK has no build tools") unless signer
+    sh(signer, "sign", "--ks", store, "--ks-key-alias", key_alias, "--ks-pass", "env:ANDROID_STORE_PASSWORD",
+       "--key-pass", "env:ANDROID_KEY_PASSWORD", "--out", signed,
+       File.join(project, "app/build/outputs/apk/release/app-release-unsigned.apk"), log: false)
+    # A sign-in returns to the app only when assetlinks.json of mobile.mycroblog.dev has the certificate printed here.
+    sh(signer, "verify", "--print-certs", signed)
+    firebase_app_distribution(**release, android_artifact_path: signed)
+  end
 end
 
 platform :ios do
-  desc "Archive the app and both extensions for TestFlight without uploading"
-  lane :package_beta do
+  desc "Archive the app and both extensions without uploading: for TestFlight, or with adhoc:true for named devices"
+  lane :package_beta do |lane_options|
+    adhoc = lane_options[:adhoc] == true
     require "securerandom"
     require "fastlane_core/provisioning_profile"
     number = Beta.number
@@ -46,7 +71,7 @@ platform :ios do
     paths = Beta::PROFILES.transform_values { |key| Beta.file(key) }
     profiles = paths.transform_values { |path| FastlaneCore::ProvisioningProfile.parse(path) }
     push = ENV["IOS_BETA_PUSH"] == "true"
-    spec, options = Beta.ios_spec(profiles, number, push: push)
+    spec, options = Beta.ios_spec(profiles, number, push: push, adhoc: adhoc)
     rights = Beta.ios_entitlements(push: push)
 
     keychain = "beta-#{SecureRandom.hex(12)}"
@@ -69,7 +94,8 @@ platform :ios do
       end
       ipa = build_app(
         project: File.join(Beta::IOS, "MycroblogBeta.xcodeproj"), scheme: "Mycroblog",
-        configuration: "Release", export_method: "app-store-connect", export_options: options,
+        configuration: "Release", export_options: options,
+        export_method: adhoc ? "release-testing" : "app-store-connect",
         skip_profile_detection: true, output_directory: Beta::OUTPUT, output_name: "Mycroblog-#{number}.ipa"
       )
       info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
@@ -91,6 +117,12 @@ platform :ios do
       delete_keychain(name: keychain) if created
     end
     ipa
+  end
+
+  desc "Distribute an Ad Hoc build to the testers of Firebase App Distribution"
+  lane :firebase do
+    release = Beta.firebase({})
+    firebase_app_distribution(**release, ipa_path: package_beta(adhoc: true))
   end
 
   desc "Upload an internal build to TestFlight"
