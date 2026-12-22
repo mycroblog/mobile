@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="state_no_answer">サーバーが応答しませんでした。接続を確かめて、もう一度お試しください。</string>
+    <string name="state_unexpected">問題が発生しました。もう一度お試しください。</string>
+    <string name="state_rate_limited">操作が多すぎます。少し待ってから、もう一度お試しください。</string>
+    <string name="state_not_offered">このサーバーでは提供されなくなりました。</string>
+    <string name="state_retry">再試行</string>
+    <string name="menu_more">その他の操作</string>
+    <string name="form_close">閉じる</string>
+    <string name="form_discard_title">変更を破棄しますか？</string>
+    <string name="form_discard">破棄</string>
+    <string name="form_keep_editing">編集を続ける</string>
+</resources>

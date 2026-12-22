@@ -161,7 +161,7 @@ private fun CustomEmoji.imageUrl(animate: Boolean) = if (animate) url else stati
 
 /** A line of runs with their emoji, such as a display name, cut to [maxLines]. */
 @Composable
-internal fun RunsText(
+fun RunsText(
     runs: List<ContentRun>,
     emojis: List<CustomEmoji>,
     modifier: Modifier = Modifier,

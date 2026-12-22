@@ -6,6 +6,7 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.format.DateUtils
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -13,6 +14,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import dev.mycroblog.core.model.DisplayOptions
 import java.util.TimeZone
+import kotlinx.coroutines.delay
 
 val LocalReaderOptions = staticCompositionLocalOf { DisplayOptions() }
 val LocalTimeZone = staticCompositionLocalOf { TimeZone.getDefault() }
@@ -103,5 +106,32 @@ fun readerDate(timestamp: Long): String {
     return remember(locale, zone, timestamp) {
         java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, locale)
             .apply { timeZone = zone }.format(java.util.Date(timestamp))
+    }
+}
+
+/** How long ago [timestamp] was, short enough for the end of a row; the date once it is more than a week old. */
+@Composable
+fun relativeTime(timestamp: Long): String {
+    val zone = LocalTimeZone.current
+    val locale = LocalConfiguration.current.locales[0]
+    var now by remember(timestamp) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timestamp) {
+        while (true) {
+            delay(DateUtils.MINUTE_IN_MILLIS)
+            now = System.currentTimeMillis()
+        }
+    }
+    return remember(timestamp, now, zone, locale) {
+        if (now - timestamp in 0..DateUtils.WEEK_IN_MILLIS) {
+            DateUtils.getRelativeTimeSpanString(
+                timestamp,
+                now,
+                DateUtils.MINUTE_IN_MILLIS,
+                DateUtils.FORMAT_ABBREV_RELATIVE,
+            ).toString()
+        } else {
+            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, locale)
+                .apply { timeZone = zone }.format(java.util.Date(timestamp))
+        }
     }
 }

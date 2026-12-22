@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What a screen says of a request that failed, and the button that sends it again. -->
+    <string name="state_no_answer">The server did not answer. Check your connection and try again.</string>
+    <string name="state_unexpected">Something went wrong. Try again.</string>
+    <string name="state_rate_limited">Too many requests. Wait a moment, then try again.</string>
+    <string name="state_not_offered">This server no longer offers this.</string>
+    <string name="state_retry">Try again</string>
+    <!-- The name of the button that opens a row\'s or a screen\'s further actions. -->
+    <string name="menu_more">More options</string>
+    <string name="form_close">Close</string>
+    <string name="form_discard_title">Discard your changes?</string>
+    <string name="form_discard">Discard</string>
+    <string name="form_keep_editing">Keep editing</string>
+</resources>
