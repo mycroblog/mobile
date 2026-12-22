@@ -11,7 +11,6 @@ struct SocialPostControls: View {
     @State private var detail: PostDetail?
     @State private var reacting = false
     let contentVisible: Bool
-    let focused: Bool
     @ScaledMetric private var targetSize: CGFloat = 44
     @State private var confirmed: Post?
     @Environment(\.openAuthor) private var openAuthor
@@ -37,12 +36,12 @@ struct SocialPostControls: View {
             if contentVisible, let room = post.voiceRoomID, let openVoiceRoom {
                 Button("Open Voice Room", systemImage: "headphones") { openVoiceRoom.open(room) }
             }
-            if focused, contentVisible, let poll = post.poll, poll.accepts([0]) {
-                PollBallot(poll: poll) { choices in
-                    act(.vote(poll: poll.id, choices: choices))
-                }
-                .id(poll.id)
-                .disabled(updating)
+            // The post itself shows a poll that takes no vote from the reader. This one turns into its results here.
+            if contentVisible, item.post.poll?.isOpen() == true, let poll = post.poll {
+                PollView(poll: poll) { choices in act(.vote(poll: poll.id, choices: choices)) }
+                    .id(poll.id)
+                    .disabled(updating)
+                    .padding(.vertical, 4)
             }
             if contentVisible, !post.reactions.isEmpty {
                 PostReactions(post: post, send: act)
@@ -64,7 +63,7 @@ struct SocialPostControls: View {
                 Text("A boost needs approval from the author.")
             }
             if updating { ProgressView() }
-            if let pending { PendingActionRow(model: model, item: pending) }
+            if let pending, pending.failed { PendingActionRow(model: model, item: pending) }
             if let error { Text(verbatim: error).foregroundStyle(.red) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,75 +303,24 @@ struct PendingActionRow: View {
     }
 }
 
-struct PollSummary: View {
-    let poll: PostPoll
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(poll.options.indices, id: \.self) { index in
-                HStack {
-                    if poll.ownVotes.contains(index) {
-                        Image(systemName: "checkmark.circle.fill").accessibilityLabel("Your choice")
-                    }
-                    Text(verbatim: poll.options[index].title)
-                    Spacer()
-                    if let count = poll.options[index].votes { Text(count, format: .number) }
-                }
-            }
-            Text("\(poll.votes) votes").font(.caption)
-            if poll.expired { Text("Poll closed").font(.caption) }
-        }
-    }
-}
-
-private struct PollBallot: View {
-    let poll: PostPoll
-    let submit: ([Int]) -> Void
-    @State private var choices: Set<Int> = []
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            ForEach(poll.options.indices, id: \.self) { index in
-                Button {
-                    if choices.contains(index) {
-                        choices.remove(index)
-                    } else if poll.multiple {
-                        choices.insert(index)
-                    } else {
-                        choices = [index]
-                    }
-                } label: {
-                    Label(
-                        poll.options[index].title,
-                        systemImage: choices.contains(index) ? "checkmark.circle.fill" : "circle")
-                }
-                .accessibilityAddTraits(choices.contains(index) ? .isSelected : [])
-            }
-            Button("Vote") {
-                if poll.accepts(choices) { submit(choices.sorted()) }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!poll.accepts(choices))
-        }
-    }
-}
-
 private struct EditPost: View {
     let model: SocialModel
     let post: Post
     @Environment(\.dismiss) private var dismiss
     @State private var source = PostSource(text: "", warning: "", language: "")
-    @State private var loaded = false
+    /// What the server has, to tell whether there is something to lose.
+    @State private var original: PostSource?
+    @State private var asking = false
     @State private var updating = false
     @State private var error: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                if loaded {
+                if original != nil {
                     TextField("Post text", text: $source.text, axis: .vertical).lineLimit(3...14)
                     TextField("Content warning", text: $source.warning, axis: .vertical)
-                    TextField("Language", text: $source.language).textInputAutocapitalization(.never)
+                    LanguagePicker(title: "Language", language: $source.language, unset: "Account Default")
                     if let error { Text(verbatim: error).foregroundStyle(.red) }
                 } else if let error {
                     SocialFailure(message: error) { Task { await load() } }
@@ -383,23 +331,32 @@ private struct EditPost: View {
             .disabled(updating)
             .navigationTitle("Edit Post")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(updating) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { asking = true } else { dismiss() } }.disabled(updating)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(
-                            !loaded || updating || source.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            !changed || updating || source.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .interactiveDismissDisabled(updating)
-        .task { if !loaded { await load() } }
+        .discardGuard(changed: changed, sending: updating, asking: $asking) { dismiss() }
+        .task { if original == nil { await load() } }
+    }
+
+    private var changed: Bool {
+        guard let original else { return false }
+        return source.text != original.text || source.warning != original.warning
+            || source.language != original.language
     }
 
     private func load() async {
         error = nil
         do {
-            source = try await model.client.source(post.id)
-            loaded = true
+            let current = try await model.client.source(post.id)
+            source = current
+            original = current
         } catch {
             if !Task.isCancelled { self.error = socialError(error) }
         }

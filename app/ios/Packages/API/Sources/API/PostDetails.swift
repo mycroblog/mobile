@@ -29,25 +29,24 @@ extension APIClient {
             {
             case .ok(let response):
                 let result = try response.body.json
-                let languages = result.sourceLanguage + " → " + result.language
-                let title = [languages, result.provider?.name].compactMap { $0 }.joined(separator: " · ")
                 let text = PostContentParser.blocks(html: result.content, emojis: []).plainText
                 let body = [text] + result.pollOptions + result.mediaAttachments.map(\.description)
-                return PostDetailPage([
-                    PostDetailEntry(
-                        title: title, body: body.filter { !$0.isEmpty }.joined(separator: "\n"),
-                        warning: result.spoilerText)
-                ])
+                var entry = PostDetailEntry(
+                    body: body.filter { !$0.isEmpty }.joined(separator: "\n"), warning: result.spoilerText)
+                entry.translation = PostTranslation(
+                    source: result.sourceLanguage, target: result.language, provider: result.provider?.name)
+                return PostDetailPage([entry])
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
             }
         case .reactions:
             switch try await generated.listStatusReactions(path: .init(id: id), query: .init(cursor: cursor)) {
             case .ok(let response):
                 let page = try response.body.json
-                let items = page.value2.items.map {
-                    PostDetailEntry(
-                        title: "@" + $0.account.acct, date: $0.createdAt, profileID: $0.account.id,
-                        reaction: PostReaction($0.emoji))
+                let items = page.value2.items.map { value in
+                    var entry = PostDetailEntry(date: value.createdAt)
+                    entry.account = Account(value.account)
+                    entry.reaction = PostReaction(value.emoji)
+                    return entry
                 }
                 return PostDetailPage(items, nextCursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)
@@ -56,17 +55,12 @@ extension APIClient {
             switch try await generated.listStatusQuotes(path: .init(id: id), query: .init(cursor: cursor)) {
             case .ok(let response):
                 let page = try response.body.json
-                let items = page.value2.items.map { status in
-                    let warnings = (status.filtered.map { $0.filter.title } + [status.spoilerText]).filter {
-                        !$0.isEmpty
-                    }
-                    let text =
-                        warnings.isEmpty
-                        ? PostContentParser.blocks(html: status.content, emojis: []).plainText
-                        : warnings.joined(separator: " · ")
-                    return PostDetailEntry(
-                        title: "@" + status.account.acct, body: text, date: status.createdAt,
-                        postID: status.id, approved: status.quote?.value1.state == .accepted)
+                let items = page.value2.items.compactMap { status -> PostDetailEntry? in
+                    guard let quote = PostPage(status: status).items.first else { return nil }
+                    var entry = PostDetailEntry(date: status.createdAt)
+                    entry.quote = quote
+                    entry.approved = status.quote?.value1.state == .accepted
+                    return entry
                 }
                 return PostDetailPage(items, nextCursor: page.value1.nextCursor)
             case .default(let status, let problem): throw Self.timelineError(status: status, problem)

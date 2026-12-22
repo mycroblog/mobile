@@ -22,6 +22,8 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Share your voice when you turn on the microphone in a voice room.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save photos and videos from posts to your photo library.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan sign-in QR codes and take photos for posts, messages, articles, your profile picture or your banner.</string>
 	<key>UIApplicationSceneManifest</key>

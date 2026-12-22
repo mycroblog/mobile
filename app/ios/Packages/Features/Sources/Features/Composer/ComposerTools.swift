@@ -9,11 +9,17 @@ struct RecipientPicker: View {
     @State private var matches = [Account]()
     @State private var loading = false
     @State private var error: String?
+    @State private var attempt = 0
+
+    private struct Search: Hashable {
+        let query: String
+        let attempt: Int
+    }
 
     var body: some View {
         List {
             if loading { ProgressView() }
-            if let error { Text(verbatim: error).foregroundStyle(.red) }
+            if let error { SocialFailure(message: error) { attempt += 1 } }
             if !loading && !query.isEmpty && matches.isEmpty && error == nil {
                 ContentUnavailableView.search(text: query)
             }
@@ -29,7 +35,7 @@ struct RecipientPicker: View {
         }
         .navigationTitle("Add Recipient")
         .searchable(text: $query, prompt: "Name or @name@server")
-        .task(id: query) {
+        .task(id: Search(query: query, attempt: attempt)) {
             matches = []
             error = nil
             let text = query.trimmingCharacters(in: .whitespacesAndNewlines)

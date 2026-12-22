@@ -31,11 +31,14 @@ public struct TimelineSnapshot: Sendable, Hashable {
     public var hasOlder: Bool
     /// Whether the timeline was ever loaded; an empty timeline that never was is still loading.
     public var wasLoaded: Bool
+    /// Whether the store let the older posts go, so that the last item is not the oldest post of the server.
+    public var isCutShort: Bool
 
-    public init(items: [TimelineItem], hasOlder: Bool, wasLoaded: Bool) {
+    public init(items: [TimelineItem], hasOlder: Bool, wasLoaded: Bool, isCutShort: Bool = false) {
         self.items = items
         self.hasOlder = hasOlder
         self.wasLoaded = wasLoaded
+        self.isCutShort = isCutShort
     }
 
     public static let empty = TimelineSnapshot(items: [], hasOlder: false, wasLoaded: false)

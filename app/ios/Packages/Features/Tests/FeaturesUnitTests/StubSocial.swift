@@ -107,6 +107,7 @@ final class StubSocial: SocialService {
     }
     func composerEmojis() async throws -> [ComposerEmoji] { try unused() }
     func articleImage(_ file: URL, mime: String) async throws -> String { try unused() }
+    func mediaPreview(_ id: String) async throws -> URL? { try unused() }
     func postingDefaults() async throws -> PostingDefaults { try unused() }
     func sharedDraft(_ link: SharedLink, as account: SignedInAccount, defaults: PostingDefaults) async throws
         -> PostDraft

@@ -251,7 +251,7 @@ private struct MessagesScreen: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let posting {
                     OutboxRows(
-                        context: model.account.context, threadID: nil, outbox: posting.outbox, messagesOnly: true
+                        context: model.account.context, outbox: posting.outbox, messagesOnly: true
                     ) {
                         model.touch(.conversations)
                     }

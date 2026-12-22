@@ -2,6 +2,7 @@ import API
 import Domain
 import Foundation
 import GRDB
+import Synchronization
 
 /// One immutable payload per send. A draft has no key. Only an explicit retry after failure changes the key.
 struct StoredPost: Sendable, Codable, Equatable {
@@ -17,17 +18,32 @@ struct StoredPost: Sendable, Codable, Equatable {
     var refreshToken = false
     var uploaded: [String] = []
     var isUnsent = false
+    /// What the server said.
     var reason: String?
+    var failure: PostFailure?
+    var decisionID: String?
 
     mutating func enqueue(now: Date) {
         key = UUID().uuidString
         deadline = now.addingTimeInterval(24 * 3600)
-        nextAttempt = nil
         failures = 0
         refreshToken = false
         if savedServerID == nil { uploaded = [] }
-        reason = nil
+        resume()
+    }
+
+    /// Goes on with the same key: what the server already took is not posted twice.
+    mutating func resume() {
         isUnsent = false
+        reason = nil
+        failure = nil
+        decisionID = nil
+        nextAttempt = nil
+    }
+
+    mutating func stop(_ why: PostFailure) {
+        isUnsent = true
+        failure = why
     }
 
     mutating func failed(_ error: any Error, now: Date) {
@@ -37,9 +53,18 @@ struct StoredPost: Sendable, Codable, Equatable {
             delay = retry
         case TimelineLoadError.problem(let title, let status):
             reason = title
-            isUnsent = status < 500 && status != 408
-        case TimelineLoadError.invalidAnswer, TimelineLoadError.notFound, is DecodingError:
-            isUnsent = true
+            if status < 500 && status != 408 { stop(.refused) }
+        case let rejection as PostRejection:
+            reason = rejection.text
+            decisionID = rejection.decisionID
+            stop(.refused)
+        case TimelineLoadError.notFound:
+            let belongs = draft.replyTo ?? draft.quoteID ?? draft.eventID ?? draft.editingArticleID
+            stop(belongs == nil ? .unconfirmed : .targetGone)
+        case let problem as AttachmentProblem:
+            stop(problem == .missing ? .missingFile : .media)
+        case TimelineLoadError.invalidAnswer, is DecodingError:
+            stop(.unconfirmed)
         default: break
         }
         failures += 1
@@ -49,9 +74,15 @@ struct StoredPost: Sendable, Codable, Equatable {
 
     func expired(at now: Date) -> Bool { deadline.map { now >= $0 } ?? false }
 
-    var presentation: QueuedPost {
+    /// What the screens show of it, while `transfer` of the attachment being uploaded has left the device.
+    func presentation(transfer: Double) -> QueuedPost {
         var result = QueuedPost(draft: draft, isUnsent: isUnsent, reason: reason)
         result.editable = key == nil
+        result.failure = failure
+        result.decisionID = decisionID
+        if !isUnsent, uploadKey != nil {
+            result.progress = min(1, (Double(uploaded.count) + transfer) / Double(draft.media.count))
+        }
         return result
     }
 
@@ -73,11 +104,51 @@ struct StoredPost: Sendable, Codable, Equatable {
     }
 }
 
+/// What is wrong with an attachment of a post that is being sent.
+enum AttachmentProblem: Error { case missing, failed }
+
+/// How much of each upload has left the device, by the key of the upload. It is worth nothing after a relaunch.
+final class UploadProgress: Sendable {
+    private struct State {
+        var fractions = [String: Double]()
+        var observers = [UUID: AsyncStream<Void>.Continuation]()
+    }
+
+    private let state = Mutex(State())
+
+    func fraction(of key: String?) -> Double {
+        state.withLock { state in key.flatMap { state.fractions[$0] } ?? 0 }
+    }
+
+    /// Records a step of at least one percent, or the start over of an upload.
+    func report(_ fraction: Double, of key: String) {
+        state.withLock { state in
+            let known = state.fractions[key] ?? 0
+            guard fraction < known || fraction >= known + 0.01 else { return }
+            state.fractions[key] = fraction
+            for observer in state.observers.values { observer.yield() }
+        }
+    }
+
+    func forget(_ key: String) { state.withLock { _ = $0.fractions.removeValue(forKey: key) } }
+
+    func changes() -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let id = UUID()
+        state.withLock { $0.observers[id] = continuation }
+        continuation.onTermination = { [weak self] _ in
+            self?.state.withLock { _ = $0.observers.removeValue(forKey: id) }
+        }
+        return stream
+    }
+}
+
 /// Separate from the purgeable timeline cache. Never hold a transaction across a transfer.
 final class PostingStore: Sendable {
     let directory: URL
     let writer: DatabaseQueue
     let account: @Sendable (ReaderContext) -> SignedInAccount?
+    let progress = UploadProgress()
 
     init(directory: URL, account: @escaping @Sendable (ReaderContext) -> SignedInAccount?) throws {
         self.directory = directory
@@ -155,9 +226,21 @@ final class PostingStore: Sendable {
                 var post = try StoredPost.read(db, where: "context = ? AND id = ?", [context.key, id]).first,
                 post.isUnsent
             else { throw CancellationError() }
-            post.enqueue(now: .now)
+            if post.failure == .canceled, !post.expired(at: .now) { post.resume() } else { post.enqueue(now: .now) }
             try post.write(db)
             return post.key
+        }
+    }
+
+    /// Stops a post that is being sent. It stays, with the key that says to the server which post it is.
+    func cancel(_ id: String, in context: ReaderContext) throws -> String? {
+        try writer.write { db in
+            guard var post = try StoredPost.read(db, where: "context = ? AND id = ?", [context.key, id]).first,
+                let key = post.key, !post.isUnsent
+            else { return nil }
+            post.stop(.canceled)
+            try post.write(db)
+            return key
         }
     }
 
@@ -220,21 +303,59 @@ final class PostingStore: Sendable {
 
     func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error> {
         AsyncThrowingStream { continuation in
+            let latest = PostingFeed(progress: progress, continuation: continuation)
             let task = Task {
-                let observation = ValueObservation.tracking { db in
-                    try StoredPost.read(
-                        db, where: "context = ? AND (sendKey IS NOT NULL OR target LIKE 'separate:%')", [context.key]
-                    ).map(
-                        \.presentation)
-                }.removeDuplicates()
                 do {
-                    for try await posts in observation.values(in: self.writer) { continuation.yield(posts) }
+                    try await withThrowingTaskGroup(of: Void.self) { group in
+                        group.addTask {
+                            let observation = ValueObservation.tracking { db in
+                                try StoredPost.read(
+                                    db, where: "context = ? AND (sendKey IS NOT NULL OR target LIKE 'separate:%')",
+                                    [context.key])
+                            }.removeDuplicates()
+                            for try await posts in observation.values(in: self.writer) { latest.show(posts) }
+                        }
+                        group.addTask {
+                            for await _ in self.progress.changes() { latest.show(nil) }
+                        }
+                        defer { group.cancelAll() }
+                        try await group.next()
+                    }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+/// Joins the rows of the store with the transfers, and passes on what looks different.
+private final class PostingFeed: Sendable {
+    private struct State {
+        var posts: [StoredPost]?
+        var shown: [QueuedPost]?
+    }
+
+    private let state = Mutex(State())
+    private let progress: UploadProgress
+    private let continuation: AsyncThrowingStream<[QueuedPost], any Error>.Continuation
+
+    init(progress: UploadProgress, continuation: AsyncThrowingStream<[QueuedPost], any Error>.Continuation) {
+        self.progress = progress
+        self.continuation = continuation
+    }
+
+    /// Shows `posts`, or the known ones with the newest progress.
+    func show(_ posts: [StoredPost]?) {
+        state.withLock { state in
+            if let posts { state.posts = posts }
+            guard let known = state.posts else { return }
+            let shown = known.map { $0.presentation(transfer: progress.fraction(of: $0.uploadKey)) }
+            guard shown != state.shown else { return }
+            state.shown = shown
+            continuation.yield(shown)
         }
     }
 }

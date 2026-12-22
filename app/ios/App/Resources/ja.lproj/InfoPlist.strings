@@ -1,2 +1,3 @@
 "NSCameraUsageDescription" = "ログイン用QRコードの読み取りや、投稿、メッセージ、記事、プロフィール画像、バナーに使う写真の撮影にカメラを使用します。";
 "NSMicrophoneUsageDescription" = "ボイスルームでマイクをオンにしたときに、参加者にあなたの声を届けるため、マイクを使用します。";
+"NSPhotoLibraryAddUsageDescription" = "投稿の写真や動画を写真ライブラリに保存するために使用します。";

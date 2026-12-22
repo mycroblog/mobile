@@ -3,10 +3,9 @@ import Foundation
 import GeneratedAPI
 
 extension APIClient {
-    package static func rejection(_ problem: Components.Schemas.StatusRejectedProblem) -> TimelineLoadError {
-        let detail = problem.value1.detail ?? problem.value1.title
-        let reference = problem.value2.hookDecisionId.map { " (\($0.value1))" } ?? ""
-        return .problem(title: detail + reference, status: 422)
+    package static func rejection(_ problem: Components.Schemas.StatusRejectedProblem) -> PostRejection {
+        PostRejection(
+            text: problem.value1.detail ?? problem.value1.title, decisionID: problem.value2.hookDecisionId?.value1)
     }
 
     func applyFocus(_ draft: PostDraft, ids: [String], key: String) async throws {
@@ -61,6 +60,8 @@ extension APIClient {
             }
         } catch let error as TimelineLoadError {
             throw error
+        } catch let error as PostRejection {
+            throw error
         } catch {
             throw try Self.timelineError(error)
         }
@@ -93,10 +94,7 @@ extension APIClient {
         guard media.mimeType.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "/.+-".contains($0)) }),
             UUID(uuidString: media.id) != nil
         else { throw TimelineLoadError.invalidAnswer }
-        let header =
-            "--\(media.id)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"media\"\r\n"
-            + "Content-Type: \(media.mimeType)\r\n\r\n"
-        try Data(header.utf8).write(to: file, options: .withoutOverwriting)
+        try uploadHeader(media).write(to: file, options: .withoutOverwriting)
         let output = try FileHandle(forWritingTo: file)
         defer { try? output.close() }
         try output.seekToEnd()
@@ -104,8 +102,35 @@ extension APIClient {
             try Task.checkCancellation()
             try output.write(contentsOf: data)
         }
-        try output.write(contentsOf: Data("\r\n--\(media.id)--\r\n".utf8))
+        try output.write(contentsOf: uploadFooter(media))
         try output.synchronize()
+    }
+
+    private static func uploadHeader(_ media: DraftMedia) -> Data {
+        let disposition = "Content-Disposition: form-data; name=\"file\"; filename=\"media\""
+        return Data("--\(media.id)\r\n\(disposition)\r\nContent-Type: \(media.mimeType)\r\n\r\n".utf8)
+    }
+
+    private static func uploadFooter(_ media: DraftMedia) -> Data { Data("\r\n--\(media.id)--\r\n".utf8) }
+
+    /// Copies the attachment itself out of the request that ``stageUpload(_:from:to:)`` staged.
+    public static func unstageUpload(_ media: DraftMedia, from staged: URL, to file: URL) throws {
+        let input = try FileHandle(forReadingFrom: staged)
+        defer { try? input.close() }
+        let header = UInt64(uploadHeader(media).count)
+        let end = try input.seekToEnd()
+        let footer = UInt64(uploadFooter(media).count)
+        guard end >= header + footer else { throw CocoaError(.fileReadCorruptFile) }
+        var remaining = Int(end - header - footer)
+        try input.seek(toOffset: header)
+        try Data().write(to: file, options: .withoutOverwriting)
+        let output = try FileHandle(forWritingTo: file)
+        defer { try? output.close() }
+        while remaining > 0, let data = try input.read(upToCount: min(remaining, 1024 * 1024)), !data.isEmpty {
+            try Task.checkCancellation()
+            try output.write(contentsOf: data)
+            remaining -= data.count
+        }
     }
 
     public func uploadRequest(for media: DraftMedia, key: String) async throws -> URLRequest {

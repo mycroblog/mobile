@@ -17,6 +17,8 @@ struct TimelineScreen: View {
     @Environment(\.socialModel) private var social
     @State private var presented: String?
     @State private var jump = 0
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openSocial) private var openSocial
 
     private var matches: [TimelineItem] { model.items.filter { display.accepts($0.post.language) } }
 
@@ -27,7 +29,10 @@ struct TimelineScreen: View {
             // An inline title keeps the top of the list in one place, so that the reading position and the scroll
             // to the top that a tap on the tab asks for both land below the bar.
             .navigationBarTitleDisplayMode(.inline)
-            .task { await model.run() }
+            .task(id: model.attempt) { await model.run() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await model.refreshIfStale() } }
+            }
             .onChange(of: matches.first?.id, initial: true) { _, current in
                 if presented == nil || !matches.contains(where: { $0.id == presented })
                     || (display.autoInsert && model.savedPosition == nil)
@@ -44,6 +49,8 @@ struct TimelineScreen: View {
     @ViewBuilder private var content: some View {
         if model.items.isEmpty {
             emptyState
+        } else if matches.isEmpty {
+            filteredOut
         } else {
             list
         }
@@ -51,9 +58,13 @@ struct TimelineScreen: View {
 
     @ViewBuilder private var emptyState: some View {
         switch model.status {
+        case _ where model.storeFailed:
+            FailureView(
+                message: String(localized: "Could not read the posts kept on this device. Check its free space.")
+            ) { model.reopen() }
         case .failed(let error, let retryAt):
             ScrollView {
-                FailureView(error: error, host: model.context.host, retryAt: retryAt, retry: retry)
+                TimelineFailure(error: error, host: model.context.host, retryAt: retryAt, retry: retry)
                     .containerRelativeFrame(.vertical)
             }
             .refreshable { await model.refresh() }
@@ -71,6 +82,37 @@ struct TimelineScreen: View {
         default:
             ProgressView("Loading posts…")
         }
+    }
+
+    /// Posts arrived, but the reader's languages hide all of them. Older pages come only when asked for: a filter that
+    /// matches nothing would otherwise read the whole timeline.
+    private var filteredOut: some View {
+        ScrollView {
+            ContentUnavailableView {
+                Label("No Posts in Your Languages", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("Your timeline languages hide the posts loaded so far.")
+                if case .failed(let error, _) = model.older {
+                    Text(error.message(host: model.context.host))
+                }
+            } actions: {
+                if model.hasOlder {
+                    if model.older == .loading {
+                        ProgressView()
+                    } else {
+                        RetryButton(retryAt: model.olderRetryAt, title: "Load Older Posts") {
+                            Task { await model.loadOlder() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+                if let openSocial {
+                    Button("Change Languages") { openSocial.open(.accountSettings) }
+                }
+            }
+            .containerRelativeFrame(.vertical)
+        }
+        .refreshable { await model.refresh() }
     }
 
     @ViewBuilder private var suggestions: some View {
@@ -107,14 +149,21 @@ struct TimelineScreen: View {
                 .measuredPost(item.id, in: geometry)
             }
             if model.hasOlder {
-                olderFooter
+                OlderPages(
+                    hasOlder: true, loading: model.older == .loading,
+                    failure: model.olderFailure.map { $0.message(host: model.context.host) },
+                    retryAt: model.olderRetryAt, page: model.olderPages, load: model.loadOlder)
             } else {
-                Text("You have reached the oldest post.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding()
+                Text(
+                    model.isCutShort
+                        ? LocalizedStringKey("Older posts are not kept on this device.")
+                        : "You have reached the oldest post."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding()
             }
         }
         .safeAreaInset(edge: .top) {
@@ -126,21 +175,6 @@ struct TimelineScreen: View {
             }
         }
         .refreshable { await model.refresh() }
-    }
-
-    @ViewBuilder private var olderFooter: some View {
-        if case .loadingOlder = model.status {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding()
-        } else if case .failed = model.status {
-            EmptyView()
-        } else {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding()
-                .onAppear { Task { await model.loadOlder() } }
-        }
     }
 
     private func retry() {
@@ -155,7 +189,7 @@ struct TimelineScreen: View {
 }
 
 /// What a failure says, and its retry, which waits for the rate limit.
-private struct FailureView: View {
+private struct TimelineFailure: View {
     let error: TimelineLoadError
     /// The host of the server, which the failure names.
     let host: String
@@ -196,26 +230,6 @@ private struct FailureBanner: View {
         .padding()
         .background(.fill.quaternary)
         .accessibilityElement(children: .contain)
-    }
-}
-
-/// "Try Again", disabled with the time left until the rate limit allows it.
-struct RetryButton: View {
-    let retryAt: Date?
-    let retry: () -> Void
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let waiting = retryAt.map { $0 > context.date } ?? false
-            Button(action: retry) {
-                if waiting, let retryAt {
-                    Text("Try Again in \(Text(retryAt, style: .timer))")
-                } else {
-                    Text("Try Again")
-                }
-            }
-            .disabled(waiting)
-        }
     }
 }
 

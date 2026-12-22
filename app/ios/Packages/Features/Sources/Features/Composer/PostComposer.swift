@@ -7,7 +7,7 @@ import Observation
 final class PostComposer: Identifiable {
     nonisolated let id: String
     private(set) var account: SignedInAccount
-    private let outbox: any PostOutbox
+    let outbox: any PostOutbox
     private let finish: () -> Void
 
     var draft: PostDraft {
@@ -19,7 +19,10 @@ final class PostComposer: Identifiable {
     private(set) var autosaveFailed = false
     @ObservationIgnored private var attempt: (draft: PostDraft, key: String)?
     private(set) var hasUnsavedChanges = false
-    private(set) var isAddingMedia = false
+    /// The files being added: how many are done, of how many.
+    private(set) var importing: (done: Int, total: Int)?
+    @ObservationIgnored private var importTask: Task<Void, Never>?
+    var isAddingMedia: Bool { importing != nil }
     private(set) var isFinished = false
     var errorMessage: String?
 
@@ -127,6 +130,7 @@ final class PostComposer: Identifiable {
         copy.savedMedia = post.media.map {
             var attachment = SavedMedia(id: $0.id, description: $0.description ?? "")
             attachment.fromPost = true
+            attachment.preview = $0.preview
             return attachment
         }
         if let poll = post.poll {
@@ -185,7 +189,8 @@ final class PostComposer: Identifiable {
     var needsDescriptions: Bool { account.postingDefaults?.requireDescription == true && draft.needsDescriptions }
     var remaining: Int? {
         guard draft.article == nil, let limit = account.postingDefaults?.limit else { return nil }
-        return limit - draft.text.count - draft.spoilerText.count
+        // The server counts code points: a family emoji is several of them.
+        return limit - draft.text.unicodeScalars.count - draft.spoilerText.unicodeScalars.count
     }
 
     func addRecipient(_ recipient: Account) {
@@ -314,25 +319,76 @@ final class PostComposer: Identifiable {
         }
     }
 
-    var canAttach: Bool {
-        !isAddingMedia && !isFinished && draft.poll == nil && draft.attachmentCount < (draft.article == nil ? 4 : 1)
+    /// How many more attachments the post takes.
+    var attachmentRoom: Int {
+        guard !isAddingMedia, !isFinished, draft.poll == nil else { return 0 }
+        return max(0, (draft.article == nil ? 4 : 1) - draft.attachmentCount)
+    }
+    var canAttach: Bool { attachmentRoom > 0 }
+
+    /// Adds the files that `loads` give, one after the other, until ``cancelImport()``.
+    func importMedia(_ loads: [@MainActor () async throws -> ImportedMedia]) {
+        guard importTask == nil else { return }
+        importTask = Task {
+            await addMedia(loads)
+            if !Task.isCancelled { importTask = nil }
+        }
     }
 
-    @discardableResult
-    func addMedia(_ load: () async throws -> ImportedMedia) async -> DraftMedia? {
-        guard canAttach else { return nil }
-        isAddingMedia = true
-        defer { isAddingMedia = false }
+    /// Stops adding files at once, even where the system goes on with its own download. The ones already added stay.
+    func cancelImport() {
+        importTask?.cancel()
+        importTask = nil
+        importing = nil
+    }
+
+    func addMedia(_ loads: [@MainActor () async throws -> ImportedMedia]) async {
+        let accepted = loads.prefix(attachmentRoom)
+        guard !accepted.isEmpty else { return }
+        importing = (0, accepted.count)
+        for (index, load) in accepted.enumerated() {
+            do {
+                try await add(load)
+            } catch {
+                // Letting go of a file the person stopped waiting for is not a failure.
+                if Task.isCancelled || isFinished { return }
+                errorMessage = String(
+                    localized: "Could not add this media. Check the file format and available storage.")
+            }
+            guard !Task.isCancelled else { return }
+            importing = (index + 1, accepted.count)
+        }
+        importing = nil
+    }
+
+    private func add(_ load: @MainActor () async throws -> ImportedMedia) async throws {
+        let file = try await load()
+        defer { file.release() }
+        try Task.checkCancellation()
+        guard draft.article == nil || file.mimeType.hasPrefix("image/") else { throw CocoaError(.fileReadUnknown) }
+        let picture = await DraftThumbnails.make(file.url, mimeType: file.mimeType)
+        let attachment = try await outbox.stage(file.url, mimeType: file.mimeType, in: account.context)
+        guard !isFinished, !Task.isCancelled else { return }
+        if let picture { DraftThumbnails.shared.store(picture, for: attachment.id) }
+        draft.media.append(attachment)
+    }
+
+    /// Whether closing the composer would leave something the person wrote or added. The names a reply starts with do
+    /// not count.
+    var hasContent: Bool {
+        draft.text.split(whereSeparator: \.isWhitespace).contains { !$0.hasPrefix("@") }
+            || !draft.spoilerText.isEmpty || draft.attachmentCount > 0 || draft.poll != nil || draft.article != nil
+    }
+
+    /// Deletes the draft from this device.
+    func deleteDraft() {
+        cancelImport()
         do {
-            let file = try await load()
-            defer { file.release() }
-            guard draft.article == nil || file.mimeType.hasPrefix("image/") else { throw CocoaError(.fileReadUnknown) }
-            let attachment = try await outbox.stage(file.url, mimeType: file.mimeType, in: account.context)
-            draft.media.append(attachment)
-            return attachment
+            try outbox.discard(draft.id, in: account.context)
+            isFinished = true
+            finish()
         } catch {
-            errorMessage = String(localized: "Could not add this media. Check the file format and available storage.")
-            return nil
+            errorMessage = String(localized: "Could not delete the draft. Try again.")
         }
     }
 }

@@ -50,6 +50,10 @@ public final class ReaderSession {
     @ObservationIgnored private var notificationModels: [ReaderContext: NotificationsModel] = [:]
     @ObservationIgnored private var timelineModels: [TimelineKey: TimelineModel] = [:]
     @ObservationIgnored private var threadModels: [ThreadKey: ThreadModel] = [:]
+    /// The threads of `threadModels`, the one asked for last at the end.
+    @ObservationIgnored private var recentThreads: [ThreadKey] = []
+    /// More threads than a window keeps open at once.
+    private static let maxThreadModels = 32
     private var unavailable: [ReaderContext: Set<PublicTimeline>] = [:]
 
     private struct ThreadKey: Hashable {
@@ -246,6 +250,7 @@ public final class ReaderSession {
         notificationModels[context] = nil
         socialModels[context] = nil
         threadModels = threadModels.filter { $0.key.context != context }
+        recentThreads.removeAll { $0.context == context }
     }
 
     // MARK: Models
@@ -312,14 +317,19 @@ public final class ReaderSession {
         server.flatMap { threadModel(of: postID, in: $0.context) }
     }
 
-    /// The model of the thread of the post `postID` of `context`, kept while the session lives so that a width change
-    /// keeps its place; nil when `context` is neither the server read nor an account, or no store could be opened.
+    /// The model of the thread of the post `postID` of `context`, kept with the ones asked for last so that a width
+    /// change keeps its place; nil when `context` is neither the server read nor an account, or no store could be opened.
     public func threadModel(of postID: String, in context: ReaderContext) -> ThreadModel? {
         guard let sync = sync(of: context) else { return nil }
         let key = ThreadKey(context: context, postID: postID)
+        if recentThreads.last != key {
+            recentThreads.removeAll { $0 == key }
+            recentThreads.append(key)
+        }
         if let model = threadModels[key] { return model }
         let model = ThreadModel(postID: postID, context: context, sync: sync)
         threadModels[key] = model
+        if recentThreads.count > Self.maxThreadModels { threadModels[recentThreads.removeFirst()] = nil }
         return model
     }
 

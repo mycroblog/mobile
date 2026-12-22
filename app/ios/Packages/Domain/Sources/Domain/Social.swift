@@ -54,6 +54,8 @@ public struct PostPoll: Codable, Hashable, Sendable {
     public let expired: Bool
     public let expiresAt: Date?
     public let votes: Int
+    /// How many accounts voted, when the server knows.
+    public var voters: Int?
 
     public init(
         id: String, options: [Option], multiple: Bool, voted: Bool, ownVotes: [Int], expired: Bool, expiresAt: Date?,
@@ -69,8 +71,21 @@ public struct PostPoll: Codable, Hashable, Sendable {
         self.votes = votes
     }
 
+    public func isClosed(now: Date = .now) -> Bool { expired || (expiresAt ?? .distantFuture) <= now }
+
+    /// Whether the reader can still vote.
+    public func isOpen(now: Date = .now) -> Bool { !isClosed(now: now) && !voted }
+
+    /// The part of the voters that chose the option at `index`, or of the votes where the server does not know the
+    /// voters; nil while the poll hides its results.
+    public func share(of index: Int) -> Double? {
+        guard options.indices.contains(index), let count = options[index].votes else { return nil }
+        let total = multiple ? voters ?? votes : votes
+        return total > 0 ? min(1, Double(count) / Double(total)) : 0
+    }
+
     public func accepts(_ choices: Set<Int>, now: Date = .now) -> Bool {
-        !expired && !voted && (expiresAt ?? .distantFuture) > now && !choices.isEmpty
+        isOpen(now: now) && !choices.isEmpty
             && (multiple || choices.count == 1) && choices.allSatisfy { options.indices.contains($0) }
     }
 }

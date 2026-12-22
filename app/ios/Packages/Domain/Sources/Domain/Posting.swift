@@ -56,12 +56,47 @@ public struct PostDraft: Sendable, Hashable, Codable, Identifiable {
     }
 }
 
+/// Why a post was not sent. The screens say it in the reader's language; what the server said itself is the `reason`
+/// of the post.
+public enum PostFailure: String, Sendable, Hashable, Codable {
+    /// The server refused the post, for the reason it gave.
+    case refused
+    /// The post or event it belongs to is gone, or not visible to the author.
+    case targetGone
+    /// The server could not process an attachment.
+    case media
+    /// An attachment is missing from the device.
+    case missingFile
+    /// The account had to sign in again until the time for sending ran out.
+    case signIn
+    /// The author stopped it. Whether it had reached the server is unknown.
+    case canceled
+    /// The server did not confirm the post in time.
+    case unconfirmed
+}
+
+/// The server's automated review refused a post. The author can appeal the decision `decisionID`.
+public struct PostRejection: Error, Sendable, Hashable {
+    public let text: String
+    public let decisionID: String?
+
+    public init(text: String, decisionID: String?) {
+        self.text = text
+        self.decisionID = decisionID
+    }
+}
+
 public struct QueuedPost: Sendable, Hashable, Identifiable {
     public var id: String { draft.id }
     public let draft: PostDraft
     public let isUnsent: Bool
     public let reason: String?
     public var editable = false
+    public var failure: PostFailure?
+    /// The refusal the author can appeal.
+    public var decisionID: String?
+    /// The part of its media that reached the server, from 0 to 1, or nil when none is being transferred.
+    public var progress: Double?
 
     public init(draft: PostDraft, isUnsent: Bool, reason: String? = nil) {
         self.draft = draft
@@ -78,9 +113,13 @@ public protocol PostOutbox: Sendable {
     func uploadCover(_ media: DraftMedia, draftID: String, in context: ReaderContext) async throws -> String
     func recover(_ id: String, in context: ReaderContext) throws -> PostDraft
     func retry(_ id: String, in context: ReaderContext) throws
+    /// Stops sending a post and keeps it as an unsent one.
+    func cancel(_ id: String, in context: ReaderContext) throws
     func discard(_ id: String, in context: ReaderContext) throws
     func hasWork(in context: ReaderContext) throws -> Bool
     @concurrent func stage(_ url: URL, mimeType: String, in context: ReaderContext) async throws -> DraftMedia
+    /// A copy of the file of an attachment, which the caller deletes.
+    @concurrent func copy(of media: DraftMedia) async throws -> URL
     func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error>
 }
 

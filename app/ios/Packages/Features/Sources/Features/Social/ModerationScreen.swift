@@ -15,7 +15,6 @@ private func decisionState(_ state: String) -> String {
 
 struct ModerationScreen: View {
     let model: SocialModel
-    @State private var refusal = false
     @State private var rows = PagedRows<ModerationDecision>()
     @State private var browserFallback = false
 
@@ -63,12 +62,8 @@ struct ModerationScreen: View {
                 .padding()
             }
         }
-        .toolbar {
-            Button("Refused Post", systemImage: "text.bubble") { refusal = true }
-        }
-        .sheet(isPresented: $refusal) { AppealForm(model: model, action: nil) }
         .sheet(item: $selected) { action in
-            AppealForm(model: model, action: action) { rows.replace($0) }
+            AppealForm(model: model, action: action, updated: { rows.replace($0) })
         }
     }
 }
@@ -95,13 +90,14 @@ private struct AppealSummary: View {
     }
 }
 
-private struct AppealForm: View {
+struct AppealForm: View {
     let model: SocialModel
     let action: ModerationDecision?
-    var updated: (ModerationDecision) -> Void = { _ in }
+    let updated: (ModerationDecision) -> Void
+    /// The ID of the refusal of a post, when there is no `action`.
+    private let refusal: String
     @Environment(\.dismiss) private var dismiss
-    @State private var decision = ""
-    @State private var post = ""
+    @State private var post: String
     @State private var comment = ""
     @State private var key = UUID().uuidString
     @State private var result: AppealResult?
@@ -111,15 +107,31 @@ private struct AppealForm: View {
     @State private var asking = false
     @State private var browserFallback = false
 
-    private var id: String { decision.trimmingCharacters(in: .whitespacesAndNewlines) }
+    init(model: SocialModel, action: ModerationDecision, updated: @escaping (ModerationDecision) -> Void) {
+        self.model = model
+        self.action = action
+        self.updated = updated
+        refusal = ""
+        _post = State(initialValue: "")
+    }
+
+    /// An appeal against the `refusal` of the text `post`.
+    init(model: SocialModel, refusal: String, post: String) {
+        self.model = model
+        self.refusal = refusal
+        action = nil
+        updated = { _ in }
+        _post = State(initialValue: post)
+    }
+
     /// A submitted appeal leaves nothing to lose.
-    private var changed: Bool { result == nil && !(post.isEmpty && comment.isEmpty) }
+    private var changed: Bool { result == nil && !comment.isEmpty }
     private var valid: Bool {
         guard !comment.contains("\0"), comment.unicodeScalars.count <= 2000 else { return false }
         if let action {
             return action.canAppeal() && !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-        return UUID(uuidString: id) != nil && !post.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return !post.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !post.contains("\0") && post.unicodeScalars.count <= 100_000
     }
 
@@ -129,16 +141,6 @@ private struct AppealForm: View {
                 if let action {
                     Text(verbatim: action.kind).font(.headline)
                     Text(verbatim: action.reason)
-                } else {
-                    Section {
-                        TextField("Decision ID", text: $decision)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button("Check Appeal") { Task { await submit(check: true) } }
-                            .disabled(UUID(uuidString: id) == nil)
-                    } footer: {
-                        Text("Enter the decision ID from the refusal in your outbox.")
-                    }
                 }
                 if let result {
                     AppealSummary(result: result)
@@ -180,20 +182,24 @@ private struct AppealForm: View {
                 }
             }
             .discardGuard(changed: changed, sending: working, asking: $asking) { dismiss() }
-            .onChange(of: [decision, post, comment]) {
+            .onChange(of: [post, comment]) {
                 key = UUID().uuidString
                 result = nil
                 error = nil
                 browserFallback = false
             }
+            .task {
+                // An appeal sent before is shown instead of the form. Without one the server answers "not found".
+                if action == nil, result == nil { result = try? await model.client.hookAppeal(refusal) }
+            }
             .confirmationDialog("Submit this appeal?", isPresented: $confirming) {
-                Button("Submit Appeal") { Task { await submit(check: false) } }
+                Button("Submit Appeal") { Task { await submit() } }
             }
         }
     }
 
-    private func submit(check: Bool) async {
-        guard !working, check || valid else { return }
+    private func submit() async {
+        guard !working, valid else { return }
         working = true
         error = nil
         browserFallback = false
@@ -204,13 +210,9 @@ private struct AppealForm: View {
                 result = decision.appeal
                 updated(decision)
                 if result == nil { dismiss() }
-            } else if check {
-                result = try await model.client.hookAppeal(id)
             } else {
-                result = try await model.client.appealRefusal(id, post: post, comment: comment, key: key)
+                result = try await model.client.appealRefusal(refusal, post: post, comment: comment, key: key)
             }
-        } catch TimelineLoadError.notFound where check {
-            self.error = String(localized: "No appeal was found for this decision.")
         } catch {
             self.error = socialError(error)
             browserFallback = action != nil && offersWebStatus(error)

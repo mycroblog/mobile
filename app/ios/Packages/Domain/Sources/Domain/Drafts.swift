@@ -60,6 +60,8 @@ public struct SavedMedia: Sendable, Hashable, Codable, Identifiable {
     public var description: String
     public var focus: AttachmentFocus?
     public var fromPost: Bool?
+    /// The preview image, when it is known without asking the server.
+    public var preview: URL?
 
     public init(id: String, description: String) {
         self.id = id
@@ -92,13 +94,18 @@ extension PostDraft {
     }
 }
 
+/// Why the server did not publish a scheduled post.
+public enum ScheduleFailure: Sendable, Hashable {
+    case restricted, replyUnavailable, quoteUnavailable, mediaUnavailable, invalid, rejected, unknown
+}
+
 public struct SavedDraft: Sendable, Identifiable {
     public let id: String
     public let draft: PostDraft
     public let updated: Date
-    public let failure: String?
+    public let failure: ScheduleFailure?
 
-    public init(id: String, draft: PostDraft, updated: Date, failure: String?) {
+    public init(id: String, draft: PostDraft, updated: Date, failure: ScheduleFailure?) {
         self.id = id
         self.draft = draft
         self.updated = updated
@@ -125,6 +132,8 @@ public protocol ServerEmojiSource: Sendable {
 
 public protocol DraftService: ArticleSaving, ServerEmojiSource {
     func articleImage(_ file: URL, mime: String) async throws -> String
+    /// The preview image of an uploaded attachment, or nil when it has none.
+    func mediaPreview(_ id: String) async throws -> URL?
     func postingDefaults() async throws -> PostingDefaults
     func sharedDraft(_ link: SharedLink, as account: SignedInAccount, defaults: PostingDefaults) async throws
         -> PostDraft

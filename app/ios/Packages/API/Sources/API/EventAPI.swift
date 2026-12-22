@@ -270,6 +270,8 @@ extension APIClient: EventService {
             }
         } catch let error as TimelineLoadError {
             throw error
+        } catch let error as PostRejection {
+            throw error
         } catch { throw try Self.timelineError(error) }
     }
 }

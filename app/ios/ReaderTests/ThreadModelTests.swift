@@ -71,6 +71,38 @@ struct ThreadModelTests {
         #expect(model.status == .idle)
     }
 
+    /// No stream delivers replies: a thread shown again is read again, over what the store shows meanwhile.
+    @Test func aThreadShownAgainIsReadAgain() async throws {
+        let posts = StubPostSource(threads: ["f": ["r1"]])
+        let model = try Self.model(posts)
+        let first = Task { await model.run() }
+        #expect(await eventually { model.items.map(\.id) == ["f", "r1"] && model.status == .idle })
+        first.cancel()
+        await first.value
+        posts.threads["f"] = ["r1", "r2"]
+
+        let second = Task { await model.run() }
+        defer { second.cancel() }
+
+        #expect(await eventually { model.items.map(\.id) == ["f", "r1", "r2"] })
+    }
+
+    @Test func leavingDuringTheFirstLoadStillShowsTheThreadLater() async throws {
+        let posts = StubPostSource(threads: ["f": ["r1"]])
+        posts.isHeld = true
+        let model = try Self.model(posts)
+        let first = Task { await model.run() }
+        #expect(await eventually { posts.requests > 0 })
+        first.cancel()
+        posts.release()
+        await first.value
+
+        let second = Task { await model.run() }
+        defer { second.cancel() }
+
+        #expect(await eventually { model.items.map(\.id) == ["f", "r1"] && model.status == .idle })
+    }
+
     @Test func aPostThatIsGoneSaysSo() async throws {
         let model = try Self.model(StubPostSource())
         let running = Task { await model.run() }

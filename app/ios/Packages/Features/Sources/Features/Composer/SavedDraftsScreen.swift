@@ -31,18 +31,16 @@ struct SavedDraftsScreen: View {
                         perform { open(try await client.serverDraft(item.id).draft) }
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(
-                                verbatim: item.draft.article?.title
-                                    ?? (item.draft.spoilerText.isEmpty ? item.draft.text : item.draft.spoilerText)
-                            )
-                            .lineLimit(3)
+                            item.draft.summary.lineLimit(3)
                             Text(
                                 item.draft.scheduledAt ?? item.updated,
                                 format: .dateTime.year().month().day().hour().minute()
                             )
                             .font(.subheadline).foregroundStyle(.secondary)
                             if let reason = item.failure {
-                                Text("Publication failed (\(reason))").foregroundStyle(.red)
+                                Label(reason.explanation, systemImage: "exclamationmark.circle")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.red)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,6 +106,20 @@ struct SavedDraftsScreen: View {
         Task {
             defer { loading = false }
             do { try await action() } catch { failure = socialError(error) }
+        }
+    }
+}
+
+extension ScheduleFailure {
+    fileprivate var explanation: LocalizedStringKey {
+        switch self {
+        case .restricted: "Not published: your account was restricted."
+        case .replyUnavailable: "Not published: the post it replies to is unavailable."
+        case .quoteUnavailable: "Not published: the quoted post is unavailable."
+        case .mediaUnavailable: "Not published: an attachment is unavailable."
+        case .invalid: "Not published: the server no longer accepts this post as it is."
+        case .rejected: "Not published: the server’s review refused it."
+        case .unknown: "Not published at the scheduled time."
         }
     }
 }

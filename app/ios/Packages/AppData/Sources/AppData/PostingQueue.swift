@@ -14,7 +14,12 @@ public final class PostingQueue: PostOutbox {
     private let receiver: ShareReceiver?
     @MainActor private var shareCompletions = [String: () -> Void]()
     @MainActor private var shareSessions = [String: URLSession]()
-    private let workers = Mutex([String: Task<Void, Never>]())
+    private struct Worker {
+        let id: UUID
+        let task: Task<Void, Never>
+    }
+
+    private let workers = Mutex([String: Worker]())
 
     public static func app(accounts: AccountManager) throws -> PostingQueue {
         try PostingQueue(
@@ -168,23 +173,33 @@ public final class PostingQueue: PostOutbox {
         }
     }
 
+    public func cancel(_ id: String, in context: ReaderContext) throws {
+        if let key = try store.cancel(id, in: context) { cancel([key]) }
+    }
+
     public func discard(_ id: String, in context: ReaderContext) throws {
-        let keys = try store.remove(in: context, id: id)
-        Task { await cancel(keys) }
+        cancel(try store.remove(in: context, id: id))
     }
 
     func forget(_ context: ReaderContext) async {
         await receiver?.forget(context)
-        if let keys = try? store.remove(in: context) { await cancel(keys) }
+        if let keys = try? store.remove(in: context) { await cancel(keys).value }
     }
 
-    private func cancel(_ keys: [String]) async {
-        guard !keys.isEmpty else { return }
-        let jobs = workers.withLock { tasks in keys.compactMap { tasks[$0] } }
+    /// Stops the workers of `keys` before it returns, so that a retry right after it starts a worker of its own. The
+    /// task it returns ends when they and their transfers have ended.
+    @discardableResult
+    private func cancel(_ keys: [String]) -> Task<Void, Never> {
+        let jobs = workers.withLock { tasks in keys.compactMap { tasks[$0]?.task } }
         for job in jobs { job.cancel() }
-        for job in jobs { await job.value }
-        for task in await uploads.allTasks {
-            if let name = task.taskDescription, keys.contains(where: { name.hasPrefix($0 + ".") }) { task.cancel() }
+        return Task {
+            guard !keys.isEmpty else { return }
+            for task in await uploads.allTasks {
+                if let name = task.taskDescription, keys.contains(where: { name.hasPrefix($0 + ".") }) {
+                    task.cancel()
+                }
+            }
+            for job in jobs { await job.value }
         }
     }
 
@@ -202,17 +217,34 @@ public final class PostingQueue: PostOutbox {
         }
     }
 
+    @concurrent public func copy(of media: DraftMedia) async throws -> URL {
+        let file = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+            .appendingPathExtension(URL(filePath: media.name).pathExtension)
+        do {
+            try APIClient.unstageUpload(media, from: store.file(media.id), to: file)
+            return file
+        } catch {
+            try? FileManager.default.removeItem(at: file)
+            throw error
+        }
+    }
+
     public func observe(in context: ReaderContext) -> AsyncThrowingStream<[QueuedPost], any Error> {
         store.observe(in: context)
     }
 
+    /// One worker sends a post. A post that goes on after it was canceled waits for the worker that is ending.
     private func run(_ key: String) {
         workers.withLock { tasks in
-            guard tasks[key] == nil else { return }
-            tasks[key] = Task {
-                defer { _ = workers.withLock { $0.removeValue(forKey: key) } }
+            let previous = tasks[key]
+            if let previous, !previous.task.isCancelled { return }
+            let id = UUID()
+            let task = Task {
+                await previous?.task.value
                 await deliver(key)
+                workers.withLock { if $0[key]?.id == id { $0[key] = nil } }
             }
+            tasks[key] = Worker(id: id, task: task)
         }
     }
 
@@ -225,7 +257,8 @@ public final class PostingQueue: PostOutbox {
                     }), let deadline = post.deadline
                 else { return }
                 if post.isUnsent || post.expired(at: .now) {
-                    if !post.isUnsent { try store.update(key) { $0.isUnsent = true } }
+                    let signedOut = store.account(post.context)?.needsSignIn == true
+                    if !post.isUnsent { try store.update(key) { $0.stop(signedOut ? .signIn : .unconfirmed) } }
                     if post.fromShare == true { await ShareNotice.show(post.draft.id) }
                     for task in await uploads.allTasks where task.taskDescription?.hasPrefix(key + ".") == true {
                         task.cancel()
@@ -276,7 +309,7 @@ public final class PostingQueue: PostOutbox {
         else { return }
         let file = store.file(media.id)
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
-            throw TimelineLoadError.invalidAnswer
+            throw AttachmentProblem.missing
         }
         let task = uploads.uploadTask(with: request, fromFile: file)
         task.taskDescription = key
@@ -287,7 +320,13 @@ public final class PostingQueue: PostOutbox {
         -> Bool
     {
         for id in post.uploaded {
-            guard try await client.mediaIsReady(id) else { return false }
+            do {
+                guard try await client.mediaIsReady(id) else { return false }
+            } catch TimelineLoadError.invalidAnswer {
+                throw AttachmentProblem.failed
+            } catch TimelineLoadError.notFound {
+                throw AttachmentProblem.failed
+            }
         }
         try Task.checkCancellation()
         guard !post.expired(at: .now), store.account(post.context)?.needsSignIn == false else { return false }
@@ -327,7 +366,10 @@ public final class PostingQueue: PostOutbox {
                 try? await sync.apply(
                     post.draft.editingArticleID == nil ? .update(page) : .edit(page), to: .home, in: post.context)
             }
-            if let parent = post.draft.replyTo { try? await sync.refreshThread(of: parent, in: post.context) }
+            if let parent = post.draft.replyTo {
+                try? await sync.addReply(page, in: post.context)
+                try? await sync.refreshThread(of: parent, in: post.context)
+            }
         }
         _ = try store.remove(in: post.context, id: post.draft.id, matching: key)
         if post.draft.isNewMessage, let id = page.entryIDs.first {
