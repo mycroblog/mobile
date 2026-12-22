@@ -125,10 +125,9 @@ public struct ServerNavigation: Sendable, Hashable, Codable {
         self.funding = funding
     }
 
-    public func supporterSections(signedIn: Bool) -> [AccountSection] {
-        var sections = [AccountSection]()
-        if supporters == .everyone || (signedIn && supporters == .signedIn) { sections.append(.supporters) }
-        return sections
+    /// Whether the server shows its supporters to this reader.
+    public func offersSupporters(signedIn: Bool) -> Bool {
+        supporters == .everyone || (signedIn && supporters == .signedIn)
     }
 }
 

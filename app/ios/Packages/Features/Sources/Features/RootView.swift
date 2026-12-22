@@ -43,6 +43,8 @@ public struct RootView: View {
     /// The host being signed in to, while a sign-in runs.
     @State private var signingIn: String?
     @State private var signInFailure: SignInFailure?
+    @State private var signOutFailed = false
+    @State private var toldPostingUnavailable = false
 
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.openWindow) private var openWindow
@@ -105,10 +107,12 @@ public struct RootView: View {
             show: { shownAccount = $0 },
             signIn: { origin in Task { await signIn(to: origin) } },
             hasUnsentWork: { account in
-                guard let outbox = session.outbox else { return false }
+                guard let outbox = session.outbox else { return session.postingUnavailable }
                 return (try? outbox.hasWork(in: account.context)) ?? true
             },
-            signOut: { account in Task { await session.signOut(account) } }
+            signOut: { account in
+                Task { do { try await session.signOut(account) } catch { signOutFailed = true } }
+            }
         )
     }
 
@@ -414,7 +418,6 @@ public struct RootView: View {
                 await resolve(destination)
             }
             .modifier(ReaderDisplay(account: session.account(of: shownContext), session: session))
-            .task { await session.refreshInstance() }
             .onChange(of: serverLookup?.restorableAddress) { _, address in
                 serverAddress = address ?? ""
             }
@@ -434,7 +437,14 @@ public struct RootView: View {
         content
             .alert(
                 "Could Not Sign In", isPresented: isShowingSignInFailure(inSheet: inSheet), presenting: signInFailure,
-                actions: { _ in Button("OK", role: .cancel) {} },
+                actions: { failure in
+                    if failure.error.canRetry {
+                        Button("Try Again") { retrySignIn(to: failure.host ?? shownContext?.host ?? "") }
+                        Button("Cancel", role: .cancel) { Task { await session.abandonSignIn() } }
+                    } else {
+                        Button("OK", role: .cancel) {}
+                    }
+                },
                 message: { failure in Text(failure.message) }
             )
     }
@@ -456,6 +466,23 @@ public struct RootView: View {
                     )
                 }
             )
+            .alert("Could Not Sign Out", isPresented: $signOutFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("The account is still on this device. Check the space available and try again.")
+            }
+            .alert(
+                "Posting Is Unavailable",
+                isPresented: Binding(
+                    get: { session.postingUnavailable && !toldPostingUnavailable },
+                    set: { if !$0 { toldPostingUnavailable = true } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(
+                    "The app could not open your drafts and unsent posts. They are still on this device. Check the space available, then close the app and open it again."
+                )
+            }
             .onOpenURL { url in
                 if LoginLink(parsing: url.absoluteString) != nil {
                     receiveLoginLink(url.absoluteString)
@@ -527,10 +554,25 @@ public struct RootView: View {
             shownAccount = account.id
             serverLookup = nil
         } catch let error as SignInError {
-            signInFailure = SignInFailure(error: error)
+            signInFailure = SignInFailure(error: error, host: ReaderContext(origin: origin).host)
         } catch {
             // Only the user closing the browser's sheet ends a sign-in silently; anything else is told.
             if case .failed(let failure) = BrowserSignInEnd(error) { signInFailure = SignInFailure(error: failure) }
+        }
+    }
+
+    /// Goes on with a sign-in that the server has already accepted.
+    private func retrySignIn(to host: String) {
+        guard signingIn == nil else { return }
+        signingIn = host
+        Task {
+            defer { signingIn = nil }
+            do throws(SignInError) {
+                shownAccount = try await session.retrySignIn().id
+                serverLookup = nil
+            } catch {
+                signInFailure = SignInFailure(error: error, host: host)
+            }
         }
     }
 

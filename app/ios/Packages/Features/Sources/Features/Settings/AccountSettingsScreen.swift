@@ -6,22 +6,20 @@ struct AccountSettingsScreen: View {
     let account: SignedInAccount
     let tools: any AccountTools
     let model: SocialModel
+    let session: ReaderSession
 
     var body: some View {
         List {
             Section {
-                preferences(.writing, "square.and.pencil")
-                preferences(.reading, "text.book.closed")
-                preferences(.language, "globe")
+                ForEach(PreferenceScreen.Purpose.allCases, id: \.self) { purpose in
+                    NavigationLink {
+                        PreferenceScreen(purpose: purpose, tools: tools)
+                    } label: {
+                        Label(purpose.title, systemImage: purpose.symbol)
+                    }.menuRowSeparator()
+                }
                 NavigationLink {
-                    List {
-                        page(.delivery)
-                        page(.requests)
-                        page(.subscriptions)
-                        community(.notifications, "Notification Requests")
-                        community(.follows, "Follow Requests")
-                        community(.interactions, "Interaction Requests")
-                    }.navigationTitle("Notifications")
+                    NotificationSettings(tools: tools, model: model, session: session)
                 } label: {
                     Label("Notifications", systemImage: "bell")
                 }.menuRowSeparator()
@@ -33,30 +31,36 @@ struct AccountSettingsScreen: View {
             Section {
                 NavigationLink {
                     List {
-                        page(.tags)
-                        page(.badges)
-                        if account.navigation?.plansEnabled != false { page(.listing) }
+                        link("Featured hashtags") { FeaturedTagsScreen(tools: tools) }
+                        link("Profile badges") { BadgesScreen(tools: tools) }
+                        if account.navigation?.plansEnabled != false {
+                            link("Supporter visibility") { SupporterListingScreen(tools: tools) }
+                        }
                     }.navigationTitle("Profile")
                 } label: {
                     Label("Profile", systemImage: "person.crop.circle")
                 }.menuRowSeparator()
                 NavigationLink {
                     List {
-                        page(.emojis)
-                        page(.emojiRequests)
-                        page(.directory)
+                        link("My emoji") { OwnEmojiScreen(tools: tools, browser: settings("custom-emojis")) }
+                        link("Emoji requests") { EmojiRequestsScreen(tools: tools, browser: settings("custom-emojis")) }
+                        link("Emoji directory") { EmojiDirectoryScreen(tools: tools) }
                     }.navigationTitle("Custom Emoji")
                 } label: {
                     Label("Custom Emoji", systemImage: "face.smiling")
                 }.menuRowSeparator()
                 if account.navigation?.plansEnabled != false {
-                    page(.membership, icon: "heart")
+                    NavigationLink {
+                        MembershipScreen(tools: tools)
+                    } label: {
+                        Label("My subscription", systemImage: "heart")
+                    }.menuRowSeparator()
                 }
             }
             Section("Relationships") {
                 community(.blocks, "Blocked Accounts")
                 community(.mutes, "Muted Accounts")
-                page(.domains)
+                link("Muted Servers") { MutedDomainsScreen(tools: tools, model: model) }
                 community(.tags, "Followed Hashtags")
             }
             Section {
@@ -107,12 +111,12 @@ struct AccountSettingsScreen: View {
                 web("Account Status and Appeals", "account/status")
             }
             Section("Posts and Data") {
-                page(.retention)
+                link("Automatic deletion") { RetentionScreen(tools: tools, browser: settings("account/auto-delete")) }
                 web("Export Data", "account/export")
                 web("Import Data", "account/import")
             }
             Section("Migration") {
-                page(.aliases)
+                link("Account aliases") { AliasesScreen(tools: tools, browser: settings("account/aliases")) }
                 web("Move Account", "account/move")
             }
             Section {
@@ -126,41 +130,33 @@ struct AccountSettingsScreen: View {
         }.navigationTitle("Account Data and Migration")
     }
 
-    private func preferences(_ group: PreferenceGroup, _ image: String) -> some View {
-        NavigationLink {
-            AccountSectionScreen(section: .publishing, tools: tools, origin: account.origin, preferences: group)
-        } label: {
-            Label(LocalizedStringKey(group.rawValue), systemImage: image)
-        }.menuRowSeparator()
-    }
-
-    private func page(_ section: AccountSection, icon: String? = nil) -> some View {
-        NavigationLink {
-            AccountSectionScreen(section: section, tools: tools, origin: account.origin)
-        } label: {
-            if let icon {
-                Label(LocalizedStringKey(section.rawValue), systemImage: icon)
-            } else {
-                Text(LocalizedStringKey(section.rawValue))
-            }
-        }.menuRowSeparator()
+    private func link(_ title: LocalizedStringKey, @ViewBuilder to destination: () -> some View) -> some View {
+        NavigationLink(title, destination: destination).menuRowSeparator()
     }
 
     private func community(_ page: CommunityRoute, _ name: LocalizedStringKey) -> some View {
-        NavigationLink {
-            CommunityScreen(model: model, page: page)
-        } label: {
-            Text(name)
-        }.menuRowSeparator()
+        link(name) { CommunityScreen(model: model, page: page) }
     }
 
     private func web(_ title: LocalizedStringKey, _ path: String) -> some View {
-        Link(destination: account.origin.appending(path: "settings").appending(path: path)) {
-            HStack {
-                Text(title)
-                Spacer()
-                Image(systemName: "arrow.up.right.square").accessibilityLabel("Open in Browser")
-            }
-        }.menuRowSeparator()
+        WebRow(title: title, url: settings(path))
+    }
+
+    private func settings(_ path: String) -> URL { account.origin.appending(path: "settings").appending(path: path) }
+}
+
+/// The settings that a notification of the server is about.
+struct AccountSectionScreen: View {
+    let section: AccountSection
+    let tools: any AccountTools
+    let origin: URL
+
+    var body: some View {
+        switch section {
+        case .emojiRequests:
+            EmojiRequestsScreen(tools: tools, browser: origin.appending(path: "settings/custom-emojis"))
+        case .membership:
+            MembershipScreen(tools: tools)
+        }
     }
 }

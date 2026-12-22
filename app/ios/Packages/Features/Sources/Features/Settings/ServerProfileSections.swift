@@ -2,7 +2,7 @@ import Domain
 import SwiftUI
 
 struct ServerProfileSections: View {
-    let load: () async throws -> AccountToolPage
+    let load: () async throws -> ServerProfile
     @State private var server: ServerProfile?
     @State private var failure: String?
 
@@ -14,7 +14,7 @@ struct ServerProfileSections: View {
         } else {
             ProgressView().task {
                 do {
-                    guard let profile = try await load().about else { throw TimelineLoadError.invalidAnswer }
+                    let profile = try await load()
                     try Task.checkCancellation()
                     server = profile
                 } catch {

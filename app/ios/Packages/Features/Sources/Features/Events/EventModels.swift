@@ -53,6 +53,16 @@ final class PagedRows<Item: Identifiable & Sendable> {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index] = item
     }
+
+    func remove(_ id: Item.ID) {
+        items.removeAll { $0.id == id }
+    }
+
+    /// Puts `item` first, in the place of the one it replaces.
+    func add(_ item: Item) {
+        remove(item.id)
+        items.insert(item, at: 0)
+    }
 }
 
 @Observable

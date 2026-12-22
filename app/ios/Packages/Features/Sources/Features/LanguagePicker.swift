@@ -121,6 +121,17 @@ private struct LanguageList: View {
     }
 }
 
+extension Binding where Value == String? {
+    /// No language as the empty tag that `LanguagePicker` takes for it.
+    var orEmpty: Binding<String> {
+        Binding<String> {
+            wrappedValue ?? ""
+        } set: {
+            wrappedValue = $0.isEmpty ? nil : $0
+        }
+    }
+}
+
 extension TimeZone {
     /// The name of a zone other than the device's, which is the one people expect; nil for that one.
     func nameWhenForeign(device: TimeZone = .current) -> String? {

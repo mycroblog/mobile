@@ -11,7 +11,7 @@ extension AccountsFlowTests {
         let selected = row(of: first, in: app)
         XCTAssertTrue(selected.waitForExistence(timeout: 5))
         XCTAssertTrue(selected.isSelected)
-        XCTAssertTrue(app.buttons["Add Account"].exists)
+        XCTAssertTrue(app.buttons["Add Account or Server"].exists)
         XCTAssertFalse(app.buttons["Manage Accounts"].exists)
         let active = row(of: second, in: app)
         active.tap()
@@ -26,7 +26,7 @@ extension AccountsFlowTests {
         assertShowing(second, in: app)
 
         app.buttons["switch-account"].tap()
-        let addAccount = app.buttons["Add Account"]
+        let addAccount = app.buttons["Add Account or Server"]
         XCTAssertTrue(addAccount.waitForExistence(timeout: 5))
         addAccount.tap()
         let scan = app.buttons["Scan QR Code"]
