@@ -27,4 +27,7 @@
     <string name="poll_closed">終了</string>
     <string name="poll_closes">%1$sに終了</string>
     <string name="poll_own">自分の投票</string>
+    <!-- How many characters were typed, and how many the server takes. -->
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">クリア</string>
 </resources>

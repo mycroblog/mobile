@@ -27,6 +27,8 @@ data class SignedInAccount(
     val needsSignIn: Boolean = false,
     val navigation: ServerNavigation? = null,
     val navigationOrder: NavigationOrder? = null,
+    /** What the server lets this account open, or null until it is read: the server then decides. */
+    val rights: AccountRights? = null,
 ) {
     /** The context of this account: the store keys its records by it, apart from every other account's. */
     val context: ReaderContext
@@ -40,6 +42,9 @@ data class SignedInAccount(
     val handle: String
         get() = "@$username@$host"
 }
+
+@Serializable
+data class AccountRights(val createsEvents: Boolean, val startsRooms: Boolean)
 
 /**
  * The timelines offered to an account signed in to a server: each whose audience is [TimelineAudience.EVERYONE] or

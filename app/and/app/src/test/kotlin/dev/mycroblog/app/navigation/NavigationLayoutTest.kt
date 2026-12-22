@@ -12,6 +12,8 @@ import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.SocialKind
 import dev.mycroblog.feature.profile.api.ProfileFeedKey
 import dev.mycroblog.feature.settings.api.AppSettingsShortcutKey
+import dev.mycroblog.feature.voice.api.VoiceKey
+import dev.mycroblog.feature.voice.api.VoiceRoomKey
 import java.io.File
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -195,8 +197,12 @@ class NavigationLayoutTest {
         state.reconcile()
         assertTrue(state.items.isEmpty())
         assertEquals(16, state.moreItems.size)
-        state.showVoice()
+        state.showVoice("room")
+        state.showVoice("room")
         assertEquals(TopLevelDestination.VOICE, state.selected)
+        assertEquals(listOf(VoiceKey, VoiceRoomKey("room")), state.shownStacks.last().toList())
+        state.back()
+        assertEquals(listOf(VoiceKey), state.shownStacks.last().toList())
         state.back()
         assertEquals(listOf(state.moreStack), state.shownStacks)
         state.showNotifications()

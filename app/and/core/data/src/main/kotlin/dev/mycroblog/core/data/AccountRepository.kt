@@ -11,6 +11,9 @@ import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.models.CredentialAccount
 import dev.mycroblog.core.api.models.Instance
+import dev.mycroblog.core.api.models.InstanceEventCreators
+import dev.mycroblog.core.api.models.InstanceVoiceRoomStarters
+import dev.mycroblog.core.api.models.Permission
 import dev.mycroblog.core.api.problem
 import dev.mycroblog.core.data.auth.AccountSession
 import dev.mycroblog.core.data.auth.OAuthClient
@@ -18,6 +21,7 @@ import dev.mycroblog.core.data.auth.RevocationScheduler
 import dev.mycroblog.core.data.auth.TokenVault
 import dev.mycroblog.core.data.auth.Tokens
 import dev.mycroblog.core.data.store.StoreDatabase
+import dev.mycroblog.core.model.AccountRights
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.core.model.PublicTimeline
@@ -116,6 +120,7 @@ class AccountRepository @Inject constructor(
                 timelines = instance?.offeredTimelines() ?: previous?.timelines.orEmpty(),
                 navigation = instance?.serverNavigation(signedIn = true) ?: previous?.navigation,
                 navigationOrder = previous?.navigationOrder,
+                rights = instance?.let { credential.rights(it) } ?: previous?.rights,
             )
             prefs.setAccounts(
                 if (index <
@@ -199,8 +204,13 @@ class AccountRepository @Inject constructor(
     suspend fun refreshInstances() {
         for (account in accounts.first()) {
             val instance = instance(account.origin) ?: continue
+            val session = session(account.context)?.takeUnless { account.needsSignIn }
+            val credential = session?.let { signedIn ->
+                authorizedClient(engine, signedIn).use { AccountsClient(it).verifyAccountCredentials() }
+            } as? NetworkResult.Success
             update(account.context) {
                 it.copy(
+                    rights = credential?.data?.rights(instance) ?: it.rights,
                     timelines = instance.offeredTimelines(),
                     navigation = instance.serverNavigation(signedIn = true),
                 )
@@ -294,6 +304,15 @@ private fun CredentialAccount.toAccount(origin: String) = SignedInAccount(
     username = username,
     displayName = displayName.ifEmpty { username },
     avatar = (avatar?.animated?.small ?: avatar?.small)?.url?.toString(),
+)
+
+private fun CredentialAccount.rights(instance: Instance) = AccountRights(
+    createsEvents = instance.eventCreators == InstanceEventCreators.EVERYONE ||
+        Permission.CREATE_EVENTS in permissions,
+    startsRooms = instance.voiceEnabled && (
+        instance.voiceRoomStarters == InstanceVoiceRoomStarters.EVERYONE ||
+            Permission.START_VOICE_ROOMS in permissions
+        ),
 )
 
 private fun NetworkError.toSignInFailure(): SignInFailure = when (this) {

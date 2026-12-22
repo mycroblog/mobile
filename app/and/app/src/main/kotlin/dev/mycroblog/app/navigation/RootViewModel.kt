@@ -157,6 +157,16 @@ class RootViewModel @Inject constructor(
         }
     }
 
+    /** Shows the call, with the account that is in it. */
+    fun returnToCall() {
+        val call = voice.current ?: return
+        viewModelScope.launch {
+            val account = accounts.accounts.first().find { it.context == call.context } ?: return@launch
+            accounts.show(account)
+            if (voice.current === call) voice.show()
+        }
+    }
+
     suspend fun resolve(tap: PushTap) = tap.notificationId?.let { notifications.resolve(tap.context, it) }
 
     fun handled(tap: PushTap) {

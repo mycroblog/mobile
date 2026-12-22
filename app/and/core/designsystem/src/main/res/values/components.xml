@@ -33,4 +33,7 @@
     <!-- %1$s is a time from now, such as "in 3 hours". -->
     <string name="poll_closes">Closes %1$s</string>
     <string name="poll_own">Your vote</string>
+    <!-- How many characters were typed, and how many the server takes. -->
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">Clear</string>
 </resources>

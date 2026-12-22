@@ -10,7 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** What a screen shows of the requests for one feed: its newest page and its next older one are told apart. */
-class FeedLoad internal constructor(private val scope: CoroutineScope) {
+class FeedLoad(private val scope: CoroutineScope) {
     /** The newest page is on its way. */
     var loading by mutableStateOf(false)
         private set
@@ -26,11 +26,11 @@ class FeedLoad internal constructor(private val scope: CoroutineScope) {
         private set
 
     /** Whether the newest page came since this screen opened. */
-    internal var current = false
+    var current = false
         private set
     private var job: Job? = null
 
-    internal fun refresh(pulled: Boolean, request: suspend () -> TimelineLoad) {
+    fun refresh(pulled: Boolean, request: suspend () -> TimelineLoad) {
         cancel()
         loading = true
         refreshing = pulled
@@ -42,14 +42,14 @@ class FeedLoad internal constructor(private val scope: CoroutineScope) {
         }
     }
 
-    internal fun older(request: suspend () -> TimelineLoad) {
+    fun older(request: suspend () -> TimelineLoad) {
         if (loading || loadingOlder) return
         loadingOlder = true
         olderFailure = null
         run(request) { olderFailure = it }
     }
 
-    internal fun cancel() {
+    fun cancel() {
         job?.cancel()
         settle()
     }

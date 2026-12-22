@@ -1,5 +1,7 @@
 package dev.mycroblog.app.navigation
 
+import android.Manifest.permission.RECORD_AUDIO
+import android.content.pm.PackageManager
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
@@ -11,12 +13,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -49,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +63,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -77,6 +85,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.lifecycle.withResumed
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -86,6 +95,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
+import dev.mycroblog.core.designsystem.LocalInCall
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.ReaderActions
 import dev.mycroblog.core.model.LoginLink
@@ -115,6 +125,7 @@ import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
 import dev.mycroblog.feature.timeline.impl.timelineEntries
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
+import dev.mycroblog.feature.voice.impl.VoiceCallBar
 import dev.mycroblog.feature.voice.impl.voiceEntries
 import kotlinx.coroutines.launch
 
@@ -313,13 +324,18 @@ private fun ContextRoot(
         },
     )
 
+    val app = LocalContext.current
     val voiceTap by viewModel.voice.returnToCall.collectAsStateWithLifecycle()
     LaunchedEffect(reader, voiceTap) {
-        val token = voiceTap ?: return@LaunchedEffect
+        val tap = voiceTap ?: return@LaunchedEffect
         val session = viewModel.voice.current ?: return@LaunchedEffect
-        if (session.token == token && session.context == reader) {
-            state.showVoice()
-            viewModel.voice.returnToCall.compareAndSet(token, null)
+        if (session.token == tap.token && session.context == reader) {
+            state.showVoice(session.room?.id ?: session.target)
+            viewModel.voice.returnToCall.compareAndSet(tap, null)
+            // Android lets only an app in front start to record.
+            if (tap.unmute && app.checkSelfPermission(RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                lifecycle.withResumed { session.microphone(true) }
+            }
         }
     }
 
@@ -429,6 +445,7 @@ private fun ContextRoot(
     val top = state.shownStacks.last().lastOrNull()
     val immersive = top is MediaViewerKey || top is ComposeKey
     Box(Modifier.fillMaxSize()) {
+        var under by remember { mutableIntStateOf(0) }
         var switching by rememberSaveable(key) { mutableStateOf(false) }
         val actions = remember(state, account) {
             ReaderActions(
@@ -449,8 +466,15 @@ private fun ContextRoot(
                 reselected = state.reselections,
             )
         }
-        CompositionLocalProvider(LocalReaderActions provides actions) {
-            RootLayout(state, immersive, unread) { display(shownEntries) }
+        val call = viewModel.voice.current?.takeIf { it.joined }
+        val callBar: (@Composable (WindowInsets) -> Unit)? =
+            if (call != null && showsCallBar(call.context, call.room?.id, reader, top)) {
+                { insets -> VoiceCallBar(call, insets, onReturn = viewModel::returnToCall) }
+            } else {
+                null
+            }
+        CompositionLocalProvider(LocalReaderActions provides actions, LocalInCall provides (call != null)) {
+            RootLayout(state, immersive, unread, callBar, { under = it }) { display(shownEntries) }
         }
         if (switching) {
             dev.mycroblog.feature.settings.impl.AccountSwitcher(
@@ -464,8 +488,7 @@ private fun ContextRoot(
             snackbars,
             Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(bottom = if (state.barLayout && !immersive) BarHeight else 0.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = under))),
         )
     }
 }
@@ -485,35 +508,74 @@ private fun accountAccess(
     is ShownContext.SignedIn -> AccountAccess.SignedIn
 }
 
-/** The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive]. */
+/**
+ * The navigation bar under [content] on a compact width, the rail beside it otherwise, and neither when [immersive].
+ * The [callBar] has a place of its own under [content], above the navigation bar; it is given the insets it must stay
+ * clear of itself. [onUnder] tells the height of what is under [content], from the bottom of the window.
+ */
 @Composable
 private fun RootLayout(
     state: RootNavigationState,
     immersive: Boolean,
     unread: Unread,
+    callBar: (@Composable (WindowInsets) -> Unit)?,
+    onUnder: (Int) -> Unit,
     content: @Composable () -> Unit,
 ) {
     if (state.barLayout) {
-        val barInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(barInsets))) {
-                content()
-            }
-            if (!immersive) RootNavigationBar(state, unread)
-        }
+        val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        AboveBars(
+            if (immersive) NoInsets else NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom),
+            onUnder,
+            Modifier.fillMaxSize(),
+            bars = {
+                callBar?.invoke(if (immersive) WindowInsets.systemBars.only(BarSides).union(sides) else sides)
+                if (!immersive) RootNavigationBar(state, unread)
+            },
+            content = content,
+        )
     } else {
         val railInsets = NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
         Row(Modifier.fillMaxSize()) {
             if (!immersive) RootNavigationRail(state, unread)
-            Box(Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets))) {
-                content()
-            }
+            AboveBars(
+                NoInsets,
+                onUnder,
+                Modifier.weight(1f).then(if (immersive) Modifier else Modifier.consumeWindowInsets(railInsets)),
+                bars = { callBar?.invoke(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(BarSides)) },
+                content = content,
+            )
         }
     }
 }
 
-/** The height of the navigation bar, which a snackbar stays above. */
-private val BarHeight = 80.dp
+/**
+ * [content] over [bars]. What the bars cover from the bottom of the window is consumed for the content, so that it adds
+ * neither their insets nor, while the keyboard is over them, their height again; [insets] are the least they cover,
+ * for the first frame, before they are measured. The content keeps its place and state while bars come and go.
+ */
+@Composable
+private fun AboveBars(
+    insets: WindowInsets,
+    onHeight: (Int) -> Unit,
+    modifier: Modifier,
+    bars: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var height by remember { mutableIntStateOf(0) }
+    Column(modifier) {
+        Box(Modifier.weight(1f).consumeWindowInsets(insets.union(WindowInsets(bottom = height)))) { content() }
+        Column(
+            Modifier.fillMaxWidth().onSizeChanged {
+                height = it.height
+                onHeight(it.height)
+            },
+        ) { bars() }
+    }
+}
+
+private val NoInsets = WindowInsets(0)
+private val BarSides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
 
 /** What the root says when a sign-in did not finish; nothing when the user closed the browser themselves. */
 @Composable

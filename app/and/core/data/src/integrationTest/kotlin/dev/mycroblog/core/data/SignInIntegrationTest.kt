@@ -482,7 +482,7 @@ class SignInIntegrationTest {
         val id = opened.room.id
         try {
             assertTrue(rooms.list(guest, false, "", null).entries.any { it.id == id })
-            rooms.edit(host, id, settings.copy(description = "Music"))
+            rooms.edit(host, id, settings, settings.copy(description = "Music"))
             val joined = rooms.join(guest, id)
             assertEquals("Music", joined.room.settings.description)
             assertFalse(joined.grant.json.isBlank())
