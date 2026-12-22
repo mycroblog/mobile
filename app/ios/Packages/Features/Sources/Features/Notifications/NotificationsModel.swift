@@ -11,7 +11,7 @@ final class NotificationsModel {
     private(set) var status: TimelineModel.Status = .idle
     private(set) var failedReads: Set<String> = []
     @ObservationIgnored private let sync: any ReaderSync
-    @ObservationIgnored private var failedLoadingOlder = false
+    private var failedLoadingOlder = false
     @ObservationIgnored private var reading: Set<String> = []
 
     init(context: ReaderContext, sync: any ReaderSync) {
@@ -43,6 +43,19 @@ final class NotificationsModel {
     func loadOlder() async {
         guard snapshot.hasOlder else { return }
         await load(older: true)
+    }
+
+    var failedToLoadOlder: Bool {
+        if case .failed = status { return failedLoadingOlder }
+        return false
+    }
+
+    var canLoadOlder: Bool {
+        switch status {
+        case .idle: true
+        case .failed: !failedLoadingOlder
+        default: false
+        }
     }
 
     func retry() async {
@@ -89,21 +102,25 @@ final class NotificationsModel {
         try await sync.markNotifications(through: id, in: context)
     }
 
-    func dismiss(_ id: String) async throws {
-        try await sync.dismissNotification(id, in: context)
-        if resolved?.id == id { resolved = nil }
-        failedReads.remove(id)
+    func dismiss(_ ids: [String]) async throws {
+        try await sync.dismissNotifications(ids, in: context)
+        if let resolved, ids.contains(resolved.id) { self.resolved = nil }
+        failedReads.subtract(ids)
     }
 
     /// Only a tap marks an item. Restoring a selection or displaying the list never changes read state.
-    func markRead(_ item: NotificationItem) async {
-        guard !item.isRead, reading.insert(item.id).inserted else { return }
-        defer { reading.remove(item.id) }
-        failedReads.remove(item.id)
+    func markRead(_ item: NotificationItem) async { await markRead([item]) }
+
+    func markRead(_ items: [NotificationItem]) async {
+        let ids = items.filter { !$0.isRead && reading.insert($0.id).inserted }.map(\.id)
+        guard !ids.isEmpty else { return }
+        defer { reading.subtract(ids) }
+        failedReads.subtract(ids)
         do {
-            try await sync.readNotification(item.id, in: context)
+            let failed = try await sync.readNotifications(ids, in: context)
+            if !Task.isCancelled { failedReads.formUnion(failed) }
         } catch {
-            if !Task.isCancelled { failedReads.insert(item.id) }
+            if !Task.isCancelled { failedReads.formUnion(ids) }
         }
     }
 }
@@ -171,7 +188,7 @@ extension NotificationItem {
         switch kind {
         case "report_resolved": .reports
         case "moderation_notice", "appeal_decided", "hook_appeal_decided": .moderation
-        case "announcement": .announcements
+        case "announcement": details.announcementID.map(CommunityRoute.announcement) ?? .announcements
         case "follow_request": .follows
         case "reply_request", "quote_request", "boost_request": .interactions
         default: nil
@@ -184,5 +201,16 @@ extension NotificationItem {
         case "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired": .membership
         default: nil
         }
+    }
+
+    /// A notice names an account without being about its profile.
+    var isAccountNotice: Bool { [.accountMoved, .adminAccountMoved, .relationshipsSevered].contains(type) }
+
+    /// The account whose profile the notification opens, when it has nothing else to show.
+    var profileID: String? {
+        guard status == nil, eventID == nil, voiceRoomID == nil, accountSection == nil, community == nil,
+            !isAccountNotice
+        else { return nil }
+        return account?.id
     }
 }

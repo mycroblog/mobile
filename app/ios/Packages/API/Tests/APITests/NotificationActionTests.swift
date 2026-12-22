@@ -16,7 +16,7 @@ struct NotificationActionTests {
                 """)
         let page = try await ThreadRequestTests.client(transport).notifications()
         #expect(page.items.first?.details.draftID == "draft")
-        #expect(page.items.first?.details.reason == "restricted")
+        #expect(page.items.first?.details.state == "restricted")
         #expect(page.items.last?.details.interactionID == "approval")
     }
 

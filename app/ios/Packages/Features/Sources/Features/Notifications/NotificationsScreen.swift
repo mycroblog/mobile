@@ -49,7 +49,7 @@ struct NotificationsScreen: View {
                     }.feedRowSeparator()
                 }
             }
-            if case .failed(let error, let retryAt) = model.status {
+            if case .failed(let error, let retryAt) = model.status, !model.failedToLoadOlder {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Could Not Load Notifications")
                         .font(.headline)
@@ -58,7 +58,7 @@ struct NotificationsScreen: View {
                         .buttonStyle(.bordered)
                 }.feedRowSeparator()
             }
-            if groups.isEmpty, model.status == .idle, model.snapshot.wasLoaded {
+            if groups.isEmpty, model.status == .idle, model.snapshot.wasLoaded, !model.snapshot.hasOlder {
                 ContentUnavailableView(mentions ? "No Mentions" : "No Notifications", systemImage: "bell")
                     .feedRowSeparator()
             } else if groups.isEmpty, model.status == .refreshing {
@@ -73,12 +73,14 @@ struct NotificationsScreen: View {
                     entry(group.summary, members: group.items, groupSize: group.items.count)
                 }
             }
-            if model.status == .loadingOlder {
-                ProgressView("Loading older notifications…")
-                    .feedRowSeparator()
-            } else if model.snapshot.hasOlder, model.status == .idle {
-                Button("Load Older Notifications") { Task { await model.loadOlder() } }
-                    .feedRowSeparator()
+            if model.snapshot.hasOlder || model.failedToLoadOlder {
+                OlderPages(
+                    hasOlder: model.snapshot.hasOlder, loading: !model.canLoadOlder,
+                    failure: model.failedToLoadOlder ? String(localized: "Could Not Load Notifications") : nil,
+                    page: model.snapshot.items.last?.id
+                ) {
+                    await model.loadOlder()
+                }
             }
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
@@ -184,18 +186,21 @@ struct NotificationsScreen: View {
             if let socialModel, socialModel.account.context == model.context, item.status?.post.filterLabel == nil {
                 NotificationActions(
                     item: item, social: socialModel,
-                    pending: item.kind == "follow_request"
+                    pending: item.type == .followRequest
                         ? follows.contains(item.account?.id ?? "")
                         : interactions.contains(item.details.interactionID ?? ""))
             }
         }
         .feedRowSeparator(selected: members.contains { $0.id == selection })
         .swipeActions(allowsFullSwipe: false) {
+            Button(
+                members.count > 1 ? LocalizedStringKey("Dismiss All") : "Dismiss", systemImage: "xmark",
+                role: .destructive
+            ) {
+                perform { try await model.dismiss(members.map(\.id)) }
+            }
+            .disabled(updating)
             if members.count == 1 {
-                Button("Dismiss", systemImage: "xmark", role: .destructive) {
-                    perform { try await model.dismiss(item.id) }
-                }
-                .disabled(updating)
                 if let actor = item.account, item.status?.post.filterLabel == nil,
                     actor.id != model.context.accountID, socialModel?.account.context == model.context
                 {
@@ -208,9 +213,7 @@ struct NotificationsScreen: View {
     private func row(_ item: NotificationItem, members: [NotificationItem]) -> some View {
         Button {
             open(item.id)
-            Task {
-                for member in members { await model.markRead(member) }
-            }
+            Task { await model.markRead(members) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 NotificationSummary(item: item, additional: members.count - 1)
@@ -234,131 +237,66 @@ struct NotificationsScreen: View {
 struct NotificationSummary: View {
     let item: NotificationItem
     var additional = 0
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Image(systemName: symbol)
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(item.createdAt, style: .relative)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if !item.isRead {
-                    Spacer()
-                    Image(systemName: "circle.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.tint)
+        HStack(alignment: .top, spacing: 12) {
+            picture
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let label = item.status?.post.filterLabel {
+                        Text("Matches filter: \(label)")
+                    } else {
+                        Text(item.title(additional: additional)).fontWeight(item.isRead ? .regular : .semibold)
+                    }
+                    Spacer(minLength: 0)
+                    Text(item.createdAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize()
+                    if !item.isRead {
+                        Image(systemName: "circle.fill").font(.caption2).foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                    }
+                }
+                if item.status?.post.filterLabel == nil { content }
+            }
+        }
+    }
+
+    /// The actor with what happened on the corner, or only what happened for a notice of the server.
+    @ViewBuilder private var picture: some View {
+        if let account = item.account, item.status?.post.filterLabel == nil {
+            Avatar(url: account.avatar)
+                .frame(width: avatarSize, height: avatarSize)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: item.symbol)
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white)
+                        .padding(4)
+                        .background(.tint, in: Circle())
+                        .overlay(Circle().stroke(.background, lineWidth: 2))
+                        .offset(x: 6, y: 6)
                         .accessibilityHidden(true)
                 }
-            }
-            if let label = item.status?.post.filterLabel {
-                Text("Matches filter: \(label)")
-            } else {
-                titleAndExcerpt
-            }
+        } else {
+            Image(systemName: item.symbol)
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .frame(width: avatarSize, height: avatarSize)
+                .accessibilityHidden(true)
         }
     }
 
-    private var titleAndExcerpt: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title(actor: HandleText.breakable(actor)))
-                .fontWeight(item.isRead ? .regular : .semibold)
-                .accessibilityLabel(Text(title(actor: actor)))
-            if let reaction = item.reaction {
-                ReactionGlyph(reaction: reaction)
-            } else if let subject = item.details.subject, !subject.isEmpty {
-                Text(verbatim: subject).lineLimit(2)
-            }
-            if let excerpt = item.excerpt {
-                Text(verbatim: excerpt)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
+    @ViewBuilder private var content: some View {
+        if let reaction = item.reaction {
+            ReactionGlyph(reaction: reaction)
+        } else if let subject = item.details.subject, !subject.isEmpty {
+            Text(verbatim: subject).lineLimit(2)
         }
-    }
-
-    private var actor: String {
-        item.account?.handle ?? item.account?.displayName.plainText ?? String(localized: "Someone")
-    }
-
-    private var symbol: String {
-        switch item.kind {
-        case "mention": "at"
-        case "favourite": "star.fill"
-        case "boost": "arrow.2.squarepath"
-        case "follow", "follow_request", "follow_accepted": "person.badge.plus"
-        default: "bell"
+        if let excerpt = item.excerpt {
+            Text(verbatim: excerpt)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
         }
-    }
-
-    private func title(actor: String) -> LocalizedStringKey {
-        switch item.kind {
-        case "mention": "\(actor) mentioned you"
-        case "favourite" where additional > 0: "\(actor) and \(additional) more favourited your post"
-        case "boost" where additional > 0: "\(actor) and \(additional) more boosted your post"
-        case "favourite": "\(actor) favourited your post"
-        case "boost": "\(actor) boosted your post"
-        case "follow": "\(actor) followed you"
-        case "follow_request": "\(actor) requested to follow you"
-        case "follow_accepted": "\(actor) accepted your follow request"
-        case "reply_request": "\(actor) wants to reply"
-        case "quote_request": "\(actor) wants to quote your post"
-        case "boost_request": "\(actor) wants to boost your post"
-        case "interaction_accepted": "\(actor) approved your interaction"
-        case "interaction_rejected": "\(actor) declined your interaction"
-        case "poll_closed": "Voting has ended"
-        case "scheduled_status_failed": "Scheduled post could not be published"
-        case "event_invited": "\(actor) invited you to an event"
-        case "event_board_posted": "\(actor) posted on an event board"
-        case "voice_room_invited": "\(actor) invited you to a voice chat"
-        case "voice_room_started": "\(actor) started a voice chat"
-        case "account_moved": "\(actor) moved accounts"
-        case "reaction": "\(actor) reacted to your post"
-        case "quote": "\(actor) quoted your post"
-        case "status": "\(actor) posted"
-        default:
-            if item.account != nil {
-                "\(actor) · \(item.kind.replacingOccurrences(of: "_", with: " "))"
-            } else {
-                "\(item.kind.replacingOccurrences(of: "_", with: " ").capitalized)"
-            }
-        }
-    }
-}
-
-/// A notification without a status opens its actor, with the full profile available on the web.
-struct NotificationAccount: View {
-    let account: Account
-    @Environment(\.openAuthor) private var openAuthor
-    @Environment(\.socialModel) private var socialModel
-    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 72
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                Avatar(url: account.avatar)
-                    .frame(width: avatarSize, height: avatarSize)
-                RunsText(runs: account.displayName, textStyle: .title2)
-                    .accessibilityAddTraits(.isHeader)
-                if let handle = account.handle {
-                    HandleText(address: handle)
-                        .foregroundStyle(.secondary)
-                }
-                if let openAuthor, socialModel != nil {
-                    Button("View Profile") { openAuthor.open(account.id) }.buttonStyle(.bordered)
-                } else if let url = account.url, let scheme = url.scheme?.lowercased(),
-                    scheme == "https" || scheme == "http"
-                {
-                    Link("View Profile", destination: url)
-                        .buttonStyle(.bordered)
-                }
-            }
-            .padding()
-            .frame(maxWidth: .infinity)
-        }
-        .navigationTitle("Account")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -295,7 +295,8 @@ final class AccountIntegrationTests: XCTestCase {
             XCTAssertEqual(new.first { $0.kind == "favourite" }?.status?.post.id, post)
             XCTAssertEqual(new.first { $0.kind == "boost" }?.status?.post.id, post)
             XCTAssertEqual(new.first { $0.kind == "follow" }?.account?.handle, "@ren")
-            try await sync.readNotification(item.id, in: context)
+            let failed = try await sync.readNotifications([item.id], in: context)
+            XCTAssertTrue(failed.isEmpty)
             _ = try await waitFor("individual read") { snapshot in
                 snapshot.unreadCount == page.unreadCount - 1
                     && snapshot.items.contains { $0.id == item.id && $0.isRead }
