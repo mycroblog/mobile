@@ -203,7 +203,7 @@ fun SocialList(
     rows: FeedRows,
     actions: @Composable RowScope.() -> Unit = {},
     below: @Composable () -> Unit = {},
-    floatingActionButton: @Composable () -> Unit = {},
+    floatingActionButton: (@Composable () -> Unit)? = null,
     header: (LazyListScope.() -> Unit)? = null,
 ) {
     Scaffold(
@@ -214,12 +214,21 @@ fun SocialList(
                 navigationIcon = { if (up != null) NavigateUpButton(onClick = up) },
             )
         },
-        floatingActionButton = floatingActionButton,
+        floatingActionButton = { floatingActionButton?.invoke() },
         snackbarHost = { WriteFailures(context, model) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             below()
-            FeedPane(context, feed, model, empty, rows, header = header)
+            FeedPane(
+                context,
+                feed,
+                model,
+                empty,
+                rows,
+                // The last row can be scrolled clear of the button.
+                contentPadding = PaddingValues(bottom = if (floatingActionButton == null) 0.dp else 88.dp),
+                header = header,
+            )
         }
     }
 }

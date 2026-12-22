@@ -240,10 +240,10 @@ private fun CommunityFeed(
             }
         },
         below = { if (feed.kind == SocialKind.FOLLOWED_TAGS) FollowHashtag(reader, feed, model) },
-        floatingActionButton = {
-            if (create != null) {
+        floatingActionButton = create?.let {
+            {
                 ExtendedFloatingActionButton(
-                    text = { Text(stringResource(create)) },
+                    text = { Text(stringResource(it)) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     onClick = { creating = true },
                 )

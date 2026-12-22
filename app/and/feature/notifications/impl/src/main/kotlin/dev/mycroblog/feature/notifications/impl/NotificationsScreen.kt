@@ -136,7 +136,7 @@ internal fun NotificationsScreen(
     Scaffold(
         snackbarHost = {
             SnackbarHost(snackbars)
-            WriteFailures(context, social)
+            WriteFailures(context, social, rowsTell = true)
         },
         floatingActionButton = {
             if (actions?.account?.takeUnless { it.needsSignIn }?.context == context) {
