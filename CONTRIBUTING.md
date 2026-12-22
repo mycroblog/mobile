@@ -159,21 +159,43 @@ than the last upload for the platform, and a destination:
 
 The workflow has no push or pull request trigger. Set the deployment branch of each GitHub environment to `main`.
 
-Use environment secrets for the table below. Encode each file using `openssl base64 -A -in FILE` for a name
-ending in `_BASE64`. Keep the original files outside the repository. For a local build, replace that suffix
-with `_PATH` and supply the absolute file path. Passwords, IDs and the key alias are plain values.
+The workflow reads the signing files from Secret Manager, in the Google Cloud project `mycroblog`. It logs in with the
+OIDC token of GitHub Actions, and each GitHub environment may read only its own secrets.
+[mycroblog/infra](https://github.com/mycroblog/infra/blob/main/service/gcp/mobile-secrets.tf) manages the secrets and
+who reads them. A run takes the latest version, so adding a version replaces a value. Add a file as it is, not encoded,
+and keep the original files outside the repository:
 
-| Environment | Needed for a signed file | Additional secrets for `store` |
+```bash
+gcloud secrets versions add mobile-ios-distribution-p12 --project=mycroblog --data-file=FILE
+```
+
+For a local build, set the variables below: the absolute path of the file for a name ending in `_PATH`, and the value
+itself for the others.
+
+| Environment | Secret | Variable of a local build |
 | --- | --- | --- |
-| `beta-ios` | `IOS_DISTRIBUTION_P12_BASE64`, `IOS_DISTRIBUTION_PASSWORD`, `IOS_APP_PROFILE_BASE64`, `IOS_SHARE_PROFILE_BASE64`, `IOS_NOTIFICATION_PROFILE_BASE64` | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64` |
-| `beta-android` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | `PLAY_SERVICE_ACCOUNT_BASE64` |
+| `beta-ios` | `mobile-ios-distribution-p12` | `IOS_DISTRIBUTION_P12_PATH` |
+| `beta-ios` | `mobile-ios-distribution-password` | `IOS_DISTRIBUTION_PASSWORD` |
+| `beta-ios` | `mobile-ios-{adhoc,appstore}-app-profile` | `IOS_APP_PROFILE_PATH` |
+| `beta-ios` | `mobile-ios-{adhoc,appstore}-share-profile` | `IOS_SHARE_PROFILE_PATH` |
+| `beta-ios` | `mobile-ios-{adhoc,appstore}-notification-profile` | `IOS_NOTIFICATION_PROFILE_PATH` |
+| `beta-ios`, only for `store` | `mobile-asc-key` | `ASC_KEY_PATH` |
+| `beta-ios`, only for `store` | `mobile-asc-key-id` | `ASC_KEY_ID` |
+| `beta-ios`, only for `store` | `mobile-asc-issuer-id` | `ASC_ISSUER_ID` |
+| `beta-android` | `mobile-android-keystore` | `ANDROID_KEYSTORE_PATH` |
+| `beta-android` | `mobile-android-key-alias` | `ANDROID_KEY_ALIAS` |
+| `beta-android` | `mobile-android-store-password` | `ANDROID_STORE_PASSWORD` |
+| `beta-android` | `mobile-android-key-password` | `ANDROID_KEY_PASSWORD` |
 
-- **Firebase** takes no key: the workflow logs in with the OIDC token of GitHub Actions. Both environments have the
-  variables `FIREBASE_APP_ID`, `FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`; mycroblog/infra
-  manages the last two. iOS signs with the certificate of `beta-ios` and the Ad Hoc profiles of the same three
-  identifiers, in `IOS_ADHOC_APP_PROFILE_BASE64`, `IOS_ADHOC_SHARE_PROFILE_BASE64` and
-  `IOS_ADHOC_NOTIFICATION_PROFILE_BASE64`. A new device needs new profiles and a new build. Android signs with the
-  keystore of `beta-android`, whose certificate must be in assetlinks.json for sign-in.
+The key of the service account for Google Play is the one value still in GitHub: the secret
+`PLAY_SERVICE_ACCOUNT_BASE64` of `beta-android`, made with `openssl base64 -A -in FILE`, and only for `store`. A local
+build reads `PLAY_SERVICE_ACCOUNT_PATH`.
+
+- **Firebase** takes no key: the workflow logs in with the same OIDC token. Both environments have the variables
+  `FIREBASE_APP_ID`, `FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`; mycroblog/infra manages the
+  last two. The provider is also the one of the login to Secret Manager, for every destination. iOS signs with the
+  Ad Hoc profiles, and every other destination with those of the App Store. A new device needs new profiles and a new
+  build. The certificate of the Android keystore must be in assetlinks.json for sign-in.
 - **TestFlight** uses an Apple Distribution certificate with its private key in a password-protected P12.
   Create App Store profiles for `dev.mycroblog.app`, `dev.mycroblog.app.share` and
   `dev.mycroblog.app.notification-service`, respectively. All three use `group.dev.mycroblog.app`.
