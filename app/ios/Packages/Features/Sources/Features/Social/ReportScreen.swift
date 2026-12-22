@@ -79,8 +79,8 @@ struct ReportScreen: View {
                     if draft.reason == .violation {
                         ForEach(rules) { rule in
                             Toggle(isOn: selected(rule.id, in: $draft.rules)) {
-                                Text(verbatim: rule.text)
-                                if let hint = rule.hint { Text(verbatim: hint).font(.footnote) }
+                                EmojiText(rule.text)
+                                if let hint = rule.hint { EmojiText(hint).font(.footnote) }
                             }
                             .disabled(draft.rules.count >= 20 && !draft.rules.contains(rule.id))
                         }
@@ -206,7 +206,7 @@ private struct ReportedPost: View {
             VStack(alignment: .leading, spacing: 2) {
                 let text = post.filterLabel ?? post.displayedWarning?.plainText ?? post.content.plainText
                 if !text.isEmpty {
-                    Text(verbatim: String(text.prefix(150))).lineLimit(3)
+                    EmojiText(String(text.prefix(150))).lineLimit(3)
                 } else if post.media.isEmpty {
                     Text("Post without text")
                 } else {

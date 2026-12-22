@@ -186,7 +186,7 @@ private struct DescriptionView: View {
 
     var body: some View {
         ScrollView {
-            Text(verbatim: text)
+            EmojiText(text)
                 .font(.body)
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)

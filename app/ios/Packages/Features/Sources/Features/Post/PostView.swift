@@ -137,8 +137,8 @@ struct PostView: View {
             }
             if !isContentHidden {
                 if let article = post.article {
-                    Text(verbatim: article.title).font(isFocused ? .title.bold() : .headline)
-                    Text(verbatim: article.summary).foregroundStyle(.secondary)
+                    EmojiText(article.title).font(isFocused ? .title.bold() : .headline)
+                    EmojiText(article.summary).foregroundStyle(.secondary)
                     if isFocused && post.isSensitive && post.media.isEmpty {
                         Button(isMediaShown ? LocalizedStringKey("Hide Article") : "Show Article", action: toggleMedia)
                     }
@@ -192,7 +192,7 @@ struct PostView: View {
                 Button {
                     openLink(link.url)
                 } label: {
-                    Text(verbatim: link.title)
+                    EmojiText(link.title)
                 }
             }
         }
@@ -513,12 +513,12 @@ private struct PostLinkPreview: View {
                             .accessibilityLabel(Text(verbatim: card.alt ?? ""))
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: preview.title).font(.headline).lineLimit(2)
+                        EmojiText(preview.title).font(.headline).lineLimit(2)
                         if let summary = preview.summary {
-                            Text(verbatim: summary).font(.subheadline).lineLimit(4)
+                            EmojiText(summary).font(.subheadline).lineLimit(4)
                         }
                         if let site = preview.site {
-                            Text(verbatim: site).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            EmojiText(site).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .multilineTextAlignment(.leading)

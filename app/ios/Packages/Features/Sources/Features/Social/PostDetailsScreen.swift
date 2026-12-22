@@ -168,7 +168,7 @@ struct PostDetailsScreen: View {
                     Text("Translated by \(provider)").font(.caption).foregroundStyle(.secondary)
                 }
             } else if !entry.title.isEmpty {
-                Text(verbatim: entry.title).font(.headline)
+                EmojiText(entry.title).font(.headline)
             }
             if let date = entry.date {
                 Text(date, format: .dateTime.year().month().day().hour().minute().second())
@@ -176,13 +176,13 @@ struct PostDetailsScreen: View {
             }
             if !entry.warning.isEmpty {
                 DisclosureGroup {
-                    Text(verbatim: entry.body).textSelection(.enabled)
+                    EmojiText(entry.body).textSelection(.enabled)
                 } label: {
-                    Text(verbatim: entry.warning)
+                    EmojiText(entry.warning)
                 }
                 .id(entry.body)
             } else if !entry.body.isEmpty {
-                Text(verbatim: entry.body).textSelection(.enabled)
+                EmojiText(entry.body).textSelection(.enabled)
             }
         }
     }

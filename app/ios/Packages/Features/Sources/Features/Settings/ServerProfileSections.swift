@@ -33,10 +33,10 @@ struct ServerProfileSections: View {
                         .accessibilityLabel(Text(verbatim: server.imageAlt ?? ""))
                         .accessibilityHidden(server.imageAlt?.isEmpty != false)
                 }
-                Text(verbatim: server.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                EmojiText(server.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(verbatim: server.domain).foregroundStyle(.secondary)
                 if let text = server.introduction, !text.isEmpty {
-                    Text(verbatim: text).padding(.top, 4)
+                    EmojiText(text).padding(.top, 4)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 16) { statistics(server) }.fixedSize()
@@ -49,7 +49,7 @@ struct ServerProfileSections: View {
         if let closure = server.closure {
             Section {
                 Label("Server closure", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
-                if let message = closure.message { Text(verbatim: message) }
+                if let message = closure.message { EmojiText(message) }
                 LabeledContent("Service ends") { Text(closure.closesAt.formatted()) }
                 LabeledContent("Export deadline") { Text(closure.exportUntil.formatted()) }
             }
@@ -61,9 +61,9 @@ struct ServerProfileSections: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text((index + 1).formatted()).monospacedDigit().foregroundStyle(.tint)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: rule.text).font(.headline)
+                            EmojiText(rule.text).font(.headline)
                             if let hint = rule.hint, !hint.isEmpty {
-                                Text(verbatim: hint).foregroundStyle(.secondary)
+                                EmojiText(hint).foregroundStyle(.secondary)
                             }
                         }
                     }

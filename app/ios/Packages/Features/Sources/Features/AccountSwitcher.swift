@@ -142,7 +142,7 @@ struct AccountIdentity: View {
         HStack(spacing: 12) {
             AccountAvatar(account: account).frame(width: avatarSize, height: avatarSize)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: account.displayName).font(.headline)
+                EmojiText(account.displayName).font(.headline)
                 HandleText(address: account.address).font(.subheadline).foregroundStyle(.secondary)
                 if account.needsSignIn {
                     Text("Signed out by its server; notifications stopped. Tap to sign in again.")

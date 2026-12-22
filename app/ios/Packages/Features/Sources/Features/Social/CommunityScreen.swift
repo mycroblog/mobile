@@ -42,7 +42,7 @@ struct CommunityScreen: View {
                 model: model, kind: .tags, empty: "No followed hashtags.", symbol: "number",
                 load: { try await model.client.followedTags() }
             ) { (tag: FollowedTag) in
-                NavigationLink(value: SocialRoute.hashtag(tag.name)) { Text(verbatim: "#" + tag.name) }
+                NavigationLink(value: SocialRoute.hashtag(tag.name)) { EmojiText("#" + tag.name) }
                     .swipeActions(allowsFullSwipe: false) {
                         CommunityButton(
                             model: model, title: "Unfollow", action: .tag(tag.name, follow: false), destructive: true)
@@ -76,7 +76,7 @@ struct CommunityScreen: View {
             ) { item in
                 NavigationLink(value: SocialRoute.community(.announcement(item.id))) {
                     VStack(alignment: .leading) {
-                        if !item.title.isEmpty { Text(verbatim: item.title).font(.headline) }
+                        if !item.title.isEmpty { EmojiText(item.title).font(.headline) }
                         Text(item.published, style: .date)
                         if item.ended {
                             Text("Ended").foregroundStyle(.secondary)
@@ -369,7 +369,7 @@ private struct RequestRow: View {
                 if let warning = item.post.displayedWarning {
                     RunsText(runs: warning, textStyle: .subheadline)
                 } else if let article = item.post.article {
-                    Text(verbatim: article.title)
+                    EmojiText(article.title)
                 } else {
                     PostContentView(blocks: item.post.content)
                 }
@@ -398,7 +398,7 @@ private struct ReportRow: View {
             case .violation: Text("Server Rule Violation")
             case .other, nil: Text("Other")
             }
-            if !report.comment.isEmpty { Text(verbatim: report.comment) }
+            if !report.comment.isEmpty { EmojiText(report.comment) }
             if let event = report.event { NavigationLink("Event", value: SocialRoute.event(event)) }
             if let room = report.room { NavigationLink("Voice Room", value: SocialRoute.voice(room)) }
             ForEach(Array(report.statuses.enumerated()), id: \.element) { index, id in
@@ -415,7 +415,7 @@ private struct AnnouncementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !announcement.title.isEmpty { Text(verbatim: announcement.title).font(.headline) }
+            if !announcement.title.isEmpty { EmojiText(announcement.title).font(.headline) }
             Text(announcement.published, style: .date).font(.subheadline).foregroundStyle(.secondary)
             PostContentView(blocks: announcement.content)
             if let revised = announcement.revised, revised > announcement.published {

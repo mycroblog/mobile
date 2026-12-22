@@ -92,7 +92,7 @@ struct ProfileScreen: View {
                     ForEach(person.events) { event in
                         NavigationLink(value: SocialRoute.event(event.id)) {
                             VStack(alignment: .leading) {
-                                Text(verbatim: event.settings.title)
+                                EmojiText(event.settings.title)
                                 EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
                             }
                         }
@@ -234,7 +234,7 @@ struct ProfileScreen: View {
         if profile.locked { Label("Locked", systemImage: "lock") }
         if details.bot { Label("Automated account", systemImage: "gearshape") }
         if !details.badges.isEmpty {
-            Text(verbatim: details.badges.joined(separator: " · ")).font(.subheadline.bold())
+            EmojiText(details.badges.joined(separator: " · ")).font(.subheadline.bold())
         }
         if let joined = details.joined {
             Text("Joined \(joined, format: .dateTime.year().month().day())").font(.subheadline)
@@ -245,7 +245,7 @@ struct ProfileScreen: View {
         if !profile.bio.isEmpty { PostContentView(blocks: profile.bio) }
         ForEach(details.fields.indices, id: \.self) { index in
             VStack(alignment: .leading) {
-                Text(verbatim: details.fields[index].name).font(.subheadline.bold())
+                EmojiText(details.fields[index].name).font(.subheadline.bold())
                 PostContentView(blocks: details.fields[index].value)
             }
         }

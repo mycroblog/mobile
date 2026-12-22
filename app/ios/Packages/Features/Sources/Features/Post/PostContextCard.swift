@@ -38,7 +38,7 @@ struct PostContextCard: View {
                         if let handle = author.handle { Text(verbatim: handle).foregroundStyle(.secondary) }
                     }.lineLimit(1).truncationMode(.tail)
                 }
-                if !excerpt.isEmpty { Text(verbatim: excerpt).lineLimit(3) }
+                if !excerpt.isEmpty { EmojiText(excerpt).lineLimit(3) }
                 if mediaCount > 0 {
                     Label("\(mediaCount) attachments", systemImage: "paperclip").foregroundStyle(.secondary)
                 }

@@ -196,16 +196,20 @@ extension QueuedPost {
 
 extension PostDraft {
     /// What names the draft in a list: its title, warning or text, else what it holds.
-    var summary: Text {
+    @ViewBuilder var summary: some View {
         let title = article?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !title.isEmpty { return Text(verbatim: title) }
-        if !spoilerText.isEmpty { return Text(verbatim: spoilerText) }
-        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return Text(verbatim: text) }
-        if let poll {
-            let options = poll.options.filter { !$0.isEmpty }.joined(separator: " · ")
-            return Text("Poll: \(options)")
+        if !title.isEmpty {
+            EmojiText(title)
+        } else if !spoilerText.isEmpty {
+            EmojiText(spoilerText)
+        } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            EmojiText(text)
+        } else if let poll {
+            EmojiText(poll.options.filter { !$0.isEmpty }.joined(separator: " · ")) { Text("Poll: \($0)") }
+        } else if attachmentCount > 0 {
+            Text("\(attachmentCount) attachments")
+        } else {
+            Text("Empty draft").italic()
         }
-        if attachmentCount > 0 { return Text("\(attachmentCount) attachments") }
-        return Text("Empty draft").italic()
     }
 }

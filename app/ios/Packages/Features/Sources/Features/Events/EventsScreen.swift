@@ -94,7 +94,7 @@ private struct EventList: View {
             ForEach(rows.items) { event in
                 NavigationLink(value: SocialRoute.event(event.id)) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: event.settings.title).font(.headline)
+                        EmojiText(event.settings.title).font(.headline)
                         EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
                         RunsText(runs: event.organizer.displayName, textStyle: .subheadline)
                         if event.invited { Label("Invited", systemImage: "envelope") }
@@ -174,7 +174,7 @@ struct EventDates: View {
                 if let location = TimeZone(identifier: zone),
                     let name = location.nameWhenForeign(device: viewerZone)
                 {
-                    Text(verbatim: name).font(.caption).foregroundStyle(.secondary)
+                    EmojiText(name).font(.caption).foregroundStyle(.secondary)
                     dateLine.environment(\.timeZone, location).foregroundStyle(.secondary)
                 }
             }

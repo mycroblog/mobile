@@ -142,9 +142,9 @@ struct ArticlePreviewScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(verbatim: draft.article?.title ?? "").font(.title)
+                EmojiText(draft.article?.title ?? "").font(.title)
                 if let preview {
-                    Text(verbatim: preview.summary).foregroundStyle(.secondary)
+                    EmojiText(preview.summary).foregroundStyle(.secondary)
                     Text(
                         "\(preview.bytes) of \(preview.maxBytes) bytes · \(preview.images) of \(preview.maxImages) images"
                     )

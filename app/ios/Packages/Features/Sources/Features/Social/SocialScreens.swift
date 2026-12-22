@@ -449,7 +449,7 @@ struct SocialList<Header: View>: View {
         case .tag(let name, let count):
             NavigationLink(value: SocialRoute.hashtag(name)) {
                 VStack(alignment: .leading) {
-                    Text(verbatim: "#" + name).font(.headline)
+                    EmojiText("#" + name).font(.headline)
                     Text("\(count) posts").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -635,9 +635,9 @@ struct ConversationSummary: View {
             if text.isEmpty {
                 Text("Attachment")
             } else if conversation.latest.author.id == reader {
-                Text("You: \(text)")
+                EmojiText(text) { Text("You: \($0)") }
             } else {
-                Text(verbatim: text)
+                EmojiText(text)
             }
         }
         .font(.subheadline)

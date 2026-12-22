@@ -13,7 +13,7 @@ struct FeaturedTagsScreen: View {
         SettingsForm(model: model, load: { try await tools.featuredTags() }) { tags in
             Section {
                 ForEach(tags, id: \.self) { tag in
-                    Text(verbatim: "#" + tag)
+                    EmojiText("#" + tag)
                         .menuRowSeparator()
                         .contextMenu {
                             Button("Remove", systemImage: "trash", role: .destructive) { remove([tag]) }

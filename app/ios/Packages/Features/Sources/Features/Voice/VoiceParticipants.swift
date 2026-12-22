@@ -110,7 +110,7 @@ struct EmojiGlyph: View {
         if let emoji = catalog[code] {
             RunsText(runs: [ContentRun(content: .emoji(emoji))], textStyle: .title).lineLimit(1)
         } else {
-            Text(verbatim: code).font(code.hasPrefix(":") ? .footnote : .title).lineLimit(1)
+            EmojiText(code).font(code.hasPrefix(":") ? .footnote : .title).lineLimit(1)
         }
     }
 }
