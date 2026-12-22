@@ -26,13 +26,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.model.Account
-import dev.mycroblog.core.model.AccountButton
-import dev.mycroblog.core.model.AccountSection
+import dev.mycroblog.core.model.AccountToolFailure
 import dev.mycroblog.core.model.AccountTools
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.TimelineFailure
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -73,12 +71,10 @@ fun muteServerAction(context: ReaderContext, account: Account): List<MenuAction>
                     failure = null
                     scope.launch {
                         try {
-                            model.tools.apply(context, AccountSection.DOMAINS, "", AccountButton.MUTE, host)
+                            model.tools.muteDomain(context, host)
                             confirm = false
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            failure = TimelineFailure.Unexpected
+                        } catch (error: AccountToolFailure) {
+                            failure = error.failure
                         } finally {
                             busy = false
                         }

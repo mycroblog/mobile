@@ -5,7 +5,6 @@
     <string name="settings_change_server">Change server</string>
     <string name="settings_choose_server">Choose a server</string>
     <string name="settings_no_server">No server chosen</string>
-    <string name="settings_accounts_section">Accounts</string>
     <string name="settings_add_account">Add an account</string>
     <!-- %1$s is the account, such as @alice@example.social. -->
     <string name="settings_account_needs_sign_in">%1$s · Sign in again</string>

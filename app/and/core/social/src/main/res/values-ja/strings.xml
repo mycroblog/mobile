@@ -56,4 +56,5 @@
         <item quantity="other">%1$sさんとほか%2$d人</item>
     </plurals>
     <string name="notice_person">%1$sさん</string>
+    <string name="inline_emoji_directory_search">コードやカテゴリーで検索</string>
 </resources>

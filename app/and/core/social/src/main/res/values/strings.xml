@@ -59,4 +59,5 @@
         <item quantity="other">%1$s and %2$d others</item>
     </plurals>
     <string name="notice_person">%1$s</string>
+    <string name="inline_emoji_directory_search">Search by code or category</string>
 </resources>

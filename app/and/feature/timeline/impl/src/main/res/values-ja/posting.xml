@@ -53,8 +53,6 @@
     <string name="compose_sensitive_article">センシティブな記事</string>
     <string name="compose_search_failed">アカウントを検索できませんでした。通信状況を確認してください。</string>
     <string name="compose_redraft_failed">投稿を書き直せませんでした。コピーができている場合は、未送信の投稿にあります。</string>
-    <string name="language_search">言語を検索</string>
-    <string name="language_none">一致する言語はありません</string>
     <string name="audience_public">全員。公開タイムラインにも表示されます</string>
     <string name="audience_local">このサーバーの全員</string>
     <string name="audience_unlisted">全員。公開タイムラインには表示されません</string>

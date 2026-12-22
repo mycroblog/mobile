@@ -392,6 +392,7 @@ private fun ContextRoot(
             onNavigation = { state.navigate(NavigationEditorKey) },
             appIconSetting = { AppIconSetting() },
             context = reader,
+            shownContext = shown.context,
         )
         entry<NavigationEditorKey> {
             if (account != null) {
@@ -404,7 +405,7 @@ private fun ContextRoot(
             val context = shown.context
             if (context != null) {
                 shown.navigation?.funding?.let {
-                    FundingScreen(it, context, state.navigateUp(FundingKey))
+                    FundingScreen(it, context.origin, state.navigateUp(FundingKey), state::navigate)
                 }
             }
         }
@@ -483,6 +484,7 @@ private fun ContextRoot(
                 onAppSettings = { state.navigate(AppSettingsShortcutKey) },
                 onAddAccount = { state.navigate(ChooseServerKey) },
                 onSignIn = onSignIn,
+                navigate = state::navigate,
             )
         }
         SnackbarHost(

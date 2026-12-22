@@ -27,4 +27,6 @@
     <string name="poll_closed">終了</string>
     <string name="poll_closes">%1$sに終了</string>
     <string name="poll_own">自分の投票</string>
+    <string name="language_search">言語を検索</string>
+    <string name="language_none">一致する言語はありません</string>
 </resources>

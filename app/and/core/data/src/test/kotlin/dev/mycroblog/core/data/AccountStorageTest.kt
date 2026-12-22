@@ -165,6 +165,23 @@ class AccountStorageTest {
     }
 
     @Test
+    fun anExpiryIsToldOnceUntilTheReaderOpensTheAccountAgain() = runBlocking {
+        stored("""[{"origin":"$my","id":"$ALICE_ID","username":"alice","displayName":"Alice"}]""")
+        val accounts = repository()
+        suspend fun alice() = accounts.accounts.first().single()
+        val session = checkNotNull(accounts.session(alice().context))
+        session.validAccessToken()
+        assertFalse(alice().signInAsked)
+
+        accounts.signInAsked(alice().context)
+        session.validAccessToken()
+        assertTrue(alice().signInAsked)
+
+        accounts.show(alice())
+        assertFalse(alice().signInAsked)
+    }
+
+    @Test
     fun aRefreshShowsTheNewNameAndSettingsWithoutWaitingForAnotherServer() = runBlocking {
         stored(
             """[{"origin":"$silent","id":"1","username":"bob","displayName":"Bob"},""" +

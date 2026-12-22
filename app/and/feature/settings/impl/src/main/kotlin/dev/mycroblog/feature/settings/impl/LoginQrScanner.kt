@@ -7,39 +7,60 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
@@ -54,7 +75,7 @@ import kotlinx.coroutines.CompletableDeferred
 @Composable
 internal fun ScanLoginButton(enabled: Boolean, onReviewLogin: (String) -> Unit) {
     val focus = LocalFocusManager.current
-    var scanning by remember { mutableStateOf(false) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
     val open = rememberCameraAction { scanning = true }
     OutlinedButton(
         onClick = {
@@ -80,39 +101,87 @@ internal fun ScanLoginButton(enabled: Boolean, onReviewLogin: (String) -> Unit) 
     }
 }
 
+/** The camera over the whole window, with the area to hold the code in and what to do below it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LoginScanner(cancel: () -> Unit, review: (String) -> Unit) {
     Dialog(
         onDismissRequest = cancel,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        var error by remember { mutableStateOf<Int?>(null) }
-        Surface(Modifier.fillMaxSize()) {
+        LightSystemIcons()
+        var error by rememberSaveable { mutableStateOf<Int?>(null) }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            if (error == null) {
+                CameraPreview(Modifier.fillMaxSize()) { raw ->
+                    when {
+                        raw == null -> error = R.string.login_scan_unavailable
+                        LoginLink.parse(raw) == null -> error = R.string.login_scan_invalid
+                        else -> review(raw)
+                    }
+                }
+                AimingFrame(Modifier.fillMaxSize())
+            }
             Column(
-                Modifier.safeDrawingPadding(),
-                verticalArrangement = Arrangement.Center,
+                Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     stringResource(error ?: R.string.login_scan_help),
-                    Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
                 )
-                if (error == null) {
-                    CameraPreview(Modifier.weight(1f).fillMaxWidth()) { raw ->
-                        when {
-                            raw == null -> error = R.string.login_scan_unavailable
-                            LoginLink.parse(raw) == null -> error = R.string.login_scan_invalid
-                            else -> review(raw)
-                        }
-                    }
-                } else {
+                if (error !=
+                    null
+                ) {
                     Button(onClick = { error = null }) { Text(stringResource(R.string.login_scan_retry)) }
                 }
-                TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
             }
+            TopAppBar(
+                title = { Text(stringResource(R.string.login_scan)) },
+                navigationIcon = {
+                    IconButton(cancel) { Icon(Icons.Filled.Close, stringResource(R.string.login_scan_close)) }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                ),
+            )
         }
     }
 }
+
+/** The bars of the system lie on the camera picture, whatever the theme. */
+@Composable
+private fun LightSystemIcons() {
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+    }
+}
+
+/** Darkens the picture around the square to hold the code in. The whole picture is read all the same. */
+@Composable
+private fun AimingFrame(modifier: Modifier) {
+    Canvas(modifier) {
+        val side = size.minDimension * FRAME_PART
+        val frame = RoundRect(Rect(center, side / 2), CornerRadius(24.dp.toPx()))
+        val hole = Path().apply { addRoundRect(frame) }
+        clipPath(hole, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = SCRIM)) }
+        drawPath(hole, Color.White, style = Stroke(3.dp.toPx()))
+    }
+}
+
+private const val FRAME_PART = 0.6f
+private const val SCRIM = 0.5f
 
 @Composable
 private fun CameraPreview(modifier: Modifier, onResult: (String?) -> Unit) {

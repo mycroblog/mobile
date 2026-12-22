@@ -16,6 +16,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:social"))
     implementation(project(":feature:profile:api"))
     implementation(libs.coil.compose)
     implementation(libs.androidx.camera.camera2)
