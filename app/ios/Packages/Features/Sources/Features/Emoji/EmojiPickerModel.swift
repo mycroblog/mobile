@@ -168,8 +168,9 @@ final class EmojiPickerModel {
     @ObservationIgnored private var all: [EmojiSection] = []
 
     private var frequentRefs: [EmojiRef] {
-        let refs = refs(of: frequent)
-        return refs.isEmpty ? self.refs(of: FrequentEmoji.usual) : refs
+        let chosen = refs(of: frequent)
+        let usual = refs(of: FrequentEmoji.usual).filter { !chosen.contains($0) }
+        return chosen + usual.prefix(max(0, FrequentEmoji.usual.count - chosen.count))
     }
 
     private func refs(of values: [String]) -> [EmojiRef] {

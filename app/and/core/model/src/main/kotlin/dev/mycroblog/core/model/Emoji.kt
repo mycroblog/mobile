@@ -163,7 +163,8 @@ data class EmojiUse(val code: String, val score: Double, val at: Long) {
 /** Counts a choice of [code] at [now], and forgets the least used ones. */
 fun List<EmojiUse>.used(code: String, now: Long): List<EmojiUse> {
     val before = find { it.code == code }?.score(now) ?: 0.0
-    return (filterNot { it.code == code } + EmojiUse(code, before + 1, now)).byScore(now).take(KEPT_USES)
+    // The one just chosen stays, however little it counts yet.
+    return listOf(EmojiUse(code, before + 1, now)) + filterNot { it.code == code }.byScore(now).take(KEPT_USES - 1)
 }
 
 fun List<EmojiUse>.mostUsed(now: Long): List<String> = byScore(now).take(FREQUENT).map { it.code }

@@ -88,7 +88,7 @@ class EmojiBoardTest {
     }
 
     @Test
-    fun `the usual reactions come first until there are others`() {
+    fun `the usual reactions are there before any was chosen`() {
         show()
         compose.onNodeWithTag("quick-reaction-👍").performClick()
         compose.runOnIdle { assertEquals(listOf("👍"), chosen) }
@@ -100,7 +100,9 @@ class EmojiBoardTest {
         waitForText("Set 0")
         compose.onNodeWithTag("quick-reaction-:own_3:").performClick()
         compose.onNodeWithTag("quick-reaction-🎉").performClick()
-        compose.onNodeWithTag("quick-reaction-👍").assertDoesNotExist()
+        // The usual ones fill the row behind them.
+        compose.onNodeWithTag("quick-reaction-🥰").assertExists()
+        compose.onNodeWithTag("quick-reaction-😭").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf(":own_3:", "🎉"), chosen) }
     }
 

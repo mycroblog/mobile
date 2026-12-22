@@ -64,6 +64,7 @@ class EmojiTest {
         val uses = (1..300).fold(emptyList<EmojiUse>()) { uses, i -> uses.used(":e$i:", 0).used(":e$i:", 0) }
         assertEquals(32, uses.mostUsed(0).size)
         assertEquals(100, uses.size)
+        assertEquals(1, uses.used("🎉", 0).count { it.code == "🎉" })
     }
 
     @Test

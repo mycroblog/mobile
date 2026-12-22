@@ -235,7 +235,7 @@ internal fun pickerLanguage(): String {
 private fun pickerShelf(unicode: UnicodeEmoji, frequent: List<String>, server: ServerEmoji?, failed: Boolean) =
     EmojiShelf(
         buildList {
-            val known = frequent.ifEmpty { USUAL }.mapNotNull { code ->
+            val chosen = frequent.mapNotNull { code ->
                 when {
                     !code.startsWith(':') -> unicode.byCode[code]
 
@@ -245,7 +245,9 @@ private fun pickerShelf(unicode: UnicodeEmoji, frequent: List<String>, server: S
                     else -> EmojiChoice(code, code, image = "").takeUnless { failed }
                 }
             }
-            add(EmojiSection(EmojiCategory.FREQUENT, null, known))
+            val usual = USUAL.mapNotNull { unicode.byCode[it] } - chosen.toSet()
+            val missing = (USUAL.size - chosen.size).coerceAtLeast(0)
+            add(EmojiSection(EmojiCategory.FREQUENT, null, chosen + usual.take(missing)))
             if (server != null) {
                 addAll(server.sections)
             } else if (failed) {
@@ -505,7 +507,7 @@ private val EmojiCategory.label: Int
         EmojiCategory.FLAGS -> R.string.emoji_flags
     }
 
-/** The reactions to begin with, until the reader has chosen some. */
+/** The reactions that fill the first row while the reader has chosen fewer. */
 private val USUAL = listOf("👍", "❤️", "😂", "🎉", "🙏", "🔥", "🥰", "😭")
 private val EDGES = PaddingValues(horizontal = 4.dp)
 private const val HAND = "✋"

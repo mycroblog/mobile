@@ -132,14 +132,14 @@ import Testing
     @Test func theFrequentlyUsedAreKeptByAccountAndForgotten() {
         let defaults = Self.defaults()
         let mine = FrequentEmoji(key: "me", defaults: defaults)
-        #expect(mine.values() == FrequentEmoji.usual)
+        #expect(mine.values().isEmpty)
         mine.add("🍎")
         for number in 0..<150 { mine.add("\(number)") }
         #expect(mine.values().count == 32)
         #expect(FrequentEmoji(key: "me", defaults: defaults).values() == mine.values())
-        #expect(FrequentEmoji(key: "you", defaults: defaults).values() == FrequentEmoji.usual)
+        #expect(FrequentEmoji(key: "you", defaults: defaults).values().isEmpty)
         mine.forget()
-        #expect(FrequentEmoji(key: "me", defaults: defaults).values() == FrequentEmoji.usual)
+        #expect(FrequentEmoji(key: "me", defaults: defaults).values().isEmpty)
     }
 
     // MARK: The model
@@ -194,8 +194,10 @@ import Testing
         let source = Source(items: [Self.emoji("x")])
         let model = try await opened(source, frequent)
         let shown = model.page.sections[0].refs
-        #expect(shown.count == 2)
-        #expect(shown.first == .server(0))
+        let glyphs = shown.map { model.face($0, in: model.page.sections[0], tone: .none).identifier }
+        #expect(
+            glyphs == [":x:", "🍎", "👍", "❤️", "😂", "🎉", "🙏", "🔥"].map { "quick-reaction-" + $0 },
+            "The usual ones fill the row behind those that were chosen")
         #expect(model.choose(shown[1]) == "🍎")
         #expect(model.page.sections[0].refs == shown)
         #expect(frequent.values().first == "🍎")

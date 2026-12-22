@@ -36,7 +36,7 @@ nonisolated struct EmojiUses: Codable, Equatable, Sendable {
 
 /// The frequently used emoji of one account, kept on this device.
 @MainActor final class FrequentEmoji {
-    /// What is offered until something was chosen.
+    /// What fills the first row while fewer were chosen.
     nonisolated static let usual = ["👍", "❤️", "😂", "🎉", "🙏", "🔥", "🥰", "😭"]
 
     private let defaults: UserDefaults
@@ -52,10 +52,9 @@ nonisolated struct EmojiUses: Codable, Equatable, Sendable {
             .flatMap { try? JSONDecoder().decode(EmojiUses.self, from: $0) } ?? EmojiUses()
     }
 
-    /// Emoji of Unicode without their tone, and codes of the server's, in the order of the picker.
+    /// What was chosen most: emoji of Unicode without their tone, and codes of the server's.
     func values(now: Date = .now) -> [String] {
-        let ranked = uses.ranked(at: now)
-        return ranked.isEmpty ? Self.usual : Array(ranked.prefix(EmojiUses.shown))
+        Array(uses.ranked(at: now).prefix(EmojiUses.shown))
     }
 
     func add(_ value: String, now: Date = .now) {
