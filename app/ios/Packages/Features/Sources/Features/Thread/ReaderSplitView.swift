@@ -91,6 +91,8 @@ struct ReaderSplitView: View {
                 open: { id in
                     if let account = model.item(id)?.profileID {
                         navigation.openCommunity(.profile(account))
+                    } else if let event = model.item(id)?.eventID {
+                        navigation.openCommunity(.event(event))
                     } else {
                         navigation.open(id)
                     }
@@ -104,10 +106,16 @@ struct ReaderSplitView: View {
             get: { navigation.communityPath },
             set: { if navigation.community?.root == page { navigation.communityPath = $0 } })
         return NavigationStack(path: path) {
-            CommunityScreen(model: social, page: page)
-                .navigationDestination(for: SocialRoute.self) { route in
-                    SocialDetail(route: route, model: social, session: session)
+            Group {
+                if case .event(let id) = page {
+                    EventDetailScreen(session: session, account: social.account, id: id)
+                } else {
+                    CommunityScreen(model: social, page: page)
                 }
+            }
+            .navigationDestination(for: SocialRoute.self) { route in
+                SocialDetail(route: route, model: social, session: session)
+            }
         }
         .environment(\.openSocial, OpenSocial { path.wrappedValue.append($0) })
         .environment(\.openAuthor, OpenAuthor { path.wrappedValue.append(.profile($0)) })
@@ -142,8 +150,9 @@ struct ReaderSplitView: View {
     @ViewBuilder private func notificationDetail(_ model: NotificationsModel) -> some View {
         if let selection = navigation.selection {
             if let item = model.item(selection) {
-                if let id = item.eventID, let account = session.account(of: model.context) {
-                    EventDetailScreen(session: session, account: account, id: id)
+                if let id = item.eventID, session.social(in: model.context) != nil {
+                    // An alert selects the notification itself; the event brings its own stack.
+                    ProgressView().task { navigation.openCommunity(.event(id)) }
                 } else if let id = item.voiceRoomID, let account = session.account(of: model.context) {
                     VoiceRoomScreen(session: session, account: account, id: id)
                 } else if let section = item.accountSection, let account = session.account(of: model.context),

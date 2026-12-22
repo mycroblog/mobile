@@ -86,6 +86,10 @@ struct StoredSocialFeeds: SocialFeeds {
     ) async throws {
         try await sync.store.saveSocial(records, as: kind, replacing: replacing, in: context)
     }
+
+    func forget(_ kind: SocialRecordKind, id: String) async throws {
+        try await sync.store.forgetSocial(kind, id: id, in: context)
+    }
 }
 
 extension TimelineStore {
@@ -127,6 +131,14 @@ extension TimelineStore {
                         context.key, kind.rawValue, row.0, position, row.1, Date.now.timeIntervalSince1970,
                     ])
             }
+        }
+    }
+
+    func forgetSocial(_ kind: SocialRecordKind, id: String, in context: ReaderContext) async throws {
+        try await writer.write { db in
+            try db.execute(
+                sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ? AND id = ?",
+                arguments: [context.key, kind.rawValue, id])
         }
     }
 

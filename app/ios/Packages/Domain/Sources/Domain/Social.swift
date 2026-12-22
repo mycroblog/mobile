@@ -107,6 +107,7 @@ public enum SocialFeed: Hashable, Sendable, Codable {
     case list(String)
     case members(String)
     case blocks, mutes, followRequests
+    case eventBoard(String)
 }
 
 public struct Conversation: Hashable, Sendable, Identifiable {
@@ -315,6 +316,8 @@ extension SocialService {
 /// What the store keeps of an account besides its feeds.
 public enum SocialRecordKind: String, Sendable, Hashable {
     case relationship, profile, lists, tags, filters, announcements
+    /// One event by its ID, and the lists of the upcoming ones and of those the reader organizes.
+    case event, events, ownEvents
 }
 
 public struct SocialRecord<Value: Codable & Equatable & Sendable>: Equatable, Sendable {
@@ -342,6 +345,8 @@ public protocol SocialFeeds: Sendable {
     func save<Value: Codable & Equatable & Sendable>(
         _ records: [SocialRecord<Value>], as kind: SocialRecordKind, replacing: Bool
     ) async throws
+    /// Forgets one record, after the server said that it is gone.
+    func forget(_ kind: SocialRecordKind, id: String) async throws
     func markRead(_ id: String) async throws -> Conversation
     func hide(_ id: String) async throws
 }

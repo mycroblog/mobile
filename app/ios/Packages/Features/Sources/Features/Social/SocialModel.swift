@@ -3,6 +3,13 @@ import Foundation
 import Observation
 
 /// A reader's open destinations contain IDs only. The same account in another window has its own stack.
+/// The screens of one event under its page.
+enum EventPart: Codable, Hashable, Sendable {
+    case attendees, invitations, dates, board
+    /// The votes for one date.
+    case ballots(String)
+}
+
 enum SocialRoute: Codable, Hashable, Sendable {
     case tab(TopLevelDestination)
     case profile(String)
@@ -13,6 +20,7 @@ enum SocialRoute: Codable, Hashable, Sendable {
     case community(CommunityRoute)
     case voice(String)
     case event(String)
+    case eventPart(String, EventPart)
     case thread(String)
     case conversation(String)
 }
@@ -286,7 +294,7 @@ final class SocialModel {
 extension SocialFeed {
     var displaysPosts: Bool {
         switch self {
-        case .posts, .accountPosts, .hashtag, .bookmarks, .favourites, .list: true
+        case .posts, .accountPosts, .hashtag, .bookmarks, .favourites, .list, .eventBoard: true
         case .accounts, .tags, .followers, .following, .conversations, .members, .blocks, .mutes, .followRequests: false
         }
     }
@@ -426,6 +434,7 @@ enum CommunityRoute: Sendable, Hashable, Codable {
     case notificationRequest(String)
     case lists, moderation
     case profile(String)
+    case event(String)
     case list(String)
     case members(String)
     case addMember(String)

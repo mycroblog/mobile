@@ -6,16 +6,52 @@ struct EventDetailScreen: View {
     let session: ReaderSession
     let account: SignedInAccount
     let id: String
+
+    var body: some View {
+        EventLoader(session: session, account: account, id: id) { detail, event, _ in
+            EventContents(detail: detail, event: event, session: session, account: account)
+        }
+        .navigationTitle("Event")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// A screen under the page of an event, which opens by itself when the scene is restored.
+struct EventPartScreen: View {
+    let session: ReaderSession
+    let account: SignedInAccount
+    let id: String
+    let part: EventPart
+
+    var body: some View {
+        EventLoader(session: session, account: account, id: id) { detail, event, model in
+            switch part {
+            case .attendees: EventPeopleScreen(detail: detail, people: .attendees)
+            case .invitations: EventPeopleScreen(detail: detail, people: .invitations)
+            case .dates: EventCandidatesScreen(detail: detail)
+            case .ballots(let candidate):
+                EventPeopleScreen(detail: detail, people: .ballots(candidate: candidate, filter: nil))
+            case .board: EventBoardScreen(event: event, model: model)
+            }
+        }
+    }
+}
+
+private struct EventLoader<Content: View>: View {
+    let session: ReaderSession
+    let account: SignedInAccount
+    let id: String
+    @ViewBuilder let content: (EventDetail, EventInfo, SocialModel) -> Content
     @State private var detail: EventDetail?
     @State private var unavailable = false
 
     var body: some View {
         Group {
-            if let detail, detail.id == id {
+            if let detail, detail.id == id, let model = session.social(in: account.context) {
                 if let event = detail.event {
-                    EventContents(detail: detail, event: event, session: session, account: account)
+                    content(detail, event, model)
                 } else if let error = detail.error {
-                    SocialFailure(message: error) { Task { await detail.refresh() } }
+                    FailureView(message: error) { await detail.refresh() }
                 } else {
                     ProgressView()
                 }
@@ -25,17 +61,17 @@ struct EventDetailScreen: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Event")
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: id) {
-            guard let client = (session.accountManager as? any EventAccounts)?.eventService(for: account) else {
+            guard let client = (session.accountManager as? any EventAccounts)?.eventService(for: account),
+                let model = session.social(in: account.context)
+            else {
                 unavailable = true
                 return
             }
-            let model = detail?.id == id ? detail : nil
-            let current = model ?? EventDetail(id: id, client: client)
+            let known = detail?.id == id ? detail : nil
+            let current = known ?? EventDetail(id: id, client: client, feeds: model.feeds)
             detail = current
-            await current.refresh()
+            await current.follow()
         }
     }
 }
@@ -77,7 +113,7 @@ private struct EventContents: View {
         .refreshable { await detail.refresh() }
         .sheet(isPresented: $editing) {
             EventEditor(client: detail.client, event: event, hostsVoice: account.hostsVoice) { updated in
-                detail.replace(with: updated)
+                Task { await detail.replace(with: updated) }
                 editing = false
             }
         }
@@ -144,9 +180,7 @@ private struct EventContents: View {
             if event.hasDate {
                 Button("Add to Calendar", systemImage: "calendar.badge.plus") { scheduling = true }
             }
-            NavigationLink {
-                EventCandidatesScreen(detail: detail)
-            } label: {
+            NavigationLink(value: SocialRoute.eventPart(event.id, .dates)) {
                 Label(
                     event.state == .unscheduled ? LocalizedStringKey("Vote on Dates") : "Date Poll",
                     systemImage: "calendar")
@@ -204,9 +238,7 @@ private struct EventContents: View {
                 LabeledContent("RSVP") { Text(answer.label) }
             }
             if event.answer != nil && event.approved { Label("Approved", systemImage: "checkmark.circle") }
-            NavigationLink {
-                EventPeopleScreen(detail: detail, people: .attendees)
-            } label: {
+            NavigationLink(value: SocialRoute.eventPart(event.id, .attendees)) {
                 LabeledContent("Attendees") {
                     if event.settings.capacity > 0 {
                         Text("\(event.goingCount) of \(event.settings.capacity) going")
@@ -216,9 +248,7 @@ private struct EventContents: View {
                 }
             }
             if event.canReadBoard {
-                NavigationLink {
-                    EventBoardScreen(detail: detail, session: session, account: account)
-                } label: {
+                NavigationLink(value: SocialRoute.eventPart(event.id, .board)) {
                     Label("Event Board", systemImage: "text.bubble")
                 }
             }
@@ -266,7 +296,7 @@ private struct EventContents: View {
 
     private var management: some View {
         Section("Manage Event") {
-            NavigationLink("Invitations") { EventPeopleScreen(detail: detail, people: .invitations) }
+            NavigationLink("Invitations", value: SocialRoute.eventPart(event.id, .invitations))
             Button("Edit Event", systemImage: "pencil") { editing = true }
             if event.organizerAccess {
                 Button("Cancel Event", role: .destructive) { canceling = true }

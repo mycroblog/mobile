@@ -49,6 +49,12 @@ final class PagedRows<Item: Identifiable & Sendable> {
         }
     }
 
+    /// Shows what the store has until the first page is read.
+    func show(stored: [Item]) {
+        guard pages == 0, items.isEmpty else { return }
+        items = stored
+    }
+
     /// Empties the list for another question, whose answer is loaded next.
     func reset() {
         generation += 1
@@ -76,40 +82,70 @@ final class PagedRows<Item: Identifiable & Sendable> {
     }
 }
 
+/// One event as the store has it. The screens under the event's page each follow it on their own, so that what one of
+/// them changes shows in the others.
 @Observable
 final class EventDetail {
     let id: String
     let client: any EventService
+    private let feeds: (any SocialFeeds)?
     private(set) var event: EventInfo?
     /// The change on its way, which the controls that send others wait for.
     private(set) var sending: EventMutation?
     var busy: Bool { sending != nil }
+    /// Grows whenever the lists under the event may have changed.
     private(set) var revision = 0
     var error: String?
+    /// Grows with each change after the stored event, which an earlier read must not undo.
+    private var changes = 0
 
-    init(id: String, client: any EventService) {
+    init(id: String, client: any EventService, feeds: (any SocialFeeds)? = nil) {
         self.id = id
         self.client = client
+        self.feeds = feeds
+    }
+
+    /// Shows the stored event at once, reads it from the server beside that, and follows the store.
+    func follow() async {
+        async let current: Void = refresh()
+        if let feeds {
+            do {
+                for try await records in feeds.records(.event, id: id, as: EventInfo.self) {
+                    guard !Task.isCancelled else { break }
+                    guard let stored = records.first?.value, stored != event else { continue }
+                    if event != nil { changes += 1 }
+                    event = stored
+                    revision += 1
+                }
+            } catch {}
+        }
+        await current
     }
 
     func refresh() async {
         guard !busy else { return }
-        let known = revision
+        let known = changes
         do {
             let value = try await client.event(id)
-            guard !Task.isCancelled, revision == known, !busy else { return }
-            replace(with: value)
+            guard !Task.isCancelled, changes == known, !busy else { return }
+            if value == event { error = nil } else { await replace(with: value) }
         } catch {
-            if case TimelineLoadError.notFound = error { event = nil }
-            if !Task.isCancelled { self.error = socialError(error) }
+            guard !Task.isCancelled else { return }
+            if case TimelineLoadError.notFound = error {
+                event = nil
+                try? await feeds?.forget(.event, id: id)
+            }
+            self.error = socialError(error)
         }
     }
 
-    func replace(with event: EventInfo) {
+    func replace(with event: EventInfo) async {
         guard event.id == id else { return }
         self.event = event
+        changes += 1
         revision += 1
         error = nil
+        try? await feeds?.save([SocialRecord(id: id, value: event)], as: .event, replacing: false)
     }
 
     func perform(_ action: EventMutation) async throws {
@@ -118,8 +154,9 @@ final class EventDetail {
         defer { sending = nil }
         let result = try await client.changeEvent(id, action, key: UUID().uuidString)
         if let result {
-            replace(with: result)
+            await replace(with: result)
         } else {
+            changes += 1
             revision += 1
             error = nil
         }

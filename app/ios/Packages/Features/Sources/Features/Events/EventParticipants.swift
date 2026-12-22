@@ -253,9 +253,7 @@ private struct EventCandidateSection: View {
             } else if let vote = candidate.vote {
                 LabeledContent("Your Vote") { Text(vote.label) }
             }
-            NavigationLink {
-                EventPeopleScreen(detail: detail, people: .ballots(candidate: candidate.id, filter: nil))
-            } label: {
+            NavigationLink(value: SocialRoute.eventPart(detail.id, .ballots(candidate.id))) {
                 Text("\(candidate.yes) yes · \(candidate.maybe) maybe · \(candidate.no) no")
             }
             if managing {

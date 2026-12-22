@@ -13,25 +13,28 @@ struct EventsScreen: View {
     var body: some View {
         Group {
             if let client {
-                EventList(client: client, organizer: own ? account.accountID : nil, own: $own)
-                    .id(own)
-                    .toolbar {
-                        if account.createsEvents != false {
-                            ToolbarItem(placement: .primaryAction) {
-                                Button("New Event", systemImage: "calendar.badge.plus") { creating = true }
-                            }
-                        }
-                        ToolbarItem(placement: .secondaryAction) {
-                            Button("Event Reminders", systemImage: "bell") { reminders = true }
-                        }
-                    }
-                    .sheet(isPresented: $creating) {
-                        EventEditor(client: client, event: nil, hostsVoice: account.hostsVoice) { event in
-                            creating = false
-                            openSocial?.open(.event(event.id))
+                EventList(
+                    client: client, feeds: session.social(in: account.context)?.feeds,
+                    organizer: own ? account.accountID : nil, own: $own
+                )
+                .id(own)
+                .toolbar {
+                    if account.createsEvents != false {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("New Event", systemImage: "calendar.badge.plus") { creating = true }
                         }
                     }
-                    .sheet(isPresented: $reminders) { EventRemindersScreen(client: client) }
+                    ToolbarItem(placement: .secondaryAction) {
+                        Button("Event Reminders", systemImage: "bell") { reminders = true }
+                    }
+                }
+                .sheet(isPresented: $creating) {
+                    EventEditor(client: client, event: nil, hostsVoice: account.hostsVoice) { event in
+                        creating = false
+                        openSocial?.open(.event(event.id))
+                    }
+                }
+                .sheet(isPresented: $reminders) { EventRemindersScreen(client: client) }
             } else {
                 ContentUnavailableView("Events Unavailable", systemImage: "calendar.badge.exclamationmark")
             }
@@ -43,6 +46,7 @@ struct EventsScreen: View {
 
 private struct EventList: View {
     let client: any EventService
+    let feeds: (any SocialFeeds)?
     let organizer: String?
     @Binding var own: Bool
     @State private var rows = PagedRows<EventInfo>()
@@ -72,12 +76,30 @@ private struct EventList: View {
             )
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
-        .task { await load(false) }
+        .task {
+            await showStored()
+            await load(false)
+        }
         .refreshable { await load(false) }
+    }
+
+    private var kind: SocialRecordKind { organizer == nil ? .events : .ownEvents }
+
+    private func showStored() async {
+        guard rows.pages == 0, let feeds else { return }
+        do {
+            for try await records in feeds.records(kind, id: nil, as: EventInfo.self) {
+                return rows.show(stored: records.map(\.value))
+            }
+        } catch {}
     }
 
     private func load(_ more: Bool) async {
         await rows.load(more: more) { try await client.events(organizer: organizer, cursor: $0) }
+        guard rows.error == nil, !Task.isCancelled, let feeds else { return }
+        let records = rows.items.map { SocialRecord(id: $0.id, value: $0) }
+        try? await feeds.save(records, as: kind, replacing: true)
+        try? await feeds.save(records, as: .event, replacing: false)
     }
 }
 
