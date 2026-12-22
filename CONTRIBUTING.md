@@ -187,7 +187,7 @@ with `_PATH` and supply the absolute file path. Passwords, IDs and the key alias
   [assetlinks.json](https://mobile.mycroblog.dev/.well-known/assetlinks.json) before testing sign-in.
   Include the Play fingerprint alongside existing fingerprints if it differs.
 
-The login files on `mobile.mycroblog.dev` are static and independent of the push relay (ADR-0004 §4).
+The login files on `mobile.mycroblog.dev` come from `site/`, independent of the push relay (ADR-0004 §4).
 The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`
 environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile. Android uses
 `app/and/app/src/main/res/values/firebase_local.xml` when present. The workflow builds without Firebase
