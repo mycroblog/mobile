@@ -22,6 +22,8 @@
     <string name="sign_in_refused">サーバーがログインを拒否しました。時間をおいてお試しください。</string>
     <string name="sign_in_refused_reason">サーバーがログインを拒否しました。理由：%1$s</string>
     <string name="share_choose_account">投稿するアカウントを選択</string>
+    <string name="share_open">mycroblogを開く</string>
+    <string name="share_sign_in_again">再ログイン</string>
     <string name="share_close">閉じる</string>
     <string name="share_sign_in">共有するには、先にmycroblogにログインしてください。</string>
     <string name="share_invalid">共有内容を開けませんでした。テキスト、リンク、または画像・動画・音声ファイルを合計4件まで共有できます。</string>

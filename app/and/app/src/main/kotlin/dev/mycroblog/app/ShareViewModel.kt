@@ -87,10 +87,12 @@ class ShareViewModel @Inject constructor(private val accounts: Accounts, private
         }
     }
 
-    fun cancel() {
+    /** Gives the share up. With an [account] the app shows it next, to sign in to it again. */
+    fun cancel(account: SignedInAccount? = null) {
         viewModelScope.launch {
             work?.cancelAndJoin()
             shareId?.let { shares.cancel(it) }
+            if (account != null) accounts.show(account)
             closed = true
         }
     }
