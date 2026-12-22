@@ -2,6 +2,7 @@ package dev.mycroblog.feature.profile.impl
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
@@ -32,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.FailureBanner
-import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.NavigateUpButton
@@ -105,14 +105,6 @@ internal fun ProfileScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             val failure = load.failure
-            if (profile == null) {
-                if (failure == null) {
-                    LoadingState()
-                } else {
-                    FailureState(failure, { model.refresh(reader, person, false) })
-                }
-                return@Column
-            }
             // Below, the posts tell of their own failure, which has the same cause when both have one.
             if (failure != null && model.load(reader, feed).failure == null) {
                 FailureBanner(failure, { model.refresh(reader, person, false) })
@@ -129,7 +121,11 @@ internal fun ProfileScreen(
                 list,
                 header = {
                     item(key = "person", contentType = "person") {
-                        ProfileHeader(reader, profile, model, navigate) { actions?.edit() }
+                        if (profile != null) {
+                            ProfileHeader(reader, profile, model, navigate) { actions?.edit() }
+                        } else if (failure == null) {
+                            LoadingState(Modifier.height(HeaderHeight))
+                        }
                     }
                     stickyHeader(key = "tabs", contentType = "tabs") {
                         PrimaryScrollableTabRow(scopes.indexOf(scope), edgePadding = 0.dp) {
@@ -154,6 +150,9 @@ internal fun ProfileScreen(
         }
     }
 }
+
+/** The room for a person of whom nothing is known yet, so that the posts below them move little when they come. */
+private val HeaderHeight = 240.dp
 
 /** A list that was not read yet starts where the shown one leaves the header, so that the tabs stay in place. */
 private fun LazyListState.follow(shown: LazyListState) {

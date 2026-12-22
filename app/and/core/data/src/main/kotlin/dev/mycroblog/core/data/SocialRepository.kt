@@ -4,6 +4,7 @@ import dev.mycroblog.core.api.ApiJson
 import dev.mycroblog.core.api.RetryAfterRecorder
 import dev.mycroblog.core.api.client.AccountsClient
 import dev.mycroblog.core.api.client.ConversationsClient
+import dev.mycroblog.core.api.client.EventsClient
 import dev.mycroblog.core.api.client.InstanceClient
 import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
@@ -28,6 +29,7 @@ import dev.mycroblog.core.model.CommunityItem
 import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostRecord
+import dev.mycroblog.core.model.ProfileDetails
 import dev.mycroblog.core.model.ProfileDraft
 import dev.mycroblog.core.model.ProfileScope
 import dev.mycroblog.core.model.ReaderContext
@@ -41,6 +43,7 @@ import dev.mycroblog.core.model.SocialProfile
 import dev.mycroblog.core.model.SocialRelation
 import dev.mycroblog.core.model.SocialTag
 import dev.mycroblog.core.model.Socials
+import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelineLoad
 import dev.mycroblog.core.model.TimelinePost
@@ -52,6 +55,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -84,18 +88,24 @@ class SocialRepository @Inject constructor(
         val followers: Int?,
         val following: Int?,
         val source: String?,
-        val details: dev.mycroblog.core.model.ProfileDetails = dev.mycroblog.core.model.ProfileDetails(),
+        val details: ProfileDetails = ProfileDetails(),
         val editor: ProfileDraft? = null,
     )
 
     override fun observe(context: ReaderContext, feed: SocialFeed): Flow<SocialPage> {
         val rows = dao.socialRows(context.key, feed.key)
-        val cached = if (feed.kind == SocialKind.MESSAGES) {
-            rows.combine(dao.participants(context.key)) { stored, people ->
+        val cached = when (feed.kind) {
+            SocialKind.MESSAGES -> rows.combine(dao.participants(context.key)) { stored, people ->
                 page(feed, stored, people.mapNotNull { authors.decode(it.data) }.associateBy { it.id })
             }
-        } else {
-            rows.map { page(feed, it) }
+
+            // Until the profile was read, the person is known as the author of a post or from a list.
+            SocialKind.ACCOUNT -> rows.combine(dao.accountData(context.key, feed.value)) { stored, person ->
+                val page = page(feed, stored)
+                if (page.profile != null) page else page.copy(profile = person?.let(authors::decode)?.let(::known))
+            }
+
+            else -> rows.map { page(feed, it) }
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
         when (feed.kind) {
             SocialKind.LIST_POSTS, SocialKind.ANNOUNCEMENTS,
@@ -109,6 +119,18 @@ class SocialRepository @Inject constructor(
             followEvents(context, feed)
         }.flowOn(Dispatchers.Default)
     }
+
+    private fun known(account: Account) = SocialProfile(
+        account,
+        emptyList(),
+        null,
+        null,
+        null,
+        account.displayName.filterIsInstance<TextRun>().joinToString("") {
+            it.text
+        },
+        null,
+    )
 
     private suspend fun followEvents(context: ReaderContext, feed: SocialFeed) {
         accounts.accountStreams.socialEvents.collect { (reader, event) ->
@@ -339,6 +361,7 @@ class SocialRepository @Inject constructor(
      */
     private suspend fun read(context: ReaderContext, feed: SocialFeed, reason: Read): TimelineLoad =
         request(context) { client ->
+            if (feed.kind == SocialKind.ACCOUNT) return@request readProfile(client, context, feed)
             val before = dao.social(context.key, feed.key)
             val known = before.drop(1).mapTo(mutableSetOf()) { it.id }
             val older = reason == Read.OLDER
@@ -386,11 +409,92 @@ class SocialRepository @Inject constructor(
             }
         }
 
+    /**
+     * Reads the person of [feed] and what else there is to say about them, side by side. The person is stored as soon
+     * as the server answered who they are, and each other part when it comes. One that fails leaves what is known.
+     */
+    private suspend fun readProfile(client: HttpClient, context: ReaderContext, feed: SocialFeed): Unit =
+        coroutineScope {
+            val id = UUID.fromString(feed.value)
+            val self = context.accountId == feed.value
+            val users = AccountsClient(client)
+            val before = dao.social(context.key, feed.key).firstOrNull()
+            val person = async { users.getAccount(id) }
+            val relation = if (self) null else async { users.getRelationships(listOf(id)) }
+            val owner = if (self) async { users.verifyAccountCredentials() } else null
+            val instance = if (self) async { InstanceClient(client).getInstance() } else null
+            val events = async { EventsClient(client).listEvents(limit = 3, organizerId = id) }
+            val profile = person.await().socialResult()
+            store(context, feed, profile)
+            coroutineScope {
+                launch {
+                    val upcoming = events.await().orNull()?.items?.map { it.profileEvent() } ?: return@launch
+                    if (profile.unavailable == true || profile.moved != null) return@launch
+                    editProfile(context, feed) { it.copy(details = it.details.copy(events = upcoming)) }
+                }
+                launch {
+                    val answer = relation?.await()?.orNull()?.items?.find { it.id == id } ?: return@launch
+                    accounts.writeIfSignedIn(context) {
+                        val row = dao.social(context.key, feed.key).firstOrNull() ?: return@writeIfSignedIn
+                        // An action of the reader meanwhile knows better.
+                        if (row.relation == before?.relation) {
+                            dao.setSocial(listOf(row.copy(relation = answer.encoded())))
+                        }
+                    }
+                }
+                launch {
+                    val own = owner?.await()?.orNull() ?: return@launch
+                    editProfile(context, feed) {
+                        it.copy(
+                            source = own.source.note,
+                            details = it.details.copy(posts = own.statusesCount, requests = own.followRequestsCount),
+                            editor = own.profileDraft().copy(aiPolicy = it.editor?.aiPolicy),
+                        )
+                    }
+                    val policy = instance?.await()?.orNull()?.aiUsage?.value ?: return@launch
+                    editProfile(context, feed) { it.copy(editor = it.editor?.copy(aiPolicy = policy)) }
+                }
+            }
+            // Without these the reader cannot act on the profile, so the screen offers to try again.
+            relation?.await()?.socialResult()
+            owner?.await()?.socialResult()
+            Unit
+        }
+
+    private suspend fun store(context: ReaderContext, feed: SocialFeed, person: ApiAccount) {
+        val account = person.toAccount()
+        accounts.writeIfSignedIn(context) {
+            val row = dao.social(context.key, feed.key).firstOrNull()
+                ?: SocialEntity(context.key, feed.key, -1, "", accountId = feed.value)
+            val known = json.stored<ProfileInfo>(row.metadata)
+            val info = ProfileInfo(
+                person.displayName,
+                PostContentParser.parseHtml(person.note, account.emojis),
+                person.followersCount,
+                person.followingCount,
+                known?.source,
+                person.details(known?.details ?: ProfileDetails()),
+                known?.editor,
+            )
+            dao.upsertAccounts(listOf(account.toEntity(context)))
+            dao.setSocial(
+                listOf(row.copy(metadata = json.encodeToString(info), loadedAt = System.currentTimeMillis())),
+            )
+        }
+    }
+
+    private suspend fun editProfile(context: ReaderContext, feed: SocialFeed, change: (ProfileInfo) -> ProfileInfo) =
+        accounts.writeIfSignedIn(context) {
+            val row = dao.social(context.key, feed.key).firstOrNull() ?: return@writeIfSignedIn
+            val info = json.stored<ProfileInfo>(row.metadata) ?: return@writeIfSignedIn
+            dao.setSocial(listOf(row.copy(metadata = json.encodeToString(change(info)))))
+        }
+
     private inner class Batch(
         val client: HttpClient,
         val context: ReaderContext,
         val feed: SocialFeed,
-        var header: SocialEntity,
+        val header: SocialEntity,
     ) {
         val users = AccountsClient(client)
         val statuses = StatusesClient(client)
@@ -401,43 +505,6 @@ class SocialRepository @Inject constructor(
         val people = mutableListOf<Account>()
 
         private fun row(id: String) = SocialEntity(context.key, feed.key, 0, id)
-
-        private suspend fun profile() {
-            val id = UUID.fromString(feed.value)
-            val profile = users.getAccount(id).socialResult()
-            val self = context.accountId == feed.value
-            val relation = if (self) {
-                null
-            } else {
-                users.getRelationships(listOf(id)).socialResult().items.find {
-                    it.id ==
-                        id
-                }
-            }
-            val owner = if (self) users.verifyAccountCredentials().socialResult() else null
-            val account = profile.toAccount()
-            people += account
-            val info = ProfileInfo(
-                profile.displayName,
-                PostContentParser.parseHtml(profile.note, account.emojis),
-                profile.followersCount,
-                profile.followingCount,
-                owner?.source?.note,
-                profile.details(client, owner),
-                owner?.profileDraft()?.copy(
-                    aiPolicy = when (val instance = InstanceClient(client).getInstance()) {
-                        is NetworkResult.Success -> instance.data.aiUsage.value
-                        is NetworkResult.Failure -> null
-                    },
-                ),
-            )
-            header =
-                header.copy(
-                    accountId = feed.value,
-                    metadata = json.encodeToString(info),
-                    relation = relation?.encoded(),
-                )
-        }
 
         private suspend fun accountMatches(name: String): List<ApiAccount> {
             val url = name.startsWith("https://", true) || name.startsWith("http://", true)
@@ -512,11 +579,6 @@ class SocialRepository @Inject constructor(
                     null
                 }
 
-                SocialKind.ACCOUNT -> {
-                    profile()
-                    null
-                }
-
                 SocialKind.POSTS -> statuses(statuses.searchStatuses(queryValue(value), cursor = cursor).socialResult())
 
                 SocialKind.TAGS -> {
@@ -537,22 +599,25 @@ class SocialRepository @Inject constructor(
                 SocialKind.PROFILE -> {
                     val id = UUID.fromString(value)
                     val scope = feed.scope
-                    if (cursor == null && (scope == ProfileScope.POSTS || scope == ProfileScope.REPLIES)) {
-                        for (pin in timelines.listAccountStatuses(id, pinned = true).socialResult().items) {
-                            store(pin)
-                            val pinnedId = pin.id.toString()
-                            rows += row(pinnedId).copy(postId = pinnedId, metadata = "pinned")
-                        }
+                    val pins = cursor == null && (scope == ProfileScope.POSTS || scope == ProfileScope.REPLIES)
+                    val (pinned, page) = coroutineScope {
+                        val pinned = if (pins) async { timelines.listAccountStatuses(id, pinned = true) } else null
+                        val page = timelines.listAccountStatuses(
+                            id,
+                            excludeReplies = scope == ProfileScope.POSTS,
+                            onlyMedia = scope == ProfileScope.MEDIA,
+                            onlyLinks = scope == ProfileScope.LINKS,
+                            articles = scope == ProfileScope.ARTICLES,
+                            tagged = feed.tag?.let(::queryValue),
+                            cursor = cursor,
+                        )
+                        pinned?.await()?.socialResult()?.items.orEmpty() to page.socialResult()
                     }
-                    val page = timelines.listAccountStatuses(
-                        id,
-                        excludeReplies = scope == ProfileScope.POSTS,
-                        onlyMedia = scope == ProfileScope.MEDIA,
-                        onlyLinks = scope == ProfileScope.LINKS,
-                        articles = scope == ProfileScope.ARTICLES,
-                        tagged = feed.tag?.let(::queryValue),
-                        cursor = cursor,
-                    ).socialResult()
+                    for (pin in pinned) {
+                        store(pin)
+                        val pinnedId = pin.id.toString()
+                        rows += row(pinnedId).copy(postId = pinnedId, metadata = "pinned")
+                    }
                     page.items.forEach(::post)
                     page.nextCursor
                 }
@@ -807,6 +872,8 @@ class SocialRepository @Inject constructor(
 internal const val REQUEST_SUMMARY = "summary"
 
 internal class SocialFailure(val error: NetworkError) : Exception()
+
+private fun <T> NetworkResult<T>.orNull(): T? = (this as? NetworkResult.Success)?.data
 
 internal fun <T> NetworkResult<T>.socialResult(): T = when (this) {
     is NetworkResult.Success -> data
