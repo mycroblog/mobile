@@ -4,12 +4,12 @@ How iOS, iPadOS and iPhone Duo behave here. Read this, then the files of the que
 
 | File | Holds |
 | --- | --- |
-| `duo-and-layout.md` | iPhone Duo, size classes, windows and scenes, bars, navigation containers |
+| `duo-and-layout.md` | Duo, size classes, windows, scenes, bars, navigation |
 | `push.md` | APNs registration, permission, notification taps, multiple windows and CryptoKit |
 | `extensions.md` | Notification Service and Share Extensions, Keychain sharing, App Intents |
-| `background-and-data.md` | Background execution, background URLSession, GRDB and SwiftData across processes |
+| `background-and-data.md` | Background execution and URLSession, GRDB, SwiftData across processes |
 | `cross-process-locks.md` | 0xDEAD10CC, file locks and NSFileCoordinator across app and extensions, Keychain atomicity and sharing |
-| `simulator-signing.md` | Simulated entitlements, unsigned simulator builds, Universal Links in the simulator |
+| `simulator-signing.md` | Simulator entitlements, unsigned builds, Universal Links |
 | `auth-and-links.md` | Associated domains, AASA, Universal Links, ASWebAuthenticationSession https callback |
 | `auth-session-errors.md` | ASWebAuthenticationSession error codes, SwiftUI WebAuthenticationSession, first-install AASA failure |
 | `dialog-anchor-hyphenation.md` | confirmationDialog on iPad (popover, anchor), Text hyphenation controls |
@@ -43,3 +43,4 @@ How iOS, iPadOS and iPhone Duo behave here. Read this, then the files of the que
 | `zoom-transition.md` | Zoom transition: covers and sheets, dismissal gestures, sourceID, namespace |
 | `gestures-and-scrolling.md` | Row gestures and ScrollView, UIGestureRecognizerRepresentable, root transaction |
 | `menus.md` | Menu and UIMenu: updates while open, HIG |
+| `list-separators.md` | List row separator leading edge |

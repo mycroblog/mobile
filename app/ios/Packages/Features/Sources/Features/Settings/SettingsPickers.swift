@@ -48,7 +48,7 @@ struct LanguageSelection: View {
     }
 
     var body: some View {
-        List {
+        AlignedList {
             if query.isEmpty {
                 Section {
                     ChoiceRow(chosen: chosen.isEmpty, choose: { chosen = [] }) { Text("All Languages") }
@@ -145,7 +145,7 @@ struct TimeZonePicker: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
+        AlignedList {
             if followsDevice, query.isEmpty {
                 ChoiceRow(chosen: selection == nil, choose: { choose(nil) }) { Text("Use Device Settings") }
             }

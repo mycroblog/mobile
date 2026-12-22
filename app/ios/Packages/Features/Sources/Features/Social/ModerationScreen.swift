@@ -137,7 +137,7 @@ struct AppealForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AlignedForm {
                 if let action {
                     Text(verbatim: action.kind).font(.headline)
                     Text(verbatim: action.reason)

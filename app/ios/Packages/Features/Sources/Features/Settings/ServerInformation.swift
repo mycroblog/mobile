@@ -7,7 +7,7 @@ struct FundingScreen: View {
     let context: ReaderContext
 
     var body: some View {
-        List {
+        AlignedList {
             Section {
                 ProgressView(value: Double(min(100, max(0, meter.percent))), total: 100) {
                     Text(verbatim: meter.month)
@@ -101,7 +101,7 @@ struct ServerInformation: View {
     var body: some View {
         if let source = session.information(in: context) {
             NavigationLink("About This Server") {
-                List { ServerProfileSections(load: source.serverProfile) }.navigationTitle("About This Server")
+                AlignedList { ServerProfileSections(load: source.serverProfile) }.navigationTitle("About This Server")
             }.menuRowSeparator()
             NavigationLink("Server domain restrictions") { DomainRestrictionsScreen(source: source) }.menuRowSeparator()
         }
@@ -124,7 +124,7 @@ struct ServerInformationButton: View {
         Button("Server Information", systemImage: "info.circle") { showing = true }
             .sheet(isPresented: $showing) {
                 NavigationStack {
-                    List {
+                    AlignedList {
                         ServerInformation(session: session, context: context)
                         if let server = session.serverNavigation(in: context),
                             server.offersSupporters(signedIn: context.isSignedIn)

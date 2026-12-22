@@ -15,7 +15,7 @@ struct SavedDraftsScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 Section {
                     Picker("Show", selection: $scheduled) {
                         Text("Drafts").tag(false)

@@ -9,7 +9,7 @@ struct AccountMuteSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            AlignedList {
                 Section {
                     Toggle("Also mute notifications", isOn: $hideNotifications)
                 } header: {
