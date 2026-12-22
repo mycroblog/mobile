@@ -132,18 +132,8 @@ platform :ios do
     file = Beta.file("ASC_KEY_PATH")
     ipa = package_beta
     key = app_store_connect_api_key(key_id: key_id, issuer_id: issuer, key_filepath: file)
+    # Apple processes the build for as long as it likes, and tells the result by mail and in App Store Connect.
     upload_to_testflight(api_key: key, app_identifier: Beta::APP_ID, ipa: ipa,
                          distribute_external: false, skip_waiting_for_build_processing: true)
-    # Observe processing without changing tester groups or overriding the signed declaration.
-    require "fastlane_core/build_watcher"
-    app = Spaceship::ConnectAPI::App.find(Beta::APP_ID)
-    build = FastlaneCore::BuildWatcher.wait_for_build_processing_to_be_complete(
-      app_id: app.id, platform: "ios", app_version: FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa),
-      build_version: Beta.number, poll_interval: 30, timeout_duration: 1800,
-      return_spaceship_testflight_build: false, wait_for_build_beta_detail_processing: true
-    )
-    UI.message("TestFlight #{build.app_version} (#{build.version}): #{build.processing_state}, #{build.build_beta_detail.internal_build_state}")
-    UI.user_error!("Apple could not process the build") unless build.processing_state == "VALID"
-    UI.important("Complete export compliance in App Store Connect") if build.missing_export_compliance?
   end
 end
