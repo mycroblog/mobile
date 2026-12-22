@@ -507,6 +507,8 @@ public struct RootView: View {
             return
         }
         session.pendingNotification = nil
+        // Before the list is shown: it is only on the way to what the alert is about.
+        if destination.id != nil { session.notifications(in: context)?.openingAlert = destination.tap }
         switchingAccounts = false
         accountChoice = nil
         shownAccount = account.id
@@ -520,8 +522,9 @@ public struct RootView: View {
 
     private func resolve(_ destination: ReaderSession.NotificationDestination) async {
         let context = destination.context
-        guard let id = destination.id, let model = session.notifications(in: context),
-            let item = await model.resolve(id), !Task.isCancelled,
+        guard let id = destination.id, let model = session.notifications(in: context) else { return }
+        defer { if model.openingAlert == destination.tap { model.openingAlert = nil } }
+        guard let item = await model.resolve(id), !Task.isCancelled,
             shownContext == context, navigation.selection == .destination(.notifications),
             !notificationNavigations[context].hasDetail
         else { return }
@@ -749,7 +752,9 @@ public struct RootView: View {
         {
             Group {
                 if list != nil {
-                    ReaderListScreen(source: source, session: session, navigation: stack, switchAccounts: openAccounts)
+                    ReaderListScreen(
+                        source: source, session: session, navigation: stack,
+                        isCovered: stack.wrappedValue.isPostOnTop, switchAccounts: openAccounts)
                 } else {
                     ReaderDetailScreen(route: route, source: source, session: session, navigation: stack)
                 }

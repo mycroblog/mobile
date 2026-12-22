@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +29,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -62,6 +64,78 @@ class NotificationsViewModel @Inject constructor(
     /** The reader sees the notifications [ids]. */
     internal fun reading(context: ReaderContext, ids: List<String>) {
         held[context]?.place = ids
+    }
+
+    /** Whose list the reader has come to and not left yet, whether the app is in front or not. */
+    private var visiting by mutableStateOf<ReaderContext?>(null)
+
+    /** What was unread since the reader came to the list. It keeps its mark there, although the list has read it. */
+    internal var marked by mutableStateOf(emptySet<String>())
+        private set
+
+    /** What the server did not take as read. It is not asked again before the list was read or looked at anew. */
+    private var refused by mutableStateOf(emptySet<String>())
+    private var asking = emptySet<String>()
+
+    /** The notification through which all were read last. */
+    private var through: String? = null
+
+    /** The reader has come to the list, or is still there. */
+    internal fun arrive(context: ReaderContext) {
+        if (visiting == context) return
+        marked = emptySet()
+        visiting = context
+    }
+
+    /** Another screen has taken the place of the list. */
+    internal fun leave() {
+        visiting = null
+        marked = emptySet()
+    }
+
+    /** Reads what the list shows, now and as it changes, while the reader is there and looks at it. */
+    internal suspend fun look(context: ReaderContext, mentions: Boolean) {
+        refused = emptySet()
+        through = null
+        combine(
+            inbox(context).filterNotNull(),
+            snapshotFlow { visiting == context },
+            snapshotFlow { refused },
+        ) { inbox, here, _ -> inbox.takeIf { here } }.filterNotNull().collect { readListed(context, it, mentions) }
+    }
+
+    /**
+     * Under all, everything up to the newest notification is read, also what is not loaded. Under the mentions, each
+     * one listed is.
+     */
+    private fun readListed(context: ReaderContext, inbox: StoredInbox, mentions: Boolean) {
+        val unread = inbox.items.filterNot { it.read }
+        marked = marked + unread.map { it.id }
+        if (mentions) {
+            val ids = unread.filter { it.isMention }.map { it.id } - refused - asking
+            if (ids.isEmpty()) return
+            asking = asking + ids
+            var failed = emptySet<String>()
+            writes.send(context, "looking" to ids, ids, {
+                val result = source.markRead(context, ids)
+                failed = result.failed
+                result.failure?.let { TimelineLoad.Failed(it) } ?: TimelineLoad.Loaded
+            }) {
+                asking = asking - ids.toSet()
+                refused = refused + failed
+            }
+        } else {
+            val newest = inbox.items.firstOrNull()?.id ?: return
+            if (inbox.page.unreadCount == 0 && unread.isEmpty()) return
+            if (newest == through || newest in refused) return
+            through = newest
+            writes.send(context, ALL, newest, { source.markThrough(context, newest) }) { failure ->
+                if (failure != null) {
+                    if (through == newest) through = null
+                    refused = refused + newest
+                }
+            }
+        }
     }
 
     internal val decisions = mutableStateMapOf<String, Boolean>()
@@ -156,6 +230,7 @@ class NotificationsViewModel @Inject constructor(
             try {
                 launch { refreshRequests(context) }
                 failure = (source.refresh(context) as? TimelineLoad.Failed)?.failure
+                if (failure == null) refused = emptySet()
             } finally {
                 loading = false
                 refreshing = false
@@ -175,11 +250,6 @@ class NotificationsViewModel @Inject constructor(
             }
         }
     }
-
-    internal fun marking(context: ReaderContext): Boolean = writes.sending(context, ALL)
-
-    internal fun markThrough(context: ReaderContext, id: String) =
-        change(context, ALL, id) { source.markThrough(context, id) }
 
     internal fun dismiss(context: ReaderContext, items: List<NotificationItem>) {
         sendDismissal(context)

@@ -7,8 +7,6 @@
     <string name="notifications_profile">プロフィールを表示</string>
     <string name="notifications_enable">通知を受け取る</string>
     <string name="notifications_requests">保留中の通知</string>
-    <string name="notifications_mark_all">すべて既読にする</string>
-    <string name="notifications_confirm_all">すべての端末で、最新の通知までを既読にしますか？</string>
     <string name="notifications_dismiss">通知を消す</string>
     <string name="notifications_filtered">フィルターに一致：%1$s</string>
     <string name="notifications_all">すべて</string>

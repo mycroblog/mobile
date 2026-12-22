@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":feature:settings:api"))
     implementation(project(":core:social"))
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.activity.compose)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
