@@ -2,4 +2,8 @@
 <resources>
     <string name="bookmarks_title">ブックマーク</string>
     <string name="bookmarks_favourites">お気に入り</string>
+    <string name="bookmarks_none">ブックマークはまだありません</string>
+    <string name="bookmarks_none_help">ブックマークした投稿がここに表示されます。ほかの人には見えません。</string>
+    <string name="bookmarks_no_favourites">お気に入りはまだありません</string>
+    <string name="bookmarks_no_favourites_help">お気に入りに登録した投稿がここに表示されます。</string>
 </resources>
