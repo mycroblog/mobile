@@ -5,7 +5,6 @@ struct NotificationsScreen: View {
     @Environment(\.openNotificationRequests) private var requests
     @Environment(\.socialModel) private var socialModel
     @State private var reporting: NotificationItem?
-    @State private var markingThrough: String?
     @State private var failure: String?
     @State private var updating = false
     @State private var mentions = false
@@ -16,13 +15,18 @@ struct NotificationsScreen: View {
     @State private var moreInteractions = false
     @State private var revision = 0
     @State private var answers = NotificationAnswers()
+    @State private var visit = NotificationVisit()
+    @State private var hasAppeared = false
+    @Environment(\.scenePhase) private var scenePhase
     let model: NotificationsModel
     let selection: String?
+    /// Whether a screen opened from the list is over it.
+    let isCovered: Bool
     let requestPush: (() -> Void)?
     let open: (String) -> Void
 
     var body: some View {
-        let groups = NotificationGroup.rows(model.snapshot.items, mentions: mentions)
+        let groups = NotificationGroup.rows(visit.shown(model.snapshot.items), mentions: mentions)
         AlignedList {
             Picker("Notification Filter", selection: $mentions) {
                 Text("All").tag(false)
@@ -105,21 +109,15 @@ struct NotificationsScreen: View {
                     Button("Notification Requests", systemImage: "tray") { requests.open(.community(.notifications)) }
                 }
             }
-            ToolbarItem(placement: .secondaryAction) {
-                if let newest = model.snapshot.items.first, model.snapshot.unreadCount > 0 {
-                    Button("Mark All as Read", systemImage: "checkmark.circle") { markingThrough = newest.id }
-                        .disabled(updating)
-                }
-            }
         }
-        .confirmationDialog(
-            "Mark all as read across devices?",
-            isPresented: Binding(get: { markingThrough != nil }, set: { if !$0 { markingThrough = nil } }),
-            titleVisibility: .visible, presenting: markingThrough
-        ) { id in
-            Button("Mark All as Read") { perform { try await model.markThrough(id) } }
-        } message: { _ in
-            Text("This includes older notifications and notifications not shown in this app.")
+        .onAppear { hasAppeared = true }
+        .onDisappear {
+            hasAppeared = false
+            visit.leave()
+        }
+        .onChange(of: look, initial: true) { _, look in
+            let (reads, anew) = visit.see(look)
+            if reads { model.readListed(mentions: look.mentions, anew: anew) }
         }
         .alert(
             "Could Not Update Notifications",
@@ -138,6 +136,13 @@ struct NotificationsScreen: View {
         .onChange(of: model.snapshot.items.first?.id) {
             if model.snapshot.items.first?.requestAction != nil { Task { await loadRequests() } }
         }
+    }
+
+    private var look: NotificationVisit.Look {
+        NotificationVisit.Look(
+            isShown: hasAppeared && !isCovered && model.openingAlert == nil, isOnScreen: scenePhase.isOnScreen,
+            mentions: mentions, unread: model.snapshot.items.filter { !$0.isRead }.map(\.id),
+            newest: model.snapshot.items.first?.id, unreadCount: model.snapshot.unreadCount, refused: model.refused)
     }
 
     /// Who the follow notifications are about: each may be followed back, unless the reader already does.
@@ -223,19 +228,11 @@ struct NotificationsScreen: View {
     private func row(_ item: NotificationItem, members: [NotificationItem]) -> some View {
         Button {
             open(item.id)
-            Task { await model.markRead(members) }
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                NotificationSummary(item: item, additional: members.count - 1).equatable()
-                if members.contains(where: { model.failedReads.contains($0.id) && !$0.isRead }) {
-                    Text("Could not mark as read. Tap to try again.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            NotificationSummary(item: item, additional: members.count - 1).equatable()
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("notification-\(item.id)")

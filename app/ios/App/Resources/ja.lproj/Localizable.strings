@@ -270,7 +270,6 @@
 "Could not complete the request. Check your connection and try again." = "通信状況を確認し、もう一度お試しください。";
 "Could not delete the draft. Try again." = "下書きを削除できませんでした。もう一度お試しください。";
 "Could not load server rules. Retry" = "サーバーのルールを読み込めませんでした。再試行";
-"Could not mark as read. Tap to try again." = "既読にできませんでした。タップして再試行してください。";
 "Could not open notifications for %@." = "%@の通知を開けませんでした。";
 "Could not open the timeline for %@." = "%@のタイムラインを開けませんでした。";
 "Could not queue this post. Your draft is still here." = "送信待ちに追加できませんでした。下書きは残っています。";
@@ -514,10 +513,8 @@
 "Manage Lists" = "リストを管理";
 "Manage in Browser" = "ブラウザで管理";
 "Map link (optional)" = "地図のリンク（任意）";
-"Mark All as Read" = "すべて既読にする";
 "Mark Announcement Read" = "お知らせを既読にする";
 "Mark Read" = "既読にする";
-"Mark all as read across devices?" = "すべてのデバイスで既読にしますか？";
 "Matches filter: %@" = "フィルターに一致：%@";
 "Matching Posts" = "該当する投稿";
 "Maximum participants" = "最大参加人数";
@@ -1012,7 +1009,6 @@
 "This destination is unavailable for the current account or server." = "現在のアカウントまたはサーバーではこの項目を利用できません。";
 "This event was canceled." = "このイベントはキャンセルされました。";
 "This filter has expired. Choose a new date or turn off Expires." = "このフィルターは期限切れです。新しい日時を選ぶか、「有効期限」をオフにしてください。";
-"This includes older notifications and notifications not shown in this app." = "過去の通知やこのアプリに表示されない通知も対象です。";
 "This is not a mycroblog server." = "mycroblogのサーバーではありません。";
 "This item is no longer available." = "この項目は現在利用できません。";
 "This needs an account. Choose a server to sign in to." = "利用にはアカウントが必要です。ログインするサーバーを選択してください。";

@@ -11,10 +11,15 @@ final class NotificationsModel {
     private(set) var unreadCount = 0
     private(set) var hasReadStore = false
     private(set) var status: TimelineModel.Status = .idle
-    private(set) var failedReads: Set<String> = []
+    /// What the server did not take as read. It is not asked again before the list was read or looked at anew.
+    private(set) var refused: Set<String> = []
+    /// The tap on an alert whose notification is about to open over the list. The reader has not come for the list.
+    var openingAlert: UUID?
     @ObservationIgnored private let sync: any ReaderSync
     private var failedLoadingOlder = false
     @ObservationIgnored private var reading: Set<String> = []
+    /// The notification through which all were read last.
+    @ObservationIgnored private var through: String?
 
     init(context: ReaderContext, sync: any ReaderSync) {
         self.context = context
@@ -28,7 +33,6 @@ final class NotificationsModel {
                 guard !Task.isCancelled else { return }
                 snapshot = value
                 if unreadCount != value.unreadCount { unreadCount = value.unreadCount }
-                failedReads.formIntersection(value.items.filter { !$0.isRead }.map(\.id))
                 let needsInitialPage = !hasReadStore && !value.wasLoaded
                 if !hasReadStore { hasReadStore = true }
                 if needsInitialPage { await refresh() }
@@ -76,6 +80,7 @@ final class NotificationsModel {
                 try await sync.refreshNotifications(in: context)
             }
             status = .idle
+            refused = []
         } catch is CancellationError {
             status = .idle
         } catch {
@@ -101,34 +106,100 @@ final class NotificationsModel {
         return item
     }
 
-    func markThrough(_ id: String) async throws {
-        try await sync.markNotifications(through: id, in: context)
+    /// Reads what the list shows while the reader looks at it: everything up to the newest notification, also what is
+    /// not loaded, or each of the mentions listed. `anew` when the reader has just come to it.
+    func readListed(mentions: Bool, anew: Bool) {
+        if anew {
+            refused = []
+            through = nil
+        }
+        let unread = snapshot.items.filter { !$0.isRead }
+        if mentions {
+            let listed = unread.filter { $0.isMention && !refused.contains($0.id) }
+            if !listed.isEmpty { Task { await markRead(listed) } }
+        } else if let newest = snapshot.items.first?.id, snapshot.unreadCount > 0 || !unread.isEmpty,
+            newest != through, !refused.contains(newest)
+        {
+            through = newest
+            Task {
+                do {
+                    try await sync.markNotifications(through: newest, in: context)
+                } catch {
+                    if through == newest { through = nil }
+                    refused.insert(newest)
+                }
+            }
+        }
     }
 
     func dismiss(_ ids: [String]) async throws {
         try await sync.dismissNotifications(ids, in: context)
         if let resolved, ids.contains(resolved.id) { self.resolved = nil }
-        failedReads.subtract(ids)
     }
 
-    /// Only a tap marks an item. Restoring a selection or displaying the list never changes read state.
     func markRead(_ item: NotificationItem) async { await markRead([item]) }
 
     func markRead(_ items: [NotificationItem]) async {
         let ids = items.filter { !$0.isRead && reading.insert($0.id).inserted }.map(\.id)
         guard !ids.isEmpty else { return }
         defer { reading.subtract(ids) }
-        failedReads.subtract(ids)
         do {
             let failed = try await sync.readNotifications(ids, in: context)
-            if !Task.isCancelled { failedReads.formUnion(failed) }
+            if !Task.isCancelled { refused.formUnion(failed) }
         } catch {
-            if !Task.isCancelled { failedReads.formUnion(ids) }
+            if !Task.isCancelled { refused.formUnion(ids) }
+        }
+    }
+}
+
+/// One stay of the reader at the list, from coming to it until another screen is shown. What was unread meanwhile keeps
+/// its mark, although the list has read it.
+struct NotificationVisit {
+    /// What of the list decides whether and what it reads.
+    struct Look: Equatable {
+        /// Whether the list is the screen shown, also while the app is in the background.
+        var isShown: Bool
+        var isOnScreen: Bool
+        var mentions: Bool
+        var unread: [String]
+        var newest: String?
+        var unreadCount: Int
+        var refused: Set<String>
+    }
+
+    private(set) var marked: Set<String> = []
+    private var isStaying = false
+    private var isLooking = false
+
+    /// Whether the list is to read what it shows, and whether the reader has just come to it.
+    mutating func see(_ look: Look) -> (reads: Bool, anew: Bool) {
+        if look.isShown, !isStaying { marked = [] }
+        isStaying = look.isShown
+        let looks = look.isShown && look.isOnScreen
+        let anew = looks && !isLooking
+        isLooking = looks
+        if looks, !marked.isSuperset(of: look.unread) { marked.formUnion(look.unread) }
+        return (looks, anew)
+    }
+
+    /// The list is out of sight, so that its marks do not go away before the eyes of the reader.
+    mutating func leave() { self = Self() }
+
+    func shown(_ items: [NotificationItem]) -> [NotificationItem] {
+        guard !marked.isEmpty else { return items }
+        return items.map { item in
+            guard item.isRead, marked.contains(item.id) else { return item }
+            var item = item
+            item.isRead = false
+            return item
         }
     }
 }
 
 extension NotificationItem {
+    /// Whether it speaks to the reader.
+    var isMention: Bool { ["mention", "quote", "status"].contains(kind) }
+
     /// The warning replaces the body, including for VoiceOver.
     var excerpt: String? {
         guard let post = status?.post else { return nil }
@@ -159,7 +230,7 @@ struct NotificationGroup: Identifiable {
         var result = [Self]()
         var indexes = [Key: Int]()
         for item in items {
-            if mentions && !["mention", "quote", "status"].contains(item.kind) { continue }
+            if mentions && !item.isMention { continue }
             if ["boost", "favourite"].contains(item.kind), let post = item.status?.post, post.filterLabel == nil {
                 let key = Key(kind: item.kind, post: post.id)
                 if let index = indexes[key] {

@@ -39,7 +39,8 @@ struct ReaderSplitView: View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
             ReaderListScreen(
                 source: source, session: session, navigation: $navigation,
-                selection: horizontalSizeClass == .compact ? nil : navigation.selection, returnToMenu: returnToMenu,
+                selection: horizontalSizeClass == .compact ? nil : navigation.selection,
+                isCovered: horizontalSizeClass == .compact && navigation.isPostOnTop, returnToMenu: returnToMenu,
                 switchAccounts: switchAccounts
             )
             .opensScreens(opener { navigation.openPage($0) })
@@ -136,6 +137,8 @@ struct ReaderListScreen: View {
     @Binding var navigation: PostNavigation
     /// The row to mark as open beside the list.
     var selection: String?
+    /// Whether a screen opened from the list is over it.
+    let isCovered: Bool
     /// Closes the split view, which a stack does with its own back button.
     var returnToMenu: (() -> Void)?
     let switchAccounts: () -> Void
@@ -186,7 +189,7 @@ struct ReaderListScreen: View {
             .keepsScreen(.tab(destination), in: model.context)
         case .notifications(let model):
             NotificationsScreen(
-                model: model, selection: selection, requestPush: session.requestPush,
+                model: model, selection: selection, isCovered: isCovered, requestPush: session.requestPush,
                 open: { id in
                     if let account = model.item(id)?.profileID {
                         navigation.openPage(.profile(account))

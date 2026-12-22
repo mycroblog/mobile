@@ -24,17 +24,17 @@
             #expect(model.snapshot.unreadCount == 7)
         }
 
-        @Test func openingAnUnreadItemOfflineReportsOnlyThatFailedRead() async {
+        @Test func openingAnUnreadItemOfflineRemembersOnlyThatFailedRead() async {
             let model = NotificationsModel(context: context, sync: TimelineFixture.offline)
             await model.observe()
             #expect(model.status == .failed(.unreachable, retryAt: nil))
-            #expect(model.failedReads.isEmpty)
+            #expect(model.refused.isEmpty)
 
             let read = NotificationItem(id: "1", kind: "follow", createdAt: .now, isRead: true)
             let unread = NotificationItem(id: "2", kind: "follow", createdAt: .now, isRead: false)
             await model.markRead(read)
             await model.markRead(unread)
-            #expect(model.failedReads == [unread.id])
+            #expect(model.refused == [unread.id])
         }
 
         @Test func onlyRepeatedBoostsAndFavouritesOfOnePostAreFoldedInPlace() async throws {
