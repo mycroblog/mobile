@@ -7,31 +7,44 @@ import Foundation
 public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     /// The selected row ID, a post ID on timelines and a notification ID on Notifications.
     public private(set) var selection: String?
-    /// A request list and its descendants occupy the notification detail column, never a different tab.
-    struct CommunityDetail: Hashable, Sendable, Codable {
-        let root: CommunityRoute
+    /// A screen other than a post, opened from the list with what was opened over it, in the detail column.
+    struct PageDetail: Hashable, Sendable, Codable {
+        let root: SocialRoute
         var path: [SocialRoute] = []
     }
 
-    private(set) var community: CommunityDetail?
-    var communityPath: [SocialRoute] {
-        get { community?.path ?? [] }
-        set { community?.path = newValue }
+    private(set) var page: PageDetail?
+    var pagePath: [SocialRoute] {
+        get { page?.path ?? [] }
+        set { page?.path = newValue }
     }
-    var hasDetail: Bool { selection != nil || community != nil }
-    var hasPushedDetail: Bool { !path.isEmpty || !communityPath.isEmpty }
+    var hasDetail: Bool { selection != nil || page != nil }
+    var hasPushedDetail: Bool { !path.isEmpty || !pagePath.isEmpty }
 
-    mutating func openCommunity(_ route: CommunityRoute) {
+    /// Opens a screen from the list, in place of what was open.
+    mutating func openPage(_ route: SocialRoute) {
         close()
-        community = CommunityDetail(root: route)
+        page = PageDetail(root: route)
         isPostOnTop = true
     }
 
-    /// The posts opened from the thread, in the order they were opened.
-    public var path: [OpenedPost] {
+    /// Opens a screen from the detail, over it.
+    mutating func push(_ route: SocialRoute) {
+        if page != nil {
+            pagePath.append(route)
+        } else if selection != nil {
+            path.append(route)
+        } else {
+            openPage(route)
+        }
+    }
+
+    /// The screens opened from the thread, in the order they were opened; a post is a thread. The links of a screen add
+    /// their own values to it, so it holds nothing but routes.
+    var path: [SocialRoute] {
         didSet {
-            for post in oldValue where !path.contains(post) {
-                positions[post.id] = nil
+            for case .thread(let id) in oldValue where !path.contains(.thread(id)) {
+                positions[id] = nil
             }
         }
     }
@@ -41,7 +54,7 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     /// the post open beside the list for when the width grows again.
     public var isPostOnTop: Bool
 
-    public init(selection: String? = nil, path: [OpenedPost] = [], isPostOnTop: Bool = true) {
+    init(selection: String? = nil, path: [SocialRoute] = [], isPostOnTop: Bool = true) {
         self.selection = selection
         self.path = selection == nil ? [] : path
         self.isPostOnTop = selection != nil && isPostOnTop
@@ -49,7 +62,7 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
 
     /// Opens the row in place of what was open.
     public mutating func open(_ rowID: String) {
-        community = nil
+        page = nil
         selection = rowID
         positions.removeAll()
         path = []
@@ -59,12 +72,12 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     /// Opens the post `postID` from a thread, over it.
     public mutating func push(_ postID: String) {
         guard selection != nil else { return open(postID) }
-        path.append(OpenedPost(id: postID))
+        path.append(.thread(postID))
     }
 
     /// Closes every open post: the list alone is shown.
     public mutating func close() {
-        community = nil
+        page = nil
         selection = nil
         positions.removeAll()
         path = []
@@ -73,8 +86,8 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
 
     /// Closes the post on top: the last one opened from a thread, or the one opened from the list.
     public mutating func back() {
-        if !communityPath.isEmpty {
-            communityPath.removeLast()
+        if !pagePath.isEmpty {
+            pagePath.removeLast()
         } else if !path.isEmpty {
             path.removeLast()
         } else {
@@ -82,52 +95,54 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         }
     }
 
-    /// The post on top, or nil when none is open.
-    public var top: String? { path.last?.id ?? selection }
+    /// The screen on top other than a post, or nil when the list or a post is.
+    var topRoute: SocialRoute? {
+        if let page { return page.path.last ?? page.root }
+        if case .thread = path.last { return nil }
+        return path.last
+    }
 
-    /// `+` when the post is on top in compact width, else `-`, then the IDs of the open posts, separated by spaces.
+    /// What of the navigation the IDs of the open posts do not say.
+    private struct Details: Codable {
+        var positions: [String: ReadingPosition]?
+        var page: PageDetail?
+        /// The screens over the selection, when any of them is not a post.
+        var path: [SocialRoute]?
+
+        var isEmpty: Bool { positions == nil && page == nil && path == nil }
+    }
+
+    /// `+` when the detail is on top in compact width, else `-`, then the IDs of the open posts, separated by spaces,
+    /// and after a tab the details, when there are any.
     public init?(rawValue: String) {
         let fields = rawValue.split(separator: "\t", maxSplits: 1)
         guard let stack = fields.first else { return nil }
         let parts = stack.split(separator: " ").map(String.init)
         guard let flag = parts.first, flag == "+" || flag == "-" else { return nil }
-        if parts.count == 1, fields.count == 2 {
-            guard let data = Data(base64Encoded: String(fields[1])),
-                let detail = try? JSONDecoder().decode(CommunityDetail.self, from: data)
-            else { return nil }
-            self.init()
-            community = detail
-            isPostOnTop = flag == "+"
-            return
-        }
+        let details =
+            fields.count == 2
+            ? Data(base64Encoded: String(fields[1])).flatMap { try? JSONDecoder().decode(Details.self, from: $0) } : nil
         let ids = parts.dropFirst()
         self.init(
-            selection: ids.first, path: ids.dropFirst().map(OpenedPost.init(id:)), isPostOnTop: flag == "+")
-        if selection != nil, fields.count == 2, let data = Data(base64Encoded: String(fields[1])),
-            let decoded = try? JSONDecoder().decode([String: ReadingPosition].self, from: data)
-        {
-            positions = decoded
+            selection: ids.first, path: details?.path ?? ids.dropFirst().map(SocialRoute.thread),
+            isPostOnTop: flag == "+")
+        if selection != nil {
+            positions = details?.positions ?? [:]
+        } else if let page = details?.page {
+            self.page = page
+            isPostOnTop = flag == "+"
         }
     }
 
     public var rawValue: String {
-        let stack = ([isPostOnTop ? "+" : "-"] + [selection].compactMap { $0 } + path.map(\.id)).joined(separator: " ")
-        guard community != nil || !positions.isEmpty else { return stack }
+        let posts = path.compactMap { if case .thread(let id) = $0 { id } else { nil } }
+        let stack = ([isPostOnTop ? "+" : "-"] + [selection].compactMap { $0 } + posts).joined(separator: " ")
+        let details = Details(
+            positions: positions.isEmpty ? nil : positions, page: page, path: posts.count == path.count ? nil : path)
+        // Values with a raw value are compared by it, so equal navigations need equal text.
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        if let community, let data = try? encoder.encode(community) {
-            return stack + "\t" + data.base64EncodedString()
-        }
-        guard let data = try? encoder.encode(positions) else { return stack }
+        guard !details.isEmpty, let data = try? encoder.encode(details) else { return stack }
         return stack + "\t" + data.base64EncodedString()
-    }
-}
-
-/// A post opened from a thread, as a value of a navigation stack.
-public struct OpenedPost: Hashable, Sendable, Codable {
-    public var id: String
-
-    public init(id: String) {
-        self.id = id
     }
 }

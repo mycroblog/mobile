@@ -44,6 +44,10 @@ struct RootNavigationTests {
         #expect(CallBar.isNeeded(for: caller, in: caller, at: .overflowList))
         #expect(CallBar.isNeeded(for: caller, in: other, at: .destination(.voice)))
         #expect(CallBar.isNeeded(for: caller, in: nil, at: .destination(.home)))
+        // Over the room itself there is nothing to return to.
+        #expect(!CallBar.isNeeded(for: caller, room: "r", in: caller, at: .destination(.home), over: .voice("r")))
+        #expect(CallBar.isNeeded(for: caller, room: "r", in: caller, at: .destination(.home), over: .voice("q")))
+        #expect(CallBar.isNeeded(for: caller, room: "r", in: other, at: .destination(.home), over: .voice("r")))
     }
 
     @Test func onlyTheActiveDirectTabRequestsScrollingToTheTop() {

@@ -15,6 +15,16 @@ extension EnvironmentValues {
     @Entry var openSocial: OpenSocial?
 }
 
+extension View {
+    /// Opens a person, an event or a voice room as any other screen, with `opener`.
+    func opensScreens(_ opener: OpenSocial?) -> some View {
+        environment(\.openSocial, opener)
+            .environment(\.openAuthor, opener.map { opener in OpenAuthor { opener.open(.profile($0)) } })
+            .environment(\.openEvent, opener.map { opener in OpenEvent { opener.open(.event($0)) } })
+            .environment(\.openVoiceRoom, opener.map { opener in OpenVoiceRoom { opener.open(.voice($0)) } })
+    }
+}
+
 struct SocialHome: View {
     let destination: TopLevelDestination
     let model: SocialModel

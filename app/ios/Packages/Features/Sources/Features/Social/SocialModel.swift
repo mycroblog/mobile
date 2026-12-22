@@ -436,8 +436,6 @@ enum CommunityRoute: Sendable, Hashable, Codable {
     case overview, blocks, mutes, tags, follows, notifications, interactions, announcements, reports, filters
     case notificationRequest(String)
     case lists, moderation
-    case profile(String)
-    case event(String)
     case list(String)
     case members(String)
     case addMember(String)

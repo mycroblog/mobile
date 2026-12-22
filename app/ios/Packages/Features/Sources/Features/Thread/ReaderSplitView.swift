@@ -32,6 +32,7 @@ struct ReaderSplitView: View {
     var body: some View {
         NavigationSplitView(preferredCompactColumn: compactColumn) {
             sidebar
+                .opensScreens(opener { navigation.openPage($0) })
                 .toolbar {
                     if #unavailable(iOS 26.1), let posting, posting.account.context == source.context {
                         ToolbarItem(placement: .bottomBar) {
@@ -53,15 +54,16 @@ struct ReaderSplitView: View {
                     }
                 }
         } detail: {
-            if case .notifications(let model) = source, let page = navigation.community?.root,
-                let social = session.social(in: model.context)
-            {
-                communityDetail(page, social: social)
-            } else {
-                detail
+            Group {
+                if let page = navigation.page?.root, let social = session.social(in: source.context) {
+                    pageDetail(page, social: social)
+                } else {
+                    detail
+                }
             }
+            .opensScreens(opener { navigation.push($0) })
         }
-        .environment(\.openNotificationRequests, OpenNotificationRequests { navigation.openCommunity($0) })
+        .environment(\.openNotificationRequests, OpenNotificationRequests { navigation.openPage(.community($0)) })
         .task(id: scenePhase == .active ? publicTimeline.map(ObjectIdentifier.init) : nil) {
             if scenePhase == .active { await publicTimeline?.followWhileVisible() }
         }
@@ -90,9 +92,9 @@ struct ReaderSplitView: View {
                 model: model, selection: selection, requestPush: session.requestPush,
                 open: { id in
                     if let account = model.item(id)?.profileID {
-                        navigation.openCommunity(.profile(account))
+                        navigation.openPage(.profile(account))
                     } else if let event = model.item(id)?.eventID {
-                        navigation.openCommunity(.event(event))
+                        navigation.openPage(.event(event))
                     } else {
                         navigation.open(id)
                     }
@@ -101,26 +103,21 @@ struct ReaderSplitView: View {
         }
     }
 
-    private func communityDetail(_ page: CommunityRoute, social: SocialModel) -> some View {
+    /// Opens a screen of the account the window reads with, or nothing without one.
+    private func opener(_ open: @escaping (SocialRoute) -> Void) -> OpenSocial? {
+        session.social(in: source.context) == nil ? nil : OpenSocial(open: open)
+    }
+
+    private func pageDetail(_ page: SocialRoute, social: SocialModel) -> some View {
         let path = Binding<[SocialRoute]>(
-            get: { navigation.communityPath },
-            set: { if navigation.community?.root == page { navigation.communityPath = $0 } })
+            get: { navigation.pagePath },
+            set: { if navigation.page?.root == page { navigation.pagePath = $0 } })
         return NavigationStack(path: path) {
-            Group {
-                if case .event(let id) = page {
-                    EventDetailScreen(session: session, account: social.account, id: id)
-                } else {
-                    CommunityScreen(model: social, page: page)
+            SocialDetail(route: page, model: social, session: session)
+                .navigationDestination(for: SocialRoute.self) { route in
+                    SocialDetail(route: route, model: social, session: session)
                 }
-            }
-            .navigationDestination(for: SocialRoute.self) { route in
-                SocialDetail(route: route, model: social, session: session)
-            }
         }
-        .environment(\.openSocial, OpenSocial { path.wrappedValue.append($0) })
-        .environment(\.openAuthor, OpenAuthor { path.wrappedValue.append(.profile($0)) })
-        .environment(\.openEvent, OpenEvent { path.wrappedValue.append(.event($0)) })
-        .environment(\.openVoiceRoom, OpenVoiceRoom { path.wrappedValue.append(.voice($0)) })
         .id(page)
     }
 
@@ -141,8 +138,12 @@ struct ReaderSplitView: View {
                     }
                 }
             }
-            .navigationDestination(for: OpenedPost.self) { opened in
-                thread(of: opened.id)
+            .navigationDestination(for: SocialRoute.self) { route in
+                if case .thread(let id) = route {
+                    thread(of: id)
+                } else if let social = session.social(in: source.context) {
+                    SocialDetail(route: route, model: social, session: session)
+                }
             }
         }
     }
@@ -152,7 +153,7 @@ struct ReaderSplitView: View {
             if let item = model.item(selection) {
                 if let id = item.eventID, session.social(in: model.context) != nil {
                     // An alert selects the notification itself; the event brings its own stack.
-                    ProgressView().task { navigation.openCommunity(.event(id)) }
+                    ProgressView().task { navigation.openPage(.event(id)) }
                 } else if let id = item.voiceRoomID, let account = session.account(of: model.context) {
                     VoiceRoomScreen(session: session, account: account, id: id)
                 } else if let section = item.accountSection, let account = session.account(of: model.context),
@@ -168,7 +169,7 @@ struct ReaderSplitView: View {
                     thread(of: post.id)
                 } else if let account = item.profileID, session.social(in: model.context) != nil {
                     // An alert selects the notification itself; the profile brings its own stack.
-                    ProgressView().task { navigation.openCommunity(.profile(account)) }
+                    ProgressView().task { navigation.openPage(.profile(account)) }
                 } else {
                     NotificationSummary(item: item)
                         .padding()
