@@ -85,6 +85,17 @@ test('Latin America reads the Spanish texts', () => {
   }
 });
 
+test('both apps have the same version, and the App Store a copyright', () => {
+  const read = (file) => readFileSync(new URL(file, ROOT), 'utf8');
+  const versions = [
+    ...read('app/ios/project.yml').matchAll(/MARKETING_VERSION: "(.+)"/g),
+    ...read('app/and/app/build.gradle.kts').matchAll(/versionName = "(.+)"/g),
+  ].map((match) => match[1]);
+  assert.equal(versions.length, 4);
+  assert.equal(new Set(versions).size, 1, versions.join());
+  assert.match(read('fastlane/metadata/copyright.txt'), /^\d{4} \S/);
+});
+
 test('the notes for the reviewers fit', () => {
   for (const file of ['app-store.txt', 'google-play.txt']) {
     assert.ok(bytes(readFileSync(new URL(file, REVIEW), 'utf8')) <= 4000, `${file} has more than 4000 bytes`);
