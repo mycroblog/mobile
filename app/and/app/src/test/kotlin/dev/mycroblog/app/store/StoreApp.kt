@@ -2,6 +2,7 @@ package dev.mycroblog.app.store
 
 import android.app.Application
 import androidx.work.Configuration
+import coil3.EventListener
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -10,6 +11,9 @@ import coil3.decode.DataSource
 import coil3.decode.ImageSource
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.android.testing.CustomTestApplication
@@ -26,6 +30,7 @@ import dev.mycroblog.core.designsystem.drawEmojiInNoto
 import io.ktor.client.engine.HttpClientEngine
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Singleton
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
@@ -42,8 +47,10 @@ open class StoreApplication :
         drawEmojiInNoto(this)
     }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context).components { add(Art) }.build()
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components { add(Art) }
+        .eventListener(Art.Loading().also { Art.loading = it })
+        .build()
 }
 
 @CustomTestApplication(StoreApplication::class)
@@ -52,6 +59,32 @@ interface StoreTestApplication
 /** The pictures of the recording, `https://social.example/media/<name of a file of art/>.png`. */
 object Art : Fetcher.Factory<Uri> {
     private val read = ConcurrentHashMap.newKeySet<String>()
+
+    /** The pictures that the image loader of this scene has begun and not handed over. */
+    @Volatile
+    var loading = Loading()
+
+    class Loading : EventListener() {
+        private val running = AtomicInteger()
+
+        val idle get() = running.get() == 0
+
+        override fun onStart(request: ImageRequest) {
+            running.incrementAndGet()
+        }
+
+        override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+            running.decrementAndGet()
+        }
+
+        override fun onError(request: ImageRequest, result: ErrorResult) {
+            running.decrementAndGet()
+        }
+
+        override fun onCancel(request: ImageRequest) {
+            running.decrementAndGet()
+        }
+    }
 
     fun hasRead(names: List<String>) = read.containsAll(names)
 
