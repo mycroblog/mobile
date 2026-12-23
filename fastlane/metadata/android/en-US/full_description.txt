@@ -1,0 +1,35 @@
+mycroblog is a small microblog server that talks with Mastodon, Misskey and the rest of the fediverse. This is its app. Sign in to your mycroblog server, or read the public posts of a server first, without an account.
+
+POST THE WAY YOU LIKE
+• Short posts, photos, videos, polls and long articles
+• Quotes, threads and content warnings
+• Drafts and scheduled posts
+
+SAY IT WITH EMOJI
+• Boost, quote and favourite posts
+• React with your server’s own emoji
+
+TALK IN VOICE ROOMS
+• Open a room, or join one to speak or listen
+• The room keeps going while you use other apps
+
+MEET AT EVENTS
+• Plan an event and see who is coming
+• Get a reminder in time
+
+FIND WHAT MATTERS TO YOU
+• Home, Local and Federated timelines
+• Lists, bookmarks, search and filters
+• Several accounts on several servers, side by side
+
+PRIVATE AND SAFE
+• Only your device can read what a notification says
+• No ads and no tracking
+• Report posts, accounts, rooms and events, and mute or block whom you do not want to see
+
+GOOD TO KNOW
+• To sign in, you need an account on a mycroblog server. Accounts of other fediverse software cannot sign in, but you can follow them and they can follow you.
+• Your account and your posts live on your server, which has its own rules. Voice rooms, events and translation depend on what your server offers.
+
+Questions: hello@mycroblog.dev
+https://github.com/mycroblog/my/discussions

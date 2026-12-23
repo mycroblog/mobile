@@ -20,6 +20,33 @@ module Beta
     value
   end
 
+  # The version that people see, as project.yml gives it to the app.
+  def self.ios_version
+    spec = YAML.safe_load_file(File.join(IOS, "project.yml"))
+    spec.fetch("targets").fetch("Mycroblog").fetch("settings").fetch("base").fetch("MARKETING_VERSION")
+  end
+
+  # The texts of the listings, in the folders that fastlane reads. Google Play has its own folder inside.
+  LISTING = File.join(ROOT, "fastlane/metadata")
+
+  # What the uploads of a listing and the submissions to the App Store have in common.
+  def self.app_store(key)
+    { api_key: key, app_identifier: APP_ID, app_version: ios_version, metadata_path: LISTING,
+      skip_binary_upload: true, skip_screenshots: true, force: true, automatic_release: false }
+  end
+
+  def self.google_play
+    { package_name: APP_ID, json_key: file("PLAY_SERVICE_ACCOUNT_PATH"), track: "internal",
+      metadata_path: File.join(LISTING, "android"), skip_upload_apk: true, skip_upload_aab: true,
+      skip_upload_images: true, skip_upload_screenshots: true }
+  end
+
+  # The tracks that people outside the team see: a closed test, the open test and the store.
+  def self.public_track(name)
+    return name if %w[alpha beta production].include?(name)
+    raise "Give track:alpha, track:beta or track:production"
+  end
+
   def self.file(key)
     path = File.expand_path(required(key), ROOT)
     raise "Missing file for #{key}" unless File.file?(path) && File.size?(path)

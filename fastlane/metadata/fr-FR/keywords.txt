@@ -1,0 +1,1 @@
+microblog,réseau social,décentralisé,activitypub,vocal,événements,communauté,émoji,fil

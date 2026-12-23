@@ -34,6 +34,18 @@ platform :android do
     )
   end
 
+  desc "Upload the texts of the listing, without a build or a release"
+  lane :listing do
+    upload_to_play_store(**Beta.google_play, skip_upload_changelogs: true)
+  end
+
+  desc "Send an uploaded build from the internal track to review for track:alpha, track:beta or track:production"
+  lane :submit do |lane_options|
+    target = Beta.public_track(lane_options[:track])
+    upload_to_play_store(**Beta.google_play, version_code: Beta.number, track_promote_to: target,
+                         track_promote_release_status: "completed", skip_upload_metadata: true)
+  end
+
   desc "Distribute a signed APK to the testers of Firebase App Distribution"
   lane :firebase do
     number = Beta.number
@@ -126,6 +138,24 @@ platform :ios do
   lane :firebase do
     release = Beta.firebase({})
     firebase_app_distribution(**release, ipa_path: package_beta(adhoc: true))
+  end
+
+  private_lane :store_key do
+    app_store_connect_api_key(key_id: Beta.required("ASC_KEY_ID"), issuer_id: Beta.required("ASC_ISSUER_ID"),
+                              key_filepath: Beta.file("ASC_KEY_PATH"))
+  end
+
+  desc "Upload the texts of the listing to the version of project.yml, without submitting it"
+  lane :listing do
+    upload_to_app_store(**Beta.app_store(store_key), submit_for_review: false, run_precheck_before_submit: false)
+  end
+
+  desc "Submit the version of project.yml with an uploaded build. A person releases it after the approval"
+  lane :submit do
+    number = Beta.number
+    # An API key cannot read In-App Purchases, and the app has none.
+    upload_to_app_store(**Beta.app_store(store_key), build_number: number, skip_metadata: true,
+                        submit_for_review: true, precheck_include_in_app_purchases: false)
   end
 
   desc "Upload an internal build to TestFlight"
