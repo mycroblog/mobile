@@ -14,7 +14,8 @@ final class NotificationService: UNNotificationServiceExtension {
         let registry = PushRegistry()
         let directory = AccountDirectory()
         delivery.begin(contentHandler, registration: message.registration, registry: registry, directory: directory)
-        guard let account = registry.account(for: message.registration, among: directory.load()) else {
+        let accounts = directory.load()
+        guard let account = registry.account(for: message.registration, among: accounts) else {
             delivery.finish()
             return
         }
@@ -25,7 +26,19 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             // What the message itself says is ready before the server is asked for more.
             delivery.keep(alert)
+            let counting = Task {
+                if let unread = await message.unread(with: alert, for: account, among: accounts) {
+                    delivery.keep(unread: unread)
+                }
+            }
+            // The number is not worth a late alert: past this, the account counts one more than before.
+            let limit = Task {
+                try await Task.sleep(for: .seconds(4))
+                counting.cancel()
+            }
             if let detailed = try? await message.detailed(alert, for: account) { delivery.keep(detailed) }
+            await counting.value
+            limit.cancel()
             delivery.finish()
         }
     }
@@ -38,20 +51,23 @@ final class NotificationService: UNNotificationServiceExtension {
 /// The non-Sendable system callback is stored and claimed exactly once, under the lock.
 private final class Delivery: @unchecked Sendable {
     private let lock = NSLock()
-    private var deliver: ((PushMessage.Alert?) -> Void)?
+    private var deliver: ((PushMessage.Alert?, Int?) -> Void)?
     private var best: PushMessage.Alert?
+    private var unread: Int?
 
     func begin(
         _ handler: @escaping (UNNotificationContent) -> Void, registration: String,
         registry: PushRegistry, directory: AccountDirectory
     ) {
         lock.withLock {
-            deliver = { alert in
+            deliver = { alert, unread in
                 let content = UNMutableNotificationContent()
                 content.title = "mycroblog"
                 content.body = String(localized: "New notification")
                 content.sound = .default
                 content.userInfo = ["registration": registration]
+                // Without a number the icon keeps the one it has.
+                content.badge = unread.map { NSNumber(value: $0) }
                 let accounts = directory.load()
                 if let account = registry.account(for: registration, among: accounts) {
                     content.title = account.displayName.isEmpty ? account.address : account.displayName
@@ -78,11 +94,16 @@ private final class Delivery: @unchecked Sendable {
         lock.withLock { best = alert }
     }
 
+    /// The number for the app icon.
+    func keep(unread: Int) {
+        lock.withLock { self.unread = unread }
+    }
+
     func finish() {
-        let (handler, alert) = lock.withLock {
+        let (handler, alert, unread) = lock.withLock {
             defer { deliver = nil }
-            return (deliver, best)
+            return (deliver, best, self.unread)
         }
-        handler?(alert)
+        handler?(alert, unread)
     }
 }

@@ -116,8 +116,8 @@ public final class ReaderSession {
     public var requestPush: (() -> Void)?
     /// Applies the topics of push notifications that this device chose.
     public var pushTopicsChanged: (() -> Void)?
-    /// Shows how many notifications wait to be read, outside the app.
-    public var showUnread: ((Int) -> Void)?
+    /// Shows how many notifications of the accounts on the screen wait to be read, outside the app.
+    public var showUnread: (([ReaderContext: Int]) -> Void)?
     /// What the user decided about notifications, or nil in a build that receives none.
     public var pushPermission: PushPermission?
     /// Whether the drafts and unsent posts of this device could not be opened, which leaves nothing to post with.
@@ -392,16 +392,16 @@ public final class ReaderSession {
     }
 
     /// The unread notifications of `context` and of what the other windows show, or nil until each of them was read
-    /// from the store. No stream tells of the other accounts, so their numbers would stand still.
-    func unreadNotifications(in context: ReaderContext?) -> Int? {
+    /// from the store. No stream tells of the other accounts.
+    func unreadNotifications(in context: ReaderContext?) -> [ReaderContext: Int]? {
         windows.removeAll { $0.window == nil }
-        var total = 0
+        var counts: [ReaderContext: Int] = [:]
         for shown in Set(windows.compactMap { $0.window?.context } + [context].compactMap { $0 }) {
             guard let model = notifications(in: shown) else { continue }
             guard model.hasReadStore else { return nil }
-            total += model.unreadCount
+            counts[shown] = model.unreadCount
         }
-        return total
+        return counts
     }
 
     /// Knows what `window` shows for as long as the window lives.
