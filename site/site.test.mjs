@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { legalLanguages, legalPages } from "./legal.mjs";
 import { languageOf } from "./page.mjs";
 import { texts } from "./texts.mjs";
 import worker from "./worker.mjs";
@@ -47,9 +48,41 @@ test("every language has every text, and the page shows them with links that exi
     assert.ok(body.includes(`<html lang="${language}">`) && body.includes(text.features[5][0]) && body.includes(text.soon));
     for (const [, href] of body.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
       const file = new URL(`./public${href}`, import.meta.url);
-      assert.ok(href.endsWith("/") ? (await get(href)).ok : existsSync(file), href);
+      assert.ok(href.endsWith(".png") ? existsSync(file) : (await get(href)).ok, href);
     }
+    for (const name of legalPages) assert.ok(body.includes(`/${name}"`), `${language}: ${name}`);
     assert.ok(!body.includes("<script"));
+  }
+});
+
+test("each legal page answers in its languages, and in the one that the browser asks for", async () => {
+  for (const name of legalPages) {
+    for (const [header, language] of [["ja", "ja"], ["de", "en"], [null, "en"]]) {
+      assert.equal((await get(`/${name}`, header)).headers.get("content-language"), language);
+    }
+    const outline = [];
+    for (const language of legalLanguages) {
+      const response = await get(`/${language}/${name}`, "fr");
+      const body = await response.text();
+      assert.equal(response.headers.get("content-language"), language);
+      assert.ok(body.includes(`<html lang="${language}">`) && !/[{]|undefined/.test(body.slice(body.indexOf("<header>"))));
+      for (const [, href] of body.matchAll(/<a href="(\/[^"]*)"/g)) assert.ok((await get(href)).ok, href);
+      // Both languages have the same sections, paragraphs and items.
+      outline.push([...body.matchAll(/<(h2|p|li|ul)>/g)].map((match) => match[1]).join());
+    }
+    assert.equal(outline[0], outline[1], name);
+  }
+  assert.equal((await get("/de/privacy")).status, 404);
+  assert.equal((await get("/ja/nothing")).status, 404);
+});
+
+test("the child safety standards name the app and the contact for it, the other pages the general one", async () => {
+  for (const language of legalLanguages) {
+    const safety = await (await get(`/${language}/child-safety`)).text();
+    assert.ok(safety.includes("mailto:ops@mycroblog.dev") && safety.includes("mycroblog") && safety.includes("CSAE"));
+    for (const name of ["privacy", "terms"]) {
+      assert.ok((await (await get(`/${language}/${name}`)).text()).includes("mailto:hello@mycroblog.dev"));
+    }
   }
 });
 

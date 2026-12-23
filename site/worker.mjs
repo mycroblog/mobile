@@ -1,4 +1,6 @@
-// The sign-in documents of mobile.mycroblog.dev (ADR-0004 §4), fixed in the Worker, and the page of the apps.
+// The sign-in documents of mobile.mycroblog.dev (ADR-0004 §4), fixed in the Worker, the page of the apps and their
+// legal pages.
+import { legal, legalAt } from "./legal.mjs";
 import { languageAt, languageOf, page } from "./page.mjs";
 
 const HOST = "https://mobile.mycroblog.dev";
@@ -56,9 +58,11 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
     }
-    const language = pathname === "/" ? languageOf(request.headers.get("accept-language")) : languageAt(pathname);
+    const preferred = languageOf(request.headers.get("accept-language"));
+    const policy = legalAt(pathname, preferred);
+    const language = policy?.language ?? (pathname === "/" ? preferred : languageAt(pathname));
     if (language) {
-      return new Response(page(language), {
+      return new Response(policy ? legal(language, policy.name) : page(language), {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "content-language": language,

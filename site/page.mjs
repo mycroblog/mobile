@@ -1,7 +1,7 @@
 // The page that introduces the apps, in the languages of texts.mjs. It has no script and loads only the icon.
 import { CONTACT, ISSUES, texts } from "./texts.mjs";
 
-const HOST = "https://mobile.mycroblog.dev";
+export const HOST = "https://mobile.mycroblog.dev";
 
 /** The address of each listing, or null until the store has published the app. */
 const STORES = [
@@ -9,8 +9,8 @@ const STORES = [
   { name: "Google Play", url: null },
 ];
 
-const html = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const link = (url, text) => `<a href="${url}">${html(text)}</a>`;
+export const html = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+export const link = (url, text) => `<a href="${url}">${html(text)}</a>`;
 
 /** The language of texts.mjs that a language tag reads best, or undefined. */
 function known(tag) {
@@ -40,7 +40,7 @@ export const languageAt = (pathname) =>
 
 const at = (language) => `/${language.toLowerCase()}/`;
 
-const STYLE = `
+export const STYLE = `
 :root{--coral:#ff6b6b;--ink:#2a1210;--page:#fffaf7;--text:#2a1210;--soft:#6d4f4a;--line:#f0dcd5;--link:#b3261e}
 @media(prefers-color-scheme:dark){:root{--page:#1b1110;--text:#f8ebe7;--soft:#c7aaa4;--line:#402a27;--link:#ff9d94}}
 *{box-sizing:border-box}
@@ -86,6 +86,10 @@ export function page(language) {
     const inside = `<strong>${name}</strong><small>${html(url ? t.get : t.soon)}</small><small>${html(t.needs[i])}</small>`;
     return `<li>${url ? `<a href="${url}">${inside}</a>` : `<div>${inside}</div>`}</li>`;
   });
+  // The pages of legal.mjs, which are in English and Japanese.
+  const legal = ["privacy", "terms", "child-safety"].map(
+    (name, i) => `<li>${link(`/${language === "ja" ? "ja" : "en"}/${name}`, t.legal[i])}</li>`,
+  );
   const features = t.features.map(([title, text]) => `<li><h2>${html(title)}</h2><p>${html(text)}</p></li>`);
   const languages = Object.entries(texts).map(([one, { name }]) => {
     const current = one === language ? ' aria-current="page"' : "";
@@ -126,6 +130,7 @@ ${alternates.join("\n")}
 </main>
 <footer class="in">
 <nav aria-label="${html(t.languages)}"><ul>${languages.join("")}</ul></nav>
+<ul>${legal.join("")}</ul>
 <ul><li>${link("https://mycroblog.dev/", t.project)}</li><li>${link("https://github.com/mycroblog/mobile", t.source)}</li></ul>
 </footer>
 </html>
