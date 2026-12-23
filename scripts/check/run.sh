@@ -363,14 +363,20 @@ check_ios_api() {
   fi
 }
 
-# The installed iOS simulator runtime of the selected Xcode's SDK for the device type $1: Xcode 27.1 and 27.2 have one of
-# their own for the iPhone Duo, of the same version.
+# The newest installed iOS simulator runtime for the device type $1 that the SDK of the selected Xcode can build for: of
+# the same major version and not newer. A Mac or an image of CI may have the SDK of a new Xcode before its runtime.
+# Xcode 27.1 and 27.2 have a runtime of their own for the iPhone Duo, of the same version, with a longer identifier.
 ios_sim_runtime() {
   local sdk
   sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-  xcrun simctl list runtimes -j | jq -r --arg v "$sdk" --arg t "$1" \
-    '[.runtimes[] | select(.platform == "iOS" and .isAvailable and .version == $v)
-      | select(.supportedDeviceTypes == null or any(.supportedDeviceTypes[]; .name == $t))] | sort_by(.identifier | length) | .[0].identifier // empty'
+  # shellcheck disable=SC2016 # the variables are of jq
+  xcrun simctl list runtimes -j | jq -r --arg v "$sdk" --arg t "$1" '
+    def parts: split(".") | map(tonumber);
+    ($v | parts) as $sdk
+    | [.runtimes[] | select(.platform == "iOS" and .isAvailable)
+        | select((.version | parts) as $have | $have[0] == $sdk[0] and $have[:2] <= $sdk[:2])
+        | select(.supportedDeviceTypes == null or any(.supportedDeviceTypes[]; .name == $t))]
+    | sort_by([(.version | parts), -(.identifier | length)]) | last.identifier // empty'
 }
 
 # The UDID of the simulator of this name, created when it does not exist.
@@ -379,7 +385,7 @@ ios_sim_device() {
   udid="$(xcrun simctl list devices -j | jq -r --arg n "$name" '[.devices[][] | select(.name == $n and .isAvailable)][0].udid // empty')"
   if [[ -z "$udid" ]]; then
     runtime="$(ios_sim_runtime "$type")"
-    [[ -n "$runtime" ]] || fail "no iOS Simulator runtime for the $type and the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
+    [[ -n "$runtime" ]] || fail "no iOS Simulator runtime for the $type of the major version of the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
     udid="$(xcrun simctl create "$name" "$type" "$runtime")" || fail "could not create the simulator $name ($type): install the device type with Xcode, or change IOS_TEST_DEVICE in ${BASH_SOURCE[0]#"$ROOT"/}."
   fi
   printf '%s\n' "$udid"
