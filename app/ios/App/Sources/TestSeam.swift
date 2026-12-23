@@ -58,6 +58,7 @@
                     }
                     await session.signedIn(account)
                 } catch {
+                    if RecordedMy.isPlaying { fatalError("The recording does not sign in: \(error)") }
                     print("accountsForTesting: could not sign in to \(origin): \(error)")
                 }
             }

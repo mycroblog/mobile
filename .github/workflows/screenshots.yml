@@ -35,6 +35,14 @@ jobs:
       - name: Build the app and its tests once
         working-directory: mobile
         run: task ios:app-products
+      - name: Keep the Xcode build log
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-ios-app
+          path: mobile/app/ios/build/test/app-build.log
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-products
@@ -64,6 +72,7 @@ jobs:
           name: ios-products
           path: mobile/app/ios/build
       - name: Take the screenshots in every language
+        timeout-minutes: 45 # before that of the job, which would leave nothing of what the tests saw
         working-directory: mobile
         run: |
           mkdir -p app/ios/build/app/Build/Products
@@ -77,7 +86,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Keep what the tests saw
-        if: failure()
+        if: ${{ !success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failed-${{ matrix.device }}

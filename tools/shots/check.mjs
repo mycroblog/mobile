@@ -9,14 +9,14 @@ import { DEVICES, LANGUAGES, SCENES, files } from './scenes.mjs';
 const LARGEST = 8 * 1024 * 1024; // Google Play takes no larger screenshot.
 
 /** The screenshot as the stores take it. */
-export function accept(file, { width, height }) {
+export function accept(file, { width, height, platform }) {
   const size = describe(file);
   if (size.width !== width || size.height !== height) {
     throw new Error(`has ${size.width}x${size.height} pixels, not ${width}x${height}`);
   }
   const picture = opaque(file);
   if (blank(picture)) throw new Error('is empty');
-  if (picture.length > LARGEST) throw new Error(`has ${picture.length} bytes`);
+  if (platform === 'android' && picture.length > LARGEST) throw new Error(`has ${picture.length} bytes`);
   return picture;
 }
 

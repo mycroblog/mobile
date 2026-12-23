@@ -4,24 +4,26 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, SCENES } from './scenes.mjs';
-import { contentOf } from './stage.mjs';
 
 const at = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
-/** What the screen of each scene shows once it has loaded: an identifier, or a part of a label. */
-const shown = (ids, text) => ({
+/**
+ * The identifier of what only the screen of each scene shows, once it has loaded. A list has no rows for what is far
+ * below the screen: on an iPhone the answers to the post may be.
+ */
+const shown = (ids, device) => ({
   home: `timeline-entry-${ids.sea}`,
-  thread: `thread-post-${ids.reply}`,
-  voice: text.names.noah,
-  event: text.place,
+  thread: `thread-post-${device === 'ipad-13' ? ids.reply : ids.thread}`,
+  voice: `listener-${ids.listener}`,
+  event: `event-${ids.event}`,
   notifications: `notification-${ids.notification}`,
-  profile: text.note.slice(0, 16),
+  profile: `profile-${ids.me}`,
 });
 
 export function iosScenes(device, unrecorded) {
   return Object.entries(LANGUAGES).map(([language, { region }]) => {
     const recording = at(`shared/fixtures/store/${language}.json`);
-    const shows = shown(JSON.parse(readFileSync(recording, 'utf8')).ids, contentOf(language));
+    const shows = shown(JSON.parse(readFileSync(recording, 'utf8')).ids, device);
     return SCENES.map((scene) => ({
       name: `${device}-${language}-${scene}`,
       shows: shows[scene],

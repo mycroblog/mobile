@@ -161,6 +161,7 @@ private struct EventContents: View {
     @ViewBuilder private var overview: some View {
         Section {
             EmojiText(event.settings.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("event-\(event.id)")
             EventDates(dates: event.dates, zone: event.settings.zone, state: event.state)
             if let reason = event.cancellationReason {
                 switch reason {

@@ -585,8 +585,10 @@ ios_shots() {
   ios_test_boot
   xcrun simctl uninstall "$IOS_TEST_UDID" dev.mycroblog.app 2>/dev/null || true # with the places it would restore
   xcrun simctl ui "$IOS_TEST_UDID" appearance light
-  xcrun simctl status_bar "$IOS_TEST_UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+  sleep 10 # the system draws its first home screen after the boot is reported, and resets the status bar with it
+  xcrun simctl status_bar "$IOS_TEST_UDID" override --time 09:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  xcrun simctl status_bar "$IOS_TEST_UDID" list
   rm -rf "$drawn"
   mkdir -p "$drawn"
   node "$ROOT/tools/shots/ios.mjs" "$device" "$drawn/unrecorded.txt" >"$drawn/scenes.json"

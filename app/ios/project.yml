@@ -73,6 +73,7 @@ targets:
         embed: true
       - target: MycroblogShare
         embed: true
+      - package: API
       - package: Features
       - package: Domain
       - package: AppData
