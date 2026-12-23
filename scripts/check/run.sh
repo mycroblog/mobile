@@ -291,7 +291,7 @@ check_ios_packages() {
 # identity of the team, ad hoc with no team: Xcode still embeds the simulated entitlements (the App Group, Associated
 # Domains), which the Keychain and the shared container need on the simulator.
 IOS_SIGNING=()
-[[ -n "${CI:-}" ]] && IOS_SIGNING=(DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
+[[ -n "${CI:-}${IOS_AD_HOC:-}" ]] && IOS_SIGNING=(DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
 
 check_ios_build() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
@@ -545,6 +545,7 @@ ios_package_tests() {
 # location. Keep the directory structure, permissions and symlinks together.
 ios_app_products() {
   local products="$IOS_BUILD/app/Build/Products"
+  rm -f "$products/"*.xctestrun # one of another SDK would stay next to the new one
   ios_test_layer app -project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app"     "${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"}"
   tar -cf "$IOS_BUILD/tests.tar" -C "$products" .
 }
@@ -578,6 +579,7 @@ ios_shots() {
     ipad-13) type='iPad Pro 13-inch' ;; # followed by its chip, which changes with Xcode
     *) fail "unknown device $device: see tools/shots/scenes.mjs." ;;
   esac
+  if command -v caffeinate >/dev/null; then caffeinate -i -w $$ >/dev/null 2>&1 & fi # the Mac stays awake until this script ends
   type="$(xcrun simctl list devicetypes -j | jq -r --arg t "$type" '[.devicetypes[].name | select(. == $t or startswith($t + " ("))] | last // empty')"
   [[ -n "$type" ]] || fail "the selected Xcode has no simulator for $device."
   IOS_TEST_DEVICE="mycroblog-shots-$device|$type"
@@ -598,8 +600,9 @@ ios_shots() {
     sort -u "$drawn/unrecorded.txt" >&2
     fail 'the app asked for what the recordings lack (above): add it to pathsOf in tools/shots/record.mjs and record again.'
   fi
-  (( failed == 0 )) || fail "the screenshots of $device failed (above)."
+  (( failed == 0 )) || fail "the screenshots of $device failed (above); what the simulator showed is in ${drawn#"$ROOT"/}."
   node "$ROOT/tools/shots/arrange.mjs" "$drawn" "$out" "$device" || fail "the screenshots of $device cannot be used (above)."
+  printf 'ios: the screenshots of %s are in %s.\n' "$device" "$out"
 }
 
 # The version a tool of .tool-versions reports, in the form .tool-versions pins it, or nothing when it does not run.

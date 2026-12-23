@@ -16,7 +16,7 @@ vendor/bundle/
 fastlane/report.xml
 fastlane/README.md
 fastlane/test_output/
-# The pictures of a run of the Screenshots workflow (docs/store-release.md)
+# The pictures of task ios:shots and task android:shots (docs/store-release.md)
 fastlane/screenshots/
 fastlane/metadata/android/*/images/*Screenshots/
 app/ios/MycroblogBeta.xcodeproj/

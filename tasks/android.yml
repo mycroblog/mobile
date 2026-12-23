@@ -58,7 +58,7 @@ tasks:
       - scripts/check/run.sh android-test-flow
 
   shots:
-    desc: Draw the store screenshots of every Android device into the folder OUT, without an emulator (docs/store-release.md)
+    desc: Draw the store screenshots of every Android device into fastlane/, without an emulator (docs/store-release.md)
     dir: "{{.ROOT_DIR}}"
     cmds:
-      - scripts/check/run.sh android-shots "{{.OUT}}"
+      - scripts/check/run.sh android-shots fastlane

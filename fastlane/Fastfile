@@ -39,7 +39,7 @@ platform :android do
     upload_to_play_store(**Beta.google_play, skip_upload_changelogs: true)
   end
 
-  desc "Upload the screenshots of the Screenshots workflow, the icon and the feature graphic"
+  desc "Upload the screenshots of task android:shots, the icon and the feature graphic"
   lane :images do
     sh("node", File.join(Beta::ROOT, "tools/shots/check.mjs"), __dir__, "android")
     upload_to_play_store(**Beta.google_play, **Beta::PLAY_IMAGES)
@@ -191,7 +191,7 @@ platform :ios do
     upload_to_app_store(**Beta.app_store(store_key), submit_for_review: false, run_precheck_before_submit: false)
   end
 
-  desc "Replace the screenshots of the version of project.yml with those of the Screenshots workflow"
+  desc "Replace the screenshots of the version of project.yml with those of task ios:shots"
   lane :images do
     sh("node", File.join(Beta::ROOT, "tools/shots/check.mjs"), __dir__, "ios")
     upload_to_app_store(**Beta.app_store(store_key), **Beta::APPLE_IMAGES)
