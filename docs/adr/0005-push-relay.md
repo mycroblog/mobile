@@ -69,7 +69,7 @@
 - それ以外の送信は、`Urgency` のないものも含めて、利用者に見える通知になる。優先度は高くする。
 - 表示しない送信は、届くことを当てにしない。iOS は回数を絞り、強制終了したアプリには届けない ([Apple](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app)、2026-12-23 確認)。
 - `TTL` は、APNs と FCM の有効期限に写す。ただし APNs では、表示しない送信を保管させない。APNs は、オフラインの端末のために 1 つのアプリの通知を 1 件しか保管しないので ([Apple](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)、2026-12-23 確認)、見える通知を押し出しうるからである。
-- `Topic` は、APNs と FCM の、同じ通知をまとめる鍵に写す。
+- `Topic` は、APNs の、同じ通知をまとめる鍵に写す。FCM にはまとめる鍵を送らない。FCM は、届かない端末のために鍵を 4 種類までしか保管せず、どれが残るかも決まっていないので ([Firebase](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types)、2026-12-23 確認)、通知ごとに違う `Topic` を写すと、通知が失われるからである。鍵のない送信は 100 件まで保管される。同じ通知が 2 度届いたときは、本文から通知の ID が分かれば、アプリが前の表示を置き換える。
 
 ### 8. 通知を切った利用者の購読
 
@@ -93,6 +93,8 @@
 
 - すべての送信を見える通知として扱う: 送り手の `Urgency` に左右されない。しかし、ほかの端末で既読になったことのような、表示するもののない知らせを送れない。
 - 表示しない送信を、本文を復号した端末が見分ける: 中継サーバーの規則が要らない。しかし iOS は、見える通知として送られたものを、表示せずに済ませられない。Android では、優先度の高い送信を表示に使わないことになり、以後の優先度が下がる (§8)。
+
+- `Topic` を FCM のまとめる鍵にも写す: 送り直された通知を、端末に届く前にまとめられる。鍵のない送信が 100 件を超えると FCM がすべて捨てるのに対し、鍵のあるものは 4 種類が残る。しかし、端末の電源が切れている間に 5 件の通知が来るだけで、一部が失われる。
 
 ## 見直す条件
 
