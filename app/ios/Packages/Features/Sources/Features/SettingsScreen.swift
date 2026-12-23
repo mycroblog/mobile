@@ -23,6 +23,15 @@ struct SettingsScreen: View {
                     Text("Saved on this device for \(HandleText.breakable(account.address)).")
                 }
             }
+            Section {
+                NavigationLink {
+                    AboutApp()
+                } label: {
+                    Label("About mycroblog", systemImage: "info.circle")
+                }
+                .menuRowSeparator()
+                .accessibilityIdentifier("about-app")
+            }
         }
         .scrollOnTabReselection(to: TabListAnchor.start)
         .navigationTitle("App Settings")

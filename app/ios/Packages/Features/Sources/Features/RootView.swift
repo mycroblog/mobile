@@ -45,6 +45,7 @@ public struct RootView: View {
     /// The host being signed in to, while a sign-in runs.
     @State private var signingIn: String?
     @State private var signInFailure: SignInFailure?
+    @State private var terms = TermsConsent()
     @State private var signOutFailed = false
     @State private var toldPostingUnavailable = false
 
@@ -445,6 +446,12 @@ public struct RootView: View {
                 },
                 message: { failure in Text(failure.message) }
             )
+            .sheet(item: termsRequest(inSheet: inSheet)) {
+                // The browser opens only after the sheet has closed: one presentation at a time.
+                if let origin = terms.closed() { Task { await signIn(to: origin) } }
+            } content: { _ in
+                TermsScreen { terms.agree() }
+            }
     }
 
     private func accountPrompts(_ content: some View) -> some View {
@@ -540,7 +547,7 @@ public struct RootView: View {
     /// Signs in to the server at `origin` in the browser: the server's page, in a session that keeps no cookie, so that
     /// another account of the same server can be added. The window then shows the account.
     private func signIn(to origin: URL) async {
-        guard signingIn == nil else { return }
+        guard signingIn == nil, terms.allowsSignIn(to: origin) else { return }
         signingIn = ReaderContext(origin: origin).host
         defer { signingIn = nil }
         do {
@@ -616,6 +623,14 @@ public struct RootView: View {
             signInFailure != nil && (serverLookup != nil) == inSheet
         } set: {
             if !$0 { signInFailure = nil }
+        }
+    }
+
+    private func termsRequest(inSheet: Bool) -> Binding<TermsConsent.Request?> {
+        Binding {
+            (serverLookup != nil) == inSheet ? terms.request : nil
+        } set: {
+            terms.request = $0
         }
     }
 

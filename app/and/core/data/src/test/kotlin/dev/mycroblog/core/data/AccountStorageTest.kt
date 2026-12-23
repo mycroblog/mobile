@@ -132,6 +132,14 @@ class AccountStorageTest {
     }
 
     @Test
+    fun theTermsAreAskedUntilTheReaderAgrees() = runBlocking {
+        val terms = TermsRepository(preferences.store)
+        assertFalse(terms.agreed())
+        terms.agree()
+        assertTrue(TermsRepository(preferences.store).agreed())
+    }
+
+    @Test
     fun theProcessingOfTheMicrophoneIsRemembered() = runBlocking {
         val voice = VoicePreferencesRepository(preferences.store)
         assertEquals(VoiceProcessing(), voice.processing.first())

@@ -15,6 +15,7 @@ import dev.mycroblog.core.data.PostRepository
 import dev.mycroblog.core.data.ReaderRepository
 import dev.mycroblog.core.data.ShareRepository
 import dev.mycroblog.core.data.SignInRepository
+import dev.mycroblog.core.data.TermsRepository
 import dev.mycroblog.core.data.TimelineSync
 import dev.mycroblog.core.model.DisplayOptions
 import dev.mycroblog.core.model.LoginLink
@@ -48,6 +49,7 @@ class RootViewModel @Inject constructor(
     private val readers: ReaderRepository,
     private val accounts: AccountRepository,
     private val signIn: SignInRepository,
+    private val terms: TermsRepository,
     private val sync: TimelineSync,
     outbox: PostRepository,
     shares: ShareRepository,
@@ -65,6 +67,26 @@ class RootViewModel @Inject constructor(
 
     fun dismissLogin() {
         saved[LOGIN] = null
+    }
+
+    /** The origin of the server whose sign-in waits until the reader agrees to the terms, across process death. */
+    val askingTerms = saved.getStateFlow<String?>(TERMS, null)
+
+    /** Does [signIn], which signs in to [address], when the reader agreed to the terms on this device; else asks. */
+    fun askTerms(address: ServerAddress, signIn: () -> Unit) {
+        viewModelScope.launch { if (terms.agreed()) signIn() else saved[TERMS] = address.origin }
+    }
+
+    fun agreeToTerms(signIn: () -> Unit) {
+        saved[TERMS] = null
+        viewModelScope.launch {
+            ignoringStorage { terms.agree() }
+            signIn()
+        }
+    }
+
+    fun declineTerms() {
+        saved[TERMS] = null
     }
 
     /** Reflect fast drag steps immediately while DataStore serializes writes in order. */
@@ -268,6 +290,7 @@ class RootViewModel @Inject constructor(
         /** The same when something did not answer. */
         const val RETRY_MILLIS = 30_000L
         const val LOGIN = "loginPrompt"
+        const val TERMS = "termsAskedFor"
         const val PUSH = "pendingNotification"
         const val STARTED = "signInStartedFrom"
         const val CLOSING = "closingServerChoice"

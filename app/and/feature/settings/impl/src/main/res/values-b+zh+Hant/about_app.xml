@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_about">關於 mycroblog</string>
+    <string name="app_about_version">版本</string>
+    <string name="app_about_terms">使用條款</string>
+    <string name="app_about_child_safety">兒童安全標準</string>
+    <string name="app_about_feedback">傳送意見</string>
+    <string name="terms_title">登入之前</string>
+    <string name="terms_agree">同意並繼續</string>
+    <string name="terms_message">我們絕不容忍騷擾行為和令人反感的內容。使用條款說明了哪些內容不得發布，你可以在 App 中檢舉和封鎖。隱私權政策說明了你的資料如何處理。</string>
+    <string name="terms_consent">繼續即表示你同意使用條款和隱私權政策。</string>
+</resources>

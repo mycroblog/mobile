@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_about">Acerca de mycroblog</string>
+    <string name="app_about_version">Versión</string>
+    <string name="app_about_terms">Condiciones de uso</string>
+    <string name="app_about_child_safety">Normas de protección infantil</string>
+    <string name="app_about_feedback">Enviar comentarios</string>
+    <string name="terms_title">Antes de iniciar sesión</string>
+    <string name="terms_agree">Aceptar y continuar</string>
+    <string name="terms_message">No se toleran los abusos ni el contenido ofensivo. Las condiciones de uso dicen qué no se puede publicar, y en la app puedes denunciarlo y bloquearlo. La política de privacidad explica qué ocurre con tus datos.</string>
+    <string name="terms_consent">Al continuar, aceptas las condiciones de uso y la política de privacidad.</string>
+</resources>

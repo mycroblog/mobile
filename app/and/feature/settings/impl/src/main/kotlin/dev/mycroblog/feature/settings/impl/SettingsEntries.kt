@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
+import dev.mycroblog.feature.settings.api.AboutAppKey
 import dev.mycroblog.feature.settings.api.AccountGroupKey
 import dev.mycroblog.feature.settings.api.AccountSection
 import dev.mycroblog.feature.settings.api.AccountSectionKey
@@ -34,7 +35,10 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         AccountSettingsScreen(context, null, navigate, navigateUp(key))
     }
     entry<AppSettingsShortcutKey> { key ->
-        SettingsRoute(onNavigation, navigateUp(key), appIconSetting)
+        SettingsRoute(onNavigation, { navigate(AboutAppKey) }, navigateUp(key), appIconSetting)
+    }
+    entry<AboutAppKey> { key ->
+        AboutAppScreen(navigateUp(key))
     }
     entry<AccountSettingsKey> { key ->
         AccountSettingsScreen(context, null, navigate, navigateUp(key))

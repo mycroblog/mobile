@@ -1277,6 +1277,15 @@
 "Policies" = "政策";
 "Terms of service" = "服務條款";
 "Privacy policy" = "隱私權政策";
+"About mycroblog" = "關於 mycroblog";
+"Version" = "版本";
+"Terms of use" = "使用條款";
+"Child safety standards" = "兒童安全標準";
+"Send Feedback" = "傳送意見";
+"Before You Sign In" = "登入之前";
+"Agree and Continue" = "同意並繼續";
+"By continuing, you agree to the terms of use and the privacy policy." = "繼續即表示你同意使用條款和隱私權政策。";
+"Abuse and objectionable content are not tolerated. The terms of use say what may not be posted, and you can report and block it in the app. The privacy policy says what happens to your data." = "我們絕不容忍騷擾行為和令人反感的內容。使用條款說明了哪些內容不得發布，你可以在 App 中檢舉和封鎖。隱私權政策說明了你的資料如何處理。";
 "Commercial disclosure" = "商業資訊揭露";
 "Source code" = "原始碼";
 "Software version" = "軟體版本";

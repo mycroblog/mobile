@@ -120,6 +120,7 @@ import dev.mycroblog.feature.settings.api.ChooseServerKey
 import dev.mycroblog.feature.settings.impl.ChooseServerRoute
 import dev.mycroblog.feature.settings.impl.LoginConfirmation
 import dev.mycroblog.feature.settings.impl.SupportersScreen
+import dev.mycroblog.feature.settings.impl.TermsDialog
 import dev.mycroblog.feature.settings.impl.settingsEntries
 import dev.mycroblog.feature.timeline.api.ComposeKey
 import dev.mycroblog.feature.timeline.api.MediaViewerKey
@@ -178,16 +179,24 @@ fun MycroblogRoot(
     ReaderDisplay(display[key]) {
         holder.SaveableStateProvider(key) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                val signIn = { address: ServerAddress ->
+                    viewModel.signInStarted(key)
+                    onSignIn(address)
+                }
                 ContextRoot(
                     requestPush = requestPush,
                     key = key,
                     shown = shown,
-                    onSignIn = { address ->
-                        viewModel.signInStarted(key)
-                        onSignIn(address)
-                    },
+                    onSignIn = { address -> viewModel.askTerms(address) { signIn(address) } },
                     viewModel = viewModel,
                 )
+                val asking by viewModel.askingTerms.collectAsStateWithLifecycle()
+                asking?.let(ServerAddress::parse)?.let { address ->
+                    TermsDialog(
+                        onAgree = { viewModel.agreeToTerms { signIn(address) } },
+                        onDismiss = viewModel::declineTerms,
+                    )
+                }
             }
         }
     }

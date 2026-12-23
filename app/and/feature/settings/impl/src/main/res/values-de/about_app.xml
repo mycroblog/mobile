@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_about">Über mycroblog</string>
+    <string name="app_about_version">Version</string>
+    <string name="app_about_terms">Nutzungsbedingungen</string>
+    <string name="app_about_child_safety">Standards zum Kinderschutz</string>
+    <string name="app_about_feedback">Feedback senden</string>
+    <string name="terms_title">Vor dem Anmelden</string>
+    <string name="terms_agree">Zustimmen und fortfahren</string>
+    <string name="terms_message">Missbrauch und anstößige Inhalte werden nicht geduldet. Was nicht gepostet werden darf, steht in den Nutzungsbedingungen, und in der App kannst du es melden und blockieren. Was mit deinen Daten geschieht, steht in der Datenschutzerklärung.</string>
+    <string name="terms_consent">Wenn du fortfährst, stimmst du den Nutzungsbedingungen und der Datenschutzerklärung zu.</string>
+</resources>
