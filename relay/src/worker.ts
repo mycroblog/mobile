@@ -1,5 +1,5 @@
 // The Cloudflare Workers entry of the relay: the D1 binding DB is its store, and its configuration comes from the
-// Worker's vars (wrangler.jsonc) and secrets (APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT).
+// Worker's vars (wrangler.jsonc) and secrets (APNS_PRIVATE_KEY, APNS_KEY_ID, FCM_SERVICE_ACCOUNT).
 
 import type { Hono } from "hono";
 import { createApp } from "./app";

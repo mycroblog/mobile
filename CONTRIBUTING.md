@@ -122,19 +122,29 @@ The push relay under `relay/` (ADR-0005) has the first two layers: unit tests in
 FCM, and integration tests in `relay/integration`, where the local my sends its Web Push through the relay.
 `task relay:test` runs both with Bun.
 
-Its Worker is deployed by hand, from `relay/`, and answers only `mobile.mycroblog.dev/push/*`:
+The [Relay workflow](.github/workflows/relay.yml) deploys its Worker from `main`. The Worker answers
+only `mobile.mycroblog.dev/push/*`. Nothing starts it but a person:
 
 ```bash
-bunx wrangler deploy --dry-run                              # reads the configuration, changes nothing
-bunx wrangler deploy                                        # creates the database the first time
-bunx wrangler d1 migrations apply mobile-relay --remote     # the first time, and after a new file in migrations/
-bunx wrangler secret put APNS_PRIVATE_KEY < AuthKey.p8      # the APNs key; then APNS_KEY_ID and APNS_TEAM_ID
-bunx wrangler secret put FCM_SERVICE_ACCOUNT < key.json     # the key of the service account push-relay
+gh workflow run relay.yml --repo mycroblog/mobile --ref main
 ```
 
-The relay takes no registrations for a platform until its secrets are set. Apply a migration before deploying code that
-needs it. `bunx wrangler tail mobile-relay` shows what APNs and FCM refuse, and why.
-[mycroblog/infra](https://github.com/mycroblog/infra/tree/main/app/mobile) says how to make the key of FCM.
+It makes the database when there is none, applies the migrations, deploys the code together with its keys, and asks the
+deployed relay whether it takes registrations for both platforms. A migration runs before the code that needs it, so the
+code of the previous deploy must work with it too.
+
+The GitHub environment `relay` has the secret `CLOUDFLARE_API_TOKEN` and the variables `CLOUDFLARE_ACCOUNT_ID` and
+`FIREBASE_WORKLOAD_IDENTITY_PROVIDER`. The token may edit Workers and D1 in the account, and the Worker routes of the
+zone `mycroblog.dev`. The workflow reads the keys from Secret Manager, in the Google Cloud project `mycroblog`:
+
+| Secret | Value |
+| --- | --- |
+| `mobile-apns-key` | the APNs key, the .p8 file as it is |
+| `mobile-apns-key-id` | its key ID |
+| `mobile-fcm-service-account` | the JSON key of the service account `push-relay` |
+
+[mycroblog/infra](https://github.com/mycroblog/infra/tree/main/app/mobile) manages all of them. To replace a key, add a
+version and run the workflow. `bunx wrangler tail mobile-relay` shows what APNs and FCM refuse, and why.
 
 ### A local my
 
