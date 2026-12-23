@@ -84,7 +84,28 @@ expect_error(/Expected an Ad Hoc profile/) { Beta.ios_spec(profiles, "45", push:
 shell = Class.new { def message(text) = text }.prepend(Beta::PrivateLinks).new
 raise if shell.message("https://firebaseappdistribution.googleapis.com/app-binary-downloads/projects/1")
 raise unless shell.message("Distributing release.")
+raise unless Beta.ios_version.match?(/\A\d+(\.\d+){1,2}\z/)
+raise unless Beta.public_track("production") == "production"
+expect_error(/Give track/) { Beta.public_track("internal") }
+expect_error(/Give track/) { Beta.public_track(nil) }
 puts "Beta settings passed"
+
+# Every option of the lanes for the stores exists in fastlane, and fastlane finds the texts where they are.
+require "fastlane"
+require "deliver"
+require "supply"
+known = ->(options) { options.available_options.map(&:key) }
+apple = Beta.app_store({}).keys + %i[submit_for_review run_precheck_before_submit build_number skip_metadata
+                                      precheck_include_in_app_purchases]
+raise "Unknown options of deliver" unless (apple - known.call(Deliver::Options)).empty?
+ENV["PLAY_SERVICE_ACCOUNT_PATH"] = __FILE__
+play = Beta.google_play.keys + %i[skip_upload_changelogs version_code track_promote_to track_promote_release_status
+                                   skip_upload_metadata]
+raise "Unknown options of supply" unless (play - known.call(Supply::Options)).empty?
+ENV.delete("PLAY_SERVICE_ACCOUNT_PATH")
+locales = Deliver::Loader.language_folders(Beta::LISTING, false).map(&:basename)
+raise "deliver finds #{locales.length} languages" unless locales.length == 8
+puts "Store lanes passed"
 
 def arguments_in(text)
   text.scan(/%(?:(\d+)\$)?(@|lld|ld|d|f)/).each_with_index.map do |(position, type), index|

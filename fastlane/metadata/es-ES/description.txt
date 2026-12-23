@@ -1,0 +1,35 @@
+mycroblog es un pequeño servidor de microblogs que se comunica con Mastodon, Misskey y el resto del fediverso. Esta es su app. Inicia sesión en tu servidor mycroblog o empieza leyendo, sin cuenta, las publicaciones públicas de un servidor.
+
+PUBLICA A TU MANERA
+• Publicaciones cortas, fotos, videos, encuestas y artículos largos
+• Citas, hilos y advertencias de contenido
+• Borradores y publicaciones programadas
+
+DILO CON EMOJIS
+• Impulsa, cita y marca como favorito
+• Reacciona con los emojis propios de tu servidor
+
+HABLA EN SALAS DE VOZ
+• Abre una sala, o únete a una para hablar o escuchar
+• La sala sigue activa mientras usas otras apps
+
+REÚNETE EN EVENTOS
+• Organiza un evento y mira quién va
+• Recibe un recordatorio a tiempo
+
+ENCUENTRA LO QUE TE IMPORTA
+• Cronologías Inicio, Local y Federada
+• Listas, marcadores, búsqueda y filtros
+• Varias cuentas en varios servidores, una junto a otra
+
+PRIVADA Y SEGURA
+• Solo tu dispositivo puede leer lo que dice una notificación
+• Sin anuncios ni rastreo
+• Denuncia publicaciones, cuentas, salas y eventos, y silencia o bloquea a quien no quieras ver
+
+CONVIENE SABER
+• Para iniciar sesión necesitas una cuenta en un servidor mycroblog. Con cuentas de otro software del fediverso no se puede iniciar sesión, pero pueden seguirse mutuamente.
+• Tu cuenta y tus publicaciones están en tu servidor, que tiene sus propias normas. Las salas de voz, los eventos y la traducción dependen de lo que ofrezca tu servidor.
+
+Preguntas: hello@mycroblog.dev
+https://github.com/mycroblog/my/discussions

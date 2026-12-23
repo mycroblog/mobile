@@ -40,8 +40,8 @@ to a text changes every language in the same pull request, with the words of [sh
 - When one English word has two meanings, give the iOS text a key of its own, such as `post.title`, with the English
   text in `en.lproj`. Android already has a name for each text.
 
-A new language needs the files above, a line in `locales_config.xml` of the Android app, a glossary, and the page of
-`site/`.
+A new language needs the files above, a line in `locales_config.xml` of the Android app, a glossary, the page of
+`site/` and the texts of the listings in `fastlane/metadata/`.
 
 ## Set up a Mac
 
@@ -296,3 +296,8 @@ bundle exec ruby fastlane/test_beta.rb
 BETA_BUILD_NUMBER=2 bundle exec fastlane android package_beta
 BETA_BUILD_NUMBER=2 bundle exec fastlane ios package_beta
 ```
+
+## Publish in the stores
+
+The texts of the listings, the commands and the answers for the consoles are in
+[docs/store-release.md](docs/store-release.md) (Japanese).

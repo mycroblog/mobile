@@ -1,0 +1,19 @@
+mycroblog is the app of mycroblog, a microblog server that takes part in the fediverse. People choose a server, and their account and posts live there.
+
+SIGN IN
+1. Open the app and choose to sign in.
+2. Enter the server: rc.mycroblog.dev
+3. The page of the server opens. Sign in with the account given in the sign-in information. It has no second factor.
+Public posts can also be read without an account.
+
+SAFETY
+- Report: open the menu of a post, a profile or a voice room, or the page of an event. Reports go to the moderators of the server.
+- Block and mute: open the menu of a profile.
+- Filters: open Account Settings and choose Keyword Filters.
+- Questions: hello@mycroblog.dev. Child safety: ops@mycroblog.dev.
+
+ACCOUNT DELETION
+Open Account Settings and choose Delete Account. The page of the server opens and deletes the account.
+
+BACKGROUND AUDIO AND MICROPHONE
+Open Voice Chat and start a room. The room goes on in the background with the CallKit call interface. The microphone is used only while it is turned on in a room.

@@ -1,0 +1,35 @@
+mycroblog ist ein kleiner Microblog-Server, der sich mit Mastodon, Misskey und dem übrigen Fediverse austauscht. Dies ist die App dazu. Melde dich bei deinem mycroblog-Server an oder lies erst einmal ohne Konto die öffentlichen Beiträge eines Servers.
+
+SCHREIBE, WIE DU MAGST
+• Kurze Beiträge, Fotos, Videos, Umfragen und lange Artikel
+• Zitate, Threads und Inhaltswarnungen
+• Entwürfe und geplante Beiträge
+
+SAG ES MIT EMOJIS
+• Beiträge boosten, zitieren und favorisieren
+• Mit den eigenen Emojis deines Servers reagieren
+
+REDE IN SPRACHRÄUMEN
+• Öffne einen Raum, rede mit oder höre zu
+• Der Raum läuft weiter, während du andere Apps nutzt
+
+TRIFF DICH BEI EVENTS
+• Plane ein Event und sieh, wer kommt
+• Lass dich rechtzeitig erinnern
+
+FINDE, WAS DIR WICHTIG IST
+• Timelines: Startseite, Lokal und Föderiert
+• Listen, Lesezeichen, Suche und Filter
+• Mehrere Konten auf mehreren Servern nebeneinander
+
+PRIVAT UND SICHER
+• Nur dein Gerät kann lesen, was in einer Benachrichtigung steht
+• Keine Werbung, kein Tracking
+• Beiträge, Konten, Sprachräume und Events melden und stummschalten oder blockieren, wen du nicht sehen willst
+
+GUT ZU WISSEN
+• Zum Anmelden brauchst du ein Konto auf einem mycroblog-Server. Mit Konten anderer Fediverse-Software kannst du dich nicht anmelden, aber ihr könnt einander folgen.
+• Dein Konto und deine Beiträge liegen auf deinem Server, der eigene Regeln hat. Ob es Sprachräume, Events und Übersetzungen gibt, hängt von deinem Server ab.
+
+Fragen: hello@mycroblog.dev
+https://github.com/mycroblog/my/discussions
