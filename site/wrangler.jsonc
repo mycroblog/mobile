@@ -6,5 +6,7 @@
   "compatibility_date": "2026-11-15",
   "assets": { "directory": "public" },
   "workers_dev": false,
+  // The privacy policy says that no visit is recorded.
+  "observability": { "enabled": false },
   "routes": [{ "pattern": "mobile.mycroblog.dev", "custom_domain": true }]
 }

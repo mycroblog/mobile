@@ -48,8 +48,9 @@ test("every language has every text, and the page shows them with links that exi
     assert.ok(body.includes(`<html lang="${language}">`) && body.includes(text.features[5][0]) && body.includes(text.soon));
     for (const [, href] of body.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
       const file = new URL(`./public${href}`, import.meta.url);
-      assert.ok(href.endsWith("/") ? (await get(href)).ok : existsSync(file), href);
+      assert.ok(href.endsWith(".png") ? existsSync(file) : (await get(href)).ok, href);
     }
+    for (const name of legalPages) assert.ok(body.includes(`/${name}"`), `${language}: ${name}`);
     assert.ok(!body.includes("<script"));
   }
 });

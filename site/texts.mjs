@@ -27,6 +27,7 @@ export const texts = {
     leaving: "In the app, open Account settings and choose Delete Account. Your server’s own page opens and deletes the account there. You can do the same in the settings of your server on the web.",
     languages: "Languages",
     source: "Source code",
+    legal: ["Privacy policy", "Terms of use", "Child safety standards"],
     project: "About mycroblog",
   },
   ja: {
@@ -53,6 +54,7 @@ export const texts = {
     leaving: "アプリの「アカウント設定」で「アカウントを削除」を選ぶと、サーバーのページが開き、そこで削除できます。Web のサーバー設定からも同じ操作ができます。",
     languages: "言語",
     source: "ソースコード",
+    legal: ["プライバシーポリシー", "利用規約", "子どもの安全に関する基準"],
     project: "mycroblog について",
   },
   de: {
@@ -79,6 +81,7 @@ export const texts = {
     leaving: "Öffne in der App die Kontoeinstellungen und wähle, das Konto zu löschen. Es öffnet sich die Seite deines Servers, die das Konto dort löscht. Das geht auch im Web in den Einstellungen deines Servers.",
     languages: "Sprachen",
     source: "Quellcode",
+    legal: ["Datenschutz (Englisch)", "Nutzungsbedingungen (Englisch)", "Kinderschutz (Englisch)"],
     project: "Über mycroblog",
   },
   fr: {
@@ -105,6 +108,7 @@ export const texts = {
     leaving: "Dans l’app, ouvrez les réglages du compte et choisissez de supprimer le compte. La page de votre serveur s’ouvre et supprime le compte. Vous pouvez aussi le faire sur le Web, dans les réglages de votre serveur.",
     languages: "Langues",
     source: "Code source",
+    legal: ["Confidentialité (en anglais)", "Conditions d’utilisation (en anglais)", "Protection des enfants (en anglais)"],
     project: "À propos de mycroblog",
   },
   es: {
@@ -131,6 +135,7 @@ export const texts = {
     leaving: "En la app, abre los ajustes de la cuenta y elige eliminar la cuenta. Se abre la página de tu servidor, que la elimina allí. También puedes hacerlo en la web, en los ajustes de tu servidor.",
     languages: "Idiomas",
     source: "Código fuente",
+    legal: ["Privacidad (en inglés)", "Condiciones de uso (en inglés)", "Protección infantil (en inglés)"],
     project: "Acerca de mycroblog",
   },
   "pt-BR": {
@@ -157,6 +162,7 @@ export const texts = {
     leaving: "No app, abra as configurações da conta e escolha excluir a conta. A página do seu servidor se abre e exclui a conta por lá. Você também pode fazer isso na web, nas configurações do seu servidor.",
     languages: "Idiomas",
     source: "Código-fonte",
+    legal: ["Privacidade (em inglês)", "Termos de uso (em inglês)", "Proteção infantil (em inglês)"],
     project: "Sobre o mycroblog",
   },
   "zh-Hans": {
@@ -183,6 +189,7 @@ export const texts = {
     leaving: "在应用中打开账号设置，选择删除账号，就会打开你的服务器的页面，并在那里删除账号。你也可以在网页版的服务器设置中进行同样的操作。",
     languages: "语言",
     source: "源代码",
+    legal: ["隐私政策（英文）", "使用条款（英文）", "儿童安全标准（英文）"],
     project: "关于 mycroblog",
   },
   "zh-Hant": {
@@ -209,6 +216,7 @@ export const texts = {
     leaving: "在 App 中開啟帳號設定並選擇刪除帳號，就會開啟你的伺服器的頁面，並在那裡刪除帳號。你也可以在網頁版的伺服器設定中進行相同的操作。",
     languages: "語言",
     source: "原始碼",
+    legal: ["隱私權政策（英文）", "使用條款（英文）", "兒童安全標準（英文）"],
     project: "關於 mycroblog",
   },
 };

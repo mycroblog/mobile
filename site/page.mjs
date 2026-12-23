@@ -86,6 +86,10 @@ export function page(language) {
     const inside = `<strong>${name}</strong><small>${html(url ? t.get : t.soon)}</small><small>${html(t.needs[i])}</small>`;
     return `<li>${url ? `<a href="${url}">${inside}</a>` : `<div>${inside}</div>`}</li>`;
   });
+  // The pages of legal.mjs, which are in English and Japanese.
+  const legal = ["privacy", "terms", "child-safety"].map(
+    (name, i) => `<li>${link(`/${language === "ja" ? "ja" : "en"}/${name}`, t.legal[i])}</li>`,
+  );
   const features = t.features.map(([title, text]) => `<li><h2>${html(title)}</h2><p>${html(text)}</p></li>`);
   const languages = Object.entries(texts).map(([one, { name }]) => {
     const current = one === language ? ' aria-current="page"' : "";
@@ -126,6 +130,7 @@ ${alternates.join("\n")}
 </main>
 <footer class="in">
 <nav aria-label="${html(t.languages)}"><ul>${languages.join("")}</ul></nav>
+<ul>${legal.join("")}</ul>
 <ul><li>${link("https://mycroblog.dev/", t.project)}</li><li>${link("https://github.com/mycroblog/mobile", t.source)}</li></ul>
 </footer>
 </html>
