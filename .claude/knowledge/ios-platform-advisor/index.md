@@ -12,23 +12,24 @@ How iOS, iPadOS, iPhone Duo behave.
 | `cross-process-locks.md` | 0xDEAD10CC, file locks, Keychain across processes |
 | `simulator-signing.md` | Simulator entitlements, unsigned builds, Universal Links |
 | `auth-and-links.md` | AASA, Universal Links, web auth https callback |
-| `auth-session-errors.md` | ASWebAuthenticationSession error codes, SwiftUI WebAuthenticationSession, first-install AASA failure |
+| `auth-session-errors.md` | ASWebAuthenticationSession errors, SwiftUI API, first-install AASA failure |
 | `dialog-anchor-hyphenation.md` | iPad confirmationDialog anchor, Text hyphenation |
 | `concurrency-and-build.md` | Swift concurrency, SwiftPM and Xcode pitfalls |
 | `scene-restoration.md` | SceneStorage, scene session restoration, Tab accessibility |
 | `tabs-launch-plist.md` | TabView and sidebarAdaptable, simctl launch and bootstatus, Info.plist keys |
-| `swift-openapi-generator.md` | swift-openapi-generator, runtime, urlsession: versions, CLI, config, 3.1 limits |
-| `urlsession-transport.md` | swift-openapi-urlsession 1.4.0: streaming, backpressure, timeouts |
+| `swift-openapi-generator.md` | Generator, runtime, urlsession: versions, CLI, config, 3.1 limits |
+| `urlsession-transport.md` | urlsession 1.4.0: streaming, backpressure, timeouts |
 | `layout-check-apis.md` | Idiom, orientation, screen size APIs; alternatives; swift-format |
 | `testing-and-tooling.md` | Snapshots, xcresulttool, test flags, ATS |
 | `hig-sheets-forms.md` | HIG for sheets, text fields, data entry; SubmitLabel, accessibility announcements |
 | `rich-text-and-media.md` | HTML to text, links, inline images, row accessibility, Reduce Motion, video frames |
 | `timeline-and-storage.md` | GRDB, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
 | `swiftui-text-and-links.md` | Text + deprecation, Text interpolation, AttributedString attributes, baselineOffset, SFSafariViewController |
-| `scroll-grdb-api.md` | onScrollGeometryChange, onGeometryChange, GRDB 7.12 API, AsyncImage cache |
-| `lazy-stacks.md` | LazyVStack estimates, subview splitting, prefetch, ScrollPosition write-back, scroll performance |
+| `scroll-grdb-api.md` | onScrollGeometryChange, onGeometryChange, GRDB API, AsyncImage cache |
+| `lazy-stacks.md` | LazyVStack estimates, subview splitting, prefetch, ScrollPosition write-back, performance |
 | `split-view-and-media.md` | Split view, zoom and pan, AVKit, audio session |
 | `viewer-uikit-audio-hig.md` | UIScrollView zoom, AVPlayerLayer, audio, HIG modality |
+| `swiftui-update-faults.md` | "Multiple times per frame" faults |
 
 ## Rules for a line
 
@@ -44,7 +45,7 @@ How iOS, iPadOS, iPhone Duo behave.
 | `zoom-transition.md` | Zoom transition, covers, dismissal, sourceID |
 | `gestures-and-scrolling.md` | Row gestures, ScrollView, root transaction |
 | `menus.md` | Menu and UIMenu: updates while open, HIG |
-| `list-separators.md` | List row separator leading edge |
+| `list-separators.md` | Row separator leading edge |
 | `emoji-and-color-fonts.md` | Emoji fonts, search, App Review |
 | `voice-processing.md` | AEC, AGC, mic modes, routes |
 | `background-push.md` | Silent push |

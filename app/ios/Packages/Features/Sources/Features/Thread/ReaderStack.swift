@@ -20,6 +20,13 @@ enum ReaderSource {
         case .notifications(let model): model.context
         }
     }
+
+    var model: ObjectIdentifier {
+        switch self {
+        case .timeline(_, let model): ObjectIdentifier(model)
+        case .notifications(let model): ObjectIdentifier(model)
+        }
+    }
 }
 
 /// A timeline or the notifications with what was opened from it over it, in one column at every width (ADR-0009 §2).
