@@ -7,7 +7,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { arrange } from './arrange.mjs';
 import { accept, problems } from './check.mjs';
 import { describe, opaque, pixels } from './png.mjs';
-import { DEVICES, LANGUAGES, SCENES, files } from './scenes.mjs';
+import { DEVICES, LANGUAGES, SCENES, files, scenesOf } from './scenes.mjs';
 import { iosScenes } from './ios.mjs';
 import { timeless } from './record.mjs';
 import { contentOf, saturday } from './stage.mjs';
@@ -97,7 +97,7 @@ test('a missing scene, a wrong size and an alpha channel fail the check of the f
   };
   for (const [device, spec] of Object.entries(DEVICES)) {
     for (const language of Object.keys(LANGUAGES)) {
-      for (const scene of SCENES) for (const name of files(device, language, scene)) write(name, header(spec, 2));
+      for (const scene of scenesOf(device)) for (const name of files(device, language, scene)) write(name, header(spec, 2));
     }
   }
   assert.deepEqual(problems(folder, ['ios', 'android']), []);
@@ -110,6 +110,20 @@ test('a missing scene, a wrong size and an alpha channel fail the check of the f
   assert.deepEqual(problems(folder, ['android']), [`${small} has 10x20 pixels`]);
   write(small, header(DEVICES.phone, 6));
   assert.deepEqual(problems(folder, ['android']), [`${small} has an alpha channel`]);
+});
+
+test('both displays of the iPhone Duo fit into the ten pictures of its row, the inner one first', () => {
+  const names = ['duo-outer', 'duo-inner'].flatMap((device) => scenesOf(device).flatMap((scene) => files(device, 'ja', scene)));
+  assert.equal(names.length, 10);
+  assert.deepEqual(names.sort().map((name) => name.includes('inner')), [...Array(6).fill(true), ...Array(4).fill(false)]);
+});
+
+test('a display of the iPhone Duo may be held either way, another device not', () => {
+  const picture = png(6, 4, { color: 2 }, colors);
+  assert.equal(describe(accept(picture, { width: 4, height: 6, turns: true })).width, 6);
+  assert.throws(() => accept(picture, { width: 4, height: 6 }), /6x4 pixels, not 4x6/);
+  const scenes = iosScenes('duo-outer', '/tmp/unrecorded.txt').flat();
+  assert.deepEqual([scenes.length, scenes[0].hinge, scenes[0].width], [4 * Object.keys(LANGUAGES).length, 0, 1398]);
 });
 
 test('the sizes and the numbers of the pictures are what Google Play takes', () => {

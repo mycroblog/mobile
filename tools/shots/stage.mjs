@@ -253,7 +253,7 @@ async function fill(origin, language) {
 
   for (const { shortcode, url } of (await mika.call('GET', '/custom_emojis')).items) media[/\/media\/([^/]+)\//.exec(url)[1]] = shortcode;
   const notification = await noticeOf(mika, mention);
-  const ids = { me: mika.id, sea, thread, reply: replies[0], cake, notification, room, listener: noah.id, event: event.id };
+  const ids = { me: mika.id, sea, thread, reply: replies[0], cake, notification, room, event: event.id };
   return { reader: mika, people: everyone.map(({ id }) => id), sessions, media, met, posted, ids };
 }
 

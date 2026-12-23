@@ -54,7 +54,8 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
    task ios:shots       # Mac だけ。アプリをビルドし、シミュレーターで順に開いて撮る
    ```
 
-   iOS で 1 つの端末だけ撮り直すときは `task ios:shots DEVICES=ipad-13` (ほかに `iphone-69`、`iphone-63`)。
+   iOS で 1 つの端末だけ撮り直すときは `task ios:shots DEVICES=ipad-13` (ほかに `iphone-69`、`iphone-63`、
+   `duo-inner`、`duo-outer`。いくつかは空白で区切って引用符で囲む)。
    場面が開かないと失敗し、理由を表示する。そのとき画面に出ていたものは `app/ios/build/test/shots-<端末>/` に残る。
    場面が開くことは、Android ではふだんのテストも確かめる。iOS のふだんのテストが確かめるのは、録画を読めることだけ。
 2. 1 枚も欠けていないことを確かめる。
@@ -71,9 +72,13 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
    bundle exec fastlane android images   # アイコンとフィーチャー グラフィックも送る
    ```
 
-端末は、iPhone 6.9 インチ (1320×2868)、iPhone 6.3 インチ (1206×2622)、iPad 13 インチ (2064×2752)、Android の
-スマートフォン (1080×1920)、7 インチ (1200×1920)、10 インチ (1600×2560) です。App Store は 2027 年 4 月から、iOS 27.1 以降の
-SDK で作ったアプリに [iPhone Duo の画像](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)も求めます。それまでに端末を足します。
+端末は、iPhone 6.9 インチ (1320×2868)、iPhone 6.3 インチ (1206×2622)、iPhone Duo の内側 (2853×2007) と外側 (1398×2034)、
+iPad 13 インチ (2064×2752)、Android のスマートフォン (1080×1920)、7 インチ (1200×1920)、10 インチ (1600×2560) です。
+
+iPhone Duo の画像があると、App Store の製品ページに Duo 向けの印が付きます。2027 年 4 月からは、iOS 27.1 以降の SDK で作ったアプリに
+[必須です](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) (2026-12-23 に確認)。両方の画面が 1 つの組に入り、組の上限は 10 枚なので、内側で
+6 場面、外側で 4 場面を撮ります。テストから Duo を開閉できるのは
+[Xcode 27.3](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes) からなので、Duo を撮るには 27.3 以降が要ります。ほかの端末は 27.2 でも撮れます。
 
 写っている人、投稿、部屋、イベント、絵は、このために作ったもので、公開してかまいません。文章は `tools/shots/content/` を
 8 言語そろえて直し、`MY_BINARY=$(scripts/my.sh binary) node tools/shots/record.mjs` で録画し直します (サーバーのソース `../my` が必要)。絵やロゴを変えたら `node tools/shots/render.mjs` で PNG を作り直します (Chrome が必要)。

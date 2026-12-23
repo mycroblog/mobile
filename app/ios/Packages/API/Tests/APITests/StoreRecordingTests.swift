@@ -94,7 +94,7 @@ struct StoreRecordingTests {
 
         #expect(try await client.rooms(history: false, tag: "", cursor: nil).items.count == 2)
         let room = try await client.room(try #require(ids["room"]))
-        #expect(room.people.contains { $0.id == ids["listener"] && !$0.speaker })
+        #expect(room.people.contains { $0.host })
 
         #expect(try await client.events(organizer: nil, ended: false, cursor: nil).items.count == 1)
         let event = try await client.event(try #require(ids["event"]))

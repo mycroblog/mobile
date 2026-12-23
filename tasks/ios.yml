@@ -42,12 +42,12 @@ tasks:
       - scripts/check/run.sh ios-run-products "{{.SUITE}}"
 
   shots:
-    desc: Build the app and take the store screenshots of iphone-69, iphone-63 and ipad-13, or of DEVICES, into fastlane/ (docs/store-release.md)
+    desc: Build the app and take the store screenshots of every iOS device, or of DEVICES, into fastlane/ (docs/store-release.md)
     platforms: [darwin]
     deps: [generate]
     dir: "{{.ROOT_DIR}}"
     vars:
-      DEVICES: '{{.DEVICES | default "iphone-69 iphone-63 ipad-13"}}'
+      DEVICES: '{{.DEVICES | default "iphone-69 iphone-63 ipad-13 duo-inner duo-outer"}}'
     cmds:
       - IOS_AD_HOC=1 scripts/check/run.sh ios-app-products
       - for: { var: DEVICES }
