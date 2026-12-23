@@ -371,6 +371,7 @@ public struct RootView: View {
         .onChange(of: serverLookup == nil) { _, isClosed in
             isLookingUpAServer = !isClosed
         }
+        .onChange(of: shownContext, initial: true) { openStartScreen() }
         .onAppear(perform: restoreServerLookup)
         .onAppear(perform: dropRemovedContexts)
         .onChange(of: openScreens) { _, open in if let shownContext { window.screens.keep(open, in: shownContext) } }
@@ -378,6 +379,7 @@ public struct RootView: View {
         .onChange(of: layout) {
             tabsChangedAt = .now
             if savedNavigation != nil { savedNavigation = navigation.rawValue }
+            openStartScreen()
         }
     }
 
@@ -391,6 +393,20 @@ public struct RootView: View {
         } else {
             socialPaths[context, destination].append(route)
         }
+    }
+
+    /// Shows the screen of `session.startScreen` with nothing else open in its destination. The server may offer the
+    /// destination only once its navigation is known, which changes the layout.
+    private func openStartScreen() {
+        guard let screen = session.startScreen, let context = shownContext, context.isSignedIn else { return }
+        let destination = screen.destination
+        if let stack = readerStack(destination, in: context) {
+            stack.wrappedValue = PostNavigation()
+            if case .thread(let id) = screen { stack.wrappedValue.open(id) }
+        } else {
+            socialPaths[context, destination] = screen.route.map { [$0] } ?? []
+        }
+        navigation.select(tab: .destination(destination), in: layout)
     }
 
     /// The screen on top of the tab shown, when it is not the root of the tab.

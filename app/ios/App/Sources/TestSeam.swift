@@ -41,6 +41,7 @@
                 return
             }
             guard let value = UserDefaults.standard.string(forKey: argument) else { return }
+            session.startScreen = RecordedMy.startScreen
             await accounts.forgetAllForTesting()
             for entry in value.split(separator: ";") {
                 let fields = entry.split(separator: " ").map(String.init)

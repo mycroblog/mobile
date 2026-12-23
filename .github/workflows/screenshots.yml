@@ -1,5 +1,5 @@
-# The screenshots of both store listings, in every language and size, from a my filled for them (tools/shots). It runs
-# only by hand, when the look of the app has changed (docs/store-release.md).
+# The screenshots of both store listings, in every language and size, which the apps draw from recorded answers
+# (tools/shots). It runs only by hand, when the look of the app has changed (docs/store-release.md).
 name: Screenshots
 
 on:
@@ -32,21 +32,9 @@ jobs:
       - uses: ./mobile/.github/actions/setup
         with:
           tools: task xcodegen
-          my: "true"
-      - name: Build the app, its tests and my once
+      - name: Build the app and its tests once
         working-directory: mobile
-        run: |
-          scripts/my.sh binary & my=$!
-          task ios:app-products
-          wait "$my"
-          tar -cf .tmp/my.tar -C .tmp demo
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-my
-          path: mobile/.tmp/my.tar
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
+        run: task ios:app-products
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-products
@@ -73,17 +61,12 @@ jobs:
           tools: task nodejs
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: ios-my
-          path: mobile/.tmp
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
           name: ios-products
           path: mobile/app/ios/build
       - name: Take the screenshots in every language
         working-directory: mobile
         run: |
           mkdir -p app/ios/build/app/Build/Products
-          tar -xf .tmp/my.tar -C .tmp
           tar -xf app/ios/build/tests.tar -C app/ios/build/app/Build/Products
           task ios:shots DEVICE=${{ matrix.device }} OUT=.tmp/shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -98,61 +81,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failed-${{ matrix.device }}
-          path: |
-            mobile/app/ios/build/test/
-            mobile/.tmp/shots/
-          include-hidden-files: true
+          path: mobile/app/ios/build/test/
           if-no-files-found: ignore
           retention-days: 7
 
-  android-app:
+  android:
     if: inputs.platform != 'ios'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: mobile
-      - uses: ./mobile/.github/actions/setup
-        with:
-          tools: java task
-          my: "true"
-      - name: Cache Gradle's downloads and builds
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - uses: ./mobile/.github/actions/android
-        with:
-          emulator: "false"
-      - name: Build the app, its tests and my once
-        working-directory: mobile
-        run: |
-          scripts/my.sh binary & my=$!
-          task android:test-products
-          wait "$my"
-          tar -cf .tmp/my.tar -C .tmp demo
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-my
-          path: mobile/.tmp/my.tar
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-products
-          path: mobile/app/and/app/build/outputs/apk/
-          if-no-files-found: error
-          retention-days: 1
-
-  android:
-    needs: android-app
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [phone, tablet-7, tablet-10]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env:
-      ANDROID_EMULATOR_GPU: swiftshader_indirect
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,36 +96,27 @@ jobs:
       - uses: ./mobile/.github/actions/setup
         with:
           tools: java nodejs task
+      - name: Cache Gradle's downloads and builds
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: ./mobile/.github/actions/android
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: android-my
-          path: mobile/.tmp
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: android-products
-          path: mobile/app/and/app/build/outputs/apk
-      - name: Take the screenshots in every language
+          emulator: "false"
+      - name: Draw the screenshots of every device in every language
         working-directory: mobile
-        run: |
-          tar -xf .tmp/my.tar -C .tmp
-          task android:shots DEVICE=${{ matrix.device }} OUT=.tmp/shots
+        run: task android:shots OUT=.tmp/shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: shots-${{ matrix.device }}
+          name: shots-android
           path: mobile/.tmp/shots/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      - name: Keep what the tests saw
+      - name: Keep the test report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failed-${{ matrix.device }}
-          path: |
-            mobile/.tmp/shots/
-            mobile/.tmp/shots-failed/
-          include-hidden-files: true
+          name: failed-android
+          path: mobile/app/and/app/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 7
 

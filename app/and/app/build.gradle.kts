@@ -69,6 +69,12 @@ dependencies {
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.kotlinx.serialization.json)
+    // The scenes of the store screenshots (StoreScenesTest): the real app over recorded answers.
+    testImplementation(libs.hilt.android.testing)
+    kspTest(libs.hilt.compiler)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.androidx.sqlite.bundled.jvm)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
@@ -77,9 +83,21 @@ dependencies {
     androidTestUtil(libs.androidx.test.services)
 }
 
+val storeFixtures = layout.settingsDirectory.dir("../../shared/fixtures/store")
+val storeArt = layout.settingsDirectory.dir("../../tools/shots/art")
+val storeContent = layout.settingsDirectory.dir("../../tools/shots/content")
 val navigationFixtures = layout.settingsDirectory.dir("../../shared/fixtures/navigation")
 android.testOptions.unitTests.isIncludeAndroidResources = true
 android.testOptions.unitTests.all { test ->
     test.inputs.dir(navigationFixtures).withPropertyName("navigation").withPathSensitivity(PathSensitivity.RELATIVE)
     test.systemProperty("mycroblog.navigation", navigationFixtures.asFile.absolutePath)
+    test.inputs.dir(storeFixtures).withPropertyName("store").withPathSensitivity(PathSensitivity.RELATIVE)
+    test.systemProperty("mycroblog.store", storeFixtures.asFile.absolutePath)
+    test.inputs.dir(storeArt).withPropertyName("art").withPathSensitivity(PathSensitivity.RELATIVE)
+    test.systemProperty("mycroblog.art", storeArt.asFile.absolutePath)
+    test.inputs.dir(storeContent).withPropertyName("content").withPathSensitivity(PathSensitivity.RELATIVE)
+    test.systemProperty("mycroblog.content", storeContent.asFile.absolutePath)
+    listOf("SHOTS", "SHOTS_DEVICE", "SHOTS_LANGUAGE").forEach {
+        test.inputs.property(it, providers.environmentVariable(it).orElse(""))
+    }
 }

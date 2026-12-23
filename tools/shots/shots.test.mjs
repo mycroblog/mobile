@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { crc32, deflateSync } from 'node:zlib';
+import { arrange } from './arrange.mjs';
 import { accept, problems } from './check.mjs';
 import { describe, opaque, pixels } from './png.mjs';
 import { DEVICES, LANGUAGES, SCENES, files } from './scenes.mjs';
-import { androidScenes, iosScenes, labelsOf, pace, takeAll } from './shoot.mjs';
+import { iosScenes } from './ios.mjs';
+import { timeless } from './record.mjs';
 import { contentOf, saturday } from './stage.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -140,59 +142,86 @@ test('every language has the same texts, each within what the server and the scr
     assert.deepEqual(shape(text), shape(contentOf('en')), language);
     for (const name of Object.values(text.names)) assert.ok(name && name.length <= 30);
     for (const name of [text.room, text.room2, text.event]) assert.ok(name.length <= 100);
-    for (const [key, value] of Object.entries(androidScenes(text))) assert.ok(value.length >= 2, `${language} ${key}`);
   }
   for (const name of ['cake', 'hana', 'header', 'leo', 'mika', 'noah', 'sea', 'sora', 'stars', 'tea', 'yay']) {
     assert.ok(existsSync(new URL(`tools/shots/art/${name}.png`, ROOT)), name);
   }
 });
 
-test('the iOS app has every scene under a label of its own in every language', () => {
-  const ids = { sea: '1', thread: '2', reply: '3', cake: '4', notification: '5' };
-  for (const language of Object.keys(LANGUAGES)) {
-    const label = labelsOf(language);
-    const scenes = iosScenes(ids, contentOf(language), label);
-    assert.deepEqual(scenes.map(({ name }) => name), SCENES);
-    // The first element with the label is tapped, so no two destinations of the scenes may share one, nor with More.
-    const labels = [...new Set(['Home', 'Voice Chat', 'Events', 'Notifications', 'Profile', 'More'].map(label))];
-    assert.equal(labels.length, 6, language);
+test('the UI test of the iOS app gets every scene of every language, with what its recording shows', () => {
+  const languages = iosScenes('ipad-13', '/tmp/unrecorded.txt');
+  assert.equal(languages.length, Object.keys(LANGUAGES).length);
+  for (const scenes of languages) {
+    assert.equal(scenes.length, SCENES.length);
+    for (const { shows } of scenes) assert.ok(shows.length >= 2 && !shows.includes('undefined'), shows);
   }
-  assert.equal(labelsOf('ja')('Home'), 'ホーム');
+  const [thread] = languages.flat().filter(({ name }) => name === 'ipad-13-pt-BR-thread');
+  const after = (name) => thread.arguments[thread.arguments.indexOf(name) + 1];
+  assert.deepEqual([after('-AppleLanguages'), after('-AppleLocale'), after('-storeScene')], ['(pt-BR)', 'pt_BR', 'thread']);
+  assert.ok(existsSync(after('-storeRecording')) && existsSync(after('-storeArt')));
 });
 
-test('only the scenes that are missing get a second try, on a stage of its own', async (t) => {
+test('the drawn pictures go to the listings, and a missing or an empty one is named', (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'mycroblog-shots-test-'));
   t.after(() => rmSync(folder, { recursive: true }));
-  const tries = [];
-  const reports = [];
-  let [opened, closed] = [0, 0];
-  const taking = (take) =>
-    takeAll({
-      language: 'en',
-      folder,
-      take: async (_language, _stage, _folder, scenes) => (tries.push(scenes), take(scenes)),
-      report: (text) => reports.push(text),
-      open: async () => ((opened += 1), { close: async () => (closed += 1) }),
-    });
-  await taking((scenes) => {
-    for (const scene of scenes) if (tries.length > 1 || scene !== 'voice') writeFileSync(join(folder, `${scene}.png`), '');
-    if (tries.length === 1) throw Object.assign(new Error('failed'), { stdout: 'shot home 9 s\nno room' });
-    return 'shot voice 12 s\n';
-  });
-  assert.deepEqual(tries, [SCENES, ['voice']]);
-  assert.deepEqual(reports, ['home 9 s\nshot home 9 s\nno room', 'voice missing, trying again', 'voice 12 s']);
-  assert.deepEqual([opened, closed], [2, 2]);
+  t.after(() => Object.assign(DEVICES.phone, size));
+  const size = { ...DEVICES.phone };
+  Object.assign(DEVICES.phone, { width: 4, height: 6 });
+  const [drawn, out] = [join(folder, 'drawn'), join(folder, 'out')];
+  mkdirSync(drawn);
+  for (const language of Object.keys(LANGUAGES)) {
+    for (const scene of SCENES) writeFileSync(join(drawn, `phone-${language}-${scene}.png`), png(4, 6, {}, (x, y) => [...colors(x, y), 255]));
+  }
+  assert.deepEqual(arrange(drawn, out, ['phone']), []);
+  for (const name of files('phone', 'es', 'event')) assert.equal(describe(readFileSync(join(out, name))).color, 2);
 
-  rmSync(join(folder, 'event.png'));
-  tries.length = 0;
-  await taking(() => '');
-  assert.deepEqual(tries, [['event'], ['event']]);
-  assert.equal(reports.at(-1), 'event missing, failed');
+  rmSync(join(drawn, 'phone-ja-home.png'));
+  writeFileSync(join(drawn, 'phone-de-event.png'), png(4, 6, {}, () => [255, 255, 255, 255]));
+  assert.deepEqual(arrange(drawn, out, ['phone']), ['phone-ja-home.png is missing', 'phone-de-event.png is empty']);
 });
 
-test('the time of each scene is read from what the tests say', () => {
-  assert.equal(pace('INSTRUMENTATION\nshot home 9 s\r\nshot voice 21 s unsettled\nOK (1 test)\n'), 'home 9 s, voice 21 s unsettled');
-  assert.equal(pace('OK (1 test)'), '');
+test('a recording keeps nothing of the machine and the moment it was made', () => {
+  const hour = 3_600_000;
+  const began = Date.now() - hour;
+  const [met, posted] = [began + 1000, began + 2000];
+  const at = (time) => new Date(time).toISOString();
+  const answers = {
+    avatar: 'http://localhost:4000/media/01a2-b/avatar-small.webp',
+    account: '@mika@localhost:4000',
+    joined: at(began),
+    followed: [at(met), at(met + 500)],
+    posted: [at(posted), at(posted + 10)],
+    ends: at(began + 48 * hour + 1),
+    event: at(saturday(new Date()).getTime()),
+  };
+  assert.deepEqual(timeless(answers, { host: 'localhost:4000', media: { '01a2-b': 'mika' }, began, met, posted }), {
+    avatar: 'https://social.example/media/mika.png',
+    account: '@mika@social.example',
+    joined: '{{-34560000}}',
+    followed: ['{{-172800}}', '{{-86400}}'],
+    posted: ['{{-300}}', '{{-120}}'],
+    ends: '{{172800}}',
+    event: '{{saturday 19:00}}',
+  });
+  assert.throws(() => timeless({ a: answers.avatar }, { host: 'localhost:4000', media: {}, began, met, posted }), /no picture/);
+});
+
+test('every language has a recording of the same answers, without a trace of the server it came from', () => {
+  const read = (language) => readFileSync(new URL(`shared/fixtures/store/${language}.json`, ROOT), 'utf8');
+  const general = (text) => {
+    const { ids, answers } = JSON.parse(text);
+    const names = Object.entries(ids);
+    return Object.keys(answers).map((path) => names.reduce((left, [name, id]) => left.replaceAll(id, name), path)).toSorted();
+  };
+  for (const language of Object.keys(LANGUAGES)) {
+    const text = read(language);
+    assert.deepEqual(general(text), general(read('en')), language);
+    assert.ok(!/localhost|127\.0\.0\.1|demo\.test/.test(text), language);
+    assert.ok(!/"\d{4}-\d\d-\d\dT/.test(text), language);
+    for (const [, name] of text.matchAll(/social\.example\/media\/([^"]+)/g)) {
+      assert.ok(existsSync(new URL(`tools/shots/art/${name}`, ROOT)), name);
+    }
+  }
 });
 
 test('the event is on the next Saturday that is at least a day away', () => {

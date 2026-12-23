@@ -124,6 +124,8 @@ public final class ReaderSession {
     public var pushPermission: PushPermission?
     /// Whether the drafts and unsent posts of this device could not be opened, which leaves nothing to post with.
     public var postingUnavailable = false
+    /// The screen that the windows open on, in place of the one they had.
+    public var startScreen: StartScreen?
     @ObservationIgnored public var makeVoiceMedia: (@MainActor () -> any VoiceMedia)?
 
     struct NotificationDestination: Equatable {

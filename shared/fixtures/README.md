@@ -27,6 +27,9 @@ fails both.
 - `streaming/cases.json` describes the wire format of the signed-in timeline streams, the heartbeat deadline and
   the minimum wait after a server requests a delay. Event payloads use only IDs to exercise framing independently
   of the status model. The timeline page fixtures cover the full status payload.
+- `store/<language>.json` holds the answers of a my that the scenes of the store screenshots show, recorded by
+  `tools/shots/record.mjs`: `ids` names what the scenes open, `answers` is by path. A time is `{{<seconds from now>}}` or
+  `{{saturday <hh:mm in UTC>}}`, the next one at least a day away, and a picture is a file of `tools/shots/art/`.
 - `posting/` holds three synthetic uploads shared by the native tests. FFmpeg generated the blue PNG, one second
   of the test pattern in a regular H.264 MP4, and one second of a 440 Hz tone in MP3. The tests use the file
   names as descriptions to check attachment order.

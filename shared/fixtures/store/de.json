@@ -1,0 +1,4567 @@
+{
+ "ids": {
+  "me": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+  "sea": "01a2a13a-6d66-7781-8ad3-18b0f6127e27",
+  "thread": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+  "reply": "01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+  "cake": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+  "notification": "01a2a13a-6952-7fc5-a0c1-417a21e4aaa8",
+  "room": "01a2a13a-64e6-72d7-a407-d1db026638e9",
+  "event": "01a2a13a-64dc-703c-945d-2666815a20bb"
+ },
+ "answers": {
+  "/api/v1/instance": {
+   "ai_usage": "deny",
+   "article_authoring": "everyone",
+   "domain": "social.example",
+   "domain_actions_visibility": "off",
+   "event_creators": "everyone",
+   "features": [
+    "voice_rooms",
+    "web_push",
+    "web_push_notifications_read"
+   ],
+   "federation": {
+    "mode": "both"
+   },
+   "finance_visibility": "private",
+   "full_text_search": {
+    "available": false,
+    "visibilities": []
+   },
+   "income_visibility": "private",
+   "landing_features": true,
+   "landing_fediverse_explanation": true,
+   "limits": {
+    "articles": {
+     "max_bytes": 100000,
+     "max_images": 20
+    },
+    "drafts": {
+     "max_drafts": 100,
+     "max_scheduled_posts": 300,
+     "max_scheduled_posts_per_day": 25,
+     "scheduled_post_max_lead_days": 366,
+     "scheduled_post_min_lead_minutes": 5
+    },
+    "max_custom_emoji_bytes": 262144,
+    "max_post_characters": 500,
+    "require_media_description": false
+   },
+   "link_cards": true,
+   "link_cards_ignore_robots_txt": false,
+   "login_providers_only": false,
+   "name": "social.example",
+   "navigation": {
+    "bar": [
+     "home",
+     "local",
+     "federated",
+     "notifications",
+     "search",
+     "direct_messages",
+     "profile",
+     "bookmarks",
+     "favourites",
+     "settings"
+    ],
+    "menu": [
+     "lists",
+     "announcements",
+     "voice_rooms",
+     "events",
+     "supporters",
+     "funding"
+    ]
+   },
+   "push_server_key": "BBUX5L0mygdmMsHOKtgrhL1Z__3349rbItvIvRjMqTTASy5YmV3qU4He1jZUP18EotvkcT9Yl0Ajs44BrVffkz8",
+   "registrations": {
+    "mode": "approval"
+   },
+   "rules": [],
+   "search_indexing": "deny",
+   "sends_email": true,
+   "single_user": false,
+   "source_url": "https://github.com/mycroblog/my",
+   "supporter_list_visibility": "off",
+   "supporters_enabled": false,
+   "timelines": {
+    "federated": "signed_in",
+    "local": "everyone"
+   },
+   "tips_enabled": false,
+   "translation": {
+    "browser": false,
+    "providers": [],
+    "reports_to_server": false
+   },
+   "ux_measurement": false,
+   "ux_measurement_share": 10,
+   "version": "v0.4.1-5-gce24c0b2c",
+   "voice_enabled": true,
+   "voice_max_participants": 10,
+   "voice_room_starters": "everyone"
+  },
+  "/api/v1/accounts/verify_credentials": {
+   "acct": "mika",
+   "ai_opt_out": false,
+   "attribution_domains": [],
+   "avatar": {
+    "large": {
+     "content_type": "image/jpeg",
+     "height": 400,
+     "size": 10480,
+     "url": "https://social.example/media/mika.png",
+     "width": 400
+    },
+    "medium": {
+     "content_type": "image/webp",
+     "height": 192,
+     "size": 2036,
+     "url": "https://social.example/media/mika.png",
+     "width": 192
+    },
+    "small": {
+     "content_type": "image/webp",
+     "height": 96,
+     "size": 1052,
+     "url": "https://social.example/media/mika.png",
+     "width": 96
+    }
+   },
+   "badges": [],
+   "bot": false,
+   "created_at": "{{-34560000}}",
+   "discoverable": true,
+   "display_name": "Mika",
+   "domain": "social.example",
+   "emojis": [],
+   "feed_enabled": false,
+   "feed_follows_indexable": true,
+   "fields": [],
+   "follow_requests_count": 0,
+   "followers_count": 4,
+   "following_count": 4,
+   "follows_visibility": "public",
+   "header": {
+    "large": {
+     "content_type": "image/jpeg",
+     "height": 500,
+     "size": 22678,
+     "url": "https://social.example/media/header.png",
+     "width": 1500
+    },
+    "medium": {
+     "content_type": "image/webp",
+     "height": 500,
+     "size": 6158,
+     "url": "https://social.example/media/header.png",
+     "width": 1500
+    },
+    "small": {
+     "content_type": "image/webp",
+     "height": 250,
+     "size": 2804,
+     "url": "https://social.example/media/header.png",
+     "width": 750
+    }
+   },
+   "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+   "indexable": false,
+   "locked": false,
+   "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+   "permissions": [],
+   "posting": {
+    "visibilities": [
+     "public",
+     "local",
+     "unlisted",
+     "private",
+     "direct"
+    ],
+    "visibility_ceiling": "public"
+   },
+   "source": {
+    "avatar_media_id": "01a2a13a-5c09-75cb-bdfc-610f8d594918",
+    "fields": [],
+    "header_media_id": "01a2a13a-5f5a-7d4f-a7b6-8c0b6c41d919",
+    "note": "Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken."
+   },
+   "statuses_count": 2,
+   "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+   "url": "https://social.example/@mika",
+   "username": "mika"
+  },
+  "/api/v1/preferences": {
+   "default_interaction_policy": {
+    "announce": {
+     "automatic": "everyone"
+    },
+    "quote": {
+     "automatic": "everyone"
+    },
+    "reply": {
+     "automatic": "everyone"
+    }
+   },
+   "default_post_language": "und",
+   "default_visibility": "public",
+   "link_card_size": "large",
+   "locale": "en",
+   "locale_follows_browser": true,
+   "require_media_description": false,
+   "time_zone": "UTC",
+   "time_zone_chosen": false,
+   "time_zone_follows_browser": true,
+   "timeline_auto_insert": true,
+   "timeline_languages": []
+  },
+  "/api/v1/custom_emojis": {
+   "items": [
+    {
+     "aliases": [],
+     "shortcode": "tea",
+     "static_url": "https://social.example/media/tea.png",
+     "url": "https://social.example/media/tea.png"
+    },
+    {
+     "aliases": [],
+     "shortcode": "yay",
+     "static_url": "https://social.example/media/yay.png",
+     "url": "https://social.example/media/yay.png"
+    }
+   ]
+  },
+  "/api/v1/announcements": {
+   "items": []
+  },
+  "/api/v1/conversations": {
+   "items": []
+  },
+  "/api/v1/notifications": {
+   "items": [
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "created_at": "{{-480}}",
+     "id": "01a2a13a-6952-7fc5-a0c1-417a21e4aaa8",
+     "read": false,
+     "status": {
+      "account": {
+       "acct": "hana",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 7982,
+         "url": "https://social.example/media/hana.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 1164,
+         "url": "https://social.example/media/hana.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 664,
+         "url": "https://social.example/media/hana.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Hana",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+       "locked": false,
+       "note": "",
+       "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+       "url": "https://social.example/@hana",
+       "username": "hana"
+      },
+      "bookmarked": false,
+      "boosted": false,
+      "boosts_count": 0,
+      "content": "<p><span class=\"h-card\"><a href=\"https://social.example/@mika\" class=\"u-url mention\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">@<span>mika</span></a></span> dein Kuchen sieht toll aus! Verrätst du das Rezept?</p>",
+      "created_at": "{{-480}}",
+      "emojis": [],
+      "favourited": false,
+      "favourites_count": 0,
+      "filtered": [],
+      "id": "01a2a13a-6952-78a0-96a8-424f2aa56252",
+      "in_reply_to_account_id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "in_reply_to_id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "language": "de",
+      "media_attachments": [],
+      "mentions": [
+       {
+        "acct": "mika",
+        "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+        "url": "https://social.example/@mika",
+        "username": "mika"
+       }
+      ],
+      "muted": false,
+      "permissions": {
+       "announce": "allowed",
+       "quote": "allowed",
+       "reply": "allowed"
+      },
+      "reactions": [],
+      "replies_count": 0,
+      "sensitive": false,
+      "spoiler_text": "",
+      "tags": [],
+      "uri": "https://social.example/ap/objects/01a2a13a-6952-78a0-96a8-424f2aa56252",
+      "url": "https://social.example/@hana/status/01a2a13a-6952-78a0-96a8-424f2aa56252",
+      "visibility": "public"
+     },
+     "type": "mention"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "created_at": "{{-660}}",
+     "id": "01a2a13a-6950-79a7-9b4c-bf4d5e7ae5ea",
+     "read": false,
+     "status": {
+      "account": {
+       "acct": "mika",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 10480,
+         "url": "https://social.example/media/mika.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 2036,
+         "url": "https://social.example/media/mika.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 1052,
+         "url": "https://social.example/media/mika.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Mika",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "header": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 500,
+         "size": 22678,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 500,
+         "size": 6158,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 250,
+         "size": 2804,
+         "url": "https://social.example/media/header.png",
+         "width": 750
+        }
+       },
+       "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "locked": false,
+       "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+       "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "url": "https://social.example/@mika",
+       "username": "mika"
+      },
+      "bookmarked": false,
+      "boosted": false,
+      "boosts_count": 1,
+      "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+      "created_at": "{{-1380}}",
+      "emojis": [],
+      "favourited": false,
+      "favourites_count": 1,
+      "filtered": [],
+      "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "interaction_policy": {
+       "announce": {
+        "automatic": "everyone"
+       },
+       "quote": {
+        "automatic": "everyone"
+       },
+       "reply": {
+        "automatic": "everyone"
+       }
+      },
+      "language": "de",
+      "media_attachments": [
+       {
+        "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+        "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+        "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+        "meta": {
+         "focus": {
+          "x": 0,
+          "y": 0
+         },
+         "height": 900,
+         "width": 1200
+        },
+        "preview_url": "https://social.example/media/cake.png",
+        "state": "ready",
+        "type": "image",
+        "url": "https://social.example/media/cake.png",
+        "variants": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 900,
+          "size": 46543,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 900,
+          "size": 13622,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 415,
+          "size": 6058,
+          "url": "https://social.example/media/cake.png",
+          "width": 554
+         }
+        }
+       }
+      ],
+      "mentions": [],
+      "muted": false,
+      "permissions": {
+       "announce": "allowed",
+       "quote": "allowed",
+       "reply": "allowed"
+      },
+      "pinned": false,
+      "reactions": [
+       {
+        "count": 1,
+        "emoji": {
+         "shortcode": "yay",
+         "static_url": "https://social.example/media/yay.png",
+         "url": "https://social.example/media/yay.png"
+        },
+        "me": false,
+        "name": "yay",
+        "shortcode": "yay"
+       },
+       {
+        "count": 1,
+        "me": false,
+        "name": "🍰"
+       }
+      ],
+      "replies_count": 1,
+      "sensitive": false,
+      "spoiler_text": "",
+      "tags": [
+       {
+        "name": "Backen",
+        "url": "https://social.example/tags/backen"
+       }
+      ],
+      "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "visibility": "public"
+     },
+     "type": "boost"
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "created_at": "{{-840}}",
+     "id": "01a2a13a-694e-7d95-a011-f86b3afb4eb2",
+     "read": false,
+     "status": {
+      "account": {
+       "acct": "mika",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 10480,
+         "url": "https://social.example/media/mika.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 2036,
+         "url": "https://social.example/media/mika.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 1052,
+         "url": "https://social.example/media/mika.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Mika",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "header": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 500,
+         "size": 22678,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 500,
+         "size": 6158,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 250,
+         "size": 2804,
+         "url": "https://social.example/media/header.png",
+         "width": 750
+        }
+       },
+       "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "locked": false,
+       "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+       "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "url": "https://social.example/@mika",
+       "username": "mika"
+      },
+      "bookmarked": false,
+      "boosted": false,
+      "boosts_count": 1,
+      "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+      "created_at": "{{-1380}}",
+      "emojis": [],
+      "favourited": false,
+      "favourites_count": 1,
+      "filtered": [],
+      "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "interaction_policy": {
+       "announce": {
+        "automatic": "everyone"
+       },
+       "quote": {
+        "automatic": "everyone"
+       },
+       "reply": {
+        "automatic": "everyone"
+       }
+      },
+      "language": "de",
+      "media_attachments": [
+       {
+        "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+        "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+        "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+        "meta": {
+         "focus": {
+          "x": 0,
+          "y": 0
+         },
+         "height": 900,
+         "width": 1200
+        },
+        "preview_url": "https://social.example/media/cake.png",
+        "state": "ready",
+        "type": "image",
+        "url": "https://social.example/media/cake.png",
+        "variants": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 900,
+          "size": 46543,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 900,
+          "size": 13622,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 415,
+          "size": 6058,
+          "url": "https://social.example/media/cake.png",
+          "width": 554
+         }
+        }
+       }
+      ],
+      "mentions": [],
+      "muted": false,
+      "permissions": {
+       "announce": "allowed",
+       "quote": "allowed",
+       "reply": "allowed"
+      },
+      "pinned": false,
+      "reactions": [
+       {
+        "count": 1,
+        "emoji": {
+         "shortcode": "yay",
+         "static_url": "https://social.example/media/yay.png",
+         "url": "https://social.example/media/yay.png"
+        },
+        "me": false,
+        "name": "yay",
+        "shortcode": "yay"
+       },
+       {
+        "count": 1,
+        "me": false,
+        "name": "🍰"
+       }
+      ],
+      "replies_count": 1,
+      "sensitive": false,
+      "spoiler_text": "",
+      "tags": [
+       {
+        "name": "Backen",
+        "url": "https://social.example/tags/backen"
+       }
+      ],
+      "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "visibility": "public"
+     },
+     "type": "favourite"
+    },
+    {
+     "account": {
+      "acct": "sora",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7899,
+        "url": "https://social.example/media/sora.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1394,
+        "url": "https://social.example/media/sora.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 746,
+        "url": "https://social.example/media/sora.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Sora",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "url": "https://social.example/@sora",
+      "username": "sora"
+     },
+     "created_at": "{{-1020}}",
+     "id": "01a2a13a-694d-71ba-bb72-eb3d351077fe",
+     "reaction": {
+      "emoji": {
+       "shortcode": "yay",
+       "static_url": "https://social.example/media/yay.png",
+       "url": "https://social.example/media/yay.png"
+      },
+      "name": "yay",
+      "shortcode": "yay"
+     },
+     "read": false,
+     "status": {
+      "account": {
+       "acct": "mika",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 10480,
+         "url": "https://social.example/media/mika.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 2036,
+         "url": "https://social.example/media/mika.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 1052,
+         "url": "https://social.example/media/mika.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Mika",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "header": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 500,
+         "size": 22678,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 500,
+         "size": 6158,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 250,
+         "size": 2804,
+         "url": "https://social.example/media/header.png",
+         "width": 750
+        }
+       },
+       "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "locked": false,
+       "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+       "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "url": "https://social.example/@mika",
+       "username": "mika"
+      },
+      "bookmarked": false,
+      "boosted": false,
+      "boosts_count": 1,
+      "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+      "created_at": "{{-1380}}",
+      "emojis": [],
+      "favourited": false,
+      "favourites_count": 1,
+      "filtered": [],
+      "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "interaction_policy": {
+       "announce": {
+        "automatic": "everyone"
+       },
+       "quote": {
+        "automatic": "everyone"
+       },
+       "reply": {
+        "automatic": "everyone"
+       }
+      },
+      "language": "de",
+      "media_attachments": [
+       {
+        "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+        "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+        "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+        "meta": {
+         "focus": {
+          "x": 0,
+          "y": 0
+         },
+         "height": 900,
+         "width": 1200
+        },
+        "preview_url": "https://social.example/media/cake.png",
+        "state": "ready",
+        "type": "image",
+        "url": "https://social.example/media/cake.png",
+        "variants": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 900,
+          "size": 46543,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 900,
+          "size": 13622,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 415,
+          "size": 6058,
+          "url": "https://social.example/media/cake.png",
+          "width": 554
+         }
+        }
+       }
+      ],
+      "mentions": [],
+      "muted": false,
+      "permissions": {
+       "announce": "allowed",
+       "quote": "allowed",
+       "reply": "allowed"
+      },
+      "pinned": false,
+      "reactions": [
+       {
+        "count": 1,
+        "emoji": {
+         "shortcode": "yay",
+         "static_url": "https://social.example/media/yay.png",
+         "url": "https://social.example/media/yay.png"
+        },
+        "me": false,
+        "name": "yay",
+        "shortcode": "yay"
+       },
+       {
+        "count": 1,
+        "me": false,
+        "name": "🍰"
+       }
+      ],
+      "replies_count": 1,
+      "sensitive": false,
+      "spoiler_text": "",
+      "tags": [
+       {
+        "name": "Backen",
+        "url": "https://social.example/tags/backen"
+       }
+      ],
+      "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "visibility": "public"
+     },
+     "type": "reaction"
+    },
+    {
+     "account": {
+      "acct": "leo",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 12028,
+        "url": "https://social.example/media/leo.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2184,
+        "url": "https://social.example/media/leo.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1224,
+        "url": "https://social.example/media/leo.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Leo",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "url": "https://social.example/@leo",
+      "username": "leo"
+     },
+     "created_at": "{{-1200}}",
+     "id": "01a2a13a-694b-75c7-bbe8-425fa8dee55e",
+     "reaction": {
+      "name": "🍰"
+     },
+     "read": false,
+     "status": {
+      "account": {
+       "acct": "mika",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 10480,
+         "url": "https://social.example/media/mika.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 2036,
+         "url": "https://social.example/media/mika.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 1052,
+         "url": "https://social.example/media/mika.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Mika",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "header": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 500,
+         "size": 22678,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 500,
+         "size": 6158,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 250,
+         "size": 2804,
+         "url": "https://social.example/media/header.png",
+         "width": 750
+        }
+       },
+       "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "locked": false,
+       "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+       "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "url": "https://social.example/@mika",
+       "username": "mika"
+      },
+      "bookmarked": false,
+      "boosted": false,
+      "boosts_count": 1,
+      "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+      "created_at": "{{-1380}}",
+      "emojis": [],
+      "favourited": false,
+      "favourites_count": 1,
+      "filtered": [],
+      "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "interaction_policy": {
+       "announce": {
+        "automatic": "everyone"
+       },
+       "quote": {
+        "automatic": "everyone"
+       },
+       "reply": {
+        "automatic": "everyone"
+       }
+      },
+      "language": "de",
+      "media_attachments": [
+       {
+        "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+        "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+        "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+        "meta": {
+         "focus": {
+          "x": 0,
+          "y": 0
+         },
+         "height": 900,
+         "width": 1200
+        },
+        "preview_url": "https://social.example/media/cake.png",
+        "state": "ready",
+        "type": "image",
+        "url": "https://social.example/media/cake.png",
+        "variants": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 900,
+          "size": 46543,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 900,
+          "size": 13622,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 415,
+          "size": 6058,
+          "url": "https://social.example/media/cake.png",
+          "width": 554
+         }
+        }
+       }
+      ],
+      "mentions": [],
+      "muted": false,
+      "permissions": {
+       "announce": "allowed",
+       "quote": "allowed",
+       "reply": "allowed"
+      },
+      "pinned": false,
+      "reactions": [
+       {
+        "count": 1,
+        "emoji": {
+         "shortcode": "yay",
+         "static_url": "https://social.example/media/yay.png",
+         "url": "https://social.example/media/yay.png"
+        },
+        "me": false,
+        "name": "yay",
+        "shortcode": "yay"
+       },
+       {
+        "count": 1,
+        "me": false,
+        "name": "🍰"
+       }
+      ],
+      "replies_count": 1,
+      "sensitive": false,
+      "spoiler_text": "",
+      "tags": [
+       {
+        "name": "Backen",
+        "url": "https://social.example/tags/backen"
+       }
+      ],
+      "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "visibility": "public"
+     },
+     "type": "reaction"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "created_at": "{{-1560}}",
+     "id": "01a2a13a-686a-79fc-9e03-d316c917638d",
+     "read": false,
+     "type": "voice_room_started",
+     "voice_room": {
+      "can_speak": false,
+      "description": "Komm rein, bring eine Tasse mit und bleib, so lange du magst.",
+      "hashtags": [],
+      "host": {
+       "acct": "hana",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 7982,
+         "url": "https://social.example/media/hana.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 1164,
+         "url": "https://social.example/media/hana.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 664,
+         "url": "https://social.example/media/hana.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Hana",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+       "locked": false,
+       "note": "",
+       "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+       "url": "https://social.example/@hana",
+       "username": "hana"
+      },
+      "icon": {
+       "emoji": {
+        "shortcode": "tea",
+        "static_url": "https://social.example/media/tea.png",
+        "url": "https://social.example/media/tea.png"
+       },
+       "name": "tea"
+      },
+      "id": "01a2a13a-64e6-72d7-a407-d1db026638e9",
+      "max_participants": 10,
+      "name": "Tee und Plauderei",
+      "opened_at": "{{-1560}}",
+      "participants": [
+       {
+        "account": {
+         "acct": "hana",
+         "avatar": {
+          "large": {
+           "content_type": "image/jpeg",
+           "height": 400,
+           "size": 7982,
+           "url": "https://social.example/media/hana.png",
+           "width": 400
+          },
+          "medium": {
+           "content_type": "image/webp",
+           "height": 192,
+           "size": 1164,
+           "url": "https://social.example/media/hana.png",
+           "width": 192
+          },
+          "small": {
+           "content_type": "image/webp",
+           "height": 96,
+           "size": 664,
+           "url": "https://social.example/media/hana.png",
+           "width": 96
+          }
+         },
+         "badges": [],
+         "bot": false,
+         "created_at": "{{-34560000}}",
+         "display_name": "Hana",
+         "domain": "social.example",
+         "emojis": [],
+         "fields": [],
+         "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+         "locked": false,
+         "note": "",
+         "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+         "url": "https://social.example/@hana",
+         "username": "hana"
+        },
+        "blocked": false,
+        "cohosting": false,
+        "hand_raised": false,
+        "hosting": true,
+        "role": "speaker"
+       },
+       {
+        "account": {
+         "acct": "leo",
+         "avatar": {
+          "large": {
+           "content_type": "image/jpeg",
+           "height": 400,
+           "size": 12028,
+           "url": "https://social.example/media/leo.png",
+           "width": 400
+          },
+          "medium": {
+           "content_type": "image/webp",
+           "height": 192,
+           "size": 2184,
+           "url": "https://social.example/media/leo.png",
+           "width": 192
+          },
+          "small": {
+           "content_type": "image/webp",
+           "height": 96,
+           "size": 1224,
+           "url": "https://social.example/media/leo.png",
+           "width": 96
+          }
+         },
+         "badges": [],
+         "bot": false,
+         "created_at": "{{-34560000}}",
+         "display_name": "Leo",
+         "domain": "social.example",
+         "emojis": [],
+         "fields": [],
+         "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+         "locked": false,
+         "note": "",
+         "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+         "url": "https://social.example/@leo",
+         "username": "leo"
+        },
+        "blocked": false,
+        "cohosting": false,
+        "hand_raised": false,
+        "hosting": false,
+        "role": "speaker"
+       },
+       {
+        "account": {
+         "acct": "noah",
+         "avatar": {
+          "large": {
+           "content_type": "image/jpeg",
+           "height": 400,
+           "size": 10336,
+           "url": "https://social.example/media/noah.png",
+           "width": 400
+          },
+          "medium": {
+           "content_type": "image/webp",
+           "height": 192,
+           "size": 1748,
+           "url": "https://social.example/media/noah.png",
+           "width": 192
+          },
+          "small": {
+           "content_type": "image/webp",
+           "height": 96,
+           "size": 1012,
+           "url": "https://social.example/media/noah.png",
+           "width": 96
+          }
+         },
+         "badges": [],
+         "bot": false,
+         "created_at": "{{-34560000}}",
+         "display_name": "Noah",
+         "domain": "social.example",
+         "emojis": [],
+         "fields": [],
+         "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+         "locked": false,
+         "note": "",
+         "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+         "url": "https://social.example/@noah",
+         "username": "noah"
+        },
+        "blocked": false,
+        "cohosting": false,
+        "hand_raised": false,
+        "hosting": false,
+        "role": "listener"
+       }
+      ],
+      "participants_count": 3,
+      "speakers": "everyone",
+      "visibility": "local"
+     },
+     "voice_room_id": "01a2a13a-64e6-72d7-a407-d1db026638e9"
+    },
+    {
+     "account": {
+      "acct": "sora",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7899,
+        "url": "https://social.example/media/sora.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1394,
+        "url": "https://social.example/media/sora.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 746,
+        "url": "https://social.example/media/sora.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Sora",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "url": "https://social.example/@sora",
+      "username": "sora"
+     },
+     "created_at": "{{-1740}}",
+     "id": "01a2a13a-6869-7034-a541-098b7c4efda9",
+     "read": false,
+     "type": "voice_room_started",
+     "voice_room": {
+      "can_speak": false,
+      "description": "Jeden Abend ein Kapitel.",
+      "hashtags": [],
+      "host": {
+       "acct": "sora",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 7899,
+         "url": "https://social.example/media/sora.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 1394,
+         "url": "https://social.example/media/sora.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 746,
+         "url": "https://social.example/media/sora.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Sora",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+       "locked": false,
+       "note": "",
+       "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+       "url": "https://social.example/@sora",
+       "username": "sora"
+      },
+      "icon": {
+       "name": "📚"
+      },
+      "id": "01a2a13a-64e4-70a2-9f00-b7f2b35784c2",
+      "max_participants": 10,
+      "name": "Zusammen lesen",
+      "opened_at": "{{-1740}}",
+      "participants": [
+       {
+        "account": {
+         "acct": "sora",
+         "avatar": {
+          "large": {
+           "content_type": "image/jpeg",
+           "height": 400,
+           "size": 7899,
+           "url": "https://social.example/media/sora.png",
+           "width": 400
+          },
+          "medium": {
+           "content_type": "image/webp",
+           "height": 192,
+           "size": 1394,
+           "url": "https://social.example/media/sora.png",
+           "width": 192
+          },
+          "small": {
+           "content_type": "image/webp",
+           "height": 96,
+           "size": 746,
+           "url": "https://social.example/media/sora.png",
+           "width": 96
+          }
+         },
+         "badges": [],
+         "bot": false,
+         "created_at": "{{-34560000}}",
+         "display_name": "Sora",
+         "domain": "social.example",
+         "emojis": [],
+         "fields": [],
+         "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+         "locked": false,
+         "note": "",
+         "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+         "url": "https://social.example/@sora",
+         "username": "sora"
+        },
+        "blocked": false,
+        "cohosting": false,
+        "hand_raised": false,
+        "hosting": true,
+        "role": "speaker"
+       }
+      ],
+      "participants_count": 1,
+      "speakers": "everyone",
+      "visibility": "local"
+     },
+     "voice_room_id": "01a2a13a-64e4-70a2-9f00-b7f2b35784c2"
+    },
+    {
+     "account": {
+      "acct": "sora",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7899,
+        "url": "https://social.example/media/sora.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1394,
+        "url": "https://social.example/media/sora.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 746,
+        "url": "https://social.example/media/sora.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Sora",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "url": "https://social.example/@sora",
+      "username": "sora"
+     },
+     "created_at": "{{-86400}}",
+     "id": "01a2a13a-6052-7b11-b760-561466eecf4b",
+     "read": false,
+     "type": "follow"
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "created_at": "{{-172800}}",
+     "id": "01a2a13a-6047-7d56-bf81-b70f1ce76f86",
+     "read": false,
+     "type": "follow"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "created_at": "{{-259200}}",
+     "id": "01a2a13a-6041-7f04-84fd-df0668f594e8",
+     "read": false,
+     "type": "follow"
+    },
+    {
+     "account": {
+      "acct": "leo",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 12028,
+        "url": "https://social.example/media/leo.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2184,
+        "url": "https://social.example/media/leo.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1224,
+        "url": "https://social.example/media/leo.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Leo",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "url": "https://social.example/@leo",
+      "username": "leo"
+     },
+     "created_at": "{{-345600}}",
+     "id": "01a2a13a-603f-75bb-aa7c-d83f6ff97f7b",
+     "read": false,
+     "type": "follow"
+    }
+   ]
+  },
+  "/api/v1/notifications/marker": {
+   "unread_count": 11
+  },
+  "/api/v1/notifications/requests/summary": {
+   "accounts_count": 0,
+   "notifications_count": 0
+  },
+  "/api/v1/follow_requests": {
+   "items": []
+  },
+  "/api/v1/interaction_requests": {
+   "items": []
+  },
+  "/api/v1/timelines/home": {
+   "items": [
+    {
+     "account": {
+      "acct": "sora",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7899,
+        "url": "https://social.example/media/sora.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1394,
+        "url": "https://social.example/media/sora.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 746,
+        "url": "https://social.example/media/sora.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Sora",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "url": "https://social.example/@sora",
+      "username": "sora"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Dafür um fünf aufgestanden. Hat sich gelohnt. <a href=\"https://social.example/tags/morgen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Morgen</span></a></p>",
+     "created_at": "{{-120}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-6d66-7781-8ad3-18b0f6127e27",
+     "language": "de",
+     "media_attachments": [
+      {
+       "blurhash": "U?LV,%jbaekBt8j[j[ay0*j[kCafs;fRayfj",
+       "description": "Ein Segelboot auf ruhiger See bei Sonnenaufgang",
+       "id": "01a2a13a-696d-7f3b-b73c-e1272701a6bc",
+       "meta": {
+        "focus": {
+         "x": 0,
+         "y": 0
+        },
+        "height": 900,
+        "width": 1200
+       },
+       "preview_url": "https://social.example/media/sea.png",
+       "state": "ready",
+       "type": "image",
+       "url": "https://social.example/media/sea.png",
+       "variants": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 900,
+         "size": 47758,
+         "url": "https://social.example/media/sea.png",
+         "width": 1200
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 900,
+         "size": 11932,
+         "url": "https://social.example/media/sea.png",
+         "width": 1200
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 415,
+         "size": 5010,
+         "url": "https://social.example/media/sea.png",
+         "width": 554
+        }
+       }
+      }
+     ],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [
+      {
+       "count": 2,
+       "me": false,
+       "name": "🌅"
+      },
+      {
+       "count": 1,
+       "me": false,
+       "name": "❤️"
+      }
+     ],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [
+      {
+       "name": "Morgen",
+       "url": "https://social.example/tags/morgen"
+      }
+     ],
+     "uri": "https://social.example/ap/objects/01a2a13a-6d66-7781-8ad3-18b0f6127e27",
+     "url": "https://social.example/@sora/status/01a2a13a-6d66-7781-8ad3-18b0f6127e27",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "leo",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 12028,
+        "url": "https://social.example/media/leo.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2184,
+        "url": "https://social.example/media/leo.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1224,
+        "url": "https://social.example/media/leo.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Leo",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "url": "https://social.example/@leo",
+      "username": "leo"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Ernste Frage für einen Samstagnachmittag:</p>",
+     "created_at": "{{-300}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-6965-768c-b6d7-b1cc51121c0d",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "poll": {
+      "expired": false,
+      "expires_at": "{{172819}}",
+      "id": "01a2a13a-6965-768f-a78d-d1b55a872020",
+      "multiple": false,
+      "options": [
+       {
+        "title": "Kaffee",
+        "votes_count": 1
+       },
+       {
+        "title": "Tee",
+        "votes_count": 0
+       },
+       {
+        "title": "Immer beides",
+        "votes_count": 2
+       }
+      ],
+      "own_votes": [],
+      "voted": false,
+      "voters_count": 3,
+      "votes_count": 3
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-6965-768c-b6d7-b1cc51121c0d",
+     "url": "https://social.example/@leo/status/01a2a13a-6965-768c-b6d7-b1cc51121c0d",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p><span class=\"h-card\"><a href=\"https://social.example/@mika\" class=\"u-url mention\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">@<span>mika</span></a></span> dein Kuchen sieht toll aus! Verrätst du das Rezept?</p>",
+     "created_at": "{{-480}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-6952-78a0-96a8-424f2aa56252",
+     "in_reply_to_account_id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+     "in_reply_to_id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [
+      {
+       "acct": "mika",
+       "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "url": "https://social.example/@mika",
+       "username": "mika"
+      }
+     ],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-6952-78a0-96a8-424f2aa56252",
+     "url": "https://social.example/@hana/status/01a2a13a-6952-78a0-96a8-424f2aa56252",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "boost": {
+      "account": {
+       "acct": "mika",
+       "avatar": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 400,
+         "size": 10480,
+         "url": "https://social.example/media/mika.png",
+         "width": 400
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 192,
+         "size": 2036,
+         "url": "https://social.example/media/mika.png",
+         "width": 192
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 96,
+         "size": 1052,
+         "url": "https://social.example/media/mika.png",
+         "width": 96
+        }
+       },
+       "badges": [],
+       "bot": false,
+       "created_at": "{{-34560000}}",
+       "display_name": "Mika",
+       "domain": "social.example",
+       "emojis": [],
+       "fields": [],
+       "header": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 500,
+         "size": 22678,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 500,
+         "size": 6158,
+         "url": "https://social.example/media/header.png",
+         "width": 1500
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 250,
+         "size": 2804,
+         "url": "https://social.example/media/header.png",
+         "width": 750
+        }
+       },
+       "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "locked": false,
+       "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+       "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+       "url": "https://social.example/@mika",
+       "username": "mika"
+      },
+      "bookmarked": false,
+      "boosted": false,
+      "boosts_count": 1,
+      "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+      "created_at": "{{-1380}}",
+      "emojis": [],
+      "favourited": false,
+      "favourites_count": 1,
+      "filtered": [],
+      "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "interaction_policy": {
+       "announce": {
+        "automatic": "everyone"
+       },
+       "quote": {
+        "automatic": "everyone"
+       },
+       "reply": {
+        "automatic": "everyone"
+       }
+      },
+      "language": "de",
+      "media_attachments": [
+       {
+        "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+        "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+        "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+        "meta": {
+         "focus": {
+          "x": 0,
+          "y": 0
+         },
+         "height": 900,
+         "width": 1200
+        },
+        "preview_url": "https://social.example/media/cake.png",
+        "state": "ready",
+        "type": "image",
+        "url": "https://social.example/media/cake.png",
+        "variants": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 900,
+          "size": 46543,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 900,
+          "size": 13622,
+          "url": "https://social.example/media/cake.png",
+          "width": 1200
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 415,
+          "size": 6058,
+          "url": "https://social.example/media/cake.png",
+          "width": 554
+         }
+        }
+       }
+      ],
+      "mentions": [],
+      "muted": false,
+      "permissions": {
+       "announce": "allowed",
+       "quote": "allowed",
+       "reply": "allowed"
+      },
+      "pinned": false,
+      "reactions": [
+       {
+        "count": 1,
+        "emoji": {
+         "shortcode": "yay",
+         "static_url": "https://social.example/media/yay.png",
+         "url": "https://social.example/media/yay.png"
+        },
+        "me": false,
+        "name": "yay",
+        "shortcode": "yay"
+       },
+       {
+        "count": 1,
+        "me": false,
+        "name": "🍰"
+       }
+      ],
+      "replies_count": 1,
+      "sensitive": false,
+      "spoiler_text": "",
+      "tags": [
+       {
+        "name": "Backen",
+        "url": "https://social.example/tags/backen"
+       }
+      ],
+      "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+      "visibility": "public"
+     },
+     "boosts_count": 0,
+     "content": "",
+     "created_at": "{{-660}}",
+     "emojis": [],
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-6950-7504-b992-d02551b1b3e2",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/activities/01a2a13a-6950-7504-b992-d02551b1b3e2",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "mika",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10480,
+        "url": "https://social.example/media/mika.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2036,
+        "url": "https://social.example/media/mika.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1052,
+        "url": "https://social.example/media/mika.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Mika",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "header": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 500,
+        "size": 22678,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 500,
+        "size": 6158,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 250,
+        "size": 2804,
+        "url": "https://social.example/media/header.png",
+        "width": 750
+       }
+      },
+      "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "locked": false,
+      "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+      "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "url": "https://social.example/@mika",
+      "username": "mika"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 1,
+     "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+     "created_at": "{{-1380}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 1,
+     "filtered": [],
+     "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "interaction_policy": {
+      "announce": {
+       "automatic": "everyone"
+      },
+      "quote": {
+       "automatic": "everyone"
+      },
+      "reply": {
+       "automatic": "everyone"
+      }
+     },
+     "language": "de",
+     "media_attachments": [
+      {
+       "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+       "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+       "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+       "meta": {
+        "focus": {
+         "x": 0,
+         "y": 0
+        },
+        "height": 900,
+        "width": 1200
+       },
+       "preview_url": "https://social.example/media/cake.png",
+       "state": "ready",
+       "type": "image",
+       "url": "https://social.example/media/cake.png",
+       "variants": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 900,
+         "size": 46543,
+         "url": "https://social.example/media/cake.png",
+         "width": 1200
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 900,
+         "size": 13622,
+         "url": "https://social.example/media/cake.png",
+         "width": 1200
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 415,
+         "size": 6058,
+         "url": "https://social.example/media/cake.png",
+         "width": 554
+        }
+       }
+      }
+     ],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "pinned": false,
+     "reactions": [
+      {
+       "count": 1,
+       "emoji": {
+        "shortcode": "yay",
+        "static_url": "https://social.example/media/yay.png",
+        "url": "https://social.example/media/yay.png"
+       },
+       "me": false,
+       "name": "yay",
+       "shortcode": "yay"
+      },
+      {
+       "count": 1,
+       "me": false,
+       "name": "🍰"
+      }
+     ],
+     "replies_count": 1,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [
+      {
+       "name": "Backen",
+       "url": "https://social.example/tags/backen"
+      }
+     ],
+     "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Ist im Auto noch ein Platz frei?</p>",
+     "created_at": "{{-2100}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64da-7207-b131-42f5525185ba",
+     "in_reply_to_account_id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "in_reply_to_id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-64da-7207-b131-42f5525185ba",
+     "url": "https://social.example/@noah/status/01a2a13a-64da-7207-b131-42f5525185ba",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "mika",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10480,
+        "url": "https://social.example/media/mika.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2036,
+        "url": "https://social.example/media/mika.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1052,
+        "url": "https://social.example/media/mika.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Mika",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "header": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 500,
+        "size": 22678,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 500,
+        "size": 6158,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 250,
+        "size": 2804,
+        "url": "https://social.example/media/header.png",
+        "width": 750
+       }
+      },
+      "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "locked": false,
+      "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+      "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "url": "https://social.example/@mika",
+      "username": "mika"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Ich bringe den Rest vom Kuchen mit.</p>",
+     "created_at": "{{-2280}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64d8-74ba-a9ac-a6463d135ba0",
+     "in_reply_to_account_id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "in_reply_to_id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "interaction_policy": {
+      "announce": {
+       "automatic": "everyone"
+      },
+      "quote": {
+       "automatic": "everyone"
+      },
+      "reply": {
+       "automatic": "everyone"
+      }
+     },
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "pinned": false,
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-64d8-74ba-a9ac-a6463d135ba0",
+     "url": "https://social.example/@mika/status/01a2a13a-64d8-74ba-a9ac-a6463d135ba0",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Bin dabei! Der Kakao geht auf mich.</p>",
+     "created_at": "{{-2460}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+     "in_reply_to_account_id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "in_reply_to_id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+     "url": "https://social.example/@hana/status/01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "leo",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 12028,
+        "url": "https://social.example/media/leo.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2184,
+        "url": "https://social.example/media/leo.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1224,
+        "url": "https://social.example/media/leo.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Leo",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "url": "https://social.example/@leo",
+      "username": "leo"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Am Samstag wird es klar! Kommt mit auf den Hügel, Sterne gucken. Ich bringe das Teleskop mit. <a href=\"https://social.example/tags/sterne\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Sterne</span></a></p>",
+     "created_at": "{{-2640}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "language": "de",
+     "media_attachments": [
+      {
+       "blurhash": "UA7KZ8oJS6WYOFR*s+s,IQWAR-WXtAkCt7oe",
+       "description": "Ein Zelt und ein Teleskop unter dem Sternenhimmel",
+       "id": "01a2a13a-605b-7b90-b816-f4f18354df6e",
+       "meta": {
+        "focus": {
+         "x": 0,
+         "y": 0
+        },
+        "height": 900,
+        "width": 1200
+       },
+       "preview_url": "https://social.example/media/stars.png",
+       "state": "ready",
+       "type": "image",
+       "url": "https://social.example/media/stars.png",
+       "variants": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 900,
+         "size": 53549,
+         "url": "https://social.example/media/stars.png",
+         "width": 1200
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 900,
+         "size": 18870,
+         "url": "https://social.example/media/stars.png",
+         "width": 1200
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 415,
+         "size": 8808,
+         "url": "https://social.example/media/stars.png",
+         "width": 554
+        }
+       }
+      }
+     ],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [
+      {
+       "count": 3,
+       "me": true,
+       "name": "⭐"
+      },
+      {
+       "count": 1,
+       "me": false,
+       "name": "🎉"
+      }
+     ],
+     "replies_count": 3,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [
+      {
+       "name": "Sterne",
+       "url": "https://social.example/tags/sterne"
+      }
+     ],
+     "uri": "https://social.example/ap/objects/01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "url": "https://social.example/@leo/status/01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Den ganzen Tag Regen, also habe ich den dicken Roman endlich ausgelesen. Was lese ich als Nächstes? <a href=\"https://social.example/tags/b%C3%BCcher\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Bücher</span></a></p>",
+     "created_at": "{{-2820}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-6058-7aec-a178-7447298e61fa",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [
+      {
+       "name": "Bücher",
+       "url": "https://social.example/tags/b%C3%BCcher"
+      }
+     ],
+     "uri": "https://social.example/ap/objects/01a2a13a-6058-7aec-a178-7447298e61fa",
+     "url": "https://social.example/@noah/status/01a2a13a-6058-7aec-a178-7447298e61fa",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Neu hier? Sag Hallo, wir sind ein netter Haufen. :yay:</p>",
+     "created_at": "{{-3000}}",
+     "emojis": [
+      {
+       "shortcode": "yay",
+       "static_url": "https://social.example/media/yay.png",
+       "url": "https://social.example/media/yay.png"
+      }
+     ],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-6055-74f9-bfd2-237ddadb1b61",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-6055-74f9-bfd2-237ddadb1b61",
+     "url": "https://social.example/@hana/status/01a2a13a-6055-74f9-bfd2-237ddadb1b61",
+     "visibility": "public"
+    }
+   ]
+  },
+  "/api/v1/statuses/01a2a13a-64cb-7bda-8e42-8ad47d63da3b": {
+   "account": {
+    "acct": "leo",
+    "avatar": {
+     "large": {
+      "content_type": "image/jpeg",
+      "height": 400,
+      "size": 12028,
+      "url": "https://social.example/media/leo.png",
+      "width": 400
+     },
+     "medium": {
+      "content_type": "image/webp",
+      "height": 192,
+      "size": 2184,
+      "url": "https://social.example/media/leo.png",
+      "width": 192
+     },
+     "small": {
+      "content_type": "image/webp",
+      "height": 96,
+      "size": 1224,
+      "url": "https://social.example/media/leo.png",
+      "width": 96
+     }
+    },
+    "badges": [],
+    "bot": false,
+    "created_at": "{{-34560000}}",
+    "display_name": "Leo",
+    "domain": "social.example",
+    "emojis": [],
+    "fields": [],
+    "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+    "locked": false,
+    "note": "",
+    "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+    "url": "https://social.example/@leo",
+    "username": "leo"
+   },
+   "bookmarked": false,
+   "boosted": false,
+   "boosts_count": 0,
+   "content": "<p>Am Samstag wird es klar! Kommt mit auf den Hügel, Sterne gucken. Ich bringe das Teleskop mit. <a href=\"https://social.example/tags/sterne\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Sterne</span></a></p>",
+   "created_at": "{{-2640}}",
+   "emojis": [],
+   "favourited": false,
+   "favourites_count": 0,
+   "filtered": [],
+   "id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+   "language": "de",
+   "media_attachments": [
+    {
+     "blurhash": "UA7KZ8oJS6WYOFR*s+s,IQWAR-WXtAkCt7oe",
+     "description": "Ein Zelt und ein Teleskop unter dem Sternenhimmel",
+     "id": "01a2a13a-605b-7b90-b816-f4f18354df6e",
+     "meta": {
+      "focus": {
+       "x": 0,
+       "y": 0
+      },
+      "height": 900,
+      "width": 1200
+     },
+     "preview_url": "https://social.example/media/stars.png",
+     "state": "ready",
+     "type": "image",
+     "url": "https://social.example/media/stars.png",
+     "variants": {
+      "large": {
+       "content_type": "image/jpeg",
+       "height": 900,
+       "size": 53549,
+       "url": "https://social.example/media/stars.png",
+       "width": 1200
+      },
+      "medium": {
+       "content_type": "image/webp",
+       "height": 900,
+       "size": 18870,
+       "url": "https://social.example/media/stars.png",
+       "width": 1200
+      },
+      "small": {
+       "content_type": "image/webp",
+       "height": 415,
+       "size": 8808,
+       "url": "https://social.example/media/stars.png",
+       "width": 554
+      }
+     }
+    }
+   ],
+   "mentions": [],
+   "muted": false,
+   "permissions": {
+    "announce": "allowed",
+    "quote": "allowed",
+    "reply": "allowed"
+   },
+   "reactions": [
+    {
+     "count": 3,
+     "me": true,
+     "name": "⭐"
+    },
+    {
+     "count": 1,
+     "me": false,
+     "name": "🎉"
+    }
+   ],
+   "replies_count": 3,
+   "sensitive": false,
+   "spoiler_text": "",
+   "tags": [
+    {
+     "name": "Sterne",
+     "url": "https://social.example/tags/sterne"
+    }
+   ],
+   "uri": "https://social.example/ap/objects/01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+   "url": "https://social.example/@leo/status/01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+   "visibility": "public"
+  },
+  "/api/v1/statuses/01a2a13a-64cb-7bda-8e42-8ad47d63da3b/context": {
+   "ancestors": [],
+   "descendants": [
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Bin dabei! Der Kakao geht auf mich.</p>",
+     "created_at": "{{-2460}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+     "in_reply_to_account_id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "in_reply_to_id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+     "url": "https://social.example/@hana/status/01a2a13a-64d6-744f-9a09-98dc7c604eb5",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "mika",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10480,
+        "url": "https://social.example/media/mika.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2036,
+        "url": "https://social.example/media/mika.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1052,
+        "url": "https://social.example/media/mika.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Mika",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "header": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 500,
+        "size": 22678,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 500,
+        "size": 6158,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 250,
+        "size": 2804,
+        "url": "https://social.example/media/header.png",
+        "width": 750
+       }
+      },
+      "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "locked": false,
+      "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+      "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "url": "https://social.example/@mika",
+      "username": "mika"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Ich bringe den Rest vom Kuchen mit.</p>",
+     "created_at": "{{-2280}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64d8-74ba-a9ac-a6463d135ba0",
+     "in_reply_to_account_id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "in_reply_to_id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "interaction_policy": {
+      "announce": {
+       "automatic": "everyone"
+      },
+      "quote": {
+       "automatic": "everyone"
+      },
+      "reply": {
+       "automatic": "everyone"
+      }
+     },
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "pinned": false,
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-64d8-74ba-a9ac-a6463d135ba0",
+     "url": "https://social.example/@mika/status/01a2a13a-64d8-74ba-a9ac-a6463d135ba0",
+     "visibility": "public"
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 0,
+     "content": "<p>Ist im Auto noch ein Platz frei?</p>",
+     "created_at": "{{-2100}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 0,
+     "filtered": [],
+     "id": "01a2a13a-64da-7207-b131-42f5525185ba",
+     "in_reply_to_account_id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "in_reply_to_id": "01a2a13a-64cb-7bda-8e42-8ad47d63da3b",
+     "language": "de",
+     "media_attachments": [],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "reactions": [],
+     "replies_count": 0,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [],
+     "uri": "https://social.example/ap/objects/01a2a13a-64da-7207-b131-42f5525185ba",
+     "url": "https://social.example/@noah/status/01a2a13a-64da-7207-b131-42f5525185ba",
+     "visibility": "public"
+    }
+   ]
+  },
+  "/api/v1/voice/rooms": {
+   "items": [
+    {
+     "can_speak": false,
+     "description": "Komm rein, bring eine Tasse mit und bleib, so lange du magst.",
+     "hashtags": [],
+     "host": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "icon": {
+      "emoji": {
+       "shortcode": "tea",
+       "static_url": "https://social.example/media/tea.png",
+       "url": "https://social.example/media/tea.png"
+      },
+      "name": "tea"
+     },
+     "id": "01a2a13a-64e6-72d7-a407-d1db026638e9",
+     "max_participants": 10,
+     "name": "Tee und Plauderei",
+     "opened_at": "{{-1560}}",
+     "participants": [
+      {
+       "account": {
+        "acct": "hana",
+        "avatar": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 400,
+          "size": 7982,
+          "url": "https://social.example/media/hana.png",
+          "width": 400
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 192,
+          "size": 1164,
+          "url": "https://social.example/media/hana.png",
+          "width": 192
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 96,
+          "size": 664,
+          "url": "https://social.example/media/hana.png",
+          "width": 96
+         }
+        },
+        "badges": [],
+        "bot": false,
+        "created_at": "{{-34560000}}",
+        "display_name": "Hana",
+        "domain": "social.example",
+        "emojis": [],
+        "fields": [],
+        "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+        "locked": false,
+        "note": "",
+        "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+        "url": "https://social.example/@hana",
+        "username": "hana"
+       },
+       "blocked": false,
+       "cohosting": false,
+       "hand_raised": false,
+       "hosting": true,
+       "role": "speaker"
+      },
+      {
+       "account": {
+        "acct": "leo",
+        "avatar": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 400,
+          "size": 12028,
+          "url": "https://social.example/media/leo.png",
+          "width": 400
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 192,
+          "size": 2184,
+          "url": "https://social.example/media/leo.png",
+          "width": 192
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 96,
+          "size": 1224,
+          "url": "https://social.example/media/leo.png",
+          "width": 96
+         }
+        },
+        "badges": [],
+        "bot": false,
+        "created_at": "{{-34560000}}",
+        "display_name": "Leo",
+        "domain": "social.example",
+        "emojis": [],
+        "fields": [],
+        "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+        "locked": false,
+        "note": "",
+        "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+        "url": "https://social.example/@leo",
+        "username": "leo"
+       },
+       "blocked": false,
+       "cohosting": false,
+       "hand_raised": false,
+       "hosting": false,
+       "role": "speaker"
+      },
+      {
+       "account": {
+        "acct": "noah",
+        "avatar": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 400,
+          "size": 10336,
+          "url": "https://social.example/media/noah.png",
+          "width": 400
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 192,
+          "size": 1748,
+          "url": "https://social.example/media/noah.png",
+          "width": 192
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 96,
+          "size": 1012,
+          "url": "https://social.example/media/noah.png",
+          "width": 96
+         }
+        },
+        "badges": [],
+        "bot": false,
+        "created_at": "{{-34560000}}",
+        "display_name": "Noah",
+        "domain": "social.example",
+        "emojis": [],
+        "fields": [],
+        "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+        "locked": false,
+        "note": "",
+        "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+        "url": "https://social.example/@noah",
+        "username": "noah"
+       },
+       "blocked": false,
+       "cohosting": false,
+       "hand_raised": false,
+       "hosting": false,
+       "role": "listener"
+      }
+     ],
+     "participants_count": 3,
+     "speakers": "everyone",
+     "visibility": "local"
+    },
+    {
+     "can_speak": false,
+     "description": "Jeden Abend ein Kapitel.",
+     "hashtags": [],
+     "host": {
+      "acct": "sora",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7899,
+        "url": "https://social.example/media/sora.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1394,
+        "url": "https://social.example/media/sora.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 746,
+        "url": "https://social.example/media/sora.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Sora",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "url": "https://social.example/@sora",
+      "username": "sora"
+     },
+     "icon": {
+      "name": "📚"
+     },
+     "id": "01a2a13a-64e4-70a2-9f00-b7f2b35784c2",
+     "max_participants": 10,
+     "name": "Zusammen lesen",
+     "opened_at": "{{-1740}}",
+     "participants": [
+      {
+       "account": {
+        "acct": "sora",
+        "avatar": {
+         "large": {
+          "content_type": "image/jpeg",
+          "height": 400,
+          "size": 7899,
+          "url": "https://social.example/media/sora.png",
+          "width": 400
+         },
+         "medium": {
+          "content_type": "image/webp",
+          "height": 192,
+          "size": 1394,
+          "url": "https://social.example/media/sora.png",
+          "width": 192
+         },
+         "small": {
+          "content_type": "image/webp",
+          "height": 96,
+          "size": 746,
+          "url": "https://social.example/media/sora.png",
+          "width": 96
+         }
+        },
+        "badges": [],
+        "bot": false,
+        "created_at": "{{-34560000}}",
+        "display_name": "Sora",
+        "domain": "social.example",
+        "emojis": [],
+        "fields": [],
+        "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+        "locked": false,
+        "note": "",
+        "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+        "url": "https://social.example/@sora",
+        "username": "sora"
+       },
+       "blocked": false,
+       "cohosting": false,
+       "hand_raised": false,
+       "hosting": true,
+       "role": "speaker"
+      }
+     ],
+     "participants_count": 1,
+     "speakers": "everyone",
+     "visibility": "local"
+    }
+   ]
+  },
+  "/api/v1/voice/rooms/01a2a13a-64e6-72d7-a407-d1db026638e9": {
+   "can_speak": false,
+   "description": "Komm rein, bring eine Tasse mit und bleib, so lange du magst.",
+   "hashtags": [],
+   "host": {
+    "acct": "hana",
+    "avatar": {
+     "large": {
+      "content_type": "image/jpeg",
+      "height": 400,
+      "size": 7982,
+      "url": "https://social.example/media/hana.png",
+      "width": 400
+     },
+     "medium": {
+      "content_type": "image/webp",
+      "height": 192,
+      "size": 1164,
+      "url": "https://social.example/media/hana.png",
+      "width": 192
+     },
+     "small": {
+      "content_type": "image/webp",
+      "height": 96,
+      "size": 664,
+      "url": "https://social.example/media/hana.png",
+      "width": 96
+     }
+    },
+    "badges": [],
+    "bot": false,
+    "created_at": "{{-34560000}}",
+    "display_name": "Hana",
+    "domain": "social.example",
+    "emojis": [],
+    "fields": [],
+    "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+    "locked": false,
+    "note": "",
+    "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+    "url": "https://social.example/@hana",
+    "username": "hana"
+   },
+   "icon": {
+    "emoji": {
+     "shortcode": "tea",
+     "static_url": "https://social.example/media/tea.png",
+     "url": "https://social.example/media/tea.png"
+    },
+    "name": "tea"
+   },
+   "id": "01a2a13a-64e6-72d7-a407-d1db026638e9",
+   "max_participants": 10,
+   "name": "Tee und Plauderei",
+   "opened_at": "{{-1560}}",
+   "participants": [
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "blocked": false,
+     "cohosting": false,
+     "hand_raised": false,
+     "hosting": true,
+     "role": "speaker"
+    },
+    {
+     "account": {
+      "acct": "leo",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 12028,
+        "url": "https://social.example/media/leo.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2184,
+        "url": "https://social.example/media/leo.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1224,
+        "url": "https://social.example/media/leo.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Leo",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "url": "https://social.example/@leo",
+      "username": "leo"
+     },
+     "blocked": false,
+     "cohosting": false,
+     "hand_raised": false,
+     "hosting": false,
+     "role": "speaker"
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "blocked": false,
+     "cohosting": false,
+     "hand_raised": false,
+     "hosting": false,
+     "role": "listener"
+    }
+   ],
+   "participants_count": 3,
+   "speakers": "everyone",
+   "visibility": "local"
+  },
+  "/api/v1/events": {
+   "items": [
+    {
+     "attendee_approval": "automatic",
+     "board_writers": "coorganizers",
+     "capacity": 12,
+     "coorganizers": [],
+     "created_at": "{{-1920}}",
+     "description": "Wir treffen uns am Parkplatz und gehen zusammen hoch. Bringt eine warme Jacke und etwas zum Sitzen mit.\n\nBei Wolken gibt es Kakao, und wir versuchen es nächste Woche noch einmal.",
+     "ends_at": "{{saturday 22:00}}",
+     "going_count": 3,
+     "hidden_places": [],
+     "id": "01a2a13a-64dc-703c-945d-2666815a20bb",
+     "organizer": {
+      "acct": "leo",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 12028,
+        "url": "https://social.example/media/leo.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2184,
+        "url": "https://social.example/media/leo.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1224,
+        "url": "https://social.example/media/leo.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Leo",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+      "url": "https://social.example/@leo",
+      "username": "leo"
+     },
+     "place_disclosure": "viewers",
+     "places": [
+      {
+       "address": "Parkplatz Nord",
+       "kind": "physical",
+       "name": "Sternwartenhügel"
+      }
+     ],
+     "revised_at": "{{-1920}}",
+     "revision_count": 1,
+     "starts_at": "{{saturday 19:00}}",
+     "state": "scheduled",
+     "time_zone": "UTC",
+     "title": "Sterne gucken auf dem Hügel",
+     "viewer": {
+      "answer": "going",
+      "approved": true,
+      "board": {
+       "readable": true,
+       "writable": false
+      },
+      "coorganizer": false,
+      "invited": false,
+      "organizer": false
+     },
+     "visibility": "public"
+    }
+   ]
+  },
+  "/api/v1/events?organizer_id=01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081": {
+   "items": []
+  },
+  "/api/v1/events/01a2a13a-64dc-703c-945d-2666815a20bb": {
+   "attendee_approval": "automatic",
+   "board_writers": "coorganizers",
+   "capacity": 12,
+   "coorganizers": [],
+   "created_at": "{{-1920}}",
+   "description": "Wir treffen uns am Parkplatz und gehen zusammen hoch. Bringt eine warme Jacke und etwas zum Sitzen mit.\n\nBei Wolken gibt es Kakao, und wir versuchen es nächste Woche noch einmal.",
+   "ends_at": "{{saturday 22:00}}",
+   "going_count": 3,
+   "hidden_places": [],
+   "id": "01a2a13a-64dc-703c-945d-2666815a20bb",
+   "organizer": {
+    "acct": "leo",
+    "avatar": {
+     "large": {
+      "content_type": "image/jpeg",
+      "height": 400,
+      "size": 12028,
+      "url": "https://social.example/media/leo.png",
+      "width": 400
+     },
+     "medium": {
+      "content_type": "image/webp",
+      "height": 192,
+      "size": 2184,
+      "url": "https://social.example/media/leo.png",
+      "width": 192
+     },
+     "small": {
+      "content_type": "image/webp",
+      "height": 96,
+      "size": 1224,
+      "url": "https://social.example/media/leo.png",
+      "width": 96
+     }
+    },
+    "badges": [],
+    "bot": false,
+    "created_at": "{{-34560000}}",
+    "display_name": "Leo",
+    "domain": "social.example",
+    "emojis": [],
+    "fields": [],
+    "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+    "locked": false,
+    "note": "",
+    "uri": "https://social.example/ap/actors/01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+    "url": "https://social.example/@leo",
+    "username": "leo"
+   },
+   "place_disclosure": "viewers",
+   "places": [
+    {
+     "address": "Parkplatz Nord",
+     "kind": "physical",
+     "name": "Sternwartenhügel"
+    }
+   ],
+   "revised_at": "{{-1920}}",
+   "revision_count": 1,
+   "starts_at": "{{saturday 19:00}}",
+   "state": "scheduled",
+   "time_zone": "UTC",
+   "title": "Sterne gucken auf dem Hügel",
+   "viewer": {
+    "answer": "going",
+    "approved": true,
+    "board": {
+     "readable": true,
+     "writable": false
+    },
+    "coorganizer": false,
+    "invited": false,
+    "organizer": false
+   },
+   "visibility": "public"
+  },
+  "/api/v1/events/01a2a13a-64dc-703c-945d-2666815a20bb/attendees": {
+   "items": [
+    {
+     "account": {
+      "acct": "hana",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7982,
+        "url": "https://social.example/media/hana.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1164,
+        "url": "https://social.example/media/hana.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 664,
+        "url": "https://social.example/media/hana.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Hana",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+      "url": "https://social.example/@hana",
+      "username": "hana"
+     },
+     "answer": "going",
+     "approved": true,
+     "organizes": false
+    },
+    {
+     "account": {
+      "acct": "noah",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10336,
+        "url": "https://social.example/media/noah.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1748,
+        "url": "https://social.example/media/noah.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1012,
+        "url": "https://social.example/media/noah.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Noah",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-3034-739e-bbd1-cc437eb215a6",
+      "url": "https://social.example/@noah",
+      "username": "noah"
+     },
+     "answer": "going",
+     "approved": true,
+     "organizes": false
+    },
+    {
+     "account": {
+      "acct": "mika",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10480,
+        "url": "https://social.example/media/mika.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2036,
+        "url": "https://social.example/media/mika.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1052,
+        "url": "https://social.example/media/mika.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Mika",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "header": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 500,
+        "size": 22678,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 500,
+        "size": 6158,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 250,
+        "size": 2804,
+        "url": "https://social.example/media/header.png",
+        "width": 750
+       }
+      },
+      "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "locked": false,
+      "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+      "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "url": "https://social.example/@mika",
+      "username": "mika"
+     },
+     "answer": "going",
+     "approved": true,
+     "organizes": false
+    },
+    {
+     "account": {
+      "acct": "sora",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 7899,
+        "url": "https://social.example/media/sora.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 1394,
+        "url": "https://social.example/media/sora.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 746,
+        "url": "https://social.example/media/sora.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Sora",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "locked": false,
+      "note": "",
+      "uri": "https://social.example/ap/actors/01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+      "url": "https://social.example/@sora",
+      "username": "sora"
+     },
+     "answer": "maybe",
+     "approved": true,
+     "organizes": false
+    }
+   ]
+  },
+  "/api/v1/accounts/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081": {
+   "acct": "mika",
+   "avatar": {
+    "large": {
+     "content_type": "image/jpeg",
+     "height": 400,
+     "size": 10480,
+     "url": "https://social.example/media/mika.png",
+     "width": 400
+    },
+    "medium": {
+     "content_type": "image/webp",
+     "height": 192,
+     "size": 2036,
+     "url": "https://social.example/media/mika.png",
+     "width": 192
+    },
+    "small": {
+     "content_type": "image/webp",
+     "height": 96,
+     "size": 1052,
+     "url": "https://social.example/media/mika.png",
+     "width": 96
+    }
+   },
+   "badges": [],
+   "bot": false,
+   "created_at": "{{-34560000}}",
+   "display_name": "Mika",
+   "domain": "social.example",
+   "emojis": [],
+   "fields": [],
+   "followers_count": 4,
+   "following_count": 4,
+   "header": {
+    "large": {
+     "content_type": "image/jpeg",
+     "height": 500,
+     "size": 22678,
+     "url": "https://social.example/media/header.png",
+     "width": 1500
+    },
+    "medium": {
+     "content_type": "image/webp",
+     "height": 500,
+     "size": 6158,
+     "url": "https://social.example/media/header.png",
+     "width": 1500
+    },
+    "small": {
+     "content_type": "image/webp",
+     "height": 250,
+     "size": 2804,
+     "url": "https://social.example/media/header.png",
+     "width": 750
+    }
+   },
+   "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+   "locked": false,
+   "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+   "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+   "url": "https://social.example/@mika",
+   "username": "mika"
+  },
+  "/api/v1/accounts/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081/statuses?exclude_replies=true": {
+   "items": [
+    {
+     "account": {
+      "acct": "mika",
+      "avatar": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 400,
+        "size": 10480,
+        "url": "https://social.example/media/mika.png",
+        "width": 400
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 192,
+        "size": 2036,
+        "url": "https://social.example/media/mika.png",
+        "width": 192
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 96,
+        "size": 1052,
+        "url": "https://social.example/media/mika.png",
+        "width": 96
+       }
+      },
+      "badges": [],
+      "bot": false,
+      "created_at": "{{-34560000}}",
+      "display_name": "Mika",
+      "domain": "social.example",
+      "emojis": [],
+      "fields": [],
+      "header": {
+       "large": {
+        "content_type": "image/jpeg",
+        "height": 500,
+        "size": 22678,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "medium": {
+        "content_type": "image/webp",
+        "height": 500,
+        "size": 6158,
+        "url": "https://social.example/media/header.png",
+        "width": 1500
+       },
+       "small": {
+        "content_type": "image/webp",
+        "height": 250,
+        "size": 2804,
+        "url": "https://social.example/media/header.png",
+        "width": 750
+       }
+      },
+      "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "locked": false,
+      "note": "<p>Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.</p>",
+      "uri": "https://social.example/ap/actors/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+      "url": "https://social.example/@mika",
+      "username": "mika"
+     },
+     "bookmarked": false,
+     "boosted": false,
+     "boosts_count": 1,
+     "content": "<p>Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. <a href=\"https://social.example/tags/backen\" class=\"mention hashtag\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">#<span>Backen</span></a></p>",
+     "created_at": "{{-1380}}",
+     "emojis": [],
+     "favourited": false,
+     "favourites_count": 1,
+     "filtered": [],
+     "id": "01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "interaction_policy": {
+      "announce": {
+       "automatic": "everyone"
+      },
+      "quote": {
+       "automatic": "everyone"
+      },
+      "reply": {
+       "automatic": "everyone"
+      }
+     },
+     "language": "de",
+     "media_attachments": [
+      {
+       "blurhash": "UbS537ozR5kC?we:o}f6I9V@bbayxukVRPfk",
+       "description": "Ein Erdbeerkuchen neben einer roten Tasse",
+       "id": "01a2a13a-64ec-701c-a09f-2c888ae80326",
+       "meta": {
+        "focus": {
+         "x": 0,
+         "y": 0
+        },
+        "height": 900,
+        "width": 1200
+       },
+       "preview_url": "https://social.example/media/cake.png",
+       "state": "ready",
+       "type": "image",
+       "url": "https://social.example/media/cake.png",
+       "variants": {
+        "large": {
+         "content_type": "image/jpeg",
+         "height": 900,
+         "size": 46543,
+         "url": "https://social.example/media/cake.png",
+         "width": 1200
+        },
+        "medium": {
+         "content_type": "image/webp",
+         "height": 900,
+         "size": 13622,
+         "url": "https://social.example/media/cake.png",
+         "width": 1200
+        },
+        "small": {
+         "content_type": "image/webp",
+         "height": 415,
+         "size": 6058,
+         "url": "https://social.example/media/cake.png",
+         "width": 554
+        }
+       }
+      }
+     ],
+     "mentions": [],
+     "muted": false,
+     "permissions": {
+      "announce": "allowed",
+      "quote": "allowed",
+      "reply": "allowed"
+     },
+     "pinned": false,
+     "reactions": [
+      {
+       "count": 1,
+       "emoji": {
+        "shortcode": "yay",
+        "static_url": "https://social.example/media/yay.png",
+        "url": "https://social.example/media/yay.png"
+       },
+       "me": false,
+       "name": "yay",
+       "shortcode": "yay"
+      },
+      {
+       "count": 1,
+       "me": false,
+       "name": "🍰"
+      }
+     ],
+     "replies_count": 1,
+     "sensitive": false,
+     "spoiler_text": "",
+     "tags": [
+      {
+       "name": "Backen",
+       "url": "https://social.example/tags/backen"
+      }
+     ],
+     "uri": "https://social.example/ap/objects/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "url": "https://social.example/@mika/status/01a2a13a-6949-757e-aa4f-df7927cf19c1",
+     "visibility": "public"
+    }
+   ]
+  },
+  "/api/v1/accounts/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081/statuses?pinned=true": {
+   "items": []
+  },
+  "/api/v1/accounts/01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081/featured_tags": {
+   "items": []
+  },
+  "/api/v1/accounts/relationships": {
+   "items": [
+    {
+     "blocking": false,
+     "followed_by": true,
+     "following": true,
+     "id": "01a2a13a-2d7c-7a94-95ac-1bedebafb963",
+     "muting": false,
+     "muting_notifications": false,
+     "note": "",
+     "notify": false,
+     "requested": false,
+     "requested_by": false,
+     "show_boosts": true
+    },
+    {
+     "blocking": false,
+     "followed_by": true,
+     "following": true,
+     "id": "01a2a13a-2e5e-7ace-9dba-3d016a5fb66a",
+     "muting": false,
+     "muting_notifications": false,
+     "note": "",
+     "notify": false,
+     "requested": false,
+     "requested_by": false,
+     "show_boosts": true
+    },
+    {
+     "blocking": false,
+     "followed_by": false,
+     "following": false,
+     "id": "01a2a13a-2f5a-7f7a-9fb2-c9be2d2cf081",
+     "muting": false,
+     "muting_notifications": false,
+     "note": "",
+     "notify": false,
+     "requested": false,
+     "requested_by": false,
+     "show_boosts": true
+    },
+    {
+     "blocking": false,
+     "followed_by": true,
+     "following": true,
+     "id": "01a2a13a-3034-739e-bbd1-cc437eb215a6",
+     "muting": false,
+     "muting_notifications": false,
+     "note": "",
+     "notify": false,
+     "requested": false,
+     "requested_by": false,
+     "show_boosts": true
+    },
+    {
+     "blocking": false,
+     "followed_by": true,
+     "following": true,
+     "id": "01a2a13a-30fc-7a50-b94a-79cdaf307e40",
+     "muting": false,
+     "muting_notifications": false,
+     "note": "",
+     "notify": false,
+     "requested": false,
+     "requested_by": false,
+     "show_boosts": true
+    }
+   ]
+  }
+ }
+}

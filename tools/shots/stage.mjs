@@ -42,8 +42,9 @@ export function saturday(now) {
 
 /** One person, signed in as in the browser. my limits sign-ins by address, so each one has an address of their own. */
 class Person {
-  constructor(origin, name) {
+  constructor(origin, name, media) {
     this.origin = origin;
+    this.media = media;
     this.name = name;
     this.address = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
     this.cookies = new Map();
@@ -140,6 +141,7 @@ class Person {
     if (description) form.set('description', description);
     form.set('file', picture(name), `${name}.png`);
     const { id } = await this.call('POST', '/media', form);
+    this.media[id] = name;
     for (let tries = 0; tries < 100; tries += 1) {
       const { state } = await this.call('GET', `/media/${id}`);
       if (state === 'ready') return id;
@@ -168,7 +170,8 @@ async function noticeOf(person, post) {
 /** Mika is the reader, whose app is on the screenshots. */
 async function fill(origin, language) {
   const text = contentOf(language);
-  const people = Object.fromEntries(PEOPLE.map((name) => [name, new Person(origin, name)]));
+  const media = {}; // The file of art/ that each uploaded picture is, by its ID.
+  const people = Object.fromEntries(PEOPLE.map((name) => [name, new Person(origin, name, media)]));
   const { hana, leo, mika, noah, sora } = people;
   const everyone = Object.values(people);
   // The first sign-in fetches the document of the client; the server refuses several fetches of it at a time.
@@ -183,6 +186,7 @@ async function fill(origin, language) {
       });
     }),
   );
+  const met = Date.now();
   const befriend = async (person) => {
     for (const other of everyone) if (other !== person) await person.call('POST', `/accounts/${other.id}/follow`);
   };
@@ -193,6 +197,7 @@ async function fill(origin, language) {
   const photo = async (person, name, description) => [{ id: await person.upload(name, 'attachment', description), description }];
   const react = (person, id, emoji) => person.call('PUT', `/statuses/${id}/reaction`, { emoji });
   // Home shows the newest first: the picture of the sea, the poll, the answer to the reader's cake, and the cake.
+  const posted = Date.now();
   await hana.post(language, text.hello);
   await noah.post(language, text.rain);
   const thread = await leo.post(language, text.stars, { media: await photo(leo, 'stars', text.starsAlt) });
@@ -246,7 +251,10 @@ async function fill(origin, language) {
   const sea = await sora.post(language, text.sea, { media: await photo(sora, 'sea', text.seaAlt) });
   for (const [person, emoji] of [[hana, '🌅'], [leo, '🌅'], [noah, '❤️']]) await react(person, sea, emoji);
 
-  return { reader: mika, sessions, ids: { sea, thread, reply: replies[0], cake, notification: await noticeOf(mika, mention) } };
+  for (const { shortcode, url } of (await mika.call('GET', '/custom_emojis')).items) media[/\/media\/([^/]+)\//.exec(url)[1]] = shortcode;
+  const notification = await noticeOf(mika, mention);
+  const ids = { me: mika.id, sea, thread, reply: replies[0], cake, notification, room, event: event.id };
+  return { reader: mika, people: everyone.map(({ id }) => id), sessions, media, met, posted, ids };
 }
 
 /** Starts the server of `language`. `close` stops it and removes its data. */
@@ -318,14 +326,14 @@ export async function openStage(language, binary) {
       if (server.exitCode !== null || tries > 300) throw new Error(`my did not start:\n${readFileSync(log, 'utf8').slice(-3000)}`);
       await new Promise((done) => setTimeout(done, 200));
     }
-    const { reader, sessions, ids } = await fill(origin, language);
+    const { reader, people, sessions, media, met, posted, ids } = await fill(origin, language);
     // Without a heartbeat for 45 seconds the people leave their rooms.
     beat = setInterval(() => {
       for (const [person, room, session] of sessions) {
         person.call('POST', `/voice/rooms/${room}/heartbeat`, { session }).catch((error) => console.error(error.message));
       }
     }, 15_000);
-    return { origin, port, access: reader.accessToken, refresh: reader.refreshToken, ids, close };
+    return { origin, port, access: reader.accessToken, refresh: reader.refreshToken, people, media, met, posted, ids, close };
   } catch (error) {
     await close();
     throw error;

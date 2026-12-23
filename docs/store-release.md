@@ -11,6 +11,7 @@ App Store と Google Play で公開し、更新する手順です。Google Play 
 | Google Play の文言 | `fastlane/metadata/android/<言語>/` |
 | Google Play のアイコンとフィーチャー グラフィック | `fastlane/metadata/android/<言語>/images/` |
 | スクリーンショットの場面、文章、絵 | `tools/shots/` |
+| スクリーンショットに写すサーバーの答え | `shared/fixtures/store/` |
 | 審査担当者への説明 (英語) | `fastlane/review/` |
 | 訳語 | `shared/glossary/` |
 | 審査用アカウントのパスワード | 各ストアの管理画面だけ。リポジトリ、Issue、チャットには書かない |
@@ -40,14 +41,22 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
 撮り直すのは、初めて公開する前と、写っている画面の見た目や言語が変わった版を出す前だけです。毎回は要りません。
 写る場面は、ホーム、投稿と返信、ボイスルーム、イベント、通知、プロフィールの 6 つです。
 
+アプリは、録画しておいたサーバーの答え (`shared/fixtures/store/`) を読み、目的の画面を直接開きます。サーバーもサインインも、画面をたどる操作も
+ありません。録画にない答えをアプリが求めると、その名前を示して失敗します。この仕組みはデバッグ用のビルドとテストにだけ入り、配布するアプリには入りません。
+
+- Android はエミュレーターなしで描く。手元でも `task android:shots OUT=<フォルダー>` で全部の画像ができる。場面が開くことは、ふだんのテストも
+  確かめる。
+- iOS はシミュレーターで開いて撮るので、Mac が要る。手元の Mac では `task ios:app-products` の後に `task ios:shots DEVICE=<端末> OUT=<フォルダー>`。
+  ふだんのテストが確かめるのは、録画を読めることだけ。
+
 1. GitHub Actions で **Screenshots** を手で実行する。`platform` で片方の OS だけにもできる。
 
    ```bash
    gh workflow run screenshots.yml -f platform=both   # または ios、android
    ```
 
-   言語、端末、場面のどれかが 1 枚でも欠けると失敗し、`store-screenshots` はできない。失敗した端末の画面とログは `failed-<端末>` に残る。
-   欠けた場面だけを 1 回撮り直し、それでも欠けた端末は、残りの言語を撮らずに止まる。
+   言語、端末、場面のどれかが 1 枚でも欠けると失敗し、`store-screenshots` はできない。失敗した画面と記録は `failed-<端末>` (Android は
+   `failed-android`) に残る。
 2. できた `store-screenshots` を `fastlane/` に展開する。`deliver` と `supply` が読むフォルダーにそのまま入る。
    前の画像が残らないように、先に消す。これらのフォルダーは Git に入らない。
 
@@ -69,7 +78,7 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
 SDK で作ったアプリに [iPhone Duo の画像](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)も求めます。それまでに端末を足します。
 
 写っている人、投稿、部屋、イベント、絵は、このために作ったもので、公開してかまいません。文章は `tools/shots/content/` を
-8 言語そろえて直します。絵やロゴを変えたら `node tools/shots/render.mjs` で PNG を作り直します (Chrome が必要)。
+8 言語そろえて直し、`MY_BINARY=$(scripts/my.sh binary) node tools/shots/record.mjs` で録画し直します (サーバーのソース `../my` が必要)。絵やロゴを変えたら `node tools/shots/render.mjs` で PNG を作り直します (Chrome が必要)。
 
 ## 初めての公開
 
