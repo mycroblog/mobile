@@ -1,5 +1,6 @@
 package dev.mycroblog.core.model
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 fun interface VoiceMediaFactory {
@@ -9,6 +10,30 @@ fun interface VoiceMediaFactory {
 /** Where the sound of a call plays. */
 data class AudioOutput(val id: Int, val kind: Kind, val name: String) {
     enum class Kind { BLUETOOTH, WIRED, SPEAKER, EARPIECE, OTHER }
+}
+
+/** What the phone does to the voice before it is sent. */
+data class VoiceProcessing(
+    /** Raises a low voice and lowers a loud one. */
+    val automaticVolume: Boolean = true,
+    /** Noise and echo are one choice, as iOS reduces them together or not at all. */
+    val reduction: Boolean = true,
+) {
+    /**
+     * What applies to a call that plays on [output]. One that plays aloud always reduces the echo: the others would
+     * hear themselves, and the person who caused it would not know.
+     */
+    fun applied(output: AudioOutput?) = copy(reduction = reduction || output.aloud)
+}
+
+/** Whether the microphone can hear the call. A speaker or a car over Bluetooth looks like a headset to the app. */
+val AudioOutput?.aloud
+    get() = this?.kind != AudioOutput.Kind.BLUETOOTH && this?.kind != AudioOutput.Kind.WIRED
+
+/** What the person chose for the calls of this device. */
+interface VoicePreferences {
+    val processing: Flow<VoiceProcessing>
+    suspend fun choose(processing: VoiceProcessing)
 }
 
 /** What the audio of a call does by itself or by the system. */
@@ -48,6 +73,9 @@ interface VoiceMedia {
 
     /** Returns whether capture is active. A refused unmute leaves the call listening. */
     fun microphone(enabled: Boolean): Boolean
+
+    /** Takes the person's choice, before the start and during the call. */
+    fun process(processing: VoiceProcessing)
 
     /** Takes the audio back from the app that paused it. */
     fun resume()

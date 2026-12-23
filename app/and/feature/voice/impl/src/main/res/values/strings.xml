@@ -72,6 +72,10 @@
     <string name="voice_unmute">Unmute</string>
     <string name="voice_room_join">Join</string>
     <string name="voice_join_muted">You join with your microphone off.</string>
+    <string name="voice_microphone">Microphone</string>
+    <string name="voice_automatic_volume">Automatic volume</string>
+    <string name="voice_reduction">Noise and echo reduction</string>
+    <string name="voice_reduction_aloud">Always on without headphones</string>
     <string name="voice_output">Sound output</string>
     <string name="voice_output_speaker">Speaker</string>
     <string name="voice_output_earpiece">Phone earpiece</string>

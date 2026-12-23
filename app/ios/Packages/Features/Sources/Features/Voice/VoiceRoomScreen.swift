@@ -250,7 +250,8 @@ struct VoiceRoomContent: View {
                     model: ObjectIdentifier(model), joined: model.join != nil, connected: model.connected,
                     host: me?.host == true,
                     cohost: me?.cohost == true, speaker: me?.speaker == true,
-                    own: room.host.id == model.account.accountID, choose: choose
+                    own: room.host.id == model.account.accountID, processing: session.voiceCalls.processing,
+                    aloud: model.aloud, choose: choose
                 )
                 .equatable()
             }
@@ -264,13 +265,17 @@ struct VoiceRoomContent: View {
         case .listen: model.perform(.listen)
         case .report: reporting = true
         case .end: ending = true
+        case .process(let processing): session.voiceCalls.process(processing)
         }
     }
 }
 
 /// The menu of a room. People who come, go and speak make the screen again; an open menu stays as long as these values.
 private struct RoomMenu: View, Equatable {
-    enum Choice { case invite, edit, listen, report, end }
+    enum Choice {
+        case invite, edit, listen, report, end
+        case process(VoiceProcessing)
+    }
 
     /// The room that a choice acts on: joining may put another model in its place.
     let model: ObjectIdentifier
@@ -280,6 +285,8 @@ private struct RoomMenu: View, Equatable {
     let cohost: Bool
     let speaker: Bool
     let own: Bool
+    let processing: VoiceProcessing
+    let aloud: Bool
     /// It only sets the state of the screen and acts on the model, so an earlier one does the same.
     let choose: (Choice) -> Void
 
@@ -287,6 +294,7 @@ private struct RoomMenu: View, Equatable {
         one.model == other.model && one.joined == other.joined && one.connected == other.connected
             && one.host == other.host
             && one.cohost == other.cohost && one.speaker == other.speaker && one.own == other.own
+            && one.processing == other.processing && one.aloud == other.aloud
     }
 
     var body: some View {
@@ -297,10 +305,32 @@ private struct RoomMenu: View, Equatable {
             } else if connected, speaker {
                 Button("Listen Only", systemImage: "headphones") { choose(.listen) }
             }
+            if joined { microphone }
             if !own, !cohost { Button("Report Voice Room", systemImage: "flag") { choose(.report) } }
             if joined, host {
                 Button("End Room", systemImage: "phone.down", role: .destructive) { choose(.end) }
             }
+        }
+    }
+
+    private var microphone: some View {
+        Section("Microphone") {
+            Toggle("Automatic Volume", isOn: chosen(\.automaticVolume))
+            Toggle(isOn: aloud ? .constant(true) : chosen(\.reduction)) {
+                Text("Noise and Echo Reduction")
+                if aloud { Text("Always on without headphones") }
+            }
+            .disabled(aloud)
+        }
+    }
+
+    private func chosen(_ part: WritableKeyPath<VoiceProcessing, Bool>) -> Binding<Bool> {
+        Binding {
+            processing[keyPath: part]
+        } set: { value in
+            var next = processing
+            next[keyPath: part] = value
+            choose(.process(next))
         }
     }
 }

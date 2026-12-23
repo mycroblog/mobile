@@ -126,6 +126,7 @@
 "An external review keeps failing" = "外部審査の呼び出しが続けて失敗しています";
 "An attachment is missing from this device." = "添付ファイルがこの端末に見つかりません。";
 "Animation" = "アニメーション";
+"Always on without headphones" = "イヤホンを使わない間は常にオンです";
 "Announcement History" = "過去のお知らせ";
 "Announcement from the server" = "サーバーからのお知らせ";
 "Announcement" = "お知らせ";
@@ -164,6 +165,7 @@
 "Automated account" = "自動投稿アカウント";
 "Automatic deletion limits" = "自動削除の上限";
 "Automatic deletion" = "自動削除";
+"Automatic Volume" = "自動音量調整";
 "Automatic" = "自動";
 "Awaiting Review" = "審査待ち";
 "Become a Speaker" = "スピーカーになる";
@@ -534,6 +536,7 @@
 "Mentions" = "メンション";
 "Mentions and Quotes" = "メンションと引用";
 "Messages" = "メッセージ";
+"Microphone" = "マイク";
 "Microphone Access Is Off" = "マイクへのアクセスがオフです";
 "Microphone off" = "マイクがオフ";
 "Microphone on" = "マイクがオン";
@@ -620,6 +623,7 @@
 "No scheduled posts" = "予約投稿はありません";
 "No suggestions right now." = "おすすめのアカウントは今はありません。";
 "No upcoming events." = "今後のイベントはありません。";
+"Noise and Echo Reduction" = "雑音とエコーの除去";
 "No" = "いいえ";
 "No aliases." = "登録されている別名はありません。";
 "No featured hashtags." = "注目のハッシュタグはありません。";

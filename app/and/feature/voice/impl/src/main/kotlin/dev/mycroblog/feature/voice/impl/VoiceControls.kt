@@ -68,12 +68,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.mycroblog.core.designsystem.PersonRow
 import dev.mycroblog.core.designsystem.RadioRow
+import dev.mycroblog.core.designsystem.SwitchRow
 import dev.mycroblog.core.designsystem.openAppSettings
 import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
 import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomMember
+import dev.mycroblog.core.model.aloud
 import dev.mycroblog.core.social.EmojiDialog
 import dev.mycroblog.core.social.rememberEmojiCatalog
 
@@ -291,6 +293,35 @@ private fun OutputSheet(session: VoiceSession, close: () -> Unit) {
                     close()
                 }
             }
+        }
+    }
+}
+
+/** What the phone does to the voice of the person before it is sent. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MicrophoneSheet(session: VoiceSession, close: () -> Unit) {
+    val processing = session.processing
+    val aloud = session.sound.output.aloud
+    ModalBottomSheet(close) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
+            Text(
+                stringResource(R.string.voice_microphone),
+                Modifier.padding(bottom = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            SwitchRow(
+                stringResource(R.string.voice_automatic_volume),
+                processing.automaticVolume,
+                { session.process(processing.copy(automaticVolume = it)) },
+            )
+            SwitchRow(
+                stringResource(R.string.voice_reduction),
+                processing.reduction || aloud,
+                { session.process(processing.copy(reduction = it)) },
+                supporting = if (aloud) stringResource(R.string.voice_reduction_aloud) else null,
+                enabled = !aloud,
+            )
         }
     }
 }

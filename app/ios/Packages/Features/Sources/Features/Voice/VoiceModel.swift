@@ -27,6 +27,8 @@ final class VoiceModel {
     private(set) var unmuted: Set<String> = []
     /// The accounts that make sound now.
     private(set) var talking: Set<String> = []
+    /// Whether the call plays where others hear it, rather than in headphones.
+    private(set) var aloud = true
     let emoji: EmojiCatalog
     @ObservationIgnored private var reactionTimers: [String: Task<Void, Never>] = [:]
     private(set) var reactions: [String: String] = [:]
@@ -195,6 +197,8 @@ final class VoiceModel {
         summary = nil
         end = nil
         lost.removeAll()
+        aloud = true
+        if let calls { engine.process(calls.processing) }
         let session = entry.session
         let id = entry.room.id
         let pipe = AsyncStream<String>.makeStream()
@@ -248,8 +252,14 @@ final class VoiceModel {
             talking: { [weak self] accounts in
                 guard let self, join?.session == session, talking != accounts else { return }
                 talking = accounts
+            },
+            aloud: { [weak self] in
+                guard let self, join?.session == session else { return }
+                aloud = $0
             })
     }
+
+    func process(_ processing: VoiceProcessing) { media?.process(processing) }
 
     private func mark(_ link: Link, lost missing: Bool, session: String) {
         guard join?.session == session else { return }

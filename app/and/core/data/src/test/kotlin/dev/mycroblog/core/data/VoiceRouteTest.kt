@@ -2,6 +2,7 @@ package dev.mycroblog.core.data
 
 import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.AudioOutput.Kind
+import dev.mycroblog.core.model.VoiceProcessing
 import dev.mycroblog.core.model.VoiceSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,6 +24,13 @@ class VoiceRouteTest {
     fun aChoiceHoldsWhileItsDeviceIsThere() {
         assertEquals(earpiece, preferredOutput(listOf(earpiece, speaker, headset), earpiece))
         assertEquals(speaker, preferredOutput(listOf(earpiece, speaker), headset))
+    }
+
+    @Test
+    fun aCallThatPlaysAloudAlwaysReducesTheEcho() {
+        val raw = VoiceProcessing(automaticVolume = false, reduction = false)
+        assertEquals(raw, raw.applied(headset))
+        listOf(speaker, earpiece, null).forEach { assertEquals(raw.copy(reduction = true), raw.applied(it)) }
     }
 
     @Test

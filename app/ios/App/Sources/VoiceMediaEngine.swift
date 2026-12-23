@@ -10,6 +10,10 @@ import Network
     private static let initialized = LKRTCInitializeSSL()
     private let monitor = NWPathMonitor()
     private var interruption: NSObjectProtocol?
+    private var routeChange: NSObjectProtocol?
+    private var processing = VoiceProcessing()
+    private var applied: VoiceProcessing?
+    private var aloud = true
     private var networkKnown = false
     private var gate = VoiceAudioGate()
     private var nextGrant: String?
@@ -67,6 +71,14 @@ import Network
                 if self.gate.output != playing { self.refreshAudio() }
             }
         }
+        routeChange = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, Self.active === self else { return }
+                self.followRoute()
+            }
+        }
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
             Task { @MainActor in
@@ -83,6 +95,30 @@ import Network
             while await self?.measureLevels() == true {}
         }
         try applyGrant(grant)
+    }
+
+    func process(_ processing: VoiceProcessing) {
+        self.processing = processing
+        applyProcessing()
+    }
+
+    private func followRoute() {
+        let aloud = playsAloud(AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType))
+        guard aloud != self.aloud else { return }
+        self.aloud = aloud
+        events?.aloud(aloud)
+        applyProcessing()
+    }
+
+    /// WebRTC passes the options of the track to the system's voice processing, also while it records.
+    private func applyProcessing() {
+        let next = processing.applied(aloud: aloud)
+        guard let microphoneTrack, applied != next else { return }
+        let result = microphoneTrack.setAudioProcessingOptions(
+            LKRTCAudioProcessingOptions(
+                echoCancellation: next.reduction, noiseSuppression: next.reduction,
+                autoGainControl: next.automaticVolume, highPassFilter: true))
+        if result.isSuccess { applied = next }
     }
 
     /// Losing one of several peers is that peer's outage. Losing the network or the media node is ours.
@@ -154,6 +190,7 @@ import Network
             try? availability(input: false, output: true)
         }
         audio.isAudioEnabled = true
+        followRoute()
     }
 
     private func availability(input: Bool, output: Bool) throws {
@@ -280,6 +317,7 @@ import Network
                 let track = factory.audioTrack(withTrackId: "mic")
                 track.isEnabled = false
                 microphoneTrack = track
+                applyProcessing()
                 for peer in peers.values { peer.attachMicrophone(track) }
             }
             try availability(input: true, output: true)
@@ -393,6 +431,8 @@ import Network
         microphoneTrack = nil
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         interruption = nil
+        if let routeChange { NotificationCenter.default.removeObserver(routeChange) }
+        routeChange = nil
         monitor.cancel()
         if factory != nil {
             try? availability(input: false, output: false)

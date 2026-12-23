@@ -1,4 +1,5 @@
 import Domain
+import Foundation
 import Observation
 
 /// Shared by all windows. Reserving before the request prevents two concurrent joins, including
@@ -8,6 +9,26 @@ final class VoiceCalls {
     private(set) var current: VoiceModel?
     /// The last call when it ended without the reader leaving it, until the reader has seen it or joins again.
     private(set) var interrupted: EndedCall?
+    /// What the reader chose for the microphone on this device.
+    private(set) var processing: VoiceProcessing
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        processing = VoiceProcessing(
+            automaticVolume: defaults.object(forKey: Self.volumeKey) as? Bool ?? true,
+            reduction: defaults.object(forKey: Self.reductionKey) as? Bool ?? true)
+    }
+
+    private static let volumeKey = "voice.automaticVolume"
+    private static let reductionKey = "voice.reduction"
+
+    func process(_ processing: VoiceProcessing) {
+        self.processing = processing
+        defaults.set(processing.automaticVolume, forKey: Self.volumeKey)
+        defaults.set(processing.reduction, forKey: Self.reductionKey)
+        current?.process(processing)
+    }
 
     func reserve(_ model: VoiceModel) throws {
         guard current == nil else { throw TimelineLoadError.invalidAnswer }

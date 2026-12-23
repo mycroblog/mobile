@@ -71,6 +71,39 @@ struct VoiceCallTests {
         retry.stop(notify: false)
     }
 
+    @Test func theProcessingOfTheMicrophoneReachesTheCallAndIsRemembered() async throws {
+        let suite = "voice-processing-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let calls = VoiceCalls(defaults: defaults)
+        #expect(calls.processing == VoiceProcessing(automaticVolume: true, reduction: true))
+        let engine = TestVoiceMedia()
+        let call = VoiceModel(service: TestVoiceService(), account: account, calls: calls, factory: { engine })
+        try await call.enter { entry() }
+        #expect(engine.processing == calls.processing)
+        let quiet = VoiceProcessing(automaticVolume: true, reduction: false)
+        calls.process(quiet)
+        #expect(engine.processing == quiet)
+        #expect(call.aloud)
+        engine.events?.aloud(false)
+        #expect(!call.aloud)
+        call.stop(notify: false)
+
+        let later = VoiceCalls(defaults: defaults)
+        #expect(later.processing == quiet)
+        let next = TestVoiceMedia()
+        let again = VoiceModel(service: TestVoiceService(), account: account, calls: later, factory: { next })
+        try await again.enter { entry("again") }
+        #expect(next.processing == quiet)
+        again.stop(notify: false)
+    }
+
+    @Test func aCallThatPlaysAloudAlwaysReducesTheEcho() {
+        let raw = VoiceProcessing(automaticVolume: false, reduction: false)
+        #expect(raw.applied(aloud: false) == raw)
+        #expect(raw.applied(aloud: true) == VoiceProcessing(automaticVolume: false, reduction: true))
+    }
+
     @Test func aScreenCanDisappearAndSystemControlsStillReachTheSameCall() async throws {
         let calls = VoiceCalls()
         let engine = TestVoiceMedia()
@@ -344,7 +377,9 @@ private final class TestVoiceMedia: VoiceMedia {
     var refuseCapture = false
     var events: VoiceMediaEvents?
     var grants: [String] = []
+    var processing: VoiceProcessing?
 
+    func process(_ processing: VoiceProcessing) { self.processing = processing }
     func start(name: String, session: String, grant: String, events: VoiceMediaEvents) { self.events = events }
 
     func updateGrant(_ grant: String) { grants.append(grant) }

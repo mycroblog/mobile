@@ -14,6 +14,8 @@ import dev.mycroblog.core.model.RoomJoin
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceMediaFactory
+import dev.mycroblog.core.model.VoicePreferences
+import dev.mycroblog.core.model.VoiceProcessing
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
 import dev.mycroblog.core.model.VoiceSound
@@ -50,6 +52,7 @@ class ActiveVoice @Inject constructor(
     private val factory: VoiceMediaFactory,
     private val accounts: Accounts,
     private val foreground: VoiceForeground,
+    private val preferences: VoicePreferences,
 ) {
     var current by mutableStateOf<VoiceSession?>(null)
         private set
@@ -64,7 +67,7 @@ class ActiveVoice @Inject constructor(
 
     internal fun start(context: ReaderContext, target: String?, create: VoiceSettings?): VoiceSession {
         check(current == null)
-        val session = VoiceSession(context, target, api, factory, foreground) { ended ->
+        val session = VoiceSession(context, target, api, factory, foreground, preferences) { ended ->
             if (current === ended) {
                 current = null
                 returnToCall.value = null
@@ -82,6 +85,7 @@ class VoiceSession internal constructor(
     private val api: VoiceRooms,
     private val factory: VoiceMediaFactory,
     private val foreground: VoiceForeground,
+    private val preferences: VoicePreferences,
     private val release: (VoiceSession) -> Unit,
 ) {
     // Never expose the server session, account key, or grant through a system intent.
@@ -103,6 +107,8 @@ class VoiceSession internal constructor(
     var reactions by mutableStateOf(emptyMap<String, String>())
     var connected by mutableStateOf(false)
     var sound by mutableStateOf(VoiceSound())
+        private set
+    var processing by mutableStateOf(VoiceProcessing())
         private set
     private var interrupted by mutableStateOf(false)
 
@@ -167,6 +173,10 @@ class VoiceSession internal constructor(
     internal fun start(accounts: Accounts, create: VoiceSettings?) {
         connect(create, true)
         lifetime.launch {
+            processing = preferences.processing.first()
+            call?.media?.process(processing)
+        }
+        lifetime.launch {
             accounts.accounts.first { list -> list.none { it.context == context && !it.needsSignIn } }
             finish(false, RoomExit.LEFT)
         }
@@ -208,6 +218,13 @@ class VoiceSession internal constructor(
 
     fun play(output: AudioOutput) {
         call?.media?.play(output)
+    }
+
+    /** Changes this call at once and is remembered for the next ones. */
+    fun process(chosen: VoiceProcessing) {
+        processing = chosen
+        call?.media?.process(chosen)
+        lifetime.launch { preferences.choose(chosen) }
     }
 
     val session get() = call?.session
@@ -278,6 +295,7 @@ class VoiceSession internal constructor(
         with(current) {
             media.interrupted { if (call === current && capturing) microphone(false) }
             scope.launch { media.sound.collect { sound = it } }
+            media.process(processing)
             media.start(session, entry.grant.json, { recipient, signal ->
                 val key = UUID.randomUUID().toString()
                 launchSafe {
