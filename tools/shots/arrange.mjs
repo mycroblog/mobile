@@ -5,14 +5,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accept } from './check.mjs';
-import { DEVICES, LANGUAGES, SCENES, files } from './scenes.mjs';
+import { DEVICES, LANGUAGES, files, scenesOf } from './scenes.mjs';
 
 /** Returns what is wrong with the pictures, which are then not all in `out`. */
 export function arrange(drawn, out, devices) {
   const wrong = [];
   for (const device of devices) {
     for (const language of Object.keys(LANGUAGES)) {
-      for (const scene of SCENES) {
+      for (const scene of scenesOf(device)) {
         const name = `${device}-${language}-${scene}.png`;
         try {
           if (!existsSync(join(drawn, name))) throw new Error('is missing');

@@ -363,12 +363,14 @@ check_ios_api() {
   fi
 }
 
-# The newest installed iOS simulator runtime of the selected Xcode's SDK.
+# The installed iOS simulator runtime of the selected Xcode's SDK for the device type $1: Xcode 27.1 and 27.2 have one of
+# their own for the iPhone Duo, of the same version.
 ios_sim_runtime() {
   local sdk
   sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-  xcrun simctl list runtimes -j | jq -r --arg v "$sdk" \
-    '[.runtimes[] | select(.platform == "iOS" and .isAvailable and .version == $v)] | sort_by(.identifier | length) | .[0].identifier // empty'
+  xcrun simctl list runtimes -j | jq -r --arg v "$sdk" --arg t "$1" \
+    '[.runtimes[] | select(.platform == "iOS" and .isAvailable and .version == $v)
+      | select(.supportedDeviceTypes == null or any(.supportedDeviceTypes[]; .name == $t))] | sort_by(.identifier | length) | .[0].identifier // empty'
 }
 
 # The UDID of the simulator of this name, created when it does not exist.
@@ -376,8 +378,8 @@ ios_sim_device() {
   local name="$1" type="$2" runtime udid
   udid="$(xcrun simctl list devices -j | jq -r --arg n "$name" '[.devices[][] | select(.name == $n and .isAvailable)][0].udid // empty')"
   if [[ -z "$udid" ]]; then
-    runtime="$(ios_sim_runtime)"
-    [[ -n "$runtime" ]] || fail "no iOS Simulator runtime for the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
+    runtime="$(ios_sim_runtime "$type")"
+    [[ -n "$runtime" ]] || fail "no iOS Simulator runtime for the $type and the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
     udid="$(xcrun simctl create "$name" "$type" "$runtime")" || fail "could not create the simulator $name ($type): install the device type with Xcode, or change IOS_TEST_DEVICE in ${BASH_SOURCE[0]#"$ROOT"/}."
   fi
   printf '%s\n' "$udid"
@@ -576,6 +578,7 @@ ios_shots() {
   case "$device" in
     iphone-69) type='iPhone 17 Pro Max' ;;
     iphone-63) type='iPhone 17' ;;
+    duo-inner | duo-outer) type='iPhone Duo' ;;
     ipad-13) type='iPad Pro 13-inch' ;; # followed by its chip, which changes with Xcode
     *) fail "unknown device $device: see tools/shots/scenes.mjs." ;;
   esac

@@ -13,7 +13,17 @@ final class ScreenshotTests: XCTestCase {
         let arguments: [String]
         /// The identifier of what is on the screen once the scene has loaded.
         let shows: String
+        /// The pixels of the display that is photographed, held one way or the other.
+        let width: Int
+        let height: Int
+        /// The angle in radians to which the iPhone Duo is opened. The other devices have none.
+        let hinge: Double?
     }
+
+    private struct Problem: Error, CustomStringConvertible { let description: String }
+
+    /// Until then a display may still be black: that of the iPhone Duo is for some minutes after the simulator booted.
+    private let lit = Date.now + 300
 
     func testScenes() throws {
         let environment = ProcessInfo.processInfo.environment
@@ -21,7 +31,11 @@ final class ScreenshotTests: XCTestCase {
         let folder = URL(filePath: path)
         let list = try Data(contentsOf: folder.appending(component: "scenes.json"))
         let languages = try JSONDecoder().decode([[Scene]].self, from: list)
-        XCUIDevice.shared.orientation = .portrait
+        if let angle = languages.first?.first?.hinge {
+            try fold(to: angle)
+        } else {
+            XCUIDevice.shared.orientation = .portrait
+        }
         for scenes in languages {
             var failed = false
             for scene in scenes {
@@ -37,6 +51,20 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// By name, because only the XCTest of Xcode 27.3 and later has `XCUIDevice.hinge`, and the other devices do without.
+    private func fold(to angle: Double) throws {
+        let device = XCUIDevice.shared
+        guard device.responds(to: NSSelectorFromString("hinge")) else {
+            throw Problem(
+                description: "The iPhone Duo can be opened and closed by a test only with Xcode 27.3 or later")
+        }
+        guard let hinge = device.value(forKey: "hinge") as? NSObject else {
+            throw Problem(description: "The simulator has no hinge")
+        }
+        hinge.setValue(angle, forKey: "angle")
+        Thread.sleep(forTimeInterval: 3)
+    }
+
     /// Opens the scene and writes its picture. Returns what is wrong when it does not show what it must.
     private func take(_ scene: Scene, into folder: URL) throws -> String? {
         let app = XCUIApplication()
@@ -46,29 +74,52 @@ final class ScreenshotTests: XCTestCase {
         defer { app.terminate() }
         let content = app.descendants(matching: .any).matching(identifier: scene.shows).firstMatch
         let shown = content.waitForExistence(timeout: 90)
-        let (picture, settled) = Self.settledScreen()
-        let name = shown && settled ? scene.name : "failed-\(scene.name)"
+        let (picture, unsettled) = settledScreen(of: scene, in: app)
+        let name = shown && unsettled == nil ? scene.name : "failed-\(scene.name)"
         try picture.write(to: folder.appending(component: "\(name).png"))
         if !shown { return "\(scene.name) does not show \(scene.shows):\n\(app.debugDescription)" }
-        return settled ? nil : "\(scene.name) keeps moving"
+        return unsettled.map { "\(scene.name) \($0)" }
     }
 
-    /// The whole screen with its status bar, once three pictures a second apart are the same: the pictures of the posts
-    /// have loaded, and nothing moves.
-    private static func settledScreen() -> (picture: Data, settled: Bool) {
-        var picture = Data()
+    /// The whole display with its status bar, once three pictures a second apart are the same: the pictures of the posts
+    /// have loaded, and nothing moves. Otherwise also what is wrong.
+    private func settledScreen(of scene: Scene, in app: XCUIApplication) -> (picture: Data, problem: String?) {
         var last: Data?
         var repeats = 0
-        for _ in 0..<20 {
-            let screen = XCUIScreen.main.screenshot()
-            let next = pixels(of: screen.image)
-            picture = screen.pngRepresentation
-            repeats = next != nil && next == last ? repeats + 1 : 0
-            if repeats == 2 { return (picture, true) }
-            last = next
+        var tries = 0
+        var problem = ""
+        while tries < 20 {
+            let shots = XCUIScreen.screens.map { $0.screenshot() }
+            let displays = shots.filter { shot in
+                guard let image = shot.image.cgImage else { return false }
+                return [image.width, image.height].sorted() == [scene.width, scene.height].sorted()
+            }
+            let seen = displays.lazy.compactMap { shot in Self.pixels(of: shot.image).map { (shot, $0) } }
+            if let (shot, next) = seen.first(where: { !Self.isBlank($0.1) }) {
+                repeats = next == last ? repeats + 1 : 0
+                last = next
+                problem = "keeps moving"
+                if repeats == 2 {
+                    let lies = (shot.image.size.width > shot.image.size.height) != (app.frame.width > app.frame.height)
+                    return (shot.pngRepresentation, lies ? "lies on its side: the app has \(app.frame)" : nil)
+                }
+            } else {
+                let sizes = shots.compactMap(\.image.cgImage).map { "\($0.width)x\($0.height)" }
+                problem = "needs \(scene.width)x\(scene.height) pixels, and the displays are blank or have \(sizes)"
+                // It is worth waiting for a display that is still black, but not for one that is not there.
+                if !displays.isEmpty, .now < lit { tries -= 1 }
+            }
+            tries += 1
             Thread.sleep(forTimeInterval: 1)
         }
-        return (picture, false)
+        return (XCUIScreen.main.screenshot().pngRepresentation, problem)
+    }
+
+    private static func isBlank(_ pixels: Data) -> Bool {
+        pixels.withUnsafeBytes { bytes in
+            let colors = bytes.bindMemory(to: UInt32.self)
+            return colors.allSatisfy { $0 == colors.first }
+        }
     }
 
     /// The pixels themselves: nothing says that two PNG files of the same screen have the same bytes.

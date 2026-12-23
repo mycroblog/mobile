@@ -4,14 +4,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blank, describe, opaque } from './png.mjs';
-import { DEVICES, LANGUAGES, SCENES, files } from './scenes.mjs';
+import { DEVICES, LANGUAGES, files, scenesOf } from './scenes.mjs';
 
 const LARGEST = 8 * 1024 * 1024; // Google Play takes no larger screenshot.
 
+const fits = (size, { width, height, turns }) =>
+  (size.width === width && size.height === height) || (turns === true && size.width === height && size.height === width);
+
 /** The screenshot as the stores take it. */
-export function accept(file, { width, height, platform }) {
+export function accept(file, spec) {
+  const { width, height, platform } = spec;
   const size = describe(file);
-  if (size.width !== width || size.height !== height) {
+  if (!fits(size, spec)) {
     throw new Error(`has ${size.width}x${size.height} pixels, not ${width}x${height}`);
   }
   const picture = opaque(file);
@@ -25,7 +29,7 @@ export function problems(folder, platforms) {
   for (const [device, spec] of Object.entries(DEVICES)) {
     if (!platforms.includes(spec.platform)) continue;
     for (const language of Object.keys(LANGUAGES)) {
-      for (const scene of SCENES) {
+      for (const scene of scenesOf(device)) {
         for (const name of files(device, language, scene)) {
           const path = join(folder, name);
           if (!existsSync(path)) {
@@ -33,7 +37,7 @@ export function problems(folder, platforms) {
             continue;
           }
           const { width, height, color } = describe(readFileSync(path));
-          if (width !== spec.width || height !== spec.height) found.push(`${name} has ${width}x${height} pixels`);
+          if (!fits({ width, height }, spec)) found.push(`${name} has ${width}x${height} pixels`);
           if (color !== 2) found.push(`${name} has an alpha channel`);
         }
       }

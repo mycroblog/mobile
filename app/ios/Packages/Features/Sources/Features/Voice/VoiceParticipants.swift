@@ -17,6 +17,7 @@ struct SpeakerGrid: View {
                     SpeakerTile(member: member, model: model)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("speaker-\(member.id)")
             }
         }
         .padding(.vertical, 8)
