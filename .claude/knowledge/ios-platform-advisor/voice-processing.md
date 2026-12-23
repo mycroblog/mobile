@@ -1,0 +1,15 @@
+# Voice processing (AEC, NS, AGC), mic modes, audio routes
+
+- isVoiceProcessingBypassed bypasses "all microphone uplink processing of the voice-processing unit"; isVoiceProcessingAGCEnabled is AGC on "the processed" uplink, on by default. Neither page says if it may change while running, or if AGC acts under bypass [https://developer.apple.com/documentation/avfaudio/avaudioinputnode/isvoiceprocessingbypassed, .../isvoiceprocessingagcenabled, checked 2026-12-23]
+- setVoiceProcessingEnabled needs a stopped engine -> do not toggle it mid-call; the session says nothing of bypass or AGC [https://developer.apple.com/videos/play/wwdc2019/510/, checked 2026-12-23]
+- Mic modes (Standard, Voice Isolation, Wide Spectrum) come with the voice-processing APIs, AVAudioEngine included; only the user sets them, in Control Center; sticky per app; Wide Spectrum keeps echo cancellation; activeMicrophoneMode depends on the route [https://developer.apple.com/videos/play/wwdc2021/10047/, https://developer.apple.com/videos/play/wwdc2023/10235/, checked 2026-12-23]
+- AVCaptureDevice.showSystemUserInterface(.microphoneModes) opens the system's mic mode UI; iOS 26 AVInputPickerInteraction offers input and mic mode selection (session shows recording) [https://developer.apple.com/documentation/avfoundation/avcapturedevice/showsystemuserinterface(_:), https://developer.apple.com/videos/play/wwdc2025/251/, checked 2026-12-23]
+- routeChangeNotification is posted on a secondary thread, with reason and previous route -> hop to the main actor [https://developer.apple.com/documentation/avfaudio/avaudiosession/routechangenotification, checked 2026-12-23]
+- Port types name transports (headphones = wired; bluetoothHFP/A2DP/LE, usbAudio, lineOut, carAudio, airPlay); no page classes them as private or loudspeaker; a Bluetooth speaker or car cannot be told from earphones by port type [https://developer.apple.com/documentation/avfaudio/avaudiosession/port, checked 2026-12-23]
+- HIG Settings: task-specific options belong in the screen they affect; do not duplicate systemwide settings [https://developer.apple.com/design/human-interface-guidelines/settings, checked 2026-12-23]
+
+## LiveKitWebRTC (third-party source, not Apple; branch m150_release, pin 150.7871.10)
+
+- Header: bypass toggles at runtime without restarting the engine; AGC only acts while VPIO is active [https://github.com/webrtc-sdk/webrtc/blob/m150_release/sdk/objc/api/peerconnection/RTCAudioDeviceModule.h, checked 2026-12-23]
+- SetVoiceProcessingBypassed(x) also sets AGC to !x -> set bypass first, then AGC [https://github.com/webrtc-sdk/webrtc/blob/m150_release/modules/audio_device/audio_engine_device.mm, checked 2026-12-23]
+- WebRtcVoiceEngine::ApplyOptions (on send start, channel options) re-enables platform AEC/NS/AGC from AudioOptions -> a direct bypass/AGC choice can be overwritten; reapply and verify platformAudioProcessingState [https://github.com/webrtc-sdk/webrtc/blob/m150_release/media/engine/audio_processing_controller.cc, .../media/engine/webrtc_voice_engine.cc, checked 2026-12-23]

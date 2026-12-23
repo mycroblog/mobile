@@ -10,14 +10,15 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `fcm-delivery.md` | FCM priority, ttl, collapse keys, AndroidConfigV2 |
 | `auth-app-links.md` | assetlinks.json, App Links verification and testing, Auth Tab and Custom Tabs for OAuth sign-in |
 | `auth-testing-and-storage.md` | Auth Tab result codes, Play images and Chrome, adb reverse, UI Automator on web content, security-crypto deprecation |
-| `auth-tab-api.md` | AuthTabIntent 1.10.0 signatures and contract, launchMode, AlertDialog |
+| `auth-tab-api.md` | AuthTabIntent 1.10.0 API, launchMode, AlertDialog |
 | `keystore-and-backup.md` | Keystore AES-GCM, StrongBox, AtomicFile, dataExtractionRules exclusion |
-| `data-and-di.md` | Room, Paging, Hilt and other DI |
+| `data-and-di.md` | Room, Paging, Hilt, DI |
 | `build-and-versions.md` | AGP, Gradle, Kotlin, KSP, Hilt and Jetpack stable versions, compileSdk DSL, built-in Kotlin |
+| `call-audio.md` | Call routes, AEC/NS, M3 settings UI |
 | `adaptive-and-system-ui.md` | NavigationSuiteScaffold, predictive back, edge-to-edge |
 | `nav-rail-and-bar.md` | NavigationRail layout, NavigationBarItem labels and icons |
 | `test-layers.md` | Robolectric SDK support, Roborazzi setup and output dirs, dynamic color under Robolectric |
-| `test-instrumented-jvm.md` | androidTest with Compose and Hilt, androidx.test versions, Ktor JVM engine, Gradle Test inputs |
+| `test-instrumented-jvm.md` | androidTest, Compose, Hilt, androidx.test, Ktor JVM, Gradle Test inputs |
 | `lint-and-format.md` | ktlint CLI and Gradle, Android Lint DSL, lint on JVM modules |
 | `layout-by-window.md` | Window size classes, lint checks on orientation and screen size, containerSize |
 | `network-and-text-input.md` | Ktor engines and timeout exceptions, network security config and cleartext, INTERNET, state-based TextField, UI state saving |
@@ -25,7 +26,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `ui-automation.md` | UiAutomation windows, Compose a11y node info, runner shell commands |
 | `text-and-media.md` | HTML to AnnotatedString, links and TalkBack, inline emoji, text premeasure |
 | `lists-and-prefs.md` | LazyColumn keys and position saving, PullToRefreshBox, DataStore |
-| `ime-and-focus.md` | windowSoftInputMode and IME insets, extract UI, hiding the keyboard |
+| `ime-and-focus.md` | windowSoftInputMode, IME insets, extract UI, hiding the keyboard |
 | `room3-and-sqlite.md` | Room 3 plugin, builders, SQLite drivers, bundled on JVM, write transactions |
 | `bidi-and-talkback.md` | BidiFormatter, TextDirection, which nodes TalkBack focuses |
 | `images-links-motion.md` | Coil 3 artifacts and GIF, Custom Tabs and package visibility, Remove animations |
