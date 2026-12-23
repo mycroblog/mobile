@@ -2,8 +2,10 @@
 // workflow reads from Secret Manager. Keys and profiles stay in memory, and are never printed.
 import { execFileSync } from 'node:child_process';
 import { sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
-const HELP = `Usage: scripts/ios-devices <command> [arguments]
+const HELP = `Usage: scripts/ios-devices [--key FILE] <command> [arguments]
 
   list                        Print the registered devices, and which of them the profiles in use name.
   add <name> <udid> [<name> <udid> ...]
@@ -12,6 +14,9 @@ const HELP = `Usage: scripts/ios-devices <command> [arguments]
                               against the yearly limit even after it is disabled. Running it again completes a run
                               that failed, and changes nothing after one that did not.
   help                        Print this.
+
+  --key FILE                  Use this team key of App Store Connect instead of the one in Secret Manager. The file keeps
+                              the name that Apple gave it, AuthKey_<key ID>.p8.
 
 It needs gcloud, logged in with an account that may read and add the secrets of the project mycroblog. To use another
 account than the active one of gcloud, set CLOUDSDK_CORE_ACCOUNT.
@@ -33,6 +38,7 @@ const realDeps = {
   fetch: (url, init) => fetch(url, init),
   gcloud: (args, input) =>
     execFileSync('gcloud', args, { input, encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['pipe', 'pipe', 'pipe'] }),
+  readFile: (file) => readFileSync(file, 'utf8'),
   now: () => new Date(),
   print: (line) => console.log(line),
   complain: (line) => console.error(line),
@@ -54,10 +60,22 @@ function readSecret(deps, secret) {
   return Buffer.from(gcloud(deps, args).trim(), 'base64url');
 }
 
-function connect(deps) {
-  const [key, id, issuer] = ['mobile-asc-key', 'mobile-asc-key-id', 'mobile-asc-issuer-id'].map((secret) =>
-    readSecret(deps, secret).toString('utf8').trim(),
-  );
+/** The key in `file`, with the key ID that Apple put into the name of the file. */
+function keyOf(deps, file) {
+  const id = path.basename(file).match(/^AuthKey_([0-9A-Z]+)\.p8$/)?.[1];
+  if (!id) throw new Refusal(`The name of ${file} is not AuthKey_<key ID>.p8, as Apple gave it.`);
+  try {
+    return { id, key: deps.readFile(file) };
+  } catch (error) {
+    throw new Refusal(`${file} cannot be read (${error.code}).`);
+  }
+}
+
+function connect(deps, given) {
+  const read = (secret) => readSecret(deps, secret).toString('utf8').trim();
+  const { id, key } = given ?? { id: read('mobile-asc-key-id'), key: read('mobile-asc-key') };
+  // The same for every key of the team.
+  const issuer = read('mobile-asc-issuer-id');
   const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
   // A token lives for 20 minutes at most, and each request makes its own.
@@ -129,8 +147,8 @@ async function registered(apple) {
 const inUse = (deps) =>
   Object.fromEntries(Object.entries(PROFILES).map(([id, secret]) => [id, parseProfile(readSecret(deps, secret))]));
 
-async function list(deps) {
-  const devices = await registered(connect(deps));
+async function list(deps, key) {
+  const devices = await registered(connect(deps, key));
   const profiles = Object.values(inUse(deps));
   for (const device of devices) {
     const { name, udid, model, deviceClass, status } = device.attributes;
@@ -170,9 +188,9 @@ const profileName = (id) => `${id} AdHoc`;
 const isOurs = (profile, id) =>
   profile.attributes.name === profileName(id) || profile.attributes.name.startsWith(`${profileName(id)} `);
 
-async function add(deps, args) {
+async function add(deps, args, key) {
   const wanted = parseDevices(args);
-  const apple = connect(deps);
+  const apple = connect(deps, key);
   // Before anything changes: a login that may not read the secrets, or a certificate that is gone, stops here.
   const current = inUse(deps);
   const certificates = await apple.all('/v1/certificates?limit=200');
@@ -242,10 +260,16 @@ async function add(deps, args) {
 }
 
 export async function main(args, deps = realDeps) {
-  const [command, ...rest] = args;
   try {
-    if (command === 'list' && rest.length === 0) await list(deps);
-    else if (command === 'add') await add(deps, rest);
+    let key;
+    if (args[0] === '--key') {
+      if (!args[1]) throw new Refusal('--key takes a file.');
+      key = keyOf(deps, args[1]);
+      args = args.slice(2);
+    }
+    const [command, ...rest] = args;
+    if (command === 'list' && rest.length === 0) await list(deps, key);
+    else if (command === 'add') await add(deps, rest, key);
     else if (['help', '--help', '-h'].includes(command)) deps.print(HELP);
     else throw new Refusal(HELP);
     return 0;

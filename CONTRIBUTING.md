@@ -245,7 +245,8 @@ scripts/ios-devices add "NAME" UDID
 
 It needs no Mac, only Node.js and `gcloud`, logged in with an account that may read and add the secrets of `mycroblog`
 (`CLOUDSDK_CORE_ACCOUNT` picks another account than the active one). The App Store Connect key in Secret Manager must
-be a team key whose role may manage certificates and profiles. A UDID identifies a person's device: keep it out of
+be a team key whose role may manage certificates and profiles; `--key AuthKey_ID.p8` before the command uses another
+key of the team from a file. A UDID identifies a person's device: keep it out of
 issues, pull requests and commits.
 
 The login files on `mobile.mycroblog.dev` come from `site/`, independent of the push relay (ADR-0004 §4).
