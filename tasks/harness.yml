@@ -3,7 +3,7 @@ version: "3"
 
 tasks:
   check:
-    desc: Lint the shell scripts, test the tools and the hooks, and limit the size of the agents' knowledge
+    desc: Lint the shell scripts, test the tools, the site and the hooks, and limit the size of the agents' knowledge
     failfast: false
     deps: [shell, tools, knowledge]
 
@@ -14,7 +14,7 @@ tasks:
       - scripts/check/run.sh shell
 
   tools:
-    desc: Run the tests of the tools (tools/), the hooks (.claude/hooks) and the seats (scripts/check/slot.sh)
+    desc: Run the tests of the tools (tools/), the site (site/), the hooks (.claude/hooks) and the seats (scripts/check/slot.sh)
     dir: "{{.ROOT_DIR}}"
     cmds:
       - scripts/check/run.sh tools

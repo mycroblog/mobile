@@ -249,7 +249,9 @@ be a team key whose role may manage certificates and profiles; `--key AuthKey_ID
 key of the team from a file. A UDID identifies a person's device: keep it out of
 issues, pull requests and commits.
 
-The login files on `mobile.mycroblog.dev` come from `site/`, independent of the push relay (ADR-0004 §4).
+The login files on `mobile.mycroblog.dev` and the page that introduces the apps come from `site/`, independent of the push
+relay (ADR-0004 §4). The page shows a store as coming soon until its listing is public: then set its address in
+`STORES` of `site/page.mjs`. The texts are in `site/texts.mjs`. Deploy it with `bunx wrangler deploy` in `site/`.
 The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`
 environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile.
 
