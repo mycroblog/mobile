@@ -41,6 +41,13 @@ module Beta
       skip_upload_images: true, skip_upload_screenshots: true }
   end
 
+  # What the uploads of the pictures change in the options above.
+  APPLE_IMAGES = { skip_metadata: true, skip_screenshots: false, overwrite_screenshots: true,
+                   screenshots_path: File.join(ROOT, "fastlane/screenshots"), submit_for_review: false,
+                   run_precheck_before_submit: false }.freeze
+  PLAY_IMAGES = { skip_upload_images: false, skip_upload_screenshots: false, sync_image_upload: true,
+                  skip_upload_metadata: true, skip_upload_changelogs: true }.freeze
+
   # The tracks that people outside the team see: a closed test, the open test and the store.
   def self.public_track(name)
     return name if %w[alpha beta production].include?(name)

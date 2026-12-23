@@ -41,6 +41,13 @@ tasks:
     cmds:
       - scripts/check/run.sh ios-run-products "{{.SUITE}}"
 
+  shots:
+    desc: Take the store screenshots of DEVICE (iphone-69, iphone-63 or ipad-13) into the folder OUT from the built app (docs/store-release.md)
+    platforms: [darwin]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - scripts/check/run.sh ios-shots "{{.DEVICE}}" "{{.OUT}}"
+
   check:
     desc: Lint the Swift, refuse a layout by device or a dependency against the direction, build each package on its own, and build the app
     platforms: [darwin]

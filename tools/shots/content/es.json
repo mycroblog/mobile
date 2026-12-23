@@ -1,0 +1,38 @@
+{
+  "names": {
+    "hana": "Hana",
+    "leo": "Leo",
+    "mika": "Mika",
+    "noah": "Noah",
+    "sora": "Sora"
+  },
+  "note": "Tartas, gatos y paseos largos. Los domingos toca hornear.",
+  "rain": "Todo el día lloviendo, así que por fin terminé aquella novela tan gorda. ¿Qué leo ahora? #libros",
+  "sea": "Me levanté a las cinco para ver esto. Valió la pena. #amanecer",
+  "seaAlt": "Un velero en un mar tranquilo al amanecer",
+  "poll": "Pregunta seria para un sábado por la tarde:",
+  "options": [
+    "Café",
+    "Té",
+    "Los dos, siempre"
+  ],
+  "cake": "La primera tarta de fresas de la temporada, y que nadie diga que está torcida. #repostería",
+  "cakeAlt": "Una tarta de fresas junto a una taza roja",
+  "stars": "¡El sábado estará despejado! ¿Subimos a la colina a ver las estrellas? Yo llevo el telescopio. #estrellas",
+  "starsAlt": "Una tienda y un telescopio bajo un cielo lleno de estrellas",
+  "replies": [
+    "¡Me apunto! El chocolate caliente corre de mi cuenta.",
+    "Llevo lo que queda de la tarta.",
+    "¿Queda sitio en el coche para alguien más?"
+  ],
+  "hello": "¿Es tu primer día aquí? Saluda, somos gente maja. :yay:",
+  "event": "Noche de estrellas en la colina",
+  "eventText": "Quedamos en el aparcamiento y subimos juntos. Trae una chaqueta abrigada y algo para sentarte.\n\nSi está nublado, chocolate caliente y lo intentamos la semana siguiente.",
+  "place": "Colina del Observatorio",
+  "address": "Aparcamiento norte",
+  "room": "Té y charla",
+  "roomText": "Entra con tu taza y quédate lo que quieras.",
+  "room2": "Leer en compañía",
+  "room2Text": "Un capítulo cada noche.",
+  "mention": "@mika ¡qué buena pinta tiene tu tarta! ¿Compartes la receta?"
+}

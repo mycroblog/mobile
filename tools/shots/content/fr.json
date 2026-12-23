@@ -1,0 +1,38 @@
+{
+  "names": {
+    "hana": "Hana",
+    "leo": "Léo",
+    "mika": "Mika",
+    "noah": "Noah",
+    "sora": "Sora"
+  },
+  "note": "Gâteaux, chats et longues promenades. Le dimanche, je fais de la pâtisserie.",
+  "rain": "Pluie toute la journée : j’ai enfin terminé ce gros roman. Que lire ensuite ? #lecture",
+  "sea": "Debout à cinq heures pour ça. Aucun regret. #matin",
+  "seaAlt": "Un voilier sur une mer calme au lever du soleil",
+  "poll": "Question sérieuse pour un samedi après-midi :",
+  "options": [
+    "Café",
+    "Thé",
+    "Les deux, toujours"
+  ],
+  "cake": "Premier fraisier de la saison, et interdiction de dire qu’il penche. #pâtisserie",
+  "cakeAlt": "Un gâteau aux fraises à côté d’une tasse rouge",
+  "stars": "Ciel dégagé samedi ! On monte sur la colline regarder les étoiles ? J’apporte le télescope. #astronomie",
+  "starsAlt": "Une tente et un télescope sous un ciel étoilé",
+  "replies": [
+    "J’en suis ! Je m’occupe du chocolat chaud.",
+    "J’apporte ce qui reste du gâteau.",
+    "Il reste une place dans la voiture ?"
+  ],
+  "hello": "Vous venez d’arriver ? Dites bonjour, ici on est sympa. :yay:",
+  "event": "Soirée étoiles sur la colline",
+  "eventText": "Rendez-vous au parking, puis on monte ensemble. Prenez une veste chaude et de quoi vous asseoir.\n\nS’il y a des nuages, chocolat chaud, et on réessaie la semaine suivante.",
+  "place": "Colline de l’Observatoire",
+  "address": "Parking nord",
+  "room": "Thé et papotage",
+  "roomText": "Entrez avec votre tasse et restez autant que vous voulez.",
+  "room2": "Lire ensemble",
+  "room2Text": "Un chapitre chaque soir.",
+  "mention": "@mika ton gâteau a l’air délicieux ! Tu partages la recette ?"
+}

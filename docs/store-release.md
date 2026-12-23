@@ -9,6 +9,8 @@ App Store と Google Play で公開し、更新する手順です。Google Play 
 | --- | --- |
 | App Store の文言 | `fastlane/metadata/<言語>/` |
 | Google Play の文言 | `fastlane/metadata/android/<言語>/` |
+| Google Play のアイコンとフィーチャー グラフィック | `fastlane/metadata/android/<言語>/images/` |
+| スクリーンショットの場面、文章、絵 | `tools/shots/` |
 | 審査担当者への説明 (英語) | `fastlane/review/` |
 | 訳語 | `shared/glossary/` |
 | 審査用アカウントのパスワード | 各ストアの管理画面だけ。リポジトリ、Issue、チャットには書かない |
@@ -33,13 +35,48 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
 - 審査担当者への説明は、管理画面に貼り付けます。`review_information` フォルダーは作りません。fastlane がそこから送ると、
   パスワードがない場合に「ログインは不要」と上書きするためです。
 
+## スクリーンショット
+
+撮り直すのは、初めて公開する前と、写っている画面の見た目や言語が変わった版を出す前だけです。毎回は要りません。
+写る場面は、ホーム、投稿と返信、ボイスルーム、イベント、通知、プロフィールの 6 つです。
+
+1. GitHub Actions で **Screenshots** を手で実行する。`platform` で片方の OS だけにもできる。
+
+   ```bash
+   gh workflow run screenshots.yml -f platform=both   # または ios、android
+   ```
+
+   言語、端末、場面のどれかが 1 枚でも欠けると失敗し、`store-screenshots` はできない。失敗した端末の画面とログは `failed-<端末>` に残る。
+2. できた `store-screenshots` を `fastlane/` に展開する。`deliver` と `supply` が読むフォルダーにそのまま入る。
+   前の画像が残らないように、先に消す。これらのフォルダーは Git に入らない。
+
+   ```bash
+   rm -rf fastlane/screenshots fastlane/metadata/android/*/images/*Screenshots
+   gh run download <実行の ID> -n store-screenshots -D fastlane
+   ```
+
+3. 全部の画像に目を通す。文字の欠け、読み込み中の画像、英語のままの表示がないかを見る。
+4. ストアに送る。文言と同じ鍵を使い、審査には出さない。管理画面の画像は、送ったものに置き換わる。
+
+   ```bash
+   bundle exec fastlane ios images
+   bundle exec fastlane android images   # アイコンとフィーチャー グラフィックも送る
+   ```
+
+端末は、iPhone 6.9 インチ (1320×2868)、iPhone 6.3 インチ (1206×2622)、iPad 13 インチ (2064×2752)、Android の
+スマートフォン (1080×1920)、7 インチ (1200×1920)、10 インチ (1600×2560) です。App Store は 2027 年 4 月から、iOS 27.1 以降の
+SDK で作ったアプリに [iPhone Duo の画像](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)も求めます。それまでに端末を足します。
+
+写っている人、投稿、部屋、イベント、絵は、このために作ったもので、公開してかまいません。文章は `tools/shots/content/` を
+8 言語そろえて直します。絵やロゴを変えたら `node tools/shots/render.mjs` で PNG を作り直します (Chrome が必要)。
+
 ## 初めての公開
 
 ### 1. 先に終わらせること
 
 1. プライバシーポリシー、利用規約、子どもの安全に関する基準を公開し、アプリからリンクする (#176)。
 2. 審査で止まる技術的な点を直す (#179)。
-3. スクリーンショットを用意する (#178)。
+3. スクリーンショットを撮る (上の「スクリーンショット」)。
 4. 版の番号を確かめる。最初の版は `1.0.0`。`app/ios/project.yml` の 3 か所と `app/and/app/build.gradle.kts` を同じ値にする。
 5. `rc.mycroblog.dev` に審査用アカウントを用意する。
    - App Store は `ios-reviewer@mycroblog.dev`、Google Play は `android-reviewer@mycroblog.dev`。
@@ -51,7 +88,7 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
    TestFlight のために作成済みなら、そのまま使う。名前が使われていれば、`name.txt` を変える。
 2. **Beta** を `ios`、`store` で実行し、TestFlight で最終確認をする。
 3. `bundle exec fastlane ios listing` で文言を送る。
-4. スクリーンショットを入れ、下の「App Store Connect で答えること」を埋める。
+4. `bundle exec fastlane ios images` でスクリーンショットを送り、下の「App Store Connect で答えること」を埋める。
 5. 審査に出す。
 
    ```bash
@@ -71,7 +108,7 @@ Firebase のテスターと内部テストは、この人数に入りません�
 3. Play App Signing の証明書の SHA-256 を `site/worker.mjs` の assetlinks に足し、`site/` をデプロイする。これがないと、
    Google Play から入れたアプリでログインできない。
 4. サービスアカウントに権限を与える。以後の **Beta** は `store` を使える。
-5. 下の「Play Console で答えること」を埋め、`bundle exec fastlane android listing` で文言を送り、画像を入れる。
+5. 下の「Play Console で答えること」を埋め、`bundle exec fastlane android listing` で文言、`bundle exec fastlane android images` で画像を送る。
 6. クローズドテストのトラックに出す。最初のリリースは Play Console から作る。
 
    ```bash
@@ -91,7 +128,7 @@ Firebase のテスターと内部テストは、この人数に入りません�
 ## 更新
 
 1. 版の番号を上げ、`release_notes.txt` と `changelogs/default.txt` を 8 言語で書き換える。
-2. 見た目が変わっていれば、スクリーンショットを作り直す (#178)。
+2. 写っている画面の見た目が変わっていれば、スクリーンショットを撮り直して送る。
 3. **Beta** を両 OS で `store` に実行し、確認する。
 4. iOS は `ios listing`、`ios submit` の順に実行する。承認後にリリースを押す。
 5. Android は、文言が変わっていれば `android listing`、続けて `android submit track:production` を実行する。

@@ -564,6 +564,31 @@ ios_run_products() {
   TEST_RUNNER_MY_URL="$url" ios_test_layer "$suite" -xctestrun "${runs[0]}" "${args[@]}"
 }
 
+# The store screenshots of the device $1 (tools/shots/scenes.mjs) into the folder $2, from the products of
+# ios-app-products.
+ios_shots() {
+  local device="$1" out="$2" type runs=("$IOS_BUILD/app/Build/Products/"*.xctestrun)
+  [[ -n "$out" ]] || fail 'usage: ios-shots <device> <folder>'
+  [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]] || fail 'expected one Mycroblog .xctestrun in the build products: run task ios:app-products.'
+  need node "install node with asdf install nodejs"
+  need jq "install jq with brew install jq"
+  case "$device" in
+    iphone-69) type='iPhone 17 Pro Max' ;;
+    iphone-63) type='iPhone 17' ;;
+    ipad-13) type='iPad Pro 13-inch' ;; # followed by its chip, which changes with Xcode
+    *) fail "unknown device $device: see tools/shots/scenes.mjs." ;;
+  esac
+  type="$(xcrun simctl list devicetypes -j | jq -r --arg t "$type" '[.devicetypes[].name | select(. == $t or startswith($t + " ("))] | last // empty')"
+  [[ -n "$type" ]] || fail "the selected Xcode has no simulator for $device."
+  local binary
+  binary="$("$ROOT/scripts/my.sh" binary)"
+  IOS_TEST_DEVICE="mycroblog-shots-$device|$type"
+  ios_test_boot
+  mkdir -p "$IOS_TEST_RESULTS"
+  MY_BINARY="$binary" IOS_XCTESTRUN="${runs[0]}" IOS_RESULTS="$IOS_TEST_RESULTS" \
+    node "$ROOT/tools/shots/shoot.mjs" "$device" "$IOS_TEST_UDID" "$out" || fail "the screenshots of $device failed (above)."
+}
+
 # The version a tool of .tool-versions reports, in the form .tool-versions pins it, or nothing when it does not run.
 installed_version() {
   case "$1" in
@@ -824,9 +849,10 @@ release_device() {
 }
 
 # Boots the AVD drive-<kind> (the one scripts/drive uses) as emulator-$ANDROID_CONSOLE_PORT, creating it as a
-# <profile> when it is missing, and waits until it has booted. release_device stops it.
+# <profile> when it is missing, and waits until it has booted. release_device stops it. A new AVD gets the display
+# <width>x<height>@<density> when it is given.
 boot_android() {
-  local profile="$2" avd="drive-$1" serial="emulator-$ANDROID_CONSOLE_PORT" adb deadline log
+  local profile="$2" display="${3:-}" avd="drive-$1" serial="emulator-$ANDROID_CONSOLE_PORT" adb deadline log
   adb="$ANDROID_SDK/platform-tools/adb"
   if ! "$ANDROID_SDK/emulator/emulator" -list-avds | grep -qx "$avd"; then
     local out
@@ -839,6 +865,13 @@ boot_android() {
       printf '%s\n' "$out" >&2
       fail "avdmanager created $avd somewhere other than $ANDROID_AVD_HOME, where the emulator looks: set ANDROID_AVD_HOME to where it went (above), then check again."
     }
+    if [[ -n "$display" ]]; then
+      local config="$ANDROID_AVD_HOME/$avd.avd/config.ini" size="${display%@*}"
+      grep -vE '^(hw\.lcd\.(width|height|density)|skin\..*|showDeviceFrame) *=' "$config" >"$config.new"
+      printf 'hw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\nskin.name=%s\nskin.path=_no_skin\n' \
+        "${size%x*}" "${size#*x}" "${display#*@}" "$size" >>"$config.new"
+      mv "$config.new" "$config"
+    fi
   fi
   log="$(mktemp)"
   "$ANDROID_SDK/emulator/emulator" -avd "$avd" -port "$ANDROID_CONSOLE_PORT" -no-window -no-snapshot-save -no-boot-anim \
@@ -916,6 +949,36 @@ check_android_test_flow() {
   release_device
 }
 
+ANDROID_APKS="$ANDROID_APP/app/build/outputs/apk/debug/app-debug.apk:$ANDROID_APP/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+
+# The app and its UI tests, for android-shots on this machine or another.
+android_test_products() {
+  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}"
+  android_gradle :app:assembleDebug :app:assembleDebugAndroidTest || fail 'the Android build failed: fix what Gradle says above.'
+}
+
+# The store screenshots of the device $1 (tools/shots/scenes.mjs) into the folder $2, from the products of
+# android-test-products.
+android_shots() {
+  local device="$1" out="$2" display binary
+  [[ -n "$out" ]] || fail 'usage: android-shots <device> <folder>'
+  case "$device" in
+    phone) display=1080x1920@420 ;;
+    tablet-7) display=1200x1920@320 ;;
+    tablet-10) display=1600x2560@320 ;;
+    *) fail "unknown device $device: see tools/shots/scenes.mjs." ;;
+  esac
+  need_android_sdk platform-tools emulator "cmdline-tools;latest" "$ANDROID_IMAGE"
+  [[ -f "${ANDROID_APKS%%:*}" && -f "${ANDROID_APKS#*:}" ]] || fail 'the app and its tests are not built: run task android:test-products.'
+  need node "install node with asdf install nodejs"
+  binary="$("$ROOT/scripts/my.sh" binary)"
+  take_device "the Android screenshots"
+  boot_android "shots-$device" pixel_9 "$display"
+  MY_BINARY="$binary" ANDROID_APKS="$ANDROID_APKS" ADB="$ANDROID_SDK/platform-tools/adb" \
+    node "$ROOT/tools/shots/shoot.mjs" "$device" "emulator-$ANDROID_CONSOLE_PORT" "$out" || fail "the screenshots of $device failed (above)."
+  release_device
+}
+
 # The push relay (ADR-0005): its dependencies at the versions of relay/bun.lock, the type check, the lint, and the bundle
 # of the Worker (relay/src/worker.ts), built as Cloudflare Workers loads it.
 check_relay() {
@@ -967,6 +1030,7 @@ case "${1:-}" in
   ios-package-tests) ios_package_tests ;;
   ios-app-products) ios_app_products ;;
   ios-run-products) ios_run_products "${2:-}" ;;
+  ios-shots) ios_shots "${2:-}" "${3:-}" ;;
   ios-test-flow) check_ios_test_flow ;;
   ios-api-generate) check_ios_api_generate "${2:-}" ;;
   ios-api-check) check_ios_api ;;
@@ -979,6 +1043,8 @@ case "${1:-}" in
   android-quick) android_gradle :core:model:test :feature:timeline:impl:testDebugUnitTest :feature:settings:impl:compileDebugKotlin ;;
   android-test) check_android_test ;;
   android-test-flow) check_android_test_flow ;;
+  android-test-products) android_test_products ;;
+  android-shots) android_shots "${2:-}" "${3:-}" ;;
   android-api-generate) check_android_api_generate "${2:-}" ;;
   android-api-check) check_android_api_check ;;
   relay-check) check_relay ;;
