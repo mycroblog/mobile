@@ -37,7 +37,7 @@ struct NavigationOrder: Equatable, Sendable {
     init(rows: [Row]) {
         var seen = Set<Row>()
         self.rows = (rows + [.divider] + TopLevelDestination.allCases.map(Row.place)).filter {
-            seen.insert($0).inserted
+            (ServerFinances.areShown || $0 != .place(.funding)) && seen.insert($0).inserted
         }
     }
 

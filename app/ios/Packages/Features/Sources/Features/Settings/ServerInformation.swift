@@ -105,13 +105,15 @@ struct ServerInformation: View {
             }.menuRowSeparator()
             NavigationLink("Server domain restrictions") { DomainRestrictionsScreen(source: source) }.menuRowSeparator()
         }
-        Link(destination: context.origin.appending(path: "about/costs")) {
-            HStack {
-                Text("Server finances").foregroundStyle(.primary)
-                Spacer()
-                Label("View on the web", systemImage: "arrow.up.right.square")
-            }
-        }.menuRowSeparator()
+        if ServerFinances.areShown {
+            Link(destination: context.origin.appending(path: "about/costs")) {
+                HStack {
+                    Text("Server finances").foregroundStyle(.primary)
+                    Spacer()
+                    Label("View on the web", systemImage: "arrow.up.right.square")
+                }
+            }.menuRowSeparator()
+        }
     }
 }
 

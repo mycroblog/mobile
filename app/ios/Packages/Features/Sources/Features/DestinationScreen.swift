@@ -133,7 +133,7 @@ struct DestinationScreen: View {
                 SupportersScreen(session: session, context: context, server: server).id(context)
             }
         case .funding:
-            if let context, let meter = session.serverNavigation(in: context)?.funding {
+            if ServerFinances.areShown, let context, let meter = session.serverNavigation(in: context)?.funding {
                 FundingScreen(meter: meter, session: session, context: context)
             }
         case .directMessages, .profile, .bookmarks, .favourites, .lists, .announcements, .search:

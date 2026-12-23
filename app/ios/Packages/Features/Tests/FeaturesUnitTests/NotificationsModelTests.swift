@@ -93,7 +93,8 @@
             }
             #expect(item.community == .interactions)
             item.kind = "supporter_payment_failed"
-            #expect(item.accountSection == .membership)
+            #expect(item.accountSection == (ServerFinances.areShown ? .membership : nil))
+            #expect(item.profileID == nil)
             item.kind = "moderation_notice"
             #expect(item.community == .moderation)
         }

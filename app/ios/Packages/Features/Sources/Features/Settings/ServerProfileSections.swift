@@ -79,11 +79,13 @@ struct ServerProfileSections: View {
                 if let email = server.email { Text(verbatim: email).textSelection(.enabled) }
             }
         }
-        if server.terms != nil || server.privacy != nil || server.commerce != nil {
+        // The commercial disclosure belongs to the plans.
+        let commerce = ServerFinances.areShown ? server.commerce : nil
+        if server.terms != nil || server.privacy != nil || commerce != nil {
             Section("Policies") {
                 if let url = server.terms { Link("Terms of service", destination: url) }
                 if let url = server.privacy { Link("Privacy policy", destination: url) }
-                if let url = server.commerce { Link("Commercial disclosure", destination: url) }
+                if let url = commerce { Link("Commercial disclosure", destination: url) }
             }
         }
         Section {

@@ -33,7 +33,7 @@ struct AccountSettingsScreen: View {
                     AlignedList {
                         link("Featured hashtags") { FeaturedTagsScreen(tools: tools) }
                         link("Profile badges") { BadgesScreen(tools: tools) }
-                        if account.navigation?.plansEnabled != false {
+                        if ServerFinances.areShown, account.navigation?.plansEnabled != false {
                             link("Supporter visibility") { SupporterListingScreen(tools: tools) }
                         }
                     }.navigationTitle("Profile")
@@ -49,7 +49,7 @@ struct AccountSettingsScreen: View {
                 } label: {
                     Label("Custom Emoji", systemImage: "face.smiling")
                 }.menuRowSeparator()
-                if account.navigation?.plansEnabled != false {
+                if ServerFinances.areShown, account.navigation?.plansEnabled != false {
                     NavigationLink {
                         MembershipScreen(tools: tools)
                     } label: {
