@@ -293,7 +293,8 @@ down_https() {
 case "${1:-}" in
   prepare) prepare_demo ;;
   binary)
-    prepare_demo >&2
+    # A machine that was given the binary needs neither the sources nor the tools of my.
+    [[ -x "$BINARY" ]] || prepare_demo >&2
     printf '%s\n' "$BINARY" ;;
   up) up ;;
   down) down ;;

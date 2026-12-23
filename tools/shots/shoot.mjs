@@ -59,7 +59,7 @@ export const androidScenes = (text) => ({
 async function ios(udid, device) {
   const { IOS_XCTESTRUN: products, IOS_RESULTS: results } = process.env;
   await run('xcrun', ['simctl', 'ui', udid, 'appearance', 'light']);
-  return async (language, stage, folder) => {
+  return async (language, stage, folder, scenes) => {
     // The status bar is set again for each language: a crash of its process takes the override away.
     await run('xcrun', [
       'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active',
@@ -74,10 +74,12 @@ async function ios(udid, device) {
       TEST_RUNNER_SHOTS_LANGUAGE: language,
       TEST_RUNNER_SHOTS_LOCALE: `${language.replace('-BR', '').replace('-', '_')}_${LANGUAGES[language].region}`,
       TEST_RUNNER_SHOTS_ACCOUNT: [stage.origin, stage.access, stage.refresh, CLIENT.client_id].join(' '),
-      TEST_RUNNER_SHOTS_SCENES: JSON.stringify(iosScenes(stage.ids, contentOf(language), label)),
+      TEST_RUNNER_SHOTS_SCENES: JSON.stringify(
+        iosScenes(stage.ids, contentOf(language), label).filter(({ name }) => scenes.includes(name)),
+      ),
       TEST_RUNNER_SHOTS_MORE: label('More'),
     };
-    await run('xcodebuild', [
+    return run('xcodebuild', [
       'test-without-building', '-xctestrun', products, '-destination', `id=${udid}`, '-parallel-testing-enabled', 'NO',
       '-only-testing:MycroblogUITests/ScreenshotTests', '-resultBundlePath', bundle,
     ], { env });
@@ -96,7 +98,7 @@ async function android(serial) {
   await shell('settings', 'put', 'global', 'sysui_demo_allowed', '1');
   const demo = (command, ...extras) =>
     shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', command, ...extras.flatMap((extra) => ['-e', ...extra]));
-  return async (language, stage, folder) => {
+  return async (language, stage, folder, scenes) => {
     await demo('enter');
     await demo('clock', ['hhmm', '0941']);
     await demo('battery', ['level', '100'], ['plugged', 'false']);
@@ -110,7 +112,7 @@ async function android(serial) {
     await shell('mkdir', '-p', remote);
     await shell('pm', 'clear', 'dev.mycroblog.app');
     const shots = Buffer.from(
-      JSON.stringify({ ...androidScenes(contentOf(language)), language, folder: remote, ...stage, ids: undefined }),
+      JSON.stringify({ ...androidScenes(contentOf(language)), language, scenes, folder: remote, ...stage, ids: undefined }),
     ).toString('base64url');
     const said = await shell(
       'am', 'instrument', '-w', '-e', 'class', 'dev.mycroblog.app.ScreenshotTest', '-e', 'shots', shots,
@@ -119,7 +121,33 @@ async function android(serial) {
     await adb('pull', `${remote}/.`, folder);
     await adb('reverse', '--remove', `tcp:${stage.port}`);
     if (!/^OK \(1 test\)/m.test(said)) throw new Error(said);
+    return said;
   };
+}
+
+/** The time of each scene, from what the tests say (`shot home 9 s`). */
+export const pace = (said) =>
+  [...said.matchAll(/^shot (\w+) (\d+ s)( unsettled)?\r?$/gm)].map(([, scene, time, late = '']) => `${scene} ${time}${late}`).join(', ');
+
+/**
+ * Takes the scenes of a language into the folder. A simulator or an emulator sometimes loses a tap or a launch, so the
+ * scenes that are missing, and only they, get one more try on a stage of its own. A picture is only ever taken of a
+ * scene that shows what it must.
+ */
+export async function takeAll({ language, folder, open, take, report }) {
+  const missing = () => SCENES.filter((scene) => !existsSync(join(folder, `${scene}.png`)));
+  for (let left = 1; left >= 0 && missing().length > 0; left -= 1) {
+    const stage = await open();
+    try {
+      report(pace(await take(language, stage, folder, missing())));
+    } catch (error) {
+      const said = `${error.stdout ?? ''}${error.stderr ?? ''}` || error.message;
+      report(`${pace(said)}\n${said.slice(-6000)}`);
+    } finally {
+      await stage.close();
+    }
+    if (missing().length > 0) report(`${missing().join(', ')} missing, ${left ? 'trying again' : 'failed'}`);
+  }
 }
 
 async function main([device, target, out]) {
@@ -128,24 +156,32 @@ async function main([device, target, out]) {
   const { MY_BINARY: binary } = process.env;
   const take = await (spec.platform === 'ios' ? ios(target, device) : android(target));
   const failures = [];
-  for (const language of Object.keys(LANGUAGES)) {
+  const languages = Object.keys(LANGUAGES);
+  // The server of the next language is filled while the pictures of this one are taken.
+  const ahead = new Map();
+  const prepare = (language) => {
+    if (!language || ahead.has(language)) return;
+    const stage = openStage(language, binary);
+    stage.catch(() => {}); // Whoever takes it sees the failure.
+    ahead.set(language, stage);
+  };
+  for (const [index, language] of languages.entries()) {
     const began = Date.now();
     const folder = mkdtempSync(join(tmpdir(), `mycroblog-${device}-${language}-`));
-    // One more try: a simulator or an emulator sometimes loses a tap or a launch. A picture is only ever taken of a
-    // scene that shows what it must, so those of both tries count.
-    for (let left = 1; left >= 0; left -= 1) {
-      const stage = await openStage(language, binary);
-      let failure;
-      try {
-        await take(language, stage, folder);
-      } catch (error) {
-        failure = `${error.stdout ?? ''}${error.stderr ?? ''}` || error.message;
-      } finally {
-        await stage.close();
-      }
-      if (!failure) break;
-      console.error(`${device} ${language}: ${left ? 'trying again after' : 'failed'}\n${failure.slice(-6000)}`);
-    }
+    await takeAll({
+      language,
+      folder,
+      take,
+      report: (text) => console.log(`${device} ${language}: ${text}`),
+      open: async () => {
+        prepare(language);
+        const ready = ahead.get(language);
+        ahead.delete(language);
+        const stage = await ready;
+        prepare(languages[index + 1]);
+        return stage;
+      },
+    });
     for (const scene of SCENES) {
       const file = join(folder, `${scene}.png`);
       try {
@@ -168,9 +204,10 @@ async function main([device, target, out]) {
     }
     rmSync(folder, { recursive: true, force: true });
     console.log(`${device} ${language}: ${Math.round((Date.now() - began) / 1000)} s`);
-    // A wrong device or a screen that never comes is the same in every language.
-    if (failures.length >= SCENES.length) break;
+    // What fails twice fails in every language, and a set that lacks a picture is not used.
+    if (failures.length > 0) break;
   }
+  for (const stage of ahead.values()) await stage.then((open) => open.close(), () => {});
   if (failures.length > 0) throw new Error(`the screenshots of ${device} are not complete:\n${failures.join('\n')}`);
 }
 

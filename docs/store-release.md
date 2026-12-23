@@ -47,6 +47,7 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
    ```
 
    言語、端末、場面のどれかが 1 枚でも欠けると失敗し、`store-screenshots` はできない。失敗した端末の画面とログは `failed-<端末>` に残る。
+   欠けた場面だけを 1 回撮り直し、それでも欠けた端末は、残りの言語を撮らずに止まる。
 2. できた `store-screenshots` を `fastlane/` に展開する。`deliver` と `supply` が読むフォルダーにそのまま入る。
    前の画像が残らないように、先に消す。これらのフォルダーは Git に入らない。
 
