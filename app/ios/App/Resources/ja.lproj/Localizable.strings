@@ -1277,6 +1277,15 @@
 "Policies" = "規約・ポリシー";
 "Terms of service" = "利用規約";
 "Privacy policy" = "プライバシーポリシー";
+"About mycroblog" = "mycroblog について";
+"Version" = "バージョン";
+"Terms of use" = "利用規約";
+"Child safety standards" = "子どもの安全に関する基準";
+"Send Feedback" = "ご意見・お問い合わせ";
+"Before You Sign In" = "ログインの前に";
+"Agree and Continue" = "同意して続ける";
+"By continuing, you agree to the terms of use and the privacy policy." = "続けると、利用規約とプライバシーポリシーに同意したことになります。";
+"Abuse and objectionable content are not tolerated. The terms of use say what may not be posted, and you can report and block it in the app. The privacy policy says what happens to your data." = "迷惑行為や不快な内容は、一切容認しません。投稿してはいけないものは利用規約にあり、見つけたときはアプリから通報やブロックができます。データの扱いは、プライバシーポリシーで確認できます。";
 "Commercial disclosure" = "特定商取引法に基づく表記";
 "Source code" = "ソースコード";
 "Software version" = "ソフトウェアのバージョン";

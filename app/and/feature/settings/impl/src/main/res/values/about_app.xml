@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_about">About mycroblog</string>
+    <string name="app_about_version">Version</string>
+    <string name="app_about_terms">Terms of use</string>
+    <string name="app_about_child_safety">Child safety standards</string>
+    <string name="app_about_feedback">Send feedback</string>
+    <string name="terms_title">Before you sign in</string>
+    <string name="terms_agree">Agree and continue</string>
+    <string name="terms_message">Abuse and objectionable content are not tolerated. The terms of use say what may not be posted, and you can report and block it in the app. The privacy policy says what happens to your data.</string>
+    <string name="terms_consent">By continuing, you agree to the terms of use and the privacy policy.</string>
+</resources>

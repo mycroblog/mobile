@@ -164,6 +164,7 @@ internal val SettingsUiState.selected: SignedInAccount?
 @Composable
 internal fun SettingsRoute(
     onNavigation: () -> Unit,
+    onAbout: () -> Unit,
     onUp: (() -> Unit)?,
     appIconSetting: @Composable () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -189,6 +190,11 @@ internal fun SettingsRoute(
                         },
                         modifier = Modifier.clickable(onClick = onNavigation),
                     ) { Text(stringResource(R.string.tools_navigation)) }
+                }
+            }
+            item {
+                ListItem(Modifier.testTag("about-app").clickable(onClick = onAbout)) {
+                    Text(stringResource(R.string.app_about))
                 }
             }
         }

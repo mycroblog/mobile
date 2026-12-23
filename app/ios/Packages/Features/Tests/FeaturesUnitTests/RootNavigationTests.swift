@@ -163,7 +163,7 @@ struct RootNavigationTests {
         let server = ServerNavigation(
             bar: [], menu: ["events", "future", "events", "home", "local"], voiceEnabled: false, supporters: .off)
         var order = NavigationOrder(server: server)
-        #expect(order.rows.count == 17)
+        #expect(order.rows.count == 16)
         let layout = order.layout(compact: true, offered: [], metadata: server, signedIn: false)
         #expect(layout.bar.isEmpty)
         #expect(layout.first == .events)
@@ -200,6 +200,18 @@ struct RootNavigationTests {
             plansEnabled: true, tipsEnabled: true)
         #expect(!server.offersSupporters(signedIn: false))
         #expect(server.offersSupporters(signedIn: true))
+    }
+
+    @Test func theFundingIsNoDestinationEvenWhereTheServerOrTheReaderPutsIt() {
+        let server = ServerNavigation(
+            bar: ["funding", "home"], menu: [], voiceEnabled: false, supporters: .off,
+            funding: FundingProgress(
+                month: "2026-12", percent: 40, covered: false, estimated: true, income: nil, target: nil))
+        for order in [NavigationOrder(server: server), NavigationOrder(rows: [.place(.funding), .place(.home)])] {
+            #expect(!order.rows.contains(.place(.funding)))
+            let layout = order.layout(compact: true, offered: [], metadata: server, signedIn: true)
+            #expect(layout.first == .home)
+        }
     }
 
     @Test func localOverridesAreIsolatedByAccountAndServerAndResetToTheCurrentDefault() throws {

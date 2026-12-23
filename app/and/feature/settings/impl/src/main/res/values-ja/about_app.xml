@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_about">mycroblog について</string>
+    <string name="app_about_version">バージョン</string>
+    <string name="app_about_terms">利用規約</string>
+    <string name="app_about_child_safety">子どもの安全に関する基準</string>
+    <string name="app_about_feedback">ご意見・お問い合わせ</string>
+    <string name="terms_title">ログインの前に</string>
+    <string name="terms_agree">同意して続ける</string>
+    <string name="terms_message">迷惑行為や不快な内容は、一切容認しません。投稿してはいけないものは利用規約にあり、見つけたときはアプリから通報やブロックができます。データの扱いは、プライバシーポリシーで確認できます。</string>
+    <string name="terms_consent">続けると、利用規約とプライバシーポリシーに同意したことになります。</string>
+</resources>

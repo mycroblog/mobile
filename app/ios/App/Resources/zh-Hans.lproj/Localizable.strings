@@ -1277,6 +1277,15 @@
 "Policies" = "政策";
 "Terms of service" = "服务条款";
 "Privacy policy" = "隐私政策";
+"About mycroblog" = "关于 mycroblog";
+"Version" = "版本";
+"Terms of use" = "使用条款";
+"Child safety standards" = "儿童安全标准";
+"Send Feedback" = "发送反馈";
+"Before You Sign In" = "登录之前";
+"Agree and Continue" = "同意并继续";
+"By continuing, you agree to the terms of use and the privacy policy." = "继续即表示你同意使用条款和隐私政策。";
+"Abuse and objectionable content are not tolerated. The terms of use say what may not be posted, and you can report and block it in the app. The privacy policy says what happens to your data." = "我们绝不容忍骚扰行为和令人反感的内容。使用条款说明了哪些内容不得发布，你可以在应用中举报和屏蔽。隐私政策说明了你的数据如何处理。";
 "Commercial disclosure" = "商业信息披露";
 "Source code" = "源代码";
 "Software version" = "软件版本";

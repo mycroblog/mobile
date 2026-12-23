@@ -1249,6 +1249,15 @@
 "Policies" = "Políticas";
 "Terms of service" = "Términos del servicio";
 "Privacy policy" = "Política de privacidad";
+"About mycroblog" = "Acerca de mycroblog";
+"Version" = "Versión";
+"Terms of use" = "Condiciones de uso";
+"Child safety standards" = "Normas de protección infantil";
+"Send Feedback" = "Enviar comentarios";
+"Before You Sign In" = "Antes de iniciar sesión";
+"Agree and Continue" = "Aceptar y continuar";
+"By continuing, you agree to the terms of use and the privacy policy." = "Al continuar, aceptas las condiciones de uso y la política de privacidad.";
+"Abuse and objectionable content are not tolerated. The terms of use say what may not be posted, and you can report and block it in the app. The privacy policy says what happens to your data." = "No se toleran los abusos ni el contenido ofensivo. Las condiciones de uso dicen qué no se puede publicar, y en la app puedes denunciarlo y bloquearlo. La política de privacidad explica qué ocurre con tus datos.";
 "Commercial disclosure" = "Información comercial";
 "Source code" = "Código fuente";
 "Software version" = "Versión del software";

@@ -284,13 +284,19 @@ extension NotificationItem {
     var accountSection: AccountSection? {
         switch kind {
         case "custom_emoji_request_decided": .emojiRequests
-        case "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired": .membership
+        case "supporter_payment_failed", "supporter_subscription_ended", "supporter_plan_retired":
+            ServerFinances.areShown ? .membership : nil
         default: nil
         }
     }
 
     /// A notice names an account without being about its profile.
-    var isAccountNotice: Bool { [.accountMoved, .adminAccountMoved, .relationshipsSevered].contains(type) }
+    var isAccountNotice: Bool {
+        [
+            .accountMoved, .adminAccountMoved, .relationshipsSevered, .supporterPaymentFailed,
+            .supporterSubscriptionEnded, .supporterPlanRetired,
+        ].contains(type)
+    }
 
     /// The account whose profile the notification opens, when it has nothing else to show.
     var profileID: String? {
