@@ -98,9 +98,9 @@ check_tools() {
   local out
   out="$(mktemp)"
   trap 'rm -f "$out"' RETURN
-  (cd "$ROOT" && node --test tools/drive/ .claude/hooks/ scripts/check/ >"$out" 2>&1) || {
+  (cd "$ROOT" && node --test tools/ .claude/hooks/ scripts/check/ >"$out" 2>&1) || {
     grep -E '^(not ok|# fail|✖)|Error' "$out" >&2 || cat "$out" >&2
-    fail 'the tests of the app-driving tool, the hooks or the seats failed: run node --test tools/drive/ .claude/hooks/ scripts/check/ and fix the code they name.'
+    fail 'the tests of the tools, the hooks or the seats failed: run node --test tools/ .claude/hooks/ scripts/check/ and fix the code they name.'
   }
 }
 
