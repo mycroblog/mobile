@@ -1,0 +1,36 @@
+<resources>
+    <string name="post_pin">釘選到個人檔案</string>
+    <string name="post_unpin">從個人檔案取消釘選</string>
+    <string name="post_mute">將討論串靜音</string>
+    <string name="post_unmute">解除討論串靜音</string>
+    <string name="post_unreact">移除你的表情回應 %1$s</string>
+    <string name="post_reactions">表情回應</string>
+    <string name="post_history">編輯紀錄</string>
+    <string name="post_translate">翻譯</string>
+    <string name="post_translate_info">你的伺服器可能會將文字傳送給翻譯服務供應商。每月有用量限制。</string>
+    <string name="post_quoted">檢視引用的貼文</string>
+    <string name="post_quotes">引用</string>
+    <string name="post_revoke">撤銷核准</string>
+    <string name="post_revoke_question">要從這則引用中移除你的貼文嗎？</string>
+    <string name="post_details_empty">沒有可顯示的內容</string>
+    <string name="post_details_show">顯示內容</string>
+    <string name="post_policy">互動設定</string>
+    <string name="post_policy_reply">回覆</string>
+    <string name="post_policy_boost">轉發</string>
+    <string name="post_policy_quote">引用</string>
+    <string name="post_policy_automatic">自動允許</string>
+    <string name="post_policy_manual">需要核准</string>
+    <string name="post_policy_none">不開放其他人</string>
+    <string name="post_policy_nobody">只有我</string>
+    <string name="post_policy_mentioned">提及的帳號</string>
+    <string name="post_policy_followers">跟隨者與提及的人</string>
+    <string name="post_policy_everyone">所有看得到這則貼文的人</string>
+    <string name="post_policy_note">既有的核准仍然有效。提及的帳號一律可以回覆。</string>
+    <string name="post_quoted_muted">檢視已靜音帳號的引用</string>
+    <string name="post_quoted_blocked">檢視已封鎖帳號的引用</string>
+    <string name="post_quoted_domain">檢視已封鎖伺服器的引用</string>
+    <string name="post_reactions_all">全部</string>
+    <string name="post_translate_to">翻譯成%1$s</string>
+    <string name="post_translated">從%1$s翻譯成%2$s</string>
+    <string name="post_translated_to">已翻譯成%1$s</string>
+</resources>

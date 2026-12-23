@@ -1,0 +1,13 @@
+<resources>
+    <string name="inline_emoji_search">搜索或输入表情</string>
+    <string name="inline_emoji_failed">无法加载服务器的表情</string>
+    <string name="inline_reply">回复</string>
+    <string name="inline_react">回应</string>
+    <string name="inline_quote">引用</string>
+    <string name="inline_favourite">喜欢</string>
+    <string name="inline_unfavourite">取消喜欢</string>
+    <string name="inline_boost">转发</string>
+    <string name="inline_unboost">取消转发</string>
+    <string name="inline_bookmark">加入书签</string>
+    <string name="inline_unbookmark">移除书签</string>
+</resources>

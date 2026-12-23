@@ -1,0 +1,22 @@
+<resources>
+    <string name="outbox_title">Posts não enviados</string>
+    <string name="outbox_open">Mostrar posts não enviados</string>
+    <plurals name="outbox_sending">
+        <item quantity="one">Enviando %1$d post</item>
+        <item quantity="many">Enviando %1$d de posts</item>
+        <item quantity="other">Enviando %1$d posts</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="one">%1$d item não foi enviado</item>
+        <item quantity="many">%1$d de itens não foram enviados</item>
+        <item quantity="other">%1$d itens não foram enviados</item>
+    </plurals>
+    <string name="outbox_saving">Salvando rascunho…</string>
+    <string name="outbox_scheduling">Agendando…</string>
+    <string name="outbox_editing">Atualizando…</string>
+    <string name="outbox_deleting">Excluindo rascunho…</string>
+    <string name="outbox_cancel">Parar de enviar</string>
+    <string name="outbox_discard_title">Descartar este post?</string>
+    <string name="outbox_discard_message">O texto e os anexos são removidos deste dispositivo.</string>
+    <string name="outbox_action_failed">O servidor não aceitou esta ação.</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">Willkommen bei mycroblog</string>
+    <string name="onboarding_help">Gib deine Serveradresse ein, um dich anzumelden oder öffentliche Timelines als Gast zu lesen. Du kannst auch einen Anmeldelink von mycroblog einfügen.</string>
+    <string name="login_review_title">Server prüfen</string>
+    <string name="login_review_action">Anmeldelink prüfen</string>
+    <string name="login_review_existing">Du bist bereits als %1$s angemeldet. Zu diesem Konto wechseln?</string>
+    <string name="login_review_server">Fahre nur fort, wenn du diesem Server vertraust. Die Anmeldeseite öffnet sich in deinem Browser.</string>
+    <string name="login_review_hint">Der Profilname ist ein Vorschlag. Wenn du diesem Server vertraust, melde dich im Browser mit deiner E-Mail-Adresse an.</string>
+    <string name="onboarding_login_required">Melde dich an, um Timelines auf diesem Server zu lesen.</string>
+</resources>

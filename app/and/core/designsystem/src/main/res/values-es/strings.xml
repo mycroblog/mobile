@@ -1,0 +1,51 @@
+<resources>
+    <string name="placeholder_signed_out">Esto requiere una cuenta. Inicia sesión en este servidor para usarlo.</string>
+    <string name="placeholder_sign_in">Iniciar sesión</string>
+    <string name="placeholder_no_server">Esto requiere una cuenta. Elige un servidor en el que iniciar sesión.</string>
+    <string name="placeholder_choose_server">Elegir un servidor</string>
+    <string name="navigate_up">Volver al nivel superior</string>
+    <string name="post_boosted_by">%1$s impulsó</string>
+    <string name="post_edited">Editada</string>
+    <string name="post_show_more">Mostrar publicación</string>
+    <string name="post_show_less">Ocultar publicación</string>
+    <string name="post_show_media">Mostrar multimedia sensible</string>
+    <string name="post_hide_media">Ocultar multimedia sensible</string>
+    <string name="post_content_warning">Advertencia de contenido</string>
+    <string name="post_unshown_content">Esta publicación tiene contenido que la app todavía no muestra.</string>
+    <string name="post_open_on_server">Abrir la publicación</string>
+    <string name="post_open_thread">abrir la publicación</string>
+    <string name="post_open_media">ver en pantalla completa</string>
+    <string name="post_reply_level">Respuesta, nivel %1$d</string>
+    <plurals name="post_media_hidden">
+        <item quantity="one">%1$d archivo adjunto sensible oculto</item>
+        <item quantity="many">%1$d de archivos adjuntos sensibles ocultos</item>
+        <item quantity="other">%1$d archivos adjuntos sensibles ocultos</item>
+    </plurals>
+    <string name="post_media_image">Imagen</string>
+    <string name="post_media_gifv">Imagen animada</string>
+    <string name="post_media_video">Video</string>
+    <string name="post_media_audio">Audio</string>
+    <string name="post_media_unknown">Archivo adjunto</string>
+    <string name="post_media_described">%1$s: %2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="one">%1$d archivo adjunto más no se muestra</item>
+        <item quantity="many">%1$d de archivos adjuntos más no se muestran</item>
+        <item quantity="other">%1$d archivos adjuntos más no se muestran</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="one">%1$d respuesta</item>
+        <item quantity="many">%1$d de respuestas</item>
+        <item quantity="other">%1$d respuestas</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="one">%1$d impulso</item>
+        <item quantity="many">%1$d de impulsos</item>
+        <item quantity="other">%1$d impulsos</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="one">%1$d favorito</item>
+        <item quantity="many">%1$d de favoritos</item>
+        <item quantity="other">%1$d favoritos</item>
+    </plurals>
+    <string name="post_filtered">Coincide con el filtro: %1$s</string>
+</resources>

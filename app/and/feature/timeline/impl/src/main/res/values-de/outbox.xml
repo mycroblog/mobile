@@ -1,0 +1,20 @@
+<resources>
+    <string name="outbox_title">Nicht gesendete Beiträge</string>
+    <string name="outbox_open">Nicht gesendete Beiträge anzeigen</string>
+    <plurals name="outbox_sending">
+        <item quantity="one">%1$d Beitrag wird gesendet</item>
+        <item quantity="other">%1$d Beiträge werden gesendet</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="one">%1$d Element wurde nicht gesendet</item>
+        <item quantity="other">%1$d Elemente wurden nicht gesendet</item>
+    </plurals>
+    <string name="outbox_saving">Entwurf wird gespeichert …</string>
+    <string name="outbox_scheduling">Wird geplant …</string>
+    <string name="outbox_editing">Wird aktualisiert …</string>
+    <string name="outbox_deleting">Entwurf wird gelöscht …</string>
+    <string name="outbox_cancel">Senden abbrechen</string>
+    <string name="outbox_discard_title">Diesen Beitrag verwerfen?</string>
+    <string name="outbox_discard_message">Text und Anhänge werden von diesem Gerät entfernt.</string>
+    <string name="outbox_action_failed">Der Server hat diese Aktion nicht akzeptiert.</string>
+</resources>

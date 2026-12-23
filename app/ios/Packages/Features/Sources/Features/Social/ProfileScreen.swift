@@ -217,7 +217,7 @@ struct ProfileScreen: View {
         NavigationLink(value: SocialRoute.following(id)) {
             HStack(spacing: 4) {
                 if let count = profile.following { Text(count, format: .number).bold() }
-                Text("Following")
+                Text("profile.following")
             }.frame(minHeight: 44)
         }
         if own {

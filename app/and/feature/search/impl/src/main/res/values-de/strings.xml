@@ -1,0 +1,16 @@
+<resources>
+    <string name="search_title">Suche</string>
+    <string name="search_accounts">Konten</string>
+    <string name="search_posts">Beiträge</string>
+    <string name="search_tags">Hashtags</string>
+    <string name="search_follow">Folgen</string>
+    <string name="search_unfollow">Nicht mehr folgen</string>
+    <string name="search_no_tagged">Noch keine Beiträge mit #%1$s</string>
+    <string name="search_prompt">Suche nach Konten und Hashtags</string>
+    <string name="search_prompt_posts">Suche nach Konten, Hashtags und Beiträgen</string>
+    <string name="search_prompt_help">Beginne mit @ für Konten oder mit # für Hashtags.</string>
+    <string name="search_none">Keine Ergebnisse für „%1$s“</string>
+    <string name="search_none_help">Um jemanden auf einem anderen Server zu finden, gib das vollständige Handle ein und tippe auf „Suchen“.</string>
+    <string name="search_no_suggestions">Derzeit keine Vorschläge</string>
+    <string name="search_clear">Leeren</string>
+</resources>

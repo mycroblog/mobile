@@ -1,0 +1,28 @@
+<resources>
+    <string name="compose_new">Novo post</string>
+    <string name="compose_reply">Responder</string>
+    <string name="compose_send">Publicar</string>
+    <string name="compose_body">Texto do post</string>
+    <string name="compose_reply_to">Em resposta a %1$s</string>
+    <string name="compose_warning">Aviso de conteúdo</string>
+    <string name="compose_language">Idioma</string>
+    <string name="compose_language_none">Não definido</string>
+    <string name="compose_audience">Visibilidade</string>
+    <string name="compose_public">Público</string>
+    <string name="compose_local">Local</string>
+    <string name="compose_unlisted">Não listado</string>
+    <string name="compose_private">Seguidores</string>
+    <string name="compose_direct">Contas mencionadas</string>
+    <string name="compose_attach">Adicionar mídia</string>
+    <string name="compose_description">Descrição da mídia</string>
+    <string name="compose_sensitive">Mídia sensível</string>
+    <string name="compose_unsent">Não enviado</string>
+    <string name="compose_sending">Enviando…</string>
+    <string name="compose_discard">Descartar</string>
+    <string name="compose_retry">Tentar novamente</string>
+    <string name="compose_read_error">Não foi possível carregar este rascunho.</string>
+    <string name="compose_write_error">Não foi possível salvar as alterações. Tente novamente antes de sair.</string>
+    <string name="compose_queue_error">Não foi possível atualizar a caixa de saída.</string>
+    <string name="compose_attach_error">Não foi possível anexar o arquivo. Escolha uma imagem, um vídeo ou um arquivo de áudio.</string>
+    <string name="compose_max">Um post pode ter até quatro anexos.</string>
+</resources>

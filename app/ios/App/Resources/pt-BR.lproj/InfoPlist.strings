@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Escanear QR codes de login e tirar fotos para posts, mensagens, artigos, sua foto do perfil ou sua imagem de capa.";
+"NSMicrophoneUsageDescription" = "Transmitir sua voz quando você liga o microfone em uma sala de voz.";
+"NSPhotoLibraryAddUsageDescription" = "Salvar fotos e vídeos de posts na sua fototeca.";

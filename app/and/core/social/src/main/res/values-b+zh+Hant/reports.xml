@@ -1,0 +1,18 @@
+<resources>
+    <string name="report_account">檢舉帳號</string>
+    <string name="report_post">檢舉貼文</string>
+    <string name="report_voice">檢舉語音聊天室</string>
+    <string name="report_event">檢舉活動</string>
+    <string name="report_privacy">你所在伺服器的管理員會收到這份檢舉。被檢舉的人不會知道你的身分。</string>
+    <string name="report_reload">無法載入伺服器規則，請重試</string>
+    <string name="report_spam">垃圾訊息</string>
+    <string name="report_legal">違法內容</string>
+    <string name="report_violation">違反伺服器規則</string>
+    <string name="report_other">其他</string>
+    <string name="report_include">要附上的貼文（最多 20 則）</string>
+    <string name="report_forward">同時將你的留言和所選貼文轉送至 %1$s（不附上你的名稱）</string>
+    <string name="report_comment">留言（選填）</string>
+    <string name="report_submit">送出檢舉</string>
+    <string name="report_success">檢舉已送出。</string>
+    <string name="report_load_error">無法載入更多貼文。</string>
+</resources>

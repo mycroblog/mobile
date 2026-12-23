@@ -1,0 +1,6 @@
+<resources>
+    <string name="quote_approval">此引用需要作者批准。</string>
+    <string name="quote_missing">原帖不可用。请重试或移除引用。</string>
+    <string name="quote_change_audience">请为此引用选择支持的可见范围，或将其移除。</string>
+    <string name="quote_remote">引用其他服务器的帖子时，可见范围必须为“公开”或“悄悄公开”。</string>
+</resources>

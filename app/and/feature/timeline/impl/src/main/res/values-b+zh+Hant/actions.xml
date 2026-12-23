@@ -1,0 +1,17 @@
+<resources>
+    <string name="action_favourite">加入最愛</string>
+    <string name="action_unfavourite">取消最愛</string>
+    <string name="action_follow">跟隨</string>
+    <string name="action_unfollow">取消跟隨</string>
+    <string name="action_edit">編輯貼文</string>
+    <string name="action_delete">刪除貼文</string>
+    <string name="action_delete_question">要永久刪除這則貼文嗎？</string>
+    <string name="action_board">活動留言板</string>
+    <string name="action_block_author">封鎖作者</string>
+    <string name="action_block_question">要封鎖作者並解除彼此的跟隨嗎？</string>
+    <string name="action_mute_author">將作者靜音</string>
+    <string name="action_share">分享</string>
+    <string name="action_copy_link">複製連結</string>
+    <string name="action_open_link">開啟原始頁面</string>
+    <string name="action_no_browser">沒有可開啟此連結的 App。</string>
+</resources>

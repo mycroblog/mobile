@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">Boas-vindas ao mycroblog</string>
+    <string name="onboarding_help">Digite o endereço do seu servidor para entrar ou navegue pelas linhas do tempo públicas como visitante. Você também pode colar um link de login do mycroblog.</string>
+    <string name="login_review_title">Verifique o servidor</string>
+    <string name="login_review_action">Revisar link de login</string>
+    <string name="login_review_existing">Você já entrou como %1$s. Trocar para esta conta?</string>
+    <string name="login_review_server">Continue apenas se confiar neste servidor. A página de login dele abrirá no seu navegador.</string>
+    <string name="login_review_hint">O nome de usuário é uma sugestão. Se confiar neste servidor, continue para entrar com seu e-mail no navegador.</string>
+    <string name="onboarding_login_required">Entre para ler as linhas do tempo deste servidor.</string>
+</resources>

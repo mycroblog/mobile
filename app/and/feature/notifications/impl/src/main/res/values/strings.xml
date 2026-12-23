@@ -79,7 +79,7 @@
     <string name="notice_closure_announced">This server is going to close.</string>
     <string name="notice_closure_rescheduled">The closing date has changed.</string>
     <string name="notice_closure_withdrawn">This server is not closing after all.</string>
-    <string name="notice_severed_domain">Your server no longer exchanges posts with this server.</string>
+    <string name="notice_severed_domain">Your server no longer exchanges posts with the other server.</string>
     <string name="notice_severed_account">An account was suspended.</string>
     <string name="notice_severed_allowlist">Your server now connects only to servers it has approved.</string>
     <string name="notice_planned">It was planned for %1$s.</string>

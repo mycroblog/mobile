@@ -103,9 +103,12 @@ platform :ios do
         UI.user_error!("Check the internal TestFlight export declaration in the signed app's Info.plist")
       end
       Zip::File.open(ipa) do |archive|
-        resources = %w[ja.lproj/Localizable.strings ja.lproj/InfoPlist.strings]
-        %w[MycroblogShare MycroblogNotificationService].each do |target|
-          resources << "PlugIns/#{target}.appex/ja.lproj/Localizable.strings"
+        languages = Dir.children(File.join(Beta::IOS, "App/Resources")).grep(/\.lproj\z/) - ["en.lproj"]
+        resources = languages.flat_map do |language|
+          ["#{language}/Localizable.strings", "#{language}/InfoPlist.strings"] +
+            %w[MycroblogShare MycroblogNotificationService].map do |target|
+              "PlugIns/#{target}.appex/#{language}/Localizable.strings"
+            end
         end
         resources.each do |resource|
           path = "Payload/Mycroblog.app/#{resource}"

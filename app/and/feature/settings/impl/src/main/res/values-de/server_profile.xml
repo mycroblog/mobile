@@ -1,0 +1,15 @@
+<resources>
+    <string name="about_since">Gestartet: %1$s</string>
+    <string name="about_closure">Schließung des Servers</string>
+    <string name="about_closes">Dienst endet: %1$s</string>
+    <string name="about_export">Export bis %1$s</string>
+    <string name="about_rules">Serverregeln</string>
+    <string name="about_contact">Betreiberteam kontaktieren</string>
+    <string name="about_policies">Richtlinien</string>
+    <string name="about_terms">Nutzungsbedingungen</string>
+    <string name="about_privacy">Datenschutzerklärung</string>
+    <string name="about_commerce">Anbieterangaben</string>
+    <string name="about_status">Dienststatus</string>
+    <string name="about_source">Quellcode</string>
+    <string name="about_version">Softwareversion %1$s</string>
+</resources>

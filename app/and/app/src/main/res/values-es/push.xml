@@ -1,0 +1,9 @@
+<resources>
+    <string name="push_new">Notificación nueva</string>
+    <string name="push_mentions">Menciones y publicaciones</string>
+    <string name="push_reactions">Reacciones, favoritos e impulsos</string>
+    <string name="push_follows">Seguimientos</string>
+    <string name="push_events">Eventos</string>
+    <string name="push_voice">Chat de voz</string>
+    <string name="push_other">Otro</string>
+</resources>

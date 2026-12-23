@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "用於掃描登入 QR Code，以及拍攝貼文、訊息、文章、大頭貼或橫幅圖片所需的照片。";
+"NSMicrophoneUsageDescription" = "用於在語音聊天室中開啟麥克風時，讓其他人聽到你的聲音。";
+"NSPhotoLibraryAddUsageDescription" = "用於將貼文中的照片和影片儲存到你的照片圖庫。";

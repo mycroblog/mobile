@@ -1,0 +1,96 @@
+<resources>
+    <string name="notifications_title">Notificações</string>
+    <string name="notifications_choose">Selecione uma notificação</string>
+    <string name="notifications_none">Nenhuma notificação ainda</string>
+    <string name="notifications_unread">Não lidas</string>
+    <string name="notifications_profile">Ver perfil</string>
+    <string name="notifications_enable">Receber alertas</string>
+    <string name="notifications_requests">Notificações retidas</string>
+    <string name="notifications_dismiss">Dispensar</string>
+    <string name="notifications_filtered">Corresponde ao filtro: %1$s</string>
+    <string name="notifications_all">Tudo</string>
+    <string name="notifications_mentions">Menções</string>
+    <plurals name="notifications_held">
+        <item quantity="one">%1$d notificação retida</item>
+        <item quantity="many">%1$d de notificações retidas</item>
+        <item quantity="other">%1$d notificações retidas</item>
+    </plurals>
+    <string name="notifications_done">Aceita</string>
+    <string name="notifications_declined">Recusada</string>
+    <string name="notifications_follow_back">Seguir de volta</string>
+    <string name="notifications_approve">Aprovar</string>
+    <string name="notifications_decline">Recusar</string>
+    <string name="notifications_notice_unavailable">Esta notificação não está mais disponível.</string>
+    <string name="notifications_retention">Configurações de retenção de posts</string>
+    <string name="notifications_enable_help">Este app pode avisar sobre novas notificações mesmo quando está fechado.</string>
+    <string name="notifications_turn_on">Ativar</string>
+    <string name="notifications_not_now">Agora não</string>
+    <string name="notifications_dismissed">Notificação dispensada</string>
+    <string name="notifications_undo">Desfazer</string>
+    <string name="notifications_no_mentions">Nenhuma menção ainda</string>
+    <string name="notifications_waiting">Aguardando você</string>
+    <plurals name="notifications_follow_requests">
+        <item quantity="one">%1$s solicitação para seguir</item>
+        <item quantity="many">%1$s de solicitações para seguir</item>
+        <item quantity="other">%1$s solicitações para seguir</item>
+    </plurals>
+    <plurals name="notifications_interaction_requests">
+        <item quantity="one">%1$s resposta, impulso ou citação para aprovar</item>
+        <item quantity="many">%1$s de respostas, impulsos ou citações para aprovar</item>
+        <item quantity="other">%1$s respostas, impulsos ou citações para aprovar</item>
+    </plurals>
+    <string name="notifications_following">Seguindo</string>
+    <string name="notifications_decline_question">Recusar esta solicitação?</string>
+    <plurals name="notifications_show_all">
+        <item quantity="one">Mostrar %1$d pessoa</item>
+        <item quantity="many">Mostrar %1$d de pessoas</item>
+        <item quantity="other">Mostrar todas as %1$d pessoas</item>
+    </plurals>
+    <string name="notifications_show_less">Mostrar menos</string>
+    <string name="notifications_export">Exportar seus dados</string>
+    <string name="notice_export_until">Você pode exportar seus dados até %1$s.</string>
+    <plurals name="notice_retention">
+        <item quantity="one">Posts com mais de %1$d dia serão excluídos a partir de %2$s.</item>
+        <item quantity="many">Posts com mais de %1$d de dias serão excluídos a partir de %2$s.</item>
+        <item quantity="other">Posts com mais de %1$d dias serão excluídos a partir de %2$s.</item>
+    </plurals>
+    <plurals name="notice_followers_lost">
+        <item quantity="one">Você perdeu %1$d seguidor.</item>
+        <item quantity="many">Você perdeu %1$d de seguidores.</item>
+        <item quantity="other">Você perdeu %1$d seguidores.</item>
+    </plurals>
+    <plurals name="notice_following_lost">
+        <item quantity="one">Você não segue mais %1$d conta.</item>
+        <item quantity="many">Você não segue mais %1$d de contas.</item>
+        <item quantity="other">Você não segue mais %1$d contas.</item>
+    </plurals>
+    <string name="notice_draft_restricted">Sua conta está restrita.</string>
+    <string name="notice_draft_reply">O post que você respondeu não está disponível.</string>
+    <string name="notice_draft_quote">O post que você citou não está disponível.</string>
+    <string name="notice_draft_media">Um anexo não está disponível.</string>
+    <string name="notice_draft_invalid">O post não atende às regras do servidor para posts.</string>
+    <string name="notice_draft_rejected">O servidor recusou o post.</string>
+    <string name="notice_move_followed">Agora você segue a nova conta.</string>
+    <string name="notice_move_requested">Uma solicitação para seguir foi enviada à nova conta.</string>
+    <string name="notice_move_blocking">Você bloqueia a nova conta, por isso não a segue.</string>
+    <string name="notice_move_blocked">A nova conta bloqueia você, por isso você não a segue.</string>
+    <string name="notice_move_muted">Você silencia o servidor da nova conta, por isso não a segue.</string>
+    <string name="notice_appeal_pending">Seu recurso está em análise.</string>
+    <string name="notice_appeal_upheld">A decisão foi mantida.</string>
+    <string name="notice_appeal_overturned">A decisão foi revertida.</string>
+    <string name="notice_emoji_approved">Aprovada</string>
+    <string name="notice_emoji_rejected">Recusada</string>
+    <string name="notice_emoji_withdrawn">Retirada</string>
+    <string name="notice_emoji_lapsed">Expirou sem decisão</string>
+    <string name="notice_closure_announced">Este servidor vai encerrar as atividades.</string>
+    <string name="notice_closure_rescheduled">A data de encerramento mudou.</string>
+    <string name="notice_closure_withdrawn">Este servidor não vai mais encerrar as atividades.</string>
+    <string name="notice_severed_domain">Seu servidor não troca mais posts com este servidor.</string>
+    <string name="notice_severed_account">Uma conta foi suspensa.</string>
+    <string name="notice_severed_allowlist">Seu servidor agora só se conecta a servidores que aprovou.</string>
+    <string name="notice_planned">Estava previsto para %1$s.</string>
+    <string name="notice_until">Até %1$s</string>
+    <string name="notice_pay_by">Atualize seu pagamento até %1$s.</string>
+    <string name="notice_plan_ends">Termina em %1$s</string>
+    <string name="notice_closes">Data de encerramento: %1$s</string>
+</resources>

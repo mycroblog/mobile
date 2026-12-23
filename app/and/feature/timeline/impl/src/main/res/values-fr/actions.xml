@@ -1,0 +1,17 @@
+<resources>
+    <string name="action_favourite">Ajouter aux favoris</string>
+    <string name="action_unfavourite">Retirer des favoris</string>
+    <string name="action_follow">Suivre</string>
+    <string name="action_unfollow">Ne plus suivre</string>
+    <string name="action_edit">Modifier la publication</string>
+    <string name="action_delete">Supprimer la publication</string>
+    <string name="action_delete_question">Supprimer définitivement cette publication ?</string>
+    <string name="action_board">Tableau de l’événement</string>
+    <string name="action_block_author">Bloquer le compte</string>
+    <string name="action_block_question">Bloquer ce compte et mettre fin aux abonnements mutuels ?</string>
+    <string name="action_mute_author">Mettre le compte en sourdine</string>
+    <string name="action_share">Partager</string>
+    <string name="action_copy_link">Copier le lien</string>
+    <string name="action_open_link">Ouvrir la page d’origine</string>
+    <string name="action_no_browser">Aucune app ne peut ouvrir ce lien.</string>
+</resources>

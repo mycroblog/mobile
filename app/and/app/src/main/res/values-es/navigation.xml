@@ -1,0 +1,19 @@
+<resources>
+    <string name="destination_favourites">Favoritos</string>
+    <string name="destination_lists">Listas</string>
+    <string name="destination_announcements">Anuncios</string>
+    <string name="destination_funding">Fondos</string>
+    <string name="destination_supporters">Mecenas</string>
+    <string name="navigation_title">Navegación</string>
+    <string name="navigation_help">Arrastra un control o usa las flechas. Los elementos por encima del separador aparecen en la barra lateral. Los cuatro primeros aparecen también en la barra inferior.</string>
+    <string name="navigation_divider">Aquí empieza “Más”</string>
+    <string name="navigation_phone">En “Más” en teléfonos</string>
+    <string name="navigation_reset">Usar el orden del servidor</string>
+    <string name="navigation_drag">Arrastrar %1$s</string>
+    <string name="navigation_up">Subir %1$s</string>
+    <string name="navigation_down">Bajar %1$s</string>
+    <string name="navigation_retry">No se pudo guardar. Reintentar</string>
+    <string name="funding_progress">%1$d %% del objetivo mensual</string>
+    <string name="funding_estimated">Las cifras actuales son estimaciones.</string>
+    <string name="funding_covered">Se alcanzó el objetivo mensual.</string>
+</resources>

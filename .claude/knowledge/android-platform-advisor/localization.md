@@ -1,0 +1,7 @@
+# Localization (checked 2026-12-23)
+
+- Android 7+ never falls back across scripts; bare `values-zh/` is taken as zh-Hans, so zh-Hant users get `values/` -> use `values-b+zh+Hans/` and `values-b+zh+Hant/` as baselines, `values-zh-rTW|rHK/` only for regional deltas; libraries shipping `values-zh/` add a bare zh unless locales are filtered [https://developer.android.com/guide/topics/resources/multilingual-support, checked 2026-12-23]
+- `androidResources.generateLocaleConfig = true` builds the LocaleConfig from `values-*` with `resources.properties` `unqualifiedResLocale`; a hand-written locales_config must then be removed or the build fails [https://developer.android.com/guide/topics/resources/app-languages, checked 2026-12-23]
+- `androidResources.localeFilters` (AGP 8.8+) drops resources of locales not listed, library translations included [https://developer.android.com/reference/tools/gradle-api/9.5/com/android/build/api/dsl/ApplicationAndroidResources, checked 2026-12-23]
+- App bundles split by language by default; with an in-app picker that switches language set `bundle.language.enableSplit = false` or download with Play Core [https://developer.android.com/guide/app-bundle/configure-base, checked 2026-12-23]
+- Plural quantities: zero, one, two, few, many, other; CLDR gives es, fr, pt a `many` for multiples of 1,000,000 [https://developer.android.com/guide/topics/resources/string-resource; CLDR (not an Android source) https://github.com/unicode-org/cldr/blob/main/common/supplemental/plurals.xml, checked 2026-12-23]

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_icon">Icono de la app</string>
+    <string name="app_icon_error">No se pudo cambiar el icono. Inténtalo de nuevo.</string>
+    <string name="app_icon_delay">La pantalla de inicio puede tardar un momento en actualizarse.</string>
+    <string name="icon_default">Predeterminado</string>
+    <string name="icon_amber_terminal">Terminal ámbar</string>
+    <string name="icon_deep_sea">Mar profundo</string>
+    <string name="icon_lavender_reading">Lectura lavanda</string>
+    <string name="icon_matcha">Matcha</string>
+    <string name="icon_sakura">Sakura</string>
+    <string name="icon_sumi">Sumi</string>
+</resources>

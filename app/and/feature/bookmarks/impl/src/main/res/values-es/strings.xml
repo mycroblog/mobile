@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">Marcadores</string>
+    <string name="bookmarks_favourites">Favoritos</string>
+    <string name="bookmarks_none">Aún no hay marcadores</string>
+    <string name="bookmarks_none_help">Las publicaciones que guardes en marcadores aparecen aquí. Solo tú puedes verlas.</string>
+    <string name="bookmarks_no_favourites">Aún no hay favoritos</string>
+    <string name="bookmarks_no_favourites_help">Las publicaciones que marques como favoritas aparecen aquí.</string>
+</resources>

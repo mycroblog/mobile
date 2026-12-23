@@ -1,0 +1,6 @@
+<resources>
+    <string name="quote_approval">Esta cita necesita la aprobación de quien escribió la publicación.</string>
+    <string name="quote_missing">La publicación original no está disponible. Reintenta o quita la cita.</string>
+    <string name="quote_change_audience">Elige una audiencia admitida para esta cita o quítala.</string>
+    <string name="quote_remote">Las citas de otro servidor deben ser públicas o no listadas.</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="outbox_channel">Posts em envio</string>
+    <string name="outbox_sending">Enviando seu post…</string>
+</resources>

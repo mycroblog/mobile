@@ -1,0 +1,10 @@
+<resources>
+    <string name="voice_scope_local">En este servidor</string>
+    <string name="voice_scope_followers">Seguidores</string>
+    <string name="voice_scope_following">Siguiendo</string>
+    <string name="voice_scope_mutuals">Seguimiento mutuo</string>
+    <string name="voice_scope_invited">Personas invitadas</string>
+    <string name="voice_scope_everyone">Todo el mundo</string>
+    <string name="voice_scope_manual">Con aprobación</string>
+    <string name="voice_scope_other">Otro</string>
+</resources>

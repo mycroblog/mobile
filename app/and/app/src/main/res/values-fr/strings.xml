@@ -1,0 +1,46 @@
+<resources>
+    <string name="app_name">mycroblog</string>
+    <string name="destination_home">Accueil</string>
+    <string name="destination_local">Local</string>
+    <string name="destination_federated">Fédéré</string>
+    <string name="destination_notifications">Notifications</string>
+    <plurals name="notification_count">
+        <item quantity="one">%1$d notification non lue</item>
+        <item quantity="many">%1$d de notifications non lues</item>
+        <item quantity="other">%1$d notifications non lues</item>
+    </plurals>
+    <string name="notification_many">99+</string>
+    <string name="destination_search">Rechercher</string>
+    <string name="destination_messages">Messages</string>
+    <string name="destination_profile">Profil</string>
+    <string name="destination_bookmarks">Marque-pages</string>
+    <string name="destination_settings">Paramètres du compte</string>
+    <string name="destination_more">Plus</string>
+    <string name="sign_in_denied">La connexion a été refusée sur le serveur.</string>
+    <string name="sign_in_no_browser">Impossible d’ouvrir la page de connexion du serveur. Installez ou mettez à jour un navigateur tel que Chrome, puis réessayez.</string>
+    <string name="sign_in_mismatch">La réponse du serveur ne correspond pas à cette connexion. Essayez de vous reconnecter.</string>
+    <string name="sign_in_no_answer">Le serveur n’a pas répondu. Vérifiez votre connexion, puis réessayez.</string>
+    <string name="sign_in_refused">Le serveur a refusé la connexion. Réessayez plus tard.</string>
+    <string name="sign_in_refused_reason">Le serveur a refusé la connexion : %1$s</string>
+    <string name="share_choose_account">Choisissez le compte avec lequel publier</string>
+    <string name="share_open">Ouvrir mycroblog</string>
+    <string name="share_sign_in_again">Se reconnecter</string>
+    <string name="share_close">Fermer</string>
+    <string name="share_sign_in">Connectez-vous à mycroblog avant de partager.</string>
+    <string name="share_invalid">Impossible d’ouvrir ce partage. Partagez du texte, un lien ou jusqu’à quatre images, vidéos ou fichiers audio.</string>
+    <string name="share_too_large">Les fichiers partagés ne doivent pas dépasser 512 Mio au total. Choisissez des fichiers plus petits et recommencez.</string>
+    <string name="destination_events">Événements</string>
+    <string name="destination_voice">Chat vocal</string>
+    <plurals name="message_count">
+        <item quantity="one">%1$d conversation avec des messages non lus</item>
+        <item quantity="many">%1$d de conversations avec des messages non lus</item>
+        <item quantity="other">%1$d conversations avec des messages non lus</item>
+    </plurals>
+    <string name="sign_in_not_saved">Cet appareil n’a pas pu enregistrer le compte. Libérez de l’espace de stockage, puis reconnectez-vous.</string>
+    <string name="sign_in_unread_title">Connexion à %1$s réussie, mais impossible de charger votre compte</string>
+    <string name="sign_in_retry">Réessayer</string>
+    <string name="sign_in_expired_title">Reconnectez-vous</string>
+    <string name="sign_in_expired_message">Votre connexion pour %1$s a expiré et ses notifications sont arrêtées.</string>
+    <string name="sign_in_again">Se connecter</string>
+    <string name="sign_in_later">Plus tard</string>
+</resources>

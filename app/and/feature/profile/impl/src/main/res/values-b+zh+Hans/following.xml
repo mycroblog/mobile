@@ -1,0 +1,9 @@
+<resources>
+    <string name="community_history">全部公告</string>
+    <string name="community_end">结束日期 · %1$s</string>
+    <string name="community_ended">已结束</string>
+    <string name="community_revised">更新于 %1$s</string>
+    <string name="community_federation">你的服务器不允许新增对其他服务器账号的关注。</string>
+    <string name="community_hide_boosts">在首页隐藏转发</string>
+    <string name="community_show_boosts">在首页显示转发</string>
+</resources>

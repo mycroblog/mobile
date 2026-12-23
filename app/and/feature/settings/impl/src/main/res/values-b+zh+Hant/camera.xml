@@ -1,0 +1,7 @@
+<resources>
+    <string name="login_scan">掃描 QR Code</string>
+    <string name="login_scan_help">將相機對準 mycroblog 的登入 QR Code。</string>
+    <string name="login_scan_invalid">這不是 mycroblog 的登入 QR Code。</string>
+    <string name="login_scan_unavailable">無法使用相機。請再試一次，或手動輸入伺服器位址。</string>
+    <string name="login_scan_retry">再試一次</string>
+</resources>

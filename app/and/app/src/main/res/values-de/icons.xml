@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_icon">App-Symbol</string>
+    <string name="app_icon_error">Das Symbol konnte nicht geändert werden. Versuche es erneut.</string>
+    <string name="app_icon_delay">Es kann einen Moment dauern, bis dein Startbildschirm aktualisiert ist.</string>
+    <string name="icon_default">Standard</string>
+    <string name="icon_amber_terminal">Bernstein-Terminal</string>
+    <string name="icon_deep_sea">Tiefsee</string>
+    <string name="icon_lavender_reading">Lavendel-Lektüre</string>
+    <string name="icon_matcha">Matcha</string>
+    <string name="icon_sakura">Sakura</string>
+    <string name="icon_sumi">Sumi</string>
+</resources>

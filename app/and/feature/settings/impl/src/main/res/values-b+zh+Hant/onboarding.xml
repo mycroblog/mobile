@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">歡迎使用 mycroblog</string>
+    <string name="onboarding_help">輸入伺服器位址即可登入，或以訪客身分瀏覽公開時間軸。你也可以貼上 mycroblog 的登入連結。</string>
+    <string name="login_review_title">確認伺服器</string>
+    <string name="login_review_action">檢查登入連結</string>
+    <string name="login_review_existing">你已登入 %1$s。要切換到這個帳號嗎？</string>
+    <string name="login_review_server">請確定你信任這個伺服器再繼續。登入頁面會在瀏覽器中開啟。</string>
+    <string name="login_review_hint">使用者名稱僅為建議。如果你信任這個伺服器，請繼續在瀏覽器中以電子郵件登入。</string>
+    <string name="onboarding_login_required">請登入以閱讀這個伺服器的時間軸。</string>
+</resources>

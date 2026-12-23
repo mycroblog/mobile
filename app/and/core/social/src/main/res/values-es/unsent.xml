@@ -1,0 +1,10 @@
+<resources>
+    <string name="unsent_expired">No se pudo confirmar el envío en 24 horas. Revisa tu cronología antes de volver a enviar.</string>
+    <string name="unsent_sign_in">Vuelve a iniciar sesión para enviar esta publicación.</string>
+    <string name="unsent_rejected">El servidor rechazó esta publicación.</string>
+    <string name="unsent_draft">Borrador en este dispositivo. Abre el editor para revisarlo y publicarlo.</string>
+    <string name="unsent_media">No se pudo procesar el archivo adjunto.</string>
+    <string name="unsent_conflict">El borrador del servidor cambió. Guarda tus cambios como copia o descártalos y vuelve a cargar.</string>
+    <string name="unsent_gone">El original ya no está en el servidor.</string>
+    <string name="unsent_schedule">La hora programada ya pasó o no se acepta. Elige otra.</string>
+</resources>

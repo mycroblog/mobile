@@ -1,0 +1,6 @@
+<resources>
+    <string name="quote_approval">Esta citação precisa da aprovação de quem publicou o post.</string>
+    <string name="quote_missing">O post original está indisponível. Tente novamente ou remova a citação.</string>
+    <string name="quote_change_audience">Escolha uma visibilidade compatível com esta citação ou remova a citação.</string>
+    <string name="quote_remote">Citações de outro servidor devem ser públicas ou não listadas.</string>
+</resources>

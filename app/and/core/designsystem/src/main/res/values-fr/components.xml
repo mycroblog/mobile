@@ -1,0 +1,40 @@
+<resources>
+    <string name="state_no_answer">Le serveur n’a pas répondu. Vérifiez votre connexion et réessayez.</string>
+    <string name="state_unexpected">Un problème est survenu. Réessayez.</string>
+    <string name="state_rate_limited">Trop de requêtes. Patientez un instant, puis réessayez.</string>
+    <string name="state_not_offered">Ce serveur ne propose plus cette fonction.</string>
+    <string name="state_retry">Réessayer</string>
+    <string name="menu_more">Plus d’options</string>
+    <string name="form_close">Fermer</string>
+    <string name="form_discard_title">Abandonner vos modifications ?</string>
+    <string name="form_discard">Abandonner</string>
+    <string name="form_keep_editing">Continuer la modification</string>
+    <string name="time_now">à l’instant</string>
+    <string name="post_read_article">Lire l’article</string>
+    <plurals name="voice_participants">
+        <item quantity="one">%1$d participant</item>
+        <item quantity="many">%1$d de participants</item>
+        <item quantity="other">%1$d participants</item>
+    </plurals>
+    <string name="voice_ended">Ce salon vocal est terminé</string>
+    <string name="voice_join">Rejoindre</string>
+    <string name="poll_vote">Voter</string>
+    <plurals name="poll_votes">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="many">%1$d de votes</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
+    <plurals name="poll_people">
+        <item quantity="one">%1$d personne a voté</item>
+        <item quantity="many">%1$d de personnes ont voté</item>
+        <item quantity="other">%1$d personnes ont voté</item>
+    </plurals>
+    <string name="poll_closed">Terminé</string>
+    <string name="poll_closes">Fin : %1$s</string>
+    <string name="poll_own">Votre vote</string>
+    <string name="language_search">Rechercher une langue</string>
+    <string name="language_none">Aucune langue correspondante</string>
+    <string name="language_unknown">Langue inconnue</string>
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">Effacer</string>
+</resources>

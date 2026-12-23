@@ -1,0 +1,89 @@
+<resources>
+    <string name="notifications_title">Benachrichtigungen</string>
+    <string name="notifications_choose">Wähle eine Benachrichtigung aus</string>
+    <string name="notifications_none">Noch keine Benachrichtigungen</string>
+    <string name="notifications_unread">Ungelesen</string>
+    <string name="notifications_profile">Profil ansehen</string>
+    <string name="notifications_enable">Benachrichtigungen erhalten</string>
+    <string name="notifications_requests">Zurückgehaltene Benachrichtigungen</string>
+    <string name="notifications_dismiss">Verwerfen</string>
+    <string name="notifications_filtered">Entspricht dem Filter: %1$s</string>
+    <string name="notifications_all">Alle</string>
+    <string name="notifications_mentions">Erwähnungen</string>
+    <plurals name="notifications_held">
+        <item quantity="one">%1$d zurückgehaltene Benachrichtigung</item>
+        <item quantity="other">%1$d zurückgehaltene Benachrichtigungen</item>
+    </plurals>
+    <string name="notifications_done">Angenommen</string>
+    <string name="notifications_declined">Abgelehnt</string>
+    <string name="notifications_follow_back">Zurückfolgen</string>
+    <string name="notifications_approve">Genehmigen</string>
+    <string name="notifications_decline">Ablehnen</string>
+    <string name="notifications_notice_unavailable">Diese Benachrichtigung ist nicht mehr verfügbar.</string>
+    <string name="notifications_retention">Einstellungen zur Aufbewahrung von Beiträgen</string>
+    <string name="notifications_enable_help">Diese App kann dich über Neues informieren, auch wenn sie geschlossen ist.</string>
+    <string name="notifications_turn_on">Aktivieren</string>
+    <string name="notifications_not_now">Nicht jetzt</string>
+    <string name="notifications_dismissed">Benachrichtigung verworfen</string>
+    <string name="notifications_undo">Rückgängig</string>
+    <string name="notifications_no_mentions">Noch keine Erwähnungen</string>
+    <string name="notifications_waiting">Wartet auf dich</string>
+    <plurals name="notifications_follow_requests">
+        <item quantity="one">%1$s Follower-Anfrage</item>
+        <item quantity="other">%1$s Follower-Anfragen</item>
+    </plurals>
+    <plurals name="notifications_interaction_requests">
+        <item quantity="one">%1$s Antwort, Boost oder Zitat zu genehmigen</item>
+        <item quantity="other">%1$s Antworten, Boosts oder Zitate zu genehmigen</item>
+    </plurals>
+    <string name="notifications_following">Folge ich</string>
+    <string name="notifications_decline_question">Diese Anfrage ablehnen?</string>
+    <plurals name="notifications_show_all">
+        <item quantity="one">%1$d Person anzeigen</item>
+        <item quantity="other">Alle %1$d Personen anzeigen</item>
+    </plurals>
+    <string name="notifications_show_less">Weniger anzeigen</string>
+    <string name="notifications_export">Daten exportieren</string>
+    <string name="notice_export_until">Du kannst deine Daten bis %1$s exportieren.</string>
+    <plurals name="notice_retention">
+        <item quantity="one">Beiträge, die älter als %1$d Tag sind, werden ab %2$s gelöscht.</item>
+        <item quantity="other">Beiträge, die älter als %1$d Tage sind, werden ab %2$s gelöscht.</item>
+    </plurals>
+    <plurals name="notice_followers_lost">
+        <item quantity="one">Du hast %1$d Follower verloren.</item>
+        <item quantity="other">Du hast %1$d Follower verloren.</item>
+    </plurals>
+    <plurals name="notice_following_lost">
+        <item quantity="one">Du folgst %1$d Konto nicht mehr.</item>
+        <item quantity="other">Du folgst %1$d Konten nicht mehr.</item>
+    </plurals>
+    <string name="notice_draft_restricted">Dein Konto ist eingeschränkt.</string>
+    <string name="notice_draft_reply">Der Beitrag, auf den du geantwortet hast, ist nicht verfügbar.</string>
+    <string name="notice_draft_quote">Der Beitrag, den du zitiert hast, ist nicht verfügbar.</string>
+    <string name="notice_draft_media">Ein Anhang ist nicht verfügbar.</string>
+    <string name="notice_draft_invalid">Der Beitrag entspricht nicht den Vorgaben des Servers für Beiträge.</string>
+    <string name="notice_draft_rejected">Der Server hat den Beitrag abgelehnt.</string>
+    <string name="notice_move_followed">Du folgst jetzt dem neuen Konto.</string>
+    <string name="notice_move_requested">Eine Follower-Anfrage wurde an das neue Konto gesendet.</string>
+    <string name="notice_move_blocking">Du blockierst das neue Konto und folgst ihm deshalb nicht.</string>
+    <string name="notice_move_blocked">Das neue Konto blockiert dich, deshalb folgst du ihm nicht.</string>
+    <string name="notice_move_muted">Du hast den Server des neuen Kontos stummgeschaltet und folgst ihm deshalb nicht.</string>
+    <string name="notice_appeal_pending">Dein Einspruch wird geprüft.</string>
+    <string name="notice_appeal_upheld">Die Entscheidung bleibt bestehen.</string>
+    <string name="notice_appeal_overturned">Die Entscheidung wurde aufgehoben.</string>
+    <string name="notice_emoji_approved">Genehmigt</string>
+    <string name="notice_emoji_rejected">Abgelehnt</string>
+    <string name="notice_emoji_withdrawn">Zurückgezogen</string>
+    <string name="notice_emoji_lapsed">Ohne Entscheidung abgelaufen</string>
+    <string name="notice_closure_announced">Dieser Server wird geschlossen.</string>
+    <string name="notice_closure_rescheduled">Das Datum der Schließung hat sich geändert.</string>
+    <string name="notice_closure_withdrawn">Dieser Server wird doch nicht geschlossen.</string>
+    <string name="notice_severed_domain">Dein Server tauscht mit diesem Server keine Beiträge mehr aus.</string>
+    <string name="notice_severed_account">Ein Konto wurde gesperrt.</string>
+    <string name="notice_severed_allowlist">Dein Server verbindet sich nur noch mit Servern, die er genehmigt hat.</string>
+    <string name="notice_planned">Geplant war: %1$s</string>
+    <string name="notice_until">Bis %1$s</string>
+    <string name="notice_pay_by">Aktualisiere deine Zahlung bis %1$s.</string>
+    <string name="notice_plan_ends">Endet am %1$s</string>
+    <string name="notice_closes">Schließung: %1$s</string>
+</resources>

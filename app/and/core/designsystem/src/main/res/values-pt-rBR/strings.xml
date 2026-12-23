@@ -1,0 +1,51 @@
+<resources>
+    <string name="placeholder_signed_out">É preciso ter uma conta. Entre neste servidor para usar este recurso.</string>
+    <string name="placeholder_sign_in">Entrar</string>
+    <string name="placeholder_no_server">É preciso ter uma conta. Escolha um servidor para entrar.</string>
+    <string name="placeholder_choose_server">Escolha um servidor</string>
+    <string name="navigate_up">Navegar para cima</string>
+    <string name="post_boosted_by">%1$s impulsionou</string>
+    <string name="post_edited">Editado</string>
+    <string name="post_show_more">Mostrar post</string>
+    <string name="post_show_less">Ocultar post</string>
+    <string name="post_show_media">Mostrar mídia sensível</string>
+    <string name="post_hide_media">Ocultar mídia sensível</string>
+    <string name="post_content_warning">Aviso de conteúdo</string>
+    <string name="post_unshown_content">Este post tem conteúdo que o app ainda não mostra.</string>
+    <string name="post_open_on_server">Abrir o post</string>
+    <string name="post_open_thread">abrir o post</string>
+    <string name="post_open_media">ver em tela cheia</string>
+    <string name="post_reply_level">Resposta, nível %1$d</string>
+    <plurals name="post_media_hidden">
+        <item quantity="one">%1$d anexo sensível oculto</item>
+        <item quantity="many">%1$d de anexos sensíveis ocultos</item>
+        <item quantity="other">%1$d anexos sensíveis ocultos</item>
+    </plurals>
+    <string name="post_media_image">Imagem</string>
+    <string name="post_media_gifv">Imagem animada</string>
+    <string name="post_media_video">Vídeo</string>
+    <string name="post_media_audio">Áudio</string>
+    <string name="post_media_unknown">Anexo</string>
+    <string name="post_media_described">%1$s: %2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="one">Mais %1$d anexo não é mostrado</item>
+        <item quantity="many">Mais %1$d de anexos não são mostrados</item>
+        <item quantity="other">Mais %1$d anexos não são mostrados</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="one">%1$d resposta</item>
+        <item quantity="many">%1$d de respostas</item>
+        <item quantity="other">%1$d respostas</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="one">%1$d impulso</item>
+        <item quantity="many">%1$d de impulsos</item>
+        <item quantity="other">%1$d impulsos</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="one">%1$d favorito</item>
+        <item quantity="many">%1$d de favoritos</item>
+        <item quantity="other">%1$d favoritos</item>
+    </plurals>
+    <string name="post_filtered">Corresponde ao filtro: %1$s</string>
+</resources>

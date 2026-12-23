@@ -1,0 +1,21 @@
+<resources>
+    <string name="messages_title">Nachrichten</string>
+    <string name="messages_new">Neue Nachricht</string>
+    <string name="messages_unread">Ungelesen</string>
+    <string name="messages_read">Als gelesen markieren</string>
+    <string name="messages_hide">Ausblenden</string>
+    <string name="messages_confirm">Diese Unterhaltung ausblenden?</string>
+    <string name="messages_none">Noch keine Nachrichten</string>
+    <string name="messages_none_help">Beiträge, die nur du und die von dir erwähnten Personen sehen können, erscheinen hier.</string>
+    <string name="messages_confirm_help">Sie erscheint wieder, wenn eine neue Nachricht eintrifft.</string>
+    <string name="messages_alone">Nur du</string>
+    <string name="messages_you">"Du: "</string>
+    <string name="messages_sending">Wird gesendet …</string>
+    <string name="messages_unsent">Nicht gesendet</string>
+    <string name="messages_media">Anhang</string>
+    <string name="messages_retry">Erneut versuchen</string>
+    <string name="messages_edit">Bearbeiten</string>
+    <string name="messages_discard">Verwerfen</string>
+    <string name="messages_discard_question">Diese Nachricht verwerfen?</string>
+    <string name="messages_queue_failed">Das hat nicht geklappt. Versuche es erneut.</string>
+</resources>

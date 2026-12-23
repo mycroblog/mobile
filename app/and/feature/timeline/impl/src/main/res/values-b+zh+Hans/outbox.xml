@@ -1,0 +1,18 @@
+<resources>
+    <string name="outbox_title">未发送的帖子</string>
+    <string name="outbox_open">显示未发送的帖子</string>
+    <plurals name="outbox_sending">
+        <item quantity="other">正在发送 %1$d 条帖子</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="other">%1$d 项未发送</item>
+    </plurals>
+    <string name="outbox_saving">正在保存草稿…</string>
+    <string name="outbox_scheduling">正在设置定时发布…</string>
+    <string name="outbox_editing">正在更新…</string>
+    <string name="outbox_deleting">正在删除草稿…</string>
+    <string name="outbox_cancel">停止发送</string>
+    <string name="outbox_discard_title">放弃这条帖子？</string>
+    <string name="outbox_discard_message">其文字和附件将从此设备移除。</string>
+    <string name="outbox_action_failed">服务器未接受此操作。</string>
+</resources>

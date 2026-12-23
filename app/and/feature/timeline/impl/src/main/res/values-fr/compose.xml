@@ -1,0 +1,28 @@
+<resources>
+    <string name="compose_new">Nouvelle publication</string>
+    <string name="compose_reply">Répondre</string>
+    <string name="compose_send">Publier</string>
+    <string name="compose_body">Texte de la publication</string>
+    <string name="compose_reply_to">Réponse à %1$s</string>
+    <string name="compose_warning">Avertissement de contenu</string>
+    <string name="compose_language">Langue</string>
+    <string name="compose_language_none">Non définie</string>
+    <string name="compose_audience">Visibilité</string>
+    <string name="compose_public">Public</string>
+    <string name="compose_local">Local</string>
+    <string name="compose_unlisted">Non listé</string>
+    <string name="compose_private">Abonnés</string>
+    <string name="compose_direct">Comptes mentionnés</string>
+    <string name="compose_attach">Ajouter un média</string>
+    <string name="compose_description">Description du média</string>
+    <string name="compose_sensitive">Média sensible</string>
+    <string name="compose_unsent">Non envoyé</string>
+    <string name="compose_sending">Envoi…</string>
+    <string name="compose_discard">Abandonner</string>
+    <string name="compose_retry">Réessayer</string>
+    <string name="compose_read_error">Impossible de charger ce brouillon.</string>
+    <string name="compose_write_error">Impossible d’enregistrer vos modifications. Réessayez avant de quitter.</string>
+    <string name="compose_queue_error">Impossible de mettre à jour la boîte d’envoi.</string>
+    <string name="compose_attach_error">Impossible de joindre le fichier. Choisissez une image, une vidéo ou un fichier audio.</string>
+    <string name="compose_max">Une publication peut contenir jusqu’à quatre pièces jointes.</string>
+</resources>

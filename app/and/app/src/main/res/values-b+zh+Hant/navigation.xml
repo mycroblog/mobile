@@ -1,0 +1,19 @@
+<resources>
+    <string name="destination_favourites">最愛</string>
+    <string name="destination_lists">列表</string>
+    <string name="destination_announcements">公告</string>
+    <string name="destination_funding">營運資金</string>
+    <string name="destination_supporters">贊助者</string>
+    <string name="navigation_title">導覽</string>
+    <string name="navigation_help">拖曳控點或使用箭頭來排序。分隔線以上的項目會顯示在側邊欄，前四項也會顯示在底部列。</string>
+    <string name="navigation_divider">以下項目收在「更多」</string>
+    <string name="navigation_phone">在手機上收在「更多」</string>
+    <string name="navigation_reset">使用伺服器的順序</string>
+    <string name="navigation_drag">拖曳「%1$s」</string>
+    <string name="navigation_up">將「%1$s」上移</string>
+    <string name="navigation_down">將「%1$s」下移</string>
+    <string name="navigation_retry">無法儲存，請重試</string>
+    <string name="funding_progress">每月目標的 %1$d%%</string>
+    <string name="funding_estimated">目前的金額為估計值。</string>
+    <string name="funding_covered">已達成本月目標。</string>
+</resources>

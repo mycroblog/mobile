@@ -1,0 +1,25 @@
+<resources>
+    <string name="moderation_history">Moderationsverlauf</string>
+    <string name="moderation_refusal">Abgelehnter Beitrag</string>
+    <string name="moderation_post">Beitrag %1$d</string>
+    <string name="moderation_appeal">Einspruch</string>
+    <string name="moderation_deadline">Einspruch möglich bis %1$s</string>
+    <string name="moderation_lifted">Aufgehoben: %1$s</string>
+    <string name="moderation_expires">Läuft ab: %1$s</string>
+    <string name="moderation_submit">Einspruch einreichen</string>
+    <string name="moderation_confirm">Diesen Einspruch einreichen?</string>
+    <string name="moderation_decision">Entscheidungs-ID</string>
+    <string name="moderation_enter_id">Gib die Entscheidungs-ID ein. Sie steht bei der Ablehnung in deinem Postausgang.</string>
+    <string name="moderation_check">Einspruch prüfen</string>
+    <string name="moderation_not_found">Zu dieser Entscheidung wurde kein Einspruch gefunden.</string>
+    <string name="moderation_content">Originalbeitrag</string>
+    <string name="moderation_comment">Kommentar (optional)</string>
+    <string name="moderation_reason">Begründung des Einspruchs</string>
+    <string name="moderation_once">Du kannst nur einmal Einspruch einlegen. Die Moderation erhält den Text, den du einreichst.</string>
+    <string name="moderation_result">Einspruch · %1$s</string>
+    <string name="moderation_submitted">Eingereicht: %1$s</string>
+    <string name="moderation_decided">Entschieden: %1$s</string>
+    <string name="moderation_overturned">Du kannst wieder posten. Der ursprüngliche Beitrag wurde nicht veröffentlicht.</string>
+    <string name="moderation_empty">Keine Maßnahmen gegen dein Konto</string>
+    <string name="moderation_close">Schließen</string>
+</resources>

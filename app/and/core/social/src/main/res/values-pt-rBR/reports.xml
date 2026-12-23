@@ -1,0 +1,18 @@
+<resources>
+    <string name="report_account">Denunciar conta</string>
+    <string name="report_post">Denunciar post</string>
+    <string name="report_voice">Denunciar sala de voz</string>
+    <string name="report_event">Denunciar evento</string>
+    <string name="report_privacy">A moderação do seu servidor receberá esta denúncia. A pessoa denunciada não saberá quem a enviou.</string>
+    <string name="report_reload">Não foi possível carregar as regras do servidor. Tentar novamente</string>
+    <string name="report_spam">Spam</string>
+    <string name="report_legal">Conteúdo ilegal</string>
+    <string name="report_violation">Violação das regras do servidor</string>
+    <string name="report_other">Outro</string>
+    <string name="report_include">Posts a incluir (até 20)</string>
+    <string name="report_forward">Encaminhar também seu comentário e os posts selecionados a %1$s, sem o seu nome</string>
+    <string name="report_comment">Comentário (opcional)</string>
+    <string name="report_submit">Enviar denúncia</string>
+    <string name="report_success">Sua denúncia foi enviada.</string>
+    <string name="report_load_error">Não foi possível carregar mais posts.</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="community_history">Todos los anuncios</string>
+    <string name="community_end">Fecha de fin · %1$s</string>
+    <string name="community_ended">Terminado</string>
+    <string name="community_revised">Actualizado: %1$s</string>
+    <string name="community_federation">Tu servidor no permite nuevos seguimientos en otros servidores.</string>
+    <string name="community_hide_boosts">Ocultar impulsos en Inicio</string>
+    <string name="community_show_boosts">Mostrar impulsos en Inicio</string>
+</resources>

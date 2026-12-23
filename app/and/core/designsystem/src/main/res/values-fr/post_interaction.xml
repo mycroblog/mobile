@@ -1,0 +1,16 @@
+<resources>
+    <string name="reaction_add">Réagir avec %1$s</string>
+    <string name="reaction_undo">Retirer la réaction %1$s</string>
+    <string name="quote_waiting">Citation en attente d’approbation</string>
+    <string name="quote_denied">Citation non approuvée</string>
+    <string name="quote_deleted">Publication citée supprimée</string>
+    <string name="quote_unavailable">Publication citée indisponible</string>
+    <string name="quote_muted">Afficher la citation d’un compte en sourdine</string>
+    <string name="quote_domain">Afficher la citation d’un serveur en sourdine</string>
+    <string name="quote_filtered">Afficher la citation filtrée · %1$s</string>
+    <string name="quote_warning">Afficher la citation · %1$s</string>
+    <string name="quote_sensitive">Afficher la citation sensible</string>
+    <string name="quote_media">Pièces jointes : %1$d</string>
+    <string name="quote_open">Ouvrir la publication citée</string>
+    <string name="post_open_profile">Ouvrir le profil</string>
+</resources>

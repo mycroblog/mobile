@@ -1,0 +1,6 @@
+<resources>
+    <string name="compose_quote_title">Citer la publication</string>
+    <string name="compose_options">Options de publication</string>
+    <string name="compose_photo">Prendre une photo</string>
+    <string name="compose_camera_error">Impossible d’ouvrir l’appareil photo.</string>
+</resources>

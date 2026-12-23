@@ -10,10 +10,10 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `fcm-delivery.md` | FCM priority, ttl, collapse keys, AndroidConfigV2 |
 | `auth-app-links.md` | assetlinks.json, App Links verification and testing, Auth Tab and Custom Tabs for OAuth sign-in |
 | `auth-testing-and-storage.md` | Auth Tab result codes, Play images and Chrome, adb reverse, UI Automator on web content, security-crypto deprecation |
-| `auth-tab-api.md` | AuthTabIntent 1.10.0 API, launchMode, AlertDialog |
+| `auth-tab-api.md` | AuthTabIntent 1.10.0, launchMode, dialogs |
 | `keystore-and-backup.md` | Keystore AES-GCM, StrongBox, AtomicFile, dataExtractionRules exclusion |
 | `data-and-di.md` | Room, Paging, Hilt, DI |
-| `build-and-versions.md` | AGP, Gradle, Kotlin, KSP, Hilt and Jetpack stable versions, compileSdk DSL, built-in Kotlin |
+| `build-and-versions.md` | Tool and Jetpack versions, compileSdk DSL |
 | `call-audio.md` | Call routes, AEC/NS, M3 settings UI |
 | `adaptive-and-system-ui.md` | NavigationSuiteScaffold, predictive back, edge-to-edge |
 | `nav-rail-and-bar.md` | NavigationRail layout, NavigationBarItem labels and icons |
@@ -22,17 +22,17 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `lint-and-format.md` | ktlint CLI and Gradle, Android Lint DSL, lint on JVM modules |
 | `layout-by-window.md` | Window size classes, lint checks on orientation and screen size, containerSize |
 | `network-and-text-input.md` | Ktor engines and timeout exceptions, network security config and cleartext, INTERNET, state-based TextField, UI state saving |
-| `local-network.md` | Android 17 ACCESS_LOCAL_NETWORK: scope, addresses, failure mode |
+| `local-network.md` | ACCESS_LOCAL_NETWORK |
 | `ui-automation.md` | UiAutomation windows, Compose a11y node info, runner shell commands |
-| `text-and-media.md` | HTML to AnnotatedString, links and TalkBack, inline emoji, text premeasure |
+| `text-and-media.md` | HTML text, links, inline emoji, premeasure |
 | `lists-and-prefs.md` | LazyColumn keys and position saving, PullToRefreshBox, DataStore |
 | `ime-and-focus.md` | windowSoftInputMode, IME insets, extract UI, hiding the keyboard |
 | `room3-and-sqlite.md` | Room 3 plugin, builders, SQLite drivers, bundled on JVM, write transactions |
 | `bidi-and-talkback.md` | BidiFormatter, TextDirection, which nodes TalkBack focuses |
 | `images-links-motion.md` | Coil 3 artifacts and GIF, Custom Tabs and package visibility, Remove animations |
-| `list-detail-nav3.md` | adaptive-navigation3 ListDetailSceneStrategy, entry state, shared elements, PullToRefreshBox |
+| `list-detail-nav3.md` | ListDetailSceneStrategy, entry state, shared elements |
 | `list-item-touch-target.md` | M3 ListItem trailing slot, minimum interactive size |
-| `emoji-fonts.md` | emoji2 1.7.0 on API 35+, bundled font, replaceAll limits, Compose, emojipicker, color font formats |
+| `emoji-fonts.md` | emoji2, bundled font, emojipicker, color fonts |
 | `touch-targets.md` | Controls under 48dp: hit expansion, parent gestures, accessibility bounds, M3 button minimums |
 | `media-viewer-media3.md` | transformable zoom, immersive bars, Media3 Compose player, audio focus, repeat |
 | `screen-transitions.md` | M3 transition patterns, motion springs, Navigation 3 transition specs, reduced motion |
@@ -46,3 +46,5 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 - A line names the Android, target SDK or library version it holds for when it matters.
 - Every file is at most 4096 bytes (`scripts/kit check`). Near it: merge lines, or split the file by topic and add
   it to the table. Add, merge, or delete lines; never rewrite a file.
+| `localization.md` | Resource qualifiers, localeFilters, language splits, plurals |
+| `store-release.md` | Screenshots, demo mode, data disclosure, developer verification |

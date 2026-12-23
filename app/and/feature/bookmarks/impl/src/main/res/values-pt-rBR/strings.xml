@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">Salvos</string>
+    <string name="bookmarks_favourites">Favoritos</string>
+    <string name="bookmarks_none">Nenhum post salvo ainda</string>
+    <string name="bookmarks_none_help">Os posts que você salvar aparecem aqui. Só você pode vê-los.</string>
+    <string name="bookmarks_no_favourites">Nenhum favorito ainda</string>
+    <string name="bookmarks_no_favourites_help">Os posts que você favoritar aparecem aqui.</string>
+</resources>

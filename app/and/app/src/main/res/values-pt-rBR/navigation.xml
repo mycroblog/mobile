@@ -1,0 +1,19 @@
+<resources>
+    <string name="destination_favourites">Favoritos</string>
+    <string name="destination_lists">Listas</string>
+    <string name="destination_announcements">Comunicados</string>
+    <string name="destination_funding">Financiamento</string>
+    <string name="destination_supporters">Quem apoia</string>
+    <string name="navigation_title">Navegação</string>
+    <string name="navigation_help">Arraste uma alça ou use as setas. Os itens acima do divisor aparecem na barra lateral. Os quatro primeiros também aparecem na barra inferior.</string>
+    <string name="navigation_divider">“Mais” começa aqui</string>
+    <string name="navigation_phone">Em “Mais” no celular</string>
+    <string name="navigation_reset">Usar ordem do servidor</string>
+    <string name="navigation_drag">Arrastar %1$s</string>
+    <string name="navigation_up">Mover %1$s para cima</string>
+    <string name="navigation_down">Mover %1$s para baixo</string>
+    <string name="navigation_retry">Não foi possível salvar. Tentar novamente</string>
+    <string name="funding_progress">%1$d%% da meta mensal</string>
+    <string name="funding_estimated">Os valores atuais são estimativas.</string>
+    <string name="funding_covered">A meta mensal foi atingida.</string>
+</resources>

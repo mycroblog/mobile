@@ -1,0 +1,21 @@
+<resources>
+    <string name="messages_title">Messages</string>
+    <string name="messages_new">Nouveau message</string>
+    <string name="messages_unread">Non lus</string>
+    <string name="messages_read">Marquer comme lu</string>
+    <string name="messages_hide">Masquer</string>
+    <string name="messages_confirm">Masquer cette conversation ?</string>
+    <string name="messages_none">Aucun message pour le moment</string>
+    <string name="messages_none_help">Les publications visibles uniquement par vous et les personnes que vous mentionnez apparaissent ici.</string>
+    <string name="messages_confirm_help">Elle réapparaîtra à l’arrivée d’un nouveau message.</string>
+    <string name="messages_alone">Vous uniquement</string>
+    <string name="messages_you">"Vous : "</string>
+    <string name="messages_sending">Envoi…</string>
+    <string name="messages_unsent">Non envoyé</string>
+    <string name="messages_media">Pièce jointe</string>
+    <string name="messages_retry">Réessayer</string>
+    <string name="messages_edit">Modifier</string>
+    <string name="messages_discard">Abandonner</string>
+    <string name="messages_discard_question">Abandonner ce message ?</string>
+    <string name="messages_queue_failed">L’opération a échoué. Réessayez.</string>
+</resources>

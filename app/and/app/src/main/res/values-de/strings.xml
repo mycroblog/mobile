@@ -1,0 +1,44 @@
+<resources>
+    <string name="app_name">mycroblog</string>
+    <string name="destination_home">Startseite</string>
+    <string name="destination_local">Lokal</string>
+    <string name="destination_federated">Föderiert</string>
+    <string name="destination_notifications">Benachrichtigungen</string>
+    <plurals name="notification_count">
+        <item quantity="one">%1$d ungelesene Benachrichtigung</item>
+        <item quantity="other">%1$d ungelesene Benachrichtigungen</item>
+    </plurals>
+    <string name="notification_many">99+</string>
+    <string name="destination_search">Suche</string>
+    <string name="destination_messages">Nachrichten</string>
+    <string name="destination_profile">Profil</string>
+    <string name="destination_bookmarks">Lesezeichen</string>
+    <string name="destination_settings">Kontoeinstellungen</string>
+    <string name="destination_more">Mehr</string>
+    <string name="sign_in_denied">Die Anmeldung wurde auf dem Server abgelehnt.</string>
+    <string name="sign_in_no_browser">Die Anmeldeseite des Servers konnte nicht geöffnet werden. Installiere oder aktualisiere einen Browser wie Chrome und versuche es erneut.</string>
+    <string name="sign_in_mismatch">Die Antwort des Servers passt nicht zu dieser Anmeldung. Melde dich noch einmal an.</string>
+    <string name="sign_in_no_answer">Der Server antwortet nicht. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="sign_in_refused">Der Server hat die Anmeldung abgelehnt. Versuche es später erneut.</string>
+    <string name="sign_in_refused_reason">Der Server hat die Anmeldung abgelehnt: %1$s</string>
+    <string name="share_choose_account">Konto zum Posten wählen</string>
+    <string name="share_open">mycroblog öffnen</string>
+    <string name="share_sign_in_again">Erneut anmelden</string>
+    <string name="share_close">Schließen</string>
+    <string name="share_sign_in">Melde dich bei mycroblog an, bevor du etwas teilst.</string>
+    <string name="share_invalid">Der geteilte Inhalt konnte nicht geöffnet werden. Teile Text, einen Link oder bis zu vier Bilder, Videos oder Audiodateien.</string>
+    <string name="share_too_large">Geteilte Dateien dürfen zusammen höchstens 512 MiB groß sein. Wähle kleinere Dateien und teile sie erneut.</string>
+    <string name="destination_events">Events</string>
+    <string name="destination_voice">Sprachchat</string>
+    <plurals name="message_count">
+        <item quantity="one">%1$d Unterhaltung mit ungelesenen Nachrichten</item>
+        <item quantity="other">%1$d Unterhaltungen mit ungelesenen Nachrichten</item>
+    </plurals>
+    <string name="sign_in_not_saved">Das Konto konnte auf diesem Gerät nicht gespeichert werden. Gib Speicherplatz frei und melde dich dann erneut an.</string>
+    <string name="sign_in_unread_title">Du bist bei %1$s angemeldet, aber dein Konto konnte nicht geladen werden</string>
+    <string name="sign_in_retry">Erneut versuchen</string>
+    <string name="sign_in_expired_title">Erneut anmelden</string>
+    <string name="sign_in_expired_message">Deine Anmeldung bei %1$s ist abgelaufen, und du erhältst von dort keine Benachrichtigungen mehr.</string>
+    <string name="sign_in_again">Anmelden</string>
+    <string name="sign_in_later">Später</string>
+</resources>

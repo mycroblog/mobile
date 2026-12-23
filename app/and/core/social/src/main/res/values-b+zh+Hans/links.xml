@@ -1,0 +1,5 @@
+<resources>
+    <string name="social_copy_link">复制链接</string>
+    <string name="social_open_link">打开原帖</string>
+    <string name="social_browser_missing">没有可用于打开此链接的浏览器。</string>
+</resources>

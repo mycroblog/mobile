@@ -1,0 +1,9 @@
+<resources>
+    <string name="community_history">Alle Ankündigungen</string>
+    <string name="community_end">Enddatum · %1$s</string>
+    <string name="community_ended">Beendet</string>
+    <string name="community_revised">Aktualisiert: %1$s</string>
+    <string name="community_federation">Dein Server erlaubt es nicht, neuen Konten auf anderen Servern zu folgen.</string>
+    <string name="community_hide_boosts">Boosts auf der Startseite ausblenden</string>
+    <string name="community_show_boosts">Boosts auf der Startseite anzeigen</string>
+</resources>

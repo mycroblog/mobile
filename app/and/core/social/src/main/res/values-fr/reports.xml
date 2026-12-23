@@ -1,0 +1,18 @@
+<resources>
+    <string name="report_account">Signaler le compte</string>
+    <string name="report_post">Signaler la publication</string>
+    <string name="report_voice">Signaler le salon vocal</string>
+    <string name="report_event">Signaler l’événement</string>
+    <string name="report_privacy">La modération de votre serveur recevra ce signalement. La personne signalée ne connaîtra pas votre identité.</string>
+    <string name="report_reload">Impossible de charger les règles du serveur. Réessayer</string>
+    <string name="report_spam">Spam</string>
+    <string name="report_legal">Contenu illégal</string>
+    <string name="report_violation">Infraction aux règles du serveur</string>
+    <string name="report_other">Autre</string>
+    <string name="report_include">Publications à inclure (20 max.)</string>
+    <string name="report_forward">Transmettre aussi votre commentaire et les publications sélectionnées à %1$s, sans votre nom</string>
+    <string name="report_comment">Commentaire (facultatif)</string>
+    <string name="report_submit">Envoyer le signalement</string>
+    <string name="report_success">Votre signalement a été envoyé.</string>
+    <string name="report_load_error">Impossible de charger plus de publications.</string>
+</resources>

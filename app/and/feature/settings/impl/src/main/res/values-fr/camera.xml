@@ -1,0 +1,7 @@
+<resources>
+    <string name="login_scan">Scanner le code QR</string>
+    <string name="login_scan_help">Dirigez l’appareil photo vers un code QR de connexion mycroblog.</string>
+    <string name="login_scan_invalid">Ceci n’est pas un code QR de connexion mycroblog.</string>
+    <string name="login_scan_unavailable">L’appareil photo n’est pas disponible. Réessayez ou saisissez l’adresse du serveur.</string>
+    <string name="login_scan_retry">Réessayer</string>
+</resources>

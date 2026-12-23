@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_switch_account">切换账号</string>
+    <string name="reader_reply">回复</string>
+    <string name="reader_new_post">新帖子</string>
+</resources>

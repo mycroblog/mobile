@@ -93,7 +93,7 @@
     <string name="domains_empty">No muted domains</string>
     <string name="domains_explain">You do not see posts from accounts of a muted domain, or notifications by them.</string>
     <string name="domains_label">Domain</string>
-    <string name="domains_hint">Such as social.example. Its subdomains are muted too.</string>
+    <string name="domains_hint">Such as example.social. Its subdomains are muted too.</string>
     <string name="domains_wrong">Enter only the domain, such as example.social.</string>
     <string name="domains_mute">Mute</string>
     <string name="domains_unmute">Unmute %1$s</string>

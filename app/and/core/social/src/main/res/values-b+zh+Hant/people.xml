@@ -1,0 +1,5 @@
+<resources>
+    <string name="people_search">搜尋這個伺服器上的使用者</string>
+    <string name="people_none">找不到任何人</string>
+    <string name="people_none_hint">請檢查拼字。只能邀請這個伺服器上的使用者。</string>
+</resources>

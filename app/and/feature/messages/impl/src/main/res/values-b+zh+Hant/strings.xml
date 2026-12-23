@@ -1,0 +1,21 @@
+<resources>
+    <string name="messages_title">訊息</string>
+    <string name="messages_new">新訊息</string>
+    <string name="messages_unread">未讀</string>
+    <string name="messages_read">標示為已讀</string>
+    <string name="messages_hide">隱藏</string>
+    <string name="messages_confirm">要隱藏這個對話嗎？</string>
+    <string name="messages_none">還沒有訊息</string>
+    <string name="messages_none_help">只有你和你提及的人看得到的貼文會顯示在這裡。</string>
+    <string name="messages_confirm_help">收到新訊息時會再次顯示。</string>
+    <string name="messages_alone">只有你</string>
+    <string name="messages_you">你：</string>
+    <string name="messages_sending">傳送中…</string>
+    <string name="messages_unsent">未傳送</string>
+    <string name="messages_media">附件</string>
+    <string name="messages_retry">再試一次</string>
+    <string name="messages_edit">編輯</string>
+    <string name="messages_discard">捨棄</string>
+    <string name="messages_discard_question">要捨棄這則訊息嗎？</string>
+    <string name="messages_queue_failed">操作未完成，請再試一次。</string>
+</resources>

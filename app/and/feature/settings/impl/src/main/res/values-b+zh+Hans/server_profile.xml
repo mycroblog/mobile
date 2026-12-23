@@ -1,0 +1,15 @@
+<resources>
+    <string name="about_since">始于 %1$s</string>
+    <string name="about_closure">服务器关闭</string>
+    <string name="about_closes">服务终止于 %1$s</string>
+    <string name="about_export">请在 %1$s 前导出</string>
+    <string name="about_rules">服务器规则</string>
+    <string name="about_contact">联系运营者</string>
+    <string name="about_policies">政策</string>
+    <string name="about_terms">服务条款</string>
+    <string name="about_privacy">隐私政策</string>
+    <string name="about_commerce">商业信息披露</string>
+    <string name="about_status">服务状态</string>
+    <string name="about_source">源代码</string>
+    <string name="about_version">软件版本 %1$s</string>
+</resources>

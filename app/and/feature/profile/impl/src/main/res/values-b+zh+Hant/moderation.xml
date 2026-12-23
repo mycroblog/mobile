@@ -1,0 +1,25 @@
+<resources>
+    <string name="moderation_history">管理紀錄</string>
+    <string name="moderation_refusal">遭拒的貼文</string>
+    <string name="moderation_post">貼文 %1$d</string>
+    <string name="moderation_appeal">申訴</string>
+    <string name="moderation_deadline">申訴期限：%1$s</string>
+    <string name="moderation_lifted">解除於 %1$s</string>
+    <string name="moderation_expires">%1$s 到期</string>
+    <string name="moderation_submit">提交申訴</string>
+    <string name="moderation_confirm">要提交這份申訴嗎？</string>
+    <string name="moderation_decision">決定 ID</string>
+    <string name="moderation_enter_id">請輸入寄件匣中拒絕通知所附的決定 ID。</string>
+    <string name="moderation_check">查詢申訴</string>
+    <string name="moderation_not_found">找不到針對此決定的申訴。</string>
+    <string name="moderation_content">原始貼文</string>
+    <string name="moderation_comment">留言（選填）</string>
+    <string name="moderation_reason">申訴理由</string>
+    <string name="moderation_once">你只能申訴一次。管理員會收到你提交的內容。</string>
+    <string name="moderation_result">申訴 · %1$s</string>
+    <string name="moderation_submitted">提交於 %1$s</string>
+    <string name="moderation_decided">決定於 %1$s</string>
+    <string name="moderation_overturned">你可以再次發布貼文了。原始貼文並未發布。</string>
+    <string name="moderation_empty">你的帳號沒有任何處分</string>
+    <string name="moderation_close">關閉</string>
+</resources>

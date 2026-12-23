@@ -1,0 +1,572 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>#%@ · %lld posts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>#%@ · %#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de publications</string>
+			<key>one</key>
+			<string>%lld publication</string>
+			<key>other</key>
+			<string>%lld publications</string>
+		</dict>
+	</dict>
+	<key>%@ and %lld more boosted your post</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ et %#@n2@ ont boosté votre publication</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld d’autres personnes</string>
+			<key>one</key>
+			<string>%lld autre personne</string>
+			<key>other</key>
+			<string>%lld autres personnes</string>
+		</dict>
+	</dict>
+	<key>%@ and %lld more favourited your post</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ et %#@n2@ ont ajouté votre publication à leurs favoris</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld d’autres personnes</string>
+			<key>one</key>
+			<string>%lld autre personne</string>
+			<key>other</key>
+			<string>%lld autres personnes</string>
+		</dict>
+	</dict>
+	<key>%lld attachments</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de pièces jointes</string>
+			<key>one</key>
+			<string>%lld pièce jointe</string>
+			<key>other</key>
+			<string>%lld pièces jointes</string>
+		</dict>
+	</dict>
+	<key>%lld drafts to finish</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de brouillons à terminer</string>
+			<key>one</key>
+			<string>%lld brouillon à terminer</string>
+			<key>other</key>
+			<string>%lld brouillons à terminer</string>
+		</dict>
+	</dict>
+	<key>%lld going</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de participations</string>
+			<key>one</key>
+			<string>%lld participation</string>
+			<key>other</key>
+			<string>%lld participations</string>
+		</dict>
+	</dict>
+	<key>%lld members</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de membres</string>
+			<key>one</key>
+			<string>%lld membre</string>
+			<key>other</key>
+			<string>%lld membres</string>
+		</dict>
+	</dict>
+	<key>%lld more attachments not shown</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld d’autres pièces jointes non affichées</string>
+			<key>one</key>
+			<string>%lld autre pièce jointe non affichée</string>
+			<key>other</key>
+			<string>%lld autres pièces jointes non affichées</string>
+		</dict>
+	</dict>
+	<key>%lld notifications from %lld accounts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@ de %#@n2@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de notifications</string>
+			<key>one</key>
+			<string>%lld notification</string>
+			<key>other</key>
+			<string>%lld notifications</string>
+		</dict>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de comptes</string>
+			<key>one</key>
+			<string>%lld compte</string>
+			<key>other</key>
+			<string>%lld comptes</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld going</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@ sur %lld</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de participations</string>
+			<key>one</key>
+			<string>%lld participation</string>
+			<key>other</key>
+			<string>%lld participations</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld people</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@ sur %lld</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de personnes</string>
+			<key>one</key>
+			<string>%lld personne</string>
+			<key>other</key>
+			<string>%lld personnes</string>
+		</dict>
+	</dict>
+	<key>%lld people</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de personnes</string>
+			<key>one</key>
+			<string>%lld personne</string>
+			<key>other</key>
+			<string>%lld personnes</string>
+		</dict>
+	</dict>
+	<key>%lld posts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de publications</string>
+			<key>one</key>
+			<string>%lld publication</string>
+			<key>other</key>
+			<string>%lld publications</string>
+		</dict>
+	</dict>
+	<key>%lld posts · %lld follow requests</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@ · %#@n2@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de publications</string>
+			<key>one</key>
+			<string>%lld publication</string>
+			<key>other</key>
+			<string>%lld publications</string>
+		</dict>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de demandes d’abonnement</string>
+			<key>one</key>
+			<string>%lld demande d’abonnement</string>
+			<key>other</key>
+			<string>%lld demandes d’abonnement</string>
+		</dict>
+	</dict>
+	<key>%lld results</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de résultats</string>
+			<key>one</key>
+			<string>%lld résultat</string>
+			<key>other</key>
+			<string>%lld résultats</string>
+		</dict>
+	</dict>
+	<key>%lld unsent posts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de publications non envoyées</string>
+			<key>one</key>
+			<string>%lld publication non envoyée</string>
+			<key>other</key>
+			<string>%lld publications non envoyées</string>
+		</dict>
+	</dict>
+	<key>%lld votes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de votes</string>
+			<key>one</key>
+			<string>%lld vote</string>
+			<key>other</key>
+			<string>%lld votes</string>
+		</dict>
+	</dict>
+	<key>%lld waiting notifications</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de notifications retenues</string>
+			<key>one</key>
+			<string>%lld notification retenue</string>
+			<key>other</key>
+			<string>%lld notifications retenues</string>
+		</dict>
+	</dict>
+	<key>After ^[%lld day](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Après %#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de jours</string>
+			<key>one</key>
+			<string>%lld jour</string>
+			<key>other</key>
+			<string>%lld jours</string>
+		</dict>
+	</dict>
+	<key>Post retention limit: %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Durée maximale de conservation : %#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de jours</string>
+			<key>one</key>
+			<string>%lld jour</string>
+			<key>other</key>
+			<string>%lld jours</string>
+		</dict>
+	</dict>
+	<key>Sending %lld posts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Envoi de %#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de publications</string>
+			<key>one</key>
+			<string>%lld publication</string>
+			<key>other</key>
+			<string>%lld publications</string>
+		</dict>
+	</dict>
+	<key>The server asked to wait %lld seconds before trying again.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Le serveur demande d’attendre %#@n1@ avant de réessayer.</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de secondes</string>
+			<key>one</key>
+			<string>%lld seconde</string>
+			<key>other</key>
+			<string>%lld secondes</string>
+		</dict>
+	</dict>
+	<key>Try again in %lld seconds.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Réessayez dans %#@n1@.</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de secondes</string>
+			<key>one</key>
+			<string>%lld seconde</string>
+			<key>other</key>
+			<string>%lld secondes</string>
+		</dict>
+	</dict>
+	<key>With at least ^[%lld boost](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Avec au moins %#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de boosts</string>
+			<key>one</key>
+			<string>%lld boost</string>
+			<key>other</key>
+			<string>%lld boosts</string>
+		</dict>
+	</dict>
+	<key>With at least ^[%lld favourite](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Avec au moins %#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de favoris</string>
+			<key>one</key>
+			<string>%lld favori</string>
+			<key>other</key>
+			<string>%lld favoris</string>
+		</dict>
+	</dict>
+	<key>Your profile shows up to %lld hashtags.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Votre profil affiche jusqu’à %#@n1@.</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de hashtags</string>
+			<key>one</key>
+			<string>%lld hashtag</string>
+			<key>other</key>
+			<string>%lld hashtags</string>
+		</dict>
+	</dict>
+	<key>^[%lld boost](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de boosts</string>
+			<key>one</key>
+			<string>%lld boost</string>
+			<key>other</key>
+			<string>%lld boosts</string>
+		</dict>
+	</dict>
+	<key>^[%lld day](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de jours</string>
+			<key>one</key>
+			<string>%lld jour</string>
+			<key>other</key>
+			<string>%lld jours</string>
+		</dict>
+	</dict>
+	<key>^[%lld favourite](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de favoris</string>
+			<key>one</key>
+			<string>%lld favori</string>
+			<key>other</key>
+			<string>%lld favoris</string>
+		</dict>
+	</dict>
+	<key>^[%lld reply](inflect: true)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de réponses</string>
+			<key>one</key>
+			<string>%lld réponse</string>
+			<key>other</key>
+			<string>%lld réponses</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

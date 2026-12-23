@@ -1,0 +1,30 @@
+<resources>
+    <string name="settings_title">Ajustes de la app</string>
+    <string name="settings_server_section">Servidor</string>
+    <string name="settings_change_server">Cambiar servidor</string>
+    <string name="settings_choose_server">Elegir un servidor</string>
+    <string name="settings_no_server">Ningún servidor elegido</string>
+    <string name="settings_add_account">Añadir una cuenta</string>
+    <string name="settings_account_needs_sign_in">%1$s · Vuelve a iniciar sesión</string>
+    <string name="settings_account_options">Opciones de %1$s</string>
+    <string name="settings_sign_out">Cerrar sesión</string>
+    <string name="settings_sign_out_title">¿Cerrar la sesión de %1$s?</string>
+    <string name="settings_sign_out_message">Al cerrar sesión se eliminan de este dispositivo los borradores, las publicaciones sin enviar, las acciones pendientes y las publicaciones guardadas de esta cuenta. También se detienen las notificaciones. Puedes volver a iniciar sesión más tarde.</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="choose_server_title">Elegir un servidor</string>
+    <string name="choose_server_address_label">Dirección del servidor</string>
+    <string name="choose_server_address_hint">example.social</string>
+    <string name="choose_server_look_up">Buscar</string>
+    <string name="choose_server_invalid_address">Escribe la dirección de un servidor, por ejemplo, example.social.</string>
+    <string name="choose_server_looking_up">Buscando %1$s…</string>
+    <string name="choose_server_no_answer">No se pudo conectar con %1$s. Comprueba la dirección y tu conexión.</string>
+    <string name="choose_server_local_network_denied">%1$s está en tu red local y esta app necesita el permiso “Dispositivos cercanos” para conectarse. Abre los ajustes de la app, elige “Permisos”, luego “Dispositivos cercanos”, y permítelo. Después, inténtalo de nuevo.</string>
+    <string name="choose_server_open_app_settings">Abrir ajustes de la app</string>
+    <string name="choose_server_not_mycroblog">%1$s no es un servidor de mycroblog.</string>
+    <string name="choose_server_problem">No se pudo leer %1$s: %2$s</string>
+    <string name="choose_server_try_again">Reintentar</string>
+    <string name="choose_server_read">Explorar sin cuenta</string>
+    <string name="choose_server_sign_in">Iniciar sesión</string>
+    <string name="choose_server_signing_in">Iniciando sesión…</string>
+    <string name="settings_sign_out_failed">No se pudo cerrar sesión: el almacenamiento de este dispositivo rechazó el cambio. Tu sesión sigue abierta. Inténtalo de nuevo.</string>
+</resources>

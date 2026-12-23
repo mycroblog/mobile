@@ -1,0 +1,51 @@
+<resources>
+    <string name="placeholder_signed_out">Cette fonction nécessite un compte. Connectez-vous à ce serveur pour l’utiliser.</string>
+    <string name="placeholder_sign_in">Se connecter</string>
+    <string name="placeholder_no_server">Cette fonction nécessite un compte. Choisissez un serveur auquel vous connecter.</string>
+    <string name="placeholder_choose_server">Choisir un serveur</string>
+    <string name="navigate_up">Remonter d’un niveau</string>
+    <string name="post_boosted_by">Boost de %1$s</string>
+    <string name="post_edited">Modifié</string>
+    <string name="post_show_more">Afficher la publication</string>
+    <string name="post_show_less">Masquer la publication</string>
+    <string name="post_show_media">Afficher le média sensible</string>
+    <string name="post_hide_media">Masquer le média sensible</string>
+    <string name="post_content_warning">Avertissement de contenu</string>
+    <string name="post_unshown_content">Cette publication contient des éléments que l’app n’affiche pas encore.</string>
+    <string name="post_open_on_server">Ouvrir la publication</string>
+    <string name="post_open_thread">ouvrir la publication</string>
+    <string name="post_open_media">afficher en plein écran</string>
+    <string name="post_reply_level">Réponse, niveau %1$d</string>
+    <plurals name="post_media_hidden">
+        <item quantity="one">%1$d pièce jointe sensible masquée</item>
+        <item quantity="many">%1$d de pièces jointes sensibles masquées</item>
+        <item quantity="other">%1$d pièces jointes sensibles masquées</item>
+    </plurals>
+    <string name="post_media_image">Image</string>
+    <string name="post_media_gifv">Image animée</string>
+    <string name="post_media_video">Vidéo</string>
+    <string name="post_media_audio">Audio</string>
+    <string name="post_media_unknown">Pièce jointe</string>
+    <string name="post_media_described">%1$s : %2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="one">%1$d autre pièce jointe n’est pas affichée</item>
+        <item quantity="many">%1$d d’autres pièces jointes ne sont pas affichées</item>
+        <item quantity="other">%1$d autres pièces jointes ne sont pas affichées</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="one">%1$d réponse</item>
+        <item quantity="many">%1$d de réponses</item>
+        <item quantity="other">%1$d réponses</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="one">%1$d boost</item>
+        <item quantity="many">%1$d de boosts</item>
+        <item quantity="other">%1$d boosts</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="one">%1$d favori</item>
+        <item quantity="many">%1$d de favoris</item>
+        <item quantity="other">%1$d favoris</item>
+    </plurals>
+    <string name="post_filtered">Correspond au filtre : %1$s</string>
+</resources>

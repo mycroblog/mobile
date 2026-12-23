@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_switch_account">Trocar de conta</string>
+    <string name="reader_reply">Responder</string>
+    <string name="reader_new_post">Novo post</string>
+</resources>

@@ -1,0 +1,46 @@
+<resources>
+    <string name="placeholder_signed_out">Dafür brauchst du ein Konto. Melde dich bei diesem Server an.</string>
+    <string name="placeholder_sign_in">Anmelden</string>
+    <string name="placeholder_no_server">Dafür brauchst du ein Konto. Wähle einen Server, bei dem du dich anmelden möchtest.</string>
+    <string name="placeholder_choose_server">Server wählen</string>
+    <string name="navigate_up">Nach oben navigieren</string>
+    <string name="post_boosted_by">%1$s hat geboostet</string>
+    <string name="post_edited">Bearbeitet</string>
+    <string name="post_show_more">Beitrag anzeigen</string>
+    <string name="post_show_less">Beitrag ausblenden</string>
+    <string name="post_show_media">Sensible Medien anzeigen</string>
+    <string name="post_hide_media">Sensible Medien ausblenden</string>
+    <string name="post_content_warning">Inhaltswarnung</string>
+    <string name="post_unshown_content">Dieser Beitrag enthält etwas, das die App noch nicht anzeigen kann.</string>
+    <string name="post_open_on_server">Beitrag öffnen</string>
+    <string name="post_open_thread">Beitrag öffnen</string>
+    <string name="post_open_media">Im Vollbild ansehen</string>
+    <string name="post_reply_level">Antwort, Ebene %1$d</string>
+    <plurals name="post_media_hidden">
+        <item quantity="one">%1$d sensibler Anhang ausgeblendet</item>
+        <item quantity="other">%1$d sensible Anhänge ausgeblendet</item>
+    </plurals>
+    <string name="post_media_image">Bild</string>
+    <string name="post_media_gifv">Animiertes Bild</string>
+    <string name="post_media_video">Video</string>
+    <string name="post_media_audio">Audio</string>
+    <string name="post_media_unknown">Anhang</string>
+    <string name="post_media_described">%1$s: %2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="one">%1$d weiterer Anhang wird nicht angezeigt</item>
+        <item quantity="other">%1$d weitere Anhänge werden nicht angezeigt</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="one">%1$d Antwort</item>
+        <item quantity="other">%1$d Antworten</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="one">%1$d Boost</item>
+        <item quantity="other">%1$d Boosts</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="one">%1$d Favorit</item>
+        <item quantity="other">%1$d Favoriten</item>
+    </plurals>
+    <string name="post_filtered">Entspricht dem Filter: %1$s</string>
+</resources>

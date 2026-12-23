@@ -1,0 +1,18 @@
+<resources>
+    <string name="report_account">Konto melden</string>
+    <string name="report_post">Beitrag melden</string>
+    <string name="report_voice">Sprachraum melden</string>
+    <string name="report_event">Event melden</string>
+    <string name="report_privacy">Die Meldung geht an die Moderation deines Servers. Die gemeldete Person erfährt nicht, wer sie gemeldet hat.</string>
+    <string name="report_reload">Die Serverregeln konnten nicht geladen werden. Wiederholen</string>
+    <string name="report_spam">Spam</string>
+    <string name="report_legal">Illegale Inhalte</string>
+    <string name="report_violation">Verstoß gegen Serverregeln</string>
+    <string name="report_other">Sonstiges</string>
+    <string name="report_include">Beiträge beifügen (bis zu 20)</string>
+    <string name="report_forward">Kommentar und ausgewählte Beiträge ohne deinen Namen auch an %1$s weiterleiten</string>
+    <string name="report_comment">Kommentar (optional)</string>
+    <string name="report_submit">Meldung senden</string>
+    <string name="report_success">Deine Meldung wurde gesendet.</string>
+    <string name="report_load_error">Weitere Beiträge konnten nicht geladen werden.</string>
+</resources>

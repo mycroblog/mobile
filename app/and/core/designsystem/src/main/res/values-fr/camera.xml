@@ -1,0 +1,4 @@
+<resources>
+    <string name="camera_permission_message">Pour utiliser l’appareil photo, autorisez-en l’accès dans les paramètres de l’app.</string>
+    <string name="camera_open_settings">Ouvrir les paramètres</string>
+</resources>

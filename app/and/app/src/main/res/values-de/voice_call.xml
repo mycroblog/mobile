@@ -1,0 +1,8 @@
+<resources>
+    <string name="call_channel">Aktive Sprachchats</string>
+    <string name="call_title">Sprachchat läuft</string>
+    <string name="call_live">Mikrofon an</string>
+    <string name="call_listening">Mikrofon aus</string>
+    <string name="call_mute">Stummschalten</string>
+    <string name="call_unmute">Mikrofon einschalten</string>
+</resources>

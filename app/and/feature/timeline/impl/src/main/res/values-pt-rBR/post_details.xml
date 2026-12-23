@@ -1,0 +1,36 @@
+<resources>
+    <string name="post_pin">Fixar no perfil</string>
+    <string name="post_unpin">Desafixar do perfil</string>
+    <string name="post_mute">Silenciar thread</string>
+    <string name="post_unmute">Deixar de silenciar thread</string>
+    <string name="post_unreact">Remover sua reação %1$s</string>
+    <string name="post_reactions">Reações</string>
+    <string name="post_history">Histórico de edições</string>
+    <string name="post_translate">Traduzir</string>
+    <string name="post_translate_info">Seu servidor pode enviar o texto a um serviço de tradução. Há limites mensais.</string>
+    <string name="post_quoted">Ver post citado</string>
+    <string name="post_quotes">Citações</string>
+    <string name="post_revoke">Revogar aprovação</string>
+    <string name="post_revoke_question">Remover seu post desta citação?</string>
+    <string name="post_details_empty">Nada para mostrar</string>
+    <string name="post_details_show">Mostrar conteúdo</string>
+    <string name="post_policy">Configurações de interação</string>
+    <string name="post_policy_reply">Respostas</string>
+    <string name="post_policy_boost">Impulsos</string>
+    <string name="post_policy_quote">Citações</string>
+    <string name="post_policy_automatic">Permitir automaticamente</string>
+    <string name="post_policy_manual">Exigir aprovação</string>
+    <string name="post_policy_none">Ninguém mais</string>
+    <string name="post_policy_nobody">Só eu</string>
+    <string name="post_policy_mentioned">Contas mencionadas</string>
+    <string name="post_policy_followers">Seguidores e pessoas mencionadas</string>
+    <string name="post_policy_everyone">Todas as pessoas que podem ver este post</string>
+    <string name="post_policy_note">As aprovações existentes continuam valendo. Contas mencionadas sempre podem responder.</string>
+    <string name="post_quoted_muted">Ver citação de uma conta silenciada</string>
+    <string name="post_quoted_blocked">Ver citação de uma conta bloqueada</string>
+    <string name="post_quoted_domain">Ver citação de um servidor bloqueado</string>
+    <string name="post_reactions_all">Tudo</string>
+    <string name="post_translate_to">Traduzir para %1$s</string>
+    <string name="post_translated">%1$s para %2$s</string>
+    <string name="post_translated_to">Traduzido para %1$s</string>
+</resources>

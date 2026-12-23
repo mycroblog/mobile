@@ -1,0 +1,30 @@
+<resources>
+    <string name="settings_title">应用设置</string>
+    <string name="settings_server_section">服务器</string>
+    <string name="settings_change_server">更换服务器</string>
+    <string name="settings_choose_server">选择服务器</string>
+    <string name="settings_no_server">未选择服务器</string>
+    <string name="settings_add_account">添加账号</string>
+    <string name="settings_account_needs_sign_in">%1$s · 重新登录</string>
+    <string name="settings_account_options">%1$s 的选项</string>
+    <string name="settings_sign_out">退出登录</string>
+    <string name="settings_sign_out_title">退出登录 %1$s？</string>
+    <string name="settings_sign_out_message">退出登录会从此设备移除该账号的草稿、未发送的帖子、待处理的操作和已保存的帖子，通知也会停止。你可以稍后重新登录。</string>
+    <string name="settings_cancel">取消</string>
+    <string name="choose_server_title">选择服务器</string>
+    <string name="choose_server_address_label">服务器地址</string>
+    <string name="choose_server_address_hint">example.social</string>
+    <string name="choose_server_look_up">查找</string>
+    <string name="choose_server_invalid_address">请输入服务器地址，例如 example.social。</string>
+    <string name="choose_server_looking_up">正在查找 %1$s…</string>
+    <string name="choose_server_no_answer">无法连接 %1$s。请检查地址和网络连接。</string>
+    <string name="choose_server_local_network_denied">%1$s 位于你的本地网络中，本应用需要“附近的设备”权限才能连接。请打开应用设置，依次选择“权限”和“附近的设备”并允许访问，然后重试。</string>
+    <string name="choose_server_open_app_settings">打开应用设置</string>
+    <string name="choose_server_not_mycroblog">%1$s 不是 mycroblog 服务器。</string>
+    <string name="choose_server_problem">无法读取 %1$s：%2$s</string>
+    <string name="choose_server_try_again">重试</string>
+    <string name="choose_server_read">以访客身份浏览</string>
+    <string name="choose_server_sign_in">登录</string>
+    <string name="choose_server_signing_in">正在登录…</string>
+    <string name="settings_sign_out_failed">无法退出登录：此设备的存储空间未能保存更改。你仍处于登录状态，请重试。</string>
+</resources>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="moderation_history">Historial de moderación</string>
+    <string name="moderation_refusal">Publicación rechazada</string>
+    <string name="moderation_post">Publicación %1$d</string>
+    <string name="moderation_appeal">Apelar</string>
+    <string name="moderation_deadline">Plazo para apelar: %1$s</string>
+    <string name="moderation_lifted">Levantada: %1$s</string>
+    <string name="moderation_expires">Caduca: %1$s</string>
+    <string name="moderation_submit">Enviar apelación</string>
+    <string name="moderation_confirm">¿Enviar esta apelación?</string>
+    <string name="moderation_decision">ID de la decisión</string>
+    <string name="moderation_enter_id">Escribe el ID de la decisión que aparece en el rechazo, en tu bandeja de salida.</string>
+    <string name="moderation_check">Consultar apelación</string>
+    <string name="moderation_not_found">No se encontró ninguna apelación para esta decisión.</string>
+    <string name="moderation_content">Publicación original</string>
+    <string name="moderation_comment">Comentario (opcional)</string>
+    <string name="moderation_reason">Motivo de la apelación</string>
+    <string name="moderation_once">Solo puedes apelar una vez. El equipo de moderación recibirá el texto que envíes.</string>
+    <string name="moderation_result">Apelación · %1$s</string>
+    <string name="moderation_submitted">Enviada: %1$s</string>
+    <string name="moderation_decided">Decidida: %1$s</string>
+    <string name="moderation_overturned">Puedes volver a publicar. La publicación original no se publicó.</string>
+    <string name="moderation_empty">No hay medidas sobre tu cuenta</string>
+    <string name="moderation_close">Cerrar</string>
+</resources>

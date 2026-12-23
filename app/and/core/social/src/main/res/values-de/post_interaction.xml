@@ -1,0 +1,13 @@
+<resources>
+    <string name="inline_emoji_search">Suchen oder Emoji eingeben</string>
+    <string name="inline_emoji_failed">Die Emojis des Servers konnten nicht geladen werden</string>
+    <string name="inline_reply">Antworten</string>
+    <string name="inline_react">Reagieren</string>
+    <string name="inline_quote">Zitieren</string>
+    <string name="inline_favourite">Favorisieren</string>
+    <string name="inline_unfavourite">Aus Favoriten entfernen</string>
+    <string name="inline_boost">Boosten</string>
+    <string name="inline_unboost">Boost zurücknehmen</string>
+    <string name="inline_bookmark">Lesezeichen setzen</string>
+    <string name="inline_unbookmark">Lesezeichen entfernen</string>
+</resources>

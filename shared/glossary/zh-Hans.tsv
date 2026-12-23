@@ -1,0 +1,69 @@
+post (noun)	帖子	量词：条
+post (verb)	发布	通知中用“发布了新帖子”
+reply	回复
+boost	转发
+favourite	喜欢	动词和名词相同；撤销为“取消喜欢”
+bookmark	书签	动词为“加入书签”
+reaction	表情回应	按钮和动词用“回应”
+quote	引用
+thread	讨论串
+timeline	时间线
+Home	首页
+Local	本站	与“跨站”相对
+Federated	跨站
+follow	关注
+follower	关注者
+following	正在关注
+follow request	关注请求
+mute	静音	人、服务器、讨论串和麦克风通用；“隐藏”只用于 hide
+block	屏蔽
+report	举报
+list	列表
+hashtag	话题标签
+mention	提及
+notification	通知
+direct message / message	私信
+conversation	对话
+draft	草稿
+poll	投票
+vote	投票	计数用“票”
+content warning	内容警告
+sensitive media	敏感媒体
+attachment	附件
+alt text	媒体描述	界面中的说法是 media description
+article	文章
+event	活动
+organizer	组织者	co-organizer 为“共同组织者”
+attendee	参加者	语音房间的 participant 为“参与者”
+RSVP going / maybe / not going	参加 / 待定 / 不参加	回答本身称“答复”；日期投票的 yes / no 为“可以 / 不行”
+voice room	语音房间	voice chat 为“语音聊天”
+speaker	发言者	音频输出设备为“扬声器”
+listener	听众
+host	主持人	co-host 为“联合主持人”
+moderator	管理员	staff / operators 为“运营人员”
+server	服务器
+account	账号
+profile	个人资料
+handle	用户名
+sign in	登录
+sign out	退出登录
+public	公开
+unlisted	悄悄公开	沿用 Mastodon 简体中文的说法
+followers only	仅关注者
+supporter plan	赞助方案	supporter 为“赞助者”
+interaction request	互动请求
+pin	置顶
+community	社区
+feed	订阅源
+emoji	表情
+filter	过滤器
+appeal	申诉
+visibility / audience	可见范围
+outbox	发件箱
+schedule	定时发布
+badge	徽章
+alias	别名
+approve / decline	批准 / 拒绝
+suspend	封禁
+limit / restrict	限制	状态为“受限”
+server closure	服务器关闭

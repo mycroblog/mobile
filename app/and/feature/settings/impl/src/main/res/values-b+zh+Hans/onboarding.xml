@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">欢迎使用 mycroblog</string>
+    <string name="onboarding_help">输入服务器地址即可登录，或以访客身份浏览公共时间线。你也可以粘贴 mycroblog 登录链接。</string>
+    <string name="login_review_title">核对服务器</string>
+    <string name="login_review_action">核对登录链接</string>
+    <string name="login_review_existing">你已登录 %1$s。要切换到此账号吗？</string>
+    <string name="login_review_server">仅在你信任此服务器时才继续。登录页面将在浏览器中打开。</string>
+    <string name="login_review_hint">此用户名仅为建议。如果你信任此服务器，请继续在浏览器中使用电子邮件登录。</string>
+    <string name="onboarding_login_required">登录后即可阅读此服务器上的时间线。</string>
+</resources>

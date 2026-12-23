@@ -1,0 +1,4 @@
+<resources>
+    <string name="camera_permission_message">Erlaube in den App-Einstellungen den Kamerazugriff, um die Kamera zu verwenden.</string>
+    <string name="camera_open_settings">Einstellungen öffnen</string>
+</resources>

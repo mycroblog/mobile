@@ -69,7 +69,7 @@ struct CallBar: View {
     @ViewBuilder private var microphone: some View {
         Group {
             if call.mic {
-                Button("Mute", systemImage: "mic.fill") { call.microphone(false) }.foregroundStyle(.green)
+                Button("microphone.mute", systemImage: "mic.fill") { call.microphone(false) }.foregroundStyle(.green)
             } else {
                 Image(systemName: "mic.slash.fill").foregroundStyle(.secondary).accessibilityLabel("Microphone off")
             }

@@ -1,0 +1,16 @@
+<resources>
+    <string name="reaction_add">用 %1$s 回应</string>
+    <string name="reaction_undo">撤销回应 %1$s</string>
+    <string name="quote_waiting">等待引用获批</string>
+    <string name="quote_denied">引用未获批准</string>
+    <string name="quote_deleted">被引用的帖子已删除</string>
+    <string name="quote_unavailable">被引用的帖子无法查看</string>
+    <string name="quote_muted">显示已静音账号的引用</string>
+    <string name="quote_domain">显示已静音服务器的引用</string>
+    <string name="quote_filtered">显示被过滤的引用 · %1$s</string>
+    <string name="quote_warning">显示引用 · %1$s</string>
+    <string name="quote_sensitive">显示敏感引用</string>
+    <string name="quote_media">附件：%1$d</string>
+    <string name="quote_open">打开被引用的帖子</string>
+    <string name="post_open_profile">打开个人资料</string>
+</resources>

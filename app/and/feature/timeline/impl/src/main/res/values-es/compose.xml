@@ -1,0 +1,28 @@
+<resources>
+    <string name="compose_new">Nueva publicación</string>
+    <string name="compose_reply">Responder</string>
+    <string name="compose_send">Publicar</string>
+    <string name="compose_body">Texto de la publicación</string>
+    <string name="compose_reply_to">En respuesta a %1$s</string>
+    <string name="compose_warning">Advertencia de contenido</string>
+    <string name="compose_language">Idioma</string>
+    <string name="compose_language_none">Sin definir</string>
+    <string name="compose_audience">Visibilidad</string>
+    <string name="compose_public">Público</string>
+    <string name="compose_local">Local</string>
+    <string name="compose_unlisted">No listado</string>
+    <string name="compose_private">Seguidores</string>
+    <string name="compose_direct">Cuentas mencionadas</string>
+    <string name="compose_attach">Añadir multimedia</string>
+    <string name="compose_description">Descripción del archivo</string>
+    <string name="compose_sensitive">Multimedia sensible</string>
+    <string name="compose_unsent">Sin enviar</string>
+    <string name="compose_sending">Enviando…</string>
+    <string name="compose_discard">Descartar</string>
+    <string name="compose_retry">Reintentar</string>
+    <string name="compose_read_error">No se pudo cargar este borrador.</string>
+    <string name="compose_write_error">No se pudieron guardar los cambios. Inténtalo de nuevo antes de salir.</string>
+    <string name="compose_queue_error">No se pudo actualizar la bandeja de salida.</string>
+    <string name="compose_attach_error">No se pudo adjuntar el archivo. Elige una imagen, un video o un archivo de audio.</string>
+    <string name="compose_max">Una publicación puede tener hasta cuatro archivos adjuntos.</string>
+</resources>

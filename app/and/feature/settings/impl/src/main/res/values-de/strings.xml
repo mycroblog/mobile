@@ -1,0 +1,30 @@
+<resources>
+    <string name="settings_title">App-Einstellungen</string>
+    <string name="settings_server_section">Server</string>
+    <string name="settings_change_server">Server wechseln</string>
+    <string name="settings_choose_server">Server wählen</string>
+    <string name="settings_no_server">Kein Server gewählt</string>
+    <string name="settings_add_account">Konto hinzufügen</string>
+    <string name="settings_account_needs_sign_in">%1$s · Erneut anmelden</string>
+    <string name="settings_account_options">Optionen für %1$s</string>
+    <string name="settings_sign_out">Abmelden</string>
+    <string name="settings_sign_out_title">Von %1$s abmelden?</string>
+    <string name="settings_sign_out_message">Beim Abmelden werden Entwürfe, nicht gesendete Beiträge, ausstehende Aktionen und gespeicherte Beiträge dieses Kontos von diesem Gerät entfernt. Auch Benachrichtigungen enden. Du kannst dich später wieder anmelden.</string>
+    <string name="settings_cancel">Abbrechen</string>
+    <string name="choose_server_title">Server wählen</string>
+    <string name="choose_server_address_label">Serveradresse</string>
+    <string name="choose_server_address_hint">example.social</string>
+    <string name="choose_server_look_up">Suchen</string>
+    <string name="choose_server_invalid_address">Gib eine Serveradresse wie example.social ein.</string>
+    <string name="choose_server_looking_up">%1$s wird gesucht …</string>
+    <string name="choose_server_no_answer">%1$s ist nicht erreichbar. Prüfe die Adresse und deine Verbindung.</string>
+    <string name="choose_server_local_network_denied">%1$s liegt in deinem lokalen Netzwerk. Um den Server zu erreichen, braucht diese App die Berechtigung „Geräte in der Nähe“. Öffne die Einstellungen der App, wähle „Berechtigungen“ und dann „Geräte in der Nähe“ und erlaube den Zugriff. Versuche es danach erneut.</string>
+    <string name="choose_server_open_app_settings">App-Einstellungen öffnen</string>
+    <string name="choose_server_not_mycroblog">%1$s ist kein mycroblog-Server.</string>
+    <string name="choose_server_problem">%1$s konnte nicht gelesen werden: %2$s</string>
+    <string name="choose_server_try_again">Erneut versuchen</string>
+    <string name="choose_server_read">Als Gast lesen</string>
+    <string name="choose_server_sign_in">Anmelden</string>
+    <string name="choose_server_signing_in">Anmeldung läuft …</string>
+    <string name="settings_sign_out_failed">Abmelden nicht möglich: Der Speicher dieses Geräts hat die Änderung verweigert. Du bist weiterhin angemeldet. Versuche es erneut.</string>
+</resources>
