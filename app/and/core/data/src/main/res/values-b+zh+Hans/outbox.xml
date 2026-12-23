@@ -1,0 +1,4 @@
+<resources>
+    <string name="outbox_channel">正在发送的帖子</string>
+    <string name="outbox_sending">正在发送帖子…</string>
+</resources>

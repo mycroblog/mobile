@@ -1,0 +1,10 @@
+<resources>
+    <string name="unsent_expired">Die Zustellung konnte nicht innerhalb von 24 Stunden bestätigt werden. Prüfe deine Timeline, bevor du erneut sendest.</string>
+    <string name="unsent_sign_in">Melde dich erneut an, um diesen Beitrag zu senden.</string>
+    <string name="unsent_rejected">Der Server hat diesen Beitrag abgelehnt.</string>
+    <string name="unsent_draft">Entwurf auf diesem Gerät. Öffne den Editor, um ihn zu prüfen und zu posten.</string>
+    <string name="unsent_media">Der Anhang konnte nicht verarbeitet werden.</string>
+    <string name="unsent_conflict">Der Entwurf auf dem Server hat sich geändert. Speichere deine Änderungen als Kopie oder verwirf sie und lade neu.</string>
+    <string name="unsent_gone">Das Original ist nicht mehr auf dem Server.</string>
+    <string name="unsent_schedule">Die geplante Zeit ist vorbei oder wird nicht akzeptiert. Wähle eine andere Zeit.</string>
+</resources>

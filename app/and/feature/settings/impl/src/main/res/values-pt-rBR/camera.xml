@@ -1,0 +1,7 @@
+<resources>
+    <string name="login_scan">Escanear QR code</string>
+    <string name="login_scan_help">Aponte a câmera para um QR code de login do mycroblog.</string>
+    <string name="login_scan_invalid">Este não é um QR code de login do mycroblog.</string>
+    <string name="login_scan_unavailable">A câmera não está disponível. Tente novamente ou digite o endereço do servidor.</string>
+    <string name="login_scan_retry">Tentar novamente</string>
+</resources>

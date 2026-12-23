@@ -1,0 +1,18 @@
+<resources>
+    <string name="report_account">举报账号</string>
+    <string name="report_post">举报帖子</string>
+    <string name="report_voice">举报语音房间</string>
+    <string name="report_event">举报活动</string>
+    <string name="report_privacy">你所在服务器的管理员会收到此举报。被举报的人不会知道你的身份。</string>
+    <string name="report_reload">无法加载服务器规则，请重试</string>
+    <string name="report_spam">垃圾信息</string>
+    <string name="report_legal">违法内容</string>
+    <string name="report_violation">违反服务器规则</string>
+    <string name="report_other">其他</string>
+    <string name="report_include">要附上的帖子（最多 20 条）</string>
+    <string name="report_forward">同时将你的说明和所选帖子匿名转交给 %1$s</string>
+    <string name="report_comment">说明（可选）</string>
+    <string name="report_submit">提交举报</string>
+    <string name="report_success">举报已提交。</string>
+    <string name="report_load_error">无法加载更多帖子。</string>
+</resources>

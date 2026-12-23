@@ -1,0 +1,16 @@
+<resources>
+    <string name="reaction_add">Mit %1$s reagieren</string>
+    <string name="reaction_undo">Reaktion %1$s entfernen</string>
+    <string name="quote_waiting">Zitat wartet auf Genehmigung</string>
+    <string name="quote_denied">Zitat nicht genehmigt</string>
+    <string name="quote_deleted">Zitierter Beitrag gelöscht</string>
+    <string name="quote_unavailable">Zitierter Beitrag nicht verfügbar</string>
+    <string name="quote_muted">Zitat von stummgeschaltetem Konto anzeigen</string>
+    <string name="quote_domain">Zitat von stummgeschaltetem Server anzeigen</string>
+    <string name="quote_filtered">Gefiltertes Zitat anzeigen · %1$s</string>
+    <string name="quote_warning">Zitat anzeigen · %1$s</string>
+    <string name="quote_sensitive">Sensibles Zitat anzeigen</string>
+    <string name="quote_media">Anhänge: %1$d</string>
+    <string name="quote_open">Zitierten Beitrag öffnen</string>
+    <string name="post_open_profile">Profil öffnen</string>
+</resources>

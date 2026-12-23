@@ -688,7 +688,7 @@
 "Open quoted post" = "引用元を開く";
 "Opened %@" = "%@に開始";
 "Opening Conversation…" = "会話を開いています…";
-"Opening Post" = "投稿を開いています";
+"Opening Post" = "ルーム開始時の投稿";
 "Opens the outbox." = "送信トレイを開きます。";
 "Opens the post and its replies." = "投稿と返信を開きます。";
 "Optional comment" = "コメント（任意）";
@@ -1250,6 +1250,9 @@
 "^[%lld boost](inflect: true)" = "ブースト%lld件";
 "^[%lld favourite](inflect: true)" = "お気に入り%lld件";
 "^[%lld reply](inflect: true)" = "返信%lld件";
+"microphone.mute" = "ミュート";
+"post.title" = "投稿";
+"profile.following" = "フォロー中";
 "push.new-notification" = "新しい通知";
 "Enter your server address or paste a sign-in link. You can also browse public timelines as a guest." = "サーバーのアドレスを入力するか、ログインリンクを貼り付けてください。ゲストとして公開タイムラインを読むこともできます。";
 "Suggested username" = "ユーザー名の候補";

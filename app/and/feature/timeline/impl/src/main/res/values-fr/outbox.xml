@@ -1,0 +1,22 @@
+<resources>
+    <string name="outbox_title">Publications non envoyées</string>
+    <string name="outbox_open">Afficher les publications non envoyées</string>
+    <plurals name="outbox_sending">
+        <item quantity="one">Envoi de %1$d publication</item>
+        <item quantity="many">Envoi de %1$d de publications</item>
+        <item quantity="other">Envoi de %1$d publications</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="one">%1$d élément n’a pas été envoyé</item>
+        <item quantity="many">%1$d d’éléments n’ont pas été envoyés</item>
+        <item quantity="other">%1$d éléments n’ont pas été envoyés</item>
+    </plurals>
+    <string name="outbox_saving">Enregistrement du brouillon…</string>
+    <string name="outbox_scheduling">Programmation…</string>
+    <string name="outbox_editing">Mise à jour…</string>
+    <string name="outbox_deleting">Suppression du brouillon…</string>
+    <string name="outbox_cancel">Arrêter l’envoi</string>
+    <string name="outbox_discard_title">Abandonner cette publication ?</string>
+    <string name="outbox_discard_message">Son texte et ses pièces jointes seront supprimés de cet appareil.</string>
+    <string name="outbox_action_failed">Le serveur n’a pas accepté cette action.</string>
+</resources>

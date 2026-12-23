@@ -1,0 +1,10 @@
+<resources>
+    <string name="voice_scope_local">此服务器上</string>
+    <string name="voice_scope_followers">关注者</string>
+    <string name="voice_scope_following">正在关注</string>
+    <string name="voice_scope_mutuals">互相关注</string>
+    <string name="voice_scope_invited">受邀者</string>
+    <string name="voice_scope_everyone">所有人</string>
+    <string name="voice_scope_manual">需经批准</string>
+    <string name="voice_scope_other">其他</string>
+</resources>

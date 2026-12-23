@@ -82,7 +82,7 @@ struct SocialDetail: View {
         case .profile(let id):
             ProfileScreen(model: model, id: id)
         case .following(let id):
-            SocialList(model: model, feed: .following(id)) { EmptyView() }.navigationTitle("Following")
+            SocialList(model: model, feed: .following(id)) { EmptyView() }.navigationTitle("profile.following")
         case .followers(let id):
             SocialList(model: model, feed: .followers(id)) { EmptyView() }.navigationTitle("Followers")
         case .hashtag(let name):

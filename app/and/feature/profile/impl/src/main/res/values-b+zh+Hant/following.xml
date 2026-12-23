@@ -1,0 +1,9 @@
+<resources>
+    <string name="community_history">所有公告</string>
+    <string name="community_end">結束日期 · %1$s</string>
+    <string name="community_ended">已結束</string>
+    <string name="community_revised">更新於 %1$s</string>
+    <string name="community_federation">你的伺服器不允許新增對其他伺服器帳號的跟隨。</string>
+    <string name="community_hide_boosts">在首頁隱藏轉發</string>
+    <string name="community_show_boosts">在首頁顯示轉發</string>
+</resources>

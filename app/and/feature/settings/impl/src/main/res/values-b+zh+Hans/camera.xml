@@ -1,0 +1,7 @@
+<resources>
+    <string name="login_scan">扫描二维码</string>
+    <string name="login_scan_help">将相机对准 mycroblog 登录二维码。</string>
+    <string name="login_scan_invalid">这不是 mycroblog 登录二维码。</string>
+    <string name="login_scan_unavailable">相机不可用。请重试，或手动输入服务器地址。</string>
+    <string name="login_scan_retry">重试</string>
+</resources>

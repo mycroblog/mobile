@@ -1,0 +1,4 @@
+<resources>
+    <string name="outbox_channel">傳送中的貼文</string>
+    <string name="outbox_sending">正在傳送貼文…</string>
+</resources>

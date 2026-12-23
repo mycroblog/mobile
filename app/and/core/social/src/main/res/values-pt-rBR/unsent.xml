@@ -1,0 +1,10 @@
+<resources>
+    <string name="unsent_expired">Não foi possível confirmar o envio em 24 horas. Verifique sua linha do tempo antes de enviar novamente.</string>
+    <string name="unsent_sign_in">Entre novamente para enviar este post.</string>
+    <string name="unsent_rejected">O servidor recusou este post.</string>
+    <string name="unsent_draft">Rascunho local. Abra o editor para revisar e publicar.</string>
+    <string name="unsent_media">Não foi possível processar o anexo.</string>
+    <string name="unsent_conflict">O rascunho no servidor mudou. Salve suas edições como cópia ou descarte-as e recarregue.</string>
+    <string name="unsent_gone">O original não está mais no servidor.</string>
+    <string name="unsent_schedule">O horário agendado já passou ou não é aceito. Escolha outro horário.</string>
+</resources>

@@ -1,0 +1,77 @@
+post (noun)	貼文	量詞：則
+post (verb)	發布
+reply	回覆
+boost	轉發
+favourite	最愛	動詞：加入最愛
+bookmark	書籤	動詞：加入書籤
+reaction	表情回應
+quote	引用
+thread	討論串
+timeline	時間軸
+Home	首頁
+Local	本站
+Federated	聯邦
+follow	跟隨
+follower	跟隨者
+following	跟隨中
+unfollow	取消跟隨
+follow request	跟隨請求
+mute	靜音
+block	封鎖
+report	檢舉
+list	列表
+hashtag	主題標籤
+mention	提及
+notification	通知
+direct message	私訊
+message	訊息
+conversation	對話
+draft	草稿
+poll	投票
+vote	投票	數量：票
+content warning	內容警告
+sensitive media	敏感媒體
+attachment	附件	量詞：個
+alt text	替代文字	media description：媒體說明
+article	文章
+event	活動
+organizer	主辦人	co-organizer：共同主辦人
+RSVP	出席回覆
+RSVP going	參加
+RSVP maybe	可能參加
+RSVP not going	不參加
+voice room	語音聊天室	只寫 room 時：聊天室
+voice chat	語音聊天
+speaker	發言者	音訊輸出裝置：擴音
+listener	聽眾
+host	主持人	co-host：共同主持人
+moderator	管理員
+moderation	管理
+appeal	申訴
+server	伺服器
+account	帳號
+profile	個人檔案
+handle	帳號名稱	username：使用者名稱
+sign in	登入
+sign out	登出
+visibility / audience	可見範圍
+public	公開
+unlisted	悄悄公開
+followers only	僅限跟隨者	選項標籤：跟隨者
+supporter	贊助者
+supporter plan	贊助方案
+interaction request	互動請求
+approve	核准
+accept	接受
+decline / reject	拒絕
+pin	釘選
+community	社群
+feed	訂閱源
+announcement	公告
+filter	過濾器
+outbox	寄件匣
+schedule	排程
+suspend	停權	對伺服器：停止往來
+emoji	表情符號
+shortcode	短代碼
+domain	網域

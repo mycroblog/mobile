@@ -1,0 +1,30 @@
+<resources>
+    <string name="settings_title">Configurações do app</string>
+    <string name="settings_server_section">Servidor</string>
+    <string name="settings_change_server">Trocar de servidor</string>
+    <string name="settings_choose_server">Escolha um servidor</string>
+    <string name="settings_no_server">Nenhum servidor escolhido</string>
+    <string name="settings_add_account">Adicionar uma conta</string>
+    <string name="settings_account_needs_sign_in">%1$s · Entre novamente</string>
+    <string name="settings_account_options">Opções de %1$s</string>
+    <string name="settings_sign_out">Sair</string>
+    <string name="settings_sign_out_title">Sair de %1$s?</string>
+    <string name="settings_sign_out_message">Ao sair, os rascunhos, posts não enviados, ações pendentes e posts salvos desta conta são removidos deste dispositivo. As notificações também param. Você pode entrar novamente depois.</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="choose_server_title">Escolha um servidor</string>
+    <string name="choose_server_address_label">Endereço do servidor</string>
+    <string name="choose_server_address_hint">example.social</string>
+    <string name="choose_server_look_up">Buscar</string>
+    <string name="choose_server_invalid_address">Digite um endereço de servidor, como example.social.</string>
+    <string name="choose_server_looking_up">Buscando %1$s…</string>
+    <string name="choose_server_no_answer">Não foi possível acessar %1$s. Verifique o endereço e sua conexão.</string>
+    <string name="choose_server_local_network_denied">%1$s está na sua rede local, e este app precisa da permissão Dispositivos por perto para acessá-lo. Abra as configurações do app, escolha Permissões, depois Dispositivos por perto, e permita. Em seguida, tente novamente.</string>
+    <string name="choose_server_open_app_settings">Abrir configurações do app</string>
+    <string name="choose_server_not_mycroblog">%1$s não é um servidor mycroblog.</string>
+    <string name="choose_server_problem">Não foi possível ler %1$s: %2$s</string>
+    <string name="choose_server_try_again">Tentar novamente</string>
+    <string name="choose_server_read">Navegar como visitante</string>
+    <string name="choose_server_sign_in">Entrar</string>
+    <string name="choose_server_signing_in">Entrando…</string>
+    <string name="settings_sign_out_failed">Não foi possível sair: o armazenamento deste dispositivo recusou a alteração. Sua conta continua conectada. Tente novamente.</string>
+</resources>

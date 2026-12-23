@@ -1,0 +1,8 @@
+<resources>
+    <string name="call_channel">进行中的语音聊天</string>
+    <string name="call_title">语音聊天进行中</string>
+    <string name="call_live">麦克风已开启</string>
+    <string name="call_listening">麦克风已关闭</string>
+    <string name="call_mute">静音</string>
+    <string name="call_unmute">取消静音</string>
+</resources>

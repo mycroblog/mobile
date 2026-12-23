@@ -1,0 +1,82 @@
+<resources>
+    <string name="notifications_title">通知</string>
+    <string name="notifications_choose">选择一条通知</string>
+    <string name="notifications_none">还没有通知</string>
+    <string name="notifications_unread">未读</string>
+    <string name="notifications_profile">查看个人资料</string>
+    <string name="notifications_enable">接收通知</string>
+    <string name="notifications_requests">已拦截的通知</string>
+    <string name="notifications_dismiss">清除</string>
+    <string name="notifications_filtered">匹配过滤器：%1$s</string>
+    <string name="notifications_all">全部</string>
+    <string name="notifications_mentions">提及</string>
+    <plurals name="notifications_held">
+        <item quantity="other">%1$d 条已拦截的通知</item>
+    </plurals>
+    <string name="notifications_done">已接受</string>
+    <string name="notifications_declined">已拒绝</string>
+    <string name="notifications_follow_back">回关</string>
+    <string name="notifications_approve">批准</string>
+    <string name="notifications_decline">拒绝</string>
+    <string name="notifications_notice_unavailable">此通知已不可用。</string>
+    <string name="notifications_retention">帖子保留设置</string>
+    <string name="notifications_enable_help">关闭应用后，你仍可收到新通知的提醒。</string>
+    <string name="notifications_turn_on">开启</string>
+    <string name="notifications_not_now">以后再说</string>
+    <string name="notifications_dismissed">通知已清除</string>
+    <string name="notifications_undo">撤销</string>
+    <string name="notifications_no_mentions">还没有提及</string>
+    <string name="notifications_waiting">等你处理</string>
+    <plurals name="notifications_follow_requests">
+        <item quantity="other">%1$s 个关注请求</item>
+    </plurals>
+    <plurals name="notifications_interaction_requests">
+        <item quantity="other">%1$s 条回复、转发或引用待批准</item>
+    </plurals>
+    <string name="notifications_following">正在关注</string>
+    <string name="notifications_decline_question">拒绝此请求？</string>
+    <plurals name="notifications_show_all">
+        <item quantity="other">显示全部 %1$d 人</item>
+    </plurals>
+    <string name="notifications_show_less">收起</string>
+    <string name="notifications_export">导出你的数据</string>
+    <string name="notice_export_until">你可以在 %1$s 之前导出数据。</string>
+    <plurals name="notice_retention">
+        <item quantity="other">从 %2$s 起，超过 %1$d 天的帖子会被删除。</item>
+    </plurals>
+    <plurals name="notice_followers_lost">
+        <item quantity="other">你失去了 %1$d 位关注者。</item>
+    </plurals>
+    <plurals name="notice_following_lost">
+        <item quantity="other">你不再关注 %1$d 个账号。</item>
+    </plurals>
+    <string name="notice_draft_restricted">你的账号受到限制。</string>
+    <string name="notice_draft_reply">你回复的帖子不可用。</string>
+    <string name="notice_draft_quote">你引用的帖子不可用。</string>
+    <string name="notice_draft_media">有附件不可用。</string>
+    <string name="notice_draft_invalid">此帖子不符合服务器的发帖规则。</string>
+    <string name="notice_draft_rejected">服务器拒绝了此帖子。</string>
+    <string name="notice_move_followed">你现在已关注新账号。</string>
+    <string name="notice_move_requested">已向新账号发送关注请求。</string>
+    <string name="notice_move_blocking">你屏蔽了新账号，因此没有关注它。</string>
+    <string name="notice_move_blocked">新账号屏蔽了你，因此你没有关注它。</string>
+    <string name="notice_move_muted">你已将新账号所在的服务器静音，因此没有关注它。</string>
+    <string name="notice_appeal_pending">你的申诉正在审核中。</string>
+    <string name="notice_appeal_upheld">维持原决定。</string>
+    <string name="notice_appeal_overturned">原决定已撤销。</string>
+    <string name="notice_emoji_approved">已批准</string>
+    <string name="notice_emoji_rejected">已拒绝</string>
+    <string name="notice_emoji_withdrawn">已撤回</string>
+    <string name="notice_emoji_lapsed">未作决定，已过期</string>
+    <string name="notice_closure_announced">此服务器即将关闭。</string>
+    <string name="notice_closure_rescheduled">关闭日期已更改。</string>
+    <string name="notice_closure_withdrawn">此服务器不再关闭。</string>
+    <string name="notice_severed_domain">你的服务器不再与此服务器交换帖子。</string>
+    <string name="notice_severed_account">有账号被封禁。</string>
+    <string name="notice_severed_allowlist">你的服务器现在只与其批准的服务器连接。</string>
+    <string name="notice_planned">原定于 %1$s 发布。</string>
+    <string name="notice_until">直到 %1$s</string>
+    <string name="notice_pay_by">请在 %1$s 前更新付款信息。</string>
+    <string name="notice_plan_ends">%1$s 结束</string>
+    <string name="notice_closes">关闭日期：%1$s</string>
+</resources>

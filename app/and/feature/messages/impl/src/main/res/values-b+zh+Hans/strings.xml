@@ -1,0 +1,21 @@
+<resources>
+    <string name="messages_title">私信</string>
+    <string name="messages_new">新私信</string>
+    <string name="messages_unread">未读</string>
+    <string name="messages_read">标为已读</string>
+    <string name="messages_hide">隐藏</string>
+    <string name="messages_confirm">隐藏此对话？</string>
+    <string name="messages_none">还没有私信</string>
+    <string name="messages_none_help">仅你和你提及的人可见的帖子会显示在这里。</string>
+    <string name="messages_confirm_help">收到新私信时，它会重新出现。</string>
+    <string name="messages_alone">只有你</string>
+    <string name="messages_you">你：</string>
+    <string name="messages_sending">正在发送…</string>
+    <string name="messages_unsent">未发送</string>
+    <string name="messages_media">附件</string>
+    <string name="messages_retry">重试</string>
+    <string name="messages_edit">编辑</string>
+    <string name="messages_discard">放弃</string>
+    <string name="messages_discard_question">放弃这条私信？</string>
+    <string name="messages_queue_failed">操作未成功，请重试。</string>
+</resources>

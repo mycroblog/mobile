@@ -1,0 +1,28 @@
+<resources>
+    <string name="compose_new">新帖子</string>
+    <string name="compose_reply">回复</string>
+    <string name="compose_send">发布</string>
+    <string name="compose_body">帖子正文</string>
+    <string name="compose_reply_to">正在回复 %1$s</string>
+    <string name="compose_warning">内容警告</string>
+    <string name="compose_language">语言</string>
+    <string name="compose_language_none">未设置</string>
+    <string name="compose_audience">可见范围</string>
+    <string name="compose_public">公开</string>
+    <string name="compose_local">本站</string>
+    <string name="compose_unlisted">悄悄公开</string>
+    <string name="compose_private">关注者</string>
+    <string name="compose_direct">被提及的账号</string>
+    <string name="compose_attach">添加媒体</string>
+    <string name="compose_description">媒体描述</string>
+    <string name="compose_sensitive">敏感媒体</string>
+    <string name="compose_unsent">未发送</string>
+    <string name="compose_sending">正在发送…</string>
+    <string name="compose_discard">放弃</string>
+    <string name="compose_retry">重试</string>
+    <string name="compose_read_error">无法加载此草稿。</string>
+    <string name="compose_write_error">无法保存更改。离开前请重试。</string>
+    <string name="compose_queue_error">无法更新发件箱。</string>
+    <string name="compose_attach_error">无法添加该文件。请选择图片、视频或音频文件。</string>
+    <string name="compose_max">一条帖子最多可以添加四个附件。</string>
+</resources>

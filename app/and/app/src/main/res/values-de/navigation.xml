@@ -1,0 +1,19 @@
+<resources>
+    <string name="destination_favourites">Favoriten</string>
+    <string name="destination_lists">Listen</string>
+    <string name="destination_announcements">Ankündigungen</string>
+    <string name="destination_funding">Finanzierung</string>
+    <string name="destination_supporters">Unterstützende</string>
+    <string name="navigation_title">Navigation</string>
+    <string name="navigation_help">Ziehe an einem Griff oder nutze die Pfeile. Einträge über der Trennlinie erscheinen in der Seitenleiste, die ersten vier auch in der unteren Leiste.</string>
+    <string name="navigation_divider">Ab hier unter „Mehr“</string>
+    <string name="navigation_phone">Auf Smartphones unter „Mehr“</string>
+    <string name="navigation_reset">Reihenfolge des Servers verwenden</string>
+    <string name="navigation_drag">%1$s ziehen</string>
+    <string name="navigation_up">%1$s nach oben</string>
+    <string name="navigation_down">%1$s nach unten</string>
+    <string name="navigation_retry">Speichern fehlgeschlagen. Wiederholen</string>
+    <string name="funding_progress">%1$d %% des Monatsziels</string>
+    <string name="funding_estimated">Die aktuellen Beträge sind Schätzungen.</string>
+    <string name="funding_covered">Das Monatsziel ist erreicht.</string>
+</resources>

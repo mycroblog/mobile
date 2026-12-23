@@ -1,0 +1,16 @@
+<resources>
+    <string name="search_title">Buscar</string>
+    <string name="search_accounts">Cuentas</string>
+    <string name="search_posts">Publicaciones</string>
+    <string name="search_tags">Etiquetas</string>
+    <string name="search_follow">Seguir</string>
+    <string name="search_unfollow">Dejar de seguir</string>
+    <string name="search_no_tagged">Aún no hay publicaciones con #%1$s</string>
+    <string name="search_prompt">Busca cuentas y etiquetas</string>
+    <string name="search_prompt_posts">Busca cuentas, etiquetas y publicaciones</string>
+    <string name="search_prompt_help">Empieza por @ para buscar cuentas o por # para etiquetas.</string>
+    <string name="search_none">No hay resultados para “%1$s”</string>
+    <string name="search_none_help">Para encontrar a alguien de otro servidor, escribe su nombre de usuario completo y pulsa Buscar.</string>
+    <string name="search_no_suggestions">No hay sugerencias por ahora</string>
+    <string name="search_clear">Borrar</string>
+</resources>

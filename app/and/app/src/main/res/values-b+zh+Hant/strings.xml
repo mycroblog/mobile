@@ -1,0 +1,42 @@
+<resources>
+    <string name="app_name">mycroblog</string>
+    <string name="destination_home">首頁</string>
+    <string name="destination_local">本站</string>
+    <string name="destination_federated">聯邦</string>
+    <string name="destination_notifications">通知</string>
+    <plurals name="notification_count">
+        <item quantity="other">%1$d 則未讀通知</item>
+    </plurals>
+    <string name="notification_many">99+</string>
+    <string name="destination_search">搜尋</string>
+    <string name="destination_messages">訊息</string>
+    <string name="destination_profile">個人檔案</string>
+    <string name="destination_bookmarks">書籤</string>
+    <string name="destination_settings">帳號設定</string>
+    <string name="destination_more">更多</string>
+    <string name="sign_in_denied">登入要求在伺服器上遭到拒絕。</string>
+    <string name="sign_in_no_browser">無法開啟伺服器的登入頁面。請安裝或更新 Chrome 等瀏覽器，然後再試一次。</string>
+    <string name="sign_in_mismatch">伺服器的回應與這次登入不符，請重新登入。</string>
+    <string name="sign_in_no_answer">伺服器沒有回應。請檢查網路連線，然後再試一次。</string>
+    <string name="sign_in_refused">伺服器拒絕了這次登入，請稍後再試。</string>
+    <string name="sign_in_refused_reason">伺服器拒絕了這次登入：%1$s</string>
+    <string name="share_choose_account">選擇要用來發布的帳號</string>
+    <string name="share_open">開啟 mycroblog</string>
+    <string name="share_sign_in_again">重新登入</string>
+    <string name="share_close">關閉</string>
+    <string name="share_sign_in">分享前請先登入 mycroblog。</string>
+    <string name="share_invalid">無法開啟分享的內容。你可以分享文字、連結，或最多四個圖片、影片或音訊檔。</string>
+    <string name="share_too_large">分享的檔案總共不得超過 512 MiB。請選擇較小的檔案，然後重新分享。</string>
+    <string name="destination_events">活動</string>
+    <string name="destination_voice">語音聊天</string>
+    <plurals name="message_count">
+        <item quantity="other">%1$d 個對話有未讀訊息</item>
+    </plurals>
+    <string name="sign_in_not_saved">無法將帳號儲存在這部裝置上。請釋出一些儲存空間，然後重新登入。</string>
+    <string name="sign_in_unread_title">你已登入 %1$s，但無法載入你的帳號</string>
+    <string name="sign_in_retry">再試一次</string>
+    <string name="sign_in_expired_title">請重新登入</string>
+    <string name="sign_in_expired_message">你在 %1$s 的登入已失效，相關通知也已停止。</string>
+    <string name="sign_in_again">登入</string>
+    <string name="sign_in_later">稍後</string>
+</resources>

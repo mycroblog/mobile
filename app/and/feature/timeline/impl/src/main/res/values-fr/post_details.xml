@@ -1,0 +1,36 @@
+<resources>
+    <string name="post_pin">Épingler au profil</string>
+    <string name="post_unpin">Désépingler du profil</string>
+    <string name="post_mute">Mettre la discussion en sourdine</string>
+    <string name="post_unmute">Retirer la sourdine de la discussion</string>
+    <string name="post_unreact">Retirer votre réaction %1$s</string>
+    <string name="post_reactions">Réactions</string>
+    <string name="post_history">Historique des modifications</string>
+    <string name="post_translate">Traduire</string>
+    <string name="post_translate_info">Votre serveur peut envoyer le texte à un service de traduction. Des limites mensuelles s’appliquent.</string>
+    <string name="post_quoted">Voir la publication citée</string>
+    <string name="post_quotes">Citations</string>
+    <string name="post_revoke">Révoquer l’approbation</string>
+    <string name="post_revoke_question">Retirer votre publication de cette citation ?</string>
+    <string name="post_details_empty">Rien à afficher</string>
+    <string name="post_details_show">Afficher le contenu</string>
+    <string name="post_policy">Paramètres d’interaction</string>
+    <string name="post_policy_reply">Réponses</string>
+    <string name="post_policy_boost">Boosts</string>
+    <string name="post_policy_quote">Citations</string>
+    <string name="post_policy_automatic">Autoriser automatiquement</string>
+    <string name="post_policy_manual">Exiger une approbation</string>
+    <string name="post_policy_none">Personne d’autre</string>
+    <string name="post_policy_nobody">Moi uniquement</string>
+    <string name="post_policy_mentioned">Comptes mentionnés</string>
+    <string name="post_policy_followers">Abonnés et mentions</string>
+    <string name="post_policy_everyone">Toute personne qui voit cette publication</string>
+    <string name="post_policy_note">Les approbations existantes sont conservées. Les comptes mentionnés peuvent toujours répondre.</string>
+    <string name="post_quoted_muted">Voir la citation d’un compte en sourdine</string>
+    <string name="post_quoted_blocked">Voir la citation d’un compte bloqué</string>
+    <string name="post_quoted_domain">Voir la citation d’un serveur bloqué</string>
+    <string name="post_reactions_all">Tout</string>
+    <string name="post_translate_to">Traduire en %1$s</string>
+    <string name="post_translated">%1$s vers %2$s</string>
+    <string name="post_translated_to">Traduction : %1$s</string>
+</resources>

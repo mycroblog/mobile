@@ -1,0 +1,28 @@
+<resources>
+    <string name="compose_new">Neuer Beitrag</string>
+    <string name="compose_reply">Antworten</string>
+    <string name="compose_send">Posten</string>
+    <string name="compose_body">Beitragstext</string>
+    <string name="compose_reply_to">Antwort an %1$s</string>
+    <string name="compose_warning">Inhaltswarnung</string>
+    <string name="compose_language">Sprache</string>
+    <string name="compose_language_none">Nicht festgelegt</string>
+    <string name="compose_audience">Sichtbarkeit</string>
+    <string name="compose_public">Öffentlich</string>
+    <string name="compose_local">Lokal</string>
+    <string name="compose_unlisted">Nicht gelistet</string>
+    <string name="compose_private">Follower</string>
+    <string name="compose_direct">Erwähnte Konten</string>
+    <string name="compose_attach">Medien hinzufügen</string>
+    <string name="compose_description">Medienbeschreibung</string>
+    <string name="compose_sensitive">Sensible Medien</string>
+    <string name="compose_unsent">Nicht gesendet</string>
+    <string name="compose_sending">Wird gesendet …</string>
+    <string name="compose_discard">Verwerfen</string>
+    <string name="compose_retry">Wiederholen</string>
+    <string name="compose_read_error">Dieser Entwurf konnte nicht geladen werden.</string>
+    <string name="compose_write_error">Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut, bevor du die Seite verlässt.</string>
+    <string name="compose_queue_error">Der Postausgang konnte nicht aktualisiert werden.</string>
+    <string name="compose_attach_error">Die Datei konnte nicht angehängt werden. Wähle ein Bild, ein Video oder eine Audiodatei.</string>
+    <string name="compose_max">Ein Beitrag kann bis zu vier Anhänge haben.</string>
+</resources>

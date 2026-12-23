@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">Lesezeichen</string>
+    <string name="bookmarks_favourites">Favoriten</string>
+    <string name="bookmarks_none">Noch keine Lesezeichen</string>
+    <string name="bookmarks_none_help">Beiträge, für die du ein Lesezeichen setzt, erscheinen hier. Nur du kannst sie sehen.</string>
+    <string name="bookmarks_no_favourites">Noch keine Favoriten</string>
+    <string name="bookmarks_no_favourites_help">Beiträge, die du favorisierst, erscheinen hier.</string>
+</resources>

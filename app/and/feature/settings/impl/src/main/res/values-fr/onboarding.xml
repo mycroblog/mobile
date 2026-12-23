@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">Bienvenue sur mycroblog</string>
+    <string name="onboarding_help">Saisissez l’adresse de votre serveur pour vous connecter ou parcourir les fils publics sans compte. Vous pouvez aussi coller un lien de connexion mycroblog.</string>
+    <string name="login_review_title">Vérifiez le serveur</string>
+    <string name="login_review_action">Vérifier le lien de connexion</string>
+    <string name="login_review_existing">Le compte %1$s est déjà connecté. Passer à ce compte ?</string>
+    <string name="login_review_server">Ne continuez que si vous faites confiance à ce serveur. Sa page de connexion s’ouvrira dans votre navigateur.</string>
+    <string name="login_review_hint">Le nom d’utilisateur est une suggestion. Si vous faites confiance à ce serveur, continuez pour vous connecter avec votre e-mail dans le navigateur.</string>
+    <string name="onboarding_login_required">Connectez-vous pour lire les fils de ce serveur.</string>
+</resources>

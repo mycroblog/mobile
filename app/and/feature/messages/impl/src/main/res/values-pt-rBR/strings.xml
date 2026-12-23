@@ -1,0 +1,21 @@
+<resources>
+    <string name="messages_title">Mensagens</string>
+    <string name="messages_new">Nova mensagem</string>
+    <string name="messages_unread">Não lidas</string>
+    <string name="messages_read">Marcar como lida</string>
+    <string name="messages_hide">Ocultar</string>
+    <string name="messages_confirm">Ocultar esta conversa?</string>
+    <string name="messages_none">Nenhuma mensagem ainda</string>
+    <string name="messages_none_help">Os posts que só você e as pessoas mencionadas podem ver aparecem aqui.</string>
+    <string name="messages_confirm_help">Ela reaparece quando chegar uma nova mensagem.</string>
+    <string name="messages_alone">Só você</string>
+    <string name="messages_you">"Você: "</string>
+    <string name="messages_sending">Enviando…</string>
+    <string name="messages_unsent">Não enviado</string>
+    <string name="messages_media">Anexo</string>
+    <string name="messages_retry">Tentar novamente</string>
+    <string name="messages_edit">Editar</string>
+    <string name="messages_discard">Descartar</string>
+    <string name="messages_discard_question">Descartar esta mensagem?</string>
+    <string name="messages_queue_failed">Não funcionou. Tente novamente.</string>
+</resources>

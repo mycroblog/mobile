@@ -1,0 +1,96 @@
+<resources>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_choose">Sélectionnez une notification</string>
+    <string name="notifications_none">Aucune notification pour le moment</string>
+    <string name="notifications_unread">Non lus</string>
+    <string name="notifications_profile">Voir le profil</string>
+    <string name="notifications_enable">Recevoir des alertes</string>
+    <string name="notifications_requests">Notifications retenues</string>
+    <string name="notifications_dismiss">Ignorer</string>
+    <string name="notifications_filtered">Correspond au filtre : %1$s</string>
+    <string name="notifications_all">Tout</string>
+    <string name="notifications_mentions">Mentions</string>
+    <plurals name="notifications_held">
+        <item quantity="one">%1$d notification retenue</item>
+        <item quantity="many">%1$d de notifications retenues</item>
+        <item quantity="other">%1$d notifications retenues</item>
+    </plurals>
+    <string name="notifications_done">Accepté</string>
+    <string name="notifications_declined">Refusé</string>
+    <string name="notifications_follow_back">Suivre en retour</string>
+    <string name="notifications_approve">Approuver</string>
+    <string name="notifications_decline">Refuser</string>
+    <string name="notifications_notice_unavailable">Cette notification n’est plus disponible.</string>
+    <string name="notifications_retention">Paramètres de conservation</string>
+    <string name="notifications_enable_help">Cette app peut vous signaler les nouvelles notifications même lorsqu’elle est fermée.</string>
+    <string name="notifications_turn_on">Activer</string>
+    <string name="notifications_not_now">Pas maintenant</string>
+    <string name="notifications_dismissed">Notification ignorée</string>
+    <string name="notifications_undo">Annuler</string>
+    <string name="notifications_no_mentions">Aucune mention pour le moment</string>
+    <string name="notifications_waiting">En attente de votre réponse</string>
+    <plurals name="notifications_follow_requests">
+        <item quantity="one">%1$s demande d’abonnement</item>
+        <item quantity="many">%1$s de demandes d’abonnement</item>
+        <item quantity="other">%1$s demandes d’abonnement</item>
+    </plurals>
+    <plurals name="notifications_interaction_requests">
+        <item quantity="one">%1$s réponse, boost ou citation à approuver</item>
+        <item quantity="many">%1$s de réponses, boosts ou citations à approuver</item>
+        <item quantity="other">%1$s réponses, boosts ou citations à approuver</item>
+    </plurals>
+    <string name="notifications_following">Suivi</string>
+    <string name="notifications_decline_question">Refuser cette demande ?</string>
+    <plurals name="notifications_show_all">
+        <item quantity="one">Afficher %1$d personne</item>
+        <item quantity="many">Afficher %1$d de personnes</item>
+        <item quantity="other">Afficher les %1$d personnes</item>
+    </plurals>
+    <string name="notifications_show_less">Afficher moins</string>
+    <string name="notifications_export">Exporter vos données</string>
+    <string name="notice_export_until">Vous pouvez exporter vos données jusqu’au %1$s.</string>
+    <plurals name="notice_retention">
+        <item quantity="one">Les publications de plus de %1$d jour seront supprimées à partir du %2$s.</item>
+        <item quantity="many">Les publications de plus de %1$d de jours seront supprimées à partir du %2$s.</item>
+        <item quantity="other">Les publications de plus de %1$d jours seront supprimées à partir du %2$s.</item>
+    </plurals>
+    <plurals name="notice_followers_lost">
+        <item quantity="one">Vous avez perdu %1$d abonné.</item>
+        <item quantity="many">Vous avez perdu %1$d d’abonnés.</item>
+        <item quantity="other">Vous avez perdu %1$d abonnés.</item>
+    </plurals>
+    <plurals name="notice_following_lost">
+        <item quantity="one">Vous ne suivez plus %1$d compte.</item>
+        <item quantity="many">Vous ne suivez plus %1$d de comptes.</item>
+        <item quantity="other">Vous ne suivez plus %1$d comptes.</item>
+    </plurals>
+    <string name="notice_draft_restricted">Votre compte est restreint.</string>
+    <string name="notice_draft_reply">La publication à laquelle vous répondiez n’est pas disponible.</string>
+    <string name="notice_draft_quote">La publication que vous citiez n’est pas disponible.</string>
+    <string name="notice_draft_media">Une pièce jointe n’est pas disponible.</string>
+    <string name="notice_draft_invalid">La publication ne respecte pas les règles du serveur en matière de publication.</string>
+    <string name="notice_draft_rejected">Le serveur a refusé la publication.</string>
+    <string name="notice_move_followed">Vous suivez désormais le nouveau compte.</string>
+    <string name="notice_move_requested">Une demande d’abonnement a été envoyée au nouveau compte.</string>
+    <string name="notice_move_blocking">Vous bloquez le nouveau compte : vous ne le suivez donc pas.</string>
+    <string name="notice_move_blocked">Le nouveau compte vous bloque : vous ne le suivez donc pas.</string>
+    <string name="notice_move_muted">Son serveur est en sourdine : vous ne suivez donc pas le nouveau compte.</string>
+    <string name="notice_appeal_pending">Votre contestation est en cours d’examen.</string>
+    <string name="notice_appeal_upheld">La décision est maintenue.</string>
+    <string name="notice_appeal_overturned">La décision a été annulée.</string>
+    <string name="notice_emoji_approved">Approuvé</string>
+    <string name="notice_emoji_rejected">Refusé</string>
+    <string name="notice_emoji_withdrawn">Retiré</string>
+    <string name="notice_emoji_lapsed">Expiré sans décision</string>
+    <string name="notice_closure_announced">Ce serveur va fermer.</string>
+    <string name="notice_closure_rescheduled">La date de fermeture a changé.</string>
+    <string name="notice_closure_withdrawn">Finalement, ce serveur ne fermera pas.</string>
+    <string name="notice_severed_domain">Votre serveur n’échange plus de publications avec ce serveur.</string>
+    <string name="notice_severed_account">Un compte a été suspendu.</string>
+    <string name="notice_severed_allowlist">Votre serveur ne communique désormais qu’avec les serveurs qu’il a approuvés.</string>
+    <string name="notice_planned">Envoi prévu : %1$s.</string>
+    <string name="notice_until">Jusqu’au %1$s</string>
+    <string name="notice_pay_by">Mettez à jour votre paiement avant le %1$s.</string>
+    <string name="notice_plan_ends">Se termine le %1$s</string>
+    <string name="notice_closes">Date de fermeture : %1$s</string>
+</resources>

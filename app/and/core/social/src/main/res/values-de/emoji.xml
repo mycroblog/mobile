@@ -1,0 +1,23 @@
+<resources>
+    <string name="emoji_tone">Hautton wählen</string>
+    <string name="emoji_tone_none">Kein Hautton</string>
+    <string name="emoji_tone_light">Helle Haut</string>
+    <string name="emoji_tone_medium_light">Mittelhelle Haut</string>
+    <string name="emoji_tone_medium">Mittlere Haut</string>
+    <string name="emoji_tone_medium_dark">Mitteldunkle Haut</string>
+    <string name="emoji_tone_dark">Dunkle Haut</string>
+    <string name="emoji_frequent">Häufig verwendet</string>
+    <string name="emoji_smileys">Smileys und Gefühle</string>
+    <string name="emoji_people">Menschen und Körper</string>
+    <string name="emoji_nature">Tiere und Natur</string>
+    <string name="emoji_food">Essen und Trinken</string>
+    <string name="emoji_travel">Reisen und Orte</string>
+    <string name="emoji_activities">Aktivitäten</string>
+    <string name="emoji_objects">Objekte</string>
+    <string name="emoji_symbols">Symbole</string>
+    <string name="emoji_flags">Flaggen</string>
+    <plurals name="emoji_found">
+        <item quantity="one">%1$d Emoji gefunden</item>
+        <item quantity="other">%1$d Emojis gefunden</item>
+    </plurals>
+</resources>

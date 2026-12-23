@@ -1,0 +1,36 @@
+<resources>
+    <string name="post_pin">在个人资料中置顶</string>
+    <string name="post_unpin">取消在个人资料中置顶</string>
+    <string name="post_mute">将讨论串静音</string>
+    <string name="post_unmute">取消讨论串静音</string>
+    <string name="post_unreact">撤销你的回应 %1$s</string>
+    <string name="post_reactions">表情回应</string>
+    <string name="post_history">编辑历史</string>
+    <string name="post_translate">翻译</string>
+    <string name="post_translate_info">你的服务器可能会将文字发送给翻译服务商。每月有用量限制。</string>
+    <string name="post_quoted">查看被引用的帖子</string>
+    <string name="post_quotes">引用</string>
+    <string name="post_revoke">撤销批准</string>
+    <string name="post_revoke_question">从此引用中移除你的帖子？</string>
+    <string name="post_details_empty">没有可显示的内容</string>
+    <string name="post_details_show">显示内容</string>
+    <string name="post_policy">互动设置</string>
+    <string name="post_policy_reply">回复</string>
+    <string name="post_policy_boost">转发</string>
+    <string name="post_policy_quote">引用</string>
+    <string name="post_policy_automatic">自动允许</string>
+    <string name="post_policy_manual">需要批准</string>
+    <string name="post_policy_none">不额外允许其他人</string>
+    <string name="post_policy_nobody">仅自己</string>
+    <string name="post_policy_mentioned">被提及的账号</string>
+    <string name="post_policy_followers">关注者和被提及的人</string>
+    <string name="post_policy_everyone">所有能看到此帖子的人</string>
+    <string name="post_policy_note">已有的批准保持不变。被提及的账号始终可以回复。</string>
+    <string name="post_quoted_muted">查看已静音账号的引用</string>
+    <string name="post_quoted_blocked">查看已屏蔽账号的引用</string>
+    <string name="post_quoted_domain">查看已屏蔽服务器的引用</string>
+    <string name="post_reactions_all">全部</string>
+    <string name="post_translate_to">翻译成%1$s</string>
+    <string name="post_translated">从%1$s翻译成%2$s</string>
+    <string name="post_translated_to">已翻译成%1$s</string>
+</resources>

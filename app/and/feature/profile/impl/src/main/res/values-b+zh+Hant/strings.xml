@@ -1,0 +1,103 @@
+<resources>
+    <string name="profile_title">個人檔案</string>
+    <string name="profile_followers">跟隨者</string>
+    <string name="profile_following">跟隨中</string>
+    <string name="profile_unfollow">取消跟隨</string>
+    <string name="profile_message">訊息</string>
+    <string name="profile_block">封鎖</string>
+    <string name="profile_unblock">解除封鎖</string>
+    <string name="profile_confirm">要封鎖 %1$s 嗎？</string>
+    <string name="profile_mute">靜音</string>
+    <string name="profile_unmute">解除靜音</string>
+    <string name="profile_edit">編輯個人檔案</string>
+    <string name="profile_save">儲存</string>
+    <string name="profile_name">顯示名稱</string>
+    <string name="profile_bio">自我介紹</string>
+    <string name="profile_posts">貼文</string>
+    <string name="profile_replies">包含回覆</string>
+    <string name="profile_media">媒體</string>
+    <string name="profile_links">連結</string>
+    <string name="profile_articles">文章</string>
+    <string name="profile_no_followers">還沒有跟隨者</string>
+    <string name="profile_no_following">還沒有跟隨任何人</string>
+    <string name="profile_hidden_connections">對方可能選擇不公開這份名單。</string>
+    <string name="profile_no_posts">還沒有貼文</string>
+    <string name="profile_no_media">還沒有媒體</string>
+    <string name="profile_no_links">還沒有連結</string>
+    <string name="profile_no_articles">還沒有文章</string>
+    <string name="profile_block_help">你們會停止跟隨彼此，對方也無法再與你互動。</string>
+    <string name="profile_lists">加入列表或從列表移除</string>
+    <string name="profile_muted">已靜音</string>
+    <string name="profile_blocked">已封鎖</string>
+    <plurals name="profile_post_count">
+        <item quantity="other">%1$,d 則貼文</item>
+    </plurals>
+    <plurals name="profile_following_count">
+        <item quantity="other">%1$,d 個跟隨中</item>
+    </plurals>
+    <plurals name="profile_follower_count">
+        <item quantity="other">%1$,d 位跟隨者</item>
+    </plurals>
+    <plurals name="profile_request_count">
+        <item quantity="other">%1$,d 個跟隨請求</item>
+    </plurals>
+    <plurals name="profile_room_people">
+        <item quantity="other">%1$d 人</item>
+    </plurals>
+    <string name="profile_in_room">正在語音聊天 · %1$s</string>
+    <string name="community_note_help">只有你看得到這則備註。</string>
+    <string name="community_note_clear">清除備註</string>
+    <string name="community_retry">再試一次</string>
+    <string name="community_no_lists">還沒有列表</string>
+    <string name="community_no_tags">你沒有跟隨任何主題標籤</string>
+    <string name="community_no_suggestions">目前沒有推薦帳號</string>
+    <string name="community_no_requests">沒有待處理的請求</string>
+    <string name="community_no_held">沒有保留的通知</string>
+    <string name="community_no_announcements">沒有公告</string>
+    <string name="community_no_filters">還沒有關鍵字過濾器</string>
+    <string name="community_no_blocks">你沒有封鎖任何人</string>
+    <string name="community_no_mutes">你沒有將任何人靜音</string>
+    <string name="community_no_reports">你沒有檢舉過任何內容</string>
+    <string name="community_no_favourites">還沒有最愛</string>
+    <string name="community_no_members">這個列表還沒有成員</string>
+    <string name="community_no_list_posts">這個列表還沒有貼文</string>
+    <string name="community_no_featured">沒有精選主題標籤</string>
+    <string name="community_done">完成</string>
+    <string name="community_group_follow">跟隨中</string>
+    <string name="community_group_inbox">請求與消息</string>
+    <string name="community_group_safety">安全</string>
+    <string name="community_remove_member">從列表移除</string>
+    <plurals name="community_member_count">
+        <item quantity="other">%1$,d 位成員</item>
+    </plurals>
+    <plurals name="community_held_count">
+        <item quantity="other">%1$,d 則保留的通知</item>
+    </plurals>
+    <plurals name="community_held_people">
+        <item quantity="other">%1$,d 個帳號</item>
+    </plurals>
+    <string name="community_reject_question">要拒絕這個請求嗎？</string>
+    <string name="community_dismiss_question">要清除這些通知嗎？</string>
+    <string name="community_search_people">搜尋使用者</string>
+    <string name="community_clear">清除</string>
+    <string name="community_only_followed">只能將你跟隨的人加入列表。</string>
+    <string name="community_not_followed">跟隨這個帳號才能加入</string>
+    <string name="community_action">貼文符合時</string>
+    <string name="community_no_context">請至少選擇一個範圍。</string>
+    <string name="community_required">請輸入文字。</string>
+    <string name="community_keywords">關鍵字</string>
+    <string name="community_expires">到期時間</string>
+    <string name="community_expired_help">已過期。請選擇新的日期或「永不過期」。</string>
+    <string name="community_next">下一步</string>
+    <string name="community_time">選擇時間</string>
+    <string name="moderation_browser">在瀏覽器查看帳號狀態</string>
+    <string name="moderation_refusal_help">若你的貼文遭到拒絕，你可以對該決定提出申訴。</string>
+    <string name="moderation_active">生效中</string>
+    <string name="moderation_expired">已到期</string>
+    <string name="moderation_state_lifted">已解除</string>
+    <string name="moderation_pending">審核中</string>
+    <string name="moderation_upheld">維持原決定</string>
+    <string name="moderation_withdrawn">原決定已撤銷</string>
+    <string name="moderation_send">提交</string>
+    <string name="moderation_bad_id">這不是有效的決定 ID。</string>
+</resources>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="moderation_history">Historique de modération</string>
+    <string name="moderation_refusal">Publication refusée</string>
+    <string name="moderation_post">Publication %1$d</string>
+    <string name="moderation_appeal">Contestation</string>
+    <string name="moderation_deadline">Contestation possible jusqu’au %1$s</string>
+    <string name="moderation_lifted">Levée : %1$s</string>
+    <string name="moderation_expires">Expiration : %1$s</string>
+    <string name="moderation_submit">Envoyer la contestation</string>
+    <string name="moderation_confirm">Envoyer cette contestation ?</string>
+    <string name="moderation_decision">ID de la décision</string>
+    <string name="moderation_enter_id">Saisissez l’ID de décision indiqué avec le refus dans votre boîte d’envoi.</string>
+    <string name="moderation_check">Vérifier la contestation</string>
+    <string name="moderation_not_found">Aucune contestation trouvée pour cette décision.</string>
+    <string name="moderation_content">Publication d’origine</string>
+    <string name="moderation_comment">Commentaire (facultatif)</string>
+    <string name="moderation_reason">Motif de la contestation</string>
+    <string name="moderation_once">Vous ne pouvez contester qu’une fois. La modération recevra le texte que vous envoyez.</string>
+    <string name="moderation_result">Contestation · %1$s</string>
+    <string name="moderation_submitted">Envoi : %1$s</string>
+    <string name="moderation_decided">Décision : %1$s</string>
+    <string name="moderation_overturned">Vous pouvez de nouveau publier. La publication d’origine n’a pas été publiée.</string>
+    <string name="moderation_empty">Aucune mesure prise sur votre compte</string>
+    <string name="moderation_close">Fermer</string>
+</resources>

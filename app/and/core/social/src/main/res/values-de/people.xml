@@ -1,0 +1,5 @@
+<resources>
+    <string name="people_search">Personen auf diesem Server suchen</string>
+    <string name="people_none">Niemand gefunden</string>
+    <string name="people_none_hint">Prüfe die Schreibweise. Du kannst nur Personen auf diesem Server einladen.</string>
+</resources>

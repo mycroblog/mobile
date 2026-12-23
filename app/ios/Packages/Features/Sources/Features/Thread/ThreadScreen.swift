@@ -37,7 +37,7 @@ struct ThreadScreen: View {
                     context: model.context, isThread: true,
                     reply: model.isGone ? nil : model.focus.flatMap { folded($0) ? nil : $0.timelineItem })
             )
-            .navigationTitle("Post")
+            .navigationTitle("post.title")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: model.attempt) { await model.run() }
             .onChange(of: scenePhase.isOnScreen) { _, onScreen in

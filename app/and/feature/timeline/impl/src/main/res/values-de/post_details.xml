@@ -1,0 +1,36 @@
+<resources>
+    <string name="post_pin">Im Profil anheften</string>
+    <string name="post_unpin">Vom Profil lösen</string>
+    <string name="post_mute">Thread stummschalten</string>
+    <string name="post_unmute">Stummschaltung des Threads aufheben</string>
+    <string name="post_unreact">Deine Reaktion %1$s entfernen</string>
+    <string name="post_reactions">Reaktionen</string>
+    <string name="post_history">Bearbeitungsverlauf</string>
+    <string name="post_translate">Übersetzen</string>
+    <string name="post_translate_info">Dein Server sendet den Text eventuell an einen Übersetzungsdienst. Es gelten monatliche Grenzen.</string>
+    <string name="post_quoted">Zitierten Beitrag ansehen</string>
+    <string name="post_quotes">Zitate</string>
+    <string name="post_revoke">Genehmigung widerrufen</string>
+    <string name="post_revoke_question">Deinen Beitrag aus diesem Zitat entfernen?</string>
+    <string name="post_details_empty">Nichts vorhanden</string>
+    <string name="post_details_show">Inhalt anzeigen</string>
+    <string name="post_policy">Interaktionseinstellungen</string>
+    <string name="post_policy_reply">Antworten</string>
+    <string name="post_policy_boost">Boosts</string>
+    <string name="post_policy_quote">Zitate</string>
+    <string name="post_policy_automatic">Automatisch erlauben</string>
+    <string name="post_policy_manual">Genehmigung verlangen</string>
+    <string name="post_policy_none">Niemand sonst</string>
+    <string name="post_policy_nobody">Nur ich</string>
+    <string name="post_policy_mentioned">Erwähnte Konten</string>
+    <string name="post_policy_followers">Follower und Erwähnte</string>
+    <string name="post_policy_everyone">Alle, die diesen Beitrag sehen können</string>
+    <string name="post_policy_note">Bereits erteilte Genehmigungen bleiben bestehen. Erwähnte Konten können immer antworten.</string>
+    <string name="post_quoted_muted">Zitat von einem stummgeschalteten Konto ansehen</string>
+    <string name="post_quoted_blocked">Zitat von einem blockierten Konto ansehen</string>
+    <string name="post_quoted_domain">Zitat von einem blockierten Server ansehen</string>
+    <string name="post_reactions_all">Alle</string>
+    <string name="post_translate_to">Auf %1$s übersetzen</string>
+    <string name="post_translated">%1$s zu %2$s</string>
+    <string name="post_translated_to">Auf %1$s übersetzt</string>
+</resources>

@@ -1,0 +1,111 @@
+<resources>
+    <string name="profile_title">Profil</string>
+    <string name="profile_followers">Follower</string>
+    <string name="profile_following">Folgt</string>
+    <string name="profile_unfollow">Nicht mehr folgen</string>
+    <string name="profile_message">Nachricht</string>
+    <string name="profile_block">Blockieren</string>
+    <string name="profile_unblock">Blockierung aufheben</string>
+    <string name="profile_confirm">%1$s blockieren?</string>
+    <string name="profile_mute">Stummschalten</string>
+    <string name="profile_unmute">Stummschaltung aufheben</string>
+    <string name="profile_edit">Profil bearbeiten</string>
+    <string name="profile_save">Speichern</string>
+    <string name="profile_name">Anzeigename</string>
+    <string name="profile_bio">Über mich</string>
+    <string name="profile_posts">Beiträge</string>
+    <string name="profile_replies">Antworten einbeziehen</string>
+    <string name="profile_media">Medien</string>
+    <string name="profile_links">Links</string>
+    <string name="profile_articles">Artikel</string>
+    <string name="profile_no_followers">Noch keine Follower</string>
+    <string name="profile_no_following">Folgt noch niemandem</string>
+    <string name="profile_hidden_connections">Möglicherweise möchte diese Person die Liste nicht zeigen.</string>
+    <string name="profile_no_posts">Noch keine Beiträge</string>
+    <string name="profile_no_media">Noch keine Medien</string>
+    <string name="profile_no_links">Noch keine Links</string>
+    <string name="profile_no_articles">Noch keine Artikel</string>
+    <string name="profile_block_help">Ihr folgt einander nicht mehr, und diese Person kann nicht mehr mit dir interagieren.</string>
+    <string name="profile_lists">Zu Listen hinzufügen oder daraus entfernen</string>
+    <string name="profile_muted">Stummgeschaltet</string>
+    <string name="profile_blocked">Blockiert</string>
+    <plurals name="profile_post_count">
+        <item quantity="one">%1$,d Beitrag</item>
+        <item quantity="other">%1$,d Beiträge</item>
+    </plurals>
+    <plurals name="profile_following_count">
+        <item quantity="one">Folgt %1$,d</item>
+        <item quantity="other">Folgt %1$,d</item>
+    </plurals>
+    <plurals name="profile_follower_count">
+        <item quantity="one">%1$,d Follower</item>
+        <item quantity="other">%1$,d Follower</item>
+    </plurals>
+    <plurals name="profile_request_count">
+        <item quantity="one">%1$,d Follower-Anfrage</item>
+        <item quantity="other">%1$,d Follower-Anfragen</item>
+    </plurals>
+    <plurals name="profile_room_people">
+        <item quantity="one">%1$d Person</item>
+        <item quantity="other">%1$d Personen</item>
+    </plurals>
+    <string name="profile_in_room">Gerade in einem Sprachchat · %1$s</string>
+    <string name="community_note_help">Nur du kannst diese Notiz sehen.</string>
+    <string name="community_note_clear">Notiz löschen</string>
+    <string name="community_retry">Erneut versuchen</string>
+    <string name="community_no_lists">Noch keine Listen</string>
+    <string name="community_no_tags">Du folgst keinen Hashtags</string>
+    <string name="community_no_suggestions">Derzeit keine Vorschläge</string>
+    <string name="community_no_requests">Es warten keine Anfragen</string>
+    <string name="community_no_held">Es werden keine Benachrichtigungen zurückgehalten</string>
+    <string name="community_no_announcements">Keine Ankündigungen</string>
+    <string name="community_no_filters">Noch keine Stichwortfilter</string>
+    <string name="community_no_blocks">Du hast niemanden blockiert</string>
+    <string name="community_no_mutes">Du hast niemanden stummgeschaltet</string>
+    <string name="community_no_reports">Du hast nichts gemeldet</string>
+    <string name="community_no_favourites">Noch keine Favoriten</string>
+    <string name="community_no_members">Diese Liste hat noch keine Mitglieder</string>
+    <string name="community_no_list_posts">Noch keine Beiträge aus dieser Liste</string>
+    <string name="community_no_featured">Keine vorgestellten Hashtags</string>
+    <string name="community_done">Fertig</string>
+    <string name="community_group_follow">Folge ich</string>
+    <string name="community_group_inbox">Anfragen und Neuigkeiten</string>
+    <string name="community_group_safety">Sicherheit</string>
+    <string name="community_remove_member">Aus der Liste entfernen</string>
+    <plurals name="community_member_count">
+        <item quantity="one">%1$,d Mitglied</item>
+        <item quantity="other">%1$,d Mitglieder</item>
+    </plurals>
+    <plurals name="community_held_count">
+        <item quantity="one">%1$,d Benachrichtigung zurückgehalten</item>
+        <item quantity="other">%1$,d Benachrichtigungen zurückgehalten</item>
+    </plurals>
+    <plurals name="community_held_people">
+        <item quantity="one">%1$,d Konto</item>
+        <item quantity="other">%1$,d Konten</item>
+    </plurals>
+    <string name="community_reject_question">Diese Anfrage ablehnen?</string>
+    <string name="community_dismiss_question">Diese Benachrichtigungen verwerfen?</string>
+    <string name="community_search_people">Personen suchen</string>
+    <string name="community_clear">Leeren</string>
+    <string name="community_only_followed">Du kannst nur Personen zu einer Liste hinzufügen, denen du folgst.</string>
+    <string name="community_not_followed">Folge diesem Konto, um es hinzuzufügen</string>
+    <string name="community_action">Wenn ein Beitrag passt</string>
+    <string name="community_no_context">Wähle mindestens einen Bereich aus.</string>
+    <string name="community_required">Gib einen Text ein.</string>
+    <string name="community_keywords">Stichwörter</string>
+    <string name="community_expires">Läuft ab</string>
+    <string name="community_expired_help">Abgelaufen. Wähle ein neues Datum oder „Läuft nie ab“.</string>
+    <string name="community_next">Weiter</string>
+    <string name="community_time">Uhrzeit wählen</string>
+    <string name="moderation_browser">Kontostatus im Browser</string>
+    <string name="moderation_refusal_help">Du kannst Einspruch einlegen, wenn einer deiner Beiträge abgelehnt wurde.</string>
+    <string name="moderation_active">In Kraft</string>
+    <string name="moderation_expired">Abgelaufen</string>
+    <string name="moderation_state_lifted">Aufgehoben</string>
+    <string name="moderation_pending">Wird geprüft</string>
+    <string name="moderation_upheld">Entscheidung bestätigt</string>
+    <string name="moderation_withdrawn">Entscheidung aufgehoben</string>
+    <string name="moderation_send">Einreichen</string>
+    <string name="moderation_bad_id">Das ist keine Entscheidungs-ID.</string>
+</resources>

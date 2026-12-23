@@ -1,0 +1,68 @@
+post (noun)	publication	« message » is kept for direct messages
+post (verb)	publier
+reply	réponse / répondre
+boost	boost / booster	not « partage », which is Share
+favourite	favori / ajouter aux favoris
+bookmark	marque-page / ajouter aux marque-pages
+reaction	réaction / réagir
+quote	citation / citer
+thread	discussion
+timeline	fil
+Home	Accueil
+Local	Local
+Federated	Fédéré
+follow	suivre / abonnement
+follower	abonné
+following	abonnements (list), Suivi (state of an account)
+follow request	demande d’abonnement
+mute	mettre en sourdine / en sourdine	not « masquer », which is Hide
+unmute	retirer la sourdine
+block	bloquer
+report	signaler / signalement
+list	liste
+hashtag	hashtag
+mention	mention / mentionner
+notification	notification
+direct message / message	message
+conversation	conversation
+draft	brouillon
+poll	sondage
+vote	vote / voter
+content warning	avertissement de contenu
+sensitive media	média sensible
+attachment	pièce jointe
+alt text	description du média
+article	article
+event	événement
+organizer	organisation	no gender; co-organizer: coorganisation
+RSVP going	Participe
+RSVP maybe	Peut-être
+RSVP not going	Ne participe pas
+voice chat	chat vocal
+voice room	salon vocal
+speaker	au micro	no gender; loudspeaker: haut-parleur
+listener	à l’écoute	no gender
+host	hôte	co-host: cohôte
+moderator	modération	no gender
+server	serveur
+account	compte
+move (account)	transférer / transfert
+profile	profil
+handle	identifiant
+username	nom d’utilisateur
+sign in	se connecter / connexion
+sign out	se déconnecter
+public	public
+unlisted	non listé
+followers only	abonnés uniquement
+supporter	soutien
+supporter plan	formule de soutien	« abonnement » is kept for follows
+interaction request	demande d’interaction
+pin	épingler
+community	communauté
+feed	flux
+appeal	contestation / contester
+announcement	annonce
+outbox	boîte d’envoi
+settings	Paramètres (Android), Réglages (iOS)	the word of each system
+discard	abandonner

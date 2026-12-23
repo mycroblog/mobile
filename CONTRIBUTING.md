@@ -28,6 +28,21 @@ both clients. The scope includes the referenced components of the unmodified Ope
 compares each committed client with fresh output when its generator inputs or generated files change.
 `task check` is the explicit full check on a Mac.
 
+## Change the texts of the apps
+
+The apps speak English, Japanese, German, French, Spanish, Brazilian Portuguese and Chinese in both scripts. A change
+to a text changes every language in the same pull request, with the words of [shared/glossary](shared/glossary/).
+
+- Android: `res/values/` holds the English text and `res/values-*/` the others. Android Lint fails for a missing one.
+- iOS: the English text is the key of `app/ios/App/Resources/<language>.lproj/Localizable.strings`. A text that counts
+  goes to `Localizable.stringsdict` instead, in the languages that have plurals.
+  `node --test scripts/check/ios-strings.test.mjs` fails for a missing text, value or plural form.
+- When one English word has two meanings, give the iOS text a key of its own, such as `post.title`, with the English
+  text in `en.lproj`. Android already has a name for each text.
+
+A new language needs the files above, a line in `locales_config.xml` of the Android app, a glossary, and the page of
+`site/`.
+
 ## Set up a Mac
 
 For local iOS verification use macOS on Apple silicon. Each step below is what `task check` asks for when it is missing.

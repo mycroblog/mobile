@@ -1,0 +1,6 @@
+<resources>
+    <string name="quote_approval">Dieses Zitat muss vom zitierten Konto genehmigt werden.</string>
+    <string name="quote_missing">Der Originalbeitrag ist nicht verfügbar. Versuche es erneut oder entferne das Zitat.</string>
+    <string name="quote_change_audience">Wähle eine für dieses Zitat erlaubte Sichtbarkeit oder entferne es.</string>
+    <string name="quote_remote">Zitate von einem anderen Server müssen öffentlich oder nicht gelistet sein.</string>
+</resources>

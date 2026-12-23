@@ -1,0 +1,4 @@
+<resources>
+    <string name="outbox_channel">Beiträge, die gesendet werden</string>
+    <string name="outbox_sending">Dein Beitrag wird gesendet …</string>
+</resources>

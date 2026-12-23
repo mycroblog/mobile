@@ -1,0 +1,9 @@
+<resources>
+    <string name="community_history">Toutes les annonces</string>
+    <string name="community_end">Date de fin · %1$s</string>
+    <string name="community_ended">Terminé</string>
+    <string name="community_revised">Mise à jour : %1$s</string>
+    <string name="community_federation">Votre serveur n’autorise pas de nouveaux abonnements sur d’autres serveurs.</string>
+    <string name="community_hide_boosts">Masquer les boosts dans l’accueil</string>
+    <string name="community_show_boosts">Afficher les boosts dans l’accueil</string>
+</resources>

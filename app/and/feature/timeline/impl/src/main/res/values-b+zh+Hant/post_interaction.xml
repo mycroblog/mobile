@@ -1,0 +1,6 @@
+<resources>
+    <string name="quote_approval">這則引用需要作者核准。</string>
+    <string name="quote_missing">原始貼文無法使用。請重試或移除引用。</string>
+    <string name="quote_change_audience">請為這則引用選擇支援的可見範圍，或移除引用。</string>
+    <string name="quote_remote">引用其他伺服器的貼文時，須設為「公開」或「悄悄公開」。</string>
+</resources>

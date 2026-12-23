@@ -1,0 +1,25 @@
+<resources>
+    <string name="moderation_history">Histórico de moderação</string>
+    <string name="moderation_refusal">Post recusado</string>
+    <string name="moderation_post">Post %1$d</string>
+    <string name="moderation_appeal">Recurso</string>
+    <string name="moderation_deadline">Recorrer até %1$s</string>
+    <string name="moderation_lifted">Revogada: %1$s</string>
+    <string name="moderation_expires">Expira: %1$s</string>
+    <string name="moderation_submit">Enviar recurso</string>
+    <string name="moderation_confirm">Enviar este recurso?</string>
+    <string name="moderation_decision">ID da decisão</string>
+    <string name="moderation_enter_id">Digite o ID da decisão que consta na recusa, na sua caixa de saída.</string>
+    <string name="moderation_check">Verificar recurso</string>
+    <string name="moderation_not_found">Nenhum recurso encontrado para esta decisão.</string>
+    <string name="moderation_content">Post original</string>
+    <string name="moderation_comment">Comentário (opcional)</string>
+    <string name="moderation_reason">Motivo do recurso</string>
+    <string name="moderation_once">Você só pode recorrer uma vez. A moderação receberá o texto que você enviar.</string>
+    <string name="moderation_result">Recurso · %1$s</string>
+    <string name="moderation_submitted">Enviado: %1$s</string>
+    <string name="moderation_decided">Decidido: %1$s</string>
+    <string name="moderation_overturned">Você já pode publicar novamente. O post original não foi publicado.</string>
+    <string name="moderation_empty">Nenhuma medida contra sua conta</string>
+    <string name="moderation_close">Fechar</string>
+</resources>

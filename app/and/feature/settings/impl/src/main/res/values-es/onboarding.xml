@@ -1,0 +1,10 @@
+<resources>
+    <string name="onboarding_welcome">Te damos la bienvenida a mycroblog</string>
+    <string name="onboarding_help">Escribe la dirección de tu servidor para iniciar sesión o explorar las cronologías públicas sin cuenta. También puedes pegar un enlace de inicio de sesión de mycroblog.</string>
+    <string name="login_review_title">Comprueba el servidor</string>
+    <string name="login_review_action">Revisar enlace de inicio de sesión</string>
+    <string name="login_review_existing">Ya tienes la sesión iniciada como %1$s. ¿Cambiar a esta cuenta?</string>
+    <string name="login_review_server">Continúa solo si confías en este servidor. Su página de inicio de sesión se abrirá en tu navegador.</string>
+    <string name="login_review_hint">El nombre de usuario es una sugerencia. Si confías en este servidor, continúa e inicia sesión con tu correo electrónico en el navegador.</string>
+    <string name="onboarding_login_required">Inicia sesión para leer las cronologías de este servidor.</string>
+</resources>

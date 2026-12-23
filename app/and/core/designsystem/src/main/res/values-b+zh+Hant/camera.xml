@@ -1,0 +1,4 @@
+<resources>
+    <string name="camera_permission_message">若要使用相機，請在 App 設定中允許取用相機。</string>
+    <string name="camera_open_settings">開啟設定</string>
+</resources>

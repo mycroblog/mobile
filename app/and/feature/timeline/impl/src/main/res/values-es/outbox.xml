@@ -1,0 +1,22 @@
+<resources>
+    <string name="outbox_title">Publicaciones sin enviar</string>
+    <string name="outbox_open">Mostrar publicaciones sin enviar</string>
+    <plurals name="outbox_sending">
+        <item quantity="one">Enviando %1$d publicación</item>
+        <item quantity="many">Enviando %1$d de publicaciones</item>
+        <item quantity="other">Enviando %1$d publicaciones</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="one">%1$d elemento no se envió</item>
+        <item quantity="many">%1$d de elementos no se enviaron</item>
+        <item quantity="other">%1$d elementos no se enviaron</item>
+    </plurals>
+    <string name="outbox_saving">Guardando borrador…</string>
+    <string name="outbox_scheduling">Programando…</string>
+    <string name="outbox_editing">Actualizando…</string>
+    <string name="outbox_deleting">Eliminando borrador…</string>
+    <string name="outbox_cancel">Detener envío</string>
+    <string name="outbox_discard_title">¿Descartar esta publicación?</string>
+    <string name="outbox_discard_message">Su texto y sus archivos adjuntos se eliminarán de este dispositivo.</string>
+    <string name="outbox_action_failed">El servidor no aceptó esta acción.</string>
+</resources>

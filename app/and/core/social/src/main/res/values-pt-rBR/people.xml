@@ -1,0 +1,5 @@
+<resources>
+    <string name="people_search">Buscar pessoas neste servidor</string>
+    <string name="people_none">Ninguém encontrado</string>
+    <string name="people_none_hint">Verifique a grafia. Só é possível convidar pessoas deste servidor.</string>
+</resources>

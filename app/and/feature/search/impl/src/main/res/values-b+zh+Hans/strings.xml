@@ -1,0 +1,16 @@
+<resources>
+    <string name="search_title">搜索</string>
+    <string name="search_accounts">账号</string>
+    <string name="search_posts">帖子</string>
+    <string name="search_tags">话题标签</string>
+    <string name="search_follow">关注</string>
+    <string name="search_unfollow">取消关注</string>
+    <string name="search_no_tagged">还没有带 #%1$s 的帖子</string>
+    <string name="search_prompt">搜索账号和话题标签</string>
+    <string name="search_prompt_posts">搜索账号、话题标签和帖子</string>
+    <string name="search_prompt_help">以 @ 开头搜索账号，以 # 开头搜索话题标签。</string>
+    <string name="search_none">没有与“%1$s”相关的结果</string>
+    <string name="search_none_help">要查找其他服务器上的人，请输入完整用户名，然后按“搜索”。</string>
+    <string name="search_no_suggestions">暂无推荐</string>
+    <string name="search_clear">清除</string>
+</resources>

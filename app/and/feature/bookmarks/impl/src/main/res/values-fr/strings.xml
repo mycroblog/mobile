@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">Marque-pages</string>
+    <string name="bookmarks_favourites">Favoris</string>
+    <string name="bookmarks_none">Aucun marque-page pour le moment</string>
+    <string name="bookmarks_none_help">Les publications ajoutées à vos marque-pages apparaissent ici. Elles ne sont visibles que par vous.</string>
+    <string name="bookmarks_no_favourites">Aucun favori pour le moment</string>
+    <string name="bookmarks_no_favourites_help">Les publications ajoutées à vos favoris apparaissent ici.</string>
+</resources>

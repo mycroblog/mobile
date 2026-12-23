@@ -1,0 +1,41 @@
+<resources>
+    <string name="placeholder_signed_out">此功能需要帳號。請登入這個伺服器以使用。</string>
+    <string name="placeholder_sign_in">登入</string>
+    <string name="placeholder_no_server">此功能需要帳號。請選擇要登入的伺服器。</string>
+    <string name="placeholder_choose_server">選擇伺服器</string>
+    <string name="navigate_up">返回上一層</string>
+    <string name="post_boosted_by">%1$s 轉發了</string>
+    <string name="post_edited">已編輯</string>
+    <string name="post_show_more">顯示貼文</string>
+    <string name="post_show_less">隱藏貼文</string>
+    <string name="post_show_media">顯示敏感媒體</string>
+    <string name="post_hide_media">隱藏敏感媒體</string>
+    <string name="post_content_warning">內容警告</string>
+    <string name="post_unshown_content">這則貼文包含此 App 尚無法顯示的內容。</string>
+    <string name="post_open_on_server">開啟貼文</string>
+    <string name="post_open_thread">開啟貼文</string>
+    <string name="post_open_media">以全螢幕檢視</string>
+    <string name="post_reply_level">回覆，第 %1$d 層</string>
+    <plurals name="post_media_hidden">
+        <item quantity="other">已隱藏 %1$d 個敏感附件</item>
+    </plurals>
+    <string name="post_media_image">圖片</string>
+    <string name="post_media_gifv">動態圖片</string>
+    <string name="post_media_video">影片</string>
+    <string name="post_media_audio">音訊</string>
+    <string name="post_media_unknown">附件</string>
+    <string name="post_media_described">%1$s：%2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="other">還有 %1$d 個附件未顯示</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="other">%1$d 則回覆</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="other">%1$d 次轉發</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="other">%1$d 個最愛</item>
+    </plurals>
+    <string name="post_filtered">符合過濾器：%1$s</string>
+</resources>

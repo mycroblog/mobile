@@ -1,0 +1,62 @@
+<resources>
+    <string name="social_retry">Wiederholen</string>
+    <plurals name="social_tag_count">
+        <item quantity="one">%1$d Beitrag</item>
+        <item quantity="other">%1$d Beiträge</item>
+    </plurals>
+    <string name="social_pinned">Angeheftet</string>
+    <string name="social_share">Link teilen</string>
+    <string name="social_mute_server">Server stummschalten</string>
+    <string name="social_mute_domain">%1$s und alle Subdomains stummschalten?</string>
+    <string name="social_mute_for">%1$s stummschalten für …</string>
+    <string name="social_mute_notifications">Auch Benachrichtigungen stummschalten</string>
+    <string name="social_mute_forever">Bis ich sie aufhebe</string>
+    <string name="social_mute_hour">1 Stunde</string>
+    <string name="social_mute_day">1 Tag</string>
+    <string name="social_mute_week">7 Tage</string>
+    <string name="social_mute_month">30 Tage</string>
+    <string name="follow_stop">%1$s nicht mehr folgen?</string>
+    <string name="follow_unfollow">Nicht mehr folgen</string>
+    <string name="follow_requested">Angefragt</string>
+    <string name="follow_following">Folge ich</string>
+    <string name="follow_request">Folgen anfragen</string>
+    <string name="follow_back">Zurückfolgen</string>
+    <string name="follow_follow">Folgen</string>
+    <string name="follow_failed">Das Folgen hat nicht geklappt.</string>
+    <string name="follow_unfollow_failed">Das Entfolgen hat nicht geklappt.</string>
+    <string name="follow_discard">Verwerfen</string>
+    <string name="social_mute">Stummschalten</string>
+    <string name="social_mute_server_help">Beiträge von diesem Server werden überall außer auf der Startseite ausgeblendet, ebenso Benachrichtigungen und Boosts von dort. Personen, denen du dort folgst, bleiben auf der Startseite sichtbar.</string>
+    <string name="social_length">%1$d / %2$d</string>
+    <string name="social_filtered">Entspricht dem Filter: %1$s</string>
+    <string name="social_post_empty">Beitrag ohne Text</string>
+    <plurals name="social_post_images">
+        <item quantity="one">Beitrag mit %1$d Bild</item>
+        <item quantity="other">Beitrag mit %1$d Bildern</item>
+    </plurals>
+    <plurals name="social_post_files">
+        <item quantity="one">Beitrag mit %1$d Anhang</item>
+        <item quantity="other">Beitrag mit %1$d Anhängen</item>
+    </plurals>
+    <string name="report_more">Ältere Beiträge anzeigen</string>
+    <string name="inline_emoji_clear">Leeren</string>
+    <string name="inline_emoji_server">Von diesem Server</string>
+    <string name="inline_emoji_none">Dieser Server hat keine eigenen Emojis</string>
+    <string name="inline_emoji_no_match">Kein Emoji für „%1$s“</string>
+    <string name="notice_mention">%1$s hat dich erwähnt</string>
+    <string name="notice_favourite">%1$s hat deinen Beitrag favorisiert</string>
+    <string name="notice_boost">%1$s hat deinen Beitrag geboostet</string>
+    <string name="notice_follow">%1$s folgt dir</string>
+    <string name="notice_follow_request">%1$s möchte dir folgen</string>
+    <string name="notice_follow_accepted">%1$s hat deine Follower-Anfrage angenommen</string>
+    <string name="notice_quote">%1$s hat deinen Beitrag zitiert</string>
+    <string name="notice_reaction">%1$s hat auf deinen Beitrag reagiert</string>
+    <string name="notice_status">%1$s hat etwas gepostet</string>
+    <string name="notice_someone">Jemand</string>
+    <plurals name="notice_group">
+        <item quantity="one">%1$s und %2$d weitere Person</item>
+        <item quantity="other">%1$s und %2$d weitere Personen</item>
+    </plurals>
+    <string name="notice_person">%1$s</string>
+    <string name="inline_emoji_directory_search">Nach Code oder Kategorie suchen</string>
+</resources>

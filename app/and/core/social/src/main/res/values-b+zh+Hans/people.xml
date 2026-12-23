@@ -1,0 +1,5 @@
+<resources>
+    <string name="people_search">搜索此服务器上的用户</string>
+    <string name="people_none">未找到任何人</string>
+    <string name="people_none_hint">请检查拼写。只能邀请此服务器上的用户。</string>
+</resources>

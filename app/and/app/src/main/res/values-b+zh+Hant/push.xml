@@ -1,0 +1,9 @@
+<resources>
+    <string name="push_new">新通知</string>
+    <string name="push_mentions">提及與貼文</string>
+    <string name="push_reactions">表情回應、最愛與轉發</string>
+    <string name="push_follows">跟隨</string>
+    <string name="push_events">活動</string>
+    <string name="push_voice">語音聊天</string>
+    <string name="push_other">其他</string>
+</resources>

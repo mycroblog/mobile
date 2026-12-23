@@ -1,0 +1,40 @@
+<resources>
+    <string name="state_no_answer">O servidor não respondeu. Verifique sua conexão e tente novamente.</string>
+    <string name="state_unexpected">Algo deu errado. Tente novamente.</string>
+    <string name="state_rate_limited">Muitas solicitações. Aguarde um momento e tente novamente.</string>
+    <string name="state_not_offered">Este servidor não oferece mais este recurso.</string>
+    <string name="state_retry">Tentar novamente</string>
+    <string name="menu_more">Mais opções</string>
+    <string name="form_close">Fechar</string>
+    <string name="form_discard_title">Descartar as alterações?</string>
+    <string name="form_discard">Descartar</string>
+    <string name="form_keep_editing">Continuar editando</string>
+    <string name="time_now">agora</string>
+    <string name="post_read_article">Ler artigo</string>
+    <plurals name="voice_participants">
+        <item quantity="one">%1$d participante</item>
+        <item quantity="many">%1$d de participantes</item>
+        <item quantity="other">%1$d participantes</item>
+    </plurals>
+    <string name="voice_ended">Esta sala de voz foi encerrada</string>
+    <string name="voice_join">Participar</string>
+    <string name="poll_vote">Votar</string>
+    <plurals name="poll_votes">
+        <item quantity="one">%1$d voto</item>
+        <item quantity="many">%1$d de votos</item>
+        <item quantity="other">%1$d votos</item>
+    </plurals>
+    <plurals name="poll_people">
+        <item quantity="one">%1$d pessoa votou</item>
+        <item quantity="many">%1$d de pessoas votaram</item>
+        <item quantity="other">%1$d pessoas votaram</item>
+    </plurals>
+    <string name="poll_closed">Encerrada</string>
+    <string name="poll_closes">Encerra: %1$s</string>
+    <string name="poll_own">Seu voto</string>
+    <string name="language_search">Buscar idiomas</string>
+    <string name="language_none">Nenhum idioma encontrado</string>
+    <string name="language_unknown">Idioma desconhecido</string>
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">Limpar</string>
+</resources>

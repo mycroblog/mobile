@@ -67,7 +67,8 @@ struct VoiceControls: View {
         Group {
             if me?.speaker == true {
                 Button(
-                    model.mic ? "Mute" : "Turn On Microphone", systemImage: model.mic ? "mic.fill" : "mic.slash.fill",
+                    model.mic ? "microphone.mute" : "Turn On Microphone",
+                    systemImage: model.mic ? "mic.fill" : "mic.slash.fill",
                     action: toggleMicrophone
                 )
                 .tint(model.mic ? .green : nil)

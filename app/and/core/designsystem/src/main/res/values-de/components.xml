@@ -1,0 +1,37 @@
+<resources>
+    <string name="state_no_answer">Der Server antwortet nicht. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="state_unexpected">Etwas ist schiefgelaufen. Versuche es erneut.</string>
+    <string name="state_rate_limited">Zu viele Anfragen. Warte einen Moment und versuche es dann erneut.</string>
+    <string name="state_not_offered">Dieser Server bietet das nicht mehr an.</string>
+    <string name="state_retry">Erneut versuchen</string>
+    <string name="menu_more">Weitere Optionen</string>
+    <string name="form_close">Schließen</string>
+    <string name="form_discard_title">Änderungen verwerfen?</string>
+    <string name="form_discard">Verwerfen</string>
+    <string name="form_keep_editing">Weiter bearbeiten</string>
+    <string name="time_now">jetzt</string>
+    <string name="post_read_article">Artikel lesen</string>
+    <plurals name="voice_participants">
+        <item quantity="one">%1$d Person nimmt teil</item>
+        <item quantity="other">%1$d Personen nehmen teil</item>
+    </plurals>
+    <string name="voice_ended">Dieser Sprachraum wurde beendet</string>
+    <string name="voice_join">Beitreten</string>
+    <string name="poll_vote">Abstimmen</string>
+    <plurals name="poll_votes">
+        <item quantity="one">%1$d Stimme</item>
+        <item quantity="other">%1$d Stimmen</item>
+    </plurals>
+    <plurals name="poll_people">
+        <item quantity="one">%1$d Person hat abgestimmt</item>
+        <item quantity="other">%1$d Personen haben abgestimmt</item>
+    </plurals>
+    <string name="poll_closed">Beendet</string>
+    <string name="poll_closes">Endet: %1$s</string>
+    <string name="poll_own">Deine Stimme</string>
+    <string name="language_search">Sprachen suchen</string>
+    <string name="language_none">Keine passenden Sprachen</string>
+    <string name="language_unknown">Unbekannte Sprache</string>
+    <string name="form_count">%1$d / %2$d</string>
+    <string name="form_clear">Leeren</string>
+</resources>

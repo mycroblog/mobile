@@ -1,0 +1,18 @@
+<resources>
+    <string name="outbox_title">未傳送的貼文</string>
+    <string name="outbox_open">顯示未傳送的貼文</string>
+    <plurals name="outbox_sending">
+        <item quantity="other">正在傳送 %1$d 則貼文</item>
+    </plurals>
+    <plurals name="outbox_failed">
+        <item quantity="other">%1$d 個項目未傳送</item>
+    </plurals>
+    <string name="outbox_saving">正在儲存草稿…</string>
+    <string name="outbox_scheduling">正在排程…</string>
+    <string name="outbox_editing">正在更新…</string>
+    <string name="outbox_deleting">正在刪除草稿…</string>
+    <string name="outbox_cancel">停止傳送</string>
+    <string name="outbox_discard_title">要捨棄這則貼文嗎？</string>
+    <string name="outbox_discard_message">其文字和附件會從這部裝置移除。</string>
+    <string name="outbox_action_failed">伺服器未接受此操作。</string>
+</resources>

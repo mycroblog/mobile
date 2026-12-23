@@ -1,0 +1,66 @@
+<resources>
+    <string name="social_retry">Réessayer</string>
+    <plurals name="social_tag_count">
+        <item quantity="one">%1$d publication</item>
+        <item quantity="many">%1$d de publications</item>
+        <item quantity="other">%1$d publications</item>
+    </plurals>
+    <string name="social_pinned">Épinglées</string>
+    <string name="social_share">Partager le lien</string>
+    <string name="social_mute_server">Mettre le serveur en sourdine</string>
+    <string name="social_mute_domain">Mettre %1$s et ses sous-domaines en sourdine ?</string>
+    <string name="social_mute_for">Mettre %1$s en sourdine pendant…</string>
+    <string name="social_mute_notifications">Mettre aussi les notifications en sourdine</string>
+    <string name="social_mute_forever">Sans limite de durée</string>
+    <string name="social_mute_hour">1 heure</string>
+    <string name="social_mute_day">1 jour</string>
+    <string name="social_mute_week">7 jours</string>
+    <string name="social_mute_month">30 jours</string>
+    <string name="follow_stop">Ne plus suivre %1$s ?</string>
+    <string name="follow_unfollow">Ne plus suivre</string>
+    <string name="follow_requested">Demande envoyée</string>
+    <string name="follow_following">Suivi</string>
+    <string name="follow_request">Demander à suivre</string>
+    <string name="follow_back">Suivre en retour</string>
+    <string name="follow_follow">Suivre</string>
+    <string name="follow_failed">Impossible de suivre ce compte.</string>
+    <string name="follow_unfollow_failed">Impossible de ne plus suivre ce compte.</string>
+    <string name="follow_discard">Abandonner</string>
+    <string name="social_mute">Mettre en sourdine</string>
+    <string name="social_mute_server_help">Les publications de ce serveur sont masquées partout sauf dans l’accueil, tout comme leurs notifications et leurs boosts. Celles des personnes que vous y suivez restent dans l’accueil.</string>
+    <string name="social_length">%1$d / %2$d</string>
+    <string name="social_filtered">Correspond au filtre : %1$s</string>
+    <string name="social_post_empty">Publication sans texte</string>
+    <plurals name="social_post_images">
+        <item quantity="one">Publication avec %1$d image</item>
+        <item quantity="many">Publication avec %1$d d’images</item>
+        <item quantity="other">Publication avec %1$d images</item>
+    </plurals>
+    <plurals name="social_post_files">
+        <item quantity="one">Publication avec %1$d pièce jointe</item>
+        <item quantity="many">Publication avec %1$d de pièces jointes</item>
+        <item quantity="other">Publication avec %1$d pièces jointes</item>
+    </plurals>
+    <string name="report_more">Afficher les publications plus anciennes</string>
+    <string name="inline_emoji_clear">Effacer</string>
+    <string name="inline_emoji_server">De ce serveur</string>
+    <string name="inline_emoji_none">Ce serveur n’a pas d’emojis personnalisés</string>
+    <string name="inline_emoji_no_match">Aucun emoji pour « %1$s »</string>
+    <string name="notice_mention">%1$s vous mentionne</string>
+    <string name="notice_favourite">%1$s a ajouté votre publication à ses favoris</string>
+    <string name="notice_boost">%1$s a boosté votre publication</string>
+    <string name="notice_follow">%1$s vous suit</string>
+    <string name="notice_follow_request">%1$s demande à vous suivre</string>
+    <string name="notice_follow_accepted">%1$s a accepté votre demande d’abonnement</string>
+    <string name="notice_quote">%1$s a cité votre publication</string>
+    <string name="notice_reaction">%1$s a réagi à votre publication</string>
+    <string name="notice_status">%1$s a publié</string>
+    <string name="notice_someone">Quelqu’un</string>
+    <plurals name="notice_group">
+        <item quantity="one">%1$s et %2$d autre personne</item>
+        <item quantity="many">%1$s et %2$d d’autres personnes</item>
+        <item quantity="other">%1$s et %2$d autres personnes</item>
+    </plurals>
+    <string name="notice_person">%1$s</string>
+    <string name="inline_emoji_directory_search">Rechercher par code ou catégorie</string>
+</resources>

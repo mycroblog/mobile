@@ -1,0 +1,10 @@
+<resources>
+    <string name="unsent_expired">L’envoi n’a pas pu être confirmé dans les 24 heures. Vérifiez votre fil avant de renvoyer.</string>
+    <string name="unsent_sign_in">Reconnectez-vous pour envoyer cette publication.</string>
+    <string name="unsent_rejected">Le serveur a refusé cette publication.</string>
+    <string name="unsent_draft">Brouillon sur cet appareil. Ouvrez l’éditeur pour le relire et le publier.</string>
+    <string name="unsent_media">Impossible de traiter la pièce jointe.</string>
+    <string name="unsent_conflict">Le brouillon a changé sur le serveur. Enregistrez vos modifications dans une copie, ou abandonnez-les et rechargez.</string>
+    <string name="unsent_gone">L’original n’est plus sur le serveur.</string>
+    <string name="unsent_schedule">L’heure programmée est passée ou n’est pas acceptée. Choisissez-en une autre.</string>
+</resources>

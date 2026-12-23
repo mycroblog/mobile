@@ -1,0 +1,58 @@
+<resources>
+    <string name="social_retry">重试</string>
+    <plurals name="social_tag_count">
+        <item quantity="other">%1$d 条帖子</item>
+    </plurals>
+    <string name="social_pinned">已置顶</string>
+    <string name="social_share">分享链接</string>
+    <string name="social_mute_server">将服务器静音</string>
+    <string name="social_mute_domain">将 %1$s 及其子域名静音？</string>
+    <string name="social_mute_for">将 %1$s 静音多久？</string>
+    <string name="social_mute_notifications">同时将通知静音</string>
+    <string name="social_mute_forever">直到我取消静音</string>
+    <string name="social_mute_hour">1 小时</string>
+    <string name="social_mute_day">1 天</string>
+    <string name="social_mute_week">7 天</string>
+    <string name="social_mute_month">30 天</string>
+    <string name="follow_stop">取消关注 %1$s？</string>
+    <string name="follow_unfollow">取消关注</string>
+    <string name="follow_requested">已请求</string>
+    <string name="follow_following">正在关注</string>
+    <string name="follow_request">请求关注</string>
+    <string name="follow_back">回关</string>
+    <string name="follow_follow">关注</string>
+    <string name="follow_failed">无法关注此账号。</string>
+    <string name="follow_unfollow_failed">无法取消关注此账号。</string>
+    <string name="follow_discard">放弃</string>
+    <string name="social_mute">静音</string>
+    <string name="social_mute_server_help">除首页外，各处都不再显示来自此服务器的帖子，相关通知和转发也会隐藏。你在该服务器上关注的人仍会显示在首页。</string>
+    <string name="social_length">%1$d / %2$d</string>
+    <string name="social_filtered">匹配过滤器：%1$s</string>
+    <string name="social_post_empty">无文字的帖子</string>
+    <plurals name="social_post_images">
+        <item quantity="other">含 %1$d 张图片的帖子</item>
+    </plurals>
+    <plurals name="social_post_files">
+        <item quantity="other">含 %1$d 个附件的帖子</item>
+    </plurals>
+    <string name="report_more">显示更早的帖子</string>
+    <string name="inline_emoji_clear">清除</string>
+    <string name="inline_emoji_server">来自此服务器</string>
+    <string name="inline_emoji_none">此服务器没有自己的表情</string>
+    <string name="inline_emoji_no_match">没有与“%1$s”匹配的表情</string>
+    <string name="notice_mention">%1$s 提及了你</string>
+    <string name="notice_favourite">%1$s 喜欢了你的帖子</string>
+    <string name="notice_boost">%1$s 转发了你的帖子</string>
+    <string name="notice_follow">%1$s 关注了你</string>
+    <string name="notice_follow_request">%1$s 请求关注你</string>
+    <string name="notice_follow_accepted">%1$s 接受了你的关注请求</string>
+    <string name="notice_quote">%1$s 引用了你的帖子</string>
+    <string name="notice_reaction">%1$s 回应了你的帖子</string>
+    <string name="notice_status">%1$s 发布了新帖子</string>
+    <string name="notice_someone">有人</string>
+    <plurals name="notice_group">
+        <item quantity="other">%1$s 和另外 %2$d 人</item>
+    </plurals>
+    <string name="notice_person">%1$s</string>
+    <string name="inline_emoji_directory_search">按代码或分类搜索</string>
+</resources>

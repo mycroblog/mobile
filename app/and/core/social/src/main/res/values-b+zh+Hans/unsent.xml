@@ -1,0 +1,10 @@
+<resources>
+    <string name="unsent_expired">24 小时内未能确认是否送达。重新发送前，请先查看你的时间线。</string>
+    <string name="unsent_sign_in">请重新登录以发送此帖子。</string>
+    <string name="unsent_rejected">服务器拒绝了此帖子。</string>
+    <string name="unsent_draft">此设备上的草稿。打开编辑器即可检查并发布。</string>
+    <string name="unsent_media">无法处理附件。</string>
+    <string name="unsent_conflict">服务器上的草稿已更改。请将你的编辑另存为副本，或放弃编辑并重新加载。</string>
+    <string name="unsent_gone">服务器上已没有原内容。</string>
+    <string name="unsent_schedule">定时时间已过或不被接受，请选择其他时间。</string>
+</resources>

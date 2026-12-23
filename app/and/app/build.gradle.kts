@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "dev.mycroblog.app"
-    // Keep both interface languages available offline.
+    // Keep every interface language available offline.
     bundle.language.enableSplit = false
     defaultConfig {
         applicationId = "dev.mycroblog.app"

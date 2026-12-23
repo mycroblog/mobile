@@ -1,0 +1,46 @@
+<resources>
+    <string name="app_name">mycroblog</string>
+    <string name="destination_home">Início</string>
+    <string name="destination_local">Local</string>
+    <string name="destination_federated">Federada</string>
+    <string name="destination_notifications">Notificações</string>
+    <plurals name="notification_count">
+        <item quantity="one">%1$d notificação não lida</item>
+        <item quantity="many">%1$d de notificações não lidas</item>
+        <item quantity="other">%1$d notificações não lidas</item>
+    </plurals>
+    <string name="notification_many">99+</string>
+    <string name="destination_search">Buscar</string>
+    <string name="destination_messages">Mensagens</string>
+    <string name="destination_profile">Perfil</string>
+    <string name="destination_bookmarks">Salvos</string>
+    <string name="destination_settings">Configurações da conta</string>
+    <string name="destination_more">Mais</string>
+    <string name="sign_in_denied">O login foi recusado no servidor.</string>
+    <string name="sign_in_no_browser">Não foi possível abrir a página de login do servidor. Instale ou atualize um navegador, como o Chrome, e tente novamente.</string>
+    <string name="sign_in_mismatch">A resposta do servidor não corresponde a este login. Tente entrar novamente.</string>
+    <string name="sign_in_no_answer">O servidor não respondeu. Verifique sua conexão e tente novamente.</string>
+    <string name="sign_in_refused">O servidor recusou o login. Tente novamente mais tarde.</string>
+    <string name="sign_in_refused_reason">O servidor recusou o login: %1$s</string>
+    <string name="share_choose_account">Escolha uma conta para publicar</string>
+    <string name="share_open">Abrir o mycroblog</string>
+    <string name="share_sign_in_again">Entrar novamente</string>
+    <string name="share_close">Fechar</string>
+    <string name="share_sign_in">Entre no mycroblog antes de compartilhar.</string>
+    <string name="share_invalid">Não foi possível abrir este conteúdo. Compartilhe texto, um link ou até quatro imagens, vídeos ou arquivos de áudio.</string>
+    <string name="share_too_large">Os arquivos compartilhados devem somar no máximo 512 MiB. Escolha arquivos menores e compartilhe novamente.</string>
+    <string name="destination_events">Eventos</string>
+    <string name="destination_voice">Chat de voz</string>
+    <plurals name="message_count">
+        <item quantity="one">%1$d conversa com mensagens não lidas</item>
+        <item quantity="many">%1$d de conversas com mensagens não lidas</item>
+        <item quantity="other">%1$d conversas com mensagens não lidas</item>
+    </plurals>
+    <string name="sign_in_not_saved">Não foi possível salvar a conta neste dispositivo. Libere espaço e entre novamente.</string>
+    <string name="sign_in_unread_title">Você entrou em %1$s, mas não foi possível carregar sua conta</string>
+    <string name="sign_in_retry">Tentar novamente</string>
+    <string name="sign_in_expired_title">Entre novamente</string>
+    <string name="sign_in_expired_message">Seu login em %1$s expirou, e as notificações foram interrompidas.</string>
+    <string name="sign_in_again">Entrar</string>
+    <string name="sign_in_later">Mais tarde</string>
+</resources>

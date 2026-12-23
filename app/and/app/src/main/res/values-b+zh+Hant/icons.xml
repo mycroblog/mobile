@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_icon">App 圖示</string>
+    <string name="app_icon_error">無法更換圖示，請再試一次。</string>
+    <string name="app_icon_delay">主畫面可能需要一點時間才會更新。</string>
+    <string name="icon_default">預設</string>
+    <string name="icon_amber_terminal">琥珀終端機</string>
+    <string name="icon_deep_sea">深海</string>
+    <string name="icon_lavender_reading">薰衣草閱讀</string>
+    <string name="icon_matcha">抹茶</string>
+    <string name="icon_sakura">櫻花</string>
+    <string name="icon_sumi">墨</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="destination_favourites">喜欢</string>
+    <string name="destination_lists">列表</string>
+    <string name="destination_announcements">公告</string>
+    <string name="destination_funding">运营资金</string>
+    <string name="destination_supporters">赞助者</string>
+    <string name="navigation_title">导航</string>
+    <string name="navigation_help">拖动手柄或使用箭头来排序。分隔线以上的项目会显示在侧边栏，前四项还会显示在底部栏。</string>
+    <string name="navigation_divider">以下归入“更多”</string>
+    <string name="navigation_phone">在手机上归入“更多”</string>
+    <string name="navigation_reset">使用服务器的顺序</string>
+    <string name="navigation_drag">拖动 %1$s</string>
+    <string name="navigation_up">上移 %1$s</string>
+    <string name="navigation_down">下移 %1$s</string>
+    <string name="navigation_retry">无法保存，请重试</string>
+    <string name="funding_progress">已达到每月目标的 %1$d%%</string>
+    <string name="funding_estimated">当前金额为估算值。</string>
+    <string name="funding_covered">本月目标已达成。</string>
+</resources>

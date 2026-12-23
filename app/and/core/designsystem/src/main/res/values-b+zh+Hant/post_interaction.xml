@@ -1,0 +1,16 @@
+<resources>
+    <string name="reaction_add">以 %1$s 回應</string>
+    <string name="reaction_undo">移除表情回應 %1$s</string>
+    <string name="quote_waiting">正在等待引用核准</string>
+    <string name="quote_denied">引用未獲核准</string>
+    <string name="quote_deleted">引用的貼文已刪除</string>
+    <string name="quote_unavailable">無法顯示引用的貼文</string>
+    <string name="quote_muted">顯示已靜音帳號的引用</string>
+    <string name="quote_domain">顯示已靜音伺服器的引用</string>
+    <string name="quote_filtered">顯示被過濾的引用 · %1$s</string>
+    <string name="quote_warning">顯示引用 · %1$s</string>
+    <string name="quote_sensitive">顯示敏感的引用</string>
+    <string name="quote_media">附件：%1$d</string>
+    <string name="quote_open">開啟引用的貼文</string>
+    <string name="post_open_profile">開啟個人檔案</string>
+</resources>

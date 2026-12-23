@@ -1,0 +1,17 @@
+<resources>
+    <string name="action_favourite">Favorito</string>
+    <string name="action_unfavourite">Quitar favorito</string>
+    <string name="action_follow">Seguir</string>
+    <string name="action_unfollow">Dejar de seguir</string>
+    <string name="action_edit">Editar publicación</string>
+    <string name="action_delete">Eliminar publicación</string>
+    <string name="action_delete_question">¿Eliminar esta publicación de forma permanente?</string>
+    <string name="action_board">Muro del evento</string>
+    <string name="action_block_author">Bloquear a quien publicó</string>
+    <string name="action_block_question">¿Bloquear a quien publicó y terminar cualquier seguimiento mutuo?</string>
+    <string name="action_mute_author">Silenciar a quien publicó</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_copy_link">Copiar enlace</string>
+    <string name="action_open_link">Abrir página original</string>
+    <string name="action_no_browser">Ninguna app puede abrir este enlace.</string>
+</resources>

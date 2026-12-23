@@ -1,0 +1,9 @@
+<resources>
+    <string name="community_history">Todos os comunicados</string>
+    <string name="community_end">Data de término · %1$s</string>
+    <string name="community_ended">Encerrado</string>
+    <string name="community_revised">Atualizado: %1$s</string>
+    <string name="community_federation">Seu servidor não permite seguir novas contas de outros servidores.</string>
+    <string name="community_hide_boosts">Ocultar impulsos no Início</string>
+    <string name="community_show_boosts">Mostrar impulsos no Início</string>
+</resources>

@@ -1,0 +1,41 @@
+<resources>
+    <string name="placeholder_signed_out">此功能需要账号。登录此服务器即可使用。</string>
+    <string name="placeholder_sign_in">登录</string>
+    <string name="placeholder_no_server">此功能需要账号。请选择要登录的服务器。</string>
+    <string name="placeholder_choose_server">选择服务器</string>
+    <string name="navigate_up">返回上一级</string>
+    <string name="post_boosted_by">%1$s 转发了</string>
+    <string name="post_edited">已编辑</string>
+    <string name="post_show_more">显示帖子</string>
+    <string name="post_show_less">隐藏帖子</string>
+    <string name="post_show_media">显示敏感媒体</string>
+    <string name="post_hide_media">隐藏敏感媒体</string>
+    <string name="post_content_warning">内容警告</string>
+    <string name="post_unshown_content">此帖子包含本应用暂不支持显示的内容。</string>
+    <string name="post_open_on_server">打开帖子</string>
+    <string name="post_open_thread">打开帖子</string>
+    <string name="post_open_media">全屏查看</string>
+    <string name="post_reply_level">回复，第 %1$d 层</string>
+    <plurals name="post_media_hidden">
+        <item quantity="other">已隐藏 %1$d 个敏感附件</item>
+    </plurals>
+    <string name="post_media_image">图片</string>
+    <string name="post_media_gifv">动图</string>
+    <string name="post_media_video">视频</string>
+    <string name="post_media_audio">音频</string>
+    <string name="post_media_unknown">附件</string>
+    <string name="post_media_described">%1$s：%2$s</string>
+    <plurals name="post_omitted_media">
+        <item quantity="other">还有 %1$d 个附件未显示</item>
+    </plurals>
+    <plurals name="post_replies">
+        <item quantity="other">%1$d 条回复</item>
+    </plurals>
+    <plurals name="post_boosts">
+        <item quantity="other">%1$d 次转发</item>
+    </plurals>
+    <plurals name="post_favourites">
+        <item quantity="other">%1$d 次喜欢</item>
+    </plurals>
+    <string name="post_filtered">匹配过滤器：%1$s</string>
+</resources>

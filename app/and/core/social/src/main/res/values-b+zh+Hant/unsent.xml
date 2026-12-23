@@ -1,0 +1,10 @@
+<resources>
+    <string name="unsent_expired">24 小時內無法確認是否已送達。重新傳送前請先查看你的時間軸。</string>
+    <string name="unsent_sign_in">請重新登入以傳送這則貼文。</string>
+    <string name="unsent_rejected">伺服器拒絕了這則貼文。</string>
+    <string name="unsent_draft">本機草稿。開啟編輯器以檢查並發布。</string>
+    <string name="unsent_media">無法處理附件。</string>
+    <string name="unsent_conflict">伺服器上的草稿已變更。請將你的編輯內容另存為副本，或捨棄後重新載入。</string>
+    <string name="unsent_gone">原始內容已不在伺服器上。</string>
+    <string name="unsent_schedule">排程時間已過或不被接受，請選擇其他時間。</string>
+</resources>

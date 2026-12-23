@@ -1,0 +1,8 @@
+<resources>
+    <string name="call_channel">Chats de voz activos</string>
+    <string name="call_title">Chat de voz en curso</string>
+    <string name="call_live">Micrófono activado</string>
+    <string name="call_listening">Micrófono desactivado</string>
+    <string name="call_mute">Silenciar</string>
+    <string name="call_unmute">Activar micrófono</string>
+</resources>

@@ -1,0 +1,58 @@
+<resources>
+    <string name="social_retry">重試</string>
+    <plurals name="social_tag_count">
+        <item quantity="other">%1$d 則貼文</item>
+    </plurals>
+    <string name="social_pinned">已釘選</string>
+    <string name="social_share">分享連結</string>
+    <string name="social_mute_server">將伺服器靜音</string>
+    <string name="social_mute_domain">要將 %1$s 及其子網域靜音嗎？</string>
+    <string name="social_mute_for">將 %1$s 靜音的時間…</string>
+    <string name="social_mute_notifications">同時將通知靜音</string>
+    <string name="social_mute_forever">直到我解除靜音</string>
+    <string name="social_mute_hour">1 小時</string>
+    <string name="social_mute_day">1 天</string>
+    <string name="social_mute_week">7 天</string>
+    <string name="social_mute_month">30 天</string>
+    <string name="follow_stop">要取消跟隨 %1$s 嗎？</string>
+    <string name="follow_unfollow">取消跟隨</string>
+    <string name="follow_requested">已送出請求</string>
+    <string name="follow_following">跟隨中</string>
+    <string name="follow_request">請求跟隨</string>
+    <string name="follow_back">回跟</string>
+    <string name="follow_follow">跟隨</string>
+    <string name="follow_failed">無法跟隨這個帳號。</string>
+    <string name="follow_unfollow_failed">無法取消跟隨這個帳號。</string>
+    <string name="follow_discard">捨棄</string>
+    <string name="social_mute">靜音</string>
+    <string name="social_mute_server_help">除了首頁以外，這個伺服器的貼文都會隱藏，其通知與轉發也一樣。你跟隨的人的貼文仍會顯示在首頁。</string>
+    <string name="social_length">%1$d / %2$d</string>
+    <string name="social_filtered">符合過濾器：%1$s</string>
+    <string name="social_post_empty">沒有文字的貼文</string>
+    <plurals name="social_post_images">
+        <item quantity="other">含 %1$d 張圖片的貼文</item>
+    </plurals>
+    <plurals name="social_post_files">
+        <item quantity="other">含 %1$d 個附件的貼文</item>
+    </plurals>
+    <string name="report_more">顯示較舊的貼文</string>
+    <string name="inline_emoji_clear">清除</string>
+    <string name="inline_emoji_server">來自這個伺服器</string>
+    <string name="inline_emoji_none">這個伺服器沒有自訂的表情符號</string>
+    <string name="inline_emoji_no_match">沒有符合「%1$s」的表情符號</string>
+    <string name="notice_mention">%1$s 提及了你</string>
+    <string name="notice_favourite">%1$s 將你的貼文加入最愛</string>
+    <string name="notice_boost">%1$s 轉發了你的貼文</string>
+    <string name="notice_follow">%1$s 跟隨了你</string>
+    <string name="notice_follow_request">%1$s 請求跟隨你</string>
+    <string name="notice_follow_accepted">%1$s 接受了你的跟隨請求</string>
+    <string name="notice_quote">%1$s 引用了你的貼文</string>
+    <string name="notice_reaction">%1$s 對你的貼文做出表情回應</string>
+    <string name="notice_status">%1$s 發布了貼文</string>
+    <string name="notice_someone">某人</string>
+    <plurals name="notice_group">
+        <item quantity="other">%1$s 和其他 %2$d 人</item>
+    </plurals>
+    <string name="notice_person">%1$s</string>
+    <string name="inline_emoji_directory_search">依代碼或類別搜尋</string>
+</resources>

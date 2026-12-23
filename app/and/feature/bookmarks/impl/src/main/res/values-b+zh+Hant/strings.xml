@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">書籤</string>
+    <string name="bookmarks_favourites">最愛</string>
+    <string name="bookmarks_none">還沒有書籤</string>
+    <string name="bookmarks_none_help">你加入書籤的貼文會顯示在這裡，只有你看得到。</string>
+    <string name="bookmarks_no_favourites">還沒有最愛</string>
+    <string name="bookmarks_no_favourites_help">你加入最愛的貼文會顯示在這裡。</string>
+</resources>

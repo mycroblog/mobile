@@ -1,0 +1,6 @@
+<resources>
+    <string name="quote_approval">Cette citation nécessite l’approbation de l’auteur.</string>
+    <string name="quote_missing">La publication d’origine n’est pas disponible. Réessayez ou retirez la citation.</string>
+    <string name="quote_change_audience">Choisissez une audience compatible avec cette citation, ou retirez-la.</string>
+    <string name="quote_remote">Les citations d’un autre serveur doivent être publiques ou non listées.</string>
+</resources>

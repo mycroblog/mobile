@@ -37,7 +37,7 @@ targets:
     sources:
       - path: NotificationService/Sources
       - path: App/Resources
-        includes: ["**/Localizable.strings"]
+        includes: ["**/Localizable.strings", "**/Localizable.stringsdict"]
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
       - package: API
@@ -107,7 +107,7 @@ targets:
     sources:
       - path: Share/Sources
       - path: App/Resources
-        includes: ["**/Localizable.strings"]
+        includes: ["**/Localizable.strings", "**/Localizable.stringsdict"]
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
       - package: API

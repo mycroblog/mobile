@@ -179,7 +179,7 @@ struct ParticipantSheet: View {
         Section {
             if member.speaker {
                 if model.unmuted.contains(member.id) {
-                    Button("Mute", systemImage: "mic.slash") { perform(.mute(member.id)) }
+                    Button("microphone.mute", systemImage: "mic.slash") { perform(.mute(member.id)) }
                 }
                 Button("Revoke Speaking", systemImage: "speaker.slash") { perform(.revoke(member.id)) }
             } else {

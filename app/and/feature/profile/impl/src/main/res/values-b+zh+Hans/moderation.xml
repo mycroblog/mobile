@@ -1,0 +1,25 @@
+<resources>
+    <string name="moderation_history">管理记录</string>
+    <string name="moderation_refusal">被拒绝的帖子</string>
+    <string name="moderation_post">帖子 %1$d</string>
+    <string name="moderation_appeal">申诉</string>
+    <string name="moderation_deadline">申诉截止：%1$s</string>
+    <string name="moderation_lifted">解除于 %1$s</string>
+    <string name="moderation_expires">到期时间：%1$s</string>
+    <string name="moderation_submit">提交申诉</string>
+    <string name="moderation_confirm">提交此申诉？</string>
+    <string name="moderation_decision">决定 ID</string>
+    <string name="moderation_enter_id">请输入发件箱中拒绝信息所附的决定 ID。</string>
+    <string name="moderation_check">查询申诉</string>
+    <string name="moderation_not_found">未找到针对此决定的申诉。</string>
+    <string name="moderation_content">原帖</string>
+    <string name="moderation_comment">说明（可选）</string>
+    <string name="moderation_reason">申诉理由</string>
+    <string name="moderation_once">你只能申诉一次。管理员会收到你提交的文字。</string>
+    <string name="moderation_result">申诉 · %1$s</string>
+    <string name="moderation_submitted">提交于 %1$s</string>
+    <string name="moderation_decided">决定于 %1$s</string>
+    <string name="moderation_overturned">你可以重新发布。原帖未曾发布。</string>
+    <string name="moderation_empty">你的账号没有受到任何处置</string>
+    <string name="moderation_close">关闭</string>
+</resources>

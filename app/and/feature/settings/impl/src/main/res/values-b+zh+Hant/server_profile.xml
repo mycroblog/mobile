@@ -1,0 +1,15 @@
+<resources>
+    <string name="about_since">成立於 %1$s</string>
+    <string name="about_closure">伺服器關閉</string>
+    <string name="about_closes">服務終止日：%1$s</string>
+    <string name="about_export">匯出期限：%1$s</string>
+    <string name="about_rules">伺服器規則</string>
+    <string name="about_contact">聯絡營運團隊</string>
+    <string name="about_policies">政策</string>
+    <string name="about_terms">服務條款</string>
+    <string name="about_privacy">隱私權政策</string>
+    <string name="about_commerce">商業資訊揭露</string>
+    <string name="about_status">服務狀態</string>
+    <string name="about_source">原始碼</string>
+    <string name="about_version">軟體版本 %1$s</string>
+</resources>

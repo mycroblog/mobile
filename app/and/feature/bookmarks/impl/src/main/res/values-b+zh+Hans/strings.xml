@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">书签</string>
+    <string name="bookmarks_favourites">喜欢</string>
+    <string name="bookmarks_none">还没有书签</string>
+    <string name="bookmarks_none_help">你加入书签的帖子会显示在这里，只有你能看到。</string>
+    <string name="bookmarks_no_favourites">还没有喜欢的帖子</string>
+    <string name="bookmarks_no_favourites_help">你喜欢的帖子会显示在这里。</string>
+</resources>

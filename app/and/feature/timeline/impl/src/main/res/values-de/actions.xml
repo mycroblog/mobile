@@ -1,0 +1,17 @@
+<resources>
+    <string name="action_favourite">Favorisieren</string>
+    <string name="action_unfavourite">Aus Favoriten entfernen</string>
+    <string name="action_follow">Folgen</string>
+    <string name="action_unfollow">Nicht mehr folgen</string>
+    <string name="action_edit">Beitrag bearbeiten</string>
+    <string name="action_delete">Beitrag löschen</string>
+    <string name="action_delete_question">Diesen Beitrag endgültig löschen?</string>
+    <string name="action_board">Event-Pinnwand</string>
+    <string name="action_block_author">Konto blockieren</string>
+    <string name="action_block_question">Konto blockieren und gegenseitiges Folgen beenden?</string>
+    <string name="action_mute_author">Konto stummschalten</string>
+    <string name="action_share">Teilen</string>
+    <string name="action_copy_link">Link kopieren</string>
+    <string name="action_open_link">Originalseite öffnen</string>
+    <string name="action_no_browser">Keine App kann diesen Link öffnen.</string>
+</resources>

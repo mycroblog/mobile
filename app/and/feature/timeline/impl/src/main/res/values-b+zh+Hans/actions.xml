@@ -1,0 +1,17 @@
+<resources>
+    <string name="action_favourite">喜欢</string>
+    <string name="action_unfavourite">取消喜欢</string>
+    <string name="action_follow">关注</string>
+    <string name="action_unfollow">取消关注</string>
+    <string name="action_edit">编辑帖子</string>
+    <string name="action_delete">删除帖子</string>
+    <string name="action_delete_question">永久删除此帖子？</string>
+    <string name="action_board">活动留言板</string>
+    <string name="action_block_author">屏蔽作者</string>
+    <string name="action_block_question">屏蔽作者并解除你们之间的关注关系？</string>
+    <string name="action_mute_author">将作者静音</string>
+    <string name="action_share">分享</string>
+    <string name="action_copy_link">复制链接</string>
+    <string name="action_open_link">打开原页面</string>
+    <string name="action_no_browser">没有可以打开此链接的应用。</string>
+</resources>

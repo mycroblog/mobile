@@ -1,0 +1,103 @@
+<resources>
+    <string name="profile_title">个人资料</string>
+    <string name="profile_followers">关注者</string>
+    <string name="profile_following">关注</string>
+    <string name="profile_unfollow">取消关注</string>
+    <string name="profile_message">私信</string>
+    <string name="profile_block">屏蔽</string>
+    <string name="profile_unblock">取消屏蔽</string>
+    <string name="profile_confirm">屏蔽 %1$s？</string>
+    <string name="profile_mute">静音</string>
+    <string name="profile_unmute">取消静音</string>
+    <string name="profile_edit">编辑个人资料</string>
+    <string name="profile_save">保存</string>
+    <string name="profile_name">显示名称</string>
+    <string name="profile_bio">简介</string>
+    <string name="profile_posts">帖子</string>
+    <string name="profile_replies">包含回复</string>
+    <string name="profile_media">媒体</string>
+    <string name="profile_links">链接</string>
+    <string name="profile_articles">文章</string>
+    <string name="profile_no_followers">还没有关注者</string>
+    <string name="profile_no_following">还没有关注任何人</string>
+    <string name="profile_hidden_connections">对方可能选择了不公开此列表。</string>
+    <string name="profile_no_posts">还没有帖子</string>
+    <string name="profile_no_media">还没有媒体</string>
+    <string name="profile_no_links">还没有链接</string>
+    <string name="profile_no_articles">还没有文章</string>
+    <string name="profile_block_help">你们将不再互相关注，对方也无法再与你互动。</string>
+    <string name="profile_lists">添加到列表或从列表移除</string>
+    <string name="profile_muted">已静音</string>
+    <string name="profile_blocked">已屏蔽</string>
+    <plurals name="profile_post_count">
+        <item quantity="other">%1$,d 条帖子</item>
+    </plurals>
+    <plurals name="profile_following_count">
+        <item quantity="other">正在关注 %1$,d 人</item>
+    </plurals>
+    <plurals name="profile_follower_count">
+        <item quantity="other">%1$,d 位关注者</item>
+    </plurals>
+    <plurals name="profile_request_count">
+        <item quantity="other">%1$,d 个关注请求</item>
+    </plurals>
+    <plurals name="profile_room_people">
+        <item quantity="other">%1$d 人</item>
+    </plurals>
+    <string name="profile_in_room">正在语音聊天 · %1$s</string>
+    <string name="community_note_help">只有你能看到此备注。</string>
+    <string name="community_note_clear">清除备注</string>
+    <string name="community_retry">重试</string>
+    <string name="community_no_lists">还没有列表</string>
+    <string name="community_no_tags">你还没有关注话题标签</string>
+    <string name="community_no_suggestions">暂无推荐</string>
+    <string name="community_no_requests">没有待处理的请求</string>
+    <string name="community_no_held">没有被拦截的通知</string>
+    <string name="community_no_announcements">没有公告</string>
+    <string name="community_no_filters">还没有关键词过滤器</string>
+    <string name="community_no_blocks">你没有屏蔽任何人</string>
+    <string name="community_no_mutes">你没有将任何人静音</string>
+    <string name="community_no_reports">你没有举报过任何内容</string>
+    <string name="community_no_favourites">还没有喜欢的帖子</string>
+    <string name="community_no_members">此列表还没有成员</string>
+    <string name="community_no_list_posts">此列表还没有帖子</string>
+    <string name="community_no_featured">没有精选话题标签</string>
+    <string name="community_done">完成</string>
+    <string name="community_group_follow">关注</string>
+    <string name="community_group_inbox">请求和公告</string>
+    <string name="community_group_safety">安全</string>
+    <string name="community_remove_member">从列表中移除</string>
+    <plurals name="community_member_count">
+        <item quantity="other">%1$,d 位成员</item>
+    </plurals>
+    <plurals name="community_held_count">
+        <item quantity="other">已拦截 %1$,d 条通知</item>
+    </plurals>
+    <plurals name="community_held_people">
+        <item quantity="other">%1$,d 个账号</item>
+    </plurals>
+    <string name="community_reject_question">拒绝此请求？</string>
+    <string name="community_dismiss_question">清除这些通知？</string>
+    <string name="community_search_people">搜索用户</string>
+    <string name="community_clear">清除</string>
+    <string name="community_only_followed">只有你关注的人才能添加到列表。</string>
+    <string name="community_not_followed">关注此账号后才能添加</string>
+    <string name="community_action">帖子匹配时</string>
+    <string name="community_no_context">请至少选择一个应用范围。</string>
+    <string name="community_required">请输入文字。</string>
+    <string name="community_keywords">关键词</string>
+    <string name="community_expires">到期时间</string>
+    <string name="community_expired_help">已过期。请选择新的日期，或选择“永不过期”。</string>
+    <string name="community_next">下一步</string>
+    <string name="community_time">选择时间</string>
+    <string name="moderation_browser">在浏览器中查看账号状态</string>
+    <string name="moderation_refusal_help">如果你的帖子因某项决定被拒绝，你可以对该决定提出申诉。</string>
+    <string name="moderation_active">生效中</string>
+    <string name="moderation_expired">已到期</string>
+    <string name="moderation_state_lifted">已解除</string>
+    <string name="moderation_pending">审核中</string>
+    <string name="moderation_upheld">维持原决定</string>
+    <string name="moderation_withdrawn">原决定已撤销</string>
+    <string name="moderation_send">提交</string>
+    <string name="moderation_bad_id">这不是有效的决定 ID。</string>
+</resources>
