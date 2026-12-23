@@ -19,7 +19,7 @@ How iOS, iPadOS, iPhone Duo behave.
 | `swift-openapi-generator.md` | swift-openapi-generator, runtime, urlsession: versions, CLI, config, 3.1 limits |
 | `urlsession-transport.md` | swift-openapi-urlsession 1.4.0: streaming, backpressure, timeouts |
 | `layout-check-apis.md` | Idiom, orientation, screen size APIs; alternatives; swift-format |
-| `testing-and-tooling.md` | swift-snapshot-testing, xcresulttool attachments, xcodebuild test flags and TEST_RUNNER_, ATS and localhost |
+| `testing-and-tooling.md` | Snapshot tests, xcresulttool, xcodebuild test flags, ATS |
 | `hig-sheets-forms.md` | HIG for sheets, text fields, data entry; SubmitLabel, accessibility announcements |
 | `rich-text-and-media.md` | HTML to text, links, inline images, row accessibility, Reduce Motion, video frames |
 | `timeline-and-storage.md` | GRDB version and observation, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
@@ -40,9 +40,10 @@ How iOS, iPadOS, iPhone Duo behave.
   it to the table. Add, merge, or delete lines; never rewrite a file.
 | `controls-and-hit-area.md` | HIG control sizes and spacing, enlarging a hit area with contentShape, icon scaling |
 | `screen-transitions.md` | Tabs, push, swipe back, sheet dismissal, Reduce Motion |
-| `zoom-transition.md` | Zoom transition: covers and sheets, dismissal gestures, sourceID, namespace |
+| `zoom-transition.md` | Zoom transition, covers, dismissal, sourceID |
 | `gestures-and-scrolling.md` | Row gestures and ScrollView, UIGestureRecognizerRepresentable, root transaction |
 | `menus.md` | Menu and UIMenu: updates while open, HIG |
 | `list-separators.md` | List row separator leading edge |
 | `emoji-and-color-fonts.md` | Emoji fonts, search, App Review |
 | `voice-processing.md` | AEC, AGC, mic modes, routes |
+| `background-push.md` | Silent push |
