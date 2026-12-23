@@ -125,8 +125,6 @@ module Beta
           settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = "$(inherited) BETA_WITHOUT_PUSH"
         end
         settings["CODE_SIGN_ENTITLEMENTS"] = "MycroblogBeta.entitlements"
-        # Internal testing only. Reassess if encryption or distribution territories change.
-        settings["INFOPLIST_KEY_ITSAppUsesNonExemptEncryption"] = "NO"
       end
       settings["CURRENT_PROJECT_VERSION"] = build
       settings["CODE_SIGN_STYLE"] = "Manual"
@@ -135,7 +133,7 @@ module Beta
       mapping[id] = profile.fetch("UUID")
     end
     options = { signingStyle: "manual", teamID: team, provisioningProfiles: mapping }
-    options.merge!(manageAppVersionAndBuildNumber: false, testFlightInternalTestingOnly: true) unless adhoc
+    options.merge!(manageAppVersionAndBuildNumber: false) unless adhoc
     [spec, options]
   end
 end

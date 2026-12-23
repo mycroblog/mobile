@@ -112,7 +112,7 @@ platform :ios do
       )
       info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
       unless info && info["ITSAppUsesNonExemptEncryption"] == false
-        UI.user_error!("Check the internal TestFlight export declaration in the signed app's Info.plist")
+        UI.user_error!("The signed app lacks the encryption declaration of project.yml")
       end
       Zip::File.open(ipa) do |archive|
         languages = Dir.children(File.join(Beta::IOS, "App/Resources")).grep(/\.lproj\z/) - ["en.lproj"]

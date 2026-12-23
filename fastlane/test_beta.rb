@@ -39,7 +39,8 @@ profiles = ids.transform_values do |id|
 end
 
 spec, export = Beta.ios_spec(profiles, "42", push: false)
-raise unless export[:testFlightInternalTestingOnly] && !export[:manageAppVersionAndBuildNumber]
+# A build for internal testing only can never be submitted to the App Store.
+raise if export.key?(:testFlightInternalTestingOnly) || export.fetch(:manageAppVersionAndBuildNumber)
 ids.each do |target, id|
   settings = spec.fetch("targets").fetch(target).fetch("settings").fetch("base")
   raise unless settings["CURRENT_PROJECT_VERSION"] == "42"
@@ -104,7 +105,8 @@ play = Beta.google_play.keys + %i[skip_upload_changelogs version_code track_prom
 raise "Unknown options of supply" unless (play - known.call(Supply::Options)).empty?
 ENV.delete("PLAY_SERVICE_ACCOUNT_PATH")
 locales = Deliver::Loader.language_folders(Beta::LISTING, false).map(&:basename)
-raise "deliver finds #{locales.length} languages" unless locales.length == 8
+listed = Dir.children(Beta::LISTING).select { |name| File.directory?(File.join(Beta::LISTING, name)) } - ["android"]
+raise "deliver finds #{locales.length} of #{listed.length} languages" unless locales.sort == listed.sort
 puts "Store lanes passed"
 
 def arguments_in(text)
