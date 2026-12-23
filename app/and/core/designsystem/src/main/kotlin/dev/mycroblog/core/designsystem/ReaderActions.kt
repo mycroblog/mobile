@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.mycroblog.core.model.PostLink
 import dev.mycroblog.core.model.PostRecord
 import dev.mycroblog.core.model.SignedInAccount
 import kotlinx.coroutines.flow.Flow
@@ -33,9 +34,15 @@ class ReaderActions(
     val compose: (replyId: String?) -> Unit,
     val quote: (PostRecord) -> Unit,
     val profile: (String) -> Unit,
+    val hashtag: (String) -> Unit,
     val voice: (String) -> Unit,
     val reselected: Flow<Unit>,
-)
+) {
+    fun open(link: PostLink) = when (link) {
+        is PostLink.Profile -> profile(link.accountId)
+        is PostLink.Hashtag -> hashtag(link.name)
+    }
+}
 
 val LocalReaderActions = staticCompositionLocalOf<ReaderActions?> { null }
 

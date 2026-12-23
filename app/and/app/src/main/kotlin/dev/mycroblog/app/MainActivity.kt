@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
 internal fun signInTab(browser: String): AuthTabIntent =
     AuthTabIntent.Builder().setEphemeralBrowsingEnabled(true).build().apply { intent.setPackage(browser) }
 
-/** Opens the links of posts (mentions, hashtags, URLs) in a Custom Tab, the in-app browser. */
+/** Opens the links that lead out of the app in a Custom Tab, the in-app browser. */
 private class CustomTabsUriHandler(private val context: Context) : UriHandler {
     override fun openUri(uri: String) {
         try {

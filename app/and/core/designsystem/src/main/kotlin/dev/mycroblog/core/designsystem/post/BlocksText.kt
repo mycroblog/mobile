@@ -18,6 +18,7 @@ fun BlocksText(
     style: TextStyle = LocalTextStyle.current,
 ) {
     val colors = postTextColors()
-    val text = remember(blocks, colors) { postAnnotatedString(blocks, colors) }
+    val openLink = LocalOpenLink.current
+    val text = remember(blocks, colors, openLink) { postAnnotatedString(blocks, colors, openLink) }
     Text(text, modifier, style = style, inlineContent = rememberEmojiContent(emojis))
 }

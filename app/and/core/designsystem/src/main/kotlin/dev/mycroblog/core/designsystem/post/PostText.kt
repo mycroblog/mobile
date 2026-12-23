@@ -7,12 +7,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -39,9 +41,13 @@ import dev.mycroblog.core.model.ContentBlock
 import dev.mycroblog.core.model.ContentRun
 import dev.mycroblog.core.model.CustomEmoji
 import dev.mycroblog.core.model.EmojiRun
+import dev.mycroblog.core.model.RunLink
 import dev.mycroblog.core.model.RunStyle
 import dev.mycroblog.core.model.TextRun
 import kotlinx.coroutines.launch
+
+/** What opens a link of the text below, when it is not simply the LocalUriHandler. */
+internal val LocalOpenLink = compositionLocalOf<((RunLink) -> Unit)?> { null }
 
 /** The colors a post's text uses for its links, quotes and code. */
 internal data class PostTextColors(val link: Color, val quote: Color, val code: Color)
@@ -55,53 +61,65 @@ internal fun postTextColors() = PostTextColors(
 
 /**
  * The text of [blocks] as one string: each block a paragraph of its own that takes the direction of its own words,
- * blocks apart by a blank line (list items by a line break), links as [LinkAnnotation.Url]s that open through the
- * LocalUriHandler, and each custom emoji as inline content.
+ * blocks apart by a blank line (list items by a line break), links as [LinkAnnotation.Url]s that open with [openLink], or
+ * through the LocalUriHandler without it, and each custom emoji as inline content.
  */
-internal fun postAnnotatedString(blocks: List<ContentBlock>, colors: PostTextColors): AnnotatedString =
-    buildAnnotatedString {
-        blocks.forEachIndexed { index, block ->
-            withStyle(ParagraphStyle(textDirection = TextDirection.Content)) {
-                when (block.type) {
-                    BlockType.PARAGRAPH -> appendRuns(block.runs, colors)
+internal fun postAnnotatedString(
+    blocks: List<ContentBlock>,
+    colors: PostTextColors,
+    openLink: ((RunLink) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString {
+    blocks.forEachIndexed { index, block ->
+        withStyle(ParagraphStyle(textDirection = TextDirection.Content)) {
+            when (block.type) {
+                BlockType.PARAGRAPH -> appendRuns(block.runs, colors, openLink)
 
-                    BlockType.LIST_ITEM -> {
-                        append("•\u00A0")
-                        appendRuns(block.runs, colors)
-                    }
-
-                    BlockType.QUOTE -> withStyle(SpanStyle(color = colors.quote, fontStyle = FontStyle.Italic)) {
-                        appendRuns(block.runs, colors)
-                    }
-
-                    BlockType.CODE -> withStyle(
-                        SpanStyle(fontFamily = FontFamily.Monospace, background = colors.code),
-                    ) {
-                        appendRuns(block.runs, colors)
-                    }
-
-                    BlockType.HEADING -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        appendRuns(block.runs, colors)
-                    }
-
-                    BlockType.IMAGE, BlockType.TABLE -> append(block.plainText)
+                BlockType.LIST_ITEM -> {
+                    append("•\u00A0")
+                    appendRuns(block.runs, colors, openLink)
                 }
-                // A blank line before the next block, except between the items of a list.
-                val next = blocks.getOrNull(index + 1)?.type
-                if (next != null && !(block.type == BlockType.LIST_ITEM && next == BlockType.LIST_ITEM)) append("\n")
+
+                BlockType.QUOTE -> withStyle(SpanStyle(color = colors.quote, fontStyle = FontStyle.Italic)) {
+                    appendRuns(block.runs, colors, openLink)
+                }
+
+                BlockType.CODE -> withStyle(
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = colors.code),
+                ) {
+                    appendRuns(block.runs, colors, openLink)
+                }
+
+                BlockType.HEADING -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                    appendRuns(block.runs, colors, openLink)
+                }
+
+                BlockType.IMAGE, BlockType.TABLE -> append(block.plainText)
             }
+            // A blank line before the next block, except between the items of a list.
+            val next = blocks.getOrNull(index + 1)?.type
+            if (next != null && !(block.type == BlockType.LIST_ITEM && next == BlockType.LIST_ITEM)) append("\n")
         }
     }
+}
 
 /** The runs of a line such as a display name or a content warning. */
-internal fun runsAnnotatedString(runs: List<ContentRun>, colors: PostTextColors): AnnotatedString =
-    buildAnnotatedString { appendRuns(runs, colors) }
+internal fun runsAnnotatedString(
+    runs: List<ContentRun>,
+    colors: PostTextColors,
+    openLink: ((RunLink) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString { appendRuns(runs, colors, openLink) }
 
-private fun AnnotatedString.Builder.appendRuns(runs: List<ContentRun>, colors: PostTextColors) {
+private fun AnnotatedString.Builder.appendRuns(
+    runs: List<ContentRun>,
+    colors: PostTextColors,
+    openLink: ((RunLink) -> Unit)?,
+) {
     runs.forEach { run ->
         val link = run.link
         if (link != null) {
-            withLink(LinkAnnotation.Url(link.href, TextLinkStyles(style = SpanStyle(color = colors.link)))) {
+            val styles = TextLinkStyles(style = SpanStyle(color = colors.link))
+            val listener = openLink?.let { open -> LinkInteractionListener { open(link) } }
+            withLink(LinkAnnotation.Url(link.href, styles, listener)) {
                 appendRun(run)
             }
         } else {
@@ -176,7 +194,8 @@ fun RunsText(
     maxLines: Int = Int.MAX_VALUE,
 ) {
     val colors = postTextColors()
-    val text = remember(runs, colors) { runsAnnotatedString(runs, colors) }
+    val openLink = LocalOpenLink.current
+    val text = remember(runs, colors, openLink) { runsAnnotatedString(runs, colors, openLink) }
     Text(
         text = text,
         modifier = modifier,

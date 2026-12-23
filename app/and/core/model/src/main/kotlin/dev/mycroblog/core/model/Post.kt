@@ -113,6 +113,8 @@ data class PostRecord(
     val rules: Map<String, PostRule> = emptyMap(),
     val poll: PostPoll? = null,
     val mentionedHandles: Map<String, String> = emptyMap(),
+    /** The IDs of the accounts the server names in the post, by the addresses of their links. */
+    val mentionLinks: Map<String, String> = emptyMap(),
     val filterTitles: List<String> = emptyList(),
     val language: String? = null,
     val card: PostLinkCard? = null,
