@@ -44,25 +44,23 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
 アプリは、録画しておいたサーバーの答え (`shared/fixtures/store/`) を読み、目的の画面を直接開きます。サーバーもサインインも、画面をたどる操作も
 ありません。録画にない答えをアプリが求めると、その名前を示して失敗します。この仕組みはデバッグ用のビルドとテストにだけ入り、配布するアプリには入りません。
 
-- Android はエミュレーターなしで描く。手元でも `task android:shots OUT=<フォルダー>` で全部の画像ができる。場面が開くことは、ふだんのテストも
-  確かめる。
-- iOS はシミュレーターで開いて撮るので、Mac が要る。手元の Mac では `task ios:app-products` の後に `task ios:shots DEVICE=<端末> OUT=<フォルダー>`。
-  ふだんのテストが確かめるのは、録画を読めることだけ。
+撮影はすべて手元で行います。GitHub Actions は使いません。
 
-1. GitHub Actions で **Screenshots** を手で実行する。`platform` で片方の OS だけにもできる。
+1. 画像を作る。どちらも全部の言語、端末、場面をまとめて作り、`deliver` と `supply` が読む `fastlane/` のフォルダーに置く。これらのフォルダーは
+   Git に入らない。
 
    ```bash
-   gh workflow run screenshots.yml -f platform=both   # または ios、android
+   task android:shots   # どのパソコンでもよい。エミュレーターは使わない
+   task ios:shots       # Mac だけ。アプリをビルドし、シミュレーターで順に開いて撮る
    ```
 
-   言語、端末、場面のどれかが 1 枚でも欠けると失敗し、`store-screenshots` はできない。失敗した画面と記録は `failed-<端末>` (Android は
-   `failed-android`) に残る。
-2. できた `store-screenshots` を `fastlane/` に展開する。`deliver` と `supply` が読むフォルダーにそのまま入る。
-   前の画像が残らないように、先に消す。これらのフォルダーは Git に入らない。
+   iOS で 1 つの端末だけ撮り直すときは `task ios:shots DEVICES=ipad-13` (ほかに `iphone-69`、`iphone-63`)。
+   場面が開かないと失敗し、理由を表示する。そのとき画面に出ていたものは `app/ios/build/test/shots-<端末>/` に残る。
+   場面が開くことは、Android ではふだんのテストも確かめる。iOS のふだんのテストが確かめるのは、録画を読めることだけ。
+2. 1 枚も欠けていないことを確かめる。
 
    ```bash
-   rm -rf fastlane/screenshots fastlane/metadata/android/*/images/*Screenshots
-   gh run download <実行の ID> -n store-screenshots -D fastlane
+   node tools/shots/check.mjs fastlane both   # または ios、android
    ```
 
 3. 全部の画像に目を通す。文字の欠け、読み込み中の画像、英語のままの表示がないかを見る。
