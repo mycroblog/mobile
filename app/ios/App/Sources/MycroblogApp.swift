@@ -11,6 +11,7 @@ struct MycroblogApp: App {
     @UIApplicationDelegateAdaptor(TransferDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
     private let session: ReaderSession
+    private let badge: UnreadBadge
     private let launch: Task<Void, Never>
 
     init() {
@@ -22,7 +23,11 @@ struct MycroblogApp: App {
             accountManager: accounts, outbox: outbox)
         session.postingUnavailable = outbox == nil
         session.makeVoiceMedia = { VoiceMediaEngine() }
-        session.showUnread = { count in Task { try? await UNUserNotificationCenter.current().setBadgeCount(count) } }
+        let badge = UnreadBadge(accounts: accounts) { count in
+            try? await UNUserNotificationCenter.current().setBadgeCount(count)
+        }
+        session.showUnread = { counts in Task { await badge.update(counts) } }
+        self.badge = badge
         self.session = session
         launch = Task {
             #if DEBUG
@@ -46,7 +51,9 @@ struct MycroblogApp: App {
             RootView(session: session, windowContext: $context)
                 .task(id: scenePhase == .active ? session.accounts : nil) {
                     guard scenePhase == .active else { return }
+                    async let counting: Void = badge.refresh()
                     await delegate.checkAuthorization()
+                    await counting
                 }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }

@@ -38,7 +38,7 @@ import Testing
             #expect(await eventually { model.account.startsVoiceRooms == true })
         }
 
-        @Test func theBadgeCountsOnlyTheAccountsThatAreShown() async throws {
+        @Test func theBadgeFollowsTheAccountsThatAreShown() async throws {
             let (one, two) = (Self.account("one"), Self.account("two"))
             let session = session(ChangingAccounts([one, two]))
             var window: ShownContext? = ShownContext()
@@ -46,21 +46,21 @@ import Testing
             session.track(try #require(window))
             #expect(session.unreadNotifications(in: one.context) == nil)
             await session.notifications(in: one.context)?.observe()
-            #expect(session.unreadNotifications(in: one.context) == 7)
+            #expect(session.unreadNotifications(in: one.context) == [one.context: 7])
 
             let other = ShownContext()
             other.context = two.context
             session.track(other)
             #expect(session.unreadNotifications(in: two.context) == nil)
             await session.notifications(in: two.context)?.observe()
-            #expect(session.unreadNotifications(in: two.context) == 14)
+            #expect(session.unreadNotifications(in: two.context) == [one.context: 7, two.context: 7])
 
             // Both windows show one account, then the first one closes.
             window?.context = two.context
-            #expect(session.unreadNotifications(in: two.context) == 7)
+            #expect(session.unreadNotifications(in: two.context) == [two.context: 7])
             window?.context = one.context
             window = nil
-            #expect(session.unreadNotifications(in: two.context) == 7)
+            #expect(session.unreadNotifications(in: two.context) == [two.context: 7])
         }
     }
 
