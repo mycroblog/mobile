@@ -22,7 +22,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.app.navigation.MycroblogRoot
 import dev.mycroblog.app.navigation.RootViewModel
@@ -48,6 +50,8 @@ class MainActivity : ComponentActivity() {
     lateinit var signIn: SignInRepository
 
     @Inject lateinit var push: PushNotifications
+
+    @Inject lateinit var reads: PushReads
 
     @Inject lateinit var emoji: EmojiLibrary
 
@@ -101,6 +105,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity is handed the intent it was first started with, which was handled then.
         if (savedInstanceState == null) handleLink(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { reads.follow() } }
         val uriHandler = CustomTabsUriHandler(this)
         setContent {
             PrepareEmoji(emoji)

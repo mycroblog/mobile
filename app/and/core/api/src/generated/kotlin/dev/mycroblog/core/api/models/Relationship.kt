@@ -3,6 +3,7 @@ package dev.mycroblog.core.api.models
 import java.util.UUID
 import kotlin.Boolean
 import kotlin.String
+import kotlin.time.Instant
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -14,8 +15,8 @@ import kotlinx.serialization.Serializable
  * A token sees the fields its scopes cover, wherever the relationship comes from, and the
  * rest are absent, which tells nothing about them: `following`, `requested`, `followed_by`,
  * `requested_by`, `show_boosts`, and `notify` need `read:follows` or `write:follows`;
- * `blocking` needs `read:blocks` or `write:blocks`; `muting` and `muting_notifications` need
- * `read:mutes` or `write:mutes`; `note` needs `read:accounts` or `write:accounts`.
+ * `blocking` needs `read:blocks` or `write:blocks`; `muting`, `muting_notifications`, and
+ * `muting_expires_at` need `read:mutes` or `write:mutes`; `note` needs `read:accounts` or `write:accounts`.
  */
 @Serializable
 public data class Relationship(
@@ -72,6 +73,11 @@ public data class Relationship(
    */
   @SerialName("muting_notifications")
   public val mutingNotifications: Boolean? = null,
+  /**
+   * When the viewer's mute ends; left out without a mute, and for a mute until unmuted.
+   */
+  @SerialName("muting_expires_at")
+  public val mutingExpiresAt: Instant? = null,
   /**
    * The viewer's private note on the account (`setAccountNote`), empty without one. Only the
    * viewer reads it.

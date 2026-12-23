@@ -40,9 +40,12 @@ struct MycroblogApp: App {
             await session.refreshIfStale()
         }
         delegate.outbox = outbox
+        delegate.badge = badge
         delegate.session = session
         #if !BETA_WITHOUT_PUSH
-            delegate.subscriptions = PushSubscriptions(accounts: accounts)
+            let subscriptions = PushSubscriptions(accounts: accounts)
+            delegate.subscriptions = subscriptions
+            session.showRead = { read, context in Task { await subscriptions.remove(read, in: context) } }
         #endif
     }
 
@@ -101,6 +104,7 @@ private final class BackgroundTask {
 private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var outbox: PostingQueue?
     var subscriptions: PushSubscriptions?
+    var badge: UnreadBadge?
     weak var session: ReaderSession?
     private var lastResponse: String?
     private var requestedToken = false
@@ -196,6 +200,19 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         Task { await subscriptions?.registered(token) }
+    }
+
+    /// Only a message that shows nothing comes here, also while the app is in the background.
+    func application(
+        _ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        let message = QuietPush(userInfo: userInfo)
+        Task {
+            let read = await subscriptions?.receive(message)
+            if let read { await badge?.receive(read.unread, of: read.account) }
+            completionHandler(read == nil ? .noData : .newData)
+        }
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {

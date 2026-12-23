@@ -83,6 +83,15 @@ class PushNotifications @Inject constructor(@param:ApplicationContext private va
         if (shown(registrationId).none { it.tag != opened }) manager.cancel(summary(registrationId), ID)
     }
 
+    /** Takes the notifications of an account away that [isRead] says were read, in the app or on another device. */
+    fun read(registrationId: String, isRead: (String) -> Boolean) {
+        val (gone, left) = shown(registrationId).partition { shown ->
+            shown.notification.extras.getString(NOTIFICATION)?.let(isRead) == true
+        }
+        gone.forEach { manager.cancel(it.tag, it.id) }
+        if (gone.isNotEmpty() && left.isEmpty()) manager.cancel(summary(registrationId), ID)
+    }
+
     private fun shown(registrationId: String) = manager.activeNotifications.filter {
         it.tag?.startsWith("$registrationId/") == true && it.tag != summary(registrationId)
     }
@@ -165,7 +174,12 @@ class PushNotifications @Inject constructor(@param:ApplicationContext private va
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setGroup(registrationId)
-            .addExtras(Bundle().apply { putString(TITLE, received.title) })
+            .addExtras(
+                Bundle().apply {
+                    putString(TITLE, received.title)
+                    putString(NOTIFICATION, received.notificationId)
+                },
+            )
         if (!excerpt.isNullOrBlank()) {
             builder.setContentText(excerpt).setStyle(Notification.BigTextStyle().bigText(excerpt))
         }

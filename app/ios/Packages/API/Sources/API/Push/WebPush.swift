@@ -7,10 +7,13 @@ public struct WebPushPayload: Decodable, Sendable {
     public let title: String
     public let type: String?
     public let lang: String?
+    /// How many notifications are unread now, this one included. An older server does not say.
+    public let unreadCount: Int?
 
     private enum CodingKeys: String, CodingKey {
         case notificationID = "notification_id"
         case title, type, lang
+        case unreadCount = "unread_count"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -19,9 +22,37 @@ public struct WebPushPayload: Decodable, Sendable {
         title = try fields.decode(String.self, forKey: .title)
         type = try fields.decodeIfPresent(String.self, forKey: .type)
         lang = try fields.decodeIfPresent(String.self, forKey: .lang)
+        unreadCount = try fields.decodeIfPresent(Int.self, forKey: .unreadCount)
         guard !notificationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { throw PushFormat.invalid }
+    }
+}
+
+/// What the user read on another device, as the server tells a subscription that asked for it.
+public struct ReadElsewhere: Decodable, Sendable {
+    private let lastReadID: String?
+    private let ids: Set<String>
+    public let unreadCount: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case type, ids
+        case lastReadID = "last_read_id"
+        case unreadCount = "unread_count"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        guard try fields.decode(String.self, forKey: .type) == "notifications_read" else { throw PushFormat.invalid }
+        lastReadID = try fields.decodeIfPresent(String.self, forKey: .lastReadID)?.lowercased()
+        ids = Set((try fields.decodeIfPresent([String].self, forKey: .ids) ?? []).map { $0.lowercased() })
+        unreadCount = try fields.decode(Int.self, forKey: .unreadCount)
+    }
+
+    /// The IDs are UUIDs of version 7, whose text is in the order of their time.
+    public func covers(_ id: String) -> Bool {
+        let id = id.lowercased()
+        return lastReadID.map { id <= $0 } == true || ids.contains(id)
     }
 }
 
@@ -135,7 +166,7 @@ public struct WebPushKeys: Codable, Sendable {
     }
 }
 
-private enum PushFormat: Error { case invalid }
+enum PushFormat: Error { case invalid }
 
 extension Data {
     package var pushBase64: String {

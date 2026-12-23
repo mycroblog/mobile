@@ -1,0 +1,31 @@
+{
+  "rule": "A message about reads elsewhere removes the notifications up to `last_read_id` and those in `ids`. IDs are UUIDs of version 7, so their text is in the order of their time. A message of another type removes nothing.",
+  "shown": [
+    "01a2a000-0000-7000-8000-000000000001",
+    "01a2a000-0000-7000-8000-000000000002",
+    "01a2a000-0000-7000-8000-000000000003",
+    "01a2a000-0000-7000-8000-000000000004"
+  ],
+  "cases": [
+    {
+      "message": {"type": "notifications_read", "last_read_id": "01a2a000-0000-7000-8000-000000000002", "unread_count": 1, "ids": ["01a2a000-0000-7000-8000-000000000004"], "future": true},
+      "read": ["01a2a000-0000-7000-8000-000000000001", "01a2a000-0000-7000-8000-000000000002", "01a2a000-0000-7000-8000-000000000004"],
+      "unread": 1
+    },
+    {
+      "message": {"type": "notifications_read", "last_read_id": "01A2A000-0000-7000-8000-000000000001", "unread_count": 3},
+      "read": ["01a2a000-0000-7000-8000-000000000001"],
+      "unread": 3
+    },
+    {
+      "message": {"type": "notifications_read", "unread_count": 3, "ids": ["01a2a000-0000-7000-8000-000000000003"]},
+      "read": ["01a2a000-0000-7000-8000-000000000003"],
+      "unread": 3
+    },
+    {
+      "message": {"type": "mention", "notification_id": "01a2a000-0000-7000-8000-000000000004", "title": "Aki mentioned you", "unread_count": 4},
+      "read": null,
+      "unread": 4
+    }
+  ]
+}

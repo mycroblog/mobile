@@ -51,6 +51,33 @@ struct WebPushTests {
         }
     }
 
+    private struct Reads: Decodable {
+        struct Case: Decodable {
+            let read: [String]?
+            let unread: Int
+        }
+        let shown: [String]
+        let cases: [Case]
+    }
+
+    @Test func aMessageCoversWhatWasReadElsewhereAndNoOtherTypeDoes() throws {
+        let name = "web-push/read.json"
+        let fixture = try SharedFixture.decode(Reads.self, from: name)
+        let raw = try #require(try JSONSerialization.jsonObject(with: SharedFixture.data(name)) as? [String: Any])
+        let messages = try #require(raw["cases"] as? [[String: Any]]).map { $0["message"] as Any }
+        for (expected, message) in zip(fixture.cases, messages) {
+            let body = try JSONSerialization.data(withJSONObject: message)
+            guard let read = expected.read else {
+                #expect(throws: (any Error).self) { try JSONDecoder().decode(ReadElsewhere.self, from: body) }
+                #expect(try JSONDecoder().decode(WebPushPayload.self, from: body).unreadCount == expected.unread)
+                continue
+            }
+            let elsewhere = try JSONDecoder().decode(ReadElsewhere.self, from: body)
+            #expect(fixture.shown.filter(elsewhere.covers) == read)
+            #expect(elsewhere.unreadCount == expected.unread)
+        }
+    }
+
     @Test func damagedOrUnrecognizedRecordsNeverDeliverText() throws {
         let fixture = try SharedFixture.decode(Fixture.self, from: "web-push/cases.json")
         let keys = try fixture.keys()

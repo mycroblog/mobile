@@ -57,6 +57,19 @@ struct UnreadBadgeTests {
         #expect(world.icon.withLock { $0 } == 3)
     }
 
+    @Test func aMessageAboutReadsElsewhereSetsTheNumber() async throws {
+        let world = World()
+        world.accounts.withLock { $0 = [one, two] }
+        let badge = world.badge()
+        await badge.update([one.context: 5])
+        try world.counts.save(3, of: two)
+        await badge.receive(1, of: two)
+        #expect(world.icon.withLock { $0 } == 6)
+        await badge.receive(0, of: one)
+        #expect(world.icon.withLock { $0 } == 1)
+        #expect(world.asked.withLock { $0 }.isEmpty)
+    }
+
     @Test func comingBackSetsTheNumberThatAPushRaised() async throws {
         let world = World()
         world.accounts.withLock { $0 = [one] }

@@ -162,6 +162,11 @@ class NotificationRepository @Inject constructor(
             }
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    /** The IDs of the stored notifications that are read. */
+    fun read(context: ReaderContext): Flow<Set<String>> = dao.notificationRows(context.key).paced()
+        .map { rows -> rows.filter { it.seen }.mapTo(mutableSetOf()) { it.id } as Set<String> }
+        .distinctUntilChanged().flowOn(Dispatchers.Default)
+
     override fun account(context: ReaderContext, id: String): Flow<Account?> = dao.accountData(context.key, id)
         .map { it?.let(authors::decode) }.distinctUntilChanged().flowOn(Dispatchers.Default)
 

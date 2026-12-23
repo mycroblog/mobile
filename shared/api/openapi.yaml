@@ -4389,7 +4389,8 @@ paths:
         Registers the browser's push subscription (`PushSubscription.toJSON()`, subscribed with
         the instance's `push_server_key`) for the user's notifications of the `alerts` types,
         replacing the grant's earlier subscription and any subscription with the same endpoint.
-        Sending it again with other `alerts` changes the types. The endpoint must be an
+        Sending it again with other `alerts` changes the types. With `notifications_read`, the
+        subscription is also told when the user reads notifications on another device. The endpoint must be an
         `https` URL; an invalid endpoint, key, or type is a 422 that names the property. A 404
         means that the instance sends no Web Push (`Instance.push_server_key` is omitted).
       tags:
@@ -6364,7 +6365,7 @@ paths:
       description: |
         A Server-Sent Events stream (`text/event-stream`) of the authenticated user's new home
         and list timeline entries, notifications, conversations of the direct messages,
-        announcements, and the edits and deletions of the statuses it may see, from the moment it
+        announcements, the changes of its blocks and mutes, and the edits and deletions of the statuses it may see, from the moment it
         opens. Read it with `fetch` and
         send the access token in `Authorization`, like every other operation (`EventSource`
         cannot send it).
@@ -6387,6 +6388,14 @@ paths:
           user sent or received arrived in it, or the user read it on a device. `data` is a
           `Conversation`, as `listConversations` shows it; nothing is sent for a conversation that it
           leaves out, nor without the `read:direct` scope.
+        - `relationship`: the user blocked or muted an account, changed the mute, or undid either, on
+          a device. `data` is the `Relationship` with that account as it is now, with the fields
+          that the token's scopes cover. A block is sent only with `read:blocks` or `write:blocks`, a
+          mute only with `read:mutes` or `write:mutes`. A mute with an end stops applying at its
+          `muting_expires_at`; the event of that end may come up to hours later.
+        - `domain_mute`: the user muted a domain, or undid it, on a device. `data` is
+          `{"domain": "<domain>", "muting": <whether the user mutes it now>}`; sent only with
+          `read:mutes` or `write:mutes`.
         - `announcement`: an announcement that the users see was published or changed. `data`
           is an `Announcement`.
         - `announcement_removed`: an announcement no longer shows (it was withdrawn, or its
@@ -6412,7 +6421,7 @@ paths:
         A comment line (`: heartbeat`) arrives every 30 seconds. The server ends the stream when
         the access token stops being valid, when the client does not keep up, and when it shuts
         down; nothing is replayed, so after reconnecting read the home timeline, the open list
-        timelines, the notifications, and the conversations again for what was missed. Announcements whose window starts later
+        timelines, the notifications, the conversations, the blocks, and the mutes again for what was missed. Announcements whose window starts later
         arrive with no event: list the announcements again from time to time. A user may hold a limited number of streams
         open at once; a new one past it ends the user's oldest. Past the server's own limit the
         answer is 429 with type `/api/v1/problems/too-many-streams`. While the server cannot receive updates (its
@@ -26116,6 +26125,8 @@ components:
             - `tips`: one-time tips to the server's operation (`GET /instance/tip_amounts`).
             - `web_push`: Web Push subscriptions (`push_server_key`).
             - `translation`: the translation of statuses through this server (`translateStatus`).
+            - `web_push_notifications_read`: a Web Push subscription can ask to be told when the user reads
+              notifications on another device (`PushSubscriptionRequest.notifications_read`).
           type: array
           items:
             type: string
@@ -29770,6 +29781,7 @@ components:
         - id
         - endpoint
         - alerts
+        - notifications_read
         - server_key
       properties:
         id:
@@ -29783,6 +29795,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotificationType'
+        notifications_read:
+          description: Whether a message is pushed when the user reads notifications on another device.
+          type: boolean
         server_key:
           description: |
             The instance's VAPID public key now. When it differs from the key the browser
@@ -29825,6 +29840,14 @@ components:
           maxItems: 128
           items:
             $ref: '#/components/schemas/NotificationType'
+        notifications_read:
+          description: |
+            Whether to push a message when the user reads notifications on another device, whatever
+            `alerts` names; false when omitted, also when the subscription had it. The message tells the
+            state that the stream event `notifications_read` tells, once for the reads of a few seconds
+            and with `Urgency: low`; the reads of this grant are not told. Offered while
+            `Instance.features` lists `web_push_notifications_read`.
+          type: boolean
     QrCode:
       description: |
         A QR code as an SVG path: draw `path` filled in a `size` × `size` view box (the quiet
@@ -30122,8 +30145,8 @@ components:
         A token sees the fields its scopes cover, wherever the relationship comes from, and the
         rest are absent, which tells nothing about them: `following`, `requested`, `followed_by`,
         `requested_by`, `show_boosts`, and `notify` need `read:follows` or `write:follows`;
-        `blocking` needs `read:blocks` or `write:blocks`; `muting` and `muting_notifications` need
-        `read:mutes` or `write:mutes`; `note` needs `read:accounts` or `write:accounts`.
+        `blocking` needs `read:blocks` or `write:blocks`; `muting`, `muting_notifications`, and
+        `muting_expires_at` need `read:mutes` or `write:mutes`; `note` needs `read:accounts` or `write:accounts`.
       type: object
       required:
         - id
@@ -30160,6 +30183,11 @@ components:
         muting_notifications:
           description: Whether the viewer's mute also hides the account's notifications.
           type: boolean
+        muting_expires_at:
+          description: |
+            When the viewer's mute ends; left out without a mute, and for a mute until unmuted.
+          type: string
+          format: date-time
         note:
           description: |
             The viewer's private note on the account (`setAccountNote`), empty without one. Only the

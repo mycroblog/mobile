@@ -7279,6 +7279,8 @@ extension Components {
             /// - `tips`: one-time tips to the server's operation (`GET /instance/tip_amounts`).
             /// - `web_push`: Web Push subscriptions (`push_server_key`).
             /// - `translation`: the translation of statuses through this server (`translateStatus`).
+            /// - `web_push_notifications_read`: a Web Push subscription can ask to be told when the user reads
+            ///   notifications on another device (`PushSubscriptionRequest.notifications_read`).
             ///
             ///
             /// - Remark: Generated from `#/components/schemas/Instance/features`.
@@ -12644,6 +12646,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PushSubscription/alerts`.
             package var alerts: [Components.Schemas.NotificationType]
+            /// Whether a message is pushed when the user reads notifications on another device.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscription/notifications_read`.
+            package var notificationsRead: Swift.Bool?
             /// The instance's VAPID public key now. When it differs from the key the browser
             /// subscribed with, the subscription receives nothing; subscribe again.
             ///
@@ -12656,22 +12662,26 @@ extension Components {
             ///   - id:
             ///   - endpoint: The push service URL of the browser's subscription.
             ///   - alerts: The notification types that are pushed, in a stable order.
+            ///   - notificationsRead: Whether a message is pushed when the user reads notifications on another device.
             ///   - serverKey: The instance's VAPID public key now. When it differs from the key the browser
             package init(
                 id: Components.Schemas.Id,
                 endpoint: Swift.String,
                 alerts: [Components.Schemas.NotificationType],
+                notificationsRead: Swift.Bool? = nil,
                 serverKey: Swift.String
             ) {
                 self.id = id
                 self.endpoint = endpoint
                 self.alerts = alerts
+                self.notificationsRead = notificationsRead
                 self.serverKey = serverKey
             }
             package enum CodingKeys: String, CodingKey {
                 case id
                 case endpoint
                 case alerts
+                case notificationsRead = "notifications_read"
                 case serverKey = "server_key"
             }
         }
@@ -12720,25 +12730,38 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PushSubscriptionRequest/alerts`.
             package var alerts: [Components.Schemas.NotificationType]
+            /// Whether to push a message when the user reads notifications on another device, whatever
+            /// `alerts` names; false when omitted, also when the subscription had it. The message tells the
+            /// state that the stream event `notifications_read` tells, once for the reads of a few seconds
+            /// and with `Urgency: low`; the reads of this grant are not told. Offered while
+            /// `Instance.features` lists `web_push_notifications_read`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionRequest/notifications_read`.
+            package var notificationsRead: Swift.Bool?
             /// Creates a new `PushSubscriptionRequest`.
             ///
             /// - Parameters:
             ///   - endpoint: The push service URL (`PushSubscription.endpoint`), an `https` URL.
             ///   - keys:
             ///   - alerts: The notification types to push, each at most once; empty pushes none. A third-party
+            ///   - notificationsRead: Whether to push a message when the user reads notifications on another device, whatever
             package init(
                 endpoint: Swift.String,
                 keys: Components.Schemas.PushSubscriptionKeys,
-                alerts: [Components.Schemas.NotificationType]
+                alerts: [Components.Schemas.NotificationType],
+                notificationsRead: Swift.Bool? = nil
             ) {
                 self.endpoint = endpoint
                 self.keys = keys
                 self.alerts = alerts
+                self.notificationsRead = notificationsRead
             }
             package enum CodingKeys: String, CodingKey {
                 case endpoint
                 case keys
                 case alerts
+                case notificationsRead = "notifications_read"
             }
         }
         /// How a client shows link cards.
@@ -13350,8 +13373,8 @@ extension Components {
         /// A token sees the fields its scopes cover, wherever the relationship comes from, and the
         /// rest are absent, which tells nothing about them: `following`, `requested`, `followed_by`,
         /// `requested_by`, `show_boosts`, and `notify` need `read:follows` or `write:follows`;
-        /// `blocking` needs `read:blocks` or `write:blocks`; `muting` and `muting_notifications` need
-        /// `read:mutes` or `write:mutes`; `note` needs `read:accounts` or `write:accounts`.
+        /// `blocking` needs `read:blocks` or `write:blocks`; `muting`, `muting_notifications`, and
+        /// `muting_expires_at` need `read:mutes` or `write:mutes`; `note` needs `read:accounts` or `write:accounts`.
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/Relationship`.
@@ -13397,6 +13420,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Relationship/muting_notifications`.
             package var mutingNotifications: Swift.Bool?
+            /// When the viewer's mute ends; left out without a mute, and for a mute until unmuted.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Relationship/muting_expires_at`.
+            package var mutingExpiresAt: Foundation.Date?
             /// The viewer's private note on the account (`setAccountNote`), empty without one. Only the
             /// viewer reads it.
             ///
@@ -13416,6 +13444,7 @@ extension Components {
             ///   - blocking: Whether the viewer blocks the account.
             ///   - muting: Whether the viewer mutes the account (a mute that has not expired).
             ///   - mutingNotifications: Whether the viewer's mute also hides the account's notifications.
+            ///   - mutingExpiresAt: When the viewer's mute ends; left out without a mute, and for a mute until unmuted.
             ///   - note: The viewer's private note on the account (`setAccountNote`), empty without one. Only the
             package init(
                 id: Components.Schemas.Id,
@@ -13428,6 +13457,7 @@ extension Components {
                 blocking: Swift.Bool? = nil,
                 muting: Swift.Bool? = nil,
                 mutingNotifications: Swift.Bool? = nil,
+                mutingExpiresAt: Foundation.Date? = nil,
                 note: Swift.String? = nil
             ) {
                 self.id = id
@@ -13440,6 +13470,7 @@ extension Components {
                 self.blocking = blocking
                 self.muting = muting
                 self.mutingNotifications = mutingNotifications
+                self.mutingExpiresAt = mutingExpiresAt
                 self.note = note
             }
             package enum CodingKeys: String, CodingKey {
@@ -13453,6 +13484,7 @@ extension Components {
                 case blocking
                 case muting
                 case mutingNotifications = "muting_notifications"
+                case mutingExpiresAt = "muting_expires_at"
                 case note
             }
         }

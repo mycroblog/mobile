@@ -23,6 +23,7 @@
 	<array>
 		<string>audio</string>
 		<string>voip</string>
+		<string>remote-notification</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Share your voice when you turn on the microphone in a voice room.</string>

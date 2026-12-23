@@ -51,6 +51,21 @@ struct NotificationVisitTests {
         #expect(visit.marked.isEmpty)
     }
 
+    @Test func whatIsReadIsToldOnceForEachChange() async {
+        var told: [Set<String>] = []
+        let model = NotificationsModel(context: model.context, sync: server) { told.append($0) }
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        for (items, unread) in [
+            ([item("2"), item("1", isRead: true)], 1), ([item("3"), item("2"), item("1", isRead: true)], 2),
+            ([item("3"), item("2", isRead: true), item("1", isRead: true)], 1),
+        ] {
+            server.show(items, unreadCount: unread)
+            #expect(await eventually { model.snapshot.items == items })
+        }
+        #expect(told == [["1"], ["1", "2"]])
+    }
+
     @Test func theWholeListIsReadThroughTheNewestOnce() async {
         let observing = Task { await model.observe() }
         defer { observing.cancel() }

@@ -63,6 +63,8 @@ public data class Instance(
    * - `tips`: one-time tips to the server's operation (`GET /instance/tip_amounts`).
    * - `web_push`: Web Push subscriptions (`push_server_key`).
    * - `translation`: the translation of statuses through this server (`translateStatus`).
+   * - `web_push_notifications_read`: a Web Push subscription can ask to be told when the user reads
+   *   notifications on another device (`PushSubscriptionRequest.notifications_read`).
    */
   @SerialName("features")
   public val features: List<String>,

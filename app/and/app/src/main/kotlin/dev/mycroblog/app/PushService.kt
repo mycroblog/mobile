@@ -37,6 +37,7 @@ class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val registration = message.data["registration"] ?: return
         runBlocking {
+            push.read(message.data)?.let { return@runBlocking notifications.read(registration, it::covers) }
             val received = push.receive(message.data) ?: return@runBlocking
             notifications.post(registration, received)
             if (push.account(registration) == null) notifications.cancel(registration)
