@@ -128,6 +128,7 @@ jobs:
       - name: Build for Android
         if: inputs.platform == 'android'
         env:
+          FIREBASE_LOCAL_XML: ${{ vars.FIREBASE_LOCAL_XML }}
           ANDROID_KEYSTORE_BASE64: ${{ steps.android-files.outputs.keystore }}
           ANDROID_KEY_ALIAS: ${{ steps.android-text.outputs.key-alias }}
           ANDROID_STORE_PASSWORD: ${{ steps.android-text.outputs.store-password }}

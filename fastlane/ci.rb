@@ -21,6 +21,11 @@ files = case platform
           abort "Invalid platform"
         end
 
+if platform == "android"
+  settings = Beta.firebase_settings(ENV.delete("FIREBASE_LOCAL_XML"))
+  File.write(Beta::FIREBASE_SETTINGS, settings)
+end
+
 Dir.mktmpdir("mycroblog-beta") do |directory|
   files.each do |key, name|
     encoded = ENV.delete("#{key}_BASE64")

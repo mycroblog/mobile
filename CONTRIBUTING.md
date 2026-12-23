@@ -226,9 +226,19 @@ build reads `PLAY_SERVICE_ACCOUNT_PATH`.
 
 The login files on `mobile.mycroblog.dev` come from `site/`, independent of the push relay (ADR-0004 §4).
 The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`
-environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile. Android uses
-`app/and/app/src/main/res/values/firebase_local.xml` when present. The workflow builds without Firebase
-configuration. Local Android push testing needs that file and an FCM-enabled relay.
+environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile.
+
+Android reads its Firebase settings from `app/and/app/src/main/res/values/firebase_local.xml`, which Git ignores. The
+workflow writes it from the variable `FIREBASE_LOCAL_XML` of `beta-android`, and stops without it. The values are those
+that every APK holds, so they are no secret. [mycroblog/infra](https://github.com/mycroblog/infra/tree/main/app/mobile)
+gives the file:
+
+```bash
+tofu output -raw firebase_local_xml > ../../../mobile/app/and/app/src/main/res/values/firebase_local.xml
+gh variable set FIREBASE_LOCAL_XML --repo mycroblog/mobile --env beta-android < FILE
+```
+
+A local build without the file works, without push. Testing push locally needs the file and an FCM-enabled relay.
 
 For a local build use Ruby 3.4.2 and the platform toolchain described above. Outputs go to `.tmp/beta/`.
 Use `beta` in place of `package_beta` only for an actual upload. The lanes `firebase` upload too, and read the path of a

@@ -26,6 +26,17 @@ module Beta
     path
   end
 
+  # What Firebase reads at the start of the Android app. Without the file the app runs without push.
+  FIREBASE_SETTINGS = File.join(ROOT, "app/and/app/src/main/res/values/firebase_local.xml")
+
+  def self.firebase_settings(xml)
+    missing = %w[google_app_id google_api_key project_id gcm_defaultSenderId].reject do |name|
+      xml.to_s.match?(/<string name="#{name}"[^>]*>[^<\s]+</)
+    end
+    raise "Missing in FIREBASE_LOCAL_XML: #{missing.join(', ')}" unless missing.empty?
+    xml
+  end
+
   IOS = File.join(ROOT, "app/ios")
   PROFILES = {
     "Mycroblog" => "IOS_APP_PROFILE_PATH",
