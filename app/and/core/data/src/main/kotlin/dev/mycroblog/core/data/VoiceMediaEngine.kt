@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.VoiceMedia
+import dev.mycroblog.core.model.VoiceProcessing
 import dev.mycroblog.core.model.VoiceSound
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -25,6 +26,7 @@ import org.webrtc.AudioTrack
 import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.audio.AudioProcessingOptions
 
 /** One service-owned room. Only the UI thread changes membership, routing or native peer ownership. */
 internal class VoiceMediaEngine(private val context: Context, private val sockets: OkHttpClient) : VoiceMedia {
@@ -68,6 +70,25 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
 
     private val route = VoiceRoute(audio, main) { outputs, output ->
         sound.update { it.copy(outputs = outputs, output = output) }
+        applyProcessing()
+    }
+    private var processing = VoiceProcessing()
+    private var applied: VoiceProcessing? = null
+
+    override fun process(processing: VoiceProcessing) {
+        this.processing = processing
+        applyProcessing()
+    }
+
+    /** WebRTC passes the options of the track to the effects of the phone, also while it records. */
+    private fun applyProcessing() {
+        val microphone = track ?: return
+        val next = processing.applied(sound.value.output)
+        if (applied == next) return
+        val result = microphone.setAudioProcessingOptions(
+            AudioProcessingOptions(next.reduction, next.reduction, next.automaticVolume, true),
+        )
+        if (result.isSuccess) applied = next
     }
 
     override fun play(output: AudioOutput) {
@@ -246,6 +267,7 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
                 source = input
                 rtc.createAudioTrack("mic", input).also {
                     track = it
+                    applyProcessing()
                     check(it.setEnabled(false))
                 }
             }
@@ -329,6 +351,7 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     private fun releaseMic() {
         track?.dispose()
         track = null
+        applied = null
         source?.dispose()
         source = null
     }

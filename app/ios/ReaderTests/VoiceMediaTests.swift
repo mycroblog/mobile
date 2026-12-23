@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 import Testing
 
@@ -23,6 +24,12 @@ struct VoiceMediaTests {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         data = try decoder.decode(Fixture.self, from: Data(contentsOf: url))
+    }
+
+    @Test func onlyWhatAPersonWearsKeepsTheCallFromTheMicrophone() {
+        #expect(!playsAloud([.headphones]) && !playsAloud([.bluetoothHFP]) && !playsAloud([.usbAudio]))
+        #expect(playsAloud([.builtInSpeaker]) && playsAloud([.builtInReceiver]) && playsAloud([.airPlay]))
+        #expect(playsAloud([.carAudio]) && playsAloud([.headphones, .HDMI]) && playsAloud([]))
     }
 
     @Test func onlyOneSideOffersAndListenersNeverConnectToEachOther() {

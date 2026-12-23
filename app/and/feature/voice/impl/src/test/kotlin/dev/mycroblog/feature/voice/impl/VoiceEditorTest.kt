@@ -40,7 +40,7 @@ class VoiceEditorTest {
         runTest {
             Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
             try {
-                val active = ActiveVoice(unused(), unused<VoiceMediaFactory>(), unused(), unused())
+                val active = ActiveVoice(unused(), unused<VoiceMediaFactory>(), unused(), unused(), unused())
                 val reader = ReaderContext("https://my.example", "me")
                 language = VoiceEditorViewModel(reader, null, unused(), active, composer).postLanguage
             } finally {

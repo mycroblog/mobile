@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CallEnd
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Headset
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -181,6 +182,9 @@ private fun RoomMenu(context: ReaderContext, model: VoiceRoomViewModel, room: Ro
             destructive = true,
         )
     }
+    var adjusting by rememberSaveable { mutableStateOf(false) }
+    val session = model.session?.takeIf { model.joined }
+    if (adjusting && session != null) MicrophoneSheet(session) { adjusting = false }
     OverflowMenu(
         buildList {
             if (host || me?.cohost == true) {
@@ -195,6 +199,11 @@ private fun RoomMenu(context: ReaderContext, model: VoiceRoomViewModel, room: Ro
                     MenuAction(stringResource(R.string.voice_edit_room), Icons.Outlined.Edit) {
                         navigate(VoiceEditorKey(room.id))
                     },
+                )
+            }
+            if (session != null) {
+                add(
+                    MenuAction(stringResource(R.string.voice_microphone), Icons.Outlined.Mic) { adjusting = true },
                 )
             }
             if (model.joined && me?.speaker == true && !host) {

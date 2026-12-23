@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 
 nonisolated enum VoiceFailure: Error {
@@ -129,4 +130,11 @@ nonisolated struct VoiceAudioGate {
     func permitsMicrophone(speaker: Bool, authorized: Bool) -> Bool {
         output && speaker && authorized
     }
+}
+
+/// Whether the microphone can hear what plays through `outputs`. The system names how a device is connected, not what
+/// it is: a speaker or a car over Bluetooth counts as headphones.
+nonisolated func playsAloud(_ outputs: [AVAudioSession.Port]) -> Bool {
+    let worn: Set<AVAudioSession.Port> = [.headphones, .bluetoothHFP, .bluetoothA2DP, .bluetoothLE, .usbAudio]
+    return outputs.isEmpty || !worn.isSuperset(of: outputs)
 }

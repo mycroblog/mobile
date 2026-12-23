@@ -8,6 +8,8 @@
     func receive(_ signal: String)
     /// Returns whether capture is active. A refused unmute leaves the call listening.
     @discardableResult func microphone(_ enabled: Bool) -> Bool
+    /// Takes the reader's choice, before the start and during the call.
+    func process(_ processing: VoiceProcessing)
     func close()
 }
 
@@ -22,12 +24,14 @@
     public let reachable: @MainActor (Bool) -> Void
     /// The accounts that make sound now.
     public let talking: @MainActor (Set<String>) -> Void
+    /// Whether others near the phone hear the call. It starts as true.
+    public let aloud: @MainActor (Bool) -> Void
 
     public init(
         send: @escaping @MainActor (String) -> Void, renew: @escaping @MainActor () -> Void,
         failed: @escaping @MainActor () -> Void, setMuted: @escaping @MainActor (Bool) -> Void,
         ended: @escaping @MainActor () -> Void, reachable: @escaping @MainActor (Bool) -> Void,
-        talking: @escaping @MainActor (Set<String>) -> Void
+        talking: @escaping @MainActor (Set<String>) -> Void, aloud: @escaping @MainActor (Bool) -> Void
     ) {
         self.send = send
         self.renew = renew
@@ -36,5 +40,6 @@
         self.ended = ended
         self.reachable = reachable
         self.talking = talking
+        self.aloud = aloud
     }
 }

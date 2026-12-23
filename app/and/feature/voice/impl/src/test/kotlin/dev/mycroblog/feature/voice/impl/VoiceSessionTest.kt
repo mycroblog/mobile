@@ -21,6 +21,8 @@ import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceMedia
+import dev.mycroblog.core.model.VoicePreferences
+import dev.mycroblog.core.model.VoiceProcessing
 import dev.mycroblog.core.model.VoiceRooms
 import dev.mycroblog.core.model.VoiceSettings
 import dev.mycroblog.core.model.VoiceSound
@@ -53,6 +55,12 @@ class VoiceSessionTest {
     private val media = Audio()
     private val foreground = Host()
     private val api = Rooms()
+    private val preferences = object : VoicePreferences {
+        override val processing = MutableStateFlow(VoiceProcessing())
+        override suspend fun choose(processing: VoiceProcessing) {
+            this.processing.value = processing
+        }
+    }
     private val signedIn = object : Accounts {
         override val accounts = MutableStateFlow(listOf(user))
         override val shown = emptyFlow<ShownContext>()
@@ -62,7 +70,7 @@ class VoiceSessionTest {
         override suspend fun show(account: SignedInAccount) = Unit
         override suspend fun showGuest(context: ReaderContext) = Unit
     }
-    private val active = ActiveVoice(api, { media }, signedIn, foreground)
+    private val active = ActiveVoice(api, { media }, signedIn, foreground, preferences)
 
     @Before
     fun setUp() {
@@ -127,6 +135,24 @@ class VoiceSessionTest {
         assertNull(active.current)
         assertFalse(reopened.joined)
         assertEquals(RoomExit.LEFT, reopened.session?.exit)
+    }
+
+    @Test
+    fun theProcessingOfTheMicrophoneReachesTheCallAndTheNextOne() = runTest {
+        val quiet = VoiceProcessing(automaticVolume = false)
+        preferences.processing.value = quiet
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        assertEquals(quiet, media.processing)
+        val raw = quiet.copy(reduction = false)
+        session.process(raw)
+        assertEquals(raw, media.processing)
+        runCurrent()
+        assertEquals(raw, preferences.processing.value)
+        session.finish(false, RoomExit.LEFT)
+        media.processing = null
+        assertEquals(raw, active.start(user.context, "room", null).also { runCurrent() }.processing)
+        assertEquals(raw, media.processing)
     }
 
     @Test
@@ -374,6 +400,10 @@ class VoiceSessionTest {
         override fun interrupted(action: () -> Unit) = Unit
         override fun state(sessions: Map<String, String>, blocked: List<String>, speakers: List<String>) = Unit
         override fun receive(signal: String) = Unit
+        var processing: VoiceProcessing? = null
+        override fun process(processing: VoiceProcessing) {
+            this.processing = processing
+        }
         var refuseCapture = false
         override fun microphone(enabled: Boolean): Boolean {
             mic = enabled && !refuseCapture

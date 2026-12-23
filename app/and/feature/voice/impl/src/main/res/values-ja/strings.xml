@@ -73,6 +73,10 @@
     <string name="voice_unmute">ミュートを解除</string>
     <string name="voice_room_join">参加</string>
     <string name="voice_join_muted">マイクはオフの状態で参加します。</string>
+    <string name="voice_microphone">マイク</string>
+    <string name="voice_automatic_volume">自動音量調整</string>
+    <string name="voice_reduction">雑音とエコーの除去</string>
+    <string name="voice_reduction_aloud">イヤホンを使わない間は常にオンです</string>
     <string name="voice_output">音声の出力先</string>
     <string name="voice_output_speaker">スピーカー</string>
     <string name="voice_output_earpiece">受話口</string>

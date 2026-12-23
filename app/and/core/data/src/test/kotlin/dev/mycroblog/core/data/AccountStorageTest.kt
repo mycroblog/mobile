@@ -15,6 +15,7 @@ import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.SignInFailure
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.core.model.SignInStatus
+import dev.mycroblog.core.model.VoiceProcessing
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -128,6 +129,15 @@ class AccountStorageTest {
 
         assertEquals(setOf("bob", "alice"), accounts.accounts.first().map { it.username }.toSet())
         assertTrue(broken in checkNotNull(preferences.store.data.first()[accountsKey]))
+    }
+
+    @Test
+    fun theProcessingOfTheMicrophoneIsRemembered() = runBlocking {
+        val voice = VoicePreferencesRepository(preferences.store)
+        assertEquals(VoiceProcessing(), voice.processing.first())
+        val chosen = VoiceProcessing(automaticVolume = true, reduction = false)
+        voice.choose(chosen)
+        assertEquals(chosen, VoicePreferencesRepository(preferences.store).processing.first())
     }
 
     @Test

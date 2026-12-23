@@ -1,6 +1,6 @@
 # ios-platform-advisor: index
 
-How iOS, iPadOS and iPhone Duo behave here.
+How iOS, iPadOS, iPhone Duo behave.
 
 | File | Holds |
 | --- | --- |
@@ -12,13 +12,13 @@ How iOS, iPadOS and iPhone Duo behave here.
 | `simulator-signing.md` | Simulator entitlements, unsigned builds, Universal Links |
 | `auth-and-links.md` | Associated domains, AASA, Universal Links, ASWebAuthenticationSession https callback |
 | `auth-session-errors.md` | ASWebAuthenticationSession error codes, SwiftUI WebAuthenticationSession, first-install AASA failure |
-| `dialog-anchor-hyphenation.md` | confirmationDialog on iPad (popover, anchor), Text hyphenation controls |
+| `dialog-anchor-hyphenation.md` | iPad confirmationDialog anchor, Text hyphenation |
 | `concurrency-and-build.md` | Swift concurrency defaults, SwiftUI isolation, SwiftPM and Xcode pitfalls |
 | `scene-restoration.md` | SceneStorage, scene session restoration, Tab accessibility |
 | `tabs-launch-plist.md` | TabView and sidebarAdaptable, simctl launch and bootstatus, Info.plist keys |
 | `swift-openapi-generator.md` | swift-openapi-generator, runtime, urlsession: versions, CLI, config, 3.1 limits |
-| `urlsession-transport.md` | swift-openapi-urlsession 1.4.0: streaming vs buffered, suspend/resume backpressure, timeouts |
-| `layout-check-apis.md` | APIs revealing idiom, orientation, screen size; allowed alternatives; swift-format |
+| `urlsession-transport.md` | swift-openapi-urlsession 1.4.0: streaming, backpressure, timeouts |
+| `layout-check-apis.md` | Idiom, orientation, screen size APIs; alternatives; swift-format |
 | `testing-and-tooling.md` | swift-snapshot-testing, xcresulttool attachments, xcodebuild test flags and TEST_RUNNER_, ATS and localhost |
 | `hig-sheets-forms.md` | HIG for sheets, text fields, data entry; SubmitLabel, accessibility announcements |
 | `rich-text-and-media.md` | HTML to text, links, inline images, row accessibility, Reduce Motion, video frames |
@@ -45,3 +45,4 @@ How iOS, iPadOS and iPhone Duo behave here.
 | `menus.md` | Menu and UIMenu: updates while open, HIG |
 | `list-separators.md` | List row separator leading edge |
 | `emoji-and-color-fonts.md` | Emoji fonts, search, App Review |
+| `voice-processing.md` | AEC, AGC, mic modes, routes |
