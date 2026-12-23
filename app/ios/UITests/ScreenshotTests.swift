@@ -77,39 +77,55 @@ final class ScreenshotTests: XCTestCase {
         let missing = [scene.shows, "store-scene-loaded"].first {
             !elements.matching(identifier: $0).firstMatch.waitForExistence(timeout: 90)
         }
-        let shot = missing == nil ? display(of: scene) : nil
-        let problem: String?
+        // The main one is the display of the iPhone Duo that is on.
+        var shot = XCUIScreen.main.screenshot()
+        while missing == nil, Self.isBlank(shot.image), .now < lit {
+            Thread.sleep(forTimeInterval: 1)
+            shot = XCUIScreen.main.screenshot()
+        }
+        let picture = Self.upright(shot, of: scene)
+        // The frame of the app itself stays upright on the inner display of the iPhone Duo.
+        let window = app.windows.firstMatch.frame
+        var problem: String?
         if let missing {
             problem = "does not show \(missing):\n\(app.debugDescription)"
-        } else if let size = shot?.image.size {
-            let lies = (size.width > size.height) != (app.frame.width > app.frame.height)
-            problem = lies ? "lies on its side: the app has \(app.frame)" : nil
-        } else {
-            problem = "needs a display of \(scene.width)x\(scene.height) pixels that is not blank"
+        } else if Self.isBlank(shot.image) {
+            problem = "is blank"
+        } else if picture == nil {
+            let size = shot.image.cgImage.map { "\($0.width)x\($0.height)" } ?? "no"
+            problem = "has \(size) pixels, not \(scene.width)x\(scene.height)"
+        } else if (shot.image.size.width > shot.image.size.height) != (window.width > window.height) {
+            problem = "lies on its side: the window has \(window)"
         }
         let name = problem == nil ? scene.name : "failed-\(scene.name)"
-        let picture = shot ?? XCUIScreen.main.screenshot()
-        try picture.pngRepresentation.write(to: folder.appending(component: "\(name).png"))
+        try (picture ?? shot.pngRepresentation).write(to: folder.appending(component: "\(name).png"))
         return problem.map { "\(scene.name) \($0)" }
     }
 
-    /// The whole display of the scene's size with its status bar, once it is lit.
-    private func display(of scene: Scene) -> XCUIScreenshot? {
-        while true {
-            let displays = XCUIScreen.screens.map { $0.screenshot() }.filter { shot in
-                guard let image = shot.image.cgImage else { return false }
-                return [image.width, image.height].sorted() == [scene.width, scene.height].sorted()
-            }
-            let drawn = displays.first { Self.pixels(of: $0.image).map(Self.isBlank) == false }
-            if let drawn { return drawn }
-            // It is worth waiting for a display that is still black, but not for one that is not there.
-            if displays.isEmpty || .now >= lit { return nil }
-            Thread.sleep(forTimeInterval: 1)
+    /// The picture with the pixels of the display, or nil when it is of another one. XCTest returns that of the inner
+    /// display of the iPhone Duo turned, and without the last row and column, which here repeat what is next to them.
+    private static func upright(_ shot: XCUIScreenshot, of scene: Scene) -> Data? {
+        guard let pixels = shot.image.cgImage else { return nil }
+        let lengths = [scene.width, scene.height].sorted()
+        let missing = zip(lengths, [pixels.width, pixels.height].sorted()).map(-)
+        guard missing.allSatisfy({ 0...1 ~= $0 }) else { return nil }
+        if missing == [0, 0], shot.image.imageOrientation == .up { return shot.pngRepresentation }
+        let isWide = shot.image.size.width > shot.image.size.height
+        let size = CGSize(width: lengths[isWide ? 1 : 0], height: lengths[isWide ? 0 : 1])
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
+            shot.image.draw(in: CGRect(origin: .zero, size: size))
+            let scale = shot.image.scale
+            let drawn = CGSize(width: shot.image.size.width * scale, height: shot.image.size.height * scale)
+            shot.image.draw(in: CGRect(origin: .zero, size: drawn))
         }
     }
 
-    private static func isBlank(_ pixels: Data) -> Bool {
-        pixels.withUnsafeBytes { bytes in
+    private static func isBlank(_ image: UIImage) -> Bool {
+        guard let pixels = pixels(of: image) else { return true }
+        return pixels.withUnsafeBytes { bytes in
             let colors = bytes.bindMemory(to: UInt32.self)
             return colors.allSatisfy { $0 == colors.first }
         }

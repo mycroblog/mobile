@@ -576,7 +576,7 @@ ios_run_products() {
 # The store screenshots of the device $1 (tools/shots/scenes.mjs) into the folder $2, from the products of
 # ios-app-products. The app plays recorded answers, so no my runs. What the test drew stays in $IOS_TEST_RESULTS.
 ios_shots() {
-  local device="$1" out="$2" type runs=("$IOS_BUILD/app/Build/Products/"*.xctestrun) drawn="$IOS_TEST_RESULTS/shots-$1" failed=0
+  local device="$1" out="$2" type scenes language runs=("$IOS_BUILD/app/Build/Products/"*.xctestrun) drawn="$IOS_TEST_RESULTS/shots-$1" failed=0
   [[ -n "$out" ]] || fail 'usage: ios-shots <device> <folder>'
   [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]] || fail 'expected one Mycroblog .xctestrun in the build products: run task ios:app-products.'
   need node "install node with asdf install nodejs"
@@ -596,15 +596,28 @@ ios_shots() {
   ios_test_boot
   xcrun simctl uninstall "$IOS_TEST_UDID" dev.mycroblog.app 2>/dev/null || true # with the places it would restore
   xcrun simctl ui "$IOS_TEST_UDID" appearance light
-  sleep 10 # the system draws its first home screen after the boot is reported, and resets the status bar with it
-  xcrun simctl status_bar "$IOS_TEST_UDID" override --time 09:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
-    --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-  xcrun simctl status_bar "$IOS_TEST_UDID" list
   rm -rf "$drawn"
   mkdir -p "$drawn"
-  node "$ROOT/tools/shots/ios.mjs" "$device" "$drawn/unrecorded.txt" >"$drawn/scenes.json"
-  TEST_RUNNER_SHOTS_DIR="$drawn" ios_test_layer "shots-$device" -xctestrun "${runs[0]}" \
-    -only-testing:MycroblogUITests/ScreenshotTests || failed=1
+  # One run for every language, or one for each language that the system must speak.
+  node "$ROOT/tools/shots/ios.mjs" "$device" "$drawn/unrecorded.txt" |
+    jq -c 'if .[0][0].system then .[] | [.] else . end' >"$drawn/runs.jsonl"
+  while IFS= read -r scenes <&3; do
+    printf '%s\n' "$scenes" >"$drawn/scenes.json"
+    language="$(jq -r '.[0][0].system.language // empty' "$drawn/scenes.json")"
+    if [[ -n "$language" ]]; then
+      xcrun simctl spawn "$IOS_TEST_UDID" defaults write -g AppleLanguages -array "$language"
+      xcrun simctl spawn "$IOS_TEST_UDID" defaults write -g AppleLocale "$(jq -r '.[0][0].system.locale' "$drawn/scenes.json")"
+      # A new home screen would do for the date, but the time stays in the language of the boot.
+      xcrun simctl shutdown "$IOS_TEST_UDID"
+      xcrun simctl bootstatus "$IOS_TEST_UDID" -b >/dev/null || fail "the simulator of $device did not boot in $language."
+    fi
+    sleep 10 # the system draws its first home screen after the boot is reported, and resets the status bar with it
+    xcrun simctl status_bar "$IOS_TEST_UDID" override --time 09:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+      --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+    xcrun simctl status_bar "$IOS_TEST_UDID" list
+    TEST_RUNNER_SHOTS_DIR="$drawn" ios_test_layer "shots-$device${language:+-$language}" -xctestrun "${runs[0]}" \
+      -only-testing:MycroblogUITests/ScreenshotTests || { failed=1; break; }
+  done 3<"$drawn/runs.jsonl"
   if [[ -s "$drawn/unrecorded.txt" ]]; then
     sort -u "$drawn/unrecorded.txt" >&2
     fail 'the app asked for what the recordings lack (above): add it to pathsOf in tools/shots/record.mjs and record again.'

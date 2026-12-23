@@ -78,7 +78,8 @@ iPad 13 インチ (2064×2752)、Android のスマートフォン (1080×1920)�
 iPhone Duo の画像があると、App Store の製品ページに Duo 向けの印が付きます。2027 年 4 月からは、iOS 27.1 以降の SDK で作ったアプリに
 [必須です](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) (2026-12-23 に確認)。両方の画面が 1 つの組に入り、組の上限は 10 枚なので、内側で
 6 場面、外側で 4 場面を撮ります。テストから Duo を開閉できるのは
-[Xcode 27.3](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes) からなので、Duo を撮るには 27.3 以降が要ります。ほかの端末は 27.2 でも撮れます。
+[Xcode 27.3](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes) からなので、Duo を撮るには 27.3 以降と、iOS 27.3 以降のシミュレーター (`xcodebuild -downloadPlatform iOS`) が要ります。
+それより古い iOS で作られた `mycroblog-shots-duo-*` のシミュレーターは、`xcrun simctl delete` で消すと新しい iOS で作り直されます。ほかの端末は 27.2 でも撮れます。
 
 写っている人、投稿、部屋、イベント、絵は、このために作ったもので、公開してかまいません。文章は `tools/shots/content/` を
 8 言語そろえて直し、`MY_BINARY=$(scripts/my.sh binary) node tools/shots/record.mjs` で録画し直します (サーバーのソース `../my` が必要)。絵やロゴを変えたら `node tools/shots/render.mjs` で PNG を作り直します (Chrome が必要)。
