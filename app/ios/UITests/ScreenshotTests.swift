@@ -72,47 +72,40 @@ final class ScreenshotTests: XCTestCase {
         app.launchEnvironment["TZ"] = "UTC"  // in which the event is on Saturday evening, as its texts say
         app.launch()
         defer { app.terminate() }
-        let content = app.descendants(matching: .any).matching(identifier: scene.shows).firstMatch
-        let shown = content.waitForExistence(timeout: 90)
-        let (picture, unsettled) = settledScreen(of: scene, in: app)
-        let name = shown && unsettled == nil ? scene.name : "failed-\(scene.name)"
-        try picture.write(to: folder.appending(component: "\(name).png"))
-        if !shown { return "\(scene.name) does not show \(scene.shows):\n\(app.debugDescription)" }
-        return unsettled.map { "\(scene.name) \($0)" }
+        let elements = app.descendants(matching: .any)
+        // The app says when the scene has all it asked for (RecordedMy).
+        let missing = [scene.shows, "store-scene-loaded"].first {
+            !elements.matching(identifier: $0).firstMatch.waitForExistence(timeout: 90)
+        }
+        let shot = missing == nil ? display(of: scene) : nil
+        let problem: String?
+        if let missing {
+            problem = "does not show \(missing):\n\(app.debugDescription)"
+        } else if let size = shot?.image.size {
+            let lies = (size.width > size.height) != (app.frame.width > app.frame.height)
+            problem = lies ? "lies on its side: the app has \(app.frame)" : nil
+        } else {
+            problem = "needs a display of \(scene.width)x\(scene.height) pixels that is not blank"
+        }
+        let name = problem == nil ? scene.name : "failed-\(scene.name)"
+        let picture = shot ?? XCUIScreen.main.screenshot()
+        try picture.pngRepresentation.write(to: folder.appending(component: "\(name).png"))
+        return problem.map { "\(scene.name) \($0)" }
     }
 
-    /// The whole display with its status bar, once three pictures a second apart are the same: the pictures of the posts
-    /// have loaded, and nothing moves. Otherwise also what is wrong.
-    private func settledScreen(of scene: Scene, in app: XCUIApplication) -> (picture: Data, problem: String?) {
-        var last: Data?
-        var repeats = 0
-        var tries = 0
-        var problem = ""
-        while tries < 20 {
-            let shots = XCUIScreen.screens.map { $0.screenshot() }
-            let displays = shots.filter { shot in
+    /// The whole display of the scene's size with its status bar, once it is lit.
+    private func display(of scene: Scene) -> XCUIScreenshot? {
+        while true {
+            let displays = XCUIScreen.screens.map { $0.screenshot() }.filter { shot in
                 guard let image = shot.image.cgImage else { return false }
                 return [image.width, image.height].sorted() == [scene.width, scene.height].sorted()
             }
-            let seen = displays.lazy.compactMap { shot in Self.pixels(of: shot.image).map { (shot, $0) } }
-            if let (shot, next) = seen.first(where: { !Self.isBlank($0.1) }) {
-                repeats = next == last ? repeats + 1 : 0
-                last = next
-                problem = "keeps moving"
-                if repeats == 2 {
-                    let lies = (shot.image.size.width > shot.image.size.height) != (app.frame.width > app.frame.height)
-                    return (shot.pngRepresentation, lies ? "lies on its side: the app has \(app.frame)" : nil)
-                }
-            } else {
-                let sizes = shots.compactMap(\.image.cgImage).map { "\($0.width)x\($0.height)" }
-                problem = "needs \(scene.width)x\(scene.height) pixels, and the displays are blank or have \(sizes)"
-                // It is worth waiting for a display that is still black, but not for one that is not there.
-                if !displays.isEmpty, .now < lit { tries -= 1 }
-            }
-            tries += 1
+            let drawn = displays.first { Self.pixels(of: $0.image).map(Self.isBlank) == false }
+            if let drawn { return drawn }
+            // It is worth waiting for a display that is still black, but not for one that is not there.
+            if displays.isEmpty || .now >= lit { return nil }
             Thread.sleep(forTimeInterval: 1)
         }
-        return (XCUIScreen.main.screenshot().pngRepresentation, problem)
     }
 
     private static func isBlank(_ pixels: Data) -> Bool {
@@ -122,7 +115,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The pixels themselves: nothing says that two PNG files of the same screen have the same bytes.
     private static func pixels(of image: UIImage) -> Data? {
         guard let image = image.cgImage,
             let context = CGContext(

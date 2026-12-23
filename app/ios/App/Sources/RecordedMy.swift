@@ -53,14 +53,28 @@
         }
 
         /// Shows no window before the account of the scene is signed in: the launch before left one with the same ID, and
-        /// a window that opens on it would stay where that one was.
+        /// a window that opens on it would stay where that one was. Once the scene has all it asked for, the identifier
+        /// `store-scene-loaded` says so to the test.
         struct Curtain: ViewModifier {
             let launch: Task<Void, Never>
             @State private var isOpen = !RecordedMy.isPlaying
+            @State private var isLoaded = false
 
             func body(content: Content) -> some View {
-                if isOpen {
+                if !RecordedMy.isPlaying {
                     content
+                } else if isOpen {
+                    content
+                        .overlay {
+                            if isLoaded {
+                                Color.clear.allowsHitTesting(false)
+                                    .accessibilityElement().accessibilityIdentifier("store-scene-loaded")
+                            }
+                        }
+                        .task {
+                            await RecordedMy.loaded()
+                            isLoaded = true
+                        }
                 } else {
                     Color.clear.task {
                         await launch.value
@@ -70,12 +84,22 @@
             }
         }
 
+        /// Every answer is there at once, and what it shows asks for the next, such as its pictures: when nothing has
+        /// asked for two seconds, nothing more will.
+        private static func loaded() async {
+            let opened = ContinuousClock.now
+            while !Task.isCancelled, max(opened, lock.withLock { lastRequest }).duration(to: .now) < .seconds(2) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+
         override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == "social.example" }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func stopLoading() {}
 
         override func startLoading() {
             guard let recording = Self.recording, let url = request.url else { return }
+            Self.lock.withLock { Self.lastRequest = .now }
             let path = url.path(percentEncoded: true)
             let method = request.httpMethod ?? "GET"
             if path.contains("/streaming") {
@@ -106,6 +130,8 @@
         }
 
         private static let lock = NSLock()
+        /// Guarded by `lock`.
+        nonisolated(unsafe) private static var lastRequest = ContinuousClock.now
 
         private static func note(_ line: String, in file: URL) {
             lock.withLock {
