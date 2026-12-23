@@ -7,19 +7,22 @@ import { main } from './ios-devices.mjs';
 const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const APP = 'dev.mycroblog.app';
 const IDS = [APP, `${APP}.share`, `${APP}.notification-service`];
-const SECRETS = ['app', 'share', 'notification'].map((part) => `mobile-ios-adhoc-${part}-profile`);
+const secretsOf = (kind) => ['app', 'share', 'notification'].map((part) => `mobile-ios-${kind}-${part}-profile`);
+const SECRETS = secretsOf('adhoc');
+const STORE = secretsOf('appstore');
 const OLD = '00008030-000000000000001E';
 const NEW = 'ab'.repeat(20);
 
 const array = (key, tag, values) =>
   `<key>${key}</key>\n<array>${values.map((value) => `<${tag}>${value}</${tag}>`).join('\n')}</array>`;
-const profile = (devices, { group = `group.${APP}`, push = true } = {}) =>
+const profile = (devices, { group = `group.${APP}`, push = true, domains = true } = {}) =>
   Buffer.concat([
     Buffer.from([0x30, 0x80, 0xff, 0x00]),
     Buffer.from(
       `<plist><dict>${array('ProvisionedDevices', 'string', devices)}
       ${array('DeveloperCertificates', 'data', ['Q0VS\n\tVA=='])}
       ${array('com.apple.security.application-groups', 'string', [group])}
+      ${domains ? '<key>com.apple.developer.associated-domains</key><string>*</string>' : ''}
       ${push ? '<key>aps-environment</key><string>production</string>' : ''}</dict></plist>`,
     ),
     Buffer.from([0xfe]),
@@ -40,6 +43,8 @@ function world({ fail = () => null, registering = 'ENABLED', made = {} } = {}) {
     profiles: [
       ...IDS.map((id, i) => ({ id: `old${i}`, attributes: { name: `${id} AdHoc` } })),
       { id: 'other', attributes: { name: `${APP} AdHocks` } },
+      { id: 'store0', type: 'IOS_APP_STORE', attributes: { name: `${APP} AppStore` } },
+      { id: 'by-hand', type: 'IOS_APP_STORE', attributes: { name: 'mycroblog' } },
     ],
     created: [],
     secrets: {
@@ -47,6 +52,7 @@ function world({ fail = () => null, registering = 'ENABLED', made = {} } = {}) {
       'mobile-asc-key-id': Buffer.from('KEY\n'),
       'mobile-asc-issuer-id': Buffer.from('ISSUER'),
       ...Object.fromEntries(SECRETS.map((secret) => [secret, profile([OLD])])),
+      ...Object.fromEntries(STORE.map((secret) => [secret, profile([], { push: false })])),
     },
   };
   const answer = (method, url, data) => {
@@ -63,14 +69,17 @@ function world({ fail = () => null, registering = 'ENABLED', made = {} } = {}) {
     if (method === 'GET' && url.pathname === '/v1/bundleIds') {
       return { data: IDS.toReversed().map((id) => ({ id: `b-${id}`, attributes: { identifier: id } })) };
     }
-    if (method === 'GET' && url.pathname === '/v1/profiles') return { data: [...it.profiles] };
+    if (method === 'GET' && url.pathname === '/v1/profiles') {
+      const kind = url.searchParams.get('filter[profileType]');
+      return { data: it.profiles.filter(({ type = 'IOS_APP_ADHOC' }) => type === kind) };
+    }
     if (method === 'POST' && url.pathname === '/v1/devices') {
       it.devices.push(device(`d${it.devices.length}`, data.attributes.udid.toUpperCase(), registering));
       return { data: it.devices.at(-1) };
     }
     if (method === 'POST' && url.pathname === '/v1/profiles') {
       it.created.push(data);
-      const udids = data.relationships.devices.data.map(({ id }) => it.devices.find((one) => one.id === id).attributes.udid);
+      const udids = (data.relationships.devices?.data ?? []).map(({ id }) => it.devices.find((one) => one.id === id).attributes.udid);
       return { data: { attributes: { profileContent: profile(udids, made).toString('base64') } } };
     }
     if (method === 'DELETE') return null;
@@ -191,8 +200,35 @@ test('a device that Apple has not enabled or that is disabled changes no profile
   assert.deepEqual(off.log, []);
 });
 
+test('renew-store replaces the App Store profiles, which name no device', async () => {
+  const it = world();
+  assert.equal(await it.run('renew-store'), 0, it.errors.join());
+  assert.deepEqual(it.log, [
+    ...Array(3).fill('POST /v1/profiles'),
+    ...STORE.map((secret) => `secret ${secret}`),
+    'DELETE /v1/profiles/store0',
+  ]);
+  assert.deepEqual(it.created[0], {
+    type: 'profiles',
+    attributes: { name: `${APP} AppStore 20261223010203`, profileType: 'IOS_APP_STORE' },
+    relationships: {
+      bundleId: { data: { type: 'bundleIds', id: `b-${APP}` } },
+      certificates: { data: [{ type: 'certificates', id: 'c1' }] },
+    },
+  });
+});
+
+test('renew-store puts no profile in use that lacks a capability of the app', async () => {
+  for (const [made, said] of [[{ push: false }, /push/], [{ domains: false }, /Associated Domains/], [{ group: 'x' }, /App Group/]]) {
+    const it = world({ made });
+    assert.equal(await it.run('renew-store'), 1);
+    assert.match(it.errors[0], said);
+    assert.deepEqual(it.log, ['POST /v1/profiles']);
+  }
+});
+
 test('wrong arguments are refused before Apple or Secret Manager is asked', async () => {
-  const cases = [['add'], ['add', 'Aki'], ['add', 'Aki', 'short'], ['add', NEW, 'Aki'], ['add', ' ', NEW], ['add', 'A', NEW, 'B', NEW.toUpperCase()], ['list', 'x'], ['remove'], []];
+  const cases = [['add'], ['add', 'Aki'], ['add', 'Aki', 'short'], ['add', NEW, 'Aki'], ['add', ' ', NEW], ['add', 'A', NEW, 'B', NEW.toUpperCase()], ['list', 'x'], ['renew-store', 'x'], ['remove'], []];
   for (const args of cases) {
     const errors = [];
     const asked = () => assert.fail(`asked for ${args}`);

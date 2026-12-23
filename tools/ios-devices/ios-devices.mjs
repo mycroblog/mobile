@@ -1,5 +1,5 @@
-// The devices of the Ad Hoc distribution: their registration with Apple, and the profiles that name them, which the Beta
-// workflow reads from Secret Manager. Keys and profiles stay in memory, and are never printed.
+// The devices of the Ad Hoc distribution and the profiles that the Beta workflow reads from Secret Manager: the Ad Hoc
+// ones, which name the devices, and those of the App Store. Keys and profiles stay in memory, and are never printed.
 import { execFileSync } from 'node:child_process';
 import { sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,9 @@ const HELP = `Usage: scripts/ios-devices [--key FILE] <command> [arguments]
                               enabled iPhone and iPad, and add them to Secret Manager. Apple counts a registered device
                               against the yearly limit even after it is disabled. Running it again completes a run
                               that failed, and changes nothing after one that did not.
+  renew-store                 Make new App Store profiles of the app and its extensions, for TestFlight and the App Store,
+                              and add them to Secret Manager. A profile keeps the capabilities that the app ID had
+                              when it was made, and expires after a year.
   help                        Print this.
 
   --key FILE                  Use this team key of App Store Connect instead of the one in Secret Manager. The file keeps
@@ -25,11 +28,11 @@ account than the active one of gcloud, set CLOUDSDK_CORE_ACCOUNT.
 const API = 'https://api.appstoreconnect.apple.com';
 const PROJECT = 'mycroblog';
 const APP = 'dev.mycroblog.app';
-const PROFILES = {
-  [APP]: 'mobile-ios-adhoc-app-profile',
-  [`${APP}.share`]: 'mobile-ios-adhoc-share-profile',
-  [`${APP}.notification-service`]: 'mobile-ios-adhoc-notification-profile',
-};
+const GROUP = `group.${APP}`;
+const PARTS = { [APP]: 'app', [`${APP}.share`]: 'share', [`${APP}.notification-service`]: 'notification' };
+// `label` is in the names of the profiles that this command and fastlane make.
+const ADHOC = { type: 'IOS_APP_ADHOC', label: 'AdHoc', secret: (id) => `mobile-ios-adhoc-${PARTS[id]}-profile` };
+const STORE = { type: 'IOS_APP_STORE', label: 'AppStore', secret: (id) => `mobile-ios-appstore-${PARTS[id]}-profile` };
 const CLASSES = ['IPHONE', 'IPAD', 'IPOD'];
 
 class Refusal extends Error {}
@@ -132,6 +135,7 @@ export function parseProfile(content) {
     certificates: list('DeveloperCertificates', 'data'),
     groups: list('com.apple.security.application-groups', 'string'),
     push: /<key>aps-environment<\/key>\s*<string>production<\/string>/.test(text),
+    domains: text.includes('<key>com.apple.developer.associated-domains</key>'),
   };
 }
 
@@ -144,12 +148,12 @@ async function registered(apple) {
   return devices.filter((device) => CLASSES.includes(device.attributes.deviceClass));
 }
 
-const inUse = (deps) =>
-  Object.fromEntries(Object.entries(PROFILES).map(([id, secret]) => [id, parseProfile(readSecret(deps, secret))]));
+const inUse = (deps, kind) =>
+  Object.fromEntries(Object.keys(PARTS).map((id) => [id, parseProfile(readSecret(deps, kind.secret(id)))]));
 
 async function list(deps, key) {
   const devices = await registered(connect(deps, key));
-  const profiles = Object.values(inUse(deps));
+  const profiles = Object.values(inUse(deps, ADHOC));
   for (const device of devices) {
     const { name, udid, model, deviceClass, status } = device.attributes;
     const state = !enabled(device)
@@ -184,18 +188,73 @@ async function bundle(apple, id) {
   return match.id;
 }
 
-const profileName = (id) => `${id} AdHoc`;
-const isOurs = (profile, id) =>
-  profile.attributes.name === profileName(id) || profile.attributes.name.startsWith(`${profileName(id)} `);
+const profileName = (kind, id) => `${id} ${kind.label}`;
+const isOurs = (profile, kind, id) =>
+  profile.attributes.name === profileName(kind, id) || profile.attributes.name.startsWith(`${profileName(kind, id)} `);
+
+/** The certificate that the profile of the app in use names, as Apple knows it. */
+async function certificateOf(apple, current) {
+  const certificates = await apple.all('/v1/certificates?limit=200');
+  const certificate = certificates.find((one) => current[APP].certificates.includes(one.attributes.certificateContent));
+  if (!certificate) throw new Refusal('Apple no longer has the certificate of the profile in use. Make a new one first.');
+  return certificate;
+}
+
+/**
+ * Makes a new profile for each part of the app and puts all of them in use, or none. `lack` says what a new profile
+ * misses. Returns the new profile of the app.
+ */
+async function replace(deps, apple, kind, certificate, { devices, lack }) {
+  const old = await apple.all(`/v1/profiles?limit=200&filter[profileType]=${kind.type}`);
+  const stamp = deps.now().toISOString().replace(/\D/g, '').slice(0, 14);
+  const link = (type, id) => ({ type, id });
+  const made = [];
+  for (const id of Object.keys(PARTS)) {
+    const created = await apple.request('POST', '/v1/profiles', {
+      type: 'profiles',
+      attributes: { name: `${profileName(kind, id)} ${stamp}`, profileType: kind.type },
+      relationships: {
+        bundleId: { data: link('bundleIds', await bundle(apple, id)) },
+        certificates: { data: [link('certificates', certificate.id)] },
+        ...(devices && { devices: { data: devices.map((device) => link('devices', device.id)) } }),
+      },
+    });
+    const content = Buffer.from(created.data.attributes.profileContent, 'base64');
+    const profile = parseProfile(content);
+    const missing = profile.groups.includes(GROUP) ? lack(profile, id) : `the App Group ${GROUP}`;
+    if (missing) throw new Refusal(`The new profile of ${id} lacks ${missing}. The old ones stay in use.`);
+    made.push({ id, content, profile });
+  }
+  for (const { id, content } of made) {
+    gcloud(deps, ['secrets', 'versions', 'add', kind.secret(id), '--data-file=-'], content);
+    deps.print(`${kind.secret(id)}: a new version${devices ? ` with ${devices.length} devices` : ''}.`);
+  }
+  // Nothing reads the old ones any more.
+  for (const profile of old.filter((one) => Object.keys(PARTS).some((id) => isOurs(one, kind, id)))) {
+    await apple.request('DELETE', `/v1/profiles/${profile.id}`);
+  }
+  return made[0].profile;
+}
+
+async function renewStore(deps, key) {
+  const apple = connect(deps, key);
+  const certificate = await certificateOf(apple, inUse(deps, STORE));
+  await replace(deps, apple, STORE, certificate, {
+    lack(profile, id) {
+      if (id !== APP) return null;
+      if (!profile.push) return 'push notifications: turn the capability on for the app ID at developer.apple.com';
+      return profile.domains ? null : 'Associated Domains: turn the capability on for the app ID at developer.apple.com';
+    },
+  });
+  deps.print('Done. The next build that the Beta workflow sends to TestFlight uses them.');
+}
 
 async function add(deps, args, key) {
   const wanted = parseDevices(args);
   const apple = connect(deps, key);
   // Before anything changes: a login that may not read the secrets, or a certificate that is gone, stops here.
-  const current = inUse(deps);
-  const certificates = await apple.all('/v1/certificates?limit=200');
-  const certificate = certificates.find((one) => current[APP].certificates.includes(one.attributes.certificateContent));
-  if (!certificate) throw new Refusal('Apple no longer has the certificate of the profile in use. Make a new one first.');
+  const current = inUse(deps, ADHOC);
+  const certificate = await certificateOf(apple, current);
 
   const before = await registered(apple);
   for (const { udid } of wanted) {
@@ -224,38 +283,11 @@ async function add(deps, args, key) {
     return;
   }
 
-  const old = await apple.all('/v1/profiles?limit=200&filter[profileType]=IOS_APP_ADHOC');
-  const stamp = deps.now().toISOString().replace(/\D/g, '').slice(0, 14);
-  const link = (type, id) => ({ type, id });
-  const made = [];
-  for (const id of Object.keys(PROFILES)) {
-    const created = await apple.request('POST', '/v1/profiles', {
-      type: 'profiles',
-      attributes: { name: `${profileName(id)} ${stamp}`, profileType: 'IOS_APP_ADHOC' },
-      relationships: {
-        bundleId: { data: link('bundleIds', await bundle(apple, id)) },
-        certificates: { data: [link('certificates', certificate.id)] },
-        devices: { data: devices.map((device) => link('devices', device.id)) },
-      },
-    });
-    const content = Buffer.from(created.data.attributes.profileContent, 'base64');
-    const profile = parseProfile(content);
-    const group = `group.${APP}`;
-    if (!names(profile, devices)) throw new Refusal(`The new profile of ${id} lacks a device. The old ones stay in use.`);
-    if (!profile.groups.includes(group)) {
-      throw new Refusal(`The new profile of ${id} lacks the App Group ${group}. The old ones stay in use.`);
-    }
-    made.push({ id, content, profile });
-  }
-  for (const { id, content } of made) {
-    gcloud(deps, ['secrets', 'versions', 'add', PROFILES[id], '--data-file=-'], content);
-    deps.print(`${PROFILES[id]}: a new version with ${devices.length} devices.`);
-  }
-  // Nothing reads the old ones any more.
-  for (const profile of old.filter((one) => Object.keys(PROFILES).some((id) => isOurs(one, id)))) {
-    await apple.request('DELETE', `/v1/profiles/${profile.id}`);
-  }
-  if (!made[0].profile.push) deps.print('The profile of the app does not allow push notifications (IOS_BETA_PUSH).');
+  const made = await replace(deps, apple, ADHOC, certificate, {
+    devices,
+    lack: (profile) => (names(profile, devices) ? null : 'a device'),
+  });
+  if (!made.push) deps.print('The profile of the app does not allow push notifications (IOS_BETA_PUSH).');
   deps.print('Done. The devices can install the next build that the Beta workflow sends to Firebase.');
 }
 
@@ -269,6 +301,7 @@ export async function main(args, deps = realDeps) {
     }
     const [command, ...rest] = args;
     if (command === 'list' && rest.length === 0) await list(deps, key);
+    else if (command === 'renew-store' && rest.length === 0) await renewStore(deps, key);
     else if (command === 'add') await add(deps, rest, key);
     else if (['help', '--help', '-h'].includes(command)) deps.print(HELP);
     else throw new Refusal(HELP);

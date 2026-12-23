@@ -249,6 +249,10 @@ be a team key whose role may manage certificates and profiles; `--key AuthKey_ID
 key of the team from a file. A UDID identifies a person's device: keep it out of
 issues, pull requests and commits.
 
+`scripts/ios-devices renew-store` does the same for the App Store profiles, which TestFlight builds use. Run it after
+the app ID gets another capability, because a profile keeps the ones it was made with, and before the profiles expire
+after a year. Profiles that were made by hand stay at Apple until someone deletes them.
+
 The login files on `mobile.mycroblog.dev` and the page that introduces the apps come from `site/`, independent of the push
 relay (ADR-0004 §4). The page shows a store as coming soon until its listing is public: then set its address in
 `STORES` of `site/page.mjs`. The texts are in `site/texts.mjs`. Deploy it with `bunx wrangler deploy` in `site/`.
