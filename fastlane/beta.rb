@@ -133,7 +133,7 @@ module Beta
       mapping[id] = profile.fetch("UUID")
     end
     options = { signingStyle: "manual", teamID: team, provisioningProfiles: mapping }
-    options.merge!(manageAppVersionAndBuildNumber: false, testFlightInternalTestingOnly: true) unless adhoc
+    options.merge!(manageAppVersionAndBuildNumber: false) unless adhoc
     [spec, options]
   end
 end
