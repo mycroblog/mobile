@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -72,8 +70,10 @@ import dev.mycroblog.core.designsystem.LocalRowDialogs
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OnTabReselected
 import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.FeedPost
@@ -204,7 +204,7 @@ fun PublicTimelineScreen(
                     },
                     actions = { if (onUp != null) ReaderControls() },
                 )
-                pending()
+                Column(Modifier.readingColumn()) { pending() }
             }
         },
     ) { padding ->
@@ -322,13 +322,13 @@ private fun Posts(
     }
     LoadOlder(uiState, pages, nearEnd, onLoadOlder)
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(
+        ReadingList(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = if (uiState.context?.accountId != null) 88.dp else 0.dp),
         ) {
             items(visible.posts, key = { it.id }, contentType = { "post" }) { post ->
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column {
                     if (onTag != null && post.post.filterLabel == null && post.post.followedTags.isNotEmpty()) {
                         FollowedTags(post.post.followedTags, onTag)
                     }
@@ -404,7 +404,7 @@ private fun FilteredOut(
 /** Why a post is here: the tags of it that the reader follows, in line with its author like the booster of a boost. */
 @Composable
 private fun FollowedTags(tags: List<String>, open: (String) -> Unit) {
-    FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 40.dp, end = 16.dp)) {
+    FlowRow(Modifier.fillMaxWidth().padding(start = 40.dp, end = 16.dp)) {
         tags.forEach { tag ->
             Row(
                 Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { open(tag) }.padding(end = 12.dp),

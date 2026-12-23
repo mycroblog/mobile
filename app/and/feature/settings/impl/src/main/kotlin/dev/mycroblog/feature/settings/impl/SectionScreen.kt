@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -54,6 +53,7 @@ import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.pageFooter
@@ -122,7 +122,7 @@ internal fun <T : Any> SectionScreen(
                             section.hasOlder && !state.loadingOlder && state.olderFailure == null,
                             section::loadOlder,
                         )
-                        LazyColumn(
+                        ReadingList(
                             Modifier.fillMaxSize(),
                             list,
                             PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),

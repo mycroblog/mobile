@@ -20,8 +20,6 @@ struct ThreadScreen: View {
     /// How far each level of replies is indented.
     @ScaledMetric(relativeTo: .body) private var indentStep: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var replyLineWidth: CGFloat = 2
-    /// The widest the posts run, so that lines stay readable in a wide window.
-    @ScaledMetric(relativeTo: .body) private var readableWidth: CGFloat = 640
     let savedPosition: () -> ReadingPosition?
     let savePosition: (ReadingPosition?) -> Void
 
@@ -116,8 +114,6 @@ struct ThreadScreen: View {
                 VStack(spacing: 0) {
                     row(entry, remember: remember)
                         .padding(.horizontal)
-                        .frame(maxWidth: readableWidth)
-                        .frame(maxWidth: .infinity)
                     if entry.part.isLast {
                         Divider()
                         replies(to: entry.item)
@@ -138,7 +134,6 @@ struct ThreadScreen: View {
             PendingReply(post: post) { posting?.showOutbox() }
                 .padding(.leading, CGFloat(min(item.entry.depth + 1, maxIndentedDepth)) * indentStep)
                 .padding(.horizontal)
-                .frame(maxWidth: readableWidth)
                 .frame(maxWidth: .infinity)
             Divider()
         }

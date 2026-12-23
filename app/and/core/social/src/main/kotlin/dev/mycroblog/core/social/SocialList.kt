@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -52,11 +50,13 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityItem
@@ -165,10 +165,9 @@ fun FeedPost(
         }
     // The row that offers the actions also votes, with the same model.
     val model = if (controls == null) null else hiltViewModel<SocialViewModel>()
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column {
         PostItem(
             item, contentOpen, onToggleContent, mediaShown, onToggleMedia,
-            modifier = Modifier.widthIn(max = 600.dp),
             onOpen = { open(item.post.id) },
             onOpenMedia = { media(item.post.id, it) },
             onOpenQuote = open,
@@ -236,7 +235,7 @@ fun SocialList(
         floatingActionButton = { floatingActionButton?.invoke() },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            below()
+            Column(Modifier.readingColumn()) { below() }
             FeedPane(
                 context,
                 feed,
@@ -305,7 +304,7 @@ fun FeedPane(
     Column(modifier.fillMaxSize()) {
         if (failure != null && !page.empty) FailureBanner(failure, onRetry = { model.refresh(context, feed, false) })
         PullToRefreshBox(isRefreshing = load.refreshing, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = contentPadding) {
+            ReadingList(Modifier.fillMaxSize(), state = list, contentPadding = contentPadding) {
                 header?.invoke(this)
                 // A page that the server filtered to nothing goes on to the next one.
                 if (page.empty && !(page.loaded && page.hasOlder && failure == null)) {

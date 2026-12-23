@@ -212,9 +212,7 @@
 "Check the space available on this device and try again." = "请检查此设备的可用空间，然后重试。";
 "Check your connection and the space available on this device, and try again." = "请检查网络连接和此设备的可用空间，然后重试。";
 "Choice %lld" = "选项 %lld";
-"Choose a Notification" = "选择一条通知";
 "Choose a Server" = "选择服务器";
-"Choose a post to read it and its replies." = "选择一条帖子，即可阅读帖子及其回复。";
 "Choose a server to read its public timelines, or to sign in to it." = "选择一个服务器，阅读其公共时间线或登录。";
 "Choose a server" = "选择服务器";
 "Choose an account" = "选择账号";
@@ -593,7 +591,6 @@
 "No Mentions" = "没有提及";
 "No Notifications" = "没有通知";
 "No past events." = "没有过往活动。";
-"No Post Open" = "未打开帖子";
 "No Posts Yet" = "还没有帖子";
 "No Posts in Your Languages" = "没有你所选语言的帖子";
 "No Preview" = "无预览";

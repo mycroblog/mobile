@@ -28,6 +28,7 @@ import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.ProgressButton
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.PublicTimeline
 import dev.mycroblog.core.model.ServerAddress
@@ -236,7 +237,8 @@ private fun HomeMessage(
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).readingColumn()
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {

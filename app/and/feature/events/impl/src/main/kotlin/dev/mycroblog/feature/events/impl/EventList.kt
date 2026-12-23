@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -43,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.LocalReaderActions
 import dev.mycroblog.core.designsystem.LocalTimeZone
+import dev.mycroblog.core.designsystem.besideReading
 import dev.mycroblog.core.designsystem.post.RunsText
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventInfo
@@ -83,6 +84,7 @@ internal fun EventScreen.EventList() {
         button = {
             if (creates) {
                 ExtendedFloatingActionButton(
+                    modifier = Modifier.besideReading(),
                     text = { Text(stringResource(R.string.event_create)) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     onClick = { navigate(EventEditorKey()) },
@@ -90,9 +92,9 @@ internal fun EventScreen.EventList() {
             }
         },
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column {
             SingleChoiceSegmentedButtonRow(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.readingColumn().padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 EventScope.entries.forEachIndexed { index, scope ->
                     SegmentedButton(

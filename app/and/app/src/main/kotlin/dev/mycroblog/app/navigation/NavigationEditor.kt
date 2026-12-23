@@ -41,6 +41,7 @@ import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.FundingProgress
 import dev.mycroblog.core.model.NavigationOrder
 import dev.mycroblog.feature.settings.impl.ServerInformation
@@ -60,7 +61,7 @@ internal fun NavigationEditor(
             navigationIcon = { NavigateUpButton(up) },
         )
     }) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).readingColumn()) {
             Text(stringResource(R.string.navigation_help), Modifier.padding(horizontal = 16.dp))
             TextButton(onClick = { save(null) }, enabled = customized) {
                 Text(stringResource(R.string.navigation_reset))
@@ -147,7 +148,7 @@ internal fun FundingScreen(meter: FundingProgress, origin: String, up: (() -> Un
         )
     }) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()),
+            Modifier.padding(padding).verticalScroll(rememberScrollState()).readingColumn(),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(meter.month, style = MaterialTheme.typography.titleLarge)

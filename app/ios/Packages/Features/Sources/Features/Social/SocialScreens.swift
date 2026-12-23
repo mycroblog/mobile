@@ -378,7 +378,8 @@ struct SocialList<Header: View>: View {
                 VStack(alignment: .leading, spacing: 12) {
                     header()
                 }
-                .modifier(FeedWidth())
+                .padding(.horizontal)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
                 Divider()
             }

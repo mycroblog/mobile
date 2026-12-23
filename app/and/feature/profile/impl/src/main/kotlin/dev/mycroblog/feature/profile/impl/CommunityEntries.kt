@@ -54,6 +54,8 @@ import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.SectionHeader
+import dev.mycroblog.core.designsystem.besideReading
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.CommunityDetails
 import dev.mycroblog.core.model.ReaderContext
@@ -154,7 +156,7 @@ private fun ToolMenu(
             TopAppBar(title = { Text(title) }, navigationIcon = { if (up != null) NavigateUpButton(onClick = up) })
         },
     ) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).readingColumn()) {
             for ((group, kinds) in menu) {
                 SectionHeader(stringResource(group))
                 for (kind in kinds) {
@@ -244,6 +246,7 @@ private fun CommunityFeed(
         floatingActionButton = create?.let {
             {
                 ExtendedFloatingActionButton(
+                    modifier = Modifier.besideReading(),
                     text = { Text(stringResource(it)) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     onClick = { creating = true },

@@ -21,8 +21,6 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":feature:timeline:api"))
     implementation(project(":feature:profile:api"))
-    implementation(libs.androidx.compose.material3.adaptive)
-    implementation(libs.androidx.compose.material3.adaptive.navigation3)
 }
 
 android.testOptions.unitTests.isIncludeAndroidResources = true

@@ -1,8 +1,5 @@
 package dev.mycroblog.feature.notifications.impl
 
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
-import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -23,7 +20,6 @@ import dev.mycroblog.feature.timeline.api.ServerDraftsKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import dev.mycroblog.feature.voice.api.VoiceRoomKey
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.notificationsEntries(
     navigateUp: (NavKey) -> (() -> Unit)?,
     access: () -> AccountAccess,
@@ -34,14 +30,11 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
     isOnTop: () -> Boolean,
     openDetail: (NavKey) -> Unit,
 ) {
-    val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ChooseNotification() })
-    entry<NotificationsKey>(metadata = if (context != null) list else emptyMap()) { key ->
+    entry<NotificationsKey> { key ->
         if (context == null) {
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = navigateUp(key))
         } else {
-            // Beside its detail the list is still looked at.
-            val beside = LocalListDetailSceneScope.current != null
-            ReadsWhileVisited(context, model, isOnTop = beside || isOnTop(), passes = openingAlert())
+            ReadsWhileVisited(context, model, isOnTop = isOnTop(), passes = openingAlert())
             NotificationsScreen(
                 context,
                 model,
@@ -54,8 +47,8 @@ fun EntryProviderScope<NavKey>.notificationsEntries(
             }
         }
     }
-    entry<NotificationNoticeKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-        val up = navigateUp(key).takeUnless { LocalListDetailSceneScope.current != null }
+    entry<NotificationNoticeKey> { key ->
+        val up = navigateUp(key)
         if (context == null) {
             AccountRequired(stringResource(R.string.notifications_title), access(), onUp = up)
         } else {

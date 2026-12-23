@@ -19,10 +19,10 @@ How iOS, iPadOS, iPhone Duo behave.
 | `swift-openapi-generator.md` | swift-openapi-generator, runtime, urlsession: versions, CLI, config, 3.1 limits |
 | `urlsession-transport.md` | swift-openapi-urlsession 1.4.0: streaming, backpressure, timeouts |
 | `layout-check-apis.md` | Idiom, orientation, screen size APIs; alternatives; swift-format |
-| `testing-and-tooling.md` | Snapshot tests, xcresulttool, xcodebuild test flags, ATS |
+| `testing-and-tooling.md` | Snapshots, xcresulttool, test flags, ATS |
 | `hig-sheets-forms.md` | HIG for sheets, text fields, data entry; SubmitLabel, accessibility announcements |
 | `rich-text-and-media.md` | HTML to text, links, inline images, row accessibility, Reduce Motion, video frames |
-| `timeline-and-storage.md` | GRDB version and observation, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
+| `timeline-and-storage.md` | GRDB, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
 | `swiftui-text-and-links.md` | Text + deprecation, Text interpolation, AttributedString attributes, baselineOffset, SFSafariViewController |
 | `scroll-grdb-api.md` | onScrollGeometryChange, onGeometryChange, GRDB 7.12 API, AsyncImage cache |
 | `lazy-stacks.md` | LazyVStack estimates, subview splitting, prefetch, ScrollPosition write-back, scroll performance |
@@ -51,3 +51,4 @@ How iOS, iPadOS, iPhone Duo behave.
 | `app-review.md` | Guidelines for UGC, accounts, purchases |
 | `privacy-export.md` | Privacy manifest, App Privacy, encryption |
 | `localization.md` | Catalogs, bundles |
+| `readable-width.md` | List width, fold |

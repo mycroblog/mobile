@@ -7,7 +7,7 @@ import SwiftUI
 /// and a sidebar in regular width (ADR-0009 §2).
 ///
 /// Each width uses the reader's order and the server's availability. Compact width reserves the fifth slot
-/// for More. Reader destinations keep their split views even when reached through More.
+/// for More. What a timeline opened stays with it, in its own tab or in More.
 public struct RootView: View {
     @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
     @SceneStorage("RootView.navigation") private var savedNavigation: String?
@@ -125,23 +125,13 @@ public struct RootView: View {
         (destination == .notifications && notifications != nil) || timelineModel(of: destination) != nil
     }
 
-    @ViewBuilder private func tabContent(_ destination: TopLevelDestination, fromMenu: Bool = false) -> some View {
-        let back: (() -> Void)? = fromMenu ? { navigation.openMenu(nil) } : nil
-        if destination == .notifications, let notifications {
-            ReaderSplitView(
-                source: .notifications(notifications), session: session,
-                navigation: stack(in: notifications.context, of: nil, saved: $notificationNavigations),
-                returnToMenu: back,
-                switchAccounts: openAccounts
+    @ViewBuilder private func tabContent(_ destination: TopLevelDestination) -> some View {
+        if let source = readerSource(destination), let stack = readerStack(destination, in: source.context) {
+            ReaderStack(
+                source: source, session: session, navigation: stack,
+                path: readerPath(stack, of: destination, in: source.context), switchAccounts: openAccounts
             )
-            .id(notifications.context)
-        } else if let model = timelineModel(of: destination) {
-            ReaderSplitView(
-                source: .timeline(destination, model), session: session,
-                navigation: postNavigation(of: model.timeline, in: model.context), returnToMenu: back,
-                switchAccounts: openAccounts
-            )
-            .id(model.context)
+            .id(source.context)
         } else {
             NavigationStack(path: socialPath(for: destination)) {
                 DestinationScreen(
@@ -154,40 +144,25 @@ public struct RootView: View {
         }
     }
 
-    @ViewBuilder private var more: some View {
-        // A split view cannot be pushed. In a compact width its list and what it opens are values of the stack of More.
-        if !isCompact, let destination = navigation.overflowDestination, isReader(destination) {
-            tabContent(destination, fromMenu: true).id(destination)
-        } else {
-            NavigationStack(path: overflowPath) {
-                AlignedList {
-                    ForEach(layout.menu, id: \.self) { destination in
-                        if isReader(destination), !isCompact {
-                            Button {
-                                show(destination)
-                            } label: {
-                                Label(destination.title, systemImage: destination.systemImage)
-                            }
-                            .foregroundStyle(.primary)
-                            .badge(badge(destination))
-                            .menuRowSeparator()
-                        } else {
-                            NavigationLink(value: SocialRoute.tab(destination)) {
-                                Label(destination.title, systemImage: destination.systemImage)
-                            }
-                            .badge(badge(destination))
-                            .menuRowSeparator()
-                        }
+    private var more: some View {
+        // A timeline or the notifications and what they open are values of the stack of More.
+        NavigationStack(path: overflowPath) {
+            AlignedList {
+                ForEach(layout.menu, id: \.self) { destination in
+                    NavigationLink(value: SocialRoute.tab(destination)) {
+                        Label(destination.title, systemImage: destination.systemImage)
                     }
+                    .badge(badge(destination))
+                    .menuRowSeparator()
                 }
-                .navigationTitle("More")
-                .navigationDestination(for: SocialRoute.self, destination: menuDestination)
             }
-            .id(shownContext)
+            .navigationTitle("More")
+            .navigationDestination(for: SocialRoute.self, destination: menuDestination)
         }
+        .id(shownContext)
     }
 
-    private func readerSource(_ destination: TopLevelDestination) -> ReaderSplitView.Source? {
+    private func readerSource(_ destination: TopLevelDestination) -> ReaderSource? {
         if destination == .notifications, let notifications { return .notifications(notifications) }
         return timelineModel(of: destination).map { .timeline(destination, $0) }
     }
@@ -232,7 +207,7 @@ public struct RootView: View {
         .sidebarOnTheInnerDisplay()
         .modifier(
             TimelineComposerBar(
-                context: navigation.composerContext(shownContext, compact: isCompact, reader: readerNavigation)
+                context: navigation.composerContext(shownContext, reader: readerNavigation)
             )
         )
         .environment(\.openMedia, mediaViewer)
@@ -533,7 +508,7 @@ public struct RootView: View {
         defer { if model.openingAlert == destination.tap { model.openingAlert = nil } }
         guard let item = await model.resolve(id), !Task.isCancelled,
             shownContext == context, navigation.selection == .destination(.notifications),
-            !notificationNavigations[context].hasDetail
+            !notificationNavigations[context].isOpen
         else { return }
         notificationNavigations[context].open(id)
         await model.markRead(item)
@@ -747,7 +722,7 @@ public struct RootView: View {
             }
             if let destination = navigation.reselectedDestination(tab, in: order), let context {
                 if let reader = readerNavigation(destination, in: context) {
-                    if isCompact && reader.isPostOnTop { return }
+                    if reader.isOpen { return }
                 } else if !socialPaths[context, destination].isEmpty {
                     return
                 }
@@ -769,7 +744,7 @@ public struct RootView: View {
                 if list != nil {
                     ReaderListScreen(
                         source: source, session: session, navigation: stack,
-                        isCovered: stack.wrappedValue.isPostOnTop, switchAccounts: openAccounts)
+                        isCovered: stack.wrappedValue.isOpen, switchAccounts: openAccounts)
                 } else {
                     ReaderDetailScreen(route: route, source: source, session: session, navigation: stack)
                 }
@@ -794,6 +769,20 @@ public struct RootView: View {
         }
     }
 
+    /// What is open over the list of a timeline or the notifications in their own tab.
+    private func readerPath(
+        _ stack: Binding<PostNavigation>, of destination: TopLevelDestination, in context: ReaderContext
+    ) -> Binding<[SocialRoute]> {
+        let notifications = destination == .notifications
+        return Binding {
+            stack.wrappedValue.routes(notifications: notifications)
+        } set: { path in
+            // Ignore pops from the old stack while a newly selected account replaces it.
+            guard context == shownContext, layout.bar.contains(destination) else { return }
+            stack.wrappedValue.show(path, notifications: notifications)
+        }
+    }
+
     private func socialPath(for destination: TopLevelDestination) -> Binding<[SocialRoute]> {
         let context = shownContext
         return Binding {
@@ -813,13 +802,13 @@ public struct RootView: View {
         return Binding {
             guard let destination = navigation.overflowDestination else { return [] }
             if isReader(destination) {
-                guard isCompact, let context, let reader = readerNavigation(destination, in: context) else { return [] }
+                guard let context, let reader = readerNavigation(destination, in: context) else { return [] }
                 return [.tab(destination)] + reader.routes(notifications: destination == .notifications)
             }
             guard session.social(in: context) != nil else { return [.tab(destination)] }
             return [.tab(destination)] + socialPaths[context, destination]
         } set: { path in
-            // Ignore pops from the old stack while the split view or a newly selected account replaces it.
+            // Ignore pops from the old stack while a newly selected account replaces it.
             guard context == shownContext, layout == order, navigation.overflowDestination == visible,
                 navigation.tab(in: layout) == .overflowList
             else { return }
@@ -827,7 +816,7 @@ public struct RootView: View {
                 guard let old = navigation.overflowDestination else { return }
                 if !isReader(old) {
                     navigation.openMenu(nil)
-                } else if isCompact, let context {
+                } else if let context {
                     readerStack(old, in: context)?.wrappedValue.close()
                     navigation.openMenu(nil)
                 }
@@ -839,7 +828,7 @@ public struct RootView: View {
             let routes = Array(path.dropFirst())
             if isReader(destination) {
                 // Opening the list from More shows the list; what was open over it before is over.
-                guard isCompact, let context, let stack = readerStack(destination, in: context) else { return }
+                guard let context, let stack = readerStack(destination, in: context) else { return }
                 if opened || routes.isEmpty {
                     stack.wrappedValue.close()
                 } else {

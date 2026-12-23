@@ -20,7 +20,6 @@
     <string name="timeline_rate_limited">伺服器要求稍候再載入更多內容，請稍後再試。</string>
     <string name="timeline_not_offered">這個伺服器已不再提供這個時間軸。</string>
     <string name="thread_title">貼文</string>
-    <string name="thread_placeholder">選擇一則貼文，即可閱讀貼文及其回覆。</string>
     <string name="thread_gone">這則貼文已刪除，或你沒有檢視權限。</string>
     <string name="thread_back">返回</string>
     <string name="thread_unexpected">載入這則貼文時發生錯誤。</string>

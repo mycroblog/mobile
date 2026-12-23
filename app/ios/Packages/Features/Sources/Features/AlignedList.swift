@@ -6,7 +6,7 @@ struct AlignedList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        List { content.menuRowSeparator() }
+        List { content.menuRowSeparator() }.readableMargins()
     }
 }
 
@@ -15,6 +15,6 @@ struct AlignedForm<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form { content.menuRowSeparator() }
+        Form { content.menuRowSeparator() }.readableMargins()
     }
 }

@@ -3,7 +3,6 @@ package dev.mycroblog.feature.settings.impl
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.AddReaction
@@ -57,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.model.ReaderContext
@@ -97,7 +97,7 @@ internal fun AccountSettingsScreen(
             if (state.loaded) StateMessage(stringResource(R.string.tools_unavailable), Modifier.padding(padding))
             return@Scaffold
         }
-        LazyColumn(contentPadding = padding) {
+        ReadingList(contentPadding = padding) {
             fun page(@StringRes title: Int, icon: ImageVector, route: NavKey) = item {
                 ListItem(
                     modifier = Modifier.clickable { navigate(route) },

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -80,6 +79,7 @@ import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pick
 import dev.mycroblog.core.designsystem.post.ArticleBlocks
 import dev.mycroblog.core.designsystem.post.QuotePreview
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.EventPoll
 import dev.mycroblog.core.model.PostDraft
 import dev.mycroblog.core.model.PostVisibility
@@ -113,7 +113,7 @@ internal fun ComposeRoute(viewModel: ComposeViewModel, onClose: () -> Unit, onDr
             val failure = viewModel.failure
             when {
                 draft != null -> Column(
-                    Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readingColumn().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) { ComposeFields(viewModel, draft, enabled, body) }
 

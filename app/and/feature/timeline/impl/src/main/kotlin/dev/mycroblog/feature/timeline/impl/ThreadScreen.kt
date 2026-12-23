@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -53,8 +51,10 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.ComposeButton
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
@@ -152,7 +152,7 @@ internal fun ThreadRoute(
                     post,
                     outbox,
                     onCompose,
-                    Modifier.widthIn(max = ContentMaxWidth).padding(start = IndentStep),
+                    Modifier.padding(start = IndentStep),
                 )
             }
         },
@@ -284,13 +284,13 @@ private fun ThreadPosts(
                 CircularProgressIndicator()
             }
         }
-        LazyColumn(
+        ReadingList(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 88.dp),
         ) {
             items(uiState.posts, key = { it.id }, contentType = { it.role }) { item ->
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column {
                     ThreadItem(
                         inlineActions = inlineActions,
                         onProfile = onProfile,
@@ -341,7 +341,6 @@ private fun ThreadItem(
             onToggleMedia = { onToggleMedia(id) },
             // A reply is indented by its depth, with a line at each level, on the side its language starts from.
             modifier = Modifier
-                .widthIn(max = ContentMaxWidth)
                 .drawBehind {
                     val stroke = 2.dp.toPx()
                     for (level in 1..depth) {
@@ -368,12 +367,12 @@ private fun ThreadItem(
     }
     if (focused) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column {
                 post()
                 if (item.post.post.pendingBoost || item.post.post.pendingApproval) {
                     Text(
                         stringResource(R.string.compose_pending),
-                        Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
+                        Modifier.fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -386,15 +385,11 @@ private fun ThreadItem(
     }
 }
 
-/** A thread with nothing open in it yet: the detail pane beside a timeline at an expanded width. */
-@Composable
-internal fun ThreadPlaceholder() = StateMessage(stringResource(R.string.thread_placeholder))
-
 @Composable
 private fun Banner(message: String, enabled: Boolean, onRetry: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.readingColumn().padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
@@ -425,6 +420,3 @@ private val IndentStep = 16.dp
 /** The deepest a reply is indented in a compact window, and in a wider one; deeper replies stay at that level. */
 private const val NARROW_MAX_DEPTH = 3
 private const val WIDE_MAX_DEPTH = 6
-
-/** The widest a post grows, so that its lines stay readable in a wide window. */
-private val ContentMaxWidth = 600.dp

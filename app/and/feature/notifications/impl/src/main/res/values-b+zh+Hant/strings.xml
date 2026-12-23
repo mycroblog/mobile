@@ -1,6 +1,5 @@
 <resources>
     <string name="notifications_title">通知</string>
-    <string name="notifications_choose">請選擇一則通知</string>
     <string name="notifications_none">還沒有通知</string>
     <string name="notifications_unread">未讀</string>
     <string name="notifications_profile">檢視個人檔案</string>

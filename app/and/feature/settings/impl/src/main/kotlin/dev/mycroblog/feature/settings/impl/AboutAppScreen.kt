@@ -6,7 +6,6 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 
 /** The pages of the project about the apps, in the language of the browser, and where to write to. */
 private const val TERMS = "https://mobile.mycroblog.dev/terms"
@@ -45,7 +45,7 @@ internal fun AboutAppScreen(onUp: (() -> Unit)?) {
             navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
         )
     }) { padding ->
-        LazyColumn(contentPadding = padding) {
+        ReadingList(contentPadding = padding) {
             item {
                 ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.app_about_version)) }
             }

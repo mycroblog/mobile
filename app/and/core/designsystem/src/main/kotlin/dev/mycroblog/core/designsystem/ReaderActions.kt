@@ -59,6 +59,7 @@ fun rememberTabListState(): LazyListState {
 @Composable
 fun ComposeButton(reply: Boolean = false, onClick: () -> Unit) {
     ExtendedFloatingActionButton(
+        modifier = Modifier.besideReading(),
         onClick = onClick,
         icon = { Icon(if (reply) Icons.AutoMirrored.Filled.Reply else Icons.Filled.Edit, null) },
         text = { Text(stringResource(if (reply) R.string.reader_reply else R.string.reader_new_post)) },

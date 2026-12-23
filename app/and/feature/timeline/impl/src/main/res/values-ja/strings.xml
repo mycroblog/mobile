@@ -21,7 +21,6 @@
     <string name="timeline_rate_limited">サーバーから読み込みを待つよう求められました。少し時間をおいてお試しください。</string>
     <string name="timeline_not_offered">このサーバーではこのタイムラインの提供が終了しました。</string>
     <string name="thread_title">投稿</string>
-    <string name="thread_placeholder">投稿を選択すると、返信も一緒に読めます。</string>
     <string name="thread_gone">この投稿は削除されたか、閲覧する権限がありません。</string>
     <string name="thread_back">戻る</string>
     <string name="thread_unexpected">投稿を読み込めませんでした。</string>

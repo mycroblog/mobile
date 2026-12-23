@@ -11,7 +11,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
@@ -40,6 +39,7 @@ import dev.mycroblog.core.data.SharedContent
 import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MycroblogTheme
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.model.SignedInAccount
 import dev.mycroblog.feature.timeline.impl.PostEditor
@@ -169,7 +169,7 @@ private fun ShareScreen(model: ShareViewModel, onClose: () -> Unit) {
 
             model.choices.isEmpty() -> LoadingState(modifier)
 
-            else -> LazyColumn(modifier) {
+            else -> ReadingList(modifier) {
                 items(model.choices, key = { it.context.key }) { account ->
                     ShareAccount(account) { if (account.needsSignIn) open(account) else model.choose(account) }
                 }

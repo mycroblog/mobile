@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -48,12 +47,15 @@ import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.SearchField
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.besideReading
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.RoomEntry
 import dev.mycroblog.feature.voice.api.VoiceEditorKey
@@ -82,6 +84,7 @@ internal fun VoiceLobby(model: VoiceLobbyViewModel, up: (() -> Unit)?, navigate:
         floatingActionButton = {
             if (canStart) {
                 ExtendedFloatingActionButton(
+                    modifier = Modifier.besideReading(),
                     text = { Text(stringResource(R.string.voice_start_a_room)) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     onClick = { navigate(VoiceEditorKey()) },
@@ -90,7 +93,7 @@ internal fun VoiceLobby(model: VoiceLobbyViewModel, up: (() -> Unit)?, navigate:
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            PrimaryTabRow(if (query.history) 1 else 0) {
+            PrimaryTabRow(if (query.history) 1 else 0, Modifier.readingColumn()) {
                 Tab(!query.history, { model.show(query.copy(history = false)) }, text = {
                     Text(stringResource(R.string.voice_open_rooms))
                 })
@@ -115,7 +118,7 @@ private fun TagField(tag: String, change: (String) -> Unit) {
         text,
         stringResource(R.string.voice_filter_tag),
         { text = it },
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.readingColumn().padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -156,7 +159,7 @@ private fun Rooms(model: VoiceLobbyViewModel, canStart: Boolean, navigate: (NavK
                 message = if (canStart) stringResource(R.string.voice_no_rooms_hint) else null,
             )
 
-            else -> LazyColumn(
+            else -> ReadingList(
                 Modifier.fillMaxSize(),
                 list,
                 contentPadding = PaddingValues(top = 8.dp, bottom = if (canStart) 88.dp else 8.dp),

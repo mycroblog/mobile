@@ -79,6 +79,7 @@ fun StateMessage(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .readingColumn()
             .padding(24.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -117,7 +118,7 @@ fun FailureState(failure: TimelineFailure, onRetry: () -> Unit, modifier: Modifi
 fun FailureBanner(failure: TimelineFailure, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer) {
         Row(
-            Modifier.padding(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 4.dp)
+            Modifier.readingColumn().padding(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 4.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
         ) {

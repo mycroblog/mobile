@@ -1,8 +1,5 @@
 package dev.mycroblog.feature.timeline.impl
 
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
-import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -28,24 +25,20 @@ import dev.mycroblog.feature.voice.api.VoiceRoomKey
  * The destinations of the timeline feature, for the app's NavDisplay. [navigateUp] says what the Up button
  * of the screen of a key does, or null when it has none, [navigate] opens a key over the shown destination, and
  * [openDestination] shows the top-level destination of a key, such as the local timeline's. [openDetail] opens a key
- * as the detail of the list shown, in place of the detail open, and [signIn] signs in to a server.
+ * over the root of the destination shown, and [signIn] signs in to a server.
  *
- * A timeline is a list pane, and a thread its detail pane (ListDetailSceneStrategy): side by side at an expanded
- * width (ADR-0010 §4), one over the other otherwise. A post opened from a thread opens over it; the media viewer opens
- * over everything.
+ * At every width a thread opens over its timeline (ADR-0010 §4), and a post opened from a thread over that; the media
+ * viewer opens over everything.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.timelineEntries(
     navigateUp: (NavKey) -> (() -> Unit)?,
     navigate: (NavKey) -> Unit,
     openDestination: (NavKey) -> Unit = navigate,
     openDetail: (NavKey) -> Unit = navigate,
     signIn: (ServerAddress) -> Unit = {},
-    homeIsTimeline: Boolean = false,
 ) {
     val languages = { navigate(AccountSectionKey(AccountSection.PUBLISHING.name, "READING")) }
-    val list = ListDetailSceneStrategy.listPane(detailPlaceholder = { ThreadPlaceholder() })
-    entry<HomeTimelineKey>(metadata = if (homeIsTimeline) list else emptyMap()) { key ->
+    entry<HomeTimelineKey> { key ->
         HomeRoute(
             onChooseServer = { navigate(ChooseServerKey) },
             onOpenTimeline = openDestination,
@@ -58,7 +51,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onUp = navigateUp(key),
         )
     }
-    entry<LocalTimelineKey>(metadata = list) { key ->
+    entry<LocalTimelineKey> { key ->
         PublicTimelineRoute(
             title = stringResource(R.string.local_timeline_title),
             viewModel = hiltViewModel<LocalTimelineViewModel>(),
@@ -69,7 +62,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onOpenMedia = navigate,
         )
     }
-    entry<FederatedTimelineKey>(metadata = list) { key ->
+    entry<FederatedTimelineKey> { key ->
         PublicTimelineRoute(
             title = stringResource(R.string.federated_timeline_title),
             viewModel = hiltViewModel<FederatedTimelineViewModel>(),
@@ -80,10 +73,8 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onOpenMedia = navigate,
         )
     }
-    entry<ThreadKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+    entry<ThreadKey> { key ->
         val back = navigateUp(key) ?: {}
-        // Beside the list, the detail needs no Up button: the list is the way back.
-        val besideList = LocalListDetailSceneScope.current != null
         ThreadRoute(
             onCompose = navigate,
             viewModel = hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(
@@ -103,7 +94,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
                     navigate(ComposeKey(key.origin, it, quotedStatusId = id, quotedVisibility = visibility))
                 }
             },
-            onUp = navigateUp(key).takeUnless { besideList },
+            onUp = navigateUp(key),
         )
     }
     entry<ComposeKey> { key ->

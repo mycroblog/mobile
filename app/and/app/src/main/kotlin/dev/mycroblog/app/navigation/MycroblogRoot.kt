@@ -42,7 +42,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -223,7 +222,6 @@ private class ContextViewModelStoreOwner(
  * navigation bar on a compact width and a navigation rail on a medium width and wider, whatever the height, and the
  * shown back stacks in one NavDisplay (ADR-0010 §2).
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun ContextRoot(
     requestPush: (() -> Unit)?,
@@ -401,7 +399,6 @@ private fun ContextRoot(
             state::selectKey,
             state::openDetail,
             onSignIn,
-            homeIsTimeline = (shown as? ShownContext.SignedIn)?.account?.needsSignIn == false,
         )
         notificationsEntries(state::navigateUp, {
             notificationAccess.value ?: access()
@@ -474,9 +471,8 @@ private fun ContextRoot(
     }
 
     val shownEntries = state.shownStacks.flatMap { entries.getValue(it) }
-    // The same NavDisplay moves between the two layouts, keeping its state when the window changes size. A list and
-    // its detail, such as a timeline and a post's thread, show side by side when the window is wide enough; back
-    // closes the detail shown, one at a time.
+    // The same NavDisplay moves between the two layouts, keeping its state when the window changes size. At
+    // every width it shows one screen, and back closes the one on top.
     val display = remember {
         movableContentOf { shown: List<NavEntry<NavKey>> ->
             ReaderNavDisplay(shown, switched = { state.switched }, onBack = state::back)

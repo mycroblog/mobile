@@ -4,9 +4,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -19,17 +16,14 @@ import dev.mycroblog.core.designsystem.LocalReduceMotion
  * back. It is one NavDisplay whether motion is reduced or not: an entry in two of them, even while one replaces the
  * other, ends the app, since its saved state has one place.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun <T : Any> ReaderNavDisplay(entries: List<NavEntry<T>>, switched: () -> Boolean, onBack: () -> Unit) {
-    val listDetail = rememberListDetailSceneStrategy<T>(backNavigationBehavior = BackNavigationBehavior.PopLatest)
     val reduced = LocalReduceMotion.current
     val reading = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     fun unlessReduced(transition: () -> ContentTransform) =
         if (reduced) EnterTransition.None togetherWith ExitTransition.None else transition()
     NavDisplay(
         entries,
-        sceneStrategies = listOf(listDetail),
         onBack = onBack,
         transitionSpec = {
             unlessReduced {

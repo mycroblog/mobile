@@ -14,16 +14,14 @@ struct RootNavigationTests {
             origin: URL(string: "https://one.example")!, accountID: "1", username: "alice", displayName: "Alice")
         let context = account.context
         var navigation = RootNavigation()
-        func visible(_ context: ReaderContext, compact: Bool = true, stack: PostNavigation? = PostNavigation()) -> Bool
-        {
-            navigation.composerContext(context, compact: compact) { _, _ in stack } != nil
+        func visible(_ context: ReaderContext, stack: PostNavigation? = PostNavigation()) -> Bool {
+            navigation.composerContext(context) { _, _ in stack } != nil
         }
         #expect(visible(context))
         #expect(!visible(ReaderContext(origin: context.origin)))
         #expect(!visible(context, stack: nil))
         let thread = PostNavigation(selection: "post")
         #expect(!visible(context, stack: thread))
-        #expect(visible(context, compact: false, stack: thread))
         for destination in [TopLevelDestination.profile, .directMessages, .settings, .bookmarks, .favourites, .voice] {
             navigation.openMenu(destination)
             #expect(!visible(context))

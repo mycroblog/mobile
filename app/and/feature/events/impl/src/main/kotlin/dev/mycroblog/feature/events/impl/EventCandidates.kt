@@ -30,6 +30,7 @@ import dev.mycroblog.core.designsystem.FormDialog
 import dev.mycroblog.core.designsystem.FormScreen
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.besideReading
 import dev.mycroblog.core.model.EventCandidateInfo
 import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventDate
@@ -85,6 +86,7 @@ internal fun EventScreen.Candidates(id: String) {
         button = {
             if (adds) {
                 ExtendedFloatingActionButton(
+                    modifier = Modifier.besideReading(),
                     text = { Text(stringResource(R.string.event_add_date)) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     onClick = { adding = true },

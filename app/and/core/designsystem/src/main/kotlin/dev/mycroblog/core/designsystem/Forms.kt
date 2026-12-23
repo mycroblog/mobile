@@ -110,12 +110,12 @@ fun FormScreen(
             if (failure != null) {
                 Text(
                     failureMessage(failure),
-                    Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+                    Modifier.readingColumn().padding(16.dp).semantics { liveRegion = LiveRegionMode.Assertive },
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readingColumn().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 content = content,
             )
