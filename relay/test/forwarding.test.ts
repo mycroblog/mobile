@@ -1,6 +1,6 @@
 // Forwarding (ADR-0005 §4, §6, §7): the ciphertext as it arrived when it fits, else only the registration ID; any
 // Content-Encoding carried with its headers; high priority, or nothing shown for a low Urgency; TTL to the expiry, Topic to the
-// collapse key; and the provider tokens, verified on the fake side with the keys the test generated.
+// collapse ID of APNs alone; and the provider tokens, verified on the fake side with the keys the test generated.
 import { describe, expect, test } from "bun:test";
 import { APNS_ALERT_LOC_KEY, APNS_MAX_PAYLOAD } from "../src/apns";
 import { MAX_BODY_BYTES, MAX_TTL_SECONDS } from "../src/app";
@@ -34,7 +34,7 @@ function apnsData(request: Recorded | undefined): Data {
 interface FcmMessage {
   token: string;
   data: Data;
-  android: { priority: string; ttl: string; collapse_key?: string };
+  android: { priority: string; ttl: string };
 }
 
 function fcmMessage(request: Recorded | undefined): FcmMessage {
@@ -223,7 +223,7 @@ describe("APNs: the provider token", () => {
 });
 
 describe("FCM: the header mapping", () => {
-  test("sends the token's message of high priority, the ttl from TTL, the collapse key from Topic", async () => {
+  test("sends the token's message of high priority, the ttl from TTL, and no collapse key from Topic", async () => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "fcm");
     const headers = { ttl: "172800", topic: "0193b0c27e1a7b3c9d2e4f5a6b7c8d9e", urgency: "normal" };
@@ -235,11 +235,7 @@ describe("FCM: the header mapping", () => {
     expect(request?.url.pathname).toBe(`/v1/projects/${FCM_PROJECT}/messages:send`);
     const message = fcmMessage(request);
     expect(message.token).toBe(FCM_TOKEN);
-    expect(message.android).toEqual({
-      priority: "HIGH",
-      ttl: "172800s",
-      collapse_key: "0193b0c27e1a7b3c9d2e4f5a6b7c8d9e",
-    });
+    expect(message.android).toEqual({ priority: "HIGH", ttl: "172800s" });
     for (const value of Object.values(message.data)) expect(value).toBeString();
   });
 
@@ -261,7 +257,7 @@ describe("FCM: the header mapping", () => {
     expect(fcmMessage(h.fcmRequests()[1]).data).toEqual({ registration: registration.id, quiet: "true" });
   });
 
-  test("TTL 0 is 0s, no Topic sends no collapse key, and a long TTL is capped", async () => {
+  test("TTL 0 is 0s, and a long TTL is capped", async () => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "fcm");
     await push(h, registration, { sender, headers: { ttl: "0" } });
