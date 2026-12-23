@@ -3,6 +3,8 @@ import Foundation
 
 /// The greater session ID offers, or the SFU node does. Serialize SDK operations across suspensions.
 @MainActor final class VoicePeer: NSObject {
+    /// Bits a second of the microphone. WebRTC's own choice for one channel is half of it.
+    private static let bitrate = 64_000
     private let pc: LKRTCPeerConnection
     private let constraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
     private let remote: String
@@ -159,6 +161,7 @@ import Foundation
             try Task.checkCancellation()
         }
         pending.removeAll()
+        applyBitrate()
         if pc.iceConnectionState == .connected || pc.iceConnectionState == .completed { watchdog?.cancel() }
     }
 
@@ -172,7 +175,19 @@ import Foundation
         try Task.checkCancellation()
         try await pc.setLocalDescription(description)
         try Task.checkCancellation()
+        applyBitrate()
         send(offer ? "offer" : "answer", sdp: description.sdp)
+    }
+
+    /// A sender has its encodings only once it is negotiated, and a new negotiation may bring new ones.
+    private func applyBitrate() {
+        for sender in pc.transceivers.filter({ !$0.isStopped }).map(\.sender) {
+            let parameters = sender.parameters
+            let encodings = parameters.encodings.filter { $0.maxBitrateBps?.intValue != Self.bitrate }
+            guard !encodings.isEmpty else { continue }
+            for encoding in encodings { encoding.maxBitrateBps = NSNumber(value: Self.bitrate) }
+            sender.parameters = parameters
+        }
     }
 
     private func send(_ kind: String, sdp: String? = nil, ice: [String]? = nil) {

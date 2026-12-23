@@ -171,6 +171,7 @@ internal class VoicePeer(
         route(roster, track)
         pending.forEach { pc.addIceCandidate(it) }
         pending.clear()
+        applyBitrate()
         if (pc.iceConnectionState() == PeerConnection.IceConnectionState.CONNECTED ||
             pc.iceConnectionState() == PeerConnection.IceConnectionState.COMPLETED
         ) {
@@ -187,7 +188,19 @@ internal class VoicePeer(
             if (offer) pc.createOffer(callback, MediaConstraints()) else pc.createAnswer(callback, MediaConstraints())
         }
         set(description, local = true)
+        applyBitrate()
         send(if (offer) "offer" else "answer", description.description)
+    }
+
+    /** A sender has its encodings only once it is negotiated, and a new negotiation may bring new ones. */
+    private fun applyBitrate() {
+        for (sender in pc.transceivers.filter { !it.isStopped }.map { it.sender }) {
+            val parameters = sender.parameters
+            val encodings = parameters.encodings.filter { it.maxBitrateBps != BITRATE }
+            if (encodings.isEmpty()) continue
+            encodings.forEach { it.maxBitrateBps = BITRATE }
+            sender.parameters = parameters
+        }
     }
 
     private suspend fun set(description: SessionDescription, local: Boolean): Unit =
@@ -278,6 +291,9 @@ internal class VoicePeer(
     private companion object {
         /** Between the noise of a quiet room and speech, on WebRTC's scale from 0 to 1. */
         const val VOICE_LEVEL = 0.02
+
+        /** Bits a second of the microphone. WebRTC's own choice for one channel is half of it. */
+        const val BITRATE = 64_000
     }
 
     private abstract class DescriptionCallback : SdpObserver {
