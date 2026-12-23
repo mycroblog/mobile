@@ -18,7 +18,7 @@ App Store と Google Play で公開し、更新する手順です。Google Play 
 
 文言は 8 言語を同じ PR で変えます。スペイン語は、中南米向けの `es-MX` (App Store) と `android/es-419` (Google Play) にも
 同じものを置きます。言語の抜けと文字数は `node --test scripts/check/store-listing.test.mjs` が調べ、
-`scripts/kit check` にも含まれます。`copyright.txt` は、権利者の名前が決まるまで置いていません ［要決定］。
+`scripts/kit check` にも含まれます。App Store の著作権表示は `fastlane/metadata/copyright.txt` です。
 
 文言を送るコマンドは、審査には出しません。鍵の用意は [CONTRIBUTING.md](../CONTRIBUTING.md) の「Distribute an internal beta」と同じです。
 
@@ -40,7 +40,7 @@ bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
 1. プライバシーポリシー、利用規約、子どもの安全に関する基準を公開し、アプリからリンクする (#176)。
 2. 審査で止まる技術的な点を直す (#179)。
 3. スクリーンショットを用意する (#178)。
-4. 公開する版の番号を決める。今は `0.1.0`。`app/ios/project.yml` の 3 か所と `app/and/app/build.gradle.kts` を同じ値にする。［要決定、案は `1.0.0`］
+4. 版の番号を確かめる。最初の版は `1.0.0`。`app/ios/project.yml` の 3 か所と `app/and/app/build.gradle.kts` を同じ値にする。
 5. `rc.mycroblog.dev` に審査用アカウントを用意する。
    - App Store は `ios-reviewer@mycroblog.dev`、Google Play は `android-reviewer@mycroblog.dev`。
    - 2 段階認証は使わない。審査中はサーバーを止めず、見てもらう投稿、ボイスルーム、イベントを入れておく。
@@ -103,13 +103,13 @@ Firebase のテスターと内部テストは、この人数に入りません�
 | --- | --- |
 | カテゴリ | ソーシャルネットワーキング (`primary_category.txt` から文言と一緒に送る) |
 | 価格 | 無料。App 内課金なし |
-| 配信する国 | 中国本土を除く。CallKit を使うアプリは中国本土で却下される。フランスは暗号の申告が別に要るので、初回は外す案［要決定］ |
-| 著作権 | 年と権利者の名前［要決定］ |
-| 年齢制限 | ユーザー生成コンテンツ、ソーシャルメディア、メッセージは「はい」。広告、ギャンブルは「いいえ」。アプリ内でウェブページを開くので、無制限のウェブアクセスは「はい」とする案 (16+) ［要決定］ |
+| 配信する国 | 中国本土を除く。CallKit を使うアプリは中国本土で却下される。フランスは暗号の申告が別に要るので、最初の版では外す |
+| 著作権 | `2026 mycroblog team` (`copyright.txt` から文言と一緒に送る) |
+| 年齢制限 | ユーザー生成コンテンツ、ソーシャルメディア、メッセージは「はい」。広告、ギャンブルは「いいえ」。アプリ内でウェブページを開くので、無制限のウェブアクセスは「はい」(16+) |
 | コンテンツの権利 | 第三者のコンテンツを表示する。表示に必要な権利がある |
 | App のプライバシー | 「デバイス ID」 (プッシュトークン) を、アプリの機能のために収集。個人とは結び付けず、追跡にも使わない。mycroblog プロジェクトが運営するサーバーを一般に開くなら、そのサーバーに保存するものも加える［要決定］ |
 | 暗号 | 独自の暗号はなく、標準の暗号だけを使う。OS に含まれない実装 (WebRTC) も使う (#179 で申告を直す) |
-| EU の事業者 (トレーダー) の申告 | 事業でなければ「トレーダーではない」。トレーダーなら住所、電話、メールが公開される［要決定］ |
+| EU の事業者 (トレーダー) の申告 | トレーダーではない |
 | 審査の連絡先 | 氏名と電話は管理画面に直接入れる。メールは `hello@mycroblog.dev` |
 | ログイン情報 | `ios-reviewer@mycroblog.dev`。サーバー名は説明文に書いてある |
 | メモ | `fastlane/review/app-store.txt` を貼り付ける |
@@ -122,13 +122,13 @@ Firebase のテスターと内部テストは、この人数に入りません�
 | アプリへのアクセス | 一部の機能にログインが必要。`android-reviewer@mycroblog.dev` と `fastlane/review/google-play.txt` |
 | 広告 | なし。広告 ID も使わない |
 | コンテンツのレーティング | ソーシャル。利用者どうしがやりとりし、内容を共有する。通報、ブロック、モデレーションがある。位置情報は共有しない。連絡先は `hello@mycroblog.dev` |
-| 対象年齢 | 18 歳以上だけを選ぶ案［要決定］ |
+| 対象年齢 | 18 歳以上だけを選ぶ |
 | 子どもの安全 | `https://mobile.mycroblog.dev/child-safety`。連絡先は `ops@mycroblog.dev`。アプリ内で通報できる |
 | データの削除 | アカウントの削除は `https://mobile.mycroblog.dev/en/#delete-account` |
 | ニュース、行政、金融、健康 | いずれも該当しない |
 | カテゴリ | ソーシャルネットワーク |
 | 連絡先 | `hello@mycroblog.dev`、`https://mobile.mycroblog.dev/` |
-| EU などの事業者の申告 | App Store と同じ答えにする［要決定］ |
+| EU などの事業者の申告 | トレーダーではない |
 
 ### データ セーフティ
 
