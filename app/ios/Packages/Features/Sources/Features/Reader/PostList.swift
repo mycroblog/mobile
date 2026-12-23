@@ -257,9 +257,16 @@ struct PostList<Rows: View>: View {
     @Environment(\.tabReselection) private var tabReselection
     @State private var geometry = PostListGeometry()
     @State private var position = ScrollPosition(idType: String.self)
-    @State private var visibleHeight: CGFloat = .infinity
 
     var body: some View {
+        // The rows take the visible height from the layout. Written to state from the observed geometry, it would lay
+        // the rows out again, change the height of the content and so the geometry, in one update.
+        GeometryReader { visible in
+            list.environment(\.visibleHeight, visible.size.height)
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 rows(geometry, remember)
@@ -268,19 +275,15 @@ struct PostList<Rows: View>: View {
             .readableColumn()
         }
         .scrollPosition($position)
-        .environment(\.visibleHeight, visibleHeight)
         .onScrollGeometryChange(for: Viewport.self) { scroll in
-            Viewport(
-                size: scroll.containerSize, inset: scroll.contentInsets.top,
-                bottom: scroll.contentInsets.bottom, offset: scroll.contentOffset.y + scroll.contentInsets.top,
-                contentHeight: scroll.contentSize.height)
+            Viewport(scroll)
         } action: { _, new in
-            let height = new.size.height - new.inset - new.bottom
-            guard height > 0, new.size.width > 0 else { return }
-            geometry.viewport(top: new.inset, height: height, offset: new.offset, contentHeight: new.contentHeight) {
+            guard new.size.height > 0, new.size.width > 0 else { return }
+            geometry.viewport(
+                top: new.inset, height: new.size.height, offset: new.offset, contentHeight: new.contentHeight
+            ) {
                 if focus == nil { showTop() }
             }
-            if visibleHeight != height { visibleHeight = height }
         }
         .onScrollPhaseChange { _, phase, context in
             let offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
@@ -338,10 +341,25 @@ struct PostList<Rows: View>: View {
     }
 }
 
-private struct Viewport: Equatable {
+struct Viewport: Equatable {
+    /// The size of the container, which leaves out its insets.
     let size: CGSize
     let inset: CGFloat
-    let bottom: CGFloat
     let offset: CGFloat
+    /// Infinite until the end is less than a viewport away. The height of a lazy stack is an estimate that changes
+    /// several times in one update, and SwiftUI drops the third change it observes in one.
     let contentHeight: CGFloat
+
+    init(size: CGSize, inset: CGFloat, offset: CGFloat, contentHeight: CGFloat) {
+        self.size = size
+        self.inset = inset
+        self.offset = offset
+        self.contentHeight = contentHeight - offset < 2 * size.height ? contentHeight : .infinity
+    }
+
+    init(_ scroll: ScrollGeometry) {
+        self.init(
+            size: scroll.containerSize, inset: scroll.contentInsets.top,
+            offset: scroll.contentOffset.y + scroll.contentInsets.top, contentHeight: scroll.contentSize.height)
+    }
 }
