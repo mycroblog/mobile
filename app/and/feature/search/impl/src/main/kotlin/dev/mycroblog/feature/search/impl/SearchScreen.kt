@@ -40,6 +40,7 @@ import dev.mycroblog.core.designsystem.FailureBanner
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SearchOptions
@@ -100,7 +101,7 @@ internal fun SearchScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            PrimaryTabRow(tabs.indexOf(current)) {
+            PrimaryTabRow(tabs.indexOf(current), Modifier.readingColumn()) {
                 for (kind in tabs) {
                     Tab(
                         selected = kind == current,

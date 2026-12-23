@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -73,16 +74,20 @@ private fun headingStyle(level: Int?): TextStyle = when (level) {
 private fun ArticleImage(image: ContentImage, onOpen: ((ContentImage) -> Unit)?) {
     val width = image.width
     val height = image.height
+    val ratio =
+        if (width != null && height != null) (width.toFloat() / height).coerceIn(MIN_RATIO, MAX_RATIO) else null
     val kind = stringResource(R.string.post_media_image)
     MotionImage(
         model = image.url,
         contentDescription = image.description?.let { stringResource(R.string.post_media_described, kind, it) } ?: kind,
         modifier = Modifier
+            // A portrait shows whole, narrower than a wide column, so that it is not higher than a window.
+            .then(if (ratio == null) Modifier else Modifier.widthIn(max = maxOf(PHONE_WIDTH, TALL * ratio)))
             .fillMaxWidth()
             // Its place is kept before it loads, so that the text under it stays where it is read.
             .then(
-                if (width != null && height != null) {
-                    Modifier.aspectRatio((width.toFloat() / height).coerceIn(MIN_RATIO, MAX_RATIO))
+                if (ratio != null) {
+                    Modifier.aspectRatio(ratio)
                 } else {
                     Modifier.heightIn(max = MAX_HEIGHT)
                 },
@@ -102,6 +107,8 @@ private fun ArticleImage(image: ContentImage, onOpen: ((ContentImage) -> Unit)?)
 private const val MIN_RATIO = 0.1f
 private const val MAX_RATIO = 10f
 private val MAX_HEIGHT = 4000.dp
+private val PHONE_WIDTH = 420.dp
+private val TALL = 640.dp
 private val MAX_WIDTH = 20_000.dp
 
 /** A table whose columns share the width, and which scrolls sideways when they would be too narrow to read. */

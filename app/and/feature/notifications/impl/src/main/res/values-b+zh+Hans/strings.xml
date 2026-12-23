@@ -1,6 +1,5 @@
 <resources>
     <string name="notifications_title">通知</string>
-    <string name="notifications_choose">选择一条通知</string>
     <string name="notifications_none">还没有通知</string>
     <string name="notifications_unread">未读</string>
     <string name="notifications_profile">查看个人资料</string>

@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +21,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.ConfirmDialog
+import dev.mycroblog.core.designsystem.besideReading
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
 import dev.mycroblog.core.model.SocialKind
@@ -100,6 +102,7 @@ private fun Messages(
         ),
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                modifier = Modifier.besideReading(),
                 text = { Text(label) },
                 icon = { Icon(Icons.Outlined.Edit, null) },
                 onClick = compose,

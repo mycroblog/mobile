@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -43,8 +42,10 @@ import dev.mycroblog.core.designsystem.HandleText
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.CommunityAction
 import dev.mycroblog.core.model.ReaderContext
@@ -94,7 +95,7 @@ internal fun MemberPicker(reader: ReaderContext, members: SocialFeed, model: Soc
                 OutlinedTextField(
                     entered,
                     { entered = it },
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.readingColumn().padding(horizontal = 16.dp, vertical = 8.dp),
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.community_search_people)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
@@ -175,7 +176,7 @@ private fun People(
         model.loadOlder(reader, feed)
     }
     when {
-        page.accounts.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize(), state = list) {
+        page.accounts.isNotEmpty() -> ReadingList(Modifier.fillMaxSize(), state = list) {
             items(page.accounts, key = { it.id }) {
                 row(it, following || page.relationships[it.id]?.following == true)
             }

@@ -3,7 +3,6 @@ package dev.mycroblog.feature.voice.impl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -34,6 +33,7 @@ import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.model.ReaderContext
@@ -130,7 +130,7 @@ private fun Invited(model: VoiceInvitationsViewModel, navigate: (NavKey) -> Unit
                 message = stringResource(R.string.voice_nobody_invited_hint),
             )
 
-            else -> LazyColumn(Modifier.fillMaxSize(), list) {
+            else -> ReadingList(Modifier.fillMaxSize(), list) {
                 items(page.entries, key = { it.account.id }) { invitation ->
                     val id = invitation.account.id
                     PersonRow(

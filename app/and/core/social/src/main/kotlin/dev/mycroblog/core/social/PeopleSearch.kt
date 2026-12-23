@@ -3,7 +3,6 @@ package dev.mycroblog.core.social
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonSearch
@@ -23,8 +22,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.FailureState
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.PersonRow
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.SearchField
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SocialFeed
@@ -89,7 +90,9 @@ fun PeopleSearch(
     var text by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(context, text) { model.search(context, text) }
     Column(modifier.fillMaxSize()) {
-        SearchField(text, stringResource(R.string.people_search), { text = it }, Modifier.padding(16.dp, 8.dp))
+        SearchField(text, stringResource(R.string.people_search), {
+            text = it
+        }, Modifier.readingColumn().padding(16.dp, 8.dp))
         val failure = model.failure
         val found = model.found
         when {
@@ -105,7 +108,7 @@ fun PeopleSearch(
                 message = stringResource(R.string.people_none_hint),
             )
 
-            else -> LazyColumn(Modifier.fillMaxSize()) {
+            else -> ReadingList(Modifier.fillMaxSize()) {
                 items(found, key = { it.id }) { person ->
                     PersonRow(person, trailing = { trailing(person) }) { onOpen(person) }
                 }

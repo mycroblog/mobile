@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -77,6 +76,7 @@ import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.PersonRow
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.characters
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.EventChange
 import dev.mycroblog.core.model.EventFeed
 import dev.mycroblog.core.model.EventInfo
@@ -113,9 +113,8 @@ internal fun EventScreen.Details(id: String) {
                 when {
                     event != null -> Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(Modifier.widthIn(max = 640.dp)) {
+                        Column(Modifier.readingColumn()) {
                             About(event)
                             Answer(event)
                             Places(event)

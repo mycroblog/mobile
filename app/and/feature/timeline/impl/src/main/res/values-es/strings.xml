@@ -20,7 +20,6 @@
     <string name="timeline_rate_limited">El servidor pidió esperar antes de cargar más. Inténtalo de nuevo en un momento.</string>
     <string name="timeline_not_offered">Este servidor ya no ofrece esta cronología.</string>
     <string name="thread_title">Publicación</string>
-    <string name="thread_placeholder">Selecciona una publicación para leerla con sus respuestas.</string>
     <string name="thread_gone">Esta publicación se eliminó o no tienes permiso para verla.</string>
     <string name="thread_back">Volver</string>
     <string name="thread_unexpected">Algo salió mal al cargar esta publicación.</string>

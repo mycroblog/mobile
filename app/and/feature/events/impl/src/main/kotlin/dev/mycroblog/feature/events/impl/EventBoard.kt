@@ -35,6 +35,7 @@ import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.RowDialog
+import dev.mycroblog.core.designsystem.besideReading
 import dev.mycroblog.core.designsystem.rowDialogKind
 import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.EventFeed
@@ -92,6 +93,7 @@ internal fun EventScreen.Board(id: String) {
         button = {
             if (writes) {
                 ExtendedFloatingActionButton(
+                    modifier = Modifier.besideReading(),
                     text = { Text(stringResource(R.string.event_post)) },
                     icon = { Icon(Icons.Outlined.Edit, null) },
                     onClick = { compose(null) },

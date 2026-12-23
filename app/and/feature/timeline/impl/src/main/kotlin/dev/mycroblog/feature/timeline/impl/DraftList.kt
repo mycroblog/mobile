@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -55,10 +54,12 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.RowDialog
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.designsystem.rowDialogKind
 import dev.mycroblog.core.designsystem.rowDialogs
 import dev.mycroblog.core.model.ComposerSource
@@ -183,7 +184,7 @@ internal fun DraftList(reader: ReaderContext, up: (() -> Unit)?, edit: (String) 
                     title = { Text(stringResource(R.string.drafts_title_list)) },
                     navigationIcon = { if (up != null) NavigateUpButton(onClick = up) },
                 )
-                PrimaryTabRow(tab) {
+                PrimaryTabRow(tab, Modifier.readingColumn()) {
                     Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.drafts_tab_drafts)) })
                     Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.drafts_tab_scheduled)) })
                 }
@@ -236,7 +237,7 @@ private fun DraftRows(
         else -> {
             val list = rememberLazyListState()
             LoadOlderAtEnd(list, more) { model.loadOlder(reader) }
-            LazyColumn(Modifier.fillMaxSize(), state = list) {
+            ReadingList(Modifier.fillMaxSize(), state = list) {
                 items(rows, key = { it.id }) { item ->
                     DraftRow(item, model.defaults, !model.acting, { edit(item.id) }) { action ->
                         model.apply(reader, item.id, action)

@@ -14,9 +14,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // Home opens the server screen of the settings feature, by its key.
     implementation(project(":feature:settings:api"))
-    // A timeline and a thread are a list and a detail at an expanded width (ADR-0010 §4).
     implementation(libs.androidx.compose.material3.adaptive)
-    implementation(libs.androidx.compose.material3.adaptive.navigation3)
     // The media viewer: its images, and its video, audio and animations on Media3.
     implementation(libs.coil.compose)
     implementation(libs.androidx.media3.exoplayer)

@@ -20,7 +20,6 @@
     <string name="timeline_rate_limited">Le serveur demande de patienter avant de charger la suite. Réessayez dans un instant.</string>
     <string name="timeline_not_offered">Ce serveur ne propose plus ce fil.</string>
     <string name="thread_title">Publication</string>
-    <string name="thread_placeholder">Sélectionnez une publication pour la lire avec ses réponses.</string>
     <string name="thread_gone">Cette publication a été supprimée ou vous n’avez pas le droit de la voir.</string>
     <string name="thread_back">Retour</string>
     <string name="thread_unexpected">Un problème est survenu lors du chargement de cette publication.</string>

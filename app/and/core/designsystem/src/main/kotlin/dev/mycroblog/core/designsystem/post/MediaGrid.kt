@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,17 +45,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.mycroblog.core.designsystem.R
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
+import kotlin.math.roundToInt
 
 /**
  * The previews of a post's media: one at its own shape, more two by two, as wide as the post and as high as their
- * shape makes them. While [covered], each shows only its BlurHash, and one button shows them all ([onToggle]); once
- * shown, [sensitive] media have a button that hides them again. A tap on a medium shown opens it full screen
- * ([onOpen], with its index).
+ * shape makes them, but never higher than fits a window with the post. While [covered], each shows only its BlurHash,
+ * and one button shows them all ([onToggle]); once shown, [sensitive] media have a button that hides them again. A tap
+ * on a medium shown opens it full screen ([onOpen], with its index).
  */
 @Composable
 internal fun MediaGrid(
@@ -89,7 +91,7 @@ internal fun MediaGrid(
                 MediaPreview(
                     media.single(),
                     covered,
-                    Modifier.fillMaxWidth().aspectRatio(ratio),
+                    Modifier.previewShape(ratio),
                     open?.let { { it(0) } },
                 )
             } else {
@@ -128,6 +130,17 @@ internal fun MediaGrid(
 private const val DEFAULT_RATIO = 16f / 9f
 private const val MIN_RATIO = 3f / 4f
 private const val MAX_RATIO = 2f
+
+/** The highest a single medium grows: a portrait as wide as the reading column is cropped, and a phone's never is. */
+private val MaxHeight = 512.dp
+
+/** As wide as there is room, in the shape of [ratio] up to [MaxHeight]. */
+private fun Modifier.previewShape(ratio: Float) = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = minOf((width / ratio).roundToInt(), MaxHeight.roundToPx())
+    val preview = measurable.measure(Constraints.fixed(width, height))
+    layout(width, height) { preview.place(0, 0) }
+}
 
 @Composable
 private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onOpen: (() -> Unit)?) {

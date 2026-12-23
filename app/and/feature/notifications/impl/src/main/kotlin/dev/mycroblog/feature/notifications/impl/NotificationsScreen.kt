@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -73,12 +72,14 @@ import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.OverflowMenu
 import dev.mycroblog.core.designsystem.ReaderControls
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.ReactionGlyph
 import dev.mycroblog.core.designsystem.post.RunsText
 import dev.mycroblog.core.designsystem.readerDate
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.NotificationItem
 import dev.mycroblog.core.model.NotificationRequests
@@ -91,11 +92,6 @@ import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.noticeText
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.timeline.api.ThreadKey
-
-@Composable
-internal fun ChooseNotification() {
-    StateMessage(stringResource(R.string.notifications_choose), icon = Icons.Outlined.Notifications)
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -235,7 +231,7 @@ private fun Inbox(
     val reload = { model.load(context) }
     if (failure != null && rows.isNotEmpty()) FailureBanner(failure, reload)
     PullToRefreshBox(model.refreshing, { model.load(context, pulled = true) }, Modifier.fillMaxSize()) {
-        LazyColumn(
+        ReadingList(
             Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(bottom = 88.dp),
@@ -387,7 +383,7 @@ internal fun NotificationNotice(
 @Composable
 private fun Notice(context: ReaderContext, item: NotificationItem, open: (NavKey) -> Unit, modifier: Modifier) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).readingColumn().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val filter = item.post?.post?.filterLabel

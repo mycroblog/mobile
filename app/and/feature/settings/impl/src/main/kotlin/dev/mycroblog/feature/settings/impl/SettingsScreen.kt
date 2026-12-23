@@ -65,6 +65,7 @@ import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.Accounts
@@ -176,7 +177,7 @@ internal fun SettingsRoute(
             navigationIcon = { if (onUp != null) NavigateUpButton(onClick = onUp) },
         )
     }) { padding ->
-        LazyColumn(state = rememberTabListState(), contentPadding = padding) {
+        ReadingList(state = rememberTabListState(), contentPadding = padding) {
             item { DisplaySettings() }
             item { appIconSetting() }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

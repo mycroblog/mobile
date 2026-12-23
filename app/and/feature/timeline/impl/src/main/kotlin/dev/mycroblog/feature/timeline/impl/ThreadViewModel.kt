@@ -82,7 +82,7 @@ class ThreadViewModel @AssistedInject constructor(
         viewModelScope.launch {
             repository.thread(context, postId).collect { stored ->
                 state.update {
-                    // A visible timeline can receive a deletion while this detail pane is open.
+                    // The store can receive the deletion of the post while its thread is open.
                     val removed = it.posts.isNotEmpty() && stored.posts.isEmpty()
                     it.copy(
                         posts = stored.posts,

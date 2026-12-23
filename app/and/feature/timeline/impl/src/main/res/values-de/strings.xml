@@ -20,7 +20,6 @@
     <string name="timeline_rate_limited">Der Server bittet dich, vor dem Laden weiterer Beiträge zu warten. Versuche es gleich noch einmal.</string>
     <string name="timeline_not_offered">Dieser Server bietet diese Timeline nicht mehr an.</string>
     <string name="thread_title">Beitrag</string>
-    <string name="thread_placeholder">Wähle einen Beitrag, um ihn mit seinen Antworten zu lesen.</string>
     <string name="thread_gone">Dieser Beitrag wurde gelöscht, oder du darfst ihn nicht sehen.</string>
     <string name="thread_back">Zurück</string>
     <string name="thread_unexpected">Beim Laden dieses Beitrags ist etwas schiefgelaufen.</string>

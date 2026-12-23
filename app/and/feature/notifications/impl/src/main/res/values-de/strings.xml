@@ -1,6 +1,5 @@
 <resources>
     <string name="notifications_title">Benachrichtigungen</string>
-    <string name="notifications_choose">Wähle eine Benachrichtigung aus</string>
     <string name="notifications_none">Noch keine Benachrichtigungen</string>
     <string name="notifications_unread">Ungelesen</string>
     <string name="notifications_profile">Profil ansehen</string>

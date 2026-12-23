@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_choose">Select a notification</string>
     <string name="notifications_none">No notifications yet</string>
     <string name="notifications_unread">Unread</string>
     <string name="notifications_profile">View profile</string>

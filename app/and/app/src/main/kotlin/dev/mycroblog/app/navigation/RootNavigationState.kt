@@ -125,8 +125,8 @@ class RootNavigationState(
     }
 
     /**
-     * Opens [key] as the detail of the root of the selected destination, such as a post's thread beside a timeline: in
-     * place of the screens over the root, so that one detail sits above the list.
+     * Opens [key] over the root of the selected destination, such as a post's thread over a timeline: in place of what
+     * is over the root already, so that two quick taps in the list open one screen, and back returns to the list.
      */
     fun openDetail(key: NavKey) {
         switched = false

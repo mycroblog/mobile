@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -67,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.openAppSettings
+import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.InstanceLookupFailure
 import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
@@ -200,7 +200,7 @@ fun ChooseServerScreen(
         ) {
             if (compactHeight && !onboarding) ChooseServerTopBar(onUp, windowInsets = WindowInsets(0))
             Column(
-                modifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(16.dp),
+                modifier = Modifier.readingColumn().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (onboarding) {
@@ -418,6 +418,3 @@ private fun Modifier.buttonSemantics(label: String, enabled: Boolean, onClick: (
             true
         }
     }
-
-/** The widest the form grows, so that its line stays readable in a wide window. */
-private val ContentMaxWidth = 600.dp

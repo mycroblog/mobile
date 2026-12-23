@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -47,6 +46,7 @@ import dev.mycroblog.core.designsystem.FormScreen
 import dev.mycroblog.core.designsystem.LoadOlderAtEnd
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
+import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.readerDate
@@ -133,7 +133,7 @@ private fun Decisions(
         page.cursor != null && !model.loading && !model.loadingOlder && model.olderFailure == null,
     ) { model.loadOlder(context) }
     PullToRefreshBox(model.refreshing, { model.refresh(context) }, Modifier.fillMaxSize()) {
-        LazyColumn(
+        ReadingList(
             Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(16.dp),

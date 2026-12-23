@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -81,8 +80,8 @@ internal fun ProfileHeader(
     navigate: (NavKey) -> Unit,
     edit: () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 600.dp).padding(bottom = 8.dp)) {
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(bottom = 8.dp)) {
             Pictures(profile)
             Column(
                 Modifier.padding(horizontal = 16.dp),
