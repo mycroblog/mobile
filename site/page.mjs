@@ -1,5 +1,5 @@
 // The page that introduces the apps, in the languages of texts.mjs. It has no script and loads only the icon.
-import { CONTACT, ISSUES, texts } from "./texts.mjs";
+import { CONTACT, DISCUSSIONS, texts } from "./texts.mjs";
 
 export const HOST = "https://mobile.mycroblog.dev";
 
@@ -123,7 +123,7 @@ ${alternates.join("\n")}
 <ul class="features">${features.join("\n")}</ul>
 <div class="help">
 <section id="support"><h2>${html(t.support)}</h2>
-<p>${html(t.help[0])}${link(`mailto:${CONTACT}`, CONTACT)}${html(t.help[1])}${link(ISSUES, t.issues)}${html(t.help[2])}</p>
+<p>${html(t.help[0])}${link(`mailto:${CONTACT}`, CONTACT)}${html(t.help[1])}${link(DISCUSSIONS, t.discussions)}${html(t.help[2])}</p>
 <p>${html(t.server)}</p></section>
 <section id="delete-account"><h2>${html(t.leave)}</h2><p>${html(t.leaving)}</p></section>
 </div>

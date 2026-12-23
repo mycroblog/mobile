@@ -1,6 +1,6 @@
 // The texts of the page, by language. `en` stands in for a language that is not here.
 export const CONTACT = "hello@mycroblog.dev";
-export const ISSUES = "https://github.com/mycroblog/mobile/issues";
+export const DISCUSSIONS = "https://github.com/mycroblog/my/discussions";
 
 export const texts = {
   en: {
@@ -21,7 +21,7 @@ export const texts = {
     ],
     support: "Support",
     help: ["Questions and reports about the app: ", " or ", "."],
-    issues: "GitHub issues",
+    discussions: "GitHub Discussions",
     server: "Your account and posts live on your server. For those, ask the people who run it: the app shows their contact under the server’s information.",
     leave: "Delete your account",
     leaving: "In the app, open Account settings and choose Delete Account. Your server’s own page opens and deletes the account there. You can do the same in the settings of your server on the web.",
@@ -48,7 +48,7 @@ export const texts = {
     ],
     support: "サポート",
     help: ["アプリについての質問や不具合の報告：", " または ", ""],
-    issues: "GitHub の Issue",
+    discussions: "GitHub Discussions",
     server: "アカウントと投稿は、お使いのサーバーに保存されています。それらについては、サーバーの運営者にお問い合わせください。連絡先は、アプリのサーバー情報で確認できます。",
     leave: "アカウントの削除",
     leaving: "アプリの「アカウント設定」で「アカウントを削除」を選ぶと、サーバーのページが開き、そこで削除できます。Web のサーバー設定からも同じ操作ができます。",
@@ -75,7 +75,7 @@ export const texts = {
     ],
     support: "Hilfe",
     help: ["Fragen und Meldungen zur App: ", " oder ", "."],
-    issues: "GitHub Issues",
+    discussions: "GitHub Discussions",
     server: "Dein Konto und deine Beiträge liegen auf deinem Server. Wende dich dafür an seine Betreiber: Den Kontakt zeigt die App in den Informationen zum Server.",
     leave: "Konto löschen",
     leaving: "Öffne in der App die Kontoeinstellungen und wähle, das Konto zu löschen. Es öffnet sich die Seite deines Servers, die das Konto dort löscht. Das geht auch im Web in den Einstellungen deines Servers.",
@@ -102,7 +102,7 @@ export const texts = {
     ],
     support: "Assistance",
     help: ["Questions et signalements concernant l’app\u00a0: ", " ou ", "."],
-    issues: "tickets GitHub",
+    discussions: "GitHub Discussions",
     server: "Votre compte et vos publications se trouvent sur votre serveur. Pour ceux-ci, adressez-vous à son équipe\u00a0: l’app indique son contact dans les informations du serveur.",
     leave: "Supprimer votre compte",
     leaving: "Dans l’app, ouvrez les réglages du compte et choisissez de supprimer le compte. La page de votre serveur s’ouvre et supprime le compte. Vous pouvez aussi le faire sur le Web, dans les réglages de votre serveur.",
@@ -129,7 +129,7 @@ export const texts = {
     ],
     support: "Ayuda",
     help: ["Preguntas y avisos sobre la app: ", " o ", "."],
-    issues: "incidencias de GitHub",
+    discussions: "GitHub Discussions",
     server: "Tu cuenta y tus publicaciones están en tu servidor. Para eso, pregunta a quienes lo administran: la app muestra su contacto en la información del servidor.",
     leave: "Eliminar tu cuenta",
     leaving: "En la app, abre los ajustes de la cuenta y elige eliminar la cuenta. Se abre la página de tu servidor, que la elimina allí. También puedes hacerlo en la web, en los ajustes de tu servidor.",
@@ -156,7 +156,7 @@ export const texts = {
     ],
     support: "Suporte",
     help: ["Dúvidas e relatos sobre o app: ", " ou ", "."],
-    issues: "issues no GitHub",
+    discussions: "GitHub Discussions",
     server: "Sua conta e suas publicações ficam no seu servidor. Sobre elas, fale com quem o administra: o app mostra o contato nas informações do servidor.",
     leave: "Excluir sua conta",
     leaving: "No app, abra as configurações da conta e escolha excluir a conta. A página do seu servidor se abre e exclui a conta por lá. Você também pode fazer isso na web, nas configurações do seu servidor.",
@@ -183,7 +183,7 @@ export const texts = {
     ],
     support: "支持",
     help: ["有关应用的问题和反馈：", " 或 ", "。"],
-    issues: "GitHub Issues",
+    discussions: "GitHub Discussions",
     server: "你的账号和内容保存在你的服务器上。相关问题请联系服务器的运营者，应用的服务器信息中有其联系方式。",
     leave: "删除账号",
     leaving: "在应用中打开账号设置，选择删除账号，就会打开你的服务器的页面，并在那里删除账号。你也可以在网页版的服务器设置中进行同样的操作。",
@@ -210,7 +210,7 @@ export const texts = {
     ],
     support: "支援",
     help: ["關於 App 的問題與回報：", " 或 ", "。"],
-    issues: "GitHub Issues",
+    discussions: "GitHub Discussions",
     server: "你的帳號和貼文存放在你的伺服器上。相關問題請洽伺服器的管理者，App 的伺服器資訊中有聯絡方式。",
     leave: "刪除帳號",
     leaving: "在 App 中開啟帳號設定並選擇刪除帳號，就會開啟你的伺服器的頁面，並在那裡刪除帳號。你也可以在網頁版的伺服器設定中進行相同的操作。",
