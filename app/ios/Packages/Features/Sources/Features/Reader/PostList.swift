@@ -265,6 +265,7 @@ struct PostList<Rows: View>: View {
                 rows(geometry, remember)
             }
             .scrollTargetLayout()
+            .readableColumn()
         }
         .scrollPosition($position)
         .environment(\.visibleHeight, visibleHeight)

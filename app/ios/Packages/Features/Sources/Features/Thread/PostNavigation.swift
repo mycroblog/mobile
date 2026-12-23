@@ -2,12 +2,12 @@ import Domain
 import Foundation
 
 /// A selected timeline post or notification and the posts opened from its thread, pushed over it.
-/// A scene keeps one per destination above its split view and restores it with the scene (ADR-0009 §3), so a width
-/// change and the end of the process keep the open post.
+/// A scene keeps one per destination and restores it with the scene (ADR-0009 §3), so a width change and the end of
+/// the process keep the open post.
 public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     /// The selected row ID, a post ID on timelines and a notification ID on Notifications.
     public private(set) var selection: String?
-    /// A screen other than a post, opened from the list with what was opened over it, in the detail column.
+    /// A screen other than a post, opened from the list with what was opened over it.
     struct PageDetail: Hashable, Sendable, Codable {
         let root: SocialRoute
         var path: [SocialRoute] = []
@@ -24,17 +24,16 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     }
     /// The screens that are open, but for the selection.
     var openScreens: [SocialRoute] { path + (page.map { [$0.root] + $0.path } ?? []) }
-    var hasDetail: Bool { selection != nil || page != nil }
-    var hasPushedDetail: Bool { !path.isEmpty || !pagePath.isEmpty }
+    /// Whether anything is open over the list.
+    public var isOpen: Bool { selection != nil || page != nil }
 
     /// Opens a screen from the list, in place of what was open.
     mutating func openPage(_ route: SocialRoute) {
         close()
         page = PageDetail(root: route)
-        isPostOnTop = true
     }
 
-    /// Opens a screen from the detail, over it.
+    /// Opens a screen over what is open.
     mutating func push(_ route: SocialRoute) {
         if page != nil {
             pagePath.append(route)
@@ -48,14 +47,10 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
     /// The screens opened from the thread, in the order they were opened; a post is a thread. The links of a screen add
     /// their own values to it, so it holds nothing but routes.
     var path: [SocialRoute]
-    /// Whether the open post is shown over the list in compact width; going back to the list in compact width keeps
-    /// the post open beside the list for when the width grows again.
-    public var isPostOnTop: Bool
 
-    init(selection: String? = nil, path: [SocialRoute] = [], isPostOnTop: Bool = true) {
+    init(selection: String? = nil, path: [SocialRoute] = []) {
         self.selection = selection
         self.path = selection == nil ? [] : path
-        self.isPostOnTop = selection != nil && isPostOnTop
     }
 
     /// Opens the row in place of what was open.
@@ -63,12 +58,11 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         page = nil
         selection = rowID
         path = []
-        isPostOnTop = true
     }
 
-    /// Opens the post `postID` from the detail, over it.
+    /// Opens the post `postID` over what is open.
     public mutating func push(_ postID: String) {
-        guard hasDetail else { return open(postID) }
+        guard isOpen else { return open(postID) }
         push(.thread(postID))
     }
 
@@ -77,7 +71,6 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         page = nil
         selection = nil
         path = []
-        isPostOnTop = false
     }
 
     /// Closes the post on top: the last one opened from a thread, or the one opened from the list.
@@ -91,12 +84,6 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         }
     }
 
-    /// The screens over the detail, whatever it is: the detail column shows everything in one stack.
-    var detailPath: [SocialRoute] {
-        get { page == nil ? path : pagePath }
-        set { if page == nil { path = newValue } else { pagePath = newValue } }
-    }
-
     /// The screen on top other than a post, or nil when the list or a post is.
     var topRoute: SocialRoute? {
         if let page { return page.path.last ?? page.root }
@@ -104,10 +91,9 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         return path.last
     }
 
-    /// What is open as the values of one stack, for a compact width without a split view. The list of `notifications`
+    /// What is open as the values of one stack over the list. The list of `notifications`
     /// selects notifications, a timeline selects posts.
     func routes(notifications: Bool) -> [SocialRoute] {
-        guard isPostOnTop else { return [] }
         if let page { return [page.root] + page.path }
         guard let selection else { return [] }
         return [notifications ? .notification(selection) : .thread(selection)] + path
@@ -130,7 +116,7 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         var isEmpty: Bool { page == nil && path == nil }
     }
 
-    /// `+` when the detail is on top in compact width, else `-`, then the IDs of the open posts, separated by spaces,
+    /// `+` when anything is open, else `-`, then the IDs of the open posts, separated by spaces,
     /// and after a tab the details, when there are any.
     public init?(rawValue: String) {
         let fields = rawValue.split(separator: "\t", maxSplits: 1)
@@ -140,19 +126,18 @@ public struct PostNavigation: Hashable, Sendable, RawRepresentable {
         let details =
             fields.count == 2
             ? Data(base64Encoded: String(fields[1])).flatMap { try? JSONDecoder().decode(Details.self, from: $0) } : nil
-        let ids = parts.dropFirst()
-        self.init(
-            selection: ids.first, path: details?.path ?? ids.dropFirst().map(SocialRoute.thread),
-            isPostOnTop: flag == "+")
-        if selection == nil, let page = details?.page {
-            self.page = page
-            isPostOnTop = flag == "+"
+        guard flag == "+" else {
+            self.init()
+            return
         }
+        let ids = parts.dropFirst()
+        self.init(selection: ids.first, path: details?.path ?? ids.dropFirst().map(SocialRoute.thread))
+        if selection == nil { page = details?.page }
     }
 
     public var rawValue: String {
         let posts = path.compactMap { if case .thread(let id) = $0 { id } else { nil } }
-        let stack = ([isPostOnTop ? "+" : "-"] + [selection].compactMap { $0 } + posts).joined(separator: " ")
+        let stack = ([isOpen ? "+" : "-"] + [selection].compactMap { $0 } + posts).joined(separator: " ")
         let details = Details(page: page, path: posts.count == path.count ? nil : path)
         // Values with a raw value are compared by it, so equal navigations need equal text.
         let encoder = JSONEncoder()

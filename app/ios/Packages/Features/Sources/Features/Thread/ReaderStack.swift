@@ -1,146 +1,57 @@
 import Domain
 import SwiftUI
 
-/// A timeline or notifications and the detail opened from it. The scene owns the selected row ID and
-/// any further posts opened over that detail (ADR-0009 §§2–3).
-struct ReaderSplitView: View {
-    enum Source {
-        case timeline(TopLevelDestination, TimelineModel)
-        case notifications(NotificationsModel)
+/// What a stack of posts starts from: a timeline or the notifications.
+enum ReaderSource {
+    case timeline(TopLevelDestination, TimelineModel)
+    case notifications(NotificationsModel)
 
-        /// The name of the list for the places in the threads opened from it.
-        var list: String {
-            switch self {
-            case .timeline(_, let model): ThreadPositions.list(model.timeline, in: model.context)
-            case .notifications(let model): ThreadPositions.list(nil, in: model.context)
-            }
-        }
-
-        var context: ReaderContext {
-            switch self {
-            case .timeline(_, let model): model.context
-            case .notifications(let model): model.context
-            }
+    /// The name of the list for the places in the threads opened from it.
+    var list: String {
+        switch self {
+        case .timeline(_, let model): ThreadPositions.list(model.timeline, in: model.context)
+        case .notifications(let model): ThreadPositions.list(nil, in: model.context)
         }
     }
 
-    let source: Source
+    var context: ReaderContext {
+        switch self {
+        case .timeline(_, let model): model.context
+        case .notifications(let model): model.context
+        }
+    }
+}
+
+/// A timeline or the notifications with what was opened from it over it, in one column at every width (ADR-0009 §2).
+/// The scene owns what is open (ADR-0009 §3).
+struct ReaderStack: View {
+    let source: ReaderSource
     let session: ReaderSession
     @Binding var navigation: PostNavigation
-    var returnToMenu: (() -> Void)?
+    @Binding var path: [SocialRoute]
     let switchAccounts: () -> Void
 
-    /// The width of the split view, which is compact when it shows one column.
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// The width as it is now, which a task reads after a moment.
-    @State private var width = Width()
-
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: compactColumn) {
+        NavigationStack(path: $path) {
             ReaderListScreen(
-                source: source, session: session, navigation: $navigation,
-                selection: horizontalSizeClass == .compact ? nil : navigation.selection,
-                isCovered: horizontalSizeClass == .compact && navigation.isPostOnTop, returnToMenu: returnToMenu,
+                source: source, session: session, navigation: $navigation, isCovered: navigation.isOpen,
                 switchAccounts: switchAccounts
             )
-            .opensScreens(opener { navigation.openPage($0) })
-        } detail: {
-            detail
-                .opensScreens(opener { navigation.push($0) })
+            .navigationDestination(for: SocialRoute.self) { route in
+                ReaderDetailScreen(route: route, source: source, session: session, navigation: $navigation)
+            }
         }
         .opensScreens(as: \.openNotificationRequests) { navigation.openPage($0) }
-        .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-            width.isCompact = sizeClass == .compact
-            // A post open beside the list goes over it when the window narrows.
-            if sizeClass != .compact, navigation.hasDetail { navigation.isPostOnTop = true }
-        }
-    }
-
-    /// Opens a screen of the account the window reads with, or nothing without one.
-    private func opener(_ open: @escaping (SocialRoute) -> Void) -> ((SocialRoute) -> Void)? {
-        session.social(in: source.context) == nil ? nil : open
-    }
-
-    /// The screens over the detail. A write that belongs to a detail closed meanwhile is dropped.
-    private var detailPath: Binding<[SocialRoute]> {
-        let page = navigation.page?.root
-        let selection = navigation.selection
-        return Binding {
-            navigation.detailPath
-        } set: { path in
-            if navigation.page?.root == page, navigation.selection == selection { navigation.detailPath = path }
-        }
-    }
-
-    // One stack for whatever is open: a post, a notification or any other screen. Putting another stack in its place
-    // keeps the next screen from loading.
-    private var detail: some View {
-        NavigationStack(path: detailPath) {
-            Group {
-                if let page = navigation.page?.root, session.social(in: source.context) != nil {
-                    item(page).id(page)
-                } else if case .notifications = source {
-                    if let selection = navigation.selection {
-                        item(.notification(selection))
-                    } else {
-                        ContentUnavailableView("Choose a Notification", systemImage: "bell")
-                    }
-                } else if let selection = navigation.selection {
-                    item(.thread(selection))
-                } else {
-                    ContentUnavailableView {
-                        Label("No Post Open", systemImage: "text.bubble")
-                    } description: {
-                        Text("Choose a post to read it and its replies.")
-                    }
-                }
-            }
-            .navigationDestination(for: SocialRoute.self) { item($0) }
-        }
-    }
-
-    private func item(_ route: SocialRoute) -> some View {
-        ReaderDetailScreen(route: route, source: source, session: session, navigation: $navigation)
-    }
-
-    /// The column on top in compact width: the thread while a post is open over the list.
-    private var compactColumn: Binding<NavigationSplitViewColumn> {
-        Binding {
-            navigation.isPostOnTop ? .detail : .sidebar
-        } set: { column in
-            // Going back from a post opened from the thread also says the list is on top, before the stack drops that
-            // post: the post it was opened from is still open over the list.
-            if column == .sidebar, navigation.hasPushedDetail { return }
-            navigation.isPostOnTop = column == .detail && navigation.hasDetail
-            guard column == .sidebar, navigation.hasDetail else { return }
-            // The split view also says the list is on top when the window widens. Going back in compact width
-            // closes the post, so that a wider window does not show it again; a widening keeps it.
-            let width = width
-            let navigation = $navigation
-            Task {
-                try? await Task.sleep(for: .milliseconds(600))
-                if width.isCompact, !navigation.wrappedValue.isPostOnTop { navigation.wrappedValue.close() }
-            }
-        }
     }
 }
 
-/// Whether the split view is compact, read by a task after the moment it was asked in.
-private final class Width {
-    var isCompact = true
-}
-
-/// The timeline or the notifications of a destination, with their bar, in a split view or in a stack.
+/// The timeline or the notifications of a destination, with their bar.
 struct ReaderListScreen: View {
-    let source: ReaderSplitView.Source
+    let source: ReaderSource
     let session: ReaderSession
     @Binding var navigation: PostNavigation
-    /// The row to mark as open beside the list.
-    var selection: String?
     /// Whether a screen opened from the list is over it.
     let isCovered: Bool
-    /// Closes the split view, which a stack does with its own back button.
-    var returnToMenu: (() -> Void)?
     let switchAccounts: () -> Void
 
     @Environment(\.posting) private var posting
@@ -156,12 +67,6 @@ struct ReaderListScreen: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ServerInformationButton(session: session, context: source.context)
-                }
-                if let returnToMenu {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("More", systemImage: "chevron.backward", action: returnToMenu)
-                            .accessibilityIdentifier("BackButton")
-                    }
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     AccountSwitcherButton(
@@ -183,13 +88,13 @@ struct ReaderListScreen: View {
         switch source {
         case .timeline(let destination, let model):
             TimelineScreen(
-                model: model, title: destination.title, selection: selection,
+                model: model, title: destination.title,
                 open: { navigation.open($0) }
             )
             .keepsScreen(.tab(destination), in: model.context)
         case .notifications(let model):
             NotificationsScreen(
-                model: model, selection: selection, isCovered: isCovered, requestPush: session.requestPush,
+                model: model, isCovered: isCovered, requestPush: session.requestPush,
                 open: { id in
                     if let account = model.item(id)?.profileID {
                         navigation.openPage(.profile(account))
@@ -208,7 +113,7 @@ struct ReaderListScreen: View {
 /// A screen opened from a timeline or the notifications: a thread, a notification or any other route.
 struct ReaderDetailScreen: View {
     let route: SocialRoute
-    let source: ReaderSplitView.Source
+    let source: ReaderSource
     let session: ReaderSession
     @Binding var navigation: PostNavigation
     @Environment(\.threadPositions) private var positions

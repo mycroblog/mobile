@@ -7,10 +7,10 @@ extension View {
     }
 
     /// A feed boundary belongs to the whole row, outside its content margins and swipe actions.
-    func feedRowSeparator(selected: Bool = false) -> some View {
+    func feedRowSeparator() -> some View {
         listRowSeparator(.hidden)
             .listRowBackground(
-                (selected ? Color.accentColor.opacity(0.12) : Color.clear)
+                Color.clear
                     .overlay(alignment: .bottom) { Divider().accessibilityHidden(true) }
                     .allowsHitTesting(false)
             )

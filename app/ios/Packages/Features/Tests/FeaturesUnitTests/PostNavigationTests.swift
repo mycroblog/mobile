@@ -250,7 +250,7 @@ struct PostNavigationTests {
 
         #expect(navigation.selection == nil)
         #expect(navigation.path.isEmpty)
-        #expect(!navigation.isPostOnTop)
+        #expect(!navigation.isOpen)
     }
 
     @Test func openingAPostFromTheTimelineShowsIt() {
@@ -259,7 +259,7 @@ struct PostNavigationTests {
         navigation.open(Self.first)
 
         #expect(navigation.selection == Self.first)
-        #expect(navigation.isPostOnTop)
+        #expect(navigation.isOpen)
     }
 
     @Test func aPostOpenedFromAThreadGoesOnTopAndBackReturnsBelowIt() {
@@ -272,10 +272,10 @@ struct PostNavigationTests {
 
         navigation.back()
         #expect(navigation.path.isEmpty)
-        #expect(navigation.isPostOnTop)
+        #expect(navigation.isOpen)
 
         navigation.back()
-        #expect(!navigation.isPostOnTop)
+        #expect(!navigation.isOpen)
     }
 
     @Test func openingAnotherPostFromTheTimelineReplacesWhatWasOpen() {
@@ -298,7 +298,7 @@ struct PostNavigationTests {
 
         #expect(navigation.selection == nil)
         #expect(navigation.path.isEmpty)
-        #expect(!navigation.isPostOnTop)
+        #expect(!navigation.isOpen)
     }
 
     @Test func aScreenOpenedFromAThreadGoesOverItAndIsRestored() throws {
@@ -325,30 +325,18 @@ struct PostNavigationTests {
         navigation.openPage(.profile("ann"))
         navigation.push(Self.reply)
         #expect(navigation.page?.root == .profile("ann"))
-        #expect(navigation.detailPath == [.thread(Self.reply)])
+        #expect(navigation.pagePath == [.thread(Self.reply)])
 
-        navigation.detailPath = []
+        navigation.pagePath = []
         #expect(navigation.topRoute == .profile("ann"))
     }
 
-    @Test func theStackOfTheDetailHoldsWhatIsOverAPostAndOverAProfile() {
-        var navigation = PostNavigation()
-        navigation.open(Self.first)
-        navigation.detailPath = [.profile("ann")]
-        #expect(navigation.path == [.profile("ann")])
-        navigation.openPage(.profile("bob"))
-        #expect(navigation.detailPath.isEmpty)
-        navigation.detailPath = [.hashtag("tea")]
-        #expect(navigation.pagePath == [.hashtag("tea")])
-        #expect(navigation.path.isEmpty)
-    }
-
-    @Test func aScreenOpenedFromTheListIsTheDetailAndBackReturnsToTheList() throws {
+    @Test func aScreenOpenedFromTheListGoesOverItAndBackReturnsToTheList() throws {
         var navigation = PostNavigation()
         navigation.open(Self.first)
         navigation.openPage(.hashtag("tea"))
         #expect(navigation.selection == nil)
-        #expect(navigation.isPostOnTop)
+        #expect(navigation.isOpen)
         navigation.push(.thread(Self.other))
         #expect(navigation.pagePath == [.thread(Self.other)])
         #expect(PostNavigation(rawValue: navigation.rawValue) == navigation)
@@ -358,7 +346,7 @@ struct PostNavigationTests {
         #expect(navigation == PostNavigation())
     }
 
-    @Test func aCompactStackShowsTheSameAsTheSplitView() {
+    @Test func theStackOverTheListShowsWhatIsOpenAndTakesWhatTheReaderDid() {
         var navigation = PostNavigation()
         #expect(navigation.routes(notifications: false).isEmpty)
         navigation.open(Self.first)
@@ -387,5 +375,6 @@ struct PostNavigationTests {
 
         #expect(restored == navigation)
         #expect(PostNavigation(rawValue: PostNavigation().rawValue) == PostNavigation())
+        #expect(PostNavigation(rawValue: "- f r1") == PostNavigation(), "a post left beside the list is closed")
     }
 }

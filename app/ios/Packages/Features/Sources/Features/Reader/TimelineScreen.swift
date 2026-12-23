@@ -7,9 +7,6 @@ import SwiftUI
 struct TimelineScreen: View {
     let model: TimelineModel
     let title: LocalizedStringKey
-    /// The ID of the post whose thread is open beside the list, which the list marks; nil in compact width, where the
-    /// thread covers the list.
-    var selection: String?
     /// Opens the thread of the post of the ID, or nil when posts do not open.
     var open: ((String) -> Void)?
 
@@ -72,7 +69,7 @@ struct TimelineScreen: View {
             .refreshable { await model.refresh() }
         case .idle where model.wasLoaded:
             ScrollView {
-                suggestions
+                suggestions.readableColumn()
                 ContentUnavailableView {
                     Label("No Posts Yet", systemImage: "text.bubble")
                 } description: {
@@ -145,7 +142,7 @@ struct TimelineScreen: View {
             suggestions
             ForEach(visible) { item in
                 FeedPostRow(
-                    item: item, selected: isSelected(item), showFollowedTags: model.timeline == .home,
+                    item: item, showFollowedTags: model.timeline == .home,
                     contentOpen: model.openedContentWarnings.contains(item.post.id),
                     mediaShown: model.shownMedia.contains(item.post.id),
                     toggleContent: { model.toggleContentWarning(of: item.post.id) },
@@ -186,11 +183,6 @@ struct TimelineScreen: View {
 
     private func retry() {
         Task { await model.retry() }
-    }
-
-    /// Whether the thread of `item` is open beside the list.
-    private func isSelected(_ item: TimelineItem) -> Bool {
-        selection == item.post.id
     }
 
 }

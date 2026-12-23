@@ -14,7 +14,7 @@ struct ContextNavigations: Hashable, Sendable, RawRepresentable {
     /// The posts open in `context`; none when it has not opened any.
     subscript(context: ReaderContext) -> PostNavigation {
         get { navigations[context.key] ?? PostNavigation() }
-        set { navigations[context.key] = newValue.hasDetail ? newValue : nil }
+        set { navigations[context.key] = newValue.isOpen ? newValue : nil }
     }
 
     /// Drops the stacks of every context but `contexts`: of the accounts signed out, and of a server no longer read.

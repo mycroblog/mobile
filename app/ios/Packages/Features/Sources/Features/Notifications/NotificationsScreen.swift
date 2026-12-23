@@ -19,7 +19,6 @@ struct NotificationsScreen: View {
     @State private var hasAppeared = false
     @Environment(\.scenePhase) private var scenePhase
     let model: NotificationsModel
-    let selection: String?
     /// Whether a screen opened from the list is over it.
     let isCovered: Bool
     let requestPush: (() -> Void)?
@@ -206,7 +205,7 @@ struct NotificationsScreen: View {
                         : interactions.contains(item.details.interactionID ?? ""))
             }
         }
-        .feedRowSeparator(selected: members.contains { $0.id == selection })
+        .feedRowSeparator()
         .swipeActions(allowsFullSwipe: false) {
             Button(
                 members.count > 1 ? LocalizedStringKey("Dismiss All") : "Dismiss", systemImage: "xmark",
@@ -236,7 +235,6 @@ struct NotificationsScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("notification-\(item.id)")
-        .accessibilityAddTraits(members.contains(where: { $0.id == selection }) ? .isSelected : [])
         .accessibilityValue(item.isRead ? Text("Read") : Text("Unread"))
     }
 }

@@ -4,7 +4,6 @@ import SwiftUI
 /// The container, margins, hit targets and separator belong to the post, regardless of its feed.
 struct FeedPostRow: View {
     let item: TimelineItem
-    var selected = false
     var showFollowedTags = false
     var pinned = false
     let contentOpen: Bool
@@ -48,10 +47,9 @@ struct FeedPostRow: View {
                     rowIdentifier: "timeline-entry-\(item.id)"
                 )
                 .equatable()
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            .modifier(FeedWidth())
-            .background(selected ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear))
+            .padding(.horizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
         }
     }
@@ -60,18 +58,7 @@ struct FeedPostRow: View {
 /// As for ``PostView``: its closures do the same for the same post.
 extension FeedPostRow: Equatable {
     nonisolated static func == (one: Self, other: Self) -> Bool {
-        one.item == other.item && one.selected == other.selected && one.showFollowedTags == other.showFollowedTags
+        one.item == other.item && one.showFollowedTags == other.showFollowedTags
             && one.pinned == other.pinned && one.contentOpen == other.contentOpen && one.mediaShown == other.mediaShown
-    }
-}
-
-struct FeedWidth: ViewModifier {
-    @ScaledMetric(relativeTo: .body) private var readableWidth: CGFloat = 640
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal)
-            .frame(maxWidth: readableWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
     }
 }

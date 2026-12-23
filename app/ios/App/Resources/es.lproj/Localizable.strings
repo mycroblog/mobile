@@ -195,9 +195,7 @@
 "Check the space available on this device and try again." = "Comprueba el espacio disponible en este dispositivo e inténtalo de nuevo.";
 "Check your connection and the space available on this device, and try again." = "Comprueba tu conexión y el espacio disponible en este dispositivo, e inténtalo de nuevo.";
 "Choice %lld" = "Opción %lld";
-"Choose a Notification" = "Elige una notificación";
 "Choose a Server" = "Elegir un servidor";
-"Choose a post to read it and its replies." = "Elige una publicación para leerla con sus respuestas.";
 "Choose a server to read its public timelines, or to sign in to it." = "Elige un servidor para leer sus cronologías públicas o iniciar sesión en él.";
 "Choose a server" = "Elegir un servidor";
 "Choose an account" = "Elige una cuenta";
@@ -576,7 +574,6 @@
 "No Mentions" = "Sin menciones";
 "No Notifications" = "Sin notificaciones";
 "No past events." = "No hay eventos pasados.";
-"No Post Open" = "Ninguna publicación abierta";
 "No Posts Yet" = "Aún no hay publicaciones";
 "No Posts in Your Languages" = "No hay publicaciones en tus idiomas";
 "No Preview" = "Sin vista previa";

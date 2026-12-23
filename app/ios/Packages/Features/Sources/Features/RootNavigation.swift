@@ -36,12 +36,12 @@ struct RootNavigation: Hashable, Sendable, RawRepresentable {
 
     /// The composer belongs to the visible reader, including a timeline opened through More.
     func composerContext(
-        _ context: ReaderContext?, compact: Bool,
+        _ context: ReaderContext?,
         reader: (TopLevelDestination, ReaderContext) -> PostNavigation?
     ) -> ReaderContext? {
         guard let context, context.isSignedIn, case .destination(let destination) = selection,
             destination == .home || destination == .notifications || destination.publicTimeline != nil,
-            let stack = reader(destination, context), !compact || !stack.isPostOnTop
+            let stack = reader(destination, context), !stack.isOpen
         else { return nil }
         return context
     }
