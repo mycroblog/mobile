@@ -363,13 +363,21 @@ check_ios_api() {
   fi
 }
 
-# The newest installed iOS simulator runtime of the selected Xcode's SDK.
+# The newest installed iOS simulator runtime that the SDK of the selected Xcode can build for: of the same major version
+# and not newer. A Mac or an image of CI may have the SDK of a new Xcode before its runtime.
 ios_sim_runtime() {
   local sdk
   sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-  xcrun simctl list runtimes -j | jq -r --arg v "$sdk" \
-    '[.runtimes[] | select(.platform == "iOS" and .isAvailable and .version == $v)] | sort_by(.identifier | length) | .[0].identifier // empty'
+  xcrun simctl list runtimes -j | jq -r --arg v "$sdk" "$IOS_NEWEST_RUNTIME"
 }
+# Of two runtimes of one version, the one with the shorter identifier is not made for a single device.
+# shellcheck disable=SC2016 # $sdk and $v are variables of jq
+IOS_NEWEST_RUNTIME='
+  def parts: split(".") | map(tonumber);
+  ($v | parts) as $sdk
+  | [.runtimes[] | select(.platform == "iOS" and .isAvailable)
+      | select((.version | parts) as $have | $have[0] == $sdk[0] and $have[:2] <= $sdk[:2])]
+  | sort_by([(.version | parts), -(.identifier | length)]) | last.identifier // empty'
 
 # The UDID of the simulator of this name, created when it does not exist.
 ios_sim_device() {
@@ -377,7 +385,7 @@ ios_sim_device() {
   udid="$(xcrun simctl list devices -j | jq -r --arg n "$name" '[.devices[][] | select(.name == $n and .isAvailable)][0].udid // empty')"
   if [[ -z "$udid" ]]; then
     runtime="$(ios_sim_runtime)"
-    [[ -n "$runtime" ]] || fail "no iOS Simulator runtime for the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
+    [[ -n "$runtime" ]] || fail "no iOS Simulator runtime of the major version of the iOS SDK of the selected Xcode: install it with xcodebuild -downloadPlatform iOS."
     udid="$(xcrun simctl create "$name" "$type" "$runtime")" || fail "could not create the simulator $name ($type): install the device type with Xcode, or change IOS_TEST_DEVICE in ${BASH_SOURCE[0]#"$ROOT"/}."
   fi
   printf '%s\n' "$udid"
