@@ -82,6 +82,19 @@ expect_error(/Expected an App Store profile/) { Beta.ios_spec(profiles, "45", pu
 profiles["Mycroblog"]["Entitlements"]["get-task-allow"] = true
 expect_error(/Expected an Ad Hoc profile/) { Beta.ios_spec(profiles, "45", push: true, adhoc: true) }
 
+raise unless Beta.profile_key(:adhoc, "MycroblogShare") == "IOS_ADHOC_SHARE_PROFILE"
+raise unless Beta::KINDS.fetch("both").sort == %i[adhoc appstore]
+sent = []
+Beta.send_to("One" => -> { sent << 1 }, "Two" => -> { sent << 2 })
+expect_error(/\ANot sent to One: no answer\z/) do
+  Beta.send_to("One" => -> { raise "no answer" }, "Two" => -> { sent << 3 })
+end
+raise "A failed upload kept the build from the next one" unless sent == [1, 2, 3]
+rights = Beta.ios_entitlements(push: true)
+raise unless Beta.lost_rights(rights, "Executable=/app\n#{rights.to_plist}").empty?
+raise unless Beta.lost_rights(rights, rights.merge("aps-environment" => "development").to_plist) == ["aps-environment"]
+raise unless Beta.lost_rights(rights, "") == rights.keys
+
 shell = Class.new { def message(text) = text }.prepend(Beta::PrivateLinks).new
 raise if shell.message("https://firebaseappdistribution.googleapis.com/app-binary-downloads/projects/1")
 raise unless shell.message("Distributing release.")

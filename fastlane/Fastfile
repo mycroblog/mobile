@@ -80,16 +80,25 @@ end
 platform :ios do
   desc "Archive the app and both extensions without uploading: for TestFlight, or with adhoc:true for named devices"
   lane :package_beta do |lane_options|
-    adhoc = lane_options[:adhoc] == true
+    package(kinds: [lane_options[:adhoc] == true ? :adhoc : :appstore]).values.first
+  end
+
+  # Archives once and exports the archive with each kind of profile. Gives the path of the IPA of each kind.
+  private_lane :package do |lane_options|
+    kinds = lane_options[:kinds]
     require "securerandom"
     require "fastlane_core/provisioning_profile"
     number = Beta.number
     certificate = Beta.file("IOS_DISTRIBUTION_P12_PATH")
     password = Beta.required("IOS_DISTRIBUTION_PASSWORD")
-    paths = Beta::PROFILES.transform_values { |key| Beta.file(key) }
-    profiles = paths.transform_values { |path| FastlaneCore::ProvisioningProfile.parse(path) }
+    paths = kinds.to_h do |kind|
+      [kind, Beta::BUNDLES.keys.to_h { |target| [target, Beta.file("#{Beta.profile_key(kind, target)}_PATH")] }]
+    end
     push = ENV["IOS_BETA_PUSH"] == "true"
-    spec, options = Beta.ios_spec(profiles, number, push: push, adhoc: adhoc)
+    built = paths.to_h do |kind, files|
+      profiles = files.transform_values { |path| FastlaneCore::ProvisioningProfile.parse(path) }
+      [kind, [profiles, *Beta.ios_spec(profiles, number, push: push, adhoc: kind == :adhoc)]]
+    end
     rights = Beta.ios_entitlements(push: push)
 
     keychain = "beta-#{SecureRandom.hex(12)}"
@@ -100,50 +109,76 @@ platform :ios do
       created = true
       import_certificate(certificate_path: certificate, certificate_password: password,
                          keychain_name: keychain, keychain_password: keychain_password)
-      paths.each do |name, path|
-        folder = FastlaneCore::ProvisioningProfile.profiles_path
-        destination = File.join(folder, profiles.fetch(name).fetch("UUID") + ".mobileprovision")
-        installed << install_provisioning_profile(path: path) unless File.exist?(destination)
+      paths.each do |kind, files|
+        files.each do |target, path|
+          uuid = built.fetch(kind).first.fetch(target).fetch("UUID")
+          destination = File.join(FastlaneCore::ProvisioningProfile.profiles_path, "#{uuid}.mobileprovision")
+          installed << install_provisioning_profile(path: path) unless File.exist?(destination)
+        end
       end
       Dir.chdir(Beta::IOS) do
         File.write("MycroblogBeta.entitlements", rights.to_plist)
-        File.write("MycroblogBeta.yml", YAML.dump(spec))
+        File.write("MycroblogBeta.yml", YAML.dump(built.fetch(kinds.first)[1]))
         sh("xcodegen", "generate", "--spec", "MycroblogBeta.yml")
       end
-      ipa = build_app(
-        project: File.join(Beta::IOS, "MycroblogBeta.xcodeproj"), scheme: "Mycroblog",
-        configuration: "Release", export_options: options,
-        export_method: adhoc ? "release-testing" : "app-store-connect",
-        skip_profile_detection: true, output_directory: Beta::OUTPUT, output_name: "Mycroblog-#{number}.ipa"
-      )
-      info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
-      unless info && info["ITSAppUsesNonExemptEncryption"] == false
-        UI.user_error!("The signed app lacks the encryption declaration of project.yml")
-      end
-      Zip::File.open(ipa) do |archive|
-        languages = Dir.children(File.join(Beta::IOS, "App/Resources")).grep(/\.lproj\z/) - ["en.lproj"]
-        resources = languages.flat_map do |language|
-          ["#{language}/Localizable.strings", "#{language}/InfoPlist.strings"] +
-            %w[MycroblogShare MycroblogNotificationService].map do |target|
-              "PlugIns/#{target}.appex/#{language}/Localizable.strings"
-            end
-        end
-        resources.each do |resource|
-          path = "Payload/Mycroblog.app/#{resource}"
-          UI.user_error!("Missing #{path} in the signed app") unless archive.find_entry(path)&.size.to_i.positive?
-        end
+      kinds.to_h do |kind|
+        ipa = build_app(
+          project: File.join(Beta::IOS, "MycroblogBeta.xcodeproj"), scheme: "Mycroblog",
+          configuration: "Release", export_options: built.fetch(kind)[2],
+          export_method: kind == :adhoc ? "release-testing" : "app-store-connect",
+          archive_path: File.join(Beta::OUTPUT, "Mycroblog-#{number}.xcarchive"),
+          skip_build_archive: kind != kinds.first,
+          skip_profile_detection: true, output_directory: Beta::OUTPUT, output_name: "Mycroblog-#{number}-#{kind}.ipa"
+        )
+        check_signed(ipa: ipa, profiles: built.fetch(kind).first, rights: rights)
+        [kind, ipa]
       end
     ensure
       installed.each { |path| FileUtils.rm_f(path) }
       delete_keychain(name: keychain) if created
     end
-    ipa
+  end
+
+  # What is only known of the signed app: its texts, its declarations, and the profile and the rights it got.
+  private_lane :check_signed do |lane_options|
+    ipa, profiles, rights = lane_options.values_at(:ipa, :profiles, :rights)
+    info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
+    unless info && info["ITSAppUsesNonExemptEncryption"] == false
+      UI.user_error!("The signed app lacks the encryption declaration of project.yml")
+    end
+    Zip::File.open(ipa) do |archive|
+      languages = Dir.children(File.join(Beta::IOS, "App/Resources")).grep(/\.lproj\z/) - ["en.lproj"]
+      resources = languages.flat_map do |language|
+        ["#{language}/Localizable.strings", "#{language}/InfoPlist.strings"] +
+          %w[MycroblogShare MycroblogNotificationService].map do |target|
+            "PlugIns/#{target}.appex/#{language}/Localizable.strings"
+          end
+      end
+      resources.each do |resource|
+        path = "Payload/Mycroblog.app/#{resource}"
+        UI.user_error!("Missing #{path} in the signed app") unless archive.find_entry(path)&.size.to_i.positive?
+      end
+    end
+    Dir.mktmpdir("mycroblog-signed") do |folder|
+      sh("unzip", "-q", ipa, "-d", folder, log: false)
+      profiles.each do |target, profile|
+        bundle = File.join(folder, Beta::BUNDLES.fetch(target).last)
+        embedded = FastlaneCore::ProvisioningProfile.parse(File.join(bundle, "embedded.mobileprovision"))
+        unless embedded && embedded["UUID"] == profile.fetch("UUID")
+          UI.user_error!("#{target} is not signed with its profile in #{File.basename(ipa)}")
+        end
+      end
+      signed = sh("codesign", "-d", "--entitlements", "-", "--xml", File.join(folder, "Payload/Mycroblog.app"),
+                  log: false)
+      lost = Beta.lost_rights(rights, signed)
+      UI.user_error!("#{File.basename(ipa)} lacks #{lost.join(", ")}") unless lost.empty?
+    end
   end
 
   desc "Distribute an Ad Hoc build to the testers of Firebase App Distribution"
   lane :firebase do
     release = Beta.firebase({})
-    firebase_app_distribution(**release, ipa_path: package_beta(adhoc: true))
+    firebase_app_distribution(**release, ipa_path: package(kinds: Beta::KINDS.fetch("firebase"))[:adhoc])
   end
 
   private_lane :store_key do
@@ -172,13 +207,24 @@ platform :ios do
 
   desc "Upload an internal build to TestFlight"
   lane :beta do
-    key_id = Beta.required("ASC_KEY_ID")
-    issuer = Beta.required("ASC_ISSUER_ID")
-    file = Beta.file("ASC_KEY_PATH")
-    ipa = package_beta
-    key = app_store_connect_api_key(key_id: key_id, issuer_id: issuer, key_filepath: file)
+    key = store_key
+    testflight_build(key: key, ipa: package(kinds: Beta::KINDS.fetch("beta"))[:appstore])
+  end
+
+  desc "Build once, for the testers of Firebase App Distribution and for TestFlight"
+  lane :both do
+    release = Beta.firebase({})
+    key = store_key
+    ipas = package(kinds: Beta::KINDS.fetch("both"))
+    Beta.send_to(
+      "Firebase" => -> { firebase_app_distribution(**release, ipa_path: ipas.fetch(:adhoc)) },
+      "TestFlight" => -> { testflight_build(key: key, ipa: ipas.fetch(:appstore)) }
+    )
+  end
+
+  private_lane :testflight_build do |lane_options|
     # Apple processes the build for as long as it likes, and tells the result by mail and in App Store Connect.
-    upload_to_testflight(api_key: key, app_identifier: Beta::APP_ID, ipa: ipa,
+    upload_to_testflight(api_key: lane_options[:key], app_identifier: Beta::APP_ID, ipa: lane_options[:ipa],
                          distribute_external: false, skip_waiting_for_build_processing: true)
   end
 end

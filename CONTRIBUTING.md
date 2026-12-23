@@ -191,6 +191,8 @@ first. It runs beside the first one, which the tests keep using.
 Run **Beta** from GitHub Actions on `main`. Select `ios` or `android` and give a positive build number greater
 than the last upload for the platform, and a destination:
 
+- `both` builds iOS once and sends the same build, under one number, to Firebase and to TestFlight. When one upload
+  fails, the other still goes through and the run fails: run the failed destination alone with the same number.
 - `firebase` sends an Ad Hoc IPA or a signed APK to the group `internal` of Firebase App Distribution.
 - `store` sends the build to TestFlight internal testing or Google Play's internal track.
 - `none` uploads nothing. iOS verifies signing and discards the IPA when the runner exits. Android saves the signed
@@ -215,12 +217,12 @@ itself for the others.
 | --- | --- | --- |
 | `beta-ios` | `mobile-ios-distribution-p12` | `IOS_DISTRIBUTION_P12_PATH` |
 | `beta-ios` | `mobile-ios-distribution-password` | `IOS_DISTRIBUTION_PASSWORD` |
-| `beta-ios` | `mobile-ios-{adhoc,appstore}-app-profile` | `IOS_APP_PROFILE_PATH` |
-| `beta-ios` | `mobile-ios-{adhoc,appstore}-share-profile` | `IOS_SHARE_PROFILE_PATH` |
-| `beta-ios` | `mobile-ios-{adhoc,appstore}-notification-profile` | `IOS_NOTIFICATION_PROFILE_PATH` |
-| `beta-ios`, only for `store` | `mobile-asc-key` | `ASC_KEY_PATH` |
-| `beta-ios`, only for `store` | `mobile-asc-key-id` | `ASC_KEY_ID` |
-| `beta-ios`, only for `store` | `mobile-asc-issuer-id` | `ASC_ISSUER_ID` |
+| `beta-ios` | `mobile-ios-{adhoc,appstore}-app-profile` | `IOS_{ADHOC,APPSTORE}_APP_PROFILE_PATH` |
+| `beta-ios` | `mobile-ios-{adhoc,appstore}-share-profile` | `IOS_{ADHOC,APPSTORE}_SHARE_PROFILE_PATH` |
+| `beta-ios` | `mobile-ios-{adhoc,appstore}-notification-profile` | `IOS_{ADHOC,APPSTORE}_NOTIFICATION_PROFILE_PATH` |
+| `beta-ios`, only for `store` and `both` | `mobile-asc-key` | `ASC_KEY_PATH` |
+| `beta-ios`, only for `store` and `both` | `mobile-asc-key-id` | `ASC_KEY_ID` |
+| `beta-ios`, only for `store` and `both` | `mobile-asc-issuer-id` | `ASC_ISSUER_ID` |
 | `beta-android` | `mobile-android-keystore` | `ANDROID_KEYSTORE_PATH` |
 | `beta-android` | `mobile-android-key-alias` | `ANDROID_KEY_ALIAS` |
 | `beta-android` | `mobile-android-store-password` | `ANDROID_STORE_PASSWORD` |
@@ -232,8 +234,8 @@ build reads `PLAY_SERVICE_ACCOUNT_PATH`.
 
 - **Firebase** takes no key: the workflow logs in with the same OIDC token. Both environments have the variables
   `FIREBASE_APP_ID`, `FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`; mycroblog/infra manages the
-  last two. The provider is also the one of the login to Secret Manager, for every destination. iOS signs with the
-  Ad Hoc profiles, and every other destination with those of the App Store. A new device needs new profiles, which
+  last two. The provider is also the one of the login to Secret Manager, for every destination. iOS signs a
+  build for Firebase with the Ad Hoc profiles, and any other with those of the App Store. A new device needs new profiles, which
   `scripts/ios-devices` makes (below), and a new build. The certificate of the Android keystore must be in assetlinks.json for sign-in.
 - **TestFlight** uses an Apple Distribution certificate with its private key in a password-protected P12.
   Create App Store profiles for `dev.mycroblog.app`, `dev.mycroblog.app.share` and
@@ -287,7 +289,7 @@ gh variable set FIREBASE_LOCAL_XML --repo mycroblog/mobile --env beta-android < 
 A local build without the file works, without push. Testing push locally needs the file and an FCM-enabled relay.
 
 For a local build use Ruby 3.4.2 and the platform toolchain described above. Outputs go to `.tmp/beta/`.
-Use `beta` in place of `package_beta` only for an actual upload. The lanes `firebase` upload too, and read the path of a
+Use `beta` in place of `package_beta` only for an actual upload. The lanes `firebase` and `both` upload too, and read the path of a
 Google credential from `FIREBASE_CREDENTIALS_PATH`.
 
 ```bash

@@ -14,8 +14,8 @@ on:
         required: true
       destination:
         type: choice
-        description: Firebase App Distribution, the store's internal testing (TestFlight or Google Play), or no upload
-        options: [firebase, store, none]
+        description: Firebase App Distribution, the store's internal testing (TestFlight or Google Play), both from one build (iOS), or no upload
+        options: [both, firebase, store, none]
         required: true
 
 permissions:
@@ -37,12 +37,16 @@ jobs:
         working-directory: mobile
     env:
       BETA_BUILD_NUMBER: ${{ inputs.build_number }}
-      BETA_LANE: ${{ inputs.destination == 'firebase' && 'firebase' || inputs.destination == 'store' && 'beta' || 'package_beta' }}
+      BETA_LANE: ${{ inputs.destination == 'firebase' && 'firebase' || inputs.destination == 'store' && 'beta' || inputs.destination == 'both' && 'both' || 'package_beta' }}
       FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
-      IOS_PROFILE_KIND: ${{ inputs.destination == 'firebase' && 'adhoc' || 'appstore' }}
       FASTLANE_SKIP_UPDATE_CHECK: '1'
       FASTLANE_OPT_OUT_USAGE: '1'
     steps:
+      - if: inputs.platform == 'android' && inputs.destination == 'both'
+        working-directory: .
+        run: |
+          echo '::error::Only iOS goes to both at once: run firebase and store for Android.'
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: mobile
@@ -79,18 +83,21 @@ jobs:
           encoding: base64
           secrets: |-
             certificate:mycroblog/mobile-ios-distribution-p12
-            app-profile:mycroblog/mobile-ios-${{ env.IOS_PROFILE_KIND }}-app-profile
-            share-profile:mycroblog/mobile-ios-${{ env.IOS_PROFILE_KIND }}-share-profile
-            notification-profile:mycroblog/mobile-ios-${{ env.IOS_PROFILE_KIND }}-notification-profile
-            ${{ inputs.destination == 'store' && 'asc-key:mycroblog/mobile-asc-key' || '' }}
+            ${{ contains(fromJSON('["firebase", "both"]'), inputs.destination) && 'adhoc-app-profile:mycroblog/mobile-ios-adhoc-app-profile' || '' }}
+            ${{ contains(fromJSON('["firebase", "both"]'), inputs.destination) && 'adhoc-share-profile:mycroblog/mobile-ios-adhoc-share-profile' || '' }}
+            ${{ contains(fromJSON('["firebase", "both"]'), inputs.destination) && 'adhoc-notification-profile:mycroblog/mobile-ios-adhoc-notification-profile' || '' }}
+            ${{ inputs.destination != 'firebase' && 'appstore-app-profile:mycroblog/mobile-ios-appstore-app-profile' || '' }}
+            ${{ inputs.destination != 'firebase' && 'appstore-share-profile:mycroblog/mobile-ios-appstore-share-profile' || '' }}
+            ${{ inputs.destination != 'firebase' && 'appstore-notification-profile:mycroblog/mobile-ios-appstore-notification-profile' || '' }}
+            ${{ contains(fromJSON('["store", "both"]'), inputs.destination) && 'asc-key:mycroblog/mobile-asc-key' || '' }}
       - id: ios-text
         if: inputs.platform == 'ios'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
             password:mycroblog/mobile-ios-distribution-password
-            ${{ inputs.destination == 'store' && 'asc-key-id:mycroblog/mobile-asc-key-id' || '' }}
-            ${{ inputs.destination == 'store' && 'asc-issuer-id:mycroblog/mobile-asc-issuer-id' || '' }}
+            ${{ contains(fromJSON('["store", "both"]'), inputs.destination) && 'asc-key-id:mycroblog/mobile-asc-key-id' || '' }}
+            ${{ contains(fromJSON('["store", "both"]'), inputs.destination) && 'asc-issuer-id:mycroblog/mobile-asc-issuer-id' || '' }}
       - id: android-files
         if: inputs.platform == 'android'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
@@ -106,7 +113,7 @@ jobs:
             store-password:mycroblog/mobile-android-store-password
             key-password:mycroblog/mobile-android-key-password
       - id: google
-        if: inputs.destination == 'firebase'
+        if: contains(fromJSON('["firebase", "both"]'), inputs.destination)
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
@@ -116,9 +123,12 @@ jobs:
         env:
           IOS_DISTRIBUTION_P12_BASE64: ${{ steps.ios-files.outputs.certificate }}
           IOS_DISTRIBUTION_PASSWORD: ${{ steps.ios-text.outputs.password }}
-          IOS_APP_PROFILE_BASE64: ${{ steps.ios-files.outputs.app-profile }}
-          IOS_SHARE_PROFILE_BASE64: ${{ steps.ios-files.outputs.share-profile }}
-          IOS_NOTIFICATION_PROFILE_BASE64: ${{ steps.ios-files.outputs.notification-profile }}
+          IOS_ADHOC_APP_PROFILE_BASE64: ${{ steps.ios-files.outputs.adhoc-app-profile }}
+          IOS_ADHOC_SHARE_PROFILE_BASE64: ${{ steps.ios-files.outputs.adhoc-share-profile }}
+          IOS_ADHOC_NOTIFICATION_PROFILE_BASE64: ${{ steps.ios-files.outputs.adhoc-notification-profile }}
+          IOS_APPSTORE_APP_PROFILE_BASE64: ${{ steps.ios-files.outputs.appstore-app-profile }}
+          IOS_APPSTORE_SHARE_PROFILE_BASE64: ${{ steps.ios-files.outputs.appstore-share-profile }}
+          IOS_APPSTORE_NOTIFICATION_PROFILE_BASE64: ${{ steps.ios-files.outputs.appstore-notification-profile }}
           ASC_KEY_ID: ${{ steps.ios-text.outputs.asc-key-id }}
           ASC_ISSUER_ID: ${{ steps.ios-text.outputs.asc-issuer-id }}
           ASC_KEY_BASE64: ${{ steps.ios-files.outputs.asc-key }}

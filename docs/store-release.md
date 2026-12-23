@@ -86,7 +86,7 @@ SDK で作ったアプリに [iPhone Duo の画像](https://developer.apple.com/
 
 1. App Store Connect でアプリを作る。名前は `mycroblog`、主言語は英語 (アメリカ)、バンドル ID は `dev.mycroblog.app`。
    TestFlight のために作成済みなら、そのまま使う。名前が使われていれば、`name.txt` を変える。
-2. **Beta** を `ios`、`store` で実行し、TestFlight で最終確認をする。
+2. **Beta** を `ios`、`both` で実行し、TestFlight で最終確認をする。
 3. `bundle exec fastlane ios listing` で文言を送る。
 4. `bundle exec fastlane ios images` でスクリーンショットを送り、下の「App Store Connect で答えること」を埋める。
 5. 審査に出す。
@@ -129,7 +129,7 @@ Firebase のテスターと内部テストは、この人数に入りません�
 
 1. 版の番号を上げ、`release_notes.txt` と `changelogs/default.txt` を 8 言語で書き換える。
 2. 写っている画面の見た目が変わっていれば、スクリーンショットを撮り直して送る。
-3. **Beta** を両 OS で `store` に実行し、確認する。
+3. **Beta** を `ios` は `both`、`android` は `store` で実行し、確認する。`both` は 1 回のビルドを Firebase と TestFlight の両方に送る。
 4. iOS は `ios listing`、`ios submit` の順に実行する。承認後にリリースを押す。
 5. Android は、文言が変わっていれば `android listing`、続けて `android submit track:production` を実行する。
 6. 集めるデータ、権限、外部サービス、課金が変わったときは、下の申告とプライバシーポリシーも直す。
