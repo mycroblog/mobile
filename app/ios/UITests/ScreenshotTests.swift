@@ -37,6 +37,7 @@ final class ScreenshotTests: XCTestCase {
         // A scene that fails leaves the others to be taken, and the driver names the missing ones.
         continueAfterFailure = true
         for scene in scenes {
+            let began = Date.now
             let app = XCUIApplication()
             app.launchArguments = [
                 "-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-accountsForTesting", account,
@@ -45,9 +46,12 @@ final class ScreenshotTests: XCTestCase {
             var opened = openDestination(scene.destination, more: more, in: app)
             if opened, let row = scene.row { opened = open(row, in: app) }
             let shown = app.descendants(matching: .any).matching(scene.shows.predicate).firstMatch
-            if opened, shown.waitForExistence(timeout: 45) {
+            if opened, comes(shown, below: scene.row != nil, in: app) {
                 let file = URL(filePath: folder).appending(component: "\(scene.name).png")
-                try Self.settledScreen().write(to: file)
+                let (picture, settled) = Self.settledScreen()
+                try picture.write(to: file)
+                // The driver shows it, so that a slow scene is seen.
+                print("shot \(scene.name) \(Int(Date.now.timeIntervalSince(began))) s\(settled ? "" : " unsettled")")
             } else {
                 XCTFail("\(scene.name) in \(language) does not show \(scene.shows):\n\(app.debugDescription)")
             }
@@ -86,6 +90,20 @@ final class ScreenshotTests: XCTestCase {
         return true
     }
 
+    /// Waits for the element. In a screen that was opened it may be below the edge of a small screen, where a lazy list
+    /// has not made it yet: then the screen moves up by small steps until it shows.
+    private func comes(_ element: XCUIElement, below: Bool, in app: XCUIApplication) -> Bool {
+        guard below else { return element.waitForExistence(timeout: 45) }
+        if element.waitForExistence(timeout: 10), element.isHittable { return true }
+        for _ in 0..<10 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            if element.waitForExistence(timeout: 2), element.isHittable { return true }
+        }
+        return element.exists
+    }
+
     private func goBack(in app: XCUIApplication) {
         let back = app.navigationBars.buttons["BackButton"].firstMatch
         if back.waitForExistence(timeout: 5), back.isHittable { back.tap() }
@@ -118,14 +136,14 @@ final class ScreenshotTests: XCTestCase {
 
     /// The whole screen with its status bar, once two pictures a second apart are the same: the pictures of the posts
     /// have loaded, and nothing moves.
-    static func settledScreen() -> Data {
+    static func settledScreen() -> (picture: Data, settled: Bool) {
         var last = Data()
         for _ in 0..<15 {
             let next = XCUIScreen.main.screenshot().pngRepresentation
-            if next == last { break }
+            if next == last { return (next, true) }
             last = next
             Thread.sleep(forTimeInterval: 1)
         }
-        return last
+        return (last, false)
     }
 }

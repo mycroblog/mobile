@@ -7,7 +7,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { accept, problems } from './check.mjs';
 import { describe, opaque, pixels } from './png.mjs';
 import { DEVICES, LANGUAGES, SCENES, files } from './scenes.mjs';
-import { androidScenes, iosScenes, labelsOf } from './shoot.mjs';
+import { androidScenes, iosScenes, labelsOf, pace, takeAll } from './shoot.mjs';
 import { contentOf, saturday } from './stage.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -158,6 +158,41 @@ test('the iOS app has every scene under a label of its own in every language', (
     assert.equal(labels.length, 6, language);
   }
   assert.equal(labelsOf('ja')('Home'), 'ホーム');
+});
+
+test('only the scenes that are missing get a second try, on a stage of its own', async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'mycroblog-shots-test-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const tries = [];
+  const reports = [];
+  let [opened, closed] = [0, 0];
+  const taking = (take) =>
+    takeAll({
+      language: 'en',
+      folder,
+      take: async (_language, _stage, _folder, scenes) => (tries.push(scenes), take(scenes)),
+      report: (text) => reports.push(text),
+      open: async () => ((opened += 1), { close: async () => (closed += 1) }),
+    });
+  await taking((scenes) => {
+    for (const scene of scenes) if (tries.length > 1 || scene !== 'voice') writeFileSync(join(folder, `${scene}.png`), '');
+    if (tries.length === 1) throw Object.assign(new Error('failed'), { stdout: 'shot home 9 s\nno room' });
+    return 'shot voice 12 s\n';
+  });
+  assert.deepEqual(tries, [SCENES, ['voice']]);
+  assert.deepEqual(reports, ['home 9 s\nshot home 9 s\nno room', 'voice missing, trying again', 'voice 12 s']);
+  assert.deepEqual([opened, closed], [2, 2]);
+
+  rmSync(join(folder, 'event.png'));
+  tries.length = 0;
+  await taking(() => '');
+  assert.deepEqual(tries, [['event'], ['event']]);
+  assert.equal(reports.at(-1), 'event missing, failed');
+});
+
+test('the time of each scene is read from what the tests say', () => {
+  assert.equal(pace('INSTRUMENTATION\nshot home 9 s\r\nshot voice 21 s unsettled\nOK (1 test)\n'), 'home 9 s, voice 21 s unsettled');
+  assert.equal(pace('OK (1 test)'), '');
 });
 
 test('the event is on the next Saturday that is at least a day away', () => {

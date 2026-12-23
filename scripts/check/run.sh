@@ -662,6 +662,8 @@ ANDROID_IMAGE="system-images;android-37.0;google_apis_playstore;$ANDROID_ABI"
 # The emulator's renderer: the Mac's GPU, or ANDROID_EMULATOR_GPU=swiftshader_indirect where there is none (CI).
 ANDROID_EMULATOR_GPU="${ANDROID_EMULATOR_GPU:-host}"
 ANDROID_CONSOLE_PORT=5620
+# The longest that an emulator may take to boot. The ones that booted on a runner took less than three minutes.
+ANDROID_BOOT_SECONDS=300
 
 need_android_sdk() {
   local pkg
@@ -850,10 +852,9 @@ release_device() {
 
 # Boots the AVD drive-<kind> (the one scripts/drive uses) as emulator-$ANDROID_CONSOLE_PORT, creating it as a
 # <profile> when it is missing, and waits until it has booted. release_device stops it. A new AVD gets the display
-# <width>x<height>@<density> when it is given.
+# <width>x<height>@<density> when it is given. The log of the emulator is kept only in EMULATOR_LOG.
 boot_android() {
-  local profile="$2" display="${3:-}" avd="drive-$1" serial="emulator-$ANDROID_CONSOLE_PORT" adb deadline log
-  adb="$ANDROID_SDK/platform-tools/adb"
+  local profile="$2" display="${3:-}" avd="drive-$1" log
   if ! "$ANDROID_SDK/emulator/emulator" -list-avds | grep -qx "$avd"; then
     local out
     # avdmanager writes under XDG_CONFIG_HOME when it is set (a CI runner sets it), and the emulator never reads there.
@@ -873,22 +874,46 @@ boot_android() {
       mv "$config.new" "$config"
     fi
   fi
-  log="$(mktemp)"
+  log="${EMULATOR_LOG:-$(mktemp)}"
+  mkdir -p "$(dirname "$log")"
+  start_emulator "$avd" "$log"
+  if ! emulator_boots "$log"; then
+    printf 'check: %s did not boot (above): starting it once more with its data wiped\n' "$avd" >&2
+    stop_emulator
+    start_emulator "$avd" "$log" -wipe-data
+    emulator_boots "$log" || fail "$avd did not boot twice (above): if it runs elsewhere, stop it, or run it from Android Studio's Device Manager to see why."
+  fi
+  [[ -n "${EMULATOR_LOG:-}" ]] || rm -f "$log"
+}
+
+# Starts the AVD $1, which writes to the log $2, with the arguments after them.
+start_emulator() {
+  local avd="$1" log="$2"
+  shift 2
   "$ANDROID_SDK/emulator/emulator" -avd "$avd" -port "$ANDROID_CONSOLE_PORT" -no-window -no-snapshot-save -no-boot-anim \
-    -no-audio -gpu "$ANDROID_EMULATOR_GPU" >"$log" 2>&1 &
+    -no-audio -gpu "$ANDROID_EMULATOR_GPU" "$@" >>"$log" 2>&1 &
   EMULATOR_PID=$!
-  seat_device "android:$serial"
+  seat_device "android:emulator-$ANDROID_CONSOLE_PORT"
+}
+
+# Waits until the emulator has booted. When it stops before, or takes too long, prints how far it came and returns 1.
+emulator_boots() {
+  local log="$1" adb="$ANDROID_SDK/platform-tools/adb" serial="emulator-$ANDROID_CONSOLE_PORT" deadline
   "$adb" start-server >/dev/null 2>&1
-  deadline=$(( SECONDS + 300 ))
+  deadline=$(( SECONDS + ANDROID_BOOT_SECONDS ))
   until [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do
-    if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-      tail -n 20 "$log" >&2
-      fail "the emulator of $avd stopped before it booted (above): if $avd runs elsewhere, stop it, then check again."
+    if ! kill -0 "$EMULATOR_PID" 2>/dev/null || (( SECONDS >= deadline )); then
+      printf 'The end of the log of the emulator:\n' >&2
+      tail -n 40 "$log" >&2
+      printf 'The devices and the boot properties:\n' >&2
+      "$adb" devices >&2 || true
+      if [[ "$("$adb" -s "$serial" get-state 2>/dev/null)" == device ]]; then
+        "$adb" -s "$serial" shell getprop | grep -E 'boot|init\.svc\.(surfaceflinger|zygote)' >&2 || true
+      fi
+      return 1
     fi
-    (( SECONDS < deadline )) || fail "$avd did not boot in 5 minutes: run it from Android Studio's Device Manager to see why."
     sleep 2
   done
-  rm -f "$log"
 }
 
 # The test layers of the Android app that run on the JVM (ADR-0006 §1): the unit tests and the integration tests, the
@@ -973,7 +998,7 @@ android_shots() {
   need node "install node with asdf install nodejs"
   binary="$("$ROOT/scripts/my.sh" binary)"
   take_device "the Android screenshots"
-  boot_android "shots-$device" pixel_9 "$display"
+  EMULATOR_LOG="$out-failed/emulator-$device.log" boot_android "shots-$device" pixel_9 "$display"
   MY_BINARY="$binary" ANDROID_APKS="$ANDROID_APKS" ADB="$ANDROID_SDK/platform-tools/adb" \
     node "$ROOT/tools/shots/shoot.mjs" "$device" "emulator-$ANDROID_CONSOLE_PORT" "$out" || fail "the screenshots of $device failed (above)."
   release_device
