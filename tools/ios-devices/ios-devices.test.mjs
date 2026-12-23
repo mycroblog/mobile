@@ -32,6 +32,7 @@ const device = (id, udid, status = 'ENABLED', deviceClass = 'IPHONE') => ({
 /** Apple and Secret Manager as the command sees them. `fail` answers a request in Apple's place. */
 function world({ fail = () => null, registering = 'ENABLED', made = {} } = {}) {
   const it = {
+    keyID: 'KEY',
     log: [],
     out: [],
     errors: [],
@@ -78,6 +79,10 @@ function world({ fail = () => null, registering = 'ENABLED', made = {} } = {}) {
   it.run = (...args) =>
     main(args, {
       now: () => new Date('2026-12-23T01:02:03Z'),
+      readFile(file) {
+        assert.equal(file, '/keys/AuthKey_OTHER1.p8');
+        return privateKey.export({ type: 'pkcs8', format: 'pem' });
+      },
       print: (line) => it.out.push(line),
       complain: (line) => it.errors.push(line),
       gcloud(args, input) {
@@ -98,7 +103,7 @@ function world({ fail = () => null, registering = 'ENABLED', made = {} } = {}) {
         const [head, claims, signature] = headers.authorization.replace('Bearer ', '').split('.');
         const key = { key: publicKey, dsaEncoding: 'ieee-p1363' };
         assert.ok(verify('sha256', Buffer.from(`${head}.${claims}`), key, Buffer.from(signature, 'base64url')));
-        assert.deepEqual(JSON.parse(Buffer.from(head, 'base64url')), { alg: 'ES256', kid: 'KEY', typ: 'JWT' });
+        assert.deepEqual(JSON.parse(Buffer.from(head, 'base64url')), { alg: 'ES256', kid: it.keyID, typ: 'JWT' });
         const { iss, iat, exp, aud } = JSON.parse(Buffer.from(claims, 'base64url'));
         assert.deepEqual([iss, exp - iat, aud], ['ISSUER', 600, 'appstoreconnect-v1']);
         if (method !== 'GET') it.log.push(`${method} ${url.pathname}`);
@@ -203,6 +208,33 @@ test('gcloud that is not logged in says so and how to go on', async () => {
   };
   assert.equal(await main(['list'], { gcloud, complain: (line) => errors.push(line) }), 1);
   assert.match(errors[0], /PERMISSION_DENIED\nLog in/);
+});
+
+test('--key signs with the key of the file and leaves the one in Secret Manager alone', async () => {
+  const it = world();
+  it.keyID = 'OTHER1';
+  delete it.secrets['mobile-asc-key'];
+  delete it.secrets['mobile-asc-key-id'];
+  assert.equal(await it.run('--key', '/keys/AuthKey_OTHER1.p8', 'list'), 0, it.errors.join());
+  assert.equal(await it.run('--key', '/keys/AuthKey_OTHER1.p8', 'add', 'Aki', NEW), 0, it.errors.join());
+  assert.deepEqual(it.log, WORK);
+});
+
+test('--key refuses a file that is missing or has another name', async () => {
+  const asked = () => assert.fail('asked');
+  const readFile = () => {
+    throw Object.assign(new Error('no'), { code: 'ENOENT' });
+  };
+  for (const [args, said] of [
+    [['--key'], /takes a file/],
+    [['--key', 'key.p8', 'list'], /AuthKey_<key ID>/],
+    [['--key', 'AuthKey_A1.p8', 'list'], /cannot be read \(ENOENT\)/],
+  ]) {
+    const errors = [];
+    const deps = { fetch: asked, gcloud: asked, readFile, complain: (line) => errors.push(line) };
+    assert.equal(await main(args, deps), 1);
+    assert.match(errors[0], said);
+  }
 });
 
 test('list says which devices the profiles name', async () => {
