@@ -1,7 +1,6 @@
 // The Worker of the push relay (ADR-0005 §3, §9). It answers only mobile.mycroblog.dev/push/*: the rest of the host is
 // the Worker mobile-site, which serves the sign-in documents (ADR-0004 §4). Secrets are set with wrangler secret put:
-// APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT (src/config.ts). The D1 database is created on the
-// first deploy; apply migrations/ with wrangler d1 migrations apply mobile-relay --remote.
+// APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT (src/config.ts). CONTRIBUTING.md says how to deploy.
 {
   "name": "mobile-relay",
   "main": "src/worker.ts",
@@ -9,6 +8,10 @@
   "workers_dev": false,
   "routes": [{ "pattern": "mobile.mycroblog.dev/push/*", "zone_name": "mycroblog.dev" }],
   "d1_databases": [{ "binding": "DB", "database_name": "mobile-relay", "migrations_dir": "migrations" }],
+  // Registrations a minute from one network, in one Cloudflare location. Carriers put many phones behind one address.
+  "ratelimits": [{ "name": "REGISTRATION_LIMIT", "namespace_id": "151", "simple": { "limit": 60, "period": 60 } }],
+  // Dead registrations go once a day (src/prune.ts), at a quiet hour in UTC.
+  "triggers": { "crons": ["17 18 * * *"] },
   "vars": {
     "ORIGIN": "https://mobile.mycroblog.dev",
     "APNS_ORIGIN": "https://api.push.apple.com",

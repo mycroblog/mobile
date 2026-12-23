@@ -1,7 +1,7 @@
 // The push relay of ADR-0005 as a Hono app, built from injected dependencies so the same code runs on Cloudflare
 // Workers (src/worker.ts) and Bun (src/local.ts), and tests can inject fakes. It serves only /push/ (ADR-0005 §9):
 //
-// - POST   /push/registrations       {platform, token, vapidKey?} -> 201 {id, secret, endpoint}
+// - POST   /push/registrations       {platform, token, vapidKey?} -> 201 {id, secret, endpoint}, or 429
 // - PATCH  /push/registrations/{id}  Bearer secret, {token?, vapidKey?} -> 204
 // - DELETE /push/registrations/{id}  Bearer secret -> 204
 // - POST   /push/send/{id}           a Web Push message (RFC 8030 §5) with VAPID (RFC 8292) -> 201, forwarded
@@ -24,6 +24,8 @@ export interface Dependencies {
   fetch?: Fetch;
   /** Milliseconds since the Unix epoch. Defaults to Date.now. */
   clock?: () => number;
+  /** Whether the client at an address may register once more now. Without it there is no limit. */
+  mayRegister?: (address: string) => Promise<boolean>;
 }
 
 /** RFC 8030 §7.2: a push service must accept a body of 4096 bytes. */
@@ -50,6 +52,12 @@ export function createApp(deps: Dependencies): Hono {
   const app = new Hono();
 
   app.post("/push/registrations", async (c) => {
+    // Cloudflare sets the header and replaces what a client sent. The address goes nowhere but into the limit.
+    const address = c.req.header("cf-connecting-ip");
+    if (deps.mayRegister && address && !(await deps.mayRegister(network(address)))) {
+      c.header("retry-after", "60");
+      return c.json({ error: "too many registrations; try again later" }, 429);
+    }
     const input = await readJson(c.req.raw);
     if (!input) return c.json({ error: "the body must be a JSON object" }, 400);
     const { platform, token, vapidKey } = input;
@@ -153,6 +161,22 @@ export function createApp(deps: Dependencies): Hono {
   });
 
   return app;
+}
+
+/** The IPv4 address, or the /64 network of an IPv6 address: one device has as many addresses of it as it likes. */
+export function network(address: string): string {
+  if (!address.includes(":")) return address;
+  const [head = "", tail] = address.toLowerCase().split("::", 2);
+  const groups = head ? head.split(":") : [];
+  if (tail !== undefined) {
+    const last = tail ? tail.split(":") : [];
+    while (groups.length + last.length < 8) groups.push("0");
+    groups.push(...last);
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
 }
 
 async function authorize(

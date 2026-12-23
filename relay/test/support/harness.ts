@@ -52,6 +52,7 @@ export interface Options {
   apns?: boolean;
   fcm?: boolean;
   vars?: Record<string, string | undefined>;
+  mayRegister?: (address: string) => Promise<boolean>;
 }
 
 export async function harness(options: Options = {}): Promise<Harness> {
@@ -112,7 +113,13 @@ export async function harness(options: Options = {}): Promise<Harness> {
     if (recorded.url.href === OAUTH_TOKEN_URL) return h.oauth(recorded);
     throw new TypeError(`fetch failed: no fake answers ${request.url}`);
   };
-  h.app = createApp({ store: createSqlStore(db), config: readConfig(vars), fetch, clock: () => h.now });
+  h.app = createApp({
+    store: createSqlStore(db),
+    config: readConfig(vars),
+    fetch,
+    clock: () => h.now,
+    ...(options.mayRegister ? { mayRegister: options.mayRegister } : {}),
+  });
   return h;
 }
 
