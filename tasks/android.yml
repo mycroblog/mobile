@@ -57,14 +57,8 @@ tasks:
     cmds:
       - scripts/check/run.sh android-test-flow
 
-  test-products:
-    desc: Build the app and its UI tests, for android:shots
-    dir: "{{.ROOT_DIR}}"
-    cmds:
-      - scripts/check/run.sh android-test-products
-
   shots:
-    desc: Take the store screenshots of DEVICE (phone, tablet-7 or tablet-10) into the folder OUT from the built app (docs/store-release.md)
+    desc: Draw the store screenshots of every Android device into the folder OUT, without an emulator (docs/store-release.md)
     dir: "{{.ROOT_DIR}}"
     cmds:
-      - scripts/check/run.sh android-shots "{{.DEVICE}}" "{{.OUT}}"
+      - scripts/check/run.sh android-shots "{{.OUT}}"

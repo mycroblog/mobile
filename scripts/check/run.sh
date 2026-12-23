@@ -565,9 +565,9 @@ ios_run_products() {
 }
 
 # The store screenshots of the device $1 (tools/shots/scenes.mjs) into the folder $2, from the products of
-# ios-app-products.
+# ios-app-products. The app plays recorded answers, so no my runs. What the test drew stays in $IOS_TEST_RESULTS.
 ios_shots() {
-  local device="$1" out="$2" type runs=("$IOS_BUILD/app/Build/Products/"*.xctestrun)
+  local device="$1" out="$2" type runs=("$IOS_BUILD/app/Build/Products/"*.xctestrun) drawn="$IOS_TEST_RESULTS/shots-$1" failed=0
   [[ -n "$out" ]] || fail 'usage: ios-shots <device> <folder>'
   [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]] || fail 'expected one Mycroblog .xctestrun in the build products: run task ios:app-products.'
   need node "install node with asdf install nodejs"
@@ -580,13 +580,24 @@ ios_shots() {
   esac
   type="$(xcrun simctl list devicetypes -j | jq -r --arg t "$type" '[.devicetypes[].name | select(. == $t or startswith($t + " ("))] | last // empty')"
   [[ -n "$type" ]] || fail "the selected Xcode has no simulator for $device."
-  local binary
-  binary="$("$ROOT/scripts/my.sh" binary)"
   IOS_TEST_DEVICE="mycroblog-shots-$device|$type"
+  IOS_TEST_PHASE=run
   ios_test_boot
-  mkdir -p "$IOS_TEST_RESULTS"
-  MY_BINARY="$binary" IOS_XCTESTRUN="${runs[0]}" IOS_RESULTS="$IOS_TEST_RESULTS" \
-    node "$ROOT/tools/shots/shoot.mjs" "$device" "$IOS_TEST_UDID" "$out" || fail "the screenshots of $device failed (above)."
+  xcrun simctl uninstall "$IOS_TEST_UDID" dev.mycroblog.app 2>/dev/null || true # with the places it would restore
+  xcrun simctl ui "$IOS_TEST_UDID" appearance light
+  xcrun simctl status_bar "$IOS_TEST_UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  rm -rf "$drawn"
+  mkdir -p "$drawn"
+  node "$ROOT/tools/shots/ios.mjs" "$device" "$drawn/unrecorded.txt" >"$drawn/scenes.json"
+  TEST_RUNNER_SHOTS_DIR="$drawn" ios_test_layer "shots-$device" -xctestrun "${runs[0]}" \
+    -only-testing:MycroblogUITests/ScreenshotTests || failed=1
+  if [[ -s "$drawn/unrecorded.txt" ]]; then
+    sort -u "$drawn/unrecorded.txt" >&2
+    fail 'the app asked for what the recordings lack (above): add it to pathsOf in tools/shots/record.mjs and record again.'
+  fi
+  (( failed == 0 )) || fail "the screenshots of $device failed (above)."
+  node "$ROOT/tools/shots/arrange.mjs" "$drawn" "$out" "$device" || fail "the screenshots of $device cannot be used (above)."
 }
 
 # The version a tool of .tool-versions reports, in the form .tool-versions pins it, or nothing when it does not run.
@@ -662,8 +673,6 @@ ANDROID_IMAGE="system-images;android-37.0;google_apis_playstore;$ANDROID_ABI"
 # The emulator's renderer: the Mac's GPU, or ANDROID_EMULATOR_GPU=swiftshader_indirect where there is none (CI).
 ANDROID_EMULATOR_GPU="${ANDROID_EMULATOR_GPU:-host}"
 ANDROID_CONSOLE_PORT=5620
-# The longest that an emulator may take to boot. The ones that booted on a runner took less than three minutes.
-ANDROID_BOOT_SECONDS=300
 
 need_android_sdk() {
   local pkg
@@ -851,10 +860,10 @@ release_device() {
 }
 
 # Boots the AVD drive-<kind> (the one scripts/drive uses) as emulator-$ANDROID_CONSOLE_PORT, creating it as a
-# <profile> when it is missing, and waits until it has booted. release_device stops it. A new AVD gets the display
-# <width>x<height>@<density> when it is given. The log of the emulator is kept only in EMULATOR_LOG.
+# <profile> when it is missing, and waits until it has booted. release_device stops it.
 boot_android() {
-  local profile="$2" display="${3:-}" avd="drive-$1" log
+  local profile="$2" avd="drive-$1" serial="emulator-$ANDROID_CONSOLE_PORT" adb deadline log
+  adb="$ANDROID_SDK/platform-tools/adb"
   if ! "$ANDROID_SDK/emulator/emulator" -list-avds | grep -qx "$avd"; then
     local out
     # avdmanager writes under XDG_CONFIG_HOME when it is set (a CI runner sets it), and the emulator never reads there.
@@ -866,54 +875,23 @@ boot_android() {
       printf '%s\n' "$out" >&2
       fail "avdmanager created $avd somewhere other than $ANDROID_AVD_HOME, where the emulator looks: set ANDROID_AVD_HOME to where it went (above), then check again."
     }
-    if [[ -n "$display" ]]; then
-      local config="$ANDROID_AVD_HOME/$avd.avd/config.ini" size="${display%@*}"
-      grep -vE '^(hw\.lcd\.(width|height|density)|skin\..*|showDeviceFrame) *=' "$config" >"$config.new"
-      printf 'hw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\nskin.name=%s\nskin.path=_no_skin\n' \
-        "${size%x*}" "${size#*x}" "${display#*@}" "$size" >>"$config.new"
-      mv "$config.new" "$config"
-    fi
   fi
-  log="${EMULATOR_LOG:-$(mktemp)}"
-  mkdir -p "$(dirname "$log")"
-  start_emulator "$avd" "$log"
-  if ! emulator_boots "$log"; then
-    printf 'check: %s did not boot (above): starting it once more with its data wiped\n' "$avd" >&2
-    stop_emulator
-    start_emulator "$avd" "$log" -wipe-data
-    emulator_boots "$log" || fail "$avd did not boot twice (above): if it runs elsewhere, stop it, or run it from Android Studio's Device Manager to see why."
-  fi
-  [[ -n "${EMULATOR_LOG:-}" ]] || rm -f "$log"
-}
-
-# Starts the AVD $1, which writes to the log $2, with the arguments after them.
-start_emulator() {
-  local avd="$1" log="$2"
-  shift 2
+  log="$(mktemp)"
   "$ANDROID_SDK/emulator/emulator" -avd "$avd" -port "$ANDROID_CONSOLE_PORT" -no-window -no-snapshot-save -no-boot-anim \
-    -no-audio -gpu "$ANDROID_EMULATOR_GPU" "$@" >>"$log" 2>&1 &
+    -no-audio -gpu "$ANDROID_EMULATOR_GPU" >"$log" 2>&1 &
   EMULATOR_PID=$!
-  seat_device "android:emulator-$ANDROID_CONSOLE_PORT"
-}
-
-# Waits until the emulator has booted. When it stops before, or takes too long, prints how far it came and returns 1.
-emulator_boots() {
-  local log="$1" adb="$ANDROID_SDK/platform-tools/adb" serial="emulator-$ANDROID_CONSOLE_PORT" deadline
+  seat_device "android:$serial"
   "$adb" start-server >/dev/null 2>&1
-  deadline=$(( SECONDS + ANDROID_BOOT_SECONDS ))
+  deadline=$(( SECONDS + 300 ))
   until [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do
-    if ! kill -0 "$EMULATOR_PID" 2>/dev/null || (( SECONDS >= deadline )); then
-      printf 'The end of the log of the emulator:\n' >&2
-      tail -n 40 "$log" >&2
-      printf 'The devices and the boot properties:\n' >&2
-      "$adb" devices >&2 || true
-      if [[ "$("$adb" -s "$serial" get-state 2>/dev/null)" == device ]]; then
-        "$adb" -s "$serial" shell getprop | grep -E 'boot|init\.svc\.(surfaceflinger|zygote)' >&2 || true
-      fi
-      return 1
+    if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+      tail -n 20 "$log" >&2
+      fail "the emulator of $avd stopped before it booted (above): if $avd runs elsewhere, stop it, then check again."
     fi
+    (( SECONDS < deadline )) || fail "$avd did not boot in 5 minutes: run it from Android Studio's Device Manager to see why."
     sleep 2
   done
+  rm -f "$log"
 }
 
 # The test layers of the Android app that run on the JVM (ADR-0006 §1): the unit tests and the integration tests, the
@@ -974,34 +952,18 @@ check_android_test_flow() {
   release_device
 }
 
-ANDROID_APKS="$ANDROID_APP/app/build/outputs/apk/debug/app-debug.apk:$ANDROID_APP/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-
-# The app and its UI tests, for android-shots on this machine or another.
-android_test_products() {
-  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}"
-  android_gradle :app:assembleDebug :app:assembleDebugAndroidTest || fail 'the Android build failed: fix what Gradle says above.'
-}
-
-# The store screenshots of the device $1 (tools/shots/scenes.mjs) into the folder $2, from the products of
-# android-test-products.
+# The store screenshots of every Android device into the folder $1. StoreScenesTest draws them on the JVM from recorded
+# answers, without an emulator and without a my.
 android_shots() {
-  local device="$1" out="$2" display binary
-  [[ -n "$out" ]] || fail 'usage: android-shots <device> <folder>'
-  case "$device" in
-    phone) display=1080x1920@420 ;;
-    tablet-7) display=1200x1920@320 ;;
-    tablet-10) display=1600x2560@320 ;;
-    *) fail "unknown device $device: see tools/shots/scenes.mjs." ;;
-  esac
-  need_android_sdk platform-tools emulator "cmdline-tools;latest" "$ANDROID_IMAGE"
-  [[ -f "${ANDROID_APKS%%:*}" && -f "${ANDROID_APKS#*:}" ]] || fail 'the app and its tests are not built: run task android:test-products.'
+  local out="$1" drawn
+  [[ -n "$out" ]] || fail 'usage: android-shots <folder>'
+  need_android_sdk "${ANDROID_SDK_PACKAGES[@]}"
   need node "install node with asdf install nodejs"
-  binary="$("$ROOT/scripts/my.sh" binary)"
-  take_device "the Android screenshots"
-  EMULATOR_LOG="$out-failed/emulator-$device.log" boot_android "shots-$device" pixel_9 "$display"
-  MY_BINARY="$binary" ANDROID_APKS="$ANDROID_APKS" ADB="$ANDROID_SDK/platform-tools/adb" \
-    node "$ROOT/tools/shots/shoot.mjs" "$device" "emulator-$ANDROID_CONSOLE_PORT" "$out" || fail "the screenshots of $device failed (above)."
-  release_device
+  drawn="$(mktemp -d)"
+  SHOTS="$drawn" android_gradle :app:testDebugUnitTest --tests '*StoreScenesTest' ||
+    fail 'a scene did not open: the report of app/and/app/build/reports/tests says which one and why.'
+  node "$ROOT/tools/shots/arrange.mjs" "$drawn" "$out" phone tablet-7 tablet-10 || fail "the screenshots in $drawn cannot be used (above)."
+  rm -rf "$drawn"
 }
 
 # The push relay (ADR-0005): its dependencies at the versions of relay/bun.lock, the type check, the lint, and the bundle
@@ -1068,8 +1030,7 @@ case "${1:-}" in
   android-quick) android_gradle :core:model:test :feature:timeline:impl:testDebugUnitTest :feature:settings:impl:compileDebugKotlin ;;
   android-test) check_android_test ;;
   android-test-flow) check_android_test_flow ;;
-  android-test-products) android_test_products ;;
-  android-shots) android_shots "${2:-}" "${3:-}" ;;
+  android-shots) android_shots "${2:-}" ;;
   android-api-generate) check_android_api_generate "${2:-}" ;;
   android-api-check) check_android_api_check ;;
   relay-check) check_relay ;;

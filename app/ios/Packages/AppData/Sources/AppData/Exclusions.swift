@@ -157,7 +157,7 @@ extension TimelineStore {
     private func endMutes(at end: Date, in context: ReaderContext) async throws {
         // The clock of the device may have been set back meanwhile.
         while end > .now { try await Task.sleep(for: .seconds(end.timeIntervalSinceNow)) }
-        try await writer.write { db in
+        try await transaction { db in
             try db.execute(
                 sql: """
                     UPDATE socialRecord SET record = CAST(json_remove(

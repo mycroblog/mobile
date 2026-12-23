@@ -136,12 +136,15 @@ import kotlinx.coroutines.launch
  * without one) keeps its own back stacks and their ViewModels (ADR-0007 §3): showing another account shows its
  * stacks as they were, and the stacks of an account that signed out, or of a context that no longer exists after the
  * process ended, are dropped.
+ *
+ * [start] opens a screen once the navigation of the server is known.
  */
 @Composable
 fun MycroblogRoot(
     requestPush: (() -> Unit)?,
     onSignIn: (ServerAddress) -> Unit,
     viewModel: RootViewModel = hiltViewModel(),
+    start: (RootNavigationState) -> Unit = {},
 ) {
     val current by viewModel.shown.collectAsStateWithLifecycle()
     val displays by viewModel.displays.collectAsStateWithLifecycle()
@@ -188,6 +191,7 @@ fun MycroblogRoot(
                     shown = shown,
                     onSignIn = { address -> viewModel.askTerms(address) { signIn(address) } },
                     viewModel = viewModel,
+                    start = start,
                 )
                 val asking by viewModel.askingTerms.collectAsStateWithLifecycle()
                 asking?.let(ServerAddress::parse)?.let { address ->
@@ -229,6 +233,7 @@ private fun ContextRoot(
     shown: ShownContext,
     onSignIn: (ServerAddress) -> Unit,
     viewModel: RootViewModel,
+    start: (RootNavigationState) -> Unit,
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val account = (shown as? ShownContext.SignedIn)?.account
@@ -253,6 +258,7 @@ private fun ContextRoot(
         }
         state.reconcile()
     }
+    LaunchedEffect(shown.navigation != null) { if (shown.navigation != null) start(state) }
     val snackbars = remember { SnackbarHostState() }
     val signInStatus by viewModel.signInStatus.collectAsStateWithLifecycle()
     val failedMessage = (signInStatus as? SignInStatus.Finished)?.result?.let { it as? SignInResult.Failed }

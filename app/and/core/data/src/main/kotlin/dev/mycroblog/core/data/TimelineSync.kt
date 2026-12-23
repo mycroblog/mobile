@@ -252,7 +252,7 @@ class TimelineSync @Inject constructor(
                 "delete" -> {
                     val id = ApiJson.parseToJsonElement(event.data).jsonObject["id"]?.jsonPrimitive?.content
                         ?: return@withContext
-                    dao.removePost(context.key, id)
+                    accounts.writeForContext(context) { dao.removePost(context.key, id) }
                 }
 
                 "update", "status_update" -> {

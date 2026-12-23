@@ -5,12 +5,12 @@ How iOS, iPadOS, iPhone Duo behave.
 | File | Holds |
 | --- | --- |
 | `duo-and-layout.md` | Duo, size classes, windows, scenes, bars, navigation |
-| `push.md` | APNs registration, permission, notification taps, multiple windows and CryptoKit |
+| `push.md` | APNs, permission, taps, CryptoKit |
 | `extensions.md` | Notification Service and Share Extensions, Keychain sharing, App Intents |
 | `background-and-data.md` | Background execution and URLSession, GRDB, SwiftData across processes |
-| `cross-process-locks.md` | 0xDEAD10CC, file locks and NSFileCoordinator across app and extensions, Keychain atomicity and sharing |
+| `cross-process-locks.md` | 0xDEAD10CC, file locks, Keychain across processes |
 | `simulator-signing.md` | Simulator entitlements, unsigned builds, Universal Links |
-| `auth-and-links.md` | Associated domains, AASA, Universal Links, ASWebAuthenticationSession https callback |
+| `auth-and-links.md` | AASA, Universal Links, web auth https callback |
 | `auth-session-errors.md` | ASWebAuthenticationSession error codes, SwiftUI WebAuthenticationSession, first-install AASA failure |
 | `dialog-anchor-hyphenation.md` | iPad confirmationDialog anchor, Text hyphenation |
 | `concurrency-and-build.md` | Swift concurrency, SwiftPM and Xcode pitfalls |
@@ -52,3 +52,4 @@ How iOS, iPadOS, iPhone Duo behave.
 | `privacy-export.md` | Privacy manifest, App Privacy, encryption |
 | `localization.md` | Catalogs, bundles |
 | `readable-width.md` | List width, fold |
+| `urlprotocol-and-shots.md` | URLProtocol, simulator files, shot tests |

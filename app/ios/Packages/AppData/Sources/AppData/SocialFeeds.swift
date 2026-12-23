@@ -121,7 +121,7 @@ extension TimelineStore {
     ) async throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        try await writer.write { db in
+        try await transaction { db in
             let rows = try records.map { record -> (String, Data) in
                 // Only a mute and the list of the mutes tell the settings: another answer leaves them as they are.
                 guard var value = record.value as? Relationship, value.muting, value.mute == nil else {
@@ -155,7 +155,7 @@ extension TimelineStore {
     func forgetSocial(
         _ kind: SocialRecordKind, id: String, unlessSavedSince start: Date = .distantFuture, in context: ReaderContext
     ) async throws {
-        try await writer.write { db in
+        try await transaction { db in
             try db.execute(
                 sql: "DELETE FROM socialRecord WHERE context = ? AND kind = ? AND id = ? AND readAt <= ?",
                 arguments: [context.key, kind.rawValue, id, start.timeIntervalSince1970])
@@ -172,7 +172,7 @@ extension TimelineStore {
 
     func removeSocial(_ id: String, from feed: SocialFeed, in context: ReaderContext) async throws {
         let key = feed.key
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             try db.execute(
                 sql: "DELETE FROM socialEntry WHERE context = ? AND feed = ? AND id = ?",
                 arguments: [context.key, key, id])
@@ -198,7 +198,7 @@ extension TimelineStore {
     func updateConversation(_ id: String, hidden: Bool, latest: String?, in context: ReaderContext) async throws {
         let key = SocialFeed.conversations.key
         let part = WriteJournal.Part.entry(key, id)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             let current = try Self.latestMessage(db, of: id, in: context)
             guard current == nil || current == latest else { return }
             let statement = hidden ? "DELETE FROM socialEntry" : "UPDATE socialEntry SET unread = 0"
@@ -256,7 +256,7 @@ extension TimelineStore {
     func receive(_ page: SocialPage, in feed: SocialFeed, of context: ReaderContext) async throws {
         let key = feed.key
         let (posts, accounts) = try Self.records(of: page)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             guard let entry = page.entries.first,
                 try Bool.fetchOne(
                     db, sql: "SELECT EXISTS(SELECT 1 FROM socialState WHERE context = ? AND feed = ?)",
@@ -295,7 +295,7 @@ extension TimelineStore {
     ) async throws {
         let key = feed.key
         let (posts, accounts) = try Self.records(of: page)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             let state = try String.fetchOne(
                 db, sql: "SELECT olderCursor FROM socialState WHERE context = ? AND feed = ?",
                 arguments: [context.key, key])

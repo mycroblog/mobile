@@ -4,11 +4,11 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 
 | File | Holds |
 | --- | --- |
-| `architecture-and-navigation.md` | Architecture, Navigation 3, adaptive layouts, predictive back, state saving |
+| `architecture-and-navigation.md` | Architecture, Navigation 3, adaptive, predictive back, state |
 | `entry-points.md` | Shares, Direct Share, App Links, notifications, actions, badges |
 | `background-and-push.md` | WorkManager, foreground services, user-initiated transfers, FCM |
 | `fcm-delivery.md` | FCM priority, ttl, collapse keys, AndroidConfigV2 |
-| `auth-app-links.md` | assetlinks.json, App Links verification and testing, Auth Tab and Custom Tabs for OAuth sign-in |
+| `auth-app-links.md` | assetlinks.json, App Links, Auth Tab, Custom Tabs for OAuth |
 | `auth-testing-and-storage.md` | Auth Tab result codes, Play images and Chrome, adb reverse, UI Automator on web content, security-crypto deprecation |
 | `auth-tab-api.md` | AuthTabIntent 1.10.0, launchMode, dialogs |
 | `keystore-and-backup.md` | Keystore AES-GCM, StrongBox, AtomicFile, dataExtractionRules exclusion |
@@ -37,6 +37,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `media-viewer-media3.md` | transformable zoom, immersive bars, Media3 Compose player, audio focus, repeat |
 | `screen-transitions.md` | M3 transition patterns, motion springs, Navigation 3 transition specs, reduced motion |
 | `entry-lifecycle-nav3.md` | Nav3 entry lifecycle, disposal |
+| `robolectric-rendering.md`, `screenshot-test-app.md` | JVM screenshots: render, Hilt, waits |
 
 ## Rules for a line
 

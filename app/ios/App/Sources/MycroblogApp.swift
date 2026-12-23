@@ -15,11 +15,17 @@ struct MycroblogApp: App {
     private let launch: Task<Void, Never>
 
     init() {
+        #if DEBUG
+            RecordedMy.start()
+            let lookup = RecordedMy.isPlaying ? RemoteInstanceLookup(session: .shared) : RemoteInstanceLookup()
+        #else
+            let lookup = RemoteInstanceLookup()
+        #endif
         let sync = (try? TimelineStore.app()).map { TimelineSync(store: $0, source: RemoteTimelineSource()) }
         let accounts = AccountManager(backgroundTime: Self.backgroundTask, sync: sync)
         let outbox = try? PostingQueue.app(accounts: accounts)
         let session = ReaderSession(
-            instanceLookup: RemoteInstanceLookup(), sync: sync, serverStore: ChosenServerStore(),
+            instanceLookup: lookup, sync: sync, serverStore: ChosenServerStore(),
             accountManager: accounts, outbox: outbox)
         session.postingUnavailable = outbox == nil
         session.makeVoiceMedia = { VoiceMediaEngine() }

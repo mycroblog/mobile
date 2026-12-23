@@ -1,6 +1,7 @@
 import API
 import Domain
 import Foundation
+import GRDB
 import Testing
 
 @testable import AppData
@@ -218,6 +219,24 @@ struct StoreOrderTests {
         let shown = try await store.snapshot(of: .home, in: context).items
         #expect(shown.map(\.id) == ["d", "c", "b"])
         #expect(shown.last?.post.counts.favourites == 1)
+    }
+
+    @Test func aWriteThatBeganEndsWithoutWhoAskedForIt() async throws {
+        let (began, start) = AsyncStream<Void>.makeStream()
+        let released = DispatchSemaphore(value: 0)
+        let screen = Task { [store] in
+            try await store.transaction { db in
+                try db.execute(sql: "CREATE TABLE half (id INTEGER)")
+                start.finish()
+                released.wait()
+                try db.execute(sql: "INSERT INTO half VALUES (1)")
+            }
+        }
+        for await _ in began {}
+        screen.cancel()
+        released.signal()
+        _ = await screen.result
+        #expect(try await store.writer.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM half") } == 1)
     }
 
     @Test func aPostDeletedBeforeItsPageArrivesStaysDeleted() async throws {

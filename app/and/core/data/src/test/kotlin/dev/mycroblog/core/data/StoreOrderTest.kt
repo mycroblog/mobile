@@ -160,6 +160,7 @@ class StoreOrderTest {
     private val dao = database.timelines()
     private val timelines = TimelineRepository(database)
     private lateinit var preferences: ReaderPreferences
+    private lateinit var accounts: AccountRepository
     private lateinit var sync: TimelineSync
     private lateinit var threads: ThreadSync
     private lateinit var notifications: NotificationRepository
@@ -223,7 +224,7 @@ class StoreOrderTest {
         vault.write(context.key, Tokens("access", "refresh", Long.MAX_VALUE))
         val readers = ReaderRepository(engine, preferences.store)
         val oauth = OAuthClient(engine, OAuthConfig.Default)
-        val accounts =
+        accounts =
             AccountRepository(engine, preferences.store, vault, oauth, database, readers, CountingRevocations())
         accounts.deviceLocale = { Locale.JAPAN }
         sync = TimelineSync(engine, database, readers, accounts)
@@ -247,6 +248,27 @@ class StoreOrderTest {
         queue.close()
         database.close()
         engine.close()
+    }
+
+    @Test
+    fun aWriteThatBeganEndsWithoutWhoAskedForIt() = test {
+        for (repository in listOf(accounts, null)) {
+            val began = CompletableDeferred<Unit>()
+            val released = CompletableDeferred<Unit>()
+            var ended = false
+            val screen = launch {
+                repository.writeForContext(context) {
+                    began.complete(Unit)
+                    released.await()
+                    ended = true
+                }
+            }
+            began.await()
+            screen.cancel()
+            released.complete(Unit)
+            screen.join()
+            assertTrue(ended)
+        }
     }
 
     private fun ids(vararg numbers: Int) = numbers.map(FakeMy::id)

@@ -341,8 +341,15 @@ public final class TimelineStore: ReaderStore {
 
     // MARK: Writing (TimelineSync only)
 
+    /// Writes in one transaction. One that has begun ends, also when the task that asked for it is cancelled meanwhile:
+    /// the database would undo it, and the journal would go on saying that it was written.
+    func transaction<Value: Sendable>(_ updates: @escaping @Sendable (Database) throws -> Value) async throws -> Value {
+        try Task.checkCancellation()
+        return try await Task { [writer] in try await writer.write(updates) }.value
+    }
+
     func saveDisplayState(_ state: PostDisplayState, of postID: String, in context: ReaderContext) async throws {
-        try await writer.write { db in
+        try await transaction { db in
             if state == PostDisplayState() {
                 try db.execute(
                     sql: "DELETE FROM postDisplay WHERE context = ? AND postID = ?", arguments: [context.key, postID])
@@ -439,7 +446,7 @@ public final class TimelineStore: ReaderStore {
         encoder.outputFormatting = .sortedKeys
         let posts = try page.posts.map { ($0, try encoder.encode($0)) }
         let accounts = try page.accounts.map { ($0, try encoder.encode($0)) }
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             if timeline == nil {
                 guard let id = page.entryIDs.first,
                     try String.fetchOne(
@@ -492,13 +499,13 @@ public final class TimelineStore: ReaderStore {
 
     /// Only the server knows which quote previews a new keyword filter matches: none shows until it is read again.
     func expireQuotes(in context: ReaderContext) async throws {
-        try await writer.write { db in try clearQuotes(db, source: nil, in: context) }
+        try await transaction { [self] db in try clearQuotes(db, source: nil, in: context) }
     }
 
     /// Drop the post and all its boosts from every list in this account. A thread opened on the deleted
     /// post becomes unavailable. Other threads resolve their IDs against the remaining post records.
     func deletePost(_ id: String, in context: ReaderContext) async throws {
-        try await writer.write { db in
+        try await transaction { [self] db in
             try clearQuotes(db, source: id, in: context)
             let boosts = try String.fetchAll(
                 db, sql: "SELECT id FROM post WHERE context = ? AND boostOf = ?", arguments: [context.key, id])
@@ -549,7 +556,7 @@ public final class TimelineStore: ReaderStore {
     func write(_ refresh: Refresh, of timeline: PublicTimeline, asked: Int, in context: ReaderContext) async throws {
         let (posts, accounts) = try Self.encoded(refresh.pages)
         let name = timeline.rawValue
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
             guard !journal.isNewer(.order(name), than: asked, in: context) else { return }
             journal.answered(.order(name), asked: asked, in: context)
@@ -587,7 +594,7 @@ public final class TimelineStore: ReaderStore {
         _ page: PostPage, than cursor: String, of timeline: PublicTimeline, asked: Int, in context: ReaderContext
     ) async throws {
         let (posts, accounts) = try Self.encoded([page])
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             guard try Self.pagingState(db, of: timeline, in: context)?.olderCursor == cursor else { return }
             try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
             let current = try Self.entryIDs(db, timeline: timeline, context: context)
@@ -640,7 +647,7 @@ public final class TimelineStore: ReaderStore {
             nextCursor: nil)
         let (posts, accounts) = try Self.encoded([post, around])
         let name = Self.threadName(postID)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
             guard !journal.isNewer(.order(name), than: asked, in: context),
                 !journal.isRemoved(.post(postID), since: asked, in: context)
@@ -673,7 +680,7 @@ public final class TimelineStore: ReaderStore {
         guard let id = page.entryIDs.first, let parent = page.posts.first(where: { $0.id == id })?.inReplyToID
         else { return }
         let (posts, accounts) = try Self.encoded([page])
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             try replace(db, posts: posts, accounts: accounts, in: context)
             let threads = try String.fetchAll(
                 db,
@@ -723,7 +730,7 @@ public final class TimelineStore: ReaderStore {
     /// `asked`.
     func writeGone(_ postID: String, asked: Int, in context: ReaderContext) async throws {
         let name = Self.threadName(postID)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             guard !journal.isNewer(.order(name), than: asked, in: context) else { return }
             journal.answered(.order(name), asked: asked, in: context)
             try db.execute(
@@ -740,7 +747,7 @@ public final class TimelineStore: ReaderStore {
         of timeline: PublicTimeline,
         in context: ReaderContext
     ) async throws {
-        try await writer.write { db in
+        try await transaction { db in
             if let position {
                 try db.execute(
                     sql: """
@@ -758,7 +765,7 @@ public final class TimelineStore: ReaderStore {
 
     /// Deletes every record of `context`: the posts, accounts, timelines, threads and screen state it keyed.
     func forget(_ context: ReaderContext) async throws {
-        try await writer.write { db in
+        try await transaction { db in
             for table in [
                 "account", "post", "timelineEntry", "timelineState", "readingPosition", "postDisplay", "thread",
                 "notification", "notificationState", "socialEntry", "socialState",
@@ -782,7 +789,7 @@ public final class TimelineStore: ReaderStore {
         in context: ReaderContext? = nil
     ) async throws {
         let encoded = String(decoding: try JSONEncoder().encode(kept), as: UTF8.self)
-        try await writer.write { db in
+        try await transaction { db in
             let limit = Limit(entries: maxEntries, kept: kept, context: context?.key)
             try db.execute(
                 sql: """
