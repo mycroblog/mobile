@@ -27,6 +27,11 @@ export interface Store {
   recordPush(id: string, at: number, sender: string | null): Promise<void>;
   /** Marks the token as reported gone by APNs or FCM. */
   end(id: string, at: number): Promise<void>;
+  /**
+   * Removes what ended before endedBefore, and what was created before keylessBefore and still has no VAPID key. A
+   * registration that merely gets no pushes stays: its device would not notice that it is gone.
+   */
+  prune(limits: { endedBefore: number; keylessBefore: number }): Promise<void>;
 }
 
 export type SqlValue = string | number | null;
@@ -100,6 +105,12 @@ export function createSqlStore(db: SqlDatabase): Store {
     },
     async end(id, at) {
       await db.prepare("UPDATE registrations SET ended_at = ? WHERE id = ?").bind(at, id).run();
+    },
+    async prune({ endedBefore, keylessBefore }) {
+      await db
+        .prepare("DELETE FROM registrations WHERE ended_at < ? OR (vapid_key IS NULL AND created_at < ?)")
+        .bind(endedBefore, keylessBefore)
+        .run();
     },
   };
 }

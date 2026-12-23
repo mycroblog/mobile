@@ -4,10 +4,13 @@
 import type { Hono } from "hono";
 import { createApp } from "./app";
 import { readConfig } from "./config";
+import { prune } from "./prune";
 import { createSqlStore, type SqlDatabase } from "./store";
 
 export interface Env {
   DB: SqlDatabase;
+  /** The rate limiting binding, which counts for each Cloudflare location on its own. */
+  REGISTRATION_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
   [name: string]: unknown;
 }
 
@@ -22,8 +25,14 @@ export default {
     );
     const key = JSON.stringify(vars);
     if (cached?.key !== key) {
-      cached = { key, app: createApp({ store: createSqlStore(env.DB), config: readConfig(vars) }) };
+      const mayRegister = async (address: string) => (await env.REGISTRATION_LIMIT.limit({ key: address })).success;
+      cached = { key, app: createApp({ store: createSqlStore(env.DB), config: readConfig(vars), mayRegister }) };
     }
     return cached.app.fetch(request);
+  },
+
+  /** The cron trigger. */
+  scheduled(controller: { scheduledTime: number }, env: Env): Promise<void> {
+    return prune(createSqlStore(env.DB), controller.scheduledTime);
   },
 };
