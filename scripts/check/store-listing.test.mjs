@@ -18,6 +18,8 @@ const LOCALES = {
   'zh-Hans': ['zh-Hans', 'zh-CN'],
   'zh-Hant': ['zh-Hant', 'zh-TW'],
 };
+// The same Spanish texts for Latin America, which the stores would otherwise show in English.
+const COPIES = [[APPLE, 'es-ES', 'es-MX'], [PLAY, 'es-ES', 'es-419']];
 const letters = (text) => [...text].length;
 const bytes = (text) => Buffer.byteLength(text);
 const APPLE_TEXTS = {
@@ -60,8 +62,8 @@ test('the listings are in every language of the apps, and in no other', () => {
   const resources = new URL('app/ios/App/Resources/', ROOT);
   const languages = folders(resources).filter((name) => name.endsWith('.lproj')).map((name) => name.slice(0, -6));
   assert.deepEqual(Object.keys(LOCALES).toSorted(), languages);
-  assert.deepEqual(folders(APPLE), [...Object.values(LOCALES).map(([apple]) => apple), 'android'].toSorted());
-  assert.deepEqual(folders(PLAY), Object.values(LOCALES).map(([, play]) => play).toSorted());
+  assert.deepEqual(folders(APPLE), [...Object.values(LOCALES).map(([apple]) => apple), 'es-MX', 'android'].toSorted());
+  assert.deepEqual(folders(PLAY), [...Object.values(LOCALES).map(([, play]) => play), 'es-419'].toSorted());
 });
 
 test('the texts of the App Store are complete and fit', () => {
@@ -72,6 +74,15 @@ test('the texts of the App Store are complete and fit', () => {
 test('the texts of Google Play are complete and fit', () => {
   const locales = Object.values(LOCALES).map(([, play]) => play);
   assert.deepEqual(problems(PLAY, locales, PLAY_TEXTS, /iphone|ipad|\bios\b|app store/i), []);
+});
+
+test('Latin America reads the Spanish texts', () => {
+  for (const [base, from, to] of COPIES) {
+    for (const file of Object.keys(base === APPLE ? APPLE_TEXTS : PLAY_TEXTS)) {
+      const read = (locale) => readFileSync(new URL(`${locale}/${file}`, base), 'utf8');
+      assert.equal(read(to), read(from), `copy ${from}/${file} to ${to}`);
+    }
+  }
 });
 
 test('the notes for the reviewers fit', () => {

@@ -16,7 +16,8 @@ App Store と Google Play で公開し、更新する手順です。Google Play 
 公開する問い合わせ先は `hello@mycroblog.dev` と、[mycroblog/my の Discussions](https://github.com/mycroblog/my/discussions) です。
 このリポジトリの Issue は案内しません。
 
-文言は 8 言語を同じ PR で変えます。言語の抜けと文字数は `node --test scripts/check/store-listing.test.mjs` が調べ、
+文言は 8 言語を同じ PR で変えます。スペイン語は、中南米向けの `es-MX` (App Store) と `android/es-419` (Google Play) にも
+同じものを置きます。言語の抜けと文字数は `node --test scripts/check/store-listing.test.mjs` が調べ、
 `scripts/kit check` にも含まれます。`copyright.txt` は、権利者の名前が決まるまで置いていません ［要決定］。
 
 文言を送るコマンドは、審査には出しません。鍵の用意は [CONTRIBUTING.md](../CONTRIBUTING.md) の「Distribute an internal beta」と同じです。
