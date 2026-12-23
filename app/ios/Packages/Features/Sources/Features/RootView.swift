@@ -94,8 +94,6 @@ public struct RootView: View {
         shownContext.flatMap { session.notifications(in: $0) }
     }
 
-    private var unread: [ReaderContext: Int]? { session.unreadNotifications(in: shownContext) }
-
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
         guard let context = shownContext else { return nil }
         if destination == .home { return session.model(of: .home, in: context) }
@@ -127,38 +125,55 @@ public struct RootView: View {
 
     @ViewBuilder private func tabContent(_ destination: TopLevelDestination) -> some View {
         if let source = readerSource(destination), let stack = readerStack(destination, in: source.context) {
-            ReaderStack(
-                source: source, session: session, navigation: stack,
-                path: readerPath(stack, of: destination, in: source.context), switchAccounts: openAccounts
-            )
+            UpdatesOnChange(of: ReaderInputs(model: source.model, navigation: stack.wrappedValue)) {
+                ReaderStack(
+                    source: source, session: session, navigation: stack,
+                    path: readerPath(stack, of: destination, in: source.context), switchAccounts: openAccounts
+                )
+            }
+            .equatable()
             .id(source.context)
         } else {
-            NavigationStack(path: socialPath(for: destination)) {
-                DestinationScreen(
-                    destination: destination, session: session, context: shownContext,
-                    signingIn: signingIn, actions: actions
-                )
-                .navigationDestination(for: SocialRoute.self, destination: socialDestination)
+            let path = socialPath(for: destination)
+            UpdatesOnChange(of: DestinationInputs(context: shownContext, path: path.wrappedValue, signingIn: signingIn))
+            {
+                NavigationStack(path: path) {
+                    DestinationScreen(
+                        destination: destination, session: session, context: shownContext,
+                        signingIn: signingIn, actions: actions
+                    )
+                    .navigationDestination(for: SocialRoute.self, destination: socialDestination)
+                }
             }
+            .equatable()
             .id(shownContext)
         }
     }
 
     private var more: some View {
         // A timeline or the notifications and what they open are values of the stack of More.
-        NavigationStack(path: overflowPath) {
-            AlignedList {
-                ForEach(layout.menu, id: \.self) { destination in
-                    NavigationLink(value: SocialRoute.tab(destination)) {
-                        Label(destination.title, systemImage: destination.systemImage)
+        let path = overflowPath
+        let menu = layout.menu
+        let badges = menu.map(badge)
+        return UpdatesOnChange(
+            of: MenuInputs(
+                context: shownContext, path: path.wrappedValue, signingIn: signingIn, layout: layout, badges: badges)
+        ) {
+            NavigationStack(path: path) {
+                AlignedList {
+                    ForEach(Array(zip(menu, badges)), id: \.0) { destination, badge in
+                        NavigationLink(value: SocialRoute.tab(destination)) {
+                            Label(destination.title, systemImage: destination.systemImage)
+                        }
+                        .badge(badge)
+                        .menuRowSeparator()
                     }
-                    .badge(badge(destination))
-                    .menuRowSeparator()
                 }
+                .navigationTitle("More")
+                .navigationDestination(for: SocialRoute.self, destination: menuDestination)
             }
-            .navigationTitle("More")
-            .navigationDestination(for: SocialRoute.self, destination: menuDestination)
         }
+        .equatable()
         .id(shownContext)
     }
 
@@ -336,11 +351,7 @@ public struct RootView: View {
                 await session.pruneIfDue()
             }
         }
-        .onChange(of: shownContext, initial: true) { _, context in
-            window.context = context
-            session.track(window)
-        }
-        .onChange(of: unread, initial: true) { _, counts in if let counts { session.showUnread?(counts) } }
+        .modifier(TracksWindow(session: session, window: window, context: shownContext))
         .onAppear {
             if let account = session.account(of: windowContext) { shownAccount = account.id }
             windowContext = shownContext
@@ -378,7 +389,8 @@ public struct RootView: View {
         .onChange(of: remainingContexts) { dropRemovedContexts() }
         .onChange(of: layout) {
             tabsChangedAt = .now
-            if savedNavigation != nil { savedNavigation = navigation.rawValue }
+            let resolved = navigation.rawValue
+            if savedNavigation != nil, savedNavigation != resolved { savedNavigation = resolved }
             openStartScreen()
         }
     }
@@ -856,6 +868,60 @@ public struct RootView: View {
         }
     }
 
+}
+
+/// Tells the session what the window shows, and the badge what is unread in every window. It reads what the windows
+/// show apart from the root, which would otherwise update every navigation stack once more on each account change.
+private struct TracksWindow: ViewModifier {
+    let session: ReaderSession
+    let window: ShownContext
+    let context: ReaderContext?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: context, initial: true) { _, context in
+                window.context = context
+                session.track(window)
+            }
+            .onChange(of: session.unreadNotifications(in: context), initial: true) { _, counts in
+                if let counts { session.showUnread?(counts) }
+            }
+    }
+}
+
+/// Content that is made again only when `value` changes, which holds everything it takes from the root. Changing the
+/// account makes the root several times in one update, and SwiftUI drops the third update of a navigation stack in one.
+private struct UpdatesOnChange<Value: Equatable, Content: View>: View, Equatable {
+    let value: Value
+    let content: () -> Content
+
+    init(of value: Value, @ViewBuilder content: @escaping () -> Content) {
+        self.value = value
+        self.content = content
+    }
+
+    var body: some View { content() }
+
+    static func == (one: Self, other: Self) -> Bool { one.value == other.value }
+}
+
+private struct ReaderInputs: Equatable {
+    let model: ObjectIdentifier
+    let navigation: PostNavigation
+}
+
+private struct DestinationInputs: Equatable {
+    let context: ReaderContext?
+    let path: [SocialRoute]
+    let signingIn: String?
+}
+
+private struct MenuInputs: Equatable {
+    let context: ReaderContext?
+    let path: [SocialRoute]
+    let signingIn: String?
+    let layout: NavigationLayout
+    let badges: [Int]
 }
 
 /// The label of a tab. Its symbol's accessible name is the tab's title, not the symbol's name.
