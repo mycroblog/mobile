@@ -4,6 +4,7 @@
     import API
     import Features
     import Foundation
+    import SwiftUI
 
     /// Answers every request to `https://social.example` from a recording. The launch arguments name it:
     /// `-storeRecording <file>`, `-storeArt <folder of the pictures>`, `-storeScene <scene>` and
@@ -48,6 +49,24 @@
             case "notifications": .notifications
             case "profile": .profile
             default: fatalError("There is no scene \(scene).")
+            }
+        }
+
+        /// Shows no window before the account of the scene is signed in: the launch before left one with the same ID, and
+        /// a window that opens on it would stay where that one was.
+        struct Curtain: ViewModifier {
+            let launch: Task<Void, Never>
+            @State private var isOpen = !RecordedMy.isPlaying
+
+            func body(content: Content) -> some View {
+                if isOpen {
+                    content
+                } else {
+                    Color.clear.task {
+                        await launch.value
+                        isOpen = true
+                    }
+                }
             }
         }
 

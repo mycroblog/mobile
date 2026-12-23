@@ -69,6 +69,9 @@ struct MycroblogApp: App {
                     refresh()
                     await delegate.outbox?.resumeShares()
                 }
+                #if DEBUG
+                    .modifier(RecordedMy.Curtain(launch: launch))
+                #endif
         }
     }
 

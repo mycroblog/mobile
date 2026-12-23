@@ -59,7 +59,7 @@ struct ProfileScreen: View {
                             .clipped()
                             .accessibilityHidden(true)
                     }
-                    AccountLabel(account: profile.account)
+                    AccountLabel(account: profile.account).accessibilityIdentifier("profile-\(id)")
                     if profile.account.remoteProfile {
                         Text("This server may have only some of this account’s posts.").font(.caption)
                         if let url = profile.account.url { Link("View Original Profile", destination: url) }

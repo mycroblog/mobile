@@ -18,6 +18,7 @@ const RELATIONSHIPS = '/api/v1/accounts/relationships';
  * of its path: the scenes read only first pages.
  */
 export const pathsOf = ({ me, thread, room, event }) => [
+  '/.well-known/oauth-authorization-server',
   '/api/v1/instance',
   '/api/v1/accounts/verify_credentials',
   '/api/v1/preferences',

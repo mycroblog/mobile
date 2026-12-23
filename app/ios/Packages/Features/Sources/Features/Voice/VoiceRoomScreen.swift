@@ -220,6 +220,7 @@ struct VoiceRoomContent: View {
                         ListenerRow(member: member, model: model)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("listener-\(member.id)")
                     .menuRowSeparator()
                 }
             }
