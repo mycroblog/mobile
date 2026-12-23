@@ -27,3 +27,4 @@ app/ios/MycroblogBeta.xcodeproj/
 play-service-account.json
 app/ios/MycroblogBeta.yml
 app/ios/MycroblogBeta.entitlements
+.wrangler/

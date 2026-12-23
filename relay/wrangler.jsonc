@@ -1,6 +1,6 @@
 // The Worker of the push relay (ADR-0005 §3, §9). It answers only mobile.mycroblog.dev/push/*: the rest of the host is
-// the Worker mobile-site, which serves the sign-in documents (ADR-0004 §4). Secrets are set with wrangler secret put:
-// APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT (src/config.ts). CONTRIBUTING.md says how to deploy.
+// the Worker mobile-site, which serves the sign-in documents (ADR-0004 §4). The Relay workflow deploys it with
+// its secrets APNS_PRIVATE_KEY, APNS_KEY_ID and FCM_SERVICE_ACCOUNT (src/config.ts, deploy/deploy.ts).
 {
   "name": "mobile-relay",
   "main": "src/worker.ts",
@@ -15,6 +15,7 @@
   "vars": {
     "ORIGIN": "https://mobile.mycroblog.dev",
     "APNS_ORIGIN": "https://api.push.apple.com",
+    "APNS_TEAM_ID": "WWCT3WSFQR",
     "APNS_TOPIC": "dev.mycroblog.app",
     "FCM_ORIGIN": "https://fcm.googleapis.com",
     "OAUTH_TOKEN_URL": "https://oauth2.googleapis.com/token"
