@@ -66,7 +66,7 @@ targets:
         buildPhase: resources
       - path: ../../shared/emoji/UnicodeLicense.txt
         buildPhase: resources
-      # The privacy manifest: the app reads and writes its own user defaults (the chosen server).
+      # The privacy manifest: what leaves the device for the push relay, and why the app uses the APIs that Apple asks about.
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
       - target: MycroblogNotificationService
@@ -95,6 +95,9 @@ targets:
         # The keys INFOPLIST_KEY_ cannot set: plain http to the local my (localhost, 127.0.0.1) and to no other host.
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: mycroblog
+        # HTTPS, web push and the encrypted media of WebRTC use standard algorithms only. Those of WebRTC are not the
+        # ones of iOS, so a release in France needs a declaration there, uploaded to App Store Connect, and YES here.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
