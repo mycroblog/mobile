@@ -53,8 +53,10 @@ export function createFcmForwarder(config: FcmConfig, fetcher: Fetch, now: () =>
     async forward(message: PushMessage): Promise<ForwardResult> {
       let data = messageData(message, true);
       if (byteLength(JSON.stringify(data)) > FCM_MAX_DATA) data = messageData(message, false);
-      // No collapse key for the Topic: FCM keeps messages of only four keys for an unreachable device (ADR-0005 §7).
-      const android = { priority: message.quiet ? "NORMAL" : "HIGH", ttl: `${message.ttl}s` };
+      // FCM keeps messages of only four keys for an unreachable device, so the Topic is no key, and what shows nothing
+      // has the only one (ADR-0005 §7).
+      const ttl = `${message.ttl}s`;
+      const android = message.quiet ? { priority: "NORMAL", ttl, collapse_key: "quiet" } : { priority: "HIGH", ttl };
 
       let response: Response;
       try {

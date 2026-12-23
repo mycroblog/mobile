@@ -247,14 +247,16 @@ describe("FCM: the header mapping", () => {
     expect(fcmMessage(h.fcmRequests()[0]).data.quiet).toBeUndefined();
   });
 
-  test("a low Urgency is of normal priority and says that it is quiet, also without its body", async () => {
+  test("a low Urgency is of normal priority with the one collapse key, and says that it is quiet, also without its body", async () => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "fcm");
-    await push(h, registration, { sender, headers: { urgency: "low" } });
-    expect(fcmMessage(h.fcmRequests()[0]).android).toEqual({ priority: "NORMAL", ttl: "60s" });
+    await push(h, registration, { sender, headers: { urgency: "low", topic: "notifications_read" } });
+    const quiet = { priority: "NORMAL", ttl: "60s", collapse_key: "quiet" };
+    expect(fcmMessage(h.fcmRequests()[0]).android).toEqual(quiet);
     expect(fcmMessage(h.fcmRequests()[0]).data.quiet).toBe("true");
     await push(h, registration, { sender, body: randomBytes(MAX_BODY_BYTES), headers: { urgency: "low" } });
     expect(fcmMessage(h.fcmRequests()[1]).data).toEqual({ registration: registration.id, quiet: "true" });
+    expect(fcmMessage(h.fcmRequests()[1]).android).toEqual(quiet);
   });
 
   test("TTL 0 is 0s, and a long TTL is capped", async () => {

@@ -69,7 +69,7 @@
 - それ以外の送信は、`Urgency` のないものも含めて、利用者に見える通知になる。優先度は高くする。
 - 表示しない送信は、届くことを当てにしない。iOS は回数を絞り、強制終了したアプリには届けない ([Apple](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app)、2026-12-23 確認)。
 - `TTL` は、APNs と FCM の有効期限に写す。ただし APNs では、表示しない送信を保管させない。APNs は、オフラインの端末のために 1 つのアプリの通知を 1 件しか保管しないので ([Apple](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)、2026-12-23 確認)、見える通知を押し出しうるからである。
-- `Topic` は、APNs の、同じ通知をまとめる鍵に写す。FCM にはまとめる鍵を送らない。FCM は、届かない端末のために鍵を 4 種類までしか保管せず、どれが残るかも決まっていないので ([Firebase](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types)、2026-12-23 確認)、通知ごとに違う `Topic` を写すと、通知が失われるからである。鍵のない送信は 100 件まで保管される。同じ通知が 2 度届いたときは、本文から通知の ID が分かれば、アプリが前の表示を置き換える。
+- `Topic` は、APNs の、同じ通知をまとめる鍵に写す。FCM には、表示しない送信に限り、固定のまとめる鍵を 1 つ送る。表示しない送信は最新の 1 件で足り、溜まっても、見える通知の保管の枠を使わないためである。見える通知には、まとめる鍵を送らない。FCM は、届かない端末のために鍵を 4 種類までしか保管せず、どれが残るかも決まっていないので ([Firebase](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types)、2026-12-23 確認)、通知ごとに違う `Topic` を写すと、通知が失われるからである。鍵のない送信は 100 件まで保管される。同じ通知が 2 度届いたときは、本文から通知の ID が分かれば、アプリが前の表示を置き換える。
 
 ### 8. 通知を切った利用者の購読
 
