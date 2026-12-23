@@ -1,4 +1,6 @@
-// The sign-in documents of mobile.mycroblog.dev (ADR-0004 §4), fixed in the Worker.
+// The sign-in documents of mobile.mycroblog.dev (ADR-0004 §4), fixed in the Worker, and the page of the apps.
+import { languageAt, languageOf, page } from "./page.mjs";
+
 const HOST = "https://mobile.mycroblog.dev";
 const APP_ID = "WWCT3WSFQR.dev.mycroblog.app";
 const PACKAGE = "dev.mycroblog.app";
@@ -52,6 +54,21 @@ export default {
     if (pathname === "/oauth/callback") {
       return new Response(callbackPage, {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+    const language = pathname === "/" ? languageOf(request.headers.get("accept-language")) : languageAt(pathname);
+    if (language) {
+      return new Response(page(language), {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "content-language": language,
+          "cache-control": "public, max-age=300",
+          "content-security-policy":
+            "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          vary: "accept-language",
+        },
       });
     }
     return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain" } });
