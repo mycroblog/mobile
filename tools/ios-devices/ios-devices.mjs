@@ -1,0 +1,257 @@
+// The devices of the Ad Hoc distribution: their registration with Apple, and the profiles that name them, which the Beta
+// workflow reads from Secret Manager. Keys and profiles stay in memory, and are never printed.
+import { execFileSync } from 'node:child_process';
+import { sign } from 'node:crypto';
+
+const HELP = `Usage: scripts/ios-devices <command> [arguments]
+
+  list                        Print the registered devices, and which of them the profiles in use name.
+  add <name> <udid> [<name> <udid> ...]
+                              Register devices, then make new Ad Hoc profiles of the app and its extensions with every
+                              enabled iPhone and iPad, and add them to Secret Manager. Apple counts a registered device
+                              against the yearly limit even after it is disabled. Running it again completes a run
+                              that failed, and changes nothing after one that did not.
+  help                        Print this.
+
+It needs gcloud, logged in with an account that may read and add the secrets of the project mycroblog. To use another
+account than the active one of gcloud, set CLOUDSDK_CORE_ACCOUNT.
+`;
+
+const API = 'https://api.appstoreconnect.apple.com';
+const PROJECT = 'mycroblog';
+const APP = 'dev.mycroblog.app';
+const PROFILES = {
+  [APP]: 'mobile-ios-adhoc-app-profile',
+  [`${APP}.share`]: 'mobile-ios-adhoc-share-profile',
+  [`${APP}.notification-service`]: 'mobile-ios-adhoc-notification-profile',
+};
+const CLASSES = ['IPHONE', 'IPAD', 'IPOD'];
+
+class Refusal extends Error {}
+
+const realDeps = {
+  fetch: (url, init) => fetch(url, init),
+  gcloud: (args, input) =>
+    execFileSync('gcloud', args, { input, encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['pipe', 'pipe', 'pipe'] }),
+  now: () => new Date(),
+  print: (line) => console.log(line),
+  complain: (line) => console.error(line),
+};
+
+function gcloud(deps, args, input) {
+  try {
+    return deps.gcloud([...args, `--project=${PROJECT}`], input);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Refusal('gcloud is not installed: https://cloud.google.com/sdk/docs/install');
+    const said = String(error.stderr ?? '').trim() || error.message;
+    throw new Refusal(`${said}\nLog in with an account that may use the secrets (scripts/ios-devices help).`);
+  }
+}
+
+/** The latest version of a secret. As base64url, because gcloud damages binary data on the standard output. */
+function readSecret(deps, secret) {
+  const args = ['secrets', 'versions', 'access', 'latest', `--secret=${secret}`, '--format=get(payload.data)'];
+  return Buffer.from(gcloud(deps, args).trim(), 'base64url');
+}
+
+function connect(deps) {
+  const [key, id, issuer] = ['mobile-asc-key', 'mobile-asc-key-id', 'mobile-asc-issuer-id'].map((secret) =>
+    readSecret(deps, secret).toString('utf8').trim(),
+  );
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+  // A token lives for 20 minutes at most, and each request makes its own.
+  function token() {
+    const now = Math.floor(deps.now().getTime() / 1000);
+    const text = `${part({ alg: 'ES256', kid: id, typ: 'JWT' })}.${part({ iss: issuer, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' })}`;
+    return `${text}.${sign('sha256', Buffer.from(text), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+  }
+
+  async function request(method, path, data) {
+    const response = await deps.fetch(path.startsWith(API) ? path : API + path, {
+      method,
+      headers: { authorization: `Bearer ${token()}`, ...(data && { 'content-type': 'application/json' }) },
+      body: data && JSON.stringify({ data }),
+      signal: AbortSignal.timeout(60_000),
+    }).catch((error) => {
+      throw new Refusal(`Apple did not answer: ${error.cause?.message ?? error.message}. Run the same command again.`);
+    });
+    const text = await response.text();
+    if (response.ok) return text ? JSON.parse(text) : null;
+    let reasons = [];
+    try {
+      reasons = JSON.parse(text).errors.map((error) => error.detail ?? error.title);
+    } catch {
+      // Not an answer of the API itself.
+    }
+    if (response.status === 403) reasons.push('The API key needs a role that may manage certificates and profiles.');
+    throw new Refusal(`Apple refused ${method} ${path.split('?')[0]} (${response.status}): ${reasons.join(' ')}`);
+  }
+
+  async function all(path) {
+    const found = [];
+    for (let next = path; next; ) {
+      const page = await request('GET', next);
+      found.push(...page.data);
+      next = page.links?.next;
+      if (next && !next.startsWith(`${API}/`)) throw new Refusal('Apple named a next page on another server.');
+    }
+    return found;
+  }
+
+  return { request, all };
+}
+
+/** What a profile says. It is a signed message that holds a property list as plain text. */
+export function parseProfile(content) {
+  const text = content.toString('latin1');
+  const list = (key, tag) => {
+    const array = text.match(new RegExp(`<key>${key}</key>\\s*<array>(.*?)</array>`, 's'))?.[1] ?? '';
+    return [...array.matchAll(new RegExp(`<${tag}>(.*?)</${tag}>`, 'gs'))].map((match) => match[1].replace(/\s/g, ''));
+  };
+  return {
+    devices: list('ProvisionedDevices', 'string').map(fold),
+    certificates: list('DeveloperCertificates', 'data'),
+    groups: list('com.apple.security.application-groups', 'string'),
+    push: /<key>aps-environment<\/key>\s*<string>production<\/string>/.test(text),
+  };
+}
+
+const fold = (udid) => udid.toUpperCase();
+const enabled = (device) => device.attributes.status === 'ENABLED';
+const names = (profile, devices) => devices.every((device) => profile.devices.includes(fold(device.attributes.udid)));
+
+async function registered(apple) {
+  const devices = await apple.all('/v1/devices?limit=200');
+  return devices.filter((device) => CLASSES.includes(device.attributes.deviceClass));
+}
+
+const inUse = (deps) =>
+  Object.fromEntries(Object.entries(PROFILES).map(([id, secret]) => [id, parseProfile(readSecret(deps, secret))]));
+
+async function list(deps) {
+  const devices = await registered(connect(deps));
+  const profiles = Object.values(inUse(deps));
+  for (const device of devices) {
+    const { name, udid, model, deviceClass, status } = device.attributes;
+    const state = !enabled(device)
+      ? status.toLowerCase()
+      : profiles.every((profile) => names(profile, [device]))
+        ? 'in the profiles'
+        : 'not in the profiles';
+    deps.print([udid, name, model ?? deviceClass, state].join('\t'));
+  }
+}
+
+function parseDevices(args) {
+  if (args.length === 0 || args.length % 2) throw new Refusal('add takes a name and a UDID for each device.');
+  const wanted = [];
+  for (let i = 0; i < args.length; i += 2) {
+    const [name, udid] = [args[i].trim(), args[i + 1].trim()];
+    if (!name) throw new Refusal(`The device ${udid} needs a name.`);
+    if (!/^([0-9a-f]{40}|[0-9a-f]{8}-[0-9a-f]{16})$/i.test(udid)) {
+      throw new Refusal(`"${udid}" is not a UDID: 40 hexadecimal digits, or 8 and 16 with a hyphen between.`);
+    }
+    if (wanted.some((other) => fold(other.udid) === fold(udid))) throw new Refusal(`${udid} is there twice.`);
+    wanted.push({ name, udid });
+  }
+  return wanted;
+}
+
+/** The bundle ID and the profiles made for it by this command or by fastlane, as Apple knows them. */
+async function bundle(apple, id) {
+  const found = await apple.all(`/v1/bundleIds?limit=200&filter[identifier]=${id}`);
+  const match = found.find((one) => one.attributes.identifier === id);
+  if (!match) throw new Refusal(`Apple has no bundle ID ${id}.`);
+  return match.id;
+}
+
+const profileName = (id) => `${id} AdHoc`;
+const isOurs = (profile, id) =>
+  profile.attributes.name === profileName(id) || profile.attributes.name.startsWith(`${profileName(id)} `);
+
+async function add(deps, args) {
+  const wanted = parseDevices(args);
+  const apple = connect(deps);
+  // Before anything changes: a login that may not read the secrets, or a certificate that is gone, stops here.
+  const current = inUse(deps);
+  const certificates = await apple.all('/v1/certificates?limit=200');
+  const certificate = certificates.find((one) => current[APP].certificates.includes(one.attributes.certificateContent));
+  if (!certificate) throw new Refusal('Apple no longer has the certificate of the profile in use. Make a new one first.');
+
+  const before = await registered(apple);
+  for (const { udid } of wanted) {
+    const known = before.find((device) => fold(device.attributes.udid) === fold(udid));
+    if (known && !enabled(known)) {
+      throw new Refusal(`${udid} is registered but ${known.attributes.status.toLowerCase()}: see developer.apple.com.`);
+    }
+  }
+  for (const { name, udid } of wanted) {
+    if (before.some((device) => fold(device.attributes.udid) === fold(udid))) {
+      deps.print(`${udid} is registered already.`);
+    } else {
+      await apple.request('POST', '/v1/devices', { type: 'devices', attributes: { name, udid, platform: 'IOS' } });
+      deps.print(`Registered ${name} (${udid}).`);
+    }
+  }
+
+  const devices = (await registered(apple)).filter(enabled);
+  const waiting = wanted.filter(({ udid }) => !devices.some((device) => fold(device.attributes.udid) === fold(udid)));
+  if (waiting.length) {
+    const which = waiting.map(({ udid }) => udid).join(', ');
+    throw new Refusal(`Apple has not enabled ${which} yet. Run the same command again later.`);
+  }
+  if (Object.values(current).every((profile) => names(profile, devices))) {
+    deps.print('The profiles in use name every enabled device. Nothing to do.');
+    return;
+  }
+
+  const old = await apple.all('/v1/profiles?limit=200&filter[profileType]=IOS_APP_ADHOC');
+  const stamp = deps.now().toISOString().replace(/\D/g, '').slice(0, 14);
+  const link = (type, id) => ({ type, id });
+  const made = [];
+  for (const id of Object.keys(PROFILES)) {
+    const created = await apple.request('POST', '/v1/profiles', {
+      type: 'profiles',
+      attributes: { name: `${profileName(id)} ${stamp}`, profileType: 'IOS_APP_ADHOC' },
+      relationships: {
+        bundleId: { data: link('bundleIds', await bundle(apple, id)) },
+        certificates: { data: [link('certificates', certificate.id)] },
+        devices: { data: devices.map((device) => link('devices', device.id)) },
+      },
+    });
+    const content = Buffer.from(created.data.attributes.profileContent, 'base64');
+    const profile = parseProfile(content);
+    const group = `group.${APP}`;
+    if (!names(profile, devices)) throw new Refusal(`The new profile of ${id} lacks a device. The old ones stay in use.`);
+    if (!profile.groups.includes(group)) {
+      throw new Refusal(`The new profile of ${id} lacks the App Group ${group}. The old ones stay in use.`);
+    }
+    made.push({ id, content, profile });
+  }
+  for (const { id, content } of made) {
+    gcloud(deps, ['secrets', 'versions', 'add', PROFILES[id], '--data-file=-'], content);
+    deps.print(`${PROFILES[id]}: a new version with ${devices.length} devices.`);
+  }
+  // Nothing reads the old ones any more.
+  for (const profile of old.filter((one) => Object.keys(PROFILES).some((id) => isOurs(one, id)))) {
+    await apple.request('DELETE', `/v1/profiles/${profile.id}`);
+  }
+  if (!made[0].profile.push) deps.print('The profile of the app does not allow push notifications (IOS_BETA_PUSH).');
+  deps.print('Done. The devices can install the next build that the Beta workflow sends to Firebase.');
+}
+
+export async function main(args, deps = realDeps) {
+  const [command, ...rest] = args;
+  try {
+    if (command === 'list' && rest.length === 0) await list(deps);
+    else if (command === 'add') await add(deps, rest);
+    else if (['help', '--help', '-h'].includes(command)) deps.print(HELP);
+    else throw new Refusal(HELP);
+    return 0;
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    deps.complain(`ios-devices: ${error.message}`);
+    return 1;
+  }
+}

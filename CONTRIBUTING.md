@@ -218,8 +218,8 @@ build reads `PLAY_SERVICE_ACCOUNT_PATH`.
 - **Firebase** takes no key: the workflow logs in with the same OIDC token. Both environments have the variables
   `FIREBASE_APP_ID`, `FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`; mycroblog/infra manages the
   last two. The provider is also the one of the login to Secret Manager, for every destination. iOS signs with the
-  Ad Hoc profiles, and every other destination with those of the App Store. A new device needs new profiles and a new
-  build. The certificate of the Android keystore must be in assetlinks.json for sign-in.
+  Ad Hoc profiles, and every other destination with those of the App Store. A new device needs new profiles, which
+  `scripts/ios-devices` makes (below), and a new build. The certificate of the Android keystore must be in assetlinks.json for sign-in.
 - **TestFlight** uses an Apple Distribution certificate with its private key in a password-protected P12.
   Create App Store profiles for `dev.mycroblog.app`, `dev.mycroblog.app.share` and
   `dev.mycroblog.app.notification-service`, respectively. All three use `group.dev.mycroblog.app`.
@@ -233,6 +233,20 @@ build reads `PLAY_SERVICE_ACCOUNT_PATH`.
   Compare the **Play app signing certificate** SHA-256 with
   [assetlinks.json](https://mobile.mycroblog.dev/.well-known/assetlinks.json) before testing sign-in.
   Include the Play fingerprint alongside existing fingerprints if it differs.
+
+An iPhone or iPad installs a build from Firebase only when the Ad Hoc profiles name it. Firebase tells the UDID of a
+tester's device by mail and in its console. This registers the device, makes new profiles and adds them to Secret
+Manager; run **Beta** with a new build number afterwards:
+
+```bash
+scripts/ios-devices list
+scripts/ios-devices add "NAME" UDID
+```
+
+It needs no Mac, only Node.js and `gcloud`, logged in with an account that may read and add the secrets of `mycroblog`
+(`CLOUDSDK_CORE_ACCOUNT` picks another account than the active one). The App Store Connect key in Secret Manager must
+be a team key whose role may manage certificates and profiles. A UDID identifies a person's device: keep it out of
+issues, pull requests and commits.
 
 The login files on `mobile.mycroblog.dev` come from `site/`, independent of the push relay (ADR-0004 §4).
 The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`

@@ -1,0 +1,6 @@
+#!/usr/bin/env node
+// Registers the iPhones and iPads that a build of Firebase App Distribution installs on.
+// Run `scripts/ios-devices help` for the commands.
+import { main } from '../tools/ios-devices/ios-devices.mjs';
+
+process.exitCode = await main(process.argv.slice(2));
