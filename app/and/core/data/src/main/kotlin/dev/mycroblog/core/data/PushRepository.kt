@@ -59,7 +59,9 @@ class PushRepository @Inject constructor(
         if (id != null) item.id == id else !item.read && alerts.any { it.value == item.type }
     }
 
+    /** Null shows nothing: for a registration this app does not have, and for a message the relay calls quiet. */
     suspend fun receive(data: Map<String, String>): ReceivedPush? {
+        if (data["quiet"] == "true") return null
         val (account, subscription) = registered(data["registration"] ?: return null) ?: return null
         val payload = runCatching {
             WebPush.decode(

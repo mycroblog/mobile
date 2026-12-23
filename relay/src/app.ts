@@ -138,6 +138,7 @@ export function createApp(deps: Dependencies): Hono {
       token: registration.token,
       ttl,
       topic,
+      quiet: isQuiet(c.req.header("urgency")),
       contentEncoding: c.req.header("content-encoding")?.trim() || null,
       body,
       encryption: c.req.header("encryption")?.trim() || null,
@@ -161,6 +162,11 @@ export function createApp(deps: Dependencies): Hono {
   });
 
   return app;
+}
+
+/** RFC 8030 §5.3: a missing or unknown Urgency is normal. */
+function isQuiet(urgency: string | undefined): boolean {
+  return ["low", "very-low"].includes(urgency?.trim().toLowerCase() ?? "");
 }
 
 /** The IPv4 address, or the /64 network of an IPv6 address: one device has as many addresses of it as it likes. */

@@ -1,5 +1,5 @@
 // Forwarding (ADR-0005 §4, §6, §7): the ciphertext as it arrived when it fits, else only the registration ID; any
-// Content-Encoding carried with its headers; high priority whatever Urgency says, TTL to the expiry, Topic to the
+// Content-Encoding carried with its headers; high priority, or nothing shown for a low Urgency; TTL to the expiry, Topic to the
 // collapse key; and the provider tokens, verified on the fake side with the keys the test generated.
 import { describe, expect, test } from "bun:test";
 import { APNS_ALERT_LOC_KEY, APNS_MAX_PAYLOAD } from "../src/apns";
@@ -134,7 +134,7 @@ describe("APNs: the header mapping", () => {
   test("sends an alert of high priority to the token, the expiry from TTL, the collapse ID from Topic", async () => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "apns");
-    const headers = { ttl: "172800", topic: "0193b0c27e1a7b3c9d2e4f5a6b7c8d9e", urgency: "very-low" };
+    const headers = { ttl: "172800", topic: "0193b0c27e1a7b3c9d2e4f5a6b7c8d9e", urgency: "normal" };
     const response = await push(h, registration, { sender, headers });
     expect(response.status).toBe(201);
     expect(response.headers.get("ttl")).toBe("172800");
@@ -149,11 +149,27 @@ describe("APNs: the header mapping", () => {
     expect(request?.headers.get("content-type")).toStartWith("application/json");
   });
 
-  test.each(["very-low", "low", "normal", "high"])("Urgency %s is still priority 10", async (urgency) => {
+  test.each(["normal", "high", "urgent", ""])("Urgency %p is an alert of priority 10", async (urgency) => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "apns");
     expect((await push(h, registration, { sender, headers: { urgency } })).status).toBe(201);
     expect(h.apnsRequests()[0]?.headers.get("apns-priority")).toBe("10");
+    expect(apnsData(h.apnsRequests()[0]).quiet).toBeUndefined();
+  });
+
+  test.each(["low", "very-low", "Low"])("Urgency %s is a background notification that is not kept", async (urgency) => {
+    const h = await harness();
+    const { sender, registration } = await subscribed(h, "apns");
+    const response = await push(h, registration, { sender, body: everyByte, headers: { ttl: "172800", urgency } });
+    expect(response.status).toBe(201);
+    const [request] = h.apnsRequests();
+    expect(request?.headers.get("apns-push-type")).toBe("background");
+    expect(request?.headers.get("apns-priority")).toBe("5");
+    expect(request?.headers.get("apns-expiration")).toBe("0");
+    const { aps, ...data } = json(request as Recorded);
+    expect(aps).toEqual({ "content-available": 1 });
+    expect(data).toMatchObject({ registration: registration.id, quiet: "true", encoding: "aes128gcm" });
+    expect(fromB64url((data as Data).body ?? "")).toEqual(everyByte);
   });
 
   test("TTL 0 is expiration 0, and no Topic sends no collapse ID", async () => {
@@ -210,7 +226,7 @@ describe("FCM: the header mapping", () => {
   test("sends the token's message of high priority, the ttl from TTL, the collapse key from Topic", async () => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "fcm");
-    const headers = { ttl: "172800", topic: "0193b0c27e1a7b3c9d2e4f5a6b7c8d9e", urgency: "very-low" };
+    const headers = { ttl: "172800", topic: "0193b0c27e1a7b3c9d2e4f5a6b7c8d9e", urgency: "normal" };
     const response = await push(h, registration, { sender, headers });
     expect(response.status).toBe(201);
     expect(response.headers.get("ttl")).toBe("172800");
@@ -227,11 +243,22 @@ describe("FCM: the header mapping", () => {
     for (const value of Object.values(message.data)) expect(value).toBeString();
   });
 
-  test.each(["very-low", "low", "normal"])("Urgency %s is still HIGH", async (urgency) => {
+  test.each(["normal", "high"])("Urgency %s is HIGH", async (urgency) => {
     const h = await harness();
     const { sender, registration } = await subscribed(h, "fcm");
     await push(h, registration, { sender, headers: { urgency } });
     expect(fcmMessage(h.fcmRequests()[0]).android.priority).toBe("HIGH");
+    expect(fcmMessage(h.fcmRequests()[0]).data.quiet).toBeUndefined();
+  });
+
+  test("a low Urgency is of normal priority and says that it is quiet, also without its body", async () => {
+    const h = await harness();
+    const { sender, registration } = await subscribed(h, "fcm");
+    await push(h, registration, { sender, headers: { urgency: "low" } });
+    expect(fcmMessage(h.fcmRequests()[0]).android).toEqual({ priority: "NORMAL", ttl: "60s" });
+    expect(fcmMessage(h.fcmRequests()[0]).data.quiet).toBe("true");
+    await push(h, registration, { sender, body: randomBytes(MAX_BODY_BYTES), headers: { urgency: "low" } });
+    expect(fcmMessage(h.fcmRequests()[1]).data).toEqual({ registration: registration.id, quiet: "true" });
   });
 
   test("TTL 0 is 0s, no Topic sends no collapse key, and a long TTL is capped", async () => {

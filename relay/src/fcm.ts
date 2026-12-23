@@ -53,7 +53,7 @@ export function createFcmForwarder(config: FcmConfig, fetcher: Fetch, now: () =>
     async forward(message: PushMessage): Promise<ForwardResult> {
       let data = messageData(message, true);
       if (byteLength(JSON.stringify(data)) > FCM_MAX_DATA) data = messageData(message, false);
-      const android: Record<string, string> = { priority: "HIGH", ttl: `${message.ttl}s` };
+      const android: Record<string, string> = { priority: message.quiet ? "NORMAL" : "HIGH", ttl: `${message.ttl}s` };
       if (message.topic) android.collapse_key = message.topic;
 
       let response: Response;

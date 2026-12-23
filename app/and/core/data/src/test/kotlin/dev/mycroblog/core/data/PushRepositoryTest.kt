@@ -170,6 +170,7 @@ class PushRepositoryTest {
             push.receive(data + mapOf("body" to "bad", "encoding" to "aes128gcm")),
         )
         assertNull(push.receive(mapOf("registration" to "unknown")))
+        assertNull(push.receive(data + ("quiet" to "true")))
         accounts.signOut(bob)
         assertNull(push.receive(data))
         assertEquals(listOf("reg2"), removed)
