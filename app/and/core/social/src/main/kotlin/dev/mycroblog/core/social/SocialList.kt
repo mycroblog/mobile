@@ -183,6 +183,7 @@ fun FeedPost(
                 { choices -> model.vote(context, item.post, choices) }
             },
             onOpenVoice = actions?.voice?.takeIf { controls != null },
+            onOpenLink = if (controls != null && actions != null) actions::open else null,
         )
     }
     if (showDivider) HorizontalDivider()

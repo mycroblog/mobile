@@ -113,6 +113,7 @@ import dev.mycroblog.feature.notifications.impl.notificationsEntries
 import dev.mycroblog.feature.notifications.impl.open
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.profile.impl.profileEntries
+import dev.mycroblog.feature.search.api.HashtagKey
 import dev.mycroblog.feature.search.impl.searchEntries
 import dev.mycroblog.feature.settings.api.AppSettingsShortcutKey
 import dev.mycroblog.feature.settings.api.ChooseServerKey
@@ -505,6 +506,7 @@ private fun ContextRoot(
                     }
                 },
                 profile = { state.navigate(AccountProfileKey(it)) },
+                hashtag = { state.navigate(HashtagKey(it)) },
                 voice = { state.navigate(VoiceRoomKey(it)) },
                 reselected = state.reselections,
             )

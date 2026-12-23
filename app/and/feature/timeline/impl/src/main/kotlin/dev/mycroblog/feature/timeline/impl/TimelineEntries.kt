@@ -83,6 +83,7 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onOpenVoice = { navigate(VoiceRoomKey(it)) },
             onOpenBoard = { navigate(EventBoardKey(it)) },
             onOpenProfile = { navigate(AccountProfileKey(it)) },
+            onOpenHashtag = { navigate(dev.mycroblog.feature.search.api.HashtagKey(it)) },
             onOpenPost = { postId -> navigate(ThreadKey(key.context, postId)) },
             onOpenMedia = { postId, index -> navigate(MediaViewerKey(key.context, postId, index)) },
             onBack = back,

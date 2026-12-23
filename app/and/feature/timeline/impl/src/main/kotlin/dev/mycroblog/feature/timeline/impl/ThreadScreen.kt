@@ -55,6 +55,7 @@ import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
 import dev.mycroblog.core.designsystem.post.PostItem
 import dev.mycroblog.core.designsystem.readingColumn
+import dev.mycroblog.core.model.PostLink
 import dev.mycroblog.core.model.PostVisibility
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ThreadFailure
@@ -76,6 +77,7 @@ internal fun ThreadRoute(
     onQuote: (String, PostVisibility?) -> Unit,
     onEdit: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenHashtag: (String) -> Unit,
     onOpenBoard: (String) -> Unit,
     onOpenVoice: (String) -> Unit,
     onOpenPost: (String) -> Unit,
@@ -120,6 +122,16 @@ internal fun ThreadRoute(
             }
         },
         onProfile = onOpenProfile.takeIf { context.accountId != null },
+        onOpenLink = if (context.accountId == null) {
+            null
+        } else {
+            { link ->
+                when (link) {
+                    is PostLink.Profile -> onOpenProfile(link.accountId)
+                    is PostLink.Hashtag -> onOpenHashtag(link.name)
+                }
+            }
+        },
         inlineActions = if (context.accountId == null) {
             null
         } else {
@@ -191,6 +203,7 @@ fun ThreadScreen(
     onOpenVoice: ((String) -> Unit)? = null,
     inlineActions: (@Composable (ThreadPost, contentOpen: Boolean) -> Unit)? = null,
     onProfile: ((String) -> Unit)? = null,
+    onOpenLink: ((PostLink) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -239,6 +252,7 @@ fun ThreadScreen(
                         onOpenVoice,
                         inlineActions,
                         onProfile,
+                        onOpenLink,
                     )
                 }
             }
@@ -260,6 +274,7 @@ private fun ThreadPosts(
     onOpenVoice: ((String) -> Unit)?,
     inlineActions: (@Composable (ThreadPost, Boolean) -> Unit)?,
     onProfile: ((String) -> Unit)?,
+    onOpenLink: ((PostLink) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
     // The list starts once at the post opened, once the thread above it is known; after that it keeps its scroll.
@@ -294,6 +309,7 @@ private fun ThreadPosts(
                     ThreadItem(
                         inlineActions = inlineActions,
                         onProfile = onProfile,
+                        onOpenLink = onOpenLink,
                         item = item,
                         contentOpen = item.id in uiState.openContent,
                         mediaShown = item.id in uiState.shownMedia,
@@ -316,6 +332,7 @@ private fun ThreadPosts(
 @Composable
 private fun ThreadItem(
     onProfile: ((String) -> Unit)?,
+    onOpenLink: ((PostLink) -> Unit)?,
     inlineActions: (@Composable (ThreadPost, Boolean) -> Unit)?,
     item: ThreadPost,
     contentOpen: Boolean,
@@ -357,6 +374,7 @@ private fun ThreadItem(
             inlineActions = if (inlineActions == null) null else ({ inlineActions(item, contentOpen) }),
             onVote = onVote?.let { vote -> { choices -> vote(item, choices) } },
             onOpenVoice = onOpenVoice,
+            onOpenLink = onOpenLink,
             article = item.post.post.article?.takeIf { focused }?.let {
                 { ArticleBody(item.post.post) { index -> onOpenMedia(id, index) } }
             },

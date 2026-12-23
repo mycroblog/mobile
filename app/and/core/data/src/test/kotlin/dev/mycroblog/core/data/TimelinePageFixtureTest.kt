@@ -5,7 +5,9 @@ import dev.mycroblog.core.api.models.StatusPage
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
 import dev.mycroblog.core.model.PostCounts
+import dev.mycroblog.core.model.PostLink
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.inApp
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -112,6 +114,16 @@ class TimelinePageFixtureTest {
                 failures.joinToString("\n"),
             0,
             failures.size,
+        )
+    }
+
+    @Test
+    fun aMentionLeadsToTheAccountTheServerNames() {
+        val post = posts.map { it.post }.single { it.mentionLinks.isNotEmpty() }
+        val links = post.content.flatMap { it.runs }.mapNotNull { it.link }.distinct()
+        assertEquals(
+            listOf(PostLink.Profile("01890a5d-ac96-774b-bcce-b302099a0001"), PostLink.Hashtag("cats")),
+            links.map(post::inApp),
         )
     }
 

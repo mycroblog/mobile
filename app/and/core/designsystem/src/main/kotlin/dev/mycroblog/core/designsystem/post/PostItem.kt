@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,8 +63,11 @@ import dev.mycroblog.core.designsystem.R
 import dev.mycroblog.core.designsystem.relativeTime
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.ContentRun
+import dev.mycroblog.core.model.PostLink
+import dev.mycroblog.core.model.RunLink
 import dev.mycroblog.core.model.TextRun
 import dev.mycroblog.core.model.TimelinePost
+import dev.mycroblog.core.model.inApp
 
 /**
  * A post as every list of posts shows it (#41): who boosted it, its author and time, its content warning, its content
@@ -79,7 +83,8 @@ import dev.mycroblog.core.model.TimelinePost
  * level to accessibility services, which do not see its indent.
  *
  * A poll can be answered with [onVote], and a voice room is entered with [onOpenVoice]. The focused article shows its
- * body in [article]. The counts stand beside the [inlineActions], which draw them; without any, they have their line.
+ * body in [article]. A mention or a hashtag in the text opens with [onOpenLink]; every other link, and all without
+ * it, opens through the LocalUriHandler. The counts stand beside the [inlineActions], which draw them; without any, they have their line.
  */
 @Composable
 fun PostItem(
@@ -98,6 +103,7 @@ fun PostItem(
     inlineActions: (@Composable () -> Unit)? = null,
     onVote: ((List<Int>) -> Unit)? = null,
     onOpenVoice: ((String) -> Unit)? = null,
+    onOpenLink: ((PostLink) -> Unit)? = null,
     article: (@Composable () -> Unit)? = null,
 ) {
     val filter = post.post.filterLabel
@@ -139,7 +145,7 @@ fun PostItem(
                 if (articleSummary != null) {
                     ArticleHeading(articleSummary, open.takeIf { article == null })
                 } else if (post.content.isNotEmpty()) {
-                    Content(post, open)
+                    WithLinks(post, onOpenLink) { Content(post, open) }
                 }
                 post.post.poll?.let { PollBlock(it, onVote) }
                 post.post.voiceRoom?.let { VoiceRoomRow(it, onOpenVoice) }
@@ -157,7 +163,7 @@ fun PostItem(
                         onOpen = onOpenMedia,
                     )
                 }
-                article?.invoke()
+                article?.let { WithLinks(post, onOpenLink, it) }
                 if (post.omittedMediaCount > 0) {
                     Text(
                         text = pluralStringResource(
@@ -363,10 +369,26 @@ private fun UnshownContent(url: String?) {
     }
 }
 
+/** Has the text in [content] open the links of [post] with [onOpenLink] where the app can show what they lead to. */
+@Composable
+private fun WithLinks(post: TimelinePost, onOpenLink: ((PostLink) -> Unit)?, content: @Composable () -> Unit) {
+    val browser = LocalUriHandler.current
+    val current by rememberUpdatedState(onOpenLink)
+    val open = remember(browser, post.post) {
+        { link: RunLink ->
+            val target = post.post.inApp(link)
+            val inApp = current
+            if (target == null || inApp == null) browser.openUri(link.href) else inApp(target)
+        }
+    }
+    CompositionLocalProvider(LocalOpenLink provides open, content = content)
+}
+
 @Composable
 private fun Content(post: TimelinePost, open: OpenAction?) {
     val colors = postTextColors()
-    val text = remember(post.content, colors) { postAnnotatedString(post.content, colors) }
+    val openLink = LocalOpenLink.current
+    val text = remember(post.content, colors, openLink) { postAnnotatedString(post.content, colors, openLink) }
     // Its own element for accessibility services, which offer its links. It is as wide as the post, so that a
     // paragraph aligns to the start of its own direction: a right-to-left paragraph to the right.
     Text(

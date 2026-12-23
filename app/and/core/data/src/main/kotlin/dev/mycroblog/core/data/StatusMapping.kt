@@ -144,6 +144,7 @@ private fun Status.toPostRecord(includeQuote: Boolean = true): PostRecord {
         quoteState = preview?.state,
         rules = interactionPolicy?.postRules().orEmpty(),
         mentionedHandles = mentions.associate { it.id.toString() to "@${it.acct}" },
+        mentionLinks = mentions.associate { it.url.toString() to it.id.toString() },
         poll = poll?.let { ballot ->
             PostPoll(
                 ballot.id.toString(),
