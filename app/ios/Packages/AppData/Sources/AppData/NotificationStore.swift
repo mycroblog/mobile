@@ -83,7 +83,7 @@ extension TimelineStore {
     func receive(_ item: ServerNotification, in context: ReaderContext) async throws {
         let (posts, accounts) = try Self.records(of: [item])
         let row = try Self.columns(of: item)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             guard try !Self.notificationIDs(db, in: context).contains(item.id) else { return }
             try replace(db, posts: posts, accounts: accounts, in: context)
             if journal.holds(item.id, notification: item, for: Self.notificationList, in: context) { return }
@@ -109,7 +109,7 @@ extension TimelineStore {
         _ page: NotificationPage, than cursor: String, asked: Int, in context: ReaderContext
     ) async throws {
         let (posts, accounts) = try Self.records(of: page.items)
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             let state = try String.fetchOne(
                 db, sql: "SELECT olderCursor FROM notificationState WHERE context = ?", arguments: [context.key])
             guard state == cursor else { return }
@@ -135,7 +135,7 @@ extension TimelineStore {
     ) async throws {
         let (posts, accounts) = try Self.records(of: page.items)
         let list = Self.notificationList
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             try replace(db, posts: posts, accounts: accounts, asked: asked, in: context)
             guard !journal.isNewer(.order(list), than: asked, in: context) else { return }
             journal.answered(.order(list), asked: asked, in: context)
@@ -235,7 +235,7 @@ extension TimelineStore {
     }
 
     func removeNotifications(_ ids: [String], in context: ReaderContext) async throws {
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             for id in ids {
                 try db.execute(
                     sql: "DELETE FROM notification WHERE context = ? AND id = ?", arguments: [context.key, id])
@@ -246,7 +246,7 @@ extension TimelineStore {
 
     func setNotifications(_ ids: [String], read: Bool, in context: ReaderContext) async throws {
         guard !ids.isEmpty else { return }
-        try await writer.write { [self] db in
+        try await transaction { [self] db in
             for id in ids {
                 try db.execute(
                     sql: "UPDATE notification SET isRead = ? WHERE context = ? AND id = ?",
@@ -258,7 +258,7 @@ extension TimelineStore {
 
     /// Writes the marker of an event, or with `asked` that of the answer to a request made then.
     func markNotifications(_ marker: NotificationMarker, asked: Int? = nil, in context: ReaderContext) async throws {
-        try await writer.write { [self] db in try mark(db, marker, asked: asked, in: context) }
+        try await transaction { [self] db in try mark(db, marker, asked: asked, in: context) }
     }
 
     private func mark(_ db: Database, _ marker: NotificationMarker, asked: Int?, in context: ReaderContext) throws {

@@ -57,6 +57,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -291,7 +293,7 @@ class AccountRepository @Inject constructor(
     /** Finish an in-flight write before sign-out clears the context. Later events must not recreate it. */
     internal suspend fun writeIfSignedIn(context: ReaderContext, write: suspend () -> Unit) {
         sessionsLock.withLock {
-            if (accounts.first().any { it.context == context && !it.needsSignIn }) write()
+            if (accounts.first().any { it.context == context && !it.needsSignIn }) whole(write)
         }
     }
 
@@ -551,8 +553,17 @@ internal fun ApiPreferences.displayOptions() = DisplayOptions(
     languages = timelineLanguages,
 )
 
+/**
+ * A write that has begun ends, also when the screen that asked for it is gone: the database would undo a cancelled one,
+ * and the journal would go on saying that it was written.
+ */
+private suspend fun whole(write: suspend () -> Unit) {
+    currentCoroutineContext().ensureActive()
+    withContext(NonCancellable) { write() }
+}
+
 internal suspend fun AccountRepository?.writeForContext(context: ReaderContext, write: suspend () -> Unit) {
-    if (this == null || context.accountId == null) write() else writeIfSignedIn(context, write)
+    if (this == null || context.accountId == null) whole(write) else writeIfSignedIn(context, write)
 }
 
 internal fun resolveSelection(accounts: List<SignedInAccount>, reader: Reader?, key: String?): ShownContext {
