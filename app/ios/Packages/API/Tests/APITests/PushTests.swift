@@ -37,6 +37,24 @@ struct PushTests {
         #expect(removed.sent.first?.request.method == .delete)
     }
 
+    @Test func aSubscriptionAsksToBeToldOfReadsAndSaysWhetherItIs() async throws {
+        for (member, told) in [
+            (#","notifications_read":true"#, true), (#","notifications_read":false"#, false), ("", nil),
+        ]
+            as [(String, Bool?)]
+        {
+            let json = #"{"id":"server-id","endpoint":"\#(endpoint)","alerts":[],"server_key":"vapid"\#(member)}"#
+            let transport = StubTransport(status: .ok, contentType: "application/json", body: Data(json.utf8))
+            let subscription = try await APIClient(origin: origin, transport: transport)
+                .subscribe(endpoint: endpoint, keys: WebPushKeys(), alerts: ["mention"])
+            #expect(subscription.tellsReads == told)
+        }
+        let request = Components.Schemas.PushSubscriptionRequest(
+            endpoint: endpoint, keys: .init(p256dh: "", auth: ""), alerts: [], notificationsRead: true)
+        let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any]
+        #expect(sent?["notifications_read"] as? Bool == true)
+    }
+
     @Test func aServerThatTakesFewerTypesIsAskedForThoseItTakes() async throws {
         let types = PushTopic.allCases.flatMap(\.kinds).map(\.rawValue)
         let answer = #"{"id":"server-id","endpoint":"\#(endpoint)","alerts":[],"server_key":"vapid"}"#

@@ -34,6 +34,24 @@ data class WebPushPayload(
     val lang: String? = null,
 )
 
+/** What was read on another device: everything up to [lastReadId], and [ids]. */
+@Serializable
+data class ReadElsewhere(
+    private val type: String,
+    @SerialName("last_read_id") private val lastReadId: String? = null,
+    private val ids: List<String> = emptyList(),
+) {
+    init {
+        require(type == "notifications_read")
+    }
+
+    /** The IDs are UUIDs of version 7, whose text is in the order of their time. */
+    fun covers(id: String): Boolean {
+        val one = id.lowercase()
+        return (lastReadId != null && one <= lastReadId.lowercase()) || ids.any { it.equals(one, ignoreCase = true) }
+    }
+}
+
 object WebPush {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -50,6 +68,9 @@ object WebPush {
         json.decodeFromString<WebPushPayload>(plaintext.decodeToString(throwOnInvalidSequence = true)).also {
             require(it.notificationId.isNotBlank() && it.title.isNotBlank())
         }
+
+    fun decodeRead(plaintext: ByteArray): ReadElsewhere =
+        json.decodeFromString<ReadElsewhere>(plaintext.decodeToString(throwOnInvalidSequence = true))
 
     /** One authenticated record per delivery, RFC 8291 §§3–4 and draft-ietf-webpush-encryption-04 §§3–4. */
     fun decrypt(

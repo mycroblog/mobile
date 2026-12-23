@@ -15,14 +15,18 @@ final class NotificationsModel {
     private(set) var refused: Set<String> = []
     /// The tap on an alert whose notification is about to open over the list. The reader has not come for the list.
     var openingAlert: UUID?
+    /// Told what the store holds as read, each time that changes.
+    @ObservationIgnored private let onRead: (Set<String>) -> Void
+    @ObservationIgnored private var read: Set<String> = []
     @ObservationIgnored private let sync: any ReaderSync
     private var failedLoadingOlder = false
     @ObservationIgnored private var reading: Set<String> = []
     /// The notification through which all were read last.
     @ObservationIgnored private var through: String?
 
-    init(context: ReaderContext, sync: any ReaderSync) {
+    init(context: ReaderContext, sync: any ReaderSync, onRead: @escaping (Set<String>) -> Void = { _ in }) {
         self.context = context
+        self.onRead = onRead
         self.sync = sync
     }
 
@@ -33,6 +37,11 @@ final class NotificationsModel {
                 guard !Task.isCancelled else { return }
                 snapshot = value
                 if unreadCount != value.unreadCount { unreadCount = value.unreadCount }
+                let read = Set(value.items.filter(\.isRead).map(\.id))
+                if self.read != read {
+                    self.read = read
+                    onRead(read)
+                }
                 let needsInitialPage = !hasReadStore && !value.wasLoaded
                 if !hasReadStore { hasReadStore = true }
                 if needsInitialPage { await refresh() }

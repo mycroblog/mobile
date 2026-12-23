@@ -49,6 +49,12 @@ public actor UnreadBadge {
         await publish()
     }
 
+    /// Takes what a message says is unread of `account`. A window that shows the account tells its own count next.
+    public func receive(_ unread: Int, of account: SignedInAccount) async {
+        try? counts.save(unread, of: account)
+        await show(counts.total(of: accounts()) ?? 0)
+    }
+
     private func read(_ account: SignedInAccount) async {
         guard let unread = try? await count(account) else { return }
         // A window may have opened the account meanwhile, and follows it better.

@@ -3,6 +3,13 @@ import Domain
 import Foundation
 import UserNotifications
 
+/// A push that shows nothing, copied out of what the system hands over.
+public struct QuietPush: Sendable {
+    let message: PushMessage
+
+    public init(userInfo: [AnyHashable: Any]) { message = PushMessage(userInfo: userInfo) }
+}
+
 /// One writer for the app's push registrations. The APNs token is requested at launch and never saved.
 public actor PushSubscriptions {
     private let accounts: AccountManager
@@ -28,6 +35,39 @@ public actor PushSubscriptions {
 
     public nonisolated func destination(for registration: String) -> ReaderContext? {
         registry.account(for: registration, among: accounts.accounts())?.context
+    }
+
+    /// Takes the notifications away that a message says were read on another device, and returns how many of which
+    /// account are left unread. Nil for a message that says something else.
+    public nonisolated func receive(_ push: QuietPush) async -> (unread: Int, account: SignedInAccount)? {
+        let message = push.message
+        guard let account = registry.account(for: message.registration, among: accounts.accounts()),
+            let read = message.readElsewhere(for: account, registry: registry)
+        else { return nil }
+        await Self.remove(of: message.registration) { read.covers($0) }
+        return (read.unreadCount, account)
+    }
+
+    /// Takes the notifications `read` away, which the account of `context` has read in the app. The server sends no
+    /// message about those, and one about another device may not have arrived.
+    public nonisolated func remove(_ read: Set<String>, in context: ReaderContext) async {
+        guard !read.isEmpty, let account = accounts.accounts().first(where: { $0.context == context }),
+            let id = try? registry.registration(for: account)?.relay.id
+        else { return }
+        await Self.remove(of: id) { read.contains($0) }
+    }
+
+    /// The system removes them later and does not tell when. Asking for the rest after it gives it the time, before the
+    /// app is suspended again.
+    private static func remove(of registration: String, where isRead: (String) -> Bool) async {
+        let center = UNUserNotificationCenter.current()
+        let requests = await center.deliveredNotifications().map(\.request).filter {
+            $0.content.userInfo["registration"] as? String == registration
+                && ($0.content.userInfo["notificationID"] as? String).map(isRead) == true
+        }
+        guard !requests.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: requests.map(\.identifier))
+        _ = await center.deliveredNotifications()
     }
 
     /// On return from Settings, and whenever the set of signed-in accounts or of chosen topics changes.
@@ -101,7 +141,7 @@ public actor PushSubscriptions {
                 let subscription = try await client.pushSubscription()
                 guard isCurrent(account, token: token) else { return }
                 if subscription?.endpoint == entry.relay.endpoint, subscription?.serverKey == entry.vapidKey,
-                    entry.alerts == topics.alerts
+                    entry.alerts == topics.alerts, subscription?.tellsReads != false
                 {
                     return
                 }

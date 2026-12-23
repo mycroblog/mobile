@@ -43,6 +43,9 @@ class PushRepositoryTest {
     /** The types that the server says it sends, or null while it has no subscription. */
     private var subscribed: List<String>? = null
     private var most = 128
+
+    /** Whether the server tells of reads elsewhere, or null for a server that does not know of them. */
+    private var reads: Boolean? = null
     private val scheduler = object : PushScheduler {
         override fun synchronize() = Unit
         override fun cancel(registrationId: String) {
@@ -94,6 +97,7 @@ class PushRepositoryTest {
                 assertTrue(body.contains("mention"))
                 val types = Json.parseToJsonElement(body).jsonObject.getValue("alerts").jsonArray
                 if (types.size > most) return@MockEngine respond("", HttpStatusCode.UnprocessableEntity)
+                assertTrue(body.contains(""""notifications_read":true"""))
                 respond(
                     """{"id":"${FakeMy.id(1)}","endpoint":"$endpoint","alerts":[],"server_key":"server"}""",
                     headers = json,
@@ -106,7 +110,9 @@ class PushRepositoryTest {
                 subscribed?.let {
                     val types = Json.encodeToString(it)
                     respond(
-                        """{"id":"${FakeMy.id(1)}","endpoint":"$endpoint","alerts":$types,"server_key":"server"}""",
+                        """{"id":"${FakeMy.id(1)}","endpoint":"$endpoint","alerts":$types${
+                            reads?.let { read -> ""","notifications_read":$read""" }.orEmpty()
+                        },"server_key":"server"}""",
                         headers = json,
                     )
                 } ?: respond("", HttpStatusCode.NotFound)
@@ -215,6 +221,19 @@ class PushRepositoryTest {
         assertTrue(push.synchronize("device-token"))
         assertEquals(List(2) { "GET /api/v1/push/subscription" }, calls)
         assertEquals(2, registrations)
+    }
+
+    @Test
+    fun aSubscriptionThatIsNotToldOfReadsElsewhereIsReplacedWhereTheServerCan() = runBlocking {
+        assertTrue(push.synchronize("device-token"))
+        subscribed = alerts.map { it.value }
+        for ((offered, puts) in listOf(false to 2, true to 0, null to 0)) {
+            reads = offered
+            calls.clear()
+            assertTrue(push.synchronize("device-token"))
+            assertEquals(puts, calls.count { it == "PUT /api/v1/push/subscription" })
+        }
+        assertEquals("reg1", push.registration(alice.context))
     }
 
     @Test

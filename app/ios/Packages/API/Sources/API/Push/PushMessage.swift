@@ -24,6 +24,8 @@ public struct PushMessage: Sendable {
         public let sentence: String
         /// What it is about: the text of the post, behind its warning, or the name of the event or room.
         public var excerpt: String?
+        /// How many notifications of the account are unread now, when the message says so.
+        var unread: Int?
     }
 
     /// A missing body means that the entire encrypted message didn't fit in APNs.
@@ -33,13 +35,10 @@ public struct PushMessage: Sendable {
     ) async throws -> Alert? {
         guard let entry = try registry.registration(for: account), entry.relay.id == registration else { return nil }
         if let body {
-            guard let encoding else { return nil }
-            let data = try entry.keys.decrypt(
-                body: body, encoding: encoding, encryption: encryption, cryptoKey: cryptoKey)
-            let payload = try JSONDecoder().decode(WebPushPayload.self, from: data)
+            let payload = try JSONDecoder().decode(WebPushPayload.self, from: decrypt(body, with: entry.keys))
             let title = payload.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return nil }
-            return Alert(id: payload.notificationID, sentence: title)
+            return Alert(id: payload.notificationID, sentence: title, unread: payload.unreadCount)
         }
         guard let client = try Self.client(for: account, credentials: credentials) else { return nil }
         let types = (entry.alerts ?? []).compactMap(Components.Schemas.NotificationType.init(rawValue:))
@@ -48,6 +47,19 @@ public struct PushMessage: Sendable {
         guard case .ok(let response) = page, let value = try response.body.json.value2.items.first, !value.read
         else { return nil }
         return Self.alert(for: ServerNotification(value))
+    }
+
+    /// What this message says was read on another device, or nil when it says something else.
+    public func readElsewhere(for account: SignedInAccount, registry: PushRegistry) -> ReadElsewhere? {
+        guard let body, let entry = try? registry.registration(for: account), entry.relay.id == registration,
+            let data = try? decrypt(body, with: entry.keys)
+        else { return nil }
+        return try? JSONDecoder().decode(ReadElsewhere.self, from: data)
+    }
+
+    private func decrypt(_ body: String, with keys: WebPushKeys) throws -> Data {
+        guard let encoding else { throw PushFormat.invalid }
+        return try keys.decrypt(body: body, encoding: encoding, encryption: encryption, cryptoKey: cryptoKey)
     }
 
     /// `alert` with what it is about, read from the server while the token is valid.
@@ -63,7 +75,8 @@ public struct PushMessage: Sendable {
     }
 
     /// The number for the app icon once this message has arrived, or nil when it is unknown: the unread notifications of
-    /// `accounts` together. The server is asked about `account` while the token is valid; later, `alert` is one more.
+    /// `accounts` together. When the message does not count those of `account`, the server is asked while the token is
+    /// valid; later, `alert` is one more.
     public func unread(
         with alert: Alert, for account: SignedInAccount, among accounts: [SignedInAccount],
         counts: UnreadCounts = UnreadCounts(), credentials: CredentialStore = CredentialStore()
@@ -77,7 +90,9 @@ public struct PushMessage: Sendable {
         client: APIClient?
     ) async -> Int? {
         do {
-            if let marker = try? await client?.notificationMarker() {
+            if let unread = alert.unread {
+                try counts.save(unread, of: account)
+            } else if let marker = try? await client?.notificationMarker() {
                 try counts.save(marker.unreadCount, of: account)
             } else {
                 try counts.add(alert.id, of: account)

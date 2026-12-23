@@ -45,6 +45,15 @@ struct UnreadCountsTests {
         #expect(transport.sent.map(\.operationID) == ["getNotificationMarker"])
     }
 
+    @Test func theCountInTheMessageNeedsNoToken() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try counts.save(4, of: two)
+        let alert = PushMessage.Alert(id: "n1", sentence: "Hello", unread: 7)
+        let total = await PushMessage.unread(
+            with: alert, for: one, among: [one, two], counts: counts, client: nil)
+        #expect(total == 11)
+    }
+
     @Test func withoutATokenOrAnAnswerThePushIsOneMoreAndOneSentAgainIsNot() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         #expect(await unread("n1", client: nil) == nil)

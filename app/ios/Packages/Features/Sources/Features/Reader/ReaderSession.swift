@@ -118,6 +118,8 @@ public final class ReaderSession {
     public var pushTopicsChanged: (() -> Void)?
     /// Shows how many notifications of the accounts on the screen wait to be read, outside the app.
     public var showUnread: (([ReaderContext: Int]) -> Void)?
+    /// Told which stored notifications of an account are read, to take them away outside the app.
+    public var showRead: ((Set<String>, ReaderContext) -> Void)?
     /// What the user decided about notifications, or nil in a build that receives none.
     public var pushPermission: PushPermission?
     /// Whether the drafts and unsent posts of this device could not be opened, which leaves nothing to post with.
@@ -417,7 +419,7 @@ public final class ReaderSession {
         guard let account = account(of: context), !account.needsSignIn else { return nil }
         if let model = notificationModels[context] { return model }
         guard let sync = accountManager?.sync(of: account) else { return nil }
-        let model = NotificationsModel(context: context, sync: sync)
+        let model = NotificationsModel(context: context, sync: sync) { [weak self] in self?.showRead?($0, context) }
         notificationModels[context] = model
         return model
     }

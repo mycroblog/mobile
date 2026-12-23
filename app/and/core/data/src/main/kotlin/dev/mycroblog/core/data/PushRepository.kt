@@ -8,6 +8,7 @@ import dev.mycroblog.core.api.models.NotificationType
 import dev.mycroblog.core.api.models.PushSubscriptionKeys
 import dev.mycroblog.core.api.models.PushSubscriptionRequest
 import dev.mycroblog.core.model.NotificationItem
+import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SignedInAccount
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -63,19 +64,26 @@ class PushRepository @Inject constructor(
     suspend fun receive(data: Map<String, String>): ReceivedPush? {
         if (data["quiet"] == "true") return null
         val (account, subscription) = registered(data["registration"] ?: return null) ?: return null
-        val payload = runCatching {
-            WebPush.decode(
-                WebPush.decrypt(
-                    subscription.keys,
-                    data.getValue("body"),
-                    data.getValue("encoding"),
-                    data["encryption"],
-                    data["cryptoKey"],
-                ),
-            )
-        }.getOrNull()
+        val payload = runCatching { WebPush.decode(subscription.open(data)) }.getOrNull()
         return ReceivedPush(account, payload?.notificationId, payload?.title?.takeIf { it.isNotBlank() }, payload?.type)
     }
+
+    /** What a quiet message tells to be read, for the registration that it names. */
+    suspend fun read(data: Map<String, String>): ReadElsewhere? {
+        if (data["quiet"] != "true") return null
+        val (_, subscription) = registered(data["registration"] ?: return null) ?: return null
+        return runCatching { WebPush.decodeRead(subscription.open(data)) }.getOrNull()
+    }
+
+    private fun Subscription.open(data: Map<String, String>): ByteArray = WebPush.decrypt(
+        keys,
+        data.getValue("body"),
+        data.getValue("encoding"),
+        data["encryption"],
+        data["cryptoKey"],
+    )
+
+    suspend fun registration(context: ReaderContext): String? = store.state().subscriptions[context.key]?.relay?.id
 
     /** Null token means system notifications are off. A failed token lookup must retry instead. */
     suspend fun synchronize(token: String?): Boolean = syncing.withLock {
@@ -177,7 +185,9 @@ class PushRepository @Inject constructor(
                     val same = existing.data.endpoint.toString() == current.relay.endpoint
                     // The set of types grows with the app, and an earlier version subscribed with its own.
                     val types = existing.data.alerts.toSet() == alerts.toSet()
-                    if (same && types && existing.data.serverKey == current.serverKey) {
+                    // A server that does not tell of reads elsewhere leaves this out.
+                    val reads = existing.data.notificationsRead != false
+                    if (same && types && reads && existing.data.serverKey == current.serverKey) {
                         return existing.data.serverKey
                     }
                 }
@@ -188,8 +198,9 @@ class PushRepository @Inject constructor(
             encoder.encodeToString(current.keys.publicKey),
             encoder.encodeToString(current.keys.authSecret),
         )
-        suspend fun put(types: List<NotificationType>) =
-            server.putPushSubscription(PushSubscriptionRequest(current.relay.endpoint, keys, types))
+        suspend fun put(types: List<NotificationType>) = server.putPushSubscription(
+            PushSubscriptionRequest(current.relay.endpoint, keys, types, notificationsRead = true),
+        )
         var result = put(alerts)
         if (((result as? NetworkResult.Failure)?.error as? NetworkError.Http)?.statusCode == 422) {
             result = put(alerts - laterAlerts)
