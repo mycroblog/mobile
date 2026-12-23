@@ -1,5 +1,6 @@
 package dev.mycroblog.core.api.models
 
+import kotlin.Boolean
 import kotlin.String
 import kotlin.collections.List
 import kotlinx.serialization.SerialName
@@ -26,4 +27,13 @@ public data class PushSubscriptionRequest(
    */
   @SerialName("alerts")
   public val alerts: List<NotificationType>,
+  /**
+   * Whether to push a message when the user reads notifications on another device, whatever
+   * `alerts` names; false when omitted, also when the subscription had it. The message tells the
+   * state that the stream event `notifications_read` tells, once for the reads of a few seconds
+   * and with `Urgency: low`; the reads of this grant are not told. Offered while
+   * `Instance.features` lists `web_push_notifications_read`.
+   */
+  @SerialName("notifications_read")
+  public val notificationsRead: Boolean? = null,
 )

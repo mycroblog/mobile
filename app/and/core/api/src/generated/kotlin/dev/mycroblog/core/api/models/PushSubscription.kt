@@ -2,6 +2,7 @@ package dev.mycroblog.core.api.models
 
 import java.net.URI
 import java.util.UUID
+import kotlin.Boolean
 import kotlin.String
 import kotlin.collections.List
 import kotlinx.serialization.Contextual
@@ -30,6 +31,11 @@ public data class PushSubscription(
    */
   @SerialName("alerts")
   public val alerts: List<NotificationType>,
+  /**
+   * Whether a message is pushed when the user reads notifications on another device.
+   */
+  @SerialName("notifications_read")
+  public val notificationsRead: Boolean? = null,
   /**
    * The instance's VAPID public key now. When it differs from the key the browser
    * subscribed with, the subscription receives nothing; subscribe again.

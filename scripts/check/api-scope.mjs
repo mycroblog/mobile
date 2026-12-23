@@ -279,6 +279,22 @@ export function scopedDocument(document, ids = operations) {
   return { ...document, paths, components };
 }
 
+// Members that the document requires of an answer and servers of an earlier release leave out. The clients read an answer
+// without them as one that says nothing about them.
+const later = { PushSubscription: ['notifications_read'] };
+
+/** Makes the members `names` of each schema optional. One that the document does not require fails, to be removed here. */
+export function optionalMembers(document, names = later) {
+  const schemas = { ...document.components.schemas };
+  for (const [schema, members] of Object.entries(names)) {
+    const required = schemas[schema]?.required ?? [];
+    const unknown = members.filter((name) => !required.includes(name));
+    if (unknown.length) throw new Error(`Not required of ${schema}: ${unknown.join(', ')}`);
+    schemas[schema] = { ...schemas[schema], required: required.filter((name) => !members.includes(name)) };
+  }
+  return { ...document, components: { ...document.components, schemas } };
+}
+
 /** Gives each enum the value that a client reads one it does not know as. The Android generator adds its own. */
 export function openEnums(value) {
   if (!value || typeof value !== 'object') return value;
@@ -290,6 +306,6 @@ export function openEnums(value) {
 
 if (import.meta.main) {
   const source = Bun.YAML.parse(await Bun.file(new URL('../../shared/api/openapi.yaml', import.meta.url)).text());
-  const document = scopedDocument(source);
+  const document = optionalMembers(scopedDocument(source));
   process.stdout.write(JSON.stringify(process.argv.includes('--open-enums') ? openEnums(document) : document));
 }

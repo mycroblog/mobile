@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openEnums, scopedDocument } from './api-scope.mjs';
+import { openEnums, optionalMembers, scopedDocument } from './api-scope.mjs';
 
 const ref = (name) => ({ $ref: '#/components/schemas/' + name });
 const source = {
@@ -46,4 +46,12 @@ test('an open enum has the value that one the app does not know is read as, and 
   opened.properties.kind.enum.push('UNRECOGNIZED');
   assert.deepEqual(openEnums(schema), opened);
   assert.deepEqual(schema.properties.kind.enum, ['a']);
+});
+
+test('a member that earlier servers leave out is optional, and one that is not required fails', () => {
+  const document = { components: { schemas: { Post: { required: ['id', 'new'] }, Media: { type: 'object' } } } };
+  const { schemas } = optionalMembers(document, { Post: ['new'] }).components;
+  assert.deepEqual(schemas, { Post: { required: ['id'] }, Media: { type: 'object' } });
+  assert.throws(() => optionalMembers(document, { Post: ['old'] }), /Post: old/);
+  assert.deepEqual(document.components.schemas.Post.required, ['id', 'new']);
 });
