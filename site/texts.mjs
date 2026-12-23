@@ -1,5 +1,5 @@
 // The texts of the page, by language. `en` stands in for a language that is not here.
-export const CONTACT = "ops@mycroblog.dev";
+export const CONTACT = "hello@mycroblog.dev";
 export const ISSUES = "https://github.com/mycroblog/mobile/issues";
 
 export const texts = {
