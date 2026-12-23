@@ -172,6 +172,8 @@ test('the UI test of the iOS app gets every scene of every language, with what i
   const [thread] = languages.flat().filter(({ name }) => name === 'ipad-13-pt-BR-thread');
   const after = (name) => thread.arguments[thread.arguments.indexOf(name) + 1];
   assert.deepEqual([after('-AppleLanguages'), after('-AppleLocale'), after('-storeScene')], ['(pt-BR)', 'pt_BR', 'thread']);
+  assert.deepEqual(thread.system, { language: 'pt-BR', locale: 'pt_BR' });
+  assert.equal(iosScenes('iphone-69', '/tmp/unrecorded.txt').flat().some(({ system }) => system), false);
   assert.ok(existsSync(after('-storeRecording')) && existsSync(after('-storeArt')));
 });
 
