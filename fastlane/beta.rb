@@ -72,11 +72,31 @@ module Beta
   end
 
   IOS = File.join(ROOT, "app/ios")
-  PROFILES = {
-    "Mycroblog" => "IOS_APP_PROFILE_PATH",
-    "MycroblogShare" => "IOS_SHARE_PROFILE_PATH",
-    "MycroblogNotificationService" => "IOS_NOTIFICATION_PROFILE_PATH"
+  # The signed bundles, by target: the variable of the profile, without the kind, and the place in the IPA.
+  BUNDLES = {
+    "Mycroblog" => ["APP", "Payload/Mycroblog.app"],
+    "MycroblogShare" => ["SHARE", "Payload/Mycroblog.app/PlugIns/MycroblogShare.appex"],
+    "MycroblogNotificationService" =>
+      ["NOTIFICATION", "Payload/Mycroblog.app/PlugIns/MycroblogNotificationService.appex"]
   }.freeze
+  # The kinds of profiles that each lane signs with. The first one signs the archive as well.
+  KINDS = { "package_beta" => %i[appstore], "beta" => %i[appstore], "firebase" => %i[adhoc],
+            "both" => %i[appstore adhoc] }.freeze
+
+  def self.profile_key(kind, target)
+    "IOS_#{kind.upcase}_#{BUNDLES.fetch(target).first}_PROFILE"
+  end
+
+  # Sends a build to each place. One that fails does not keep the build from the others, and still fails the run.
+  def self.send_to(places)
+    failed = places.filter_map do |name, upload|
+      upload.call
+      nil
+    rescue StandardError => error
+      "#{name}: #{error.message}"
+    end
+    raise "Not sent to #{failed.join("; ")}" unless failed.empty?
+  end
 
   def self.ios_entitlements(push:)
     require "plist"
@@ -87,6 +107,14 @@ module Beta
       rights.delete("aps-environment")
     end
     rights
+  end
+
+  # The rights that the signed app has not got as they were asked for, from what codesign prints.
+  def self.lost_rights(asked, printed)
+    require "plist"
+    start = printed.index("<?xml") or return asked.keys
+    signed = Plist.parse_xml(printed[start..])
+    asked.keys.reject { |key| signed[key] == asked[key] }
   end
 
   # The log of a run is public, and the Firebase plugin prints a link there that downloads the build for an hour.
@@ -115,7 +143,7 @@ module Beta
     spec["name"] = "MycroblogBeta"
     team = spec.fetch("settings").fetch("base").fetch("DEVELOPMENT_TEAM")
     mapping = {}
-    PROFILES.each_key do |name|
+    BUNDLES.each_key do |name|
       settings = spec.fetch("targets").fetch(name).fetch("settings").fetch("base")
       id = settings.fetch("PRODUCT_BUNDLE_IDENTIFIER")
       profile = profiles.fetch(name)

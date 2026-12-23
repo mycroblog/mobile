@@ -3,17 +3,18 @@ require "tmpdir"
 require_relative "beta"
 
 platform, lane = ARGV
-abort "Invalid beta lane" unless %w[package_beta beta firebase].include?(lane)
+abort "Invalid beta lane" unless Beta::KINDS.key?(lane)
 
 files = case platform
         when "ios"
           values = { "IOS_DISTRIBUTION_P12" => "certificate.p12" }
-          Beta::PROFILES.each do |target, path|
-            values[path.delete_suffix("_PATH")] = "#{target}.mobileprovision"
+          Beta::KINDS.fetch(lane).product(Beta::BUNDLES.keys).each do |kind, target|
+            values[Beta.profile_key(kind, target)] = "#{kind}-#{target}.mobileprovision"
           end
-          values["ASC_KEY"] = "AuthKey.p8" if lane == "beta"
+          values["ASC_KEY"] = "AuthKey.p8" if %w[beta both].include?(lane)
           values
         when "android"
+          abort "Only iOS goes to both at once" if lane == "both"
           values = { "ANDROID_KEYSTORE" => "upload.keystore" }
           values["PLAY_SERVICE_ACCOUNT"] = "play-service-account.json" if lane == "beta"
           values
