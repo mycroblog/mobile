@@ -15,6 +15,12 @@ raise unless Beta.number == "42"
   expect_error(/BETA_BUILD_NUMBER/) { Beta.number }
 end
 
+names = %w[google_app_id google_api_key project_id gcm_defaultSenderId]
+settings = names.map { |name| %(<string name="#{name}" translatable="false">value</string>) }
+raise unless Beta.firebase_settings(settings.join("\n")) == settings.join("\n")
+expect_error(/google_app_id, google_api_key/) { Beta.firebase_settings(nil) }
+expect_error(/LOCAL_XML: google_api_key\z/) { Beta.firebase_settings(settings.join.sub(">value</string><string name=\"project", "></string><string name=\"project")) }
+
 ids = {
   "Mycroblog" => "dev.mycroblog.app",
   "MycroblogShare" => "dev.mycroblog.app.share",
