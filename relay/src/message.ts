@@ -9,6 +9,8 @@ export interface PushMessage {
   /** Seconds, already capped to what both APNs and FCM keep. */
   ttl: number;
   topic: string | null;
+  /** Sent with a low Urgency: the device shows nothing for it (ADR-0005 §7). */
+  quiet: boolean;
   contentEncoding: string | null;
   body: Uint8Array;
   /** The aesgcm Encryption header. */
@@ -35,10 +37,12 @@ export interface Forwarder {
 
 /**
  * The device's data: always the registration ID; with the body, also its encoding, the base64url body, and the
- * aesgcm headers. Without the body, the device fetches its notifications (ADR-0005 §4).
+ * aesgcm headers. Without the body, the device fetches its notifications (ADR-0005 §4). A quiet message says so, as the
+ * device cannot tell it by a body that it cannot read.
  */
 export function messageData(message: PushMessage, withBody: boolean): Record<string, string> {
   const data: Record<string, string> = { registration: message.registrationId };
+  if (message.quiet) data.quiet = "true";
   if (!withBody) return data;
   if (message.contentEncoding) data.encoding = message.contentEncoding;
   data.body = base64urlEncode(message.body);

@@ -1,7 +1,9 @@
 // Forwarding to APNs with token-based authentication (Apple: "Sending notification requests to APNs",
 // "Establishing a token-based connection to APNs", "Handling notification responses from APNs").
 // The payload is an alert with mutable-content, so the Notification Service Extension decrypts it; if the extension
-// fails, the alert the app localizes from APNS_ALERT_LOC_KEY shows instead (ADR-0005 §4).
+// fails, the alert the app localizes from APNS_ALERT_LOC_KEY shows instead (ADR-0005 §4). A quiet message is a background
+// notification ("Pushing background updates to your App"): it shows nothing, and APNs takes it only with priority 5. APNs
+// keeps one notification of an app for a device that is off, so a quiet one is not kept: it would replace an alert.
 
 import type { ApnsConfig } from "./config";
 import { importSigningKey, signJwt } from "./jwt";
@@ -36,9 +38,9 @@ export function createApnsForwarder(config: ApnsConfig, fetcher: Fetch, now: () 
       const headers: Record<string, string> = {
         authorization: `bearer ${await providerToken()}`,
         "apns-topic": config.topic,
-        "apns-push-type": "alert",
-        "apns-priority": "10",
-        "apns-expiration": message.ttl === 0 ? "0" : String(Math.floor(now() / 1000) + message.ttl),
+        "apns-push-type": message.quiet ? "background" : "alert",
+        "apns-priority": message.quiet ? "5" : "10",
+        "apns-expiration": message.ttl === 0 || message.quiet ? "0" : String(Math.floor(now() / 1000) + message.ttl),
         "content-type": "application/json",
       };
       if (message.topic) headers["apns-collapse-id"] = message.topic;
@@ -74,7 +76,9 @@ export function createApnsForwarder(config: ApnsConfig, fetcher: Fetch, now: () 
 
 export function apnsPayload(message: PushMessage, withBody: boolean): Record<string, unknown> {
   return {
-    aps: { alert: { "loc-key": APNS_ALERT_LOC_KEY }, sound: "default", "mutable-content": 1 },
+    aps: message.quiet
+      ? { "content-available": 1 }
+      : { alert: { "loc-key": APNS_ALERT_LOC_KEY }, sound: "default", "mutable-content": 1 },
     ...messageData(message, withBody),
   };
 }

@@ -4,9 +4,10 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 
 | File | Holds |
 | --- | --- |
-| `architecture-and-navigation.md` | Google's architecture recommendations, Navigation 3, adaptive layouts, predictive back, state saving |
-| `entry-points.md` | Shares, Direct Share, App Links, notifications and their actions |
+| `architecture-and-navigation.md` | Architecture, Navigation 3, adaptive layouts, predictive back, state saving |
+| `entry-points.md` | Shares, Direct Share, App Links, notifications, actions, badges |
 | `background-and-push.md` | WorkManager, foreground services, user-initiated transfers, FCM |
+| `fcm-delivery.md` | FCM priority, ttl, collapse keys, AndroidConfigV2 |
 | `auth-app-links.md` | assetlinks.json, App Links verification and testing, Auth Tab and Custom Tabs for OAuth sign-in |
 | `auth-testing-and-storage.md` | Auth Tab result codes, Play images and Chrome, adb reverse, UI Automator on web content, security-crypto deprecation |
 | `auth-tab-api.md` | AuthTabIntent 1.10.0 signatures and contract, launchMode, AlertDialog |
@@ -29,7 +30,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `bidi-and-talkback.md` | BidiFormatter, TextDirection, which nodes TalkBack focuses |
 | `images-links-motion.md` | Coil 3 artifacts and GIF, Custom Tabs and package visibility, Remove animations |
 | `list-detail-nav3.md` | adaptive-navigation3 ListDetailSceneStrategy, entry state, shared elements, PullToRefreshBox |
-| `list-item-touch-target.md` | Material3 ListItem trailing slot and minimum interactive size |
+| `list-item-touch-target.md` | M3 ListItem trailing slot, minimum interactive size |
 | `emoji-fonts.md` | emoji2 1.7.0 on API 35+, bundled font, replaceAll limits, Compose, emojipicker, color font formats |
 | `touch-targets.md` | Controls under 48dp: hit expansion, parent gestures, accessibility bounds, M3 button minimums |
 | `media-viewer-media3.md` | transformable zoom, immersive bars, Media3 Compose player, audio focus, repeat |
