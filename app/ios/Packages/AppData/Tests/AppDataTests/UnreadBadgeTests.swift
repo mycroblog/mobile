@@ -1,0 +1,87 @@
+import API
+import Domain
+import Foundation
+import Synchronization
+import Testing
+
+@testable import AppData
+
+/// The number on the app icon while the app runs.
+struct UnreadBadgeTests {
+    /// What the server counts, who is signed in, and what the icon was told.
+    private final class World: Sendable {
+        let accounts = Mutex<[SignedInAccount]>([])
+        let server = Mutex<[String: Int]>([:])
+        let asked = Mutex<[String]>([])
+        let icon = Mutex<Int?>(nil)
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Badge-\(UUID().uuidString)")
+        var counts: UnreadCounts { UnreadCounts(directory: folder) }
+
+        func badge() -> UnreadBadge {
+            UnreadBadge(
+                accounts: { self.accounts.withLock { $0 } },
+                count: { account in
+                    self.asked.withLock { $0.append(account.accountID) }
+                    guard let count = self.server.withLock({ $0[account.accountID] }) else {
+                        throw URLError(.notConnectedToInternet)
+                    }
+                    return count
+                },
+                counts: counts, show: { count in self.icon.withLock { $0 = count } })
+        }
+
+        deinit { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    private let one = AccountDirectoryTests.account("one")
+    private let two = AccountDirectoryTests.account("two")
+
+    @Test func theAccountsThatNoWindowShowsAreReadFromTheServer() async throws {
+        let world = World()
+        world.accounts.withLock { $0 = [one, two] }
+        world.server.withLock { $0 = ["one": 100, "two": 5] }
+        let badge = world.badge()
+        await badge.update([one.context: 2])
+        #expect(world.icon.withLock { $0 } == 2)
+        await badge.refresh()
+        #expect(world.icon.withLock { $0 } == 7)
+        #expect(world.asked.withLock { $0 } == ["two"])
+
+        // Without an answer the last count stays.
+        world.server.withLock { $0 = [:] }
+        await badge.refresh()
+        #expect(world.icon.withLock { $0 } == 7)
+
+        // The window goes to the other account, and the first one keeps what it had.
+        await badge.update([two.context: 1])
+        #expect(world.icon.withLock { $0 } == 3)
+    }
+
+    @Test func comingBackSetsTheNumberThatAPushRaised() async throws {
+        let world = World()
+        world.accounts.withLock { $0 = [one] }
+        let badge = world.badge()
+        await badge.update([one.context: 0])
+        try world.counts.add("n1", of: one)
+        world.icon.withLock { $0 = world.counts.total(of: [one]) }
+        #expect(world.icon.withLock { $0 } == 1)
+        await badge.refresh()
+        #expect(world.icon.withLock { $0 } == 0)
+    }
+
+    @Test func signingOutTakesTheAccountsPartAway() async throws {
+        let world = World()
+        world.accounts.withLock { $0 = [one, two] }
+        world.server.withLock { $0 = ["one": 3, "two": 5] }
+        let badge = world.badge()
+        await badge.refresh()
+        #expect(world.icon.withLock { $0 } == 8)
+        world.accounts.withLock { $0 = [one] }
+        await badge.refresh()
+        #expect(world.icon.withLock { $0 } == 3)
+        #expect(world.counts.total(of: [two]) == nil)
+        world.accounts.withLock { $0 = [] }
+        await badge.refresh()
+        #expect(world.icon.withLock { $0 } == 0)
+    }
+}

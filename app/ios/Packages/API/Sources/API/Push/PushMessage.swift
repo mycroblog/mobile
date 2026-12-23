@@ -62,6 +62,32 @@ public struct PushMessage: Sendable {
         return result
     }
 
+    /// The number for the app icon once this message has arrived, or nil when it is unknown: the unread notifications of
+    /// `accounts` together. The server is asked about `account` while the token is valid; later, `alert` is one more.
+    public func unread(
+        with alert: Alert, for account: SignedInAccount, among accounts: [SignedInAccount],
+        counts: UnreadCounts = UnreadCounts(), credentials: CredentialStore = CredentialStore()
+    ) async -> Int? {
+        let client = try? Self.client(for: account, credentials: credentials)
+        return await Self.unread(with: alert, for: account, among: accounts, counts: counts, client: client)
+    }
+
+    static func unread(
+        with alert: Alert, for account: SignedInAccount, among accounts: [SignedInAccount], counts: UnreadCounts,
+        client: APIClient?
+    ) async -> Int? {
+        do {
+            if let marker = try? await client?.notificationMarker() {
+                try counts.save(marker.unreadCount, of: account)
+            } else {
+                try counts.add(alert.id, of: account)
+            }
+        } catch {
+            return nil
+        }
+        return counts.total(of: accounts)
+    }
+
     /// The extension never refreshes a token (ADR-0007 §4), so an expired one reads nothing.
     private static func client(for account: SignedInAccount, credentials: CredentialStore) throws -> APIClient? {
         guard let credential = try credentials.credential(of: account.id), credential.tokens.expiresAt > .now

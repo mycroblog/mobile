@@ -93,7 +93,7 @@ public struct RootView: View {
         shownContext.flatMap { session.notifications(in: $0) }
     }
 
-    private var unread: Int? { session.unreadNotifications(in: shownContext) }
+    private var unread: [ReaderContext: Int]? { session.unreadNotifications(in: shownContext) }
 
     private func timelineModel(of destination: TopLevelDestination) -> TimelineModel? {
         guard let context = shownContext else { return nil }
@@ -364,7 +364,7 @@ public struct RootView: View {
             window.context = context
             session.track(window)
         }
-        .onChange(of: unread, initial: true) { _, count in if let count { session.showUnread?(count) } }
+        .onChange(of: unread, initial: true) { _, counts in if let counts { session.showUnread?(counts) } }
         .onAppear {
             if let account = session.account(of: windowContext) { shownAccount = account.id }
             windowContext = shownContext
