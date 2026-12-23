@@ -1,0 +1,38 @@
+{
+  "names": {
+    "hana": "Hana",
+    "leo": "Leo",
+    "mika": "Mika",
+    "noah": "Noah",
+    "sora": "Sora"
+  },
+  "note": "Bolos, gatos e longas caminhadas. Domingo é dia de forno.",
+  "rain": "Choveu o dia todo, então finalmente terminei aquele romance enorme. O que leio agora? #livros",
+  "sea": "Acordei às cinco para ver isto. Valeu a pena. #amanhecer",
+  "seaAlt": "Um veleiro no mar calmo ao nascer do sol",
+  "poll": "Pergunta séria para um sábado à tarde:",
+  "options": [
+    "Café",
+    "Chá",
+    "Os dois, sempre"
+  ],
+  "cake": "Primeiro bolo de morango da temporada, e ninguém pode dizer que está torto. #confeitaria",
+  "cakeAlt": "Um bolo de morango ao lado de uma caneca vermelha",
+  "stars": "Sábado vai ter céu limpo! Vamos subir o morro para ver as estrelas? Eu levo o telescópio. #estrelas",
+  "starsAlt": "Uma barraca e um telescópio sob um céu estrelado",
+  "replies": [
+    "Tô dentro! O chocolate quente é por minha conta.",
+    "Levo o que sobrou do bolo.",
+    "Cabe mais uma pessoa no carro?"
+  ],
+  "hello": "Chegou agora? Diga oi, o pessoal aqui é gente boa. :yay:",
+  "event": "Noite de estrelas no morro",
+  "eventText": "A gente se encontra no estacionamento e sobe junto. Traga um casaco quente e algo para sentar.\n\nSe estiver nublado, tem chocolate quente e tentamos de novo na outra semana.",
+  "place": "Morro do Observatório",
+  "address": "Estacionamento norte",
+  "room": "Chá e bate-papo",
+  "roomText": "Entre com a sua xícara e fique o quanto quiser.",
+  "room2": "Lendo juntos",
+  "room2Text": "Um capítulo por noite.",
+  "mention": "@mika seu bolo está lindo! Passa a receita?"
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A local my for the integration and UI-flow tests (ADR-0006 §1): `scripts/my.sh up` starts my's demo server, the test
 # build of bin/my with its fakes (my ADR-0015 §6) on a fresh SQLite database, seeded with its scenario (§5), and prints
-# its URL; `scripts/my.sh down` stops it; `scripts/my.sh url` prints the URL of the one running.
+# its URL; `scripts/my.sh down` stops it; `scripts/my.sh url` prints the URL of the one running. `scripts/my.sh binary`
+# builds bin/my alone and prints its path, for tools/shots, which starts servers with content of its own.
 #
 # It runs the my commit of shared/api/my-commit, so that the server speaks the API the clients were generated from: a
 # detached worktree of the my checkout (MY, default ../my next to the main checkout) in the main checkout's .tmp/my,
@@ -291,6 +292,9 @@ down_https() {
 
 case "${1:-}" in
   prepare) prepare_demo ;;
+  binary)
+    prepare_demo >&2
+    printf '%s\n' "$BINARY" ;;
   up) up ;;
   down) down ;;
   url)
@@ -303,5 +307,5 @@ case "${1:-}" in
       fail "no local my over HTTPS is running: start it with scripts/my.sh up-https."
     fi
     if [[ "$1" == url-https ]]; then https_url; else printf '%s\n' "$CERTS/ca.pem"; fi ;;
-  *) fail "usage: scripts/my.sh prepare | up | down | url | up-https | down-https | url-https | ca-https" ;;
+  *) fail "usage: scripts/my.sh prepare | binary | up | down | url | up-https | down-https | url-https | ca-https" ;;
 esac

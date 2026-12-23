@@ -97,11 +97,11 @@ require "deliver"
 require "supply"
 known = ->(options) { options.available_options.map(&:key) }
 apple = Beta.app_store({}).keys + %i[submit_for_review run_precheck_before_submit build_number skip_metadata
-                                      precheck_include_in_app_purchases]
+                                      precheck_include_in_app_purchases] + Beta::APPLE_IMAGES.keys
 raise "Unknown options of deliver" unless (apple - known.call(Deliver::Options)).empty?
 ENV["PLAY_SERVICE_ACCOUNT_PATH"] = __FILE__
 play = Beta.google_play.keys + %i[skip_upload_changelogs version_code track_promote_to track_promote_release_status
-                                   skip_upload_metadata]
+                                   skip_upload_metadata] + Beta::PLAY_IMAGES.keys
 raise "Unknown options of supply" unless (play - known.call(Supply::Options)).empty?
 ENV.delete("PLAY_SERVICE_ACCOUNT_PATH")
 locales = Deliver::Loader.language_folders(Beta::LISTING, false).map(&:basename)

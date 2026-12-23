@@ -1,0 +1,38 @@
+{
+  "names": {
+    "hana": "Hana",
+    "leo": "Leo",
+    "mika": "Mika",
+    "noah": "Noah",
+    "sora": "Sora"
+  },
+  "note": "Cakes, cats and long walks. I bake on Sundays.",
+  "rain": "Rain all day, so I finally finished that thick novel. What should I read next? #books",
+  "sea": "Up at five for this. Worth it. #morning",
+  "seaAlt": "A sailing boat on a calm sea at sunrise",
+  "poll": "Serious question for a Saturday afternoon:",
+  "options": [
+    "Coffee",
+    "Tea",
+    "Both, always"
+  ],
+  "cake": "First strawberry cake of the season, and nobody is allowed to say it leans. #baking",
+  "cakeAlt": "A strawberry cake next to a red mug",
+  "stars": "Clear skies on Saturday! Let’s go up the hill and watch the stars. I’ll bring the telescope. #stargazing",
+  "starsAlt": "A tent and a telescope under a sky full of stars",
+  "replies": [
+    "I’m in! Hot chocolate is on me.",
+    "I’ll bring what is left of the cake.",
+    "Is there room for one more in the car?"
+  ],
+  "hello": "New here? Say hello, we are a friendly bunch. :yay:",
+  "event": "Stargazing on the hill",
+  "eventText": "We meet at the car park and walk up together. Bring a warm jacket and something to sit on.\n\nIf it is cloudy, we have hot chocolate and try again next week.",
+  "place": "Observatory Hill",
+  "address": "North car park",
+  "room": "Tea and small talk",
+  "roomText": "Come in, bring a cup, stay as long as you like.",
+  "room2": "Reading together",
+  "room2Text": "One chapter a night.",
+  "mention": "@mika your cake looks wonderful! Will you share the recipe?"
+}

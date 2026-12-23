@@ -1,0 +1,38 @@
+{
+  "names": {
+    "hana": "Hana",
+    "leo": "Leo",
+    "mika": "Mika",
+    "noah": "Noah",
+    "sora": "Sora"
+  },
+  "note": "Kuchen, Katzen und lange Spaziergänge. Sonntags wird gebacken.",
+  "rain": "Den ganzen Tag Regen, also habe ich den dicken Roman endlich ausgelesen. Was lese ich als Nächstes? #Bücher",
+  "sea": "Dafür um fünf aufgestanden. Hat sich gelohnt. #Morgen",
+  "seaAlt": "Ein Segelboot auf ruhiger See bei Sonnenaufgang",
+  "poll": "Ernste Frage für einen Samstagnachmittag:",
+  "options": [
+    "Kaffee",
+    "Tee",
+    "Immer beides"
+  ],
+  "cake": "Der erste Erdbeerkuchen der Saison, und niemand darf sagen, dass er schief ist. #Backen",
+  "cakeAlt": "Ein Erdbeerkuchen neben einer roten Tasse",
+  "stars": "Am Samstag wird es klar! Kommt mit auf den Hügel, Sterne gucken. Ich bringe das Teleskop mit. #Sterne",
+  "starsAlt": "Ein Zelt und ein Teleskop unter dem Sternenhimmel",
+  "replies": [
+    "Bin dabei! Der Kakao geht auf mich.",
+    "Ich bringe den Rest vom Kuchen mit.",
+    "Ist im Auto noch ein Platz frei?"
+  ],
+  "hello": "Neu hier? Sag Hallo, wir sind ein netter Haufen. :yay:",
+  "event": "Sterne gucken auf dem Hügel",
+  "eventText": "Wir treffen uns am Parkplatz und gehen zusammen hoch. Bringt eine warme Jacke und etwas zum Sitzen mit.\n\nBei Wolken gibt es Kakao, und wir versuchen es nächste Woche noch einmal.",
+  "place": "Sternwartenhügel",
+  "address": "Parkplatz Nord",
+  "room": "Tee und Plauderei",
+  "roomText": "Komm rein, bring eine Tasse mit und bleib, so lange du magst.",
+  "room2": "Zusammen lesen",
+  "room2Text": "Jeden Abend ein Kapitel.",
+  "mention": "@mika dein Kuchen sieht toll aus! Verrätst du das Rezept?"
+}

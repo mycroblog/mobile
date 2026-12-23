@@ -39,6 +39,12 @@ platform :android do
     upload_to_play_store(**Beta.google_play, skip_upload_changelogs: true)
   end
 
+  desc "Upload the screenshots of the Screenshots workflow, the icon and the feature graphic"
+  lane :images do
+    sh("node", File.join(Beta::ROOT, "tools/shots/check.mjs"), __dir__, "android")
+    upload_to_play_store(**Beta.google_play, **Beta::PLAY_IMAGES)
+  end
+
   desc "Send an uploaded build from the internal track to review for track:alpha, track:beta or track:production"
   lane :submit do |lane_options|
     target = Beta.public_track(lane_options[:track])
@@ -148,6 +154,12 @@ platform :ios do
   desc "Upload the texts of the listing to the version of project.yml, without submitting it"
   lane :listing do
     upload_to_app_store(**Beta.app_store(store_key), submit_for_review: false, run_precheck_before_submit: false)
+  end
+
+  desc "Replace the screenshots of the version of project.yml with those of the Screenshots workflow"
+  lane :images do
+    sh("node", File.join(Beta::ROOT, "tools/shots/check.mjs"), __dir__, "ios")
+    upload_to_app_store(**Beta.app_store(store_key), **Beta::APPLE_IMAGES)
   end
 
   desc "Submit the version of project.yml with an uploaded build. A person releases it after the approval"
