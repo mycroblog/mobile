@@ -284,14 +284,12 @@ Firebase console.
 
 Set it up once, in this order:
 
-1. In Firebase App Distribution, create the group `external`. In App Store Connect, fill in the test information and the
-   contact for the review of TestFlight, whose group `External` exists.
-2. Create the database: in `testers/`, `bunx wrangler d1 create mobile-testers --location apac --no-update-config`.
-3. In Cloudflare Zero Trust, add a self-hosted Access application for `testers.mycroblog.dev` that lets in only the people who
-   decide. Put the team's address and the audience tag in `ACCESS_TEAM` and `ACCESS_AUD` of `testers/wrangler.jsonc`.
-4. Create a team key of App Store Connect with the role App Manager for this page alone, and a service account in the Firebase
-   project whose role has only `firebaseappdistro.groups.update`, `firebaseappdistro.testers.update` and the matching `list`
-   permissions.
+1. Apply `app/mobile` and `service/gcp` of [mycroblog/infra](https://github.com/mycroblog/infra/tree/main/app/mobile). They make the
+   database, the login of the page with Cloudflare Access, the service account and the places for the keys. Its manual says how to
+   make the keys and the group `external` of Firebase.
+2. Put the address of the Zero Trust team and the output `testers_access_aud` in `ACCESS_TEAM` and `ACCESS_AUD` of
+   `testers/wrangler.jsonc`.
+3. In App Store Connect, fill in the test information and the contact for the review of TestFlight, whose group `External` exists.
 
 Deploy `testers/` before `site/`, whose form writes to its database:
 
@@ -299,7 +297,11 @@ Deploy `testers/` before `site/`, whose form writes to its database:
 cd testers
 bunx wrangler d1 migrations apply mobile-testers --remote
 bunx wrangler deploy
-bunx wrangler secret put ASC_PRIVATE_KEY < FILE   # also ASC_KEY_ID, ASC_ISSUER_ID and FIREBASE_SERVICE_ACCOUNT
+secret() { gcloud secrets versions access latest --project=mycroblog --secret="$1" | bunx wrangler secret put "$2"; }
+secret mobile-testers-asc-key ASC_PRIVATE_KEY
+secret mobile-testers-asc-key-id ASC_KEY_ID
+secret mobile-asc-issuer-id ASC_ISSUER_ID
+secret mobile-testers-firebase-service-account FIREBASE_SERVICE_ACCOUNT
 ```
 
 ### The site
