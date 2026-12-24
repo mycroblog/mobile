@@ -9,7 +9,7 @@
     "start": "bun src/local.ts"
   },
   "dependencies": {
-    "hono": "4.13.18"
+    "hono": "4.13.28"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
