@@ -250,6 +250,87 @@ struct VoiceCallTests {
         return call
     }
 
+    /// The room as an operation answers it, without sessions, or with them as a state tells it.
+    private func room(speaker: Bool, sessions: Bool, microphones: [String: Bool]? = nil) -> RoomInfo {
+        let people = ["me", "peer"].map { id in
+            RoomMember(
+                account: person(id), speaker: id == "peer" || speaker,
+                session: sessions ? (id == "me" ? "session" : id) : nil,
+                microphone: microphones.map { $0[id] ?? false })
+        }
+        return RoomInfo(
+            id: "room", options: RoomOptions(), host: person("host"), count: 2, people: people, canSpeak: true)
+    }
+
+    @Test func anAnswerWithoutSessionsKeepsTheMicrophoneAndTheSignals() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        call.receive(.state(room(speaker: false, sessions: true)), session: "session")
+        await api.answer(room(speaker: true, sessions: false))
+        call.perform(.speak)
+        try await settled { !call.busy }
+        #expect(call.room?.people.map(\.session) == ["session", "peer"])
+        call.microphone(true)
+        await engine.waitForCapture()
+        #expect(call.mic)
+        engine.events?.send(#"{"to":"peer"}"#)
+        try await settled { await !api.signals.isEmpty }
+        #expect(await api.signals == [#"{"to":"peer"}"#])
+        call.stop(notify: false)
+    }
+
+    @Test func anAnswerThatAStateOvertookIsDropped() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        call.receive(.state(room(speaker: false, sessions: true)), session: "session")
+        let newer = room(speaker: true, sessions: true)
+        await api.answer(room(speaker: false, sessions: false)) {
+            await call.receive(.state(newer), session: "session")
+        }
+        call.perform(.raiseHand)
+        try await settled { !call.busy }
+        #expect(call.room == newer)
+        call.microphone(true)
+        await engine.waitForCapture()
+        #expect(call.mic)
+        engine.events?.send(#"{"to":"peer"}"#)
+        try await settled { await !api.signals.isEmpty }
+        #expect(await api.signals == [#"{"to":"peer"}"#])
+        call.stop(notify: false)
+    }
+
+    @Test func aStateSetsTheMicrophonesAndALaterEventChangesThem() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        #expect(call.unmuted.isEmpty)
+        call.receive(
+            .state(room(speaker: true, sessions: true, microphones: ["peer": true])), session: "session")
+        #expect(call.unmuted == ["peer"])
+        call.receive(.mic("peer", false), session: "session")
+        #expect(call.unmuted.isEmpty)
+        // What changed while the stream was away comes with its first state.
+        call.receive(.mic("me", true), session: "session")
+        call.receive(.interrupted, session: "session")
+        call.receive(
+            .state(room(speaker: true, sessions: true, microphones: ["peer": true])), session: "session")
+        #expect(call.unmuted == ["peer"])
+        call.stop(notify: false)
+    }
+
+    @Test func aStateWithoutMicrophonesKeepsWhatTheEventsTold() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await joined(api, engine, calls: calls)
+        call.receive(.mic("me", true), session: "session")
+        call.receive(.mic("peer", true), session: "session")
+        call.receive(.state(room(speaker: false, sessions: true)), session: "session")
+        #expect(call.unmuted == ["peer"])
+        call.stop(notify: false)
+    }
+
     private func settled(_ condition: () async -> Bool) async throws {
         for _ in 0..<200 {
             if await condition() { return }
@@ -383,10 +464,14 @@ private final class TestVoiceMedia: VoiceMedia {
     func start(name: String, session: String, grant: String, events: VoiceMediaEvents) { self.events = events }
 
     func updateGrant(_ grant: String) { grants.append(grant) }
-    func state(_ sessions: [String: String], blocked: [String], speakers: [String]) {}
+    /// Like the real audio, it captures only while the roster has this account as a speaker.
+    private var speaks = false
+    func state(_ sessions: [String: String], blocked: [String], speakers: [String]) {
+        speaks = sessions["session"] == "me" && speakers.contains("me")
+    }
     func receive(_ signal: String) {}
     func microphone(_ enabled: Bool) -> Bool {
-        capturing = enabled && !refuseCapture
+        capturing = enabled && speaks && !refuseCapture
         return capturing
     }
     func close() { closed = true }
@@ -458,8 +543,16 @@ private actor TestVoiceService: VoiceService {
         return grant
     }
     var sentReactions: [String] = []
+    private var answer: RoomInfo?
+    private var beforeAnswer: @Sendable () async -> Void = {}
+    /// Answers the operations with `room`, after what happens while they are on their way.
+    func answer(_ room: RoomInfo, after meanwhile: @escaping @Sendable () async -> Void = {}) {
+        answer = room
+        beforeAnswer = meanwhile
+    }
     func perform(_ command: VoiceCommand, in id: String) async throws -> RoomInfo? {
         if case .react(let code) = command { sentReactions.append(code) }
-        return nil
+        await beforeAnswer()
+        return answer
     }
 }

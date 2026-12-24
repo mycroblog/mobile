@@ -361,6 +361,73 @@ class VoiceSessionTest {
         assertEquals("room", active.current?.room?.id)
     }
 
+    @Test
+    fun anAnswerWithoutSessionsKeepsTheMicrophoneAndTheSignals() = runTest {
+        api.ready.complete(Unit)
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        api.answer = { api.told(speaker = true, sessions = false) }
+        VoiceRoomViewModel(user.context, "room", api, active, Writes(signedIn)).act(RoomAction.SPEAK)
+        runCurrent()
+        assertEquals(listOf("session", "peer"), session.room?.people?.map { it.session })
+        session.microphone(true)
+        runCurrent()
+        assertTrue(session.mic)
+        media.send("peer", "offer")
+        runCurrent()
+        assertEquals(listOf("offer"), api.signals)
+    }
+
+    @Test
+    fun anAnswerThatAStateOvertookIsDropped() = runTest {
+        api.ready.complete(Unit)
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        val newer = api.told(speaker = true)
+        api.answer = {
+            api.emit(RoomEvent.State(newer))
+            api.told(speaker = false, sessions = false)
+        }
+        VoiceRoomViewModel(user.context, "room", api, active, Writes(signedIn)).act(RoomAction.RAISE)
+        runCurrent()
+        assertEquals(newer, session.room)
+        session.microphone(true)
+        runCurrent()
+        assertTrue(session.mic)
+        media.send("peer", "offer")
+        runCurrent()
+        assertEquals(listOf("offer"), api.signals)
+    }
+
+    @Test
+    fun aStateSetsTheMicrophonesAndALaterEventChangesThem() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        assertTrue(session.live.isEmpty())
+        val state = RoomEvent.State(api.told(speaker = true, microphones = setOf("peer")))
+        api.emit(state)
+        assertEquals(setOf("peer"), session.live)
+        api.emit(RoomEvent.Microphone("peer", false))
+        assertTrue(session.live.isEmpty())
+        // What changed while the stream was away comes with its first state.
+        api.emit(RoomEvent.Microphone("user", true))
+        api.emit(RoomEvent.Interrupted)
+        api.emit(state)
+        assertEquals(setOf("peer"), session.live)
+    }
+
+    @Test
+    fun aStateWithoutMicrophonesKeepsWhatTheEventsTold() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.Microphone("user", true))
+        api.emit(RoomEvent.Microphone("peer", true))
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        assertEquals(setOf("peer"), session.live)
+    }
+
     private class Host : VoiceForeground {
         var active: String? = null
         var capturing = false
@@ -398,7 +465,12 @@ class VoiceSessionTest {
         }
         override fun updateGrant(grant: String) = Unit
         override fun interrupted(action: () -> Unit) = Unit
-        override fun state(sessions: Map<String, String>, blocked: List<String>, speakers: List<String>) = Unit
+
+        /** Like the real audio, it captures only while the roster has this account as a speaker. */
+        private var speaks = false
+        override fun state(sessions: Map<String, String>, blocked: List<String>, speakers: List<String>) {
+            speaks = sessions["session"] == "user" && "user" in speakers
+        }
         override fun receive(signal: String) = Unit
         var processing: VoiceProcessing? = null
         override fun process(processing: VoiceProcessing) {
@@ -406,7 +478,7 @@ class VoiceSessionTest {
         }
         var refuseCapture = false
         override fun microphone(enabled: Boolean): Boolean {
-            mic = enabled && !refuseCapture
+            mic = enabled && speaks && !refuseCapture
             return mic
         }
         override fun resume() {
@@ -444,6 +516,16 @@ class VoiceSessionTest {
         )
         private val me = RoomMember(account, true, false, false, false, false, "session")
         private val room = Room("room", VoiceSettings(), account.copy(id = "host"), 1, listOf(me), true)
+
+        /** The room with someone else in it, as a state tells it, or without [sessions] as an operation answers it. */
+        fun told(speaker: Boolean, sessions: Boolean = true, microphones: Set<String>? = null): Room {
+            val peer = RoomMember(account.copy(id = "peer"), true, false, false, false, false, "peer")
+            val people = listOf(me.copy(speaker = speaker), peer).map {
+                it.copy(session = it.session.takeIf { sessions }, microphone = microphones?.contains(it.id))
+            }
+            return room.copy(people = people)
+        }
+        var answer: suspend () -> Room? = { error("act") }
         override suspend fun join(context: ReaderContext, id: String): RoomJoin {
             joins++
             return RoomJoin(room.copy(id = id), "session", RoomGrant("grant", System.currentTimeMillis() + 3_600_000))
@@ -500,7 +582,7 @@ class VoiceSessionTest {
             if (json == "departed") throw VoiceFailure(TimelineFailure.Unexpected, 422)
             if (json == "expired") throw VoiceFailure(TimelineFailure.Unexpected, 404)
         }
-        override suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String) = error("act")
+        override suspend fun act(context: ReaderContext, id: String, action: RoomAction, value: String) = answer()
         override fun invitations(context: ReaderContext, id: String) = error("invitations")
         override suspend fun loadInvitations(context: ReaderContext, id: String, older: Boolean) = error("load")
     }

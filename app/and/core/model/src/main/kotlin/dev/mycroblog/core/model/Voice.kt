@@ -29,6 +29,8 @@ data class RoomMember(
     val hand: Boolean,
     val blocked: Boolean,
     val session: String?,
+    /** Whether the microphone is on, or null where the server does not tell. */
+    val microphone: Boolean? = null,
 ) {
     val id: String get() = account.id
 }
@@ -41,7 +43,13 @@ data class Room(
     val people: List<RoomMember>,
     val canSpeak: Boolean,
     val icon: RoomIcon? = null,
-)
+) {
+    /** This room as an operation answered it, with the sessions that only the states of the stream name. */
+    fun keepingSessions(known: Room): Room {
+        val sessions = known.people.associate { it.id to it.session }
+        return copy(people = people.map { it.copy(session = it.session ?: sessions[it.id]) })
+    }
+}
 
 /** A room of a list. The history knows only its name and times, and a summary has no numbers. */
 @Serializable

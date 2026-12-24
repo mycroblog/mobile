@@ -35,6 +35,8 @@ final class VoiceModel {
     private(set) var busy = false
     var failure: String?
     private(set) var room: RoomInfo?
+    /// How many states of the room arrived: an answer to a request from before the last one can be older than it.
+    @ObservationIgnored private var states = 0
     /// What the server tells of a room that this account cannot open.
     private(set) var summary: RoomEntry?
     let invites = PagedRows<RoomInvitation>()
@@ -119,9 +121,10 @@ final class VoiceModel {
         guard let room else { return }
         run { [self] in
             if case .listen = command { silence() }
+            let asked = states
             let updated = try await service.perform(command, in: room.id)
             try Task.checkCancellation()
-            if let updated { self.room = updated }
+            if let updated { take(updated, asked: asked) }
             switch command {
             case .end: stop(notify: false)
             case .invite, .uninvite: await loadInvites()
@@ -132,7 +135,25 @@ final class VoiceModel {
 
     func edit(_ options: RoomOptions) async throws {
         guard let id = room?.id else { return }
-        room = try await service.editRoom(id, options: options)
+        let asked = states
+        take(try await service.editRoom(id, options: options), asked: asked)
+    }
+
+    /// Shows the room as an operation answered it, unless a state arrived after the request was sent.
+    private func take(_ answer: RoomInfo, asked: Int) {
+        guard states == asked else { return }
+        let spoke = speaking
+        room = room.map(answer.keepingSessions) ?? answer
+        guard connected, speaking != spoke else { return }
+        // The audio lets only a speaker talk, and the next state can take a second.
+        if !speaking { silence() }
+        route()
+    }
+
+    /// Whether the account may talk in the call.
+    private var speaking: Bool {
+        guard let join else { return false }
+        return room?.people.contains { $0.session == join.session && $0.speaker } == true
     }
 
     /// A reaction leaves the controls of the call usable while it is on its way.
@@ -194,6 +215,7 @@ final class VoiceModel {
         media = engine
         join = entry
         room = entry.room
+        states += 1
         summary = nil
         end = nil
         lost.removeAll()
@@ -388,15 +410,26 @@ final class VoiceModel {
         if !me.speaker { silence() }
         lost.remove(.stream)
         room = state
+        states += 1
         waitingForState?.cancel()
         waitingForState = nil
         connected = true
+        if people.contains(where: { $0.microphone != nil }) {
+            unmuted = Set(people.filter { $0.microphone == true }.map(\.id))
+        } else {
+            unmuted.formIntersection(people.filter { $0.speaker && !$0.blocked }.map(\.id))
+        }
+        route()
+    }
+
+    /// Tells the audio who is here and who may talk.
+    private func route() {
+        guard let people = room?.people else { return }
         var sessions = [String: String]()
         for user in people where !user.blocked {
             if let key = user.session { sessions[key] = user.id }
         }
         let speakers = people.filter { $0.speaker && !$0.blocked }.map(\.id)
-        unmuted.formIntersection(speakers)
         media?.state(sessions, blocked: people.filter(\.blocked).map(\.id), speakers: speakers)
     }
 
@@ -409,9 +442,7 @@ final class VoiceModel {
     func microphone(_ on: Bool) {
         guard let join else { return }
         if on {
-            guard connected, room?.people.contains(where: { $0.session == join.session && $0.speaker }) == true else {
-                return
-            }
+            guard connected, speaking else { return }
         } else {
             silence()
         }

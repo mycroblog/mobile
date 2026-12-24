@@ -94,6 +94,11 @@ class VoiceSession internal constructor(
         private set
     private val lifetime = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var room by mutableStateOf<Room?>(null)
+        private set
+
+    /** How many states of the room arrived: an answer to a request from before the last one can be older than it. */
+    internal var states = 0
+        private set
     var failure by mutableStateOf<TimelineFailure?>(null)
     var closed by mutableStateOf(false)
         private set
@@ -165,6 +170,7 @@ class VoiceSession internal constructor(
         failure = null
         target = destination
         room = null
+        states++
         starting = true
         connect(null, false)
         return true
@@ -288,8 +294,31 @@ class VoiceSession internal constructor(
         }
     }
 
+    /** Shows the room as an operation answered it, unless a state arrived after the request, at [asked], was sent. */
+    internal fun take(answer: Room, asked: Int) {
+        val current = call ?: return
+        if (states != asked) return
+        val spoke = speaking
+        room = room?.let(answer::keepingSessions) ?: answer
+        if (!connected || speaking == spoke) return
+        // The audio lets only a speaker talk, and the next state can take a second.
+        if (!speaking) silence()
+        current.route(checkNotNull(room))
+    }
+
+    /** Tells the audio who is here and who may talk. */
+    private fun Call.route(room: Room) {
+        val people = room.people
+        media.state(
+            people.filterNot { it.blocked }.mapNotNull { user -> user.session?.let { it to user.id } }.toMap(),
+            people.filter { it.blocked }.map { it.id },
+            people.filter { it.speaker && !it.blocked }.map { it.id },
+        )
+    }
+
     private fun begin(context: ReaderContext, entry: RoomJoin) {
         room = entry.room
+        states++
         val current = Call(context, entry)
         call = current
         with(current) {
@@ -406,16 +435,17 @@ class VoiceSession internal constructor(
                 }
                 if (!me.speaker) silence()
                 room = event.room
+                states++
                 waitingForState?.cancel()
                 waitingForState = null
                 connected = true
                 interrupted = false
-                media.state(
-                    people.filterNot { it.blocked }.mapNotNull { user -> user.session?.let { it to user.id } }.toMap(),
-                    people.filter { it.blocked }.map { it.id },
-                    people.filter { it.speaker && !it.blocked }.map { it.id },
-                )
-                live = live.intersect(people.filter { it.speaker }.map { it.id }.toSet())
+                route(event.room)
+                live = if (people.any { it.microphone != null }) {
+                    people.filter { it.microphone == true }.map { it.id }.toSet()
+                } else {
+                    live.intersect(people.filter { it.speaker }.map { it.id }.toSet())
+                }
             }
 
             is RoomEvent.Signal -> media.receive(event.json)

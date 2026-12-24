@@ -180,10 +180,12 @@ class VoiceRoomViewModel @AssistedInject constructor(
 
     fun act(action: RoomAction, value: String = "") = changes.run("$action:$value") {
         if (action == RoomAction.LISTEN) session?.silence()
+        val call = session
+        val asked = call?.states ?: 0
         val updated = api.act(context, id, action, value)
         when {
             action == RoomAction.END -> session?.finish(false, RoomExit.LEFT)
-            updated != null && joined -> session?.room = updated
+            updated != null -> call?.take(updated, asked)
         }
     }
 
