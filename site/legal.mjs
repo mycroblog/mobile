@@ -51,7 +51,7 @@ const documents = {
             "If you apply on this website to test the app before its release, we store:",
             [
               "your email address",
-              "whether you want to test on iPhone or iPad, or on Android",
+              "whether you want to test on iPhone or iPad, on Android, or on both",
               "when you applied",
             ],
             "We use them only to decide on your application and to invite you. If we accept it, we pass your email address to Apple (TestFlight) for iPhone and iPad, or to Google (Firebase App Distribution) for Android, which sends you the invitation. We delete the application once you are invited or when we reject it, and after 90 days if we have done neither.",
@@ -188,7 +188,7 @@ const documents = {
             "公開前のアプリのテストにこのウェブサイトで申し込むと、次のものを保存します。",
             [
               "メールアドレス",
-              "iPhone・iPad と Android のどちらでテストするか",
+              "iPhone・iPad と Android のうち、どれでテストするか（両方を含みます）",
               "申し込んだ時刻",
             ],
             "これらは、申し込みを承認するかどうかの判断と招待にだけ使います。承認したときは、メールアドレスを、iPhone・iPad では Apple（TestFlight）に、Android では Google（Firebase App Distribution）に渡し、そこから招待が届きます。申し込みの記録は、招待が済んだときか、お断りしたときに削除します。どちらもしないまま 90 日たったときも削除します。",

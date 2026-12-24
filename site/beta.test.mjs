@@ -49,6 +49,15 @@ test("an application is stored once, and the second gets the same answer", async
   assert.equal(keys[0], "2001:db8:1:2::/64");
 });
 
+test("one application can be for both platforms, also when one of them is there already", async () => {
+  const { DB, send } = world();
+  const both = [["email", "mika@example.com"], ["platform", "ios"], ["platform", "android"], ["platform", "ios"]];
+  await send([both[0], both[2]]);
+  assert.equal((await send(both)).status, 303);
+  assert.deepEqual(DB.rows().map(({ platform }) => platform).sort(), ["android", "ios"]);
+  assert.equal((await send([both[0], both[1], ["platform", "windows"]])).status, 400);
+});
+
 test("what is no application is refused in the language of the page, and nothing is stored", async () => {
   const { DB, send } = world();
   for (const fields of [

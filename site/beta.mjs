@@ -33,7 +33,7 @@ export function beta(language, state) {
   const thanks = state === "thanks";
   const title = thanks ? t.thanks[0] : t.title;
   const choices = Object.entries(PLATFORMS).map(
-    ([value, name]) => `<label><input type="radio" name="platform" value="${value}" required> ${name}</label>`,
+    ([value, name]) => `<label><input type="checkbox" name="platform" value="${value}"> ${name}</label>`,
   );
   const links = Object.entries(texts).map(
     ([one, { name }]) => `<li><a href="${at(one)}" lang="${one}" hreflang="${one}"${one === language ? ' aria-current="page"' : ""}>${name}</a></li>`,
@@ -88,13 +88,13 @@ async function read(request) {
   const body = await request.text();
   if (body.length > LARGEST) return undefined;
   const form = new URLSearchParams(body);
-  const [email, platform] = [form.get("email"), form.get("platform")];
-  if (email === null || !Object.hasOwn(PLATFORMS, platform)) return undefined;
-  const address = email.trim();
-  return address.length <= 254 && EMAIL.test(address) ? { email: address, platform } : undefined;
+  const email = (form.get("email") ?? "").trim();
+  const platforms = [...new Set(form.getAll("platform"))];
+  if (platforms.length === 0 || !platforms.every((one) => Object.hasOwn(PLATFORMS, one))) return undefined;
+  return email.length <= 254 && EMAIL.test(email) ? { email, platforms } : undefined;
 }
 
-/** Takes an application. One that is there already gets the same answer as a new one, and changes nothing. */
+/** Takes an application, as one for each platform. One that is there already gets the same answer as a new one, and changes nothing. */
 export async function apply(request, env, language) {
   const refuse = (state, status) =>
     new Response(beta(language, state), { status, headers: { ...pageHeaders(language), "cache-control": "no-store" } });
@@ -103,8 +103,10 @@ export async function apply(request, env, language) {
   if (!(await env.APPLICATION_LIMIT.limit({ key: network(address) })).success) return refuse("busy", 429);
   const application = await read(request);
   if (!application) return refuse("wrong", 400);
-  await env.DB.prepare("INSERT INTO applications (id, email, platform, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
-    .bind(crypto.randomUUID(), application.email, application.platform, Math.floor(Date.now() / 1000))
-    .run();
+  for (const platform of application.platforms) {
+    await env.DB.prepare("INSERT INTO applications (id, email, platform, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
+      .bind(crypto.randomUUID(), application.email, platform, Math.floor(Date.now() / 1000))
+      .run();
+  }
   return new Response(null, { status: 303, headers: { location: `${at(language)}?sent`, "cache-control": "no-store" } });
 }
