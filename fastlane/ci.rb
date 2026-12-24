@@ -7,11 +7,11 @@ abort "Invalid beta lane" unless Beta::KINDS.key?(lane)
 
 files = case platform
         when "ios"
-          values = { "IOS_DISTRIBUTION_P12" => "certificate.p12" }
+          values = lane == "external" ? {} : { "IOS_DISTRIBUTION_P12" => "certificate.p12" }
           Beta::KINDS.fetch(lane).product(Beta::BUNDLES.keys).each do |kind, target|
             values[Beta.profile_key(kind, target)] = "#{kind}-#{target}.mobileprovision"
           end
-          values["ASC_KEY"] = "AuthKey.p8" if %w[beta both].include?(lane)
+          values["ASC_KEY"] = "AuthKey.p8" if %w[beta both external].include?(lane)
           values
         when "android"
           abort "Only iOS goes to both at once" if lane == "both"

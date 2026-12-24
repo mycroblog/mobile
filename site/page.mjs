@@ -41,6 +41,16 @@ export const languageAt = (pathname) =>
 
 const at = (language) => `/${language.toLowerCase()}/`;
 
+/** The headers of every page, besides how long it may be kept. */
+export const pageHeaders = (language) => ({
+  "content-type": "text/html; charset=utf-8",
+  "content-language": language,
+  "content-security-policy":
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+});
+
 /** The scenes of the screenshots, in the order of `shots` in texts.mjs, and the size of their copies in public/. */
 const SCENES = ["home", "thread", "voice", "event", "notifications", "profile"];
 export const SHOT = { width: 660, height: 1434 };
@@ -65,6 +75,8 @@ h1{font-size:1.05rem;font-weight:600;margin:0 0 .75rem}
 .stores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-width:33rem;gap:.75rem;margin:0;padding:0;list-style:none}
 .stores>li>*{display:block;height:100%;padding:.7rem 1.25rem;border-radius:1rem;border:2px solid var(--ink);color:inherit;text-decoration:none}
 .stores a{background:var(--ink);color:#fff}
+.beta{margin:1.25rem 0 0}
+.beta a{color:inherit;font-weight:600}
 .stores strong{display:block;font-size:1.15rem;line-height:1.4}
 .stores small{display:block;font-size:.85rem;line-height:1.5}
 main{padding-block:3.5rem}
@@ -132,6 +144,7 @@ ${alternates.join("\n")}
 <p class="lead">${html(t.lead)}</p>
 <p class="about">${html(t.about)}</p>
 <ul class="stores">${stores.join("")}</ul>
+<p class="beta"><a href="${at(language)}beta">${html(t.beta.link)}</a></p>
 </div></div></header>
 <ul class="shots" tabindex="0" aria-label="${html(t.screens)}">${shots.join("\n")}</ul>
 <main class="in">

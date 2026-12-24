@@ -1,7 +1,8 @@
-// The sign-in documents of mobile.mycroblog.dev (ADR-0004 §4), fixed in the Worker, the page of the apps and their
-// legal pages.
+// The sign-in documents of mobile.mycroblog.dev (ADR-0004 §4), fixed in the Worker, the page of the apps, their
+// legal pages, and the form of those who want to test the betas (ADR-0014).
+import { apply, beta, betaAt } from "./beta.mjs";
 import { legal, legalAt } from "./legal.mjs";
-import { languageAt, languageOf, page } from "./page.mjs";
+import { languageAt, languageOf, page, pageHeaders } from "./page.mjs";
 
 const HOST = "https://mobile.mycroblog.dev";
 const APP_ID = "WWCT3WSFQR.dev.mycroblog.app";
@@ -45,7 +46,7 @@ const callbackPage = `<!doctype html><meta charset="utf-8"><meta name="viewport"
 <title>mycroblog</title><p>Return to the mycroblog app to finish signing in.</p>`;
 
 export default {
-  fetch(request) {
+  async fetch(request, env) {
     const { pathname } = new URL(request.url);
     const doc = documents[pathname];
     if (doc) {
@@ -59,20 +60,14 @@ export default {
       });
     }
     const preferred = languageOf(request.headers.get("accept-language"));
+    const form = betaAt(pathname, preferred);
+    if (form && request.method === "POST") return apply(request, env, form);
     const policy = legalAt(pathname, preferred);
-    const language = policy?.language ?? (pathname === "/" ? preferred : languageAt(pathname));
+    const language = form ?? policy?.language ?? (pathname === "/" ? preferred : languageAt(pathname));
     if (language) {
-      return new Response(policy ? legal(language, policy.name) : page(language), {
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "content-language": language,
-          "cache-control": "public, max-age=300",
-          "content-security-policy":
-            "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-          "referrer-policy": "no-referrer",
-          "x-content-type-options": "nosniff",
-          vary: "accept-language",
-        },
+      const body = form ? beta(form, new URL(request.url).search === "?sent" ? "thanks" : undefined) : policy ? legal(language, policy.name) : page(language);
+      return new Response(body, {
+        headers: { ...pageHeaders(language), "cache-control": "public, max-age=300", vary: "accept-language" },
       });
     }
     return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain" } });

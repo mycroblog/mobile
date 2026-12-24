@@ -52,14 +52,19 @@ platform :android do
                          track_promote_release_status: "completed", skip_upload_metadata: true)
   end
 
-  desc "Distribute a signed APK to the testers of Firebase App Distribution"
-  lane :firebase do
+  desc "Distribute a signed APK to the team and the external testers of Firebase App Distribution"
+  lane :external do
+    firebase(external: true)
+  end
+
+  desc "Distribute a signed APK to the team in Firebase App Distribution"
+  lane :firebase do |lane_options|
     number = Beta.number
     key_alias = Beta.required("ANDROID_KEY_ALIAS")
     Beta.required("ANDROID_STORE_PASSWORD")
     Beta.required("ANDROID_KEY_PASSWORD")
     store = Beta.file("ANDROID_KEYSTORE_PATH")
-    release = Beta.firebase(android_artifact_type: "APK")
+    release = Beta.firebase({ android_artifact_type: "APK" }, external: lane_options[:external] == true)
     project = File.join(Beta::ROOT, "app/and")
     FileUtils.mkdir_p(Beta::OUTPUT)
     signed = File.join(Beta::OUTPUT, "Mycroblog-#{number}.apk")
@@ -210,6 +215,11 @@ platform :ios do
   lane :beta do
     key = store_key
     testflight_build(key: key, ipa: package(kinds: Beta::KINDS.fetch("beta"))[:appstore])
+  end
+
+  desc "Give a build that TestFlight has to the external testers, after the review of Apple"
+  lane :external do
+    upload_to_testflight(**Beta.testflight_external(store_key))
   end
 
   desc "Build once, for the testers of Firebase App Distribution and for TestFlight"

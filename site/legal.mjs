@@ -5,7 +5,7 @@ import { CONTACT } from "./texts.mjs";
 
 export const SAFETY = "ops@mycroblog.dev";
 /** The day of the last change to the texts. */
-const UPDATED = "2026-12-23";
+const UPDATED = "2026-12-24";
 
 /** Each section is a heading and its parts: a text is a paragraph, an array is a list. */
 const documents = {
@@ -20,7 +20,7 @@ const documents = {
           ["In short", [
             "The app has no ads, no tracking and no analytics, and sends us no crash reports.",
             "Your account and what you post are on the server that you choose. The app talks with it directly, and not through us.",
-            "We hold data of yours only when you turn on notifications: what the relay needs to reach your device, but not what the notifications say.",
+            "We hold data of yours only when you turn on notifications or apply to test the betas. For notifications, that is what the relay needs to reach your device, but not what they say.",
           ]],
           ["Your server",
             "The app sends to your server what you do in it: signing in, posts, messages, photos and videos, reactions, follows, reports and voice. Your server decides what it keeps and whom it passes it to, such as other servers of the fediverse. Its own privacy policy applies. The app shows who runs the server in its server information.",
@@ -47,6 +47,17 @@ const documents = {
             "It does not store your name, your account, what notifications say or your IP address. It uses the IP address for a moment to limit how many entries one network can make. When a delivery fails, the relay writes the reason and the random ID to its log.",
             "The entry is deleted when you sign out, or when the app next runs after you have turned off its notifications. If you remove the app, Apple or Google tells the relay so at a later notification, and the relay deletes the entry 30 days after that.",
           ],
+          ["Testing the betas",
+            "If you apply on this website to test the app before its release, we store:",
+            [
+              "your email address",
+              "whether you want to test on iPhone or iPad, on Android, or on both",
+              "when you applied",
+            ],
+            "We use them only to decide on your application and to invite you. If we accept it, we pass your email address to Apple (TestFlight) for iPhone and iPad, or to Google (Firebase App Distribution) for Android, which sends you the invitation. We delete the application once you are invited or when we reject it, and after 90 days if we have done neither.",
+            "If we invite you, your email address stays in our list of testers at Apple or Google. Depending on the service, we also see there how you test: your device and system version, the versions you installed and how often you used them, crashes, and the feedback that you send. Their privacy policies apply as well.",
+            "You can stop testing at any time in TestFlight or Firebase App Distribution. To have an application deleted or to be taken off the list of testers, write to us at {contact}.",
+          ],
           ["Camera, microphone and photos",
             "The app asks before it uses these, and works without them:",
             [
@@ -57,10 +68,10 @@ const documents = {
             ],
           ],
           ["Companies that take part",
-            "Cloudflare runs the relay and this website for us, and handles the IP addresses of their visitors to do so. Apple (Apple Push Notification service) and Google (Firebase Cloud Messaging) deliver notifications. They can process data in other countries, under their own privacy policies. We sell no data and give none to advertisers.",
+            "Cloudflare runs the relay and this website for us, and handles the IP addresses of their visitors to do so. Apple (Apple Push Notification service) and Google (Firebase Cloud Messaging) deliver notifications, and Apple (TestFlight) and Google (Firebase App Distribution) deliver the betas. They can process data in other countries, under their own privacy policies. We sell no data and give none to advertisers.",
             "If you have agreed to it in the settings of your device, Apple or Google can show us crash reports and usage figures of the app that they collect themselves.",
           ],
-          ["This website", "It sets no cookies, runs no scripts and keeps no record of who visits it."],
+          ["This website", "It sets no cookies, runs no scripts and keeps no record of who visits it. It stores only what you send in an application to test the betas, and uses your IP address for a moment to limit how many applications one network can make."],
           ["Your choices",
             "You can turn off notifications in the settings of your device, and sign out at any time. To see, correct or delete your account and posts, use the app or ask the people who run your server. Deleting the account in the app opens the page of your server for it.",
             "An entry of the relay does not say whose it is, so that we can find it only with its random ID. Signing out deletes it.",
@@ -146,7 +157,7 @@ const documents = {
           ["要点", [
             "アプリに広告、追跡、利用状況の分析はありません。クラッシュの記録を私たちに送ることもありません。",
             "アカウントと投稿は、あなたが選んだサーバーにあります。アプリはそのサーバーと直接やりとりし、私たちを経由しません。",
-            "私たちがあなたのデータを持つのは、通知を使うときだけです。端末に届けるために必要な情報だけを持ち、通知の中身は読めません。",
+            "私たちがあなたのデータを持つのは、通知を使うときと、ベータ版のテストに申し込んだときだけです。通知については、端末に届けるために必要な情報だけを持ち、中身は読めません。",
           ]],
           ["お使いのサーバー",
             "ログイン、投稿、メッセージ、写真や動画、リアクション、フォロー、通報、音声など、アプリでの操作の内容は、お使いのサーバーに送られます。何を保存し、フェディバースのほかのサーバーなど、どこに渡すかは、そのサーバーが決めます。これには、そのサーバーのプライバシーポリシーが適用されます。運営者は、アプリのサーバー情報で確認できます。",
@@ -173,6 +184,17 @@ const documents = {
             "あなたの名前、アカウント、通知の中身、IP アドレスは保存しません。IP アドレスは、1 つのネットワークからの登録の数を制限するために、その場で使うだけです。配信に失敗したときは、その理由とランダムな ID をログに書き出します。",
             "登録は、ログアウトしたときに削除します。端末の設定で通知をオフにしたときは、その後アプリが動いたときに削除します。アプリを削除した場合は、その後の通知の際に Apple または Google から中継サーバーに知らされ、その 30 日後に登録を削除します。",
           ],
+          ["ベータ版のテスト",
+            "公開前のアプリのテストにこのウェブサイトで申し込むと、次のものを保存します。",
+            [
+              "メールアドレス",
+              "iPhone・iPad と Android のうち、どれでテストするか（両方を含みます）",
+              "申し込んだ時刻",
+            ],
+            "これらは、申し込みを承認するかどうかの判断と招待にだけ使います。承認したときは、メールアドレスを、iPhone・iPad では Apple（TestFlight）に、Android では Google（Firebase App Distribution）に渡し、そこから招待が届きます。申し込みの記録は、招待が済んだときか、お断りしたときに削除します。どちらもしないまま 90 日たったときも削除します。",
+            "招待した方のメールアドレスは、Apple または Google にある私たちのテスターの一覧に残ります。サービスによっては、私たちはそこで、端末と OS のバージョン、入れたアプリのバージョンと使った回数、クラッシュ、送っていただいたフィードバックなど、テストの様子を見ることができます。これらの会社のプライバシーポリシーも適用されます。",
+            "テストは、TestFlight または Firebase App Distribution でいつでもやめられます。申し込みの削除や、テスターの一覧から外すことを希望するときは、{contact} までご連絡ください。",
+          ],
           ["カメラ、マイク、写真",
             "アプリは、使う前に許可を求めます。許可しなくても、アプリは使えます。",
             [
@@ -183,10 +205,10 @@ const documents = {
             ],
           ],
           ["関係する会社",
-            "中継サーバーとこのウェブサイトは Cloudflare の上で動いており、Cloudflare は配信のために、アクセスした人の IP アドレスを扱います。通知は、Apple（Apple Push Notification service）と Google（Firebase Cloud Messaging）が届けます。これらの会社は、それぞれのプライバシーポリシーに従って、国外でデータを扱うことがあります。私たちがデータを売ることや、広告会社に渡すことはありません。",
+            "中継サーバーとこのウェブサイトは Cloudflare の上で動いており、Cloudflare は配信のために、アクセスした人の IP アドレスを扱います。通知は、Apple（Apple Push Notification service）と Google（Firebase Cloud Messaging）が届けます。ベータ版は、Apple（TestFlight）と Google（Firebase App Distribution）が届けます。これらの会社は、それぞれのプライバシーポリシーに従って、国外でデータを扱うことがあります。私たちがデータを売ることや、広告会社に渡すことはありません。",
             "端末の設定で同意している場合は、Apple や Google が自ら集めた、アプリのクラッシュの記録や利用の統計を、私たちが見ることがあります。",
           ],
-          ["このウェブサイト", "Cookie もスクリプトも使いません。誰がアクセスしたかの記録も残しません。"],
+          ["このウェブサイト", "Cookie もスクリプトも使いません。誰がアクセスしたかの記録も残しません。保存するのは、ベータ版のテストの申し込みで送られた内容だけです。IP アドレスは、1 つのネットワークからの申し込みの数を制限するために、その場で使うだけです。"],
           ["あなたができること",
             "通知は端末の設定でいつでもオフにできます。ログアウトもいつでもできます。アカウントや投稿の確認、訂正、削除は、アプリで行うか、お使いのサーバーの運営者に依頼してください。アプリでアカウントの削除を選ぶと、そのためのサーバーのページが開きます。",
             "中継サーバーの登録からは、誰のものかが分かりません。そのため、ランダムな ID がなければ、私たちも探し出せません。ログアウトすると削除されます。",
@@ -268,7 +290,8 @@ export const legalPages = Object.keys(documents.en.pages);
 
 const at = (language, name) => `/${language}/${name}`;
 
-const LEGAL = `
+/** The style of a page of text, after STYLE. */
+export const TEXT = `
 .top{padding-block:1.25rem}
 .top a{color:inherit;font-weight:700}
 .text{max-width:46rem}
@@ -306,7 +329,7 @@ export function legal(language, name) {
 <link rel="canonical" href="${HOST}${at(language, name)}">
 ${legalLanguages.map((one) => `<link rel="alternate" hreflang="${one}" href="${HOST}${at(one, name)}">`).join("\n")}
 <link rel="alternate" hreflang="x-default" href="${HOST}/${name}">
-<style>${STYLE}${LEGAL}</style>
+<style>${STYLE}${TEXT}</style>
 <header><div class="in top"><a href="/${language}/">mycroblog</a></div></header>
 <main class="in"><article class="text">
 <h1>${html(title)}</h1>

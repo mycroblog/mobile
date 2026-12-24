@@ -195,6 +195,10 @@ than the last upload for the platform, and a destination:
   fails, the other still goes through and the run fails: run the failed destination alone with the same number.
 - `firebase` sends an Ad Hoc IPA or a signed APK to the group `internal` of Firebase App Distribution.
 - `store` sends the build to TestFlight internal testing or Google Play's internal track.
+- `external` reaches the people whose application was accepted (below). For Android it builds an APK for the groups
+  `internal` and `external` of Firebase. For iOS it builds nothing: give the number of a build that TestFlight has, and
+  it goes to the group `External`. Apple reviews the first build of each version before the testers get it. Its text on
+  what to test is the English `release_notes.txt` of the listing.
 - `none` uploads nothing. iOS verifies signing and discards the IPA when the runner exits. Android saves the signed
   AAB as a seven-day artifact for manual Play setup.
 
@@ -271,9 +275,36 @@ issues, pull requests and commits.
 the app ID gets another capability, because a profile keeps the ones it was made with, and before the profiles expire
 after a year. Profiles that were made by hand stay at Apple until someone deletes them.
 
+### People who apply to test
+
+People apply on [mobile.mycroblog.dev/beta](https://mobile.mycroblog.dev/beta) (`site/beta.mjs`). The team accepts or rejects them on
+<https://testers.mycroblog.dev> (`testers/`), which invites those it accepts
+([ADR-0014](docs/adr/0014-beta-testers.md)). To take someone off the list of testers, remove them in App Store Connect or in the
+Firebase console.
+
+Set it up once, in this order:
+
+1. Apply `app/mobile` and `service/gcp` of [mycroblog/infra](https://github.com/mycroblog/infra/tree/main/app/mobile). They make the
+   database, the login of the page with Cloudflare Access, the service account and the places for the keys. Its manual says how to
+   make the keys and the group `external` of Firebase.
+2. Put the address of the Zero Trust team and the output `testers_access_aud` in `ACCESS_TEAM` and `ACCESS_AUD` of
+   `testers/wrangler.jsonc`.
+3. In App Store Connect, fill in the test information and the contact for the review of TestFlight, whose group `External` exists.
+
+The Site workflow (below) deploys the page together with the site.
+
+### The site
+
 The login files on `mobile.mycroblog.dev` and the page that introduces the apps come from `site/`, independent of the push
 relay (ADR-0004 §4). The page shows a store as coming soon until its listing is public: then set its address in
-`STORES` of `site/page.mjs`. The texts are in `site/texts.mjs`. Deploy it with `bunx wrangler deploy` in `site/`.
+`STORES` of `site/page.mjs`. The texts are in `site/texts.mjs`. The
+[Site workflow](.github/workflows/site.yml) deploys it from `main`, after the page of the testers and the migrations of the database
+that both use. It takes the keys of that page from Secret Manager, so run it after a change of a key too:
+
+```bash
+gh workflow run site.yml --repo mycroblog/mobile --ref main
+```
+
 The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`
 environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile.
 
