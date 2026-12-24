@@ -185,7 +185,8 @@ module Beta
 
   # What gives a build that TestFlight has to the external testers. Apple reviews the first build of a version.
   def self.testflight_external(key)
-    { api_key: key, app_identifier: APP_ID, app_version: ios_version, build_number: number, distribute_only: true,
+    { api_key: key, app_identifier: APP_ID, app_platform: "ios", app_version: ios_version,
+      build_number: number, distribute_only: true,
       distribute_external: true, groups: ["External"], notify_external_testers: true,
       localized_app_info: listing(description: "description", privacy_policy_url: "privacy_url",
                                   marketing_url: "marketing_url") { |info| info.merge(feedback_email: CONTACT) },

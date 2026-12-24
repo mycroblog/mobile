@@ -197,7 +197,7 @@ Tempfile.create("credentials") do |file|
 end
 ENV["BETA_BUILD_NUMBER"] = "17"
 external = Beta.testflight_external("key")
-raise unless external.values_at(:groups, :build_number, :distribute_only) == [["External"], "17", true]
+raise unless external.values_at(:groups, :build_number, :distribute_only, :app_platform) == [["External"], "17", true, "ios"]
 raise unless external[:localized_app_info].keys == external[:localized_build_info].keys
 raise unless external[:localized_app_info].keys.sort == (Dir.children(Beta::LISTING).select { |one| File.exist?(File.join(Beta::LISTING, one, "name.txt")) }).sort
 raise if external[:localized_app_info].values.any? { |info| info.values.any?(&:empty?) || info[:description].size > 4000 }
