@@ -14,7 +14,7 @@
   "vars": {
     // https://<team>.cloudflareaccess.com, and the audience tag of the Access application.
     "ACCESS_TEAM": "https://mycroblog.cloudflareaccess.com",
-    "ACCESS_AUD": "",
+    "ACCESS_AUD": "6bee612acf20cd258b125c68427cac131567fc77b74ab07b1931f30db27a926a",
     // The group External of TestFlight, and the group external of Firebase App Distribution.
     "ASC_GROUP_ID": "1d7cbc52-16b7-4276-bc13-2f5d1c21a7a0",
     "FIREBASE_GROUP": "projects/623995628326/groups/external"
