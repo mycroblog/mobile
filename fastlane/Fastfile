@@ -194,6 +194,7 @@ platform :ios do
   desc "Replace the screenshots of the version of project.yml with those of task ios:shots"
   lane :images do
     sh("node", File.join(Beta::ROOT, "tools/shots/check.mjs"), __dir__, "ios")
+    ENV.update(Beta::APPLE_IMAGE_WAIT)
     upload_to_app_store(**Beta.app_store(store_key), **Beta::APPLE_IMAGES)
   end
 

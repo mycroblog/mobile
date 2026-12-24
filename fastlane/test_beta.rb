@@ -146,6 +146,8 @@ known = ->(options) { options.available_options.map(&:key) }
 apple = Beta.app_store({}).keys + %i[submit_for_review run_precheck_before_submit build_number skip_metadata
                                       precheck_include_in_app_purchases] + Beta::APPLE_IMAGES.keys
 raise "Unknown options of deliver" unless (apple - known.call(Deliver::Options)).empty?
+upload = File.read(Spaceship::ConnectAPI::AppScreenshot.method(:create).source_location.first)
+Beta::APPLE_IMAGE_WAIT.each_key { |name| raise "fastlane does not read #{name}" unless upload.include?(%(ENV["#{name}"])) }
 ENV["PLAY_SERVICE_ACCOUNT_PATH"] = __FILE__
 play = Beta.google_play.keys + %i[skip_upload_changelogs version_code track_promote_to track_promote_release_status
                                    skip_upload_metadata] + Beta::PLAY_IMAGES.keys
