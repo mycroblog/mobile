@@ -1,6 +1,6 @@
 # ADR-0014: 外部テスターをサイトで募り、承認した人だけを招待する
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Deciders: @rosylilly
 - Issue: #225
