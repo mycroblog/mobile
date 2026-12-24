@@ -30,7 +30,8 @@ jobs:
   package:
     if: github.ref == 'refs/heads/main'
     environment: beta-${{ inputs.platform }}
-    runs-on: ${{ inputs.platform == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
+    # Only a build of iOS needs a Mac: external gives the testers a build that TestFlight has.
+    runs-on: ${{ inputs.platform == 'ios' && inputs.destination != 'external' && 'xcode-27' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     defaults:
       run:
@@ -51,10 +52,11 @@ jobs:
         with:
           path: mobile
           persist-credentials: false
-      - if: inputs.platform == 'ios'
+      - if: inputs.platform == 'ios' && inputs.destination != 'external'
         name: Select Xcode
         run: sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < .xcode-version).app"
-      - uses: ./mobile/.github/actions/setup
+      - if: inputs.platform == 'android' || inputs.destination != 'external'
+        uses: ./mobile/.github/actions/setup
         with:
           tools: ${{ inputs.platform == 'ios' && 'xcodegen' || 'java' }}
       - if: inputs.platform == 'android'
