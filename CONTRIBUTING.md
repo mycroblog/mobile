@@ -291,24 +291,20 @@ Set it up once, in this order:
    `testers/wrangler.jsonc`.
 3. In App Store Connect, fill in the test information and the contact for the review of TestFlight, whose group `External` exists.
 
-Deploy `testers/` before `site/`, whose form writes to its database:
-
-```bash
-cd testers
-bunx wrangler d1 migrations apply mobile-testers --remote
-bunx wrangler deploy
-secret() { gcloud secrets versions access latest --project=mycroblog --secret="$1" | bunx wrangler secret put "$2"; }
-secret mobile-testers-asc-key ASC_PRIVATE_KEY
-secret mobile-testers-asc-key-id ASC_KEY_ID
-secret mobile-asc-issuer-id ASC_ISSUER_ID
-secret mobile-testers-firebase-service-account FIREBASE_SERVICE_ACCOUNT
-```
+The Site workflow (below) deploys the page together with the site.
 
 ### The site
 
 The login files on `mobile.mycroblog.dev` and the page that introduces the apps come from `site/`, independent of the push
 relay (ADR-0004 §4). The page shows a store as coming soon until its listing is public: then set its address in
-`STORES` of `site/page.mjs`. The texts are in `site/texts.mjs`. Deploy it with `bunx wrangler deploy` in `site/`.
+`STORES` of `site/page.mjs`. The texts are in `site/texts.mjs`. The
+[Site workflow](.github/workflows/site.yml) deploys it from `main`, after the page of the testers and the migrations of the database
+that both use. It takes the keys of that page from Secret Manager, so run it after a change of a key too:
+
+```bash
+gh workflow run site.yml --repo mycroblog/mobile --ref main
+```
+
 The default beta works without the relay. To enable remote alerts after deploying it, set the `beta-ios`
 environment variable `IOS_BETA_PUSH=true` and include production APNs in the app profile.
 

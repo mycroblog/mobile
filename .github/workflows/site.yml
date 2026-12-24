@@ -1,0 +1,57 @@
+name: Site
+
+# Deploys the page of the testers (testers/) and mobile.mycroblog.dev (site/) from main (testers/deploy.mjs).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # the login to Google Cloud, which takes no key
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mobile
+          persist-credentials: false
+      - uses: ./mobile/.github/actions/setup
+        with:
+          tools: nodejs bun
+      - name: Check the site and the page
+        run: node --test site/ testers/
+      # The environment itself may read its own secrets of Secret Manager (mycroblog/infra, service/gcp/mobile-secrets.tf).
+      - name: Log in to read the keys
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: mycroblog
+          workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+      - id: keys
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            asc-key:mycroblog/mobile-testers-asc-key
+            asc-key-id:mycroblog/mobile-testers-asc-key-id
+            asc-issuer-id:mycroblog/mobile-asc-issuer-id
+            firebase-service-account:mycroblog/mobile-testers-firebase-service-account
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ASC_PRIVATE_KEY: ${{ steps.keys.outputs.asc-key }}
+          ASC_KEY_ID: ${{ steps.keys.outputs.asc-key-id }}
+          ASC_ISSUER_ID: ${{ steps.keys.outputs.asc-issuer-id }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ steps.keys.outputs.firebase-service-account }}
+        run: node testers/deploy.mjs
