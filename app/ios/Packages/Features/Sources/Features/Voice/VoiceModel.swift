@@ -33,6 +33,8 @@ final class VoiceModel {
     @ObservationIgnored private var reactionTimers: [String: Task<Void, Never>] = [:]
     private(set) var reactions: [String: String] = [:]
     private(set) var busy = false
+    /// Whether the press on "Become a Speaker" is still turning the microphone on.
+    private(set) var startingToSpeak = false
     var failure: String?
     private(set) var room: RoomInfo?
     /// How many states of the room arrived: an answer to a request from before the last one can be older than it.
@@ -130,6 +132,28 @@ final class VoiceModel {
             case .invite, .uninvite: await loadInvites()
             default: break
             }
+        }
+    }
+
+    /// Makes the account a speaker and turns its microphone on, or leaves it off without the permission.
+    func speak(asking permission: @escaping @MainActor () async -> Bool) {
+        guard let join, !busy else { return }
+        startingToSpeak = true
+        run { [self] in
+            defer { startingToSpeak = false }
+            let allowed = await permission()
+            try Task.checkCancellation()
+            let asked = states
+            let answer = try await service.perform(.speak, in: join.room.id)
+            try Task.checkCancellation()
+            if let answer { take(answer, asked: asked) }
+            // A state that overtook the answer can be older than the change: the next one tells it. A later permission
+            // of a host must not turn the microphone on, so nothing waits longer.
+            let seen = states
+            for _ in 0..<50 where !speaking && states == seen { try await Task.sleep(for: .milliseconds(100)) }
+            guard allowed, speaking else { return }
+            microphone(true)
+            await micChange?.value
         }
     }
 

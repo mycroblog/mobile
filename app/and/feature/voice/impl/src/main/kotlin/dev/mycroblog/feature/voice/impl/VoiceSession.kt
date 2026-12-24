@@ -7,6 +7,7 @@ import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.AudioOutput
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.Room
+import dev.mycroblog.core.model.RoomAction
 import dev.mycroblog.core.model.RoomEvent
 import dev.mycroblog.core.model.RoomExit
 import dev.mycroblog.core.model.RoomGrant
@@ -97,8 +98,8 @@ class VoiceSession internal constructor(
         private set
 
     /** How many states of the room arrived: an answer to a request from before the last one can be older than it. */
-    internal var states = 0
-        private set
+    internal val states get() = arrivals.value
+    private val arrivals = MutableStateFlow(0)
     var failure by mutableStateOf<TimelineFailure?>(null)
     var closed by mutableStateOf(false)
         private set
@@ -170,7 +171,7 @@ class VoiceSession internal constructor(
         failure = null
         target = destination
         room = null
-        states++
+        arrivals.value++
         starting = true
         connect(null, false)
         return true
@@ -284,6 +285,22 @@ class VoiceSession internal constructor(
         }
     }
 
+    /** Makes the person a speaker and turns the microphone on, or leaves it off without the permission to [record]. */
+    internal suspend fun speak(record: Boolean) {
+        val current = call ?: return
+        val asked = states
+        val answer = api.act(current.context, current.id, RoomAction.SPEAK)
+        if (call !== current) return
+        if (answer != null) take(answer, asked)
+        if (!speaking) {
+            // A state that overtook the answer can be older than the change: the next one tells it. A later permission
+            // of a host must not turn the microphone on, so nothing waits longer.
+            val seen = states
+            withTimeoutOrNull(STATE_MILLIS) { arrivals.first { it != seen } }
+        }
+        if (record && call === current && !capturing) microphone(true)
+    }
+
     fun silence() {
         micRevision++
         mic = false
@@ -318,7 +335,7 @@ class VoiceSession internal constructor(
 
     private fun begin(context: ReaderContext, entry: RoomJoin) {
         room = entry.room
-        states++
+        arrivals.value++
         val current = Call(context, entry)
         call = current
         with(current) {
@@ -435,7 +452,7 @@ class VoiceSession internal constructor(
                 }
                 if (!me.speaker) silence()
                 room = event.room
-                states++
+                arrivals.value++
                 waitingForState?.cancel()
                 waitingForState = null
                 connected = true
@@ -514,6 +531,7 @@ class VoiceSession internal constructor(
     private companion object {
         const val MAX_PAUSE = 10_000L
         const val LEAVE_MILLIS = 60_000L
+        const val STATE_MILLIS = 5_000L
     }
 }
 

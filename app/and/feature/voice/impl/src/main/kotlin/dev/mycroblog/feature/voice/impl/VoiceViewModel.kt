@@ -189,8 +189,20 @@ class VoiceRoomViewModel @AssistedInject constructor(
         }
     }
 
+    /** Whether the press that makes the person a speaker is on its way. */
+    val startingToSpeak get() = SPEAKING in changes.pending
+
+    /** Makes the person a speaker and, with the permission to [record], turns the microphone on. */
+    fun speak(record: Boolean) {
+        val call = session?.takeIf { it.joined } ?: return
+        val token = call.session
+        changes.run(SPEAKING) { if (call.session == token) call.speak(record) }
+    }
+
     fun handOverAndLeave(next: String) = changes.run("leave") { session?.handOverAndLeave(next) }
 }
+
+private const val SPEAKING = "speak"
 
 /** Who may enter a room besides those its visibility lets in. */
 @HiltViewModel(assistedFactory = VoiceInvitationsViewModel.Factory::class)
