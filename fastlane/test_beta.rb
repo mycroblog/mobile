@@ -15,6 +15,40 @@ raise unless Beta.number == "42"
   expect_error(/BETA_BUILD_NUMBER/) { Beta.number }
 end
 
+# A variable that is not set comes from Secret Manager; one that is set, as in the Beta workflow, wins.
+class << Beta
+  attr_accessor :answers, :asked, :logins
+
+  def run(command)
+    asked << command.grep(/--secret=/).first.delete_prefix("--secret=")
+    answers.shift
+  end
+
+  def login = (self.logins += 1) && true
+end
+Beta.asked = []
+Beta.logins = 0
+before = ENV.to_h
+(Beta::SECRETS + ["FIREBASE_APP_ID"]).each { |name| ENV.delete(name) }
+binary = (0..255).to_a.pack("C*")
+Beta.answers = [["", "Please run: gcloud auth login", false], ["#{[binary].pack("m0").tr("+/", "-_")}\n", "", true]]
+key = Beta.file("ASC_KEY_PATH")
+raise unless File.binread(key) == binary && File.stat(key).mode & 0o777 == 0o600
+raise unless Beta.file("ASC_KEY_PATH") == key && Beta.logins == 1
+Beta.answers = [[["word"].pack("m0"), "", true]]
+raise unless Beta.required("ANDROID_STORE_PASSWORD") == "word" && ENV["ANDROID_STORE_PASSWORD"] == "word"
+raise unless Beta.asked == %w[mobile-asc-key mobile-asc-key mobile-android-store-password]
+Beta.answers = [["", "PERMISSION_DENIED", false]]
+expect_error(/PERMISSION_DENIED\nmobile-asc-key-id cannot be read/) { Beta.required("ASC_KEY_ID") }
+raise unless Beta.logins == 1
+ENV["ASC_KEY_ID"] = "set"
+raise unless Beta.required("ASC_KEY_ID") == "set" && Beta.answers.empty?
+expect_error(/\AMissing FIREBASE_APP_ID\z/) { Beta.required("FIREBASE_APP_ID") }
+Beta::BUNDLES.each_key do |target|
+  Beta::KINDS.fetch("both").each { |kind| raise unless Beta::SECRETS.include?("#{Beta.profile_key(kind, target)}_PATH") }
+end
+ENV.replace(before)
+
 names = %w[google_app_id google_api_key project_id gcm_defaultSenderId]
 settings = names.map { |name| %(<string name="#{name}" translatable="false">value</string>) }
 raise unless Beta.firebase_settings(settings.join("\n")) == settings.join("\n")

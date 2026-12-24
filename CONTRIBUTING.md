@@ -210,8 +210,9 @@ and keep the original files outside the repository:
 gcloud secrets versions add mobile-ios-distribution-p12 --project=mycroblog --data-file=FILE
 ```
 
-For a local build, set the variables below: the absolute path of the file for a name ending in `_PATH`, and the value
-itself for the others.
+A lane on your own machine reads them from there too, with `gcloud` and an account that may read them, and opens the login
+when there is none. To use another value, set the variable below: the absolute path of the file for a name ending in
+`_PATH`, and the value itself for the others.
 
 | Environment | Secret | Variable of a local build |
 | --- | --- | --- |
