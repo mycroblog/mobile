@@ -65,7 +65,14 @@ struct VoiceControls: View {
 
     @ViewBuilder private var voice: some View {
         Group {
-            if me?.speaker == true {
+            if model.startingToSpeak {
+                Button {
+                } label: {
+                    ProgressView()
+                }
+                .accessibilityLabel("Become a Speaker")
+                .disabled(true)
+            } else if me?.speaker == true {
                 Button(
                     model.mic ? "microphone.mute" : "Turn On Microphone",
                     systemImage: model.mic ? "mic.fill" : "mic.slash.fill",
@@ -73,7 +80,7 @@ struct VoiceControls: View {
                 )
                 .tint(model.mic ? .green : nil)
             } else if model.room?.canSpeak == true {
-                Button("Become a Speaker", systemImage: "mic.badge.plus") { model.perform(.speak) }
+                Button("Become a Speaker", systemImage: "mic.badge.plus") { model.speak(asking: askForMicrophone) }
             } else if me?.hand == true {
                 Button("Lower Hand", systemImage: "hand.raised.slash") { model.perform(.lowerHand) }
             } else {
@@ -89,13 +96,18 @@ struct VoiceControls: View {
 
     private func toggleMicrophone() {
         guard !model.mic else { return model.microphone(false) }
-        let joining = model.join?.session
         Task {
-            let allowed = await AVAudioApplication.requestRecordPermission()
-            guard model.join?.session == joining else { return }
-            denied = !allowed
-            if allowed { model.microphone(true) }
+            if await askForMicrophone() { model.microphone(true) }
         }
+    }
+
+    /// Asks for the permission, and says why the microphone stays off without it. False once the call ended meanwhile.
+    private func askForMicrophone() async -> Bool {
+        let joining = model.join?.session
+        let allowed = await AVAudioApplication.requestRecordPermission()
+        guard model.join?.session == joining else { return false }
+        denied = !allowed
+        return allowed
     }
 }
 

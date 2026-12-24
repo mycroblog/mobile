@@ -301,6 +301,95 @@ struct VoiceCallTests {
         call.stop(notify: false)
     }
 
+    /// A call of a listener, whose press makes them a speaker as `answer` tells.
+    private func listening(
+        _ api: TestVoiceService, _ engine: TestVoiceMedia, calls: VoiceCalls
+    ) async throws -> VoiceModel {
+        let call = try await joined(api, engine, calls: calls)
+        call.receive(.state(room(speaker: false, sessions: true)), session: "session")
+        await api.answer(room(speaker: true, sessions: false))
+        return call
+    }
+
+    @Test func onePressMakesASpeakerWithTheMicrophoneOn() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await listening(api, engine, calls: calls)
+        call.speak { true }
+        #expect(call.startingToSpeak && !call.mic)
+        try await settled { !call.busy }
+        #expect(call.mic && engine.capturing && !call.startingToSpeak)
+        #expect(await api.microphoneChanges == [true])
+        call.stop(notify: false)
+    }
+
+    @Test func onePressWaitsForTheStateWhenAnOlderOneOvertookTheAnswer() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await listening(api, engine, calls: calls)
+        let older = room(speaker: false, sessions: true)
+        await api.answer(room(speaker: true, sessions: false)) {
+            await call.receive(.state(older), session: "session")
+        }
+        call.speak { true }
+        try await settled { await api.answered }
+        #expect(call.startingToSpeak && !call.mic)
+        call.receive(.state(room(speaker: true, sessions: true)), session: "session")
+        try await settled { !call.busy }
+        #expect(call.mic && engine.capturing)
+        call.stop(notify: false)
+    }
+
+    @Test func aRefusedPermissionMakesASpeakerWithTheMicrophoneOff() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await listening(api, engine, calls: calls)
+        call.speak { false }
+        try await settled { !call.busy }
+        #expect(call.room?.people.first { $0.id == "me" }?.speaker == true)
+        #expect(!call.mic && !engine.capturing && !call.startingToSpeak)
+        #expect(await api.microphoneChanges.isEmpty)
+        call.stop(notify: false)
+    }
+
+    @Test func aRefusedRequestLeavesTheMicrophoneOff() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await listening(api, engine, calls: calls)
+        await api.refuseCommands()
+        call.speak { true }
+        try await settled { !call.busy }
+        #expect(!call.mic && !engine.capturing && call.failure != nil && !call.startingToSpeak)
+        // A host's permission alone never turns it on, also after a press that failed.
+        call.receive(.state(room(speaker: true, sessions: true)), session: "session")
+        for _ in 0..<10 { await Task.yield() }
+        #expect(!call.mic && !engine.capturing && call.connected)
+        #expect(await api.microphoneChanges.isEmpty)
+        call.stop(notify: false)
+    }
+
+    @Test func aCallThatEndedMeanwhileLeavesTheMicrophoneOff() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await listening(api, engine, calls: calls)
+        await api.answer(room(speaker: true, sessions: false)) { await call.stop(notify: false) }
+        call.speak { true }
+        try await settled { !call.busy }
+        #expect(!call.mic && !engine.capturing && !call.startingToSpeak && call.join == nil)
+        #expect(await api.microphoneChanges.isEmpty)
+    }
+
+    @Test func aHostsPermissionAloneLeavesTheMicrophoneOff() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = try await listening(api, engine, calls: calls)
+        call.receive(.state(room(speaker: true, sessions: true)), session: "session")
+        for _ in 0..<10 { await Task.yield() }
+        #expect(!call.mic && !engine.capturing)
+        #expect(await api.microphoneChanges.isEmpty)
+        call.stop(notify: false)
+    }
+
     @Test func aStateSetsTheMicrophonesAndALaterEventChangesThem() async throws {
         let calls = VoiceCalls()
         let (api, engine) = (TestVoiceService(), TestVoiceMedia())
@@ -544,6 +633,9 @@ private actor TestVoiceService: VoiceService {
     }
     var sentReactions: [String] = []
     private var answer: RoomInfo?
+    private(set) var answered = false
+    private var refuses = false
+    func refuseCommands() { refuses = true }
     private var beforeAnswer: @Sendable () async -> Void = {}
     /// Answers the operations with `room`, after what happens while they are on their way.
     func answer(_ room: RoomInfo, after meanwhile: @escaping @Sendable () async -> Void = {}) {
@@ -553,6 +645,8 @@ private actor TestVoiceService: VoiceService {
     func perform(_ command: VoiceCommand, in id: String) async throws -> RoomInfo? {
         if case .react(let code) = command { sentReactions.append(code) }
         await beforeAnswer()
+        if refuses { throw TimelineLoadError.problem(title: "Not allowed", status: 409) }
+        answered = true
         return answer
     }
 }

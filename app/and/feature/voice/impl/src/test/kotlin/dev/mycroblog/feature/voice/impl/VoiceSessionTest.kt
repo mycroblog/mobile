@@ -401,6 +401,112 @@ class VoiceSessionTest {
         assertEquals(listOf("offer"), api.signals)
     }
 
+    private fun screen() = VoiceRoomViewModel(user.context, "room", api, active, Writes(signedIn))
+
+    @Test
+    fun onePressMakesASpeakerWithTheMicrophoneOn() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        val sent = CompletableDeferred<Unit>()
+        api.answer = {
+            sent.await()
+            api.told(speaker = true, sessions = false)
+        }
+        val model = screen()
+        model.speak(record = true)
+        runCurrent()
+        assertTrue(model.startingToSpeak)
+        assertFalse(foreground.capturing)
+        sent.complete(Unit)
+        api.ready.complete(Unit)
+        runCurrent()
+        assertTrue(session.mic && media.mic)
+        assertFalse(model.startingToSpeak)
+        assertEquals(listOf(true), api.mic)
+    }
+
+    @Test
+    fun onePressWaitsForTheStateWhenAnOlderOneOvertookTheAnswer() = runTest {
+        api.ready.complete(Unit)
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        api.answer = {
+            api.emit(RoomEvent.State(api.told(speaker = false)))
+            api.told(speaker = true, sessions = false)
+        }
+        val model = screen()
+        model.speak(record = true)
+        runCurrent()
+        assertTrue(model.startingToSpeak)
+        assertFalse(session.mic)
+        api.emit(RoomEvent.State(api.told(speaker = true)))
+        runCurrent()
+        assertTrue(session.mic && media.mic)
+    }
+
+    @Test
+    fun aRefusedPermissionMakesASpeakerWithTheMicrophoneOff() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        api.answer = { api.told(speaker = true, sessions = false) }
+        val model = screen()
+        model.speak(record = false)
+        runCurrent()
+        assertTrue(session.speaking)
+        assertFalse(session.mic || media.mic || foreground.capturing || model.startingToSpeak)
+        assertTrue(api.mic.isEmpty())
+    }
+
+    @Test
+    fun aRefusedRequestLeavesTheMicrophoneOffAlsoWhenAHostAllowsItLater() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        api.answer = { throw VoiceFailure(TimelineFailure.Unexpected, 409) }
+        val model = screen()
+        model.speak(record = true)
+        runCurrent()
+        assertTrue(model.changes.failure != null)
+        assertFalse(model.startingToSpeak)
+        api.emit(RoomEvent.State(api.told(speaker = true)))
+        runCurrent()
+        assertTrue(session.connected && session.speaking)
+        assertFalse(session.mic || media.mic || foreground.capturing)
+        assertTrue(api.mic.isEmpty())
+    }
+
+    @Test
+    fun aCallThatEndedMeanwhileLeavesTheMicrophoneOff() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        api.answer = {
+            session.hangUp()
+            api.told(speaker = true, sessions = false)
+        }
+        val model = screen()
+        model.speak(record = true)
+        runCurrent()
+        assertTrue(session.closed)
+        assertFalse(session.mic || media.mic || foreground.capturing || model.startingToSpeak)
+        assertTrue(api.mic.isEmpty())
+    }
+
+    @Test
+    fun aHostsPermissionAloneLeavesTheMicrophoneOff() = runTest {
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = false)))
+        api.emit(RoomEvent.State(api.told(speaker = true)))
+        runCurrent()
+        assertTrue(session.speaking)
+        assertFalse(session.mic || media.mic || foreground.capturing)
+        assertTrue(api.mic.isEmpty())
+    }
+
     @Test
     fun aStateSetsTheMicrophonesAndALaterEventChangesThem() = runTest {
         val session = active.start(user.context, "room", null)

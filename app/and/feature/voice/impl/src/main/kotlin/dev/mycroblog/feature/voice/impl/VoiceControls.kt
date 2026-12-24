@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -62,6 +63,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,7 +94,7 @@ internal fun CallControls(context: ReaderContext, model: VoiceRoomViewModel, ses
     }
     if (routing) OutputSheet(session) { routing = false }
     if (leaving) LeaveSheet(model, room, me) { leaving = false }
-    val microphone = rememberMicrophone(session)
+    val microphone = rememberMicrophone(session, model::speak)
     Surface(tonalElevation = 3.dp) {
         Column(Modifier.navigationBarsPadding()) {
             if (microphone.denied) MicrophoneDenied()
@@ -100,7 +103,15 @@ internal fun CallControls(context: ReaderContext, model: VoiceRoomViewModel, ses
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                if (me?.speaker == true) {
+                if (model.startingToSpeak && !session.mutingAvailable) {
+                    Control(
+                        R.string.voice_become_a_speaker,
+                        Icons.Outlined.RecordVoiceOver,
+                        Modifier.weight(1f),
+                        enabled = false,
+                        busy = true,
+                    ) {}
+                } else if (me?.speaker == true) {
                     val live = session.mutingAvailable
                     Control(
                         if (live) R.string.voice_mute else R.string.voice_unmute,
@@ -124,7 +135,7 @@ internal fun CallControls(context: ReaderContext, model: VoiceRoomViewModel, ses
                         icon,
                         Modifier.weight(1f),
                         enabled = session.connected && "$action:" !in model.changes.pending,
-                    ) { model.act(action) }
+                    ) { if (action == RoomAction.SPEAK) microphone.speak() else model.act(action) }
                 }
                 Control(
                     R.string.voice_react,
@@ -162,10 +173,21 @@ private fun Control(
     modifier: Modifier,
     enabled: Boolean = true,
     strong: Boolean = false,
+    busy: Boolean = false,
     onClick: () -> Unit,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        val content = @Composable { Icon(icon, stringResource(label)) }
+        val name = stringResource(label)
+        val content = @Composable {
+            if (busy) {
+                CircularProgressIndicator(
+                    Modifier.size(24.dp).semantics { contentDescription = name },
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(icon, name)
+            }
+        }
         val size = Modifier.size(56.dp)
         if (strong) {
             FilledIconButton(onClick, size, enabled, content = content)
@@ -188,27 +210,35 @@ private fun ControlLabel(label: Int) = Text(
 )
 
 /** The microphone of [session] and the permission it needs. */
-private class Microphone(val denied: Boolean, val toggle: () -> Unit)
+private class Microphone(val denied: Boolean, val toggle: () -> Unit, val speak: () -> Unit)
 
 @Composable
-private fun rememberMicrophone(session: VoiceSession): Microphone {
+private fun rememberMicrophone(session: VoiceSession, speak: (Boolean) -> Unit = {}): Microphone {
     val app = LocalContext.current
     var denied by rememberSaveable { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
         if (granted) session.microphone(true)
     }
+    val requestToSpeak = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        speak(granted)
+    }
     LifecycleStartEffect(app) {
         if (app.mayRecord()) denied = false
         onStopOrDispose {}
     }
-    return Microphone(denied) {
-        when {
-            session.mutingAvailable -> session.microphone(false)
-            app.mayRecord() -> session.microphone(true)
-            else -> request.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
+    return Microphone(
+        denied,
+        toggle = {
+            when {
+                session.mutingAvailable -> session.microphone(false)
+                app.mayRecord() -> session.microphone(true)
+                else -> request.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        },
+        speak = { if (app.mayRecord()) speak(true) else requestToSpeak.launch(Manifest.permission.RECORD_AUDIO) },
+    )
 }
 
 private fun Context.mayRecord() =
