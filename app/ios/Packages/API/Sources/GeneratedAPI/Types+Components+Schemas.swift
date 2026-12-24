@@ -16118,21 +16118,34 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/StatusTag/url`.
             package var url: Swift.String
+            /// The addresses of the links in the `content` of a status from another server that are this
+            /// hashtag, each exactly as its `href` there, which leads to the hashtag on that server. A client
+            /// opens a link with one of them as the hashtag's page here (`url`). Omitted when there are none,
+            /// as for a status of this server, whose links are `url`, and for one the server
+            /// received before it kept them.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/StatusTag/links`.
+            package var links: [Swift.String]?
             /// Creates a new `StatusTag`.
             ///
             /// - Parameters:
             ///   - name: The hashtag as written, without `#`.
             ///   - url: The hashtag's page.
+            ///   - links: The addresses of the links in the `content` of a status from another server that are this
             package init(
                 name: Swift.String,
-                url: Swift.String
+                url: Swift.String,
+                links: [Swift.String]? = nil
             ) {
                 self.name = name
                 self.url = url
+                self.links = links
             }
             package enum CodingKeys: String, CodingKey {
                 case name
                 case url
+                case links
             }
         }
         /// The plain text; the server links mentions, hashtags, and URLs. It may be empty or blank only when
@@ -17833,6 +17846,12 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/VoiceRoomParticipant/blocked`.
             package var blocked: Swift.Bool
+            /// Whether the microphone of the participant is on, in the `state` events of a room stream
+            /// only. A `mic` event that comes later changes it. It is false for a listener.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceRoomParticipant/microphone_on`.
+            package var microphoneOn: Swift.Bool?
             /// The live session of the participant, in the `state` events of a room stream only; the
             /// sessions connect to each other with signals.
             ///
@@ -17848,6 +17867,7 @@ extension Components {
             ///   - cohosting: Whether the participant is a co-host. The host is never a co-host.
             ///   - handRaised: Whether the participant raised a hand to speak.
             ///   - blocked: Whether the user blocks the participant or the participant blocks the user.
+            ///   - microphoneOn: Whether the microphone of the participant is on, in the `state` events of a room stream
             ///   - session: The live session of the participant, in the `state` events of a room stream only; the
             package init(
                 account: Components.Schemas.Account,
@@ -17856,6 +17876,7 @@ extension Components {
                 cohosting: Swift.Bool,
                 handRaised: Swift.Bool,
                 blocked: Swift.Bool,
+                microphoneOn: Swift.Bool? = nil,
                 session: Swift.String? = nil
             ) {
                 self.account = account
@@ -17864,6 +17885,7 @@ extension Components {
                 self.cohosting = cohosting
                 self.handRaised = handRaised
                 self.blocked = blocked
+                self.microphoneOn = microphoneOn
                 self.session = session
             }
             package enum CodingKeys: String, CodingKey {
@@ -17873,6 +17895,7 @@ extension Components {
                 case cohosting
                 case handRaised = "hand_raised"
                 case blocked
+                case microphoneOn = "microphone_on"
                 case session
             }
         }

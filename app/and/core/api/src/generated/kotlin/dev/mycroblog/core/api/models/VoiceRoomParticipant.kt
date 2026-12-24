@@ -41,6 +41,12 @@ public data class VoiceRoomParticipant(
   @SerialName("blocked")
   public val blocked: Boolean,
   /**
+   * Whether the microphone of the participant is on, in the `state` events of a room stream
+   * only. A `mic` event that comes later changes it. It is false for a listener.
+   */
+  @SerialName("microphone_on")
+  public val microphoneOn: Boolean? = null,
+  /**
    * The live session of the participant, in the `state` events of a room stream only; the
    * sessions connect to each other with signals.
    */
