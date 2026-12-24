@@ -7,10 +7,10 @@ How iOS, iPadOS, iPhone Duo behave.
 | `duo-and-layout.md` | Duo, size classes, windows, scenes, bars, navigation |
 | `duo-simulator.md` | Duo simulator: runtimes, hinge, screenshots, store sizes |
 | `push.md` | APNs, permission, taps, CryptoKit |
-| `extensions.md` | Notification Service and Share Extensions, Keychain sharing, App Intents |
-| `background-and-data.md` | Background execution and URLSession, GRDB, SwiftData across processes |
+| `extensions.md` | NSE, Share Extension, Keychain, App Intents |
+| `background-and-data.md` | Background, URLSession, GRDB, SwiftData |
 | `cross-process-locks.md` | 0xDEAD10CC, file locks, Keychain across processes |
-| `simulator-signing.md` | Simulator entitlements, unsigned builds, Universal Links |
+| `simulator-signing.md` | Entitlements, unsigned builds, links |
 | `auth-and-links.md` | AASA, Universal Links, web auth https callback |
 | `auth-session-errors.md` | ASWebAuthenticationSession errors, SwiftUI API, first-install AASA failure |
 | `dialog-anchor-hyphenation.md` | iPad confirmationDialog anchor, Text hyphenation |
@@ -40,6 +40,7 @@ How iOS, iPadOS, iPhone Duo behave.
   version.
 - Every file is at most 4096 bytes (`scripts/kit check`). Near it: merge lines, or split the file by topic and add
   it to the table. Add, merge, or delete lines; never rewrite a file.
+| `dynamic-type.md` | Text size, trait overrides |
 | `controls-and-hit-area.md` | HIG control sizes, contentShape, icon scaling |
 | `screen-transitions.md` | Tabs, push, swipe back, sheets, Reduce Motion |
 | `zoom-transition.md` | Zoom transition, covers, dismissal, sourceID |
