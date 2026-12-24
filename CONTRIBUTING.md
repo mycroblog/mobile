@@ -197,8 +197,8 @@ than the last upload for the platform, and a destination:
 - `store` sends the build to TestFlight internal testing or Google Play's internal track.
 - `external` reaches the people whose application was accepted (below). For Android it builds an APK for the groups
   `internal` and `external` of Firebase. For iOS it builds nothing: give the number of a build that TestFlight has, and
-  it goes to the group `External`. Apple reviews the first build of each version before the testers get it. Its text on
-  what to test is the English `release_notes.txt` of the listing.
+  it goes to the group `External`. Apple reviews the first build of each version before the testers get it. The lane fills
+  in the test information from the listing, and the contact and sign-in of the review.
 - `none` uploads nothing. iOS verifies signing and discards the IPA when the runner exits. Android saves the signed
   AAB as a seven-day artifact for manual Play setup.
 
@@ -228,6 +228,7 @@ when there is none. To use another value, set the variable below: the absolute p
 | `beta-ios`, only for `store` and `both` | `mobile-asc-key` | `ASC_KEY_PATH` |
 | `beta-ios`, only for `store` and `both` | `mobile-asc-key-id` | `ASC_KEY_ID` |
 | `beta-ios`, only for `store` and `both` | `mobile-asc-issuer-id` | `ASC_ISSUER_ID` |
+| `beta-ios`, only for `external` | `mobile-ios-review-{first-name,last-name,phone,password}` | `IOS_REVIEW_{FIRST_NAME,LAST_NAME,PHONE,PASSWORD}` |
 | `beta-android` | `mobile-android-keystore` | `ANDROID_KEYSTORE_PATH` |
 | `beta-android` | `mobile-android-key-alias` | `ANDROID_KEY_ALIAS` |
 | `beta-android` | `mobile-android-store-password` | `ANDROID_STORE_PASSWORD` |
@@ -289,7 +290,8 @@ Set it up once, in this order:
    make the keys and the group `external` of Firebase.
 2. Put the address of the Zero Trust team and the output `testers_access_aud` in `ACCESS_TEAM` and `ACCESS_AUD` of
    `testers/wrangler.jsonc`.
-3. In App Store Connect, fill in the test information and the contact for the review of TestFlight, whose group `External` exists.
+3. Put the contact and the sign-in for Apple's review in Secret Manager ([docs/store-release.md](docs/store-release.md)). The group `External` of
+   TestFlight exists.
 
 The Site workflow (below) deploys the page together with the site.
 

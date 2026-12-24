@@ -206,8 +206,10 @@ platform :ios do
   desc "Submit the version of project.yml with an uploaded build. A person releases it after the approval"
   lane :submit do
     number = Beta.number
+    key = store_key
+    Beta.review_app_store
     # An API key cannot read In-App Purchases, and the app has none.
-    upload_to_app_store(**Beta.app_store(store_key), build_number: number, skip_metadata: true,
+    upload_to_app_store(**Beta.app_store(key), build_number: number, skip_metadata: true,
                         submit_for_review: true, precheck_include_in_app_purchases: false)
   end
 
@@ -219,7 +221,9 @@ platform :ios do
 
   desc "Give a build that TestFlight has to the external testers, after the review of Apple"
   lane :external do
-    upload_to_testflight(**Beta.testflight_external(store_key))
+    key = store_key
+    Beta.review_testflight
+    upload_to_testflight(**Beta.testflight_external(key))
   end
 
   desc "Build once, for the testers of Firebase App Distribution and for TestFlight"
