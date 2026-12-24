@@ -130,7 +130,7 @@ module Beta
   }.freeze
   # The kinds of profiles that each lane signs with. The first one signs the archive as well.
   KINDS = { "package_beta" => %i[appstore], "beta" => %i[appstore], "firebase" => %i[adhoc],
-            "both" => %i[appstore adhoc] }.freeze
+            "both" => %i[appstore adhoc], "external" => [] }.freeze
 
   def self.profile_key(kind, target)
     "IOS_#{kind.upcase}_#{BUNDLES.fetch(target).first}_PROFILE"
@@ -174,11 +174,19 @@ module Beta
   end
 
   # What an upload to Firebase App Distribution takes on both platforms, besides its `artifact`.
-  def self.firebase(artifact)
+  # `external` adds those who applied on the site (ADR-0014) to the team.
+  def self.firebase(artifact, external: false)
     FastlaneCore::Shell.prepend(PrivateLinks)
     notes = IO.popen(["git", "-C", ROOT, "log", "-1", "--format=%h %s"], &:read).strip
-    { app: required("FIREBASE_APP_ID"), groups: "internal", release_notes: notes,
+    { app: required("FIREBASE_APP_ID"), groups: external ? "internal,external" : "internal", release_notes: notes,
       service_credentials_file: file("FIREBASE_CREDENTIALS_PATH") }.merge(artifact)
+  end
+
+  # What gives a build that TestFlight has to the external testers. Apple reviews the first build of a version.
+  def self.testflight_external(key)
+    { api_key: key, app_identifier: APP_ID, app_version: ios_version, build_number: number, distribute_only: true,
+      distribute_external: true, groups: ["External"], notify_external_testers: true,
+      changelog: File.read(File.join(LISTING, "en-US/release_notes.txt")).strip }
   end
 
   # An Ad Hoc profile names the devices that it installs on; one for the App Store and TestFlight names none.

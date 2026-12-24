@@ -10,12 +10,12 @@ on:
         required: true
       build_number:
         type: string
-        description: New positive build number for this platform
+        description: New positive build number for this platform, or for external on iOS the one of the build in TestFlight
         required: true
       destination:
         type: choice
-        description: Firebase App Distribution, the store's internal testing (TestFlight or Google Play), both from one build (iOS), or no upload
-        options: [both, firebase, store, none]
+        description: Firebase App Distribution, the store's internal testing (TestFlight or Google Play), both from one build (iOS), the external testers (on iOS with a build that TestFlight has), or no upload
+        options: [both, firebase, store, external, none]
         required: true
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         working-directory: mobile
     env:
       BETA_BUILD_NUMBER: ${{ inputs.build_number }}
-      BETA_LANE: ${{ inputs.destination == 'firebase' && 'firebase' || inputs.destination == 'store' && 'beta' || inputs.destination == 'both' && 'both' || 'package_beta' }}
+      BETA_LANE: ${{ inputs.destination == 'firebase' && 'firebase' || inputs.destination == 'store' && 'beta' || contains(fromJSON('["both", "external"]'), inputs.destination) && inputs.destination || 'package_beta' }}
       FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
       FASTLANE_SKIP_UPDATE_CHECK: '1'
       FASTLANE_OPT_OUT_USAGE: '1'
@@ -82,22 +82,22 @@ jobs:
         with:
           encoding: base64
           secrets: |-
-            certificate:mycroblog/mobile-ios-distribution-p12
+            ${{ inputs.destination != 'external' && 'certificate:mycroblog/mobile-ios-distribution-p12' || '' }}
             ${{ contains(fromJSON('["firebase", "both"]'), inputs.destination) && 'adhoc-app-profile:mycroblog/mobile-ios-adhoc-app-profile' || '' }}
             ${{ contains(fromJSON('["firebase", "both"]'), inputs.destination) && 'adhoc-share-profile:mycroblog/mobile-ios-adhoc-share-profile' || '' }}
             ${{ contains(fromJSON('["firebase", "both"]'), inputs.destination) && 'adhoc-notification-profile:mycroblog/mobile-ios-adhoc-notification-profile' || '' }}
-            ${{ inputs.destination != 'firebase' && 'appstore-app-profile:mycroblog/mobile-ios-appstore-app-profile' || '' }}
-            ${{ inputs.destination != 'firebase' && 'appstore-share-profile:mycroblog/mobile-ios-appstore-share-profile' || '' }}
-            ${{ inputs.destination != 'firebase' && 'appstore-notification-profile:mycroblog/mobile-ios-appstore-notification-profile' || '' }}
-            ${{ contains(fromJSON('["store", "both"]'), inputs.destination) && 'asc-key:mycroblog/mobile-asc-key' || '' }}
+            ${{ !contains(fromJSON('["firebase", "external"]'), inputs.destination) && 'appstore-app-profile:mycroblog/mobile-ios-appstore-app-profile' || '' }}
+            ${{ !contains(fromJSON('["firebase", "external"]'), inputs.destination) && 'appstore-share-profile:mycroblog/mobile-ios-appstore-share-profile' || '' }}
+            ${{ !contains(fromJSON('["firebase", "external"]'), inputs.destination) && 'appstore-notification-profile:mycroblog/mobile-ios-appstore-notification-profile' || '' }}
+            ${{ contains(fromJSON('["store", "both", "external"]'), inputs.destination) && 'asc-key:mycroblog/mobile-asc-key' || '' }}
       - id: ios-text
         if: inputs.platform == 'ios'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            password:mycroblog/mobile-ios-distribution-password
-            ${{ contains(fromJSON('["store", "both"]'), inputs.destination) && 'asc-key-id:mycroblog/mobile-asc-key-id' || '' }}
-            ${{ contains(fromJSON('["store", "both"]'), inputs.destination) && 'asc-issuer-id:mycroblog/mobile-asc-issuer-id' || '' }}
+            ${{ inputs.destination != 'external' && 'password:mycroblog/mobile-ios-distribution-password' || '' }}
+            ${{ contains(fromJSON('["store", "both", "external"]'), inputs.destination) && 'asc-key-id:mycroblog/mobile-asc-key-id' || '' }}
+            ${{ contains(fromJSON('["store", "both", "external"]'), inputs.destination) && 'asc-issuer-id:mycroblog/mobile-asc-issuer-id' || '' }}
       - id: android-files
         if: inputs.platform == 'android'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
@@ -113,7 +113,7 @@ jobs:
             store-password:mycroblog/mobile-android-store-password
             key-password:mycroblog/mobile-android-key-password
       - id: google
-        if: contains(fromJSON('["firebase", "both"]'), inputs.destination)
+        if: contains(fromJSON('["firebase", "both"]'), inputs.destination) || inputs.platform == 'android' && inputs.destination == 'external'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}

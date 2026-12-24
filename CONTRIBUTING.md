@@ -195,6 +195,10 @@ than the last upload for the platform, and a destination:
   fails, the other still goes through and the run fails: run the failed destination alone with the same number.
 - `firebase` sends an Ad Hoc IPA or a signed APK to the group `internal` of Firebase App Distribution.
 - `store` sends the build to TestFlight internal testing or Google Play's internal track.
+- `external` reaches the people whose application was accepted (below). For Android it builds an APK for the groups
+  `internal` and `external` of Firebase. For iOS it builds nothing: give the number of a build that TestFlight has, and
+  it goes to the group `External`. Apple reviews the first build of each version before the testers get it. Its text on
+  what to test is the English `release_notes.txt` of the listing.
 - `none` uploads nothing. iOS verifies signing and discards the IPA when the runner exits. Android saves the signed
   AAB as a seven-day artifact for manual Play setup.
 
@@ -270,6 +274,35 @@ issues, pull requests and commits.
 `scripts/ios-devices renew-store` does the same for the App Store profiles, which TestFlight builds use. Run it after
 the app ID gets another capability, because a profile keeps the ones it was made with, and before the profiles expire
 after a year. Profiles that were made by hand stay at Apple until someone deletes them.
+
+### People who apply to test
+
+People apply on [mobile.mycroblog.dev/beta](https://mobile.mycroblog.dev/beta) (`site/beta.mjs`). The team accepts or rejects them on
+<https://testers.mycroblog.dev> (`testers/`), which invites those it accepts
+([ADR-0014](docs/adr/0014-beta-testers.md)). To take someone off the list of testers, remove them in App Store Connect or in the
+Firebase console.
+
+Set it up once, in this order:
+
+1. In Firebase App Distribution, create the group `external`. In App Store Connect, fill in the test information and the
+   contact for the review of TestFlight, whose group `External` exists.
+2. Create the database: in `testers/`, `bunx wrangler d1 create mobile-testers --location apac --no-update-config`.
+3. In Cloudflare Zero Trust, add a self-hosted Access application for `testers.mycroblog.dev` that lets in only the people who
+   decide. Put the team's address and the audience tag in `ACCESS_TEAM` and `ACCESS_AUD` of `testers/wrangler.jsonc`.
+4. Create a team key of App Store Connect with the role App Manager for this page alone, and a service account in the Firebase
+   project whose role has only `firebaseappdistro.groups.update`, `firebaseappdistro.testers.update` and the matching `list`
+   permissions.
+
+Deploy `testers/` before `site/`, whose form writes to its database:
+
+```bash
+cd testers
+bunx wrangler d1 migrations apply mobile-testers --remote
+bunx wrangler deploy
+bunx wrangler secret put ASC_PRIVATE_KEY < FILE   # also ASC_KEY_ID, ASC_ISSUER_ID and FIREBASE_SERVICE_ACCOUNT
+```
+
+### The site
 
 The login files on `mobile.mycroblog.dev` and the page that introduces the apps come from `site/`, independent of the push
 relay (ADR-0004 §4). The page shows a store as coming soon until its listing is public: then set its address in

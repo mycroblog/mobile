@@ -185,3 +185,19 @@ tables = File.join(Beta::IOS, "App/Resources/ja.lproj")
   expected.each { |key| keys.fetch(key) }
 end
 puts "Japanese localization passed"
+
+# Only the lane for external testers reaches people outside the team.
+ENV["FIREBASE_APP_ID"] = "1:1:android:1"
+Tempfile.create("credentials") do |file|
+  file.write("{}")
+  file.flush
+  ENV["FIREBASE_CREDENTIALS_PATH"] = file.path
+  raise unless Beta.firebase({})[:groups] == "internal"
+  raise unless Beta.firebase({}, external: true)[:groups] == "internal,external"
+end
+ENV["BETA_BUILD_NUMBER"] = "17"
+external = Beta.testflight_external("key")
+raise unless external.values_at(:groups, :build_number, :distribute_only) == [["External"], "17", true]
+raise if external[:changelog].empty?
+require "pilot"
+raise "Unknown options of pilot" unless (external.keys - known.call(Pilot::Options)).empty?
