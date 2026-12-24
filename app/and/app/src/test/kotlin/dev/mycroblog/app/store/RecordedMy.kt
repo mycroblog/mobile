@@ -31,6 +31,7 @@ object RecordedMy {
 
     private var recording = JsonObject(emptyMap())
     private val running = AtomicInteger()
+    private val requests = AtomicInteger()
 
     /** What the app asked for and the recording does not have: the scenes need it recorded. */
     val missing = ConcurrentLinkedQueue<String>()
@@ -40,6 +41,9 @@ object RecordedMy {
     val engine = MockEngine { request -> answer(request) }
 
     val idle get() = running.get() == 0
+
+    /** How many answers the app has asked for so far. */
+    val asked get() = requests.get()
 
     /** Whether the app asked for [path] and got it. */
     fun answered(path: String) = path in answered
@@ -60,6 +64,7 @@ object RecordedMy {
             return respond(ByteChannel(), headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
         }
         running.incrementAndGet()
+        requests.incrementAndGet()
         try {
             val answers = recording.getValue("answers").jsonObject
             // One recorded with a query is only for the requests that have it.

@@ -3,10 +3,13 @@ package dev.mycroblog.app.store
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
@@ -27,9 +30,11 @@ import dev.mycroblog.core.designsystem.awaitEmojiFont
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.SignInResult
 import dev.mycroblog.feature.events.api.EventKey
+import dev.mycroblog.feature.profile.impl.R as ProfileR
 import dev.mycroblog.feature.timeline.api.ThreadKey
 import java.io.File
 import java.util.TimeZone
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -135,21 +140,20 @@ class StoreScenesTest(private val device: String, private val language: String, 
     private fun shown(matcher: SemanticsMatcher) =
         compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun draw() = compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
-
-    /** The screen once nothing is asked for and it draws the same again: what was read is on it. */
-    private fun settled(): Bitmap {
-        var last = draw()
-        compose.waitUntil("the screen draws the same twice", 10_000) {
-            // The decoders and the store hand over their results on threads of their own.
-            Thread.sleep(50)
-            compose.waitForIdle()
-            val next = draw()
-            val same = RecordedMy.idle && next.sameAs(last)
-            last = next
-            same
+    /** Waits until all that the scene asks for is on the screen: no request, picture or progress for [QUIET]. */
+    private fun awaitLoaded() {
+        var asked = RecordedMy.asked
+        var since = System.nanoTime()
+        compose.waitUntil("the scene has loaded", 10_000) {
+            val loading = !RecordedMy.idle || !Art.loading.idle || asked != RecordedMy.asked ||
+                shown(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+            if (loading) {
+                asked = RecordedMy.asked
+                since = System.nanoTime()
+            }
+            System.nanoTime() - since > QUIET.inWholeNanoseconds
         }
-        return last
+        compose.waitForIdle()
     }
 
     @Test
@@ -172,13 +176,19 @@ class StoreScenesTest(private val device: String, private val language: String, 
                     RecordedMy.answered(RecordedMy.MARKER)
                 }
                 if (scene == "profile") {
-                    compose.waitUntil("the posts of the profile are read", 10_000) {
-                        RecordedMy.answered("/api/v1/accounts/${RecordedMy.id("me")}/statuses")
+                    compose.waitUntil("the posts of the profile are shown", 10_000) {
+                        shown(hasText(said("cake"), substring = true))
+                    }
+                    // The number of posts and what the editor starts from come with one answer.
+                    val edit = hasText(app.getString(ProfileR.string.profile_edit)) and isEnabled()
+                    compose.waitUntil("the profile can be edited", 10_000) {
+                        compose.onAllNodes(edit).fetchSemanticsNodes().isNotEmpty()
                     }
                 }
                 compose.waitUntil("$pictures are read", 10_000) { Art.hasRead(pictures) }
                 runBlocking { withTimeout(10_000) { awaitEmojiFont() } }
-                picture = settled()
+                awaitLoaded()
+                picture = compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
             } catch (late: ComposeTimeoutException) {
                 throw AssertionError(
                     "${late.message}\n${compose.onAllNodes(isRoot()).printToString(Int.MAX_VALUE)}",
@@ -200,6 +210,9 @@ class StoreScenesTest(private val device: String, private val language: String, 
     }
 
     companion object {
+        /** The app takes less than this from an answer to the next request, or to showing it. */
+        private val QUIET = 500.milliseconds
+
         /** The sizes of tools/shots/scenes.mjs. */
         private val DEVICES = mapOf(
             "phone" to "420dpi-1080x1920",
