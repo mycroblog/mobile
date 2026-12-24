@@ -47,6 +47,12 @@
     <string name="tools_motion">動き</string>
     <string name="tools_reduce">減らす</string>
     <string name="tools_allow">許可</string>
+    <string name="tools_text_size">文字サイズ</string>
+    <string name="tools_small">小</string>
+    <string name="tools_standard">標準</string>
+    <string name="tools_large">大</string>
+    <string name="tools_extra_large">特大</string>
+    <string name="tools_text_size_sample">選んだ文字サイズでは、投稿がこのように表示されます。</string>
     <string name="tools_about">このサーバーについて</string>
     <string name="tools_public">サーバー情報</string>
     <string name="server_finances_web">サーバーの収支</string>

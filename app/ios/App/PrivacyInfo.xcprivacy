@@ -30,6 +30,8 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<!-- The text size, which the share extension follows (TextSize). -->
+				<string>1C8F.1</string>
 			</array>
 		</dict>
 		<!-- The age of the files that a closed share sheet left in the App Group (ShareInbox). -->

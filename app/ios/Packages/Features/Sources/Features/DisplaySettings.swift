@@ -40,6 +40,7 @@ extension Notification.Name {
 struct DisplaySettings: View {
     @AppStorage("display.scheme") private var scheme = "system"
     @AppStorage("display.motion") private var motion = "system"
+    @AppStorage(TextSize.key, store: TextSize.defaults) private var textSize = TextSize.system
 
     var body: some View {
         Section("On This Device") {
@@ -49,6 +50,14 @@ struct DisplaySettings: View {
                 }.menuRowSeparator()
             }
             AppIconSetting().menuRowSeparator()
+            Picker("Text Size", selection: $textSize) {
+                Text("System").tag(TextSize.system)
+                Text("Small").tag(TextSize.small)
+                Text("Standard").tag(TextSize.standard)
+                Text("Large").tag(TextSize.large)
+                Text("Extra Large").tag(TextSize.extraLarge)
+            }.menuRowSeparator()
+            SamplePost().menuRowSeparator()
             Picker("Appearance", selection: $scheme) {
                 Text("System").tag("system")
                 Text("Light").tag("light")
@@ -63,11 +72,36 @@ struct DisplaySettings: View {
     }
 }
 
+/// A post in the chosen text size, as a timeline shows it.
+private struct SamplePost: View {
+    @State private var createdAt = Date.now
+
+    var body: some View {
+        let text = String(localized: "Posts look like this at the text size you choose.")
+        PostView(
+            item: TimelineItem(
+                id: "sample",
+                post: Post(
+                    id: "sample", accountID: "sample", createdAt: createdAt,
+                    content: [ContentBlock(kind: .paragraph, runs: [ContentRun(content: .text(text))])],
+                    counts: PostCounts(replies: 1, boosts: 2, favourites: 3)),
+                author: Account(
+                    id: "sample", displayName: [ContentRun(content: .text("mycroblog"))], handle: "@mycroblog",
+                    avatar: nil)),
+            isContentOpen: false, isMediaShown: false, toggleContent: {}, toggleMedia: {}
+        )
+        // Nobody wrote it, so there is nothing to open or to answer.
+        .environment(\.socialModel, nil)
+        .allowsHitTesting(false)
+    }
+}
+
 struct ReaderDisplay: ViewModifier {
     let account: SignedInAccount?
     let session: ReaderSession
     @AppStorage("display.scheme") private var scheme = "system"
     @AppStorage("display.motion") private var motion = "system"
+    @AppStorage(TextSize.key, store: TextSize.defaults) private var textSize = TextSize.system
     @Environment(\.accessibilityReduceMotion) private var systemMotion
     @Environment(\.scenePhase) private var phase
     @State private var refresh = 0
@@ -78,6 +112,11 @@ struct ReaderDisplay: ViewModifier {
         let active = account.flatMap { session.displayPreferences[$0.context] } ?? DisplayOptions()
         content
             .preferredColorScheme(scheme == "light" ? .light : scheme == "dark" ? .dark : nil)
+            .onChange(of: textSize, initial: true) {
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                    textSize.apply(to: scene)
+                }
+            }
             .environment(\.reduceAppMotion, reduce)
             .environment(\.displayOptions, active)
             .environment(\.timeZone, active.zone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent)

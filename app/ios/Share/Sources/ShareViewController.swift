@@ -28,6 +28,11 @@ final class ShareViewController: UIViewController {
         host.didMove(toParent: self)
     }
 
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if let window = view.window { TextSize.chosen().apply(to: window) }
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         model?.stop()

@@ -46,6 +46,12 @@
     <string name="tools_motion">Movimiento</string>
     <string name="tools_reduce">Reducir</string>
     <string name="tools_allow">Permitir</string>
+    <string name="tools_text_size">Tamaño del texto</string>
+    <string name="tools_small">Pequeño</string>
+    <string name="tools_standard">Estándar</string>
+    <string name="tools_large">Grande</string>
+    <string name="tools_extra_large">Muy grande</string>
+    <string name="tools_text_size_sample">Así se ven las publicaciones con el tamaño de texto que elijas.</string>
     <string name="tools_about">Acerca de este servidor</string>
     <string name="tools_public">Información del servidor</string>
     <string name="server_finances_web">Finanzas del servidor</string>

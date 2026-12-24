@@ -13,18 +13,19 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `auth-tab-api.md` | AuthTabIntent 1.10.0, launchMode, dialogs |
 | `keystore-and-backup.md` | Keystore AES-GCM, StrongBox, AtomicFile, dataExtractionRules exclusion |
 | `data-and-di.md` | Room, Paging, Hilt, DI |
-| `build-and-versions.md` | Tool and Jetpack versions, compileSdk DSL |
+| `build-and-versions.md` | Versions, compileSdk DSL |
 | `call-audio.md` | Call routes, AEC/NS, M3 settings UI |
 | `adaptive-and-system-ui.md` | NavigationSuiteScaffold, predictive back, edge-to-edge |
-| `nav-rail-and-bar.md` | NavigationRail layout, NavigationBarItem labels and icons |
+| `nav-rail-and-bar.md` | NavigationRail, NavigationBarItem |
 | `test-layers.md` | Robolectric SDK support, Roborazzi setup and output dirs, dynamic color under Robolectric |
 | `test-instrumented-jvm.md` | androidTest, Compose, Hilt, androidx.test, Ktor JVM, Gradle Test inputs |
 | `lint-and-format.md` | ktlint CLI and Gradle, Android Lint DSL, lint on JVM modules |
 | `layout-by-window.md` | Window size classes, lint checks on orientation and screen size, containerSize |
-| `network-and-text-input.md` | Ktor engines and timeout exceptions, network security config and cleartext, INTERNET, state-based TextField, UI state saving |
+| `network-and-text-input.md` | Ktor engines and timeouts, cleartext config, INTERNET, state-based TextField, UI state saving |
 | `local-network.md` | ACCESS_LOCAL_NETWORK |
 | `ui-automation.md` | UiAutomation windows, Compose a11y node info, runner shell commands |
 | `text-and-media.md` | HTML text, links, inline emoji, premeasure |
+| `text-scale.md` | In-app font scale |
 | `lists-and-prefs.md` | LazyColumn keys and position saving, PullToRefreshBox, DataStore |
 | `ime-and-focus.md` | windowSoftInputMode, IME insets, extract UI, hiding the keyboard |
 | `room3-and-sqlite.md` | Room 3 plugin, builders, SQLite drivers, bundled on JVM, write transactions |
