@@ -1,4 +1,5 @@
-// The page that introduces the apps, in the languages of texts.mjs. It has no script and loads only the icon.
+// The page that introduces the apps, in the languages of texts.mjs. It has no script and loads only the icon and
+// the screenshots.
 import { CONTACT, DISCUSSIONS, texts } from "./texts.mjs";
 
 export const HOST = "https://mobile.mycroblog.dev";
@@ -40,6 +41,11 @@ export const languageAt = (pathname) =>
 
 const at = (language) => `/${language.toLowerCase()}/`;
 
+/** The scenes of the screenshots, in the order of `shots` in texts.mjs, and the size of their copies in public/. */
+const SCENES = ["home", "thread", "voice", "event", "notifications", "profile"];
+export const SHOT = { width: 660, height: 1434 };
+export const shotAt = (language, scene) => `/shots/${language.toLowerCase()}/${scene}.webp`;
+
 export const STYLE = `
 :root{--coral:#ff6b6b;--ink:#2a1210;--page:#fffaf7;--text:#2a1210;--soft:#6d4f4a;--line:#f0dcd5;--link:#b3261e}
 @media(prefers-color-scheme:dark){:root{--page:#1b1110;--text:#f8ebe7;--soft:#c7aaa4;--line:#402a27;--link:#ff9d94}}
@@ -62,6 +68,10 @@ h1{font-size:1.05rem;font-weight:600;margin:0 0 .75rem}
 .stores strong{display:block;font-size:1.15rem;line-height:1.4}
 .stores small{display:block;font-size:.85rem;line-height:1.5}
 main{padding-block:3.5rem}
+.shots{display:flex;gap:1.25rem;margin:0;padding:3.5rem max(1.5rem,(100% - 65rem)/2) 1rem;list-style:none;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:max(1.5rem,(100% - 65rem)/2)}
+.shots:focus-visible{outline:3px solid var(--link);outline-offset:-3px}
+.shots li{flex:none;scroll-snap-align:start}
+.shots img{display:block;width:15rem;height:auto;border:1px solid var(--line);border-radius:1.75rem}
 .features{display:grid;gap:2rem 3rem;margin:0;padding:0;list-style:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
 .features h2{font-size:1.2rem;line-height:1.4;margin:0 0 .35rem}
 .features p,.help p{margin:0;color:var(--soft)}
@@ -91,6 +101,10 @@ export function page(language) {
     (name, i) => `<li>${link(`/${language === "ja" ? "ja" : "en"}/${name}`, t.legal[i])}</li>`,
   );
   const features = t.features.map(([title, text]) => `<li><h2>${html(title)}</h2><p>${html(text)}</p></li>`);
+  const shots = SCENES.map((scene, i) => {
+    const size = `width="${SHOT.width}" height="${SHOT.height}"`;
+    return `<li><img src="${shotAt(language, scene)}" ${size} loading="lazy" alt="${html(t.shots[i])}"></li>`;
+  });
   const languages = Object.entries(texts).map(([one, { name }]) => {
     const current = one === language ? ' aria-current="page"' : "";
     return `<li><a href="${at(one)}" lang="${one}" hreflang="${one}"${current}>${name}</a></li>`;
@@ -119,6 +133,7 @@ ${alternates.join("\n")}
 <p class="about">${html(t.about)}</p>
 <ul class="stores">${stores.join("")}</ul>
 </div></div></header>
+<ul class="shots" tabindex="0" aria-label="${html(t.screens)}">${shots.join("\n")}</ul>
 <main class="in">
 <ul class="features">${features.join("\n")}</ul>
 <div class="help">

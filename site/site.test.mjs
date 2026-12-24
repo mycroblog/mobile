@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { legalLanguages, legalPages } from "./legal.mjs";
-import { languageOf } from "./page.mjs";
+import { SHOT, languageOf, shotAt } from "./page.mjs";
 import { texts } from "./texts.mjs";
 import worker from "./worker.mjs";
 
@@ -48,10 +48,25 @@ test("every language has every text, and the page shows them with links that exi
     assert.ok(body.includes(`<html lang="${language}">`) && body.includes(text.features[5][0]) && body.includes(text.soon));
     for (const [, href] of body.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
       const file = new URL(`./public${href}`, import.meta.url);
-      assert.ok(href.endsWith(".png") ? existsSync(file) : (await get(href)).ok, href);
+      assert.ok(/\.(png|webp)$/.test(href) ? existsSync(file) : (await get(href)).ok, href);
     }
     for (const name of legalPages) assert.ok(body.includes(`/${name}"`), `${language}: ${name}`);
     assert.ok(!body.includes("<script"));
+  }
+});
+
+test("the page has the six screenshots of its language, small and in the size it says", async () => {
+  for (const [language, text] of Object.entries(texts)) {
+    const body = await (await get(`/${language.toLowerCase()}/`)).text();
+    const shown = [...body.matchAll(/<img src="(\/shots\/[^"]*)"/g)].map((match) => match[1]);
+    assert.equal(text.shots.length, 6);
+    assert.deepEqual(shown, ["home", "thread", "voice", "event", "notifications", "profile"].map((scene) => shotAt(language, scene)));
+    for (const path of shown) {
+      const file = readFileSync(new URL(`./public${path}`, import.meta.url));
+      assert.equal(file.toString("latin1", 8, 16), "WEBPVP8 ", path);
+      assert.deepEqual({ width: file.readUInt16LE(26) & 0x3fff, height: file.readUInt16LE(28) & 0x3fff }, SHOT, path);
+      assert.ok(file.length < 150_000, `${path} has ${file.length} bytes`);
+    }
   }
 });
 
@@ -86,6 +101,6 @@ test("the child safety standards name the app and the contact for it, the other 
   }
 });
 
-test("wrangler serves the icon from public/", () => {
+test("wrangler serves the pictures from public/", () => {
   assert.match(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"), /"directory": "public"/);
 });

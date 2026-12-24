@@ -74,6 +74,12 @@ bundle exec fastlane android listing
    bundle exec fastlane android images   # アイコンとフィーチャー グラフィックも送る
    ```
 
+5. アプリの紹介ページ (`mobile.mycroblog.dev`) に載せる縮小版を作り直してコミットし、`site/` をデプロイする。iPhone 6.9 インチの画像から作る。
+
+   ```bash
+   node tools/shots/site.mjs   # cwebp が要る (brew install webp)
+   ```
+
 端末は、iPhone 6.9 インチ (1320×2868)、iPhone 6.3 インチ (1206×2622)、iPhone Duo の内側 (2853×2007) と外側 (1398×2034)、
 iPad 13 インチ (2064×2752)、Android のスマートフォン (1080×1920)、7 インチ (1200×1920)、10 インチ (1600×2560) です。
 
