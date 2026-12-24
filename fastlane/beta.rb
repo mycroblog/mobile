@@ -10,6 +10,7 @@ module Beta
 
   # The variables whose values are in Secret Manager too, each under its name in lower case (CONTRIBUTING.md).
   SECRETS = (%w[ASC_KEY_PATH ASC_KEY_ID ASC_ISSUER_ID IOS_DISTRIBUTION_P12_PATH IOS_DISTRIBUTION_PASSWORD
+                IOS_REVIEW_FIRST_NAME IOS_REVIEW_LAST_NAME IOS_REVIEW_PHONE IOS_REVIEW_PASSWORD
                 ANDROID_KEYSTORE_PATH ANDROID_KEY_ALIAS ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD] +
              %w[ADHOC APPSTORE].product(%w[APP SHARE NOTIFICATION]).map { |kind, part| "IOS_#{kind}_#{part}_PROFILE_PATH" }).freeze
 
@@ -186,7 +187,47 @@ module Beta
   def self.testflight_external(key)
     { api_key: key, app_identifier: APP_ID, app_version: ios_version, build_number: number, distribute_only: true,
       distribute_external: true, groups: ["External"], notify_external_testers: true,
-      changelog: File.read(File.join(LISTING, "en-US/release_notes.txt")).strip }
+      localized_app_info: listing(description: "description", privacy_policy_url: "privacy_url",
+                                  marketing_url: "marketing_url") { |info| info.merge(feedback_email: CONTACT) },
+      localized_build_info: listing(whats_new: "release_notes") }
+  end
+
+  CONTACT = "hello@mycroblog.dev"
+
+  # Texts of the App Store listing by locale, under the names that TestFlight gives them.
+  def self.listing(names)
+    Dir[File.join(LISTING, "*/description.txt")].sort.to_h do |path|
+      texts = names.transform_values { |name| File.read(File.join(File.dirname(path), "#{name}.txt")).strip }
+      [File.basename(File.dirname(path)), block_given? ? yield(texts) : texts]
+    end
+  end
+
+  # What Apple's reviewers need, for TestFlight and for the App Store. Not for the options of a lane, which fastlane
+  # prints: the log of a run is public.
+  def self.review
+    { contact_first_name: required("IOS_REVIEW_FIRST_NAME"), contact_last_name: required("IOS_REVIEW_LAST_NAME"),
+      contact_phone: required("IOS_REVIEW_PHONE"), contact_email: CONTACT,
+      demo_account_name: "ios-reviewer@mycroblog.dev", demo_account_password: required("IOS_REVIEW_PASSWORD"),
+      demo_account_required: true, notes: File.read(File.join(ROOT, "fastlane/review/app-store.txt")).strip }
+  end
+
+  # Fills it in for the review of TestFlight, which the app has one of.
+  def self.review_testflight(api = Spaceship::ConnectAPI)
+    names = review.transform_keys { |name| name.to_s.gsub(/_(.)/) { Regexp.last_match(1).upcase } }
+    api.patch_beta_app_review_detail(app_id: api::App.find(APP_ID).id, attributes: names)
+  end
+
+  # Fills it in for the version of the App Store that is not published yet.
+  def self.review_app_store(api = Spaceship::ConnectAPI)
+    version = api::App.find(APP_ID).get_edit_app_store_version
+    raise "App Store Connect has no version to submit: run fastlane ios listing first" unless version
+    # Apple answers with no detail, or with an error, until there is one.
+    detail = begin
+      version.fetch_app_store_review_detail
+    rescue StandardError
+      nil
+    end
+    detail ? detail.update(attributes: review) : version.create_app_store_review_detail(attributes: review)
   end
 
   # An Ad Hoc profile names the devices that it installs on; one for the App Store and TestFlight names none.

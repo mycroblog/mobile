@@ -98,6 +98,8 @@ test('both apps have the same version, and the App Store a copyright', () => {
 
 test('the notes for the reviewers fit', () => {
   for (const file of ['app-store.txt', 'google-play.txt']) {
-    assert.ok(bytes(readFileSync(new URL(file, REVIEW), 'utf8')) <= 4000, `${file} has more than 4000 bytes`);
+    const text = readFileSync(new URL(file, REVIEW), 'utf8');
+    assert.ok(bytes(text) <= 4000, `${file} has more than 4000 bytes`);
+    assert.ok(text.includes('https://rc.mycroblog.dev'), `${file} does not say where the account for the review is`);
   }
 });

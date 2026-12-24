@@ -198,6 +198,34 @@ end
 ENV["BETA_BUILD_NUMBER"] = "17"
 external = Beta.testflight_external("key")
 raise unless external.values_at(:groups, :build_number, :distribute_only) == [["External"], "17", true]
-raise if external[:changelog].empty?
+raise unless external[:localized_app_info].keys == external[:localized_build_info].keys
+raise unless external[:localized_app_info].keys.sort == (Dir.children(Beta::LISTING).select { |one| File.exist?(File.join(Beta::LISTING, one, "name.txt")) }).sort
+raise if external[:localized_app_info].values.any? { |info| info.values.any?(&:empty?) || info[:description].size > 4000 }
+
+# The reviewers get the contact and the sign-in, and the options that fastlane prints do not have them.
+hidden = %w[FIRST_NAME LAST_NAME PHONE PASSWORD].to_h { |name| ["IOS_REVIEW_#{name}", "hidden-#{name}"] }
+ENV.update(hidden)
+raise if hidden.values.any? { |value| Beta.testflight_external("key").to_s.include?(value) }
+sent = []
+detail = Object.new
+detail.define_singleton_method(:update) { |attributes:| sent << [:update, attributes] }
+found = nil
+version = Object.new
+version.define_singleton_method(:fetch_app_store_review_detail) { found || raise("none") }
+version.define_singleton_method(:create_app_store_review_detail) { |attributes:| sent << [:create, attributes] }
+app = Struct.new(:id, :get_edit_app_store_version).new("1", version)
+api = Module.new
+api.const_set(:App, Class.new { define_singleton_method(:find) { |_| app } })
+api.define_singleton_method(:patch_beta_app_review_detail) { |app_id:, attributes:| sent << [app_id, attributes] }
+Beta.review_testflight(api)
+raise unless sent.last.last["notes"].include?("https://rc.mycroblog.dev")
+raise unless sent.last.first == "1" && sent.last.last.values_at("contactPhone", "demoAccountRequired") == ["hidden-PHONE", true]
+Beta.review_app_store(api)
+raise unless sent.last.first == :create && sent.last.last[:demo_account_password] == "hidden-PASSWORD"
+found = detail
+Beta.review_app_store(api)
+raise unless sent.last.first == :update
+require "spaceship"
+raise unless (Beta.review.keys - Spaceship::ConnectAPI::AppStoreReviewDetail.instance_methods).empty?
 require "pilot"
 raise "Unknown options of pilot" unless (external.keys - known.call(Pilot::Options)).empty?

@@ -1,8 +1,9 @@
 mycroblog is the app of mycroblog, a microblog server that takes part in the fediverse. People choose a server, and their account and posts live there.
 
 SIGN IN
+Please sign in to our test server, https://rc.mycroblog.dev . The account works only there.
 1. Open the app and choose to sign in.
-2. Enter the server: rc.mycroblog.dev
+2. Enter this server: https://rc.mycroblog.dev
 3. The page of the server opens. Sign in with the account given here. It has no second factor.
 Public posts can also be read without an account.
 

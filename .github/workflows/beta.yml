@@ -98,6 +98,10 @@ jobs:
             ${{ inputs.destination != 'external' && 'password:mycroblog/mobile-ios-distribution-password' || '' }}
             ${{ contains(fromJSON('["store", "both", "external"]'), inputs.destination) && 'asc-key-id:mycroblog/mobile-asc-key-id' || '' }}
             ${{ contains(fromJSON('["store", "both", "external"]'), inputs.destination) && 'asc-issuer-id:mycroblog/mobile-asc-issuer-id' || '' }}
+            ${{ inputs.destination == 'external' && 'review-first-name:mycroblog/mobile-ios-review-first-name' || '' }}
+            ${{ inputs.destination == 'external' && 'review-last-name:mycroblog/mobile-ios-review-last-name' || '' }}
+            ${{ inputs.destination == 'external' && 'review-phone:mycroblog/mobile-ios-review-phone' || '' }}
+            ${{ inputs.destination == 'external' && 'review-password:mycroblog/mobile-ios-review-password' || '' }}
       - id: android-files
         if: inputs.platform == 'android'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
@@ -132,6 +136,10 @@ jobs:
           ASC_KEY_ID: ${{ steps.ios-text.outputs.asc-key-id }}
           ASC_ISSUER_ID: ${{ steps.ios-text.outputs.asc-issuer-id }}
           ASC_KEY_BASE64: ${{ steps.ios-files.outputs.asc-key }}
+          IOS_REVIEW_FIRST_NAME: ${{ steps.ios-text.outputs.review-first-name }}
+          IOS_REVIEW_LAST_NAME: ${{ steps.ios-text.outputs.review-last-name }}
+          IOS_REVIEW_PHONE: ${{ steps.ios-text.outputs.review-phone }}
+          IOS_REVIEW_PASSWORD: ${{ steps.ios-text.outputs.review-password }}
           FIREBASE_CREDENTIALS_PATH: ${{ steps.google.outputs.credentials_file_path }}
           IOS_BETA_PUSH: ${{ vars.IOS_BETA_PUSH }}
         run: ruby fastlane/ci.rb ios "$BETA_LANE"

@@ -14,7 +14,7 @@ App Store と Google Play で公開し、更新する手順です。Google Play 
 | スクリーンショットに写すサーバーの答え | `shared/fixtures/store/` |
 | 審査担当者への説明 (英語) | `fastlane/review/` |
 | 訳語 | `shared/glossary/` |
-| 審査用アカウントのパスワード | 各ストアの管理画面だけ。リポジトリ、Issue、チャットには書かない |
+| 審査の連絡先 (氏名、電話) と審査用アカウントのパスワード | iOS は Secret Manager の `mobile-ios-review-*`、Android は Play Console だけ。リポジトリ、Issue、チャットには書かない |
 
 公開する問い合わせ先は `hello@mycroblog.dev` と、[mycroblog/my の Discussions](https://github.com/mycroblog/my/discussions) です。
 このリポジトリの Issue は案内しません。
@@ -35,7 +35,9 @@ bundle exec fastlane android listing
 - iOS は、`project.yml` の `MARKETING_VERSION` の版に書き込みます。その版が App Store Connect になければ作ります。
 - Google Play で公開したあとは、送った文言が Google の審査に自動で回ります。反映の時期を選ぶには、Play Console の
   「公開の管理」 (Managed publishing) を有効にしておきます。
-- 審査担当者への説明は、管理画面に貼り付けます。`review_information` フォルダーは作りません。fastlane がそこから送ると、
+- iOS の審査の連絡先、ログイン情報、説明は、審査に出すときに `ios submit` が送ります。TestFlight の外部テスト用の審査には、**Beta** の `external` が
+  同じものを送ります。Google Play の説明は、管理画面に貼り付けます。
+- `review_information` フォルダーは作りません。fastlane がそこから送ると、
   パスワードがない場合に「ログインは不要」と上書きするためです。
 
 ## スクリーンショット
@@ -102,6 +104,15 @@ iPhone Duo の画像があると、App Store の製品ページに Duo 向けの
 4. 版の番号を確かめる。最初の版は `1.0.0`。`app/ios/project.yml` の 3 か所と `app/and/app/build.gradle.kts` を同じ値にする。
 5. `rc.mycroblog.dev` に審査用アカウントを用意する。
    - App Store は `ios-reviewer@mycroblog.dev`、Google Play は `android-reviewer@mycroblog.dev`。
+   - iOS の氏名、電話、パスワードを Secret Manager に入れる。電話は `+81` から始める。自分の端末で実行し、入力した値は画面に出ない。
+
+     ```bash
+     bash -c 'for name in first-name last-name phone password; do
+       read -rsp "$name: " value; echo
+       printf %s "$value" | gcloud secrets versions add "mobile-ios-review-$name" --project=mycroblog --data-file=-
+     done'
+     ```
+
    - 2 段階認証は使わない。審査中はサーバーを止めず、見てもらう投稿、ボイスルーム、イベントを入れておく。
 
 ### 2. App Store
@@ -169,9 +180,9 @@ Firebase のテスターと内部テストは、この人数に入りません�
 | App のプライバシー | 「デバイス ID」 (プッシュトークン) を、アプリの機能のために収集。個人とは結び付けず、追跡にも使わない。mycroblog プロジェクトが運営するサーバーを一般に開くなら、そのサーバーに保存するものも加える［要決定］ |
 | 暗号 | 独自の暗号はなく、標準の暗号だけを使う。OS に含まれない実装 (WebRTC) も使う。申告が要らないという答えはビルドに入っている。フランスで出すときは変える (`app/ios/project.yml` の `ITSAppUsesNonExemptEncryption`) |
 | EU の事業者 (トレーダー) の申告 | トレーダーではない |
-| 審査の連絡先 | 氏名と電話は管理画面に直接入れる。メールは `hello@mycroblog.dev` |
-| ログイン情報 | `ios-reviewer@mycroblog.dev`。サーバー名は説明文に書いてある |
-| メモ | `fastlane/review/app-store.txt` を貼り付ける |
+| 審査の連絡先 | `ios submit` が送る。メールは `hello@mycroblog.dev` |
+| ログイン情報 | `ios submit` が送る。`ios-reviewer@mycroblog.dev`。サーバー名は説明文に書いてある |
+| メモ | `ios submit` が `fastlane/review/app-store.txt` を送る |
 
 ## Play Console で答えること
 
