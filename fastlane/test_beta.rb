@@ -218,6 +218,7 @@ api = Module.new
 api.const_set(:App, Class.new { define_singleton_method(:find) { |_| app } })
 api.define_singleton_method(:patch_beta_app_review_detail) { |app_id:, attributes:| sent << [app_id, attributes] }
 Beta.review_testflight(api)
+raise unless sent.last.last["notes"].include?("https://rc.mycroblog.dev")
 raise unless sent.last.first == "1" && sent.last.last.values_at("contactPhone", "demoAccountRequired") == ["hidden-PHONE", true]
 Beta.review_app_store(api)
 raise unless sent.last.first == :create && sent.last.last[:demo_account_password] == "hidden-PASSWORD"
