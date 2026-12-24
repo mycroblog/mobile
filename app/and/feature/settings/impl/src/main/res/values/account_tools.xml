@@ -46,6 +46,12 @@
     <string name="tools_motion">Motion</string>
     <string name="tools_reduce">Reduce</string>
     <string name="tools_allow">Allow</string>
+    <string name="tools_text_size">Text size</string>
+    <string name="tools_small">Small</string>
+    <string name="tools_standard">Standard</string>
+    <string name="tools_large">Large</string>
+    <string name="tools_extra_large">Extra large</string>
+    <string name="tools_text_size_sample">Posts look like this at the text size you choose.</string>
     <string name="tools_about">About this server</string>
     <string name="tools_public">Server information</string>
     <string name="server_finances_web">Server finances</string>

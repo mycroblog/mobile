@@ -46,6 +46,12 @@
     <string name="tools_motion">动态效果</string>
     <string name="tools_reduce">减弱</string>
     <string name="tools_allow">允许</string>
+    <string name="tools_text_size">文字大小</string>
+    <string name="tools_small">小</string>
+    <string name="tools_standard">标准</string>
+    <string name="tools_large">大</string>
+    <string name="tools_extra_large">特大</string>
+    <string name="tools_text_size_sample">帖子会以您选择的文字大小这样显示。</string>
     <string name="tools_about">关于此服务器</string>
     <string name="tools_public">服务器信息</string>
     <string name="server_finances_web">服务器收支</string>

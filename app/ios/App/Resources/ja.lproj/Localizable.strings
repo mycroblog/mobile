@@ -950,6 +950,10 @@
 "Switch Account" = "アカウントを切り替える";
 "Symbols" = "記号";
 "System" = "システム";
+"Text Size" = "文字サイズ";
+"Standard" = "標準";
+"Extra Large" = "特大";
+"Posts look like this at the text size you choose." = "選んだ文字サイズでは、投稿がこのように表示されます。";
 "Tabs and Menu" = "タブとメニュー";
 "Take Photo" = "写真を撮る";
 "Target Reached" = "目標達成";

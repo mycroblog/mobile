@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.app.navigation.MycroblogRoot
 import dev.mycroblog.app.navigation.RootViewModel
 import dev.mycroblog.core.data.SignInRepository
+import dev.mycroblog.core.designsystem.DisplayActivity
 import dev.mycroblog.core.designsystem.MycroblogTheme
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.SignInFailure
@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  * session is ephemeral; a browser without it shares its cookies with the sign-in page.
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : DisplayActivity() {
     @Inject
     lateinit var signIn: SignInRepository
 

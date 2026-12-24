@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,6 +36,7 @@ import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.mycroblog.core.data.SharedContent
 import dev.mycroblog.core.designsystem.Avatar
+import dev.mycroblog.core.designsystem.DisplayActivity
 import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.MycroblogTheme
 import dev.mycroblog.core.designsystem.ReadingList
@@ -46,7 +46,7 @@ import dev.mycroblog.feature.timeline.impl.PostEditor
 
 /** A standard activity returns to the sending app on finish. It never navigates the main activity's stacks. */
 @AndroidEntryPoint
-class ShareActivity : ComponentActivity() {
+class ShareActivity : DisplayActivity() {
     private val model by viewModels<ShareViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {

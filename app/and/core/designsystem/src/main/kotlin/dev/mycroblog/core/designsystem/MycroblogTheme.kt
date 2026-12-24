@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -48,6 +49,11 @@ class DeviceDisplay(context: Context) {
             ?: Motion.SYSTEM,
     )
         private set
+    var textSize by mutableStateOf(
+        TextSize.entries.firstOrNull { it.name == store.getString("text-size", null) }
+            ?: TextSize.SYSTEM,
+    )
+        private set
 
     fun choose(value: Appearance) {
         appearance = value
@@ -58,6 +64,11 @@ class DeviceDisplay(context: Context) {
         motion = value
         store.edit { putString("motion", value.name) }
     }
+
+    fun choose(value: TextSize) {
+        textSize = value
+        store.edit { putString("text-size", value.name) }
+    }
 }
 
 val LocalDeviceDisplay = staticCompositionLocalOf<DeviceDisplay?> { null }
@@ -67,6 +78,8 @@ val LocalDeviceDisplay = staticCompositionLocalOf<DeviceDisplay?> { null }
 fun MycroblogTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val context = LocalContext.current
     val display = remember(context) { DeviceDisplay(context.applicationContext) }
+    val activity = LocalActivity.current as? DisplayActivity
+    LaunchedEffect(activity, display.textSize) { activity?.follow(display.textSize) }
     val dark = when (display.appearance) {
         Appearance.SYSTEM -> darkTheme
         Appearance.LIGHT -> false
