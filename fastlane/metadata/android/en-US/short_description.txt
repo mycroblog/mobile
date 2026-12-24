@@ -1,1 +1,1 @@
-A small network for friends: in-joke emoji, voice rooms and event RSVPs
+A social network for small circles and big crowds, with emoji and voice rooms

@@ -1,4 +1,4 @@
-mycroblog is a small social network for you and your friends. React with emoji only your group would get, and when something takes too long to type, say it in a voice room.
+mycroblog is a social network that feels right at any size, from a quiet corner to a big open square. Whether your server is a few friends or a lively crowd, you use the same app.
 
 You can follow people on Mastodon and Misskey too, and they can follow you.
 
