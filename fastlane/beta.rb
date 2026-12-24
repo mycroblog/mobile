@@ -91,6 +91,9 @@ module Beta
   APPLE_IMAGES = { skip_metadata: true, skip_screenshots: false, overwrite_screenshots: true,
                    screenshots_path: File.join(ROOT, "fastlane/screenshots"), submit_for_review: false,
                    run_precheck_before_submit: false }.freeze
+  # The minutes that fastlane waits for a screenshot whose creation Apple answered with an error, in case it was created
+  # after all. Then it sends what is missing again. By itself it waits 20.
+  APPLE_IMAGE_WAIT = { "SPACESHIP_SCREENSHOT_UPLOAD_TIMEOUT" => "1" }.freeze
   PLAY_IMAGES = { skip_upload_images: false, skip_upload_screenshots: false, sync_image_upload: true,
                   skip_upload_metadata: true, skip_upload_changelogs: true }.freeze
 
