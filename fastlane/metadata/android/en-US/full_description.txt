@@ -1,35 +1,28 @@
-mycroblog is a small microblog server that talks with Mastodon, Misskey and the rest of the fediverse. This is its app. Sign in to your mycroblog server, or read the public posts of a server first, without an account.
+mycroblog is a small social network for you and your friends. React with emoji only your group would get, and when something takes too long to type, say it in a voice room.
 
-POST THE WAY YOU LIKE
-• Short posts, photos, videos, polls and long articles
-• Quotes, threads and content warnings
-• Drafts and scheduled posts
+You can follow people on Mastodon and Misskey too, and they can follow you.
 
-SAY IT WITH EMOJI
-• Boost, quote and favourite posts
-• React with your server’s own emoji
+To sign in, you need an account on a mycroblog server. Mastodon and Misskey accounts won’t work. You can read public posts without an account.
 
-TALK IN VOICE ROOMS
-• Open a room, or join one to speak or listen
-• The room keeps going while you use other apps
+POSTS
+Write one line or a whole article. Add photos, videos or a poll. If it isn’t ready to go out, save it as a draft or schedule it.
 
-MEET AT EVENTS
-• Plan an event and see who is coming
-• Get a reminder in time
+EMOJI REACTIONS
+For when a favourite doesn’t quite say it. Use any emoji that’s been added to your server.
 
-FIND WHAT MATTERS TO YOU
-• Home, Local and Federated timelines
-• Lists, bookmarks, search and filters
-• Several accounts on several servers, side by side
+VOICE ROOMS
+You can join just to listen. Opening another app won’t cut you off.
 
-PRIVATE AND SAFE
-• Only your device can read what a notification says
-• No ads and no tracking
-• Report posts, accounts, rooms and events, and mute or block whom you do not want to see
+EVENTS
+Set a time and a place and see who’s coming. You’ll get a notification when it’s nearly time.
 
-GOOD TO KNOW
-• To sign in, you need an account on a mycroblog server. Accounts of other fediverse software cannot sign in, but you can follow them and they can follow you.
-• Your account and your posts live on your server, which has its own rules. Voice rooms, events and translation depend on what your server offers.
+WHEN SOMETHING’S WRONG
+Mute or block people you don’t want to see. Report posts that cross the line.
+
+SWITCHING ACCOUNTS
+However many servers you’re on, one app is enough.
+
+Your account and posts are stored on the server you use. Not every server offers voice rooms and events.
 
 Questions: hello@mycroblog.dev
 https://github.com/mycroblog/my/discussions

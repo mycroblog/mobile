@@ -1,35 +1,28 @@
-mycroblog es un pequeño servidor de microblogs que se comunica con Mastodon, Misskey y el resto del fediverso. Esta es su app. Inicia sesión en tu servidor mycroblog o empieza leyendo, sin cuenta, las publicaciones públicas de un servidor.
+mycroblog es una red social pequeña para ti y tus amigos. Reacciona con emojis que solo entiende tu grupo y, cuando algo sea demasiado largo para escribirlo, cuéntalo en una sala de voz.
 
-PUBLICA A TU MANERA
-• Publicaciones cortas, fotos, videos, encuestas y artículos largos
-• Citas, hilos y advertencias de contenido
-• Borradores y publicaciones programadas
+También puedes seguir a gente de Mastodon y Misskey, y ellos pueden seguirte a ti.
 
-DILO CON EMOJIS
-• Impulsa, cita y marca como favorito
-• Reacciona con los emojis propios de tu servidor
+Para iniciar sesión necesitas una cuenta en un servidor mycroblog. Las cuentas de Mastodon y Misskey no sirven. Las publicaciones públicas se pueden leer sin cuenta.
 
-HABLA EN SALAS DE VOZ
-• Abre una sala, o únete a una para hablar o escuchar
-• La sala sigue activa mientras usas otras apps
+PUBLICACIONES
+Escribe una línea o un artículo entero. Añade fotos, videos o una encuesta. Si todavía no quieres publicarlo, guárdalo como borrador o prográmalo.
 
-REÚNETE EN EVENTOS
-• Organiza un evento y mira quién va
-• Recibe un recordatorio a tiempo
+REACCIONES CON EMOJIS
+Para cuando un favorito se queda corto. Puedes usar cualquier emoji que tenga tu servidor.
 
-ENCUENTRA LO QUE TE IMPORTA
-• Cronologías Inicio, Local y Federada
-• Listas, marcadores, búsqueda y filtros
-• Varias cuentas en varios servidores, una junto a otra
+SALAS DE VOZ
+Puedes entrar solo a escuchar. Si abres otra app, el audio no se corta.
 
-PRIVADA Y SEGURA
-• Solo tu dispositivo puede leer lo que dice una notificación
-• Sin anuncios ni rastreo
-• Denuncia publicaciones, cuentas, salas y eventos, y silencia o bloquea a quien no quieras ver
+EVENTOS
+Pon fecha y lugar y mira quién va. Cuando se acerque la hora te llegará una notificación.
 
-CONVIENE SABER
-• Para iniciar sesión necesitas una cuenta en un servidor mycroblog. Con cuentas de otro software del fediverso no se puede iniciar sesión, pero pueden seguirse mutuamente.
-• Tu cuenta y tus publicaciones están en tu servidor, que tiene sus propias normas. Las salas de voz, los eventos y la traducción dependen de lo que ofrezca tu servidor.
+SI HAY ALGÚN PROBLEMA
+Silencia o bloquea a quien no quieras ver. Denuncia las publicaciones que se pasen de la raya.
+
+CAMBIAR DE CUENTA
+Da igual en cuántos servidores estés: con una app basta.
+
+Tu cuenta y tus publicaciones se guardan en el servidor que usas. No todos los servidores tienen salas de voz y eventos.
 
 Preguntas: hello@mycroblog.dev
 https://github.com/mycroblog/my/discussions
