@@ -28,7 +28,8 @@ Usage: scripts/kit <command> [arguments]
                       The branch is <type>/<issue>-<slug>;
                       the body says `Closes #<issue>`, or `Refs #<issue>` with --refs for a change that does not
                       complete the issue. Running it again on a branch that has a pull request pushes and stops.
-  pr land <pr>        Put the pull request in the merge queue once its checks pass, follow it to the merge, then delete the
+  pr land <pr>        Put the pull request in the merge queue once its checks pass, or without a queue merge the commit that
+                      `check` passed on the current origin/main; follow it to the merge, then delete the
                       local branch and report what closed.
   help                Show this help; -h or --help after any command shows it too.
 EOF
@@ -256,8 +257,9 @@ queue_snapshot() {
   query="$(cat <<'GRAPHQL'
     query($number: Int!) {
       repository(owner: "mycroblog", name: "mobile") {
+        mergeQueue(branch: "main") { id }
         pullRequest(number: $number) {
-          state headRefName autoMergeRequest { enabledAt }
+          state headRefName headRefOid autoMergeRequest { enabledAt }
           mergeQueueEntry { id headCommit { oid } }
           timelineItems(last: 1, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
             nodes {
@@ -270,7 +272,8 @@ queue_snapshot() {
     }
 GRAPHQL
 )"
-  gh api graphql -F number="$1" -f query="$query" | jq -ce '.data.repository.pullRequest | select(.state != null) | .event = .timelineItems.nodes[-1]'
+  gh api graphql -F number="$1" -f query="$query" | jq -ce '.data.repository | .mergeQueue as $queue | .pullRequest | select(.state != null) |
+    .event = .timelineItems.nodes[-1] | .hasQueue = ($queue != null)'
 }
 
 queue_failure() {
@@ -285,6 +288,29 @@ queue_failure() {
   die "#$pr left the merge queue ($reason). $runs Fix the cause and run scripts/kit pr land $pr again."
 }
 
+# Merges the commit $2 of #$1 on a main without a merge queue. No queue tests it on the latest main, so the check of
+# this worktree must have.
+merge_directly() {
+  local pr="$1" oid="$2" buckets
+  git -C "$ROOT" fetch -q origin || die "cannot fetch origin: check the network and git's access to it."
+  [[ "$(cat "$(checked_file)" 2>/dev/null)" == "$oid $(git -C "$ROOT" rev-parse origin/main)" ]] || \
+    die "main has no merge queue, and #$pr has not passed scripts/kit check on the current origin/main in this worktree: in the worktree of its branch, run git rebase origin/main, scripts/kit check, push it, then run this again."
+  while :; do
+    # gh fails when no check is reported, and while one is pending or failed.
+    buckets="$(gh pr checks "$pr" --repo "$REPO" --json bucket -q '.[].bucket' 2>&1)" || \
+      grep -Eq '^(pass|skipping|pending|fail|cancel)$|no checks reported' <<<"$buckets" || \
+      die "cannot read the checks of #$pr: $buckets"
+    if grep -Eq '^(fail|cancel)$' <<<"$buckets"; then
+      die "a check of #$pr failed: gh pr checks $pr --repo $REPO shows which; fix it and push, then run this again."
+    fi
+    grep -q '^pending$' <<<"$buckets" || break
+    sleep 10
+  done
+  printf 'main has no merge queue: merging #%s, which passed scripts/kit check\n' "$pr"
+  gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$oid" >/dev/null || \
+    die "#$pr cannot be merged: read gh pr view $pr --repo $REPO, fix what it says, then run this again."
+}
+
 cmd_pr_land() {
   local pr="${1:-}"
   [[ "$pr" =~ ^[0-9]+$ ]] || die "pr land needs a pull request number: scripts/kit pr land <pr>"
@@ -294,10 +320,14 @@ cmd_pr_land() {
   head="$(jq -r '.mergeQueueEntry.headCommit.oid // empty' <<<"$snapshot")"
   previous="$(jq -r '.event.id // empty' <<<"$snapshot")"
   if jq -e '.state == "OPEN" and .mergeQueueEntry == null and .autoMergeRequest == null' <<<"$snapshot" >/dev/null; then
-    gh pr merge "$pr" --repo "$REPO" --auto >/dev/null || \
-      die "#$pr cannot be queued: read gh pr view $pr --repo $REPO, fix what it says, then run this again."
+    if jq -e .hasQueue <<<"$snapshot" >/dev/null; then
+      gh pr merge "$pr" --repo "$REPO" --auto >/dev/null || \
+        die "#$pr cannot be queued: read gh pr view $pr --repo $REPO, fix what it says, then run this again."
+    else
+      merge_directly "$pr" "$(jq -r .headRefOid <<<"$snapshot")"
+    fi
   fi
-  printf 'following #%s through auto-merge and the merge queue\n' "$pr"
+  printf 'following #%s to the merge\n' "$pr"
   while :; do
     snapshot="$(queue_snapshot "$pr")" || die "cannot read the merge queue for #$pr: check gh auth status."
     case "$(jq -r .state <<<"$snapshot")" in
