@@ -13,7 +13,7 @@
   "triggers": { "crons": ["23 18 * * *"] },
   "vars": {
     // https://<team>.cloudflareaccess.com, and the audience tag of the Access application.
-    "ACCESS_TEAM": "",
+    "ACCESS_TEAM": "https://mycroblog.cloudflareaccess.com",
     "ACCESS_AUD": "",
     // The group External of TestFlight, and the group external of Firebase App Distribution.
     "ASC_GROUP_ID": "1d7cbc52-16b7-4276-bc13-2f5d1c21a7a0",
