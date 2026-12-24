@@ -1,35 +1,28 @@
-O mycroblog é um pequeno servidor de microblog que conversa com o Mastodon, o Misskey e o resto do fediverso. Este é o app dele. Entre no seu servidor mycroblog ou comece lendo, sem conta, os posts públicos de um servidor.
+O mycroblog é uma rede social pequena para você e seus amigos. Reaja com emojis que só a sua turma entende e, quando algo for longo demais para digitar, conte em uma sala de voz.
 
-PUBLIQUE DO SEU JEITO
-• Posts curtos, fotos, vídeos, enquetes e artigos longos
-• Citações, threads e avisos de conteúdo
-• Rascunhos e posts agendados
+Você também pode seguir pessoas do Mastodon e do Misskey, e elas podem seguir você.
 
-DIGA COM EMOJIS
-• Impulsione, cite e favorite posts
-• Reaja com os emojis próprios do seu servidor
+Para entrar, você precisa de uma conta em um servidor mycroblog. Contas do Mastodon e do Misskey não funcionam. Dá para ler os posts públicos sem conta.
 
-CONVERSE EM SALAS DE VOZ
-• Abra uma sala ou entre em uma para falar ou ouvir
-• A sala continua enquanto você usa outros apps
+POSTS
+Escreva uma linha ou um artigo inteiro. Coloque fotos, vídeos ou uma enquete. Se ainda não é hora de publicar, salve como rascunho ou agende.
 
-ENCONTRE-SE EM EVENTOS
-• Organize um evento e veja quem vai
-• Receba um lembrete na hora certa
+REAÇÕES COM EMOJIS
+Para quando só favoritar é pouco. Use qualquer emoji que o seu servidor tenha.
 
-ACHE O QUE IMPORTA PARA VOCÊ
-• Linhas do tempo Início, Local e Federada
-• Listas, posts salvos, busca e filtros
-• Várias contas em vários servidores, lado a lado
+SALAS DE VOZ
+Dá para entrar só para ouvir. Abrir outro app não derruba você da sala.
 
-PRIVADO E SEGURO
-• Só o seu aparelho consegue ler o conteúdo de uma notificação
-• Sem anúncios nem rastreamento
-• Denuncie posts, contas, salas e eventos, e silencie ou bloqueie quem você não quer ver
+EVENTOS
+Marque o dia e o lugar e veja quem vai. Quando estiver chegando a hora, você recebe uma notificação.
 
-BOM SABER
-• Para entrar, você precisa de uma conta em um servidor mycroblog. Contas de outros softwares do fediverso não servem para entrar, mas vocês podem seguir uns aos outros.
-• Sua conta e seus posts ficam no seu servidor, que tem as próprias regras. Salas de voz, eventos e tradução dependem do que o seu servidor oferece.
+SE ALGO INCOMODAR
+Silencie ou bloqueie quem você não quer ver. Denuncie posts que passarem dos limites.
+
+TROCA DE CONTAS
+Não importa em quantos servidores você está: um só app já basta.
+
+Sua conta e seus posts ficam no servidor que você usa. Nem todo servidor tem salas de voz e eventos.
 
 Dúvidas: hello@mycroblog.dev
 https://github.com/mycroblog/my/discussions

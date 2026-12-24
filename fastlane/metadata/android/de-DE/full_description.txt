@@ -1,35 +1,28 @@
-mycroblog ist ein kleiner Microblog-Server, der sich mit Mastodon, Misskey und dem übrigen Fediverse austauscht. Dies ist die App dazu. Melde dich bei deinem mycroblog-Server an oder lies erst einmal ohne Konto die öffentlichen Beiträge eines Servers.
+mycroblog ist ein kleines soziales Netzwerk für dich und deine Leute. Reagiere mit Emojis, die nur ihr versteht. Und was zu lang zum Tippen ist, erzählst du im Sprachraum.
 
-SCHREIBE, WIE DU MAGST
-• Kurze Beiträge, Fotos, Videos, Umfragen und lange Artikel
-• Zitate, Threads und Inhaltswarnungen
-• Entwürfe und geplante Beiträge
+Du kannst auch Leuten auf Mastodon und Misskey folgen, und sie können dir folgen.
 
-SAG ES MIT EMOJIS
-• Beiträge boosten, zitieren und favorisieren
-• Mit den eigenen Emojis deines Servers reagieren
+Zum Anmelden brauchst du ein Konto auf einem mycroblog-Server. Mit einem Konto von Mastodon oder Misskey geht es nicht. Öffentliche Beiträge kannst du auch ohne Konto lesen.
 
-REDE IN SPRACHRÄUMEN
-• Öffne einen Raum, rede mit oder höre zu
-• Der Raum läuft weiter, während du andere Apps nutzt
+BEITRÄGE
+Schreib eine Zeile oder einen ganzen Artikel. Häng Fotos, Videos oder eine Umfrage an. Was noch nicht rausgehen soll, kannst du als Entwurf speichern oder für später planen.
 
-TRIFF DICH BEI EVENTS
-• Plane ein Event und sieh, wer kommt
-• Lass dich rechtzeitig erinnern
+EMOJI-REAKTIONEN
+Für alles, wofür ein Favorit nicht reicht. Du kannst jedes Emoji nehmen, das es auf deinem Server gibt.
 
-FINDE, WAS DIR WICHTIG IST
-• Timelines: Startseite, Lokal und Föderiert
-• Listen, Lesezeichen, Suche und Filter
-• Mehrere Konten auf mehreren Servern nebeneinander
+SPRACHRÄUME
+Du kannst auch einfach nur zuhören. Öffnest du eine andere App, bleibst du trotzdem im Raum.
 
-PRIVAT UND SICHER
-• Nur dein Gerät kann lesen, was in einer Benachrichtigung steht
-• Keine Werbung, kein Tracking
-• Beiträge, Konten, Sprachräume und Events melden und stummschalten oder blockieren, wen du nicht sehen willst
+EVENTS
+Leg Zeit und Ort fest und sieh, wer dabei ist. Kurz vorher bekommst du eine Benachrichtigung.
 
-GUT ZU WISSEN
-• Zum Anmelden brauchst du ein Konto auf einem mycroblog-Server. Mit Konten anderer Fediverse-Software kannst du dich nicht anmelden, aber ihr könnt einander folgen.
-• Dein Konto und deine Beiträge liegen auf deinem Server, der eigene Regeln hat. Ob es Sprachräume, Events und Übersetzungen gibt, hängt von deinem Server ab.
+WENN ETWAS NICHT PASST
+Wen du nicht sehen willst, kannst du stummschalten oder blockieren. Beiträge, die zu weit gehen, kannst du melden.
+
+KONTEN WECHSELN
+Egal auf wie vielen Servern du bist, eine App reicht.
+
+Dein Konto und deine Beiträge liegen auf dem Server, den du nutzt. Nicht jeder Server bietet Sprachräume und Events an.
 
 Fragen: hello@mycroblog.dev
 https://github.com/mycroblog/my/discussions

@@ -1,35 +1,28 @@
-mycroblog est un petit serveur de microblog qui communique avec Mastodon, Misskey et le reste du fédivers. Voici son app. Connectez-vous à votre serveur mycroblog, ou commencez par lire les publications publiques d’un serveur, sans compte.
+mycroblog est un petit réseau social pour vous et vos amis. Réagissez avec des émojis que seul votre groupe comprend. Et quand c’est trop long à écrire, racontez-le dans un salon vocal.
 
-PUBLIEZ À VOTRE FAÇON
-• Publications courtes, photos, vidéos, sondages et longs articles
-• Citations, discussions et avertissements de contenu
-• Brouillons et publications programmées
+Vous pouvez aussi suivre des personnes sur Mastodon et Misskey, et elles peuvent vous suivre.
 
-DITES-LE EN ÉMOJIS
-• Boostez, citez et ajoutez aux favoris
-• Réagissez avec les émojis de votre serveur
+Pour vous connecter, il vous faut un compte sur un serveur mycroblog. Les comptes Mastodon et Misskey ne fonctionnent pas. Les publications publiques se lisent sans compte.
 
-PARLEZ DANS LES SALONS VOCAUX
-• Ouvrez un salon, ou rejoignez-en un pour parler ou écouter
-• Le salon continue pendant que vous utilisez d’autres apps
+PUBLICATIONS
+Écrivez une ligne ou un article entier. Ajoutez des photos, des vidéos ou un sondage. Si ce n’est pas encore prêt, enregistrez un brouillon ou programmez la publication.
 
-RETROUVEZ-VOUS LORS D’ÉVÉNEMENTS
-• Organisez un événement et voyez qui vient
-• Recevez un rappel à temps
+RÉACTIONS EN ÉMOJIS
+Pour les fois où un favori ne suffit pas. Vous pouvez utiliser tous les émojis ajoutés à votre serveur.
 
-TROUVEZ CE QUI COMPTE POUR VOUS
-• Fils Accueil, Local et Fédéré
-• Listes, marque-pages, recherche et filtres
-• Plusieurs comptes sur plusieurs serveurs, côte à côte
+SALONS VOCAUX
+Vous pouvez venir juste pour écouter. Ouvrir une autre app ne coupe pas la conversation.
 
-PRIVÉ ET SÛR
-• Seul votre appareil peut lire le contenu d’une notification
-• Ni publicité ni pistage
-• Signalez publications, comptes, salons et événements, et mettez en sourdine ou bloquez qui vous ne voulez pas voir
+ÉVÉNEMENTS
+Fixez une date et un lieu, et voyez qui vient. Une notification vous prévient quand l’heure approche.
 
-BON À SAVOIR
-• Pour vous connecter, il vous faut un compte sur un serveur mycroblog. Les comptes d’autres logiciels du fédivers ne permettent pas de se connecter, mais vous pouvez vous suivre mutuellement.
-• Votre compte et vos publications se trouvent sur votre serveur, qui a ses propres règles. Les salons vocaux, les événements et la traduction dépendent de ce que propose votre serveur.
+EN CAS DE PROBLÈME
+Mettez en sourdine ou bloquez les personnes que vous ne voulez pas voir. Signalez les publications qui vont trop loin.
+
+CHANGER DE COMPTE
+Peu importe le nombre de serveurs : une seule app suffit.
+
+Votre compte et vos publications sont conservés sur le serveur que vous utilisez. Tous les serveurs ne proposent pas les salons vocaux et les événements.
 
 Questions : hello@mycroblog.dev
 https://github.com/mycroblog/my/discussions

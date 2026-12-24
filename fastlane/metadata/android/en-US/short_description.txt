@@ -1,1 +1,1 @@
-The app for your mycroblog server: posts, voice rooms and events
+A small network for friends: in-joke emoji, voice rooms and event RSVPs

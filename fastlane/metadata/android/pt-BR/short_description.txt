@@ -1,1 +1,1 @@
-O app para o seu servidor mycroblog: posts, salas de voz e eventos
+A pequena rede da sua turma: emojis só de vocês, salas de voz e eventos
