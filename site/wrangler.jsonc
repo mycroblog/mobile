@@ -8,5 +8,9 @@
   "workers_dev": false,
   // The privacy policy says that no visit is recorded.
   "observability": { "enabled": false },
-  "routes": [{ "pattern": "mobile.mycroblog.dev", "custom_domain": true }]
+  "routes": [{ "pattern": "mobile.mycroblog.dev", "custom_domain": true }],
+  // The applications to test the betas. testers/ has the migrations, which run before a deploy of this Worker.
+  "d1_databases": [{ "binding": "DB", "database_name": "mobile-testers" }],
+  // Applications a minute from one network, in one Cloudflare location.
+  "ratelimits": [{ "name": "APPLICATION_LIMIT", "namespace_id": "152", "simple": { "limit": 5, "period": 60 } }]
 }

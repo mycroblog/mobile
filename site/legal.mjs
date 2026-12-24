@@ -55,7 +55,7 @@ const documents = {
               "when you applied",
             ],
             "We use them only to decide on your application and to invite you. If we accept it, we pass your email address to Apple (TestFlight) for iPhone and iPad, or to Google (Firebase App Distribution) for Android, which sends you the invitation. We delete the application once you are invited or when we reject it, and after 90 days if we have done neither.",
-            "Your email address then stays in our list of testers at Apple or Google. Depending on the service, we also see there how you test: your device and system version, the versions you installed and how often you used them, crashes, and the feedback that you send. Their privacy policies apply as well.",
+            "If we invite you, your email address stays in our list of testers at Apple or Google. Depending on the service, we also see there how you test: your device and system version, the versions you installed and how often you used them, crashes, and the feedback that you send. Their privacy policies apply as well.",
             "You can stop testing at any time in TestFlight or Firebase App Distribution. To have an application deleted or to be taken off the list of testers, write to us at {contact}.",
           ],
           ["Camera, microphone and photos",
@@ -191,8 +191,8 @@ const documents = {
               "iPhone・iPad と Android のどちらでテストするか",
               "申し込んだ時刻",
             ],
-            "これらは、申し込みを受けるかどうかの判断と招待にだけ使います。申し込みを受けたときは、メールアドレスを、iPhone・iPad では Apple（TestFlight）に、Android では Google（Firebase App Distribution）に渡し、そこから招待が届きます。申し込みの記録は、招待が済んだときか、お断りしたときに削除します。どちらもしないまま 90 日たったときも削除します。",
-            "その後、メールアドレスは Apple または Google にある私たちのテスターの一覧に残ります。サービスによっては、私たちはそこで、端末と OS のバージョン、入れたアプリのバージョンと使った回数、クラッシュ、送っていただいた感想など、テストの様子を見ることができます。これらの会社のプライバシーポリシーも適用されます。",
+            "これらは、申し込みを承認するかどうかの判断と招待にだけ使います。承認したときは、メールアドレスを、iPhone・iPad では Apple（TestFlight）に、Android では Google（Firebase App Distribution）に渡し、そこから招待が届きます。申し込みの記録は、招待が済んだときか、お断りしたときに削除します。どちらもしないまま 90 日たったときも削除します。",
+            "招待した方のメールアドレスは、Apple または Google にある私たちのテスターの一覧に残ります。サービスによっては、私たちはそこで、端末と OS のバージョン、入れたアプリのバージョンと使った回数、クラッシュ、送っていただいたフィードバックなど、テストの様子を見ることができます。これらの会社のプライバシーポリシーも適用されます。",
             "テストは、TestFlight または Firebase App Distribution でいつでもやめられます。申し込みの削除や、テスターの一覧から外すことを希望するときは、{contact} までご連絡ください。",
           ],
           ["カメラ、マイク、写真",
@@ -290,7 +290,8 @@ export const legalPages = Object.keys(documents.en.pages);
 
 const at = (language, name) => `/${language}/${name}`;
 
-const LEGAL = `
+/** The style of a page of text, after STYLE. */
+export const TEXT = `
 .top{padding-block:1.25rem}
 .top a{color:inherit;font-weight:700}
 .text{max-width:46rem}
@@ -328,7 +329,7 @@ export function legal(language, name) {
 <link rel="canonical" href="${HOST}${at(language, name)}">
 ${legalLanguages.map((one) => `<link rel="alternate" hreflang="${one}" href="${HOST}${at(one, name)}">`).join("\n")}
 <link rel="alternate" hreflang="x-default" href="${HOST}/${name}">
-<style>${STYLE}${LEGAL}</style>
+<style>${STYLE}${TEXT}</style>
 <header><div class="in top"><a href="/${language}/">mycroblog</a></div></header>
 <main class="in"><article class="text">
 <h1>${html(title)}</h1>

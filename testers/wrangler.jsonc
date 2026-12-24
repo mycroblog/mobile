@@ -1,0 +1,22 @@
+// The page where the team accepts or rejects those who want to test the betas (ADR-0014 §3, §4). Cloudflare Access
+// guards the host. While ACCESS_TEAM or ACCESS_AUD is empty, the Worker refuses everyone. CONTRIBUTING.md has the setup.
+// Its secrets are ASC_PRIVATE_KEY, ASC_KEY_ID, ASC_ISSUER_ID and FIREBASE_SERVICE_ACCOUNT.
+{
+  "name": "mobile-testers",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "testers.mycroblog.dev", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "mobile-testers", "migrations_dir": "migrations" }],
+  // Old applications go once a day, at a quiet hour in UTC.
+  "triggers": { "crons": ["23 18 * * *"] },
+  "vars": {
+    // https://<team>.cloudflareaccess.com, and the audience tag of the Access application.
+    "ACCESS_TEAM": "",
+    "ACCESS_AUD": "",
+    // The group External of TestFlight, and the group external of Firebase App Distribution.
+    "ASC_GROUP_ID": "1d7cbc52-16b7-4276-bc13-2f5d1c21a7a0",
+    "FIREBASE_GROUP": "projects/623995628326/groups/external"
+  }
+}
