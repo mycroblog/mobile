@@ -1,4 +1,4 @@
-mycroblog es una red social pequeña para ti y tus amigos. Reacciona con emojis que solo entiende tu grupo y, cuando algo sea demasiado largo para escribirlo, cuéntalo en una sala de voz.
+mycroblog es una red social a tu medida, desde un rincón pequeño hasta una gran plaza. Da igual si en tu servidor solo están tus amigos o hay mucha gente: la app es la misma.
 
 También puedes seguir a gente de Mastodon y Misskey, y ellos pueden seguirte a ti.
 
