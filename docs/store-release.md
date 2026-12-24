@@ -23,11 +23,13 @@ App Store と Google Play で公開し、更新する手順です。Google Play 
 同じものを置きます。言語の抜けと文字数は `node --test scripts/check/store-listing.test.mjs` が調べ、
 `scripts/kit check` にも含まれます。App Store の著作権表示は `fastlane/metadata/copyright.txt` です。
 
-文言を送るコマンドは、審査には出しません。鍵の用意は [CONTRIBUTING.md](../CONTRIBUTING.md) の「Distribute an internal beta」と同じです。
+文言を送るコマンドは、審査には出しません。iOS の鍵は fastlane が Secret Manager から読み、Google へのログインが要るときはブラウザーを開きます。
+Android は、Google Play のサービスアカウントの JSON の場所を `PLAY_SERVICE_ACCOUNT_PATH` に入れておきます
+([CONTRIBUTING.md](../CONTRIBUTING.md) の「Distribute an internal beta」)。
 
 ```bash
-bundle exec fastlane ios listing       # ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID
-bundle exec fastlane android listing   # PLAY_SERVICE_ACCOUNT_PATH
+bundle exec fastlane ios listing
+bundle exec fastlane android listing
 ```
 
 - iOS は、`project.yml` の `MARKETING_VERSION` の版に書き込みます。その版が App Store Connect になければ作ります。

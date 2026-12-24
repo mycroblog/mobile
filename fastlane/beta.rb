@@ -1,4 +1,6 @@
 require "fileutils"
+require "open3"
+require "tmpdir"
 require "yaml"
 
 module Beta
@@ -6,10 +8,54 @@ module Beta
   APP_ID = "dev.mycroblog.app"
   OUTPUT = File.join(ROOT, ".tmp/beta")
 
+  # The variables whose values are in Secret Manager too, each under its name in lower case (CONTRIBUTING.md).
+  SECRETS = (%w[ASC_KEY_PATH ASC_KEY_ID ASC_ISSUER_ID IOS_DISTRIBUTION_P12_PATH IOS_DISTRIBUTION_PASSWORD
+                ANDROID_KEYSTORE_PATH ANDROID_KEY_ALIAS ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD] +
+             %w[ADHOC APPSTORE].product(%w[APP SHARE NOTIFICATION]).map { |kind, part| "IOS_#{kind}_#{part}_PROFILE_PATH" }).freeze
+
+  # The value of a variable. One that is not set is read from Secret Manager, and stays set for the tools that read it.
   def self.required(key)
     value = ENV[key]
-    raise "Missing #{key}" if value.nil? || value.empty?
-    value
+    return value unless value.nil? || value.empty?
+    raise "Missing #{key}" unless SECRETS.include?(key)
+    content = secret("mobile-#{key.delete_suffix("_PATH").downcase.tr("_", "-")}")
+    ENV[key] = key.end_with?("_PATH") ? keep(key, content) : content.force_encoding(Encoding::UTF_8)
+  end
+
+  # The latest version of a secret. As base64url, because gcloud damages binary data on the standard output.
+  def self.secret(name)
+    command = %W[gcloud secrets versions access latest --secret=#{name} --project=mycroblog --format=get(payload.data)]
+    output, errors, done = run(command)
+    if !done && errors.include?("gcloud auth login") && login
+      output, errors, done = run(command)
+    end
+    unless done
+      raise "#{errors.strip}\n#{name} cannot be read. Log in with an account that may read the secrets of mycroblog: gcloud auth login"
+    end
+    output.strip.tr("-_", "+/").unpack1("m")
+  end
+
+  def self.run(command)
+    output, errors, status = Open3.capture3(*command, stdin_data: "")
+    [output, errors, status.success?]
+  rescue Errno::ENOENT
+    raise "gcloud is not installed: https://cloud.google.com/sdk/docs/install"
+  end
+
+  # Logs in to Google in the browser, when there is a person to do it.
+  def self.login
+    $stdin.tty? && system("gcloud", "auth", "login")
+  end
+
+  # Writes a key to a file that only its owner reads, and that goes when fastlane ends.
+  def self.keep(key, content)
+    unless @kept
+      @kept = Dir.mktmpdir("mycroblog-keys")
+      at_exit { FileUtils.remove_entry(@kept) }
+    end
+    path = File.join(@kept, key)
+    File.open(path, "wb", 0o600) { |file| file.write(content) }
+    path
   end
 
   def self.number

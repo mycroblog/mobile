@@ -210,8 +210,9 @@ and keep the original files outside the repository:
 gcloud secrets versions add mobile-ios-distribution-p12 --project=mycroblog --data-file=FILE
 ```
 
-For a local build, set the variables below: the absolute path of the file for a name ending in `_PATH`, and the value
-itself for the others.
+A lane on your own machine reads them from there too, with `gcloud` and an account that may read them, and opens the login
+when there is none. To use another value, set the variable below: the absolute path of the file for a name ending in
+`_PATH`, and the value itself for the others.
 
 | Environment | Secret | Variable of a local build |
 | --- | --- | --- |
@@ -228,9 +229,9 @@ itself for the others.
 | `beta-android` | `mobile-android-store-password` | `ANDROID_STORE_PASSWORD` |
 | `beta-android` | `mobile-android-key-password` | `ANDROID_KEY_PASSWORD` |
 
-The key of the service account for Google Play is the one value still in GitHub: the secret
-`PLAY_SERVICE_ACCOUNT_BASE64` of `beta-android`, made with `openssl base64 -A -in FILE`, and only for `store`. A local
-build reads `PLAY_SERVICE_ACCOUNT_PATH`.
+The key of the service account for Google Play does not exist until the app is set up in the Play Console. The workflow
+reads it, only for `store`, from the secret `PLAY_SERVICE_ACCOUNT_BASE64` of `beta-android` in GitHub, made with
+`openssl base64 -A -in FILE`. A local build reads `PLAY_SERVICE_ACCOUNT_PATH`.
 
 - **Firebase** takes no key: the workflow logs in with the same OIDC token. Both environments have the variables
   `FIREBASE_APP_ID`, `FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`; mycroblog/infra manages the
