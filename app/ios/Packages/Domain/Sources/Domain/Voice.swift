@@ -29,10 +29,12 @@ public struct RoomMember: Identifiable, Sendable, Hashable {
     public let hand: Bool
     public let blocked: Bool
     public let session: String?
+    /// Whether the microphone is on, or nil where the server does not tell.
+    public let microphone: Bool?
 
     public init(
         account: Account, speaker: Bool, host: Bool = false, cohost: Bool = false, hand: Bool = false,
-        blocked: Bool = false, session: String? = nil
+        blocked: Bool = false, session: String? = nil, microphone: Bool? = nil
     ) {
         self.account = account
         self.speaker = speaker
@@ -41,6 +43,7 @@ public struct RoomMember: Identifiable, Sendable, Hashable {
         self.hand = hand
         self.blocked = blocked
         self.session = session
+        self.microphone = microphone
     }
 }
 
@@ -65,6 +68,18 @@ public struct RoomInfo: Identifiable, Sendable, Hashable {
         self.count = count
         self.people = people
         self.canSpeak = canSpeak
+    }
+
+    /// This room as an operation answered it, with the sessions that only the states of the stream name.
+    public func keepingSessions(of known: RoomInfo) -> RoomInfo {
+        let sessions = known.people.reduce(into: [:]) { $0[$1.id] = $1.session }
+        return RoomInfo(
+            id: id, options: options, icon: icon, host: host, count: count,
+            people: people.map {
+                RoomMember(
+                    account: $0.account, speaker: $0.speaker, host: $0.host, cohost: $0.cohost, hand: $0.hand,
+                    blocked: $0.blocked, session: $0.session ?? sessions[$0.id], microphone: $0.microphone)
+            }, canSpeak: canSpeak)
     }
 }
 

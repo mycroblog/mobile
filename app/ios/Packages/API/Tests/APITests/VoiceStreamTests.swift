@@ -26,6 +26,22 @@ struct VoiceStreamTests {
         #expect(message == signal)
     }
 
+    @Test func aStateTellsTheMicrophonesOnlyWhenTheServerDoes() throws {
+        let room = String(decoding: try SharedFixture.data("voice/state.json"), as: UTF8.self)
+        func microphone(_ json: String) throws -> Bool? {
+            var parser = TimelineStreamParser()
+            let wire = "event: state\ndata: " + json.replacingOccurrences(of: "\n", with: " ") + "\n\n"
+            let event = try wire.utf8.compactMap { try parser.consume($0)?.voiceEvent() }.first
+            guard case .state(let state) = event else { throw CancellationError() }
+            return try #require(state.people.first).microphone
+        }
+        #expect(try microphone(room) == nil)
+        for on in [true, false] {
+            let told = room.replacingOccurrences(of: #""session":"#, with: #""microphone_on": \#(on), "session":"#)
+            #expect(try microphone(told) == on)
+        }
+    }
+
     @Test func controlsAndSessionEndUseTheOriginalEventName() throws {
         var parser = TimelineStreamParser()
         func receive(_ name: String, _ data: String = "{}") throws -> VoiceEvent? {

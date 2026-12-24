@@ -314,7 +314,7 @@ extension RoomInfo {
         let people = value.participants.map {
             RoomMember(
                 account: Account($0.account), speaker: $0.role == .speaker, host: $0.hosting, cohost: $0.cohosting,
-                hand: $0.handRaised, blocked: $0.blocked, session: $0.session)
+                hand: $0.handRaised, blocked: $0.blocked, session: $0.session, microphone: $0.microphoneOn)
         }
         self.init(
             id: value.id, options: options, icon: value.icon?.runs ?? [], host: Account(value.host),

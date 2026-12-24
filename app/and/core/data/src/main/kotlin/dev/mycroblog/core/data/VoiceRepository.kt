@@ -335,6 +335,7 @@ private fun VoiceRoom.model() = Room(
             it.handRaised,
             it.blocked,
             it.session,
+            it.microphoneOn,
         )
     },
     canSpeak = canSpeak,

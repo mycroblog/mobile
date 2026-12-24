@@ -28,6 +28,16 @@ class VoiceEventTest {
     }
 
     @Test
+    fun aStateTellsTheMicrophonesOnlyWhenTheServerDoes() {
+        val state = Fixtures.read("voice/state.json")
+        fun microphone(json: String) = (receive("state", json) as RoomEvent.State).room.people.single().microphone
+        assertNull(microphone(state))
+        for (on in listOf(true, false)) {
+            assertEquals(on, microphone(state.replace("\"session\":", "\"microphone_on\": $on, \"session\":")))
+        }
+    }
+
+    @Test
     fun customReactionsKeepBothColons() {
         assertEquals(
             RoomEvent.Reaction("aurora", ":wave_cat:"),
