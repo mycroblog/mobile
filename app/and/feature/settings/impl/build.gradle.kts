@@ -8,6 +8,8 @@ plugins {
 val fixtures: Directory = layout.settingsDirectory.dir("../../shared/fixtures")
 
 android {
+    // The tests of a screen read its strings.
+    testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all { test ->
         test.inputs.dir(fixtures).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
         test.systemProperty("mycroblog.fixtures", fixtures.asFile.absolutePath)
@@ -37,4 +39,8 @@ dependencies {
     testImplementation(project(":core:data"))
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.serialization.json)
+    // The tests of a screen compose it on the JVM.
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }
