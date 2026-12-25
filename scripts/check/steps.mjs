@@ -15,11 +15,12 @@ import { fileURLToPath } from 'node:url';
 
 const KEEP_DAYS = 30;
 
-// What decides how every check runs: a change here can change the result of any of them.
-const MECHANISM = [
-  'scripts/check/run.sh', 'scripts/check/slot.sh', 'scripts/check/steps.mjs', 'scripts/kit', 'scripts/my.sh',
-  'Taskfile.yml', 'tasks', '.tool-versions', '.xcode-version',
-];
+// The pinned tools that build and test: another version can give another result. The scripts that run the checks are
+// not here: their own tests and shellcheck check them (the unit harness), and the merge queue runs every check with
+// them, so a change of a script does not run the checks of the apps again.
+const TOOLS = ['.tool-versions', '.xcode-version'];
+// What a check that talks to the local my reads besides its own files: the commit of my is under shared/.
+const SERVER = ['scripts/my.sh', 'shared'];
 const API_DOCUMENT = ['shared/api/openapi.yaml', 'scripts/check/api-scope.mjs'];
 
 function git(cwd, args, env) {
@@ -72,34 +73,34 @@ export function units(root, platform = process.platform) {
     { name: 'toolchain', task: 'toolchain:check', always: true },
     { name: 'docs', task: 'docs:check', always: true },
     { name: 'harness', task: 'harness:check', inputs: ['scripts', 'tools', 'site', 'testers', '.claude', 'tasks', 'Taskfile.yml', '.tool-versions'] },
-    { name: 'kotlin-client', task: 'android:api-check', inputs: [...MECHANISM, ...API_DOCUMENT, 'app/and/core/api/src/generated'] },
-    { name: 'android', task: 'android:verify', inputs: [...MECHANISM, 'app/and', 'shared', '.editorconfig'] },
-    { name: 'relay', task: 'relay:check', inputs: [...MECHANISM, 'relay'] },
-    { name: 'relay-test', task: 'relay:test', inputs: [...MECHANISM, 'relay', 'shared'] },
+    { name: 'kotlin-client', task: 'android:api-check', inputs: [...TOOLS, ...API_DOCUMENT, 'app/and/core/api/src/generated'] },
+    { name: 'android', task: 'android:verify', inputs: [...TOOLS, 'app/and', 'shared', '.editorconfig'] },
+    { name: 'relay', task: 'relay:check', inputs: [...TOOLS, 'relay'] },
+    { name: 'relay-test', task: 'relay:test', inputs: [...TOOLS, ...SERVER, 'relay'] },
   ];
   const build = ['app/and/build-logic', 'app/and/gradle', 'app/and/build.gradle.kts', 'app/and/settings.gradle.kts', 'app/and/gradle.properties'];
   for (const module of [':core:api', ':core:data']) {
     list.push({
       name: `android-integration${module.replaceAll(':', '-')}`, task: 'android:verify', set: ['ANDROID_INTEGRATION', module],
-      inputs: [...MECHANISM, ...build, ...androidModules(root, module), 'shared'],
+      inputs: [...TOOLS, ...SERVER, ...build, ...androidModules(root, module)],
     });
   }
   if (platform !== 'darwin') return list; // the merge queue checks iOS on macOS
   const packages = iosPackages(root);
   const sources = name => closure(name, each => packages.get(each)?.needs ?? []).map(each => `app/ios/Packages/${each}`);
   list.push(
-    { name: 'swift-client', task: 'ios:api-check', inputs: [...MECHANISM, ...API_DOCUMENT, 'app/ios/Tools/APIGenerator',
+    { name: 'swift-client', task: 'ios:api-check', inputs: [...TOOLS, ...API_DOCUMENT, 'app/ios/Tools/APIGenerator',
       'app/ios/Packages/API/Sources/GeneratedAPI', 'app/ios/Packages/API/openapi-generator-config.yaml'] },
-    { name: 'ios-static', task: 'ios:static', inputs: [...MECHANISM, 'app/ios', '.swift-format'] },
-    { name: 'ios-app', task: 'ios:build', inputs: [...MECHANISM, 'app/ios'] },
+    { name: 'ios-static', task: 'ios:static', inputs: [...TOOLS, 'app/ios', '.swift-format', 'scripts/check/ios-layout.pl'] },
+    { name: 'ios-app', task: 'ios:build', inputs: [...TOOLS, 'app/ios'] },
     { name: 'ios-integration-keychain', task: 'ios:test', after: true, set: ['IOS_TEST_LAYERS', 'integration-keychain'],
-      inputs: [...MECHANISM, 'app/ios', 'shared'] },
+      inputs: [...TOOLS, ...SERVER, 'app/ios'] },
   );
   for (const [name, { tests }] of packages) {
-    list.push({ name: `ios-package-${name}`, task: 'ios:packages', set: ['IOS_PACKAGES', name], inputs: [...MECHANISM, ...sources(name)] });
+    list.push({ name: `ios-package-${name}`, task: 'ios:packages', set: ['IOS_PACKAGES', name], inputs: [...TOOLS, ...sources(name)] });
     for (const layer of new Set(tests.map(target => (target.endsWith('IntegrationTests') ? 'integration' : 'unit')))) {
       list.push({ name: `ios-${layer}-${name}`, task: 'ios:test', after: true, set: ['IOS_TEST_LAYERS', `${layer}-${name}`],
-        inputs: [...MECHANISM, ...sources(name), 'shared'] });
+        inputs: [...TOOLS, ...(layer === 'integration' ? SERVER : ['shared']), ...sources(name)] });
     }
   }
   return list;

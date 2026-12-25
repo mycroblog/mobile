@@ -102,11 +102,17 @@ test('the expected data of both apps needs their tests and no build of a package
   ]);
 });
 
-test('a change of how the checks run needs every check', (t) => {
-  const { cwd, write, needed } = repository(t);
+test('a change of how the checks run needs the checks of the scripts, and a pinned tool every build and test', (t) => {
+  const { git, write, needed } = repository(t);
   write('scripts/check/run.sh', 'changed');
-  assert.deepEqual(needed(), plan(cwd, 'darwin').needed.filter(unit => !unit.always).map(unit => unit.name).sort());
-  assert.ok(needed().includes('relay') && needed().includes('swift-client') && needed().includes('ios-unit-Domain'));
+  assert.deepEqual(needed(), ['harness']);
+  git('checkout', '-q', '.');
+  write('.xcode-version', '27.0');
+  for (const unit of ['android', 'android-integration-core-api', 'ios-app', 'ios-package-Domain', 'ios-unit-Features',
+    'kotlin-client', 'relay', 'swift-client']) {
+    assert.ok(needed().includes(unit), unit);
+  }
+  assert.ok(!needed().includes('harness'));
 });
 
 test('a document needs no check of an app, and iOS is left to the merge queue off macOS', (t) => {
