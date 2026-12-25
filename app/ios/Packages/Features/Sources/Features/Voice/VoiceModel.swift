@@ -72,6 +72,12 @@ final class VoiceModel {
         self.factory = factory
     }
 
+    /// Whether the microphone of `member` is on, or nil while no state of the call told it.
+    func microphone(of member: RoomMember) -> Bool? {
+        guard connected else { return nil }
+        return member.id == account.accountID ? mic : unmuted.contains(member.id)
+    }
+
     /// Whether the call goes on while a part of it is being connected again.
     var reconnecting: Bool { connected && !lost.isEmpty }
 

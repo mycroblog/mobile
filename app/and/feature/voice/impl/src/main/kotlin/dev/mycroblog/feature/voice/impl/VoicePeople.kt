@@ -72,10 +72,10 @@ private fun role(person: RoomMember) = stringResource(
 /** One of the people who may talk. A ring tells whose voice is heard. */
 @Composable
 internal fun Speaker(person: RoomMember, session: VoiceSession?, catalog: EmojiCatalog?, open: () -> Unit) {
-    val live = session != null && person.id in session.live
+    val live = session?.microphone(person)
     val talking = session != null && person.id in session.sound.talking
     val state = when {
-        session == null -> ""
+        live == null -> ""
         talking -> stringResource(R.string.voice_talking)
         live -> stringResource(R.string.voice_mic_on)
         else -> stringResource(R.string.voice_mic_off)
@@ -89,7 +89,7 @@ internal fun Speaker(person: RoomMember, session: VoiceSession?, catalog: EmojiC
         Box {
             val ring = if (talking) MaterialTheme.colorScheme.primary else Color.Transparent
             Avatar(person.account.avatar, Modifier.border(3.dp, ring, CircleShape).padding(5.dp), size = 72.dp)
-            if (session != null) {
+            if (live != null) {
                 Surface(
                     Modifier.align(Alignment.BottomEnd),
                     shape = CircleShape,
