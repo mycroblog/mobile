@@ -496,6 +496,31 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun aRecordingThatFailsTurnsTheMicrophoneOffHereAndOnTheServer() = runTest {
+        api.ready.complete(Unit)
+        val session = active.start(user.context, "room", null)
+        runCurrent()
+        api.emit(RoomEvent.State(api.told(speaker = true)))
+        session.microphone(true)
+        runCurrent()
+        assertTrue(session.mic)
+        media.unrecorded()
+        runCurrent()
+        assertFalse(session.mic || media.mic || foreground.capturing)
+        assertEquals(listOf(true, false), api.mic)
+        assertEquals(TimelineFailure.Unexpected, session.failure)
+        // Another attempt is possible, and a late error of the first one changes nothing once it is off.
+        session.microphone(true)
+        runCurrent()
+        assertTrue(session.mic && session.failure == null)
+        session.microphone(false)
+        media.unrecorded()
+        runCurrent()
+        assertEquals(null, session.failure)
+        assertFalse(session.closed)
+    }
+
+    @Test
     fun aHostsPermissionAloneLeavesTheMicrophoneOff() = runTest {
         val session = active.start(user.context, "room", null)
         runCurrent()
@@ -571,6 +596,10 @@ class VoiceSessionTest {
         }
         override fun updateGrant(grant: String) = Unit
         override fun interrupted(action: () -> Unit) = Unit
+        lateinit var unrecorded: () -> Unit
+        override fun unrecorded(action: () -> Unit) {
+            unrecorded = action
+        }
 
         /** Like the real audio, it captures only while the roster has this account as a speaker. */
         private var speaks = false

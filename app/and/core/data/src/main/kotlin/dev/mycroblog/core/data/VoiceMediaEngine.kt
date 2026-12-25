@@ -27,6 +27,7 @@ import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.audio.AudioProcessingOptions
+import org.webrtc.audio.JavaAudioDeviceModule
 
 /** One service-owned room. Only the UI thread changes membership, routing or native peer ownership. */
 internal class VoiceMediaEngine(private val context: Context, private val sockets: OkHttpClient) : VoiceMedia {
@@ -37,6 +38,7 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     override val sound = MutableStateFlow(VoiceSound())
     private var playback = true
     private var pauseMic: (() -> Unit)? = null
+    private var loseMic: (() -> Unit)? = null
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -98,6 +100,43 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     override fun interrupted(action: () -> Unit) {
         pauseMic = action
     }
+
+    override fun unrecorded(action: () -> Unit) {
+        loseMic = action
+    }
+
+    /**
+     * WebRTC prepares to record as soon as a speaker's connection is negotiated, with or without the permission, and
+     * a preparation that fails once fails for the rest of the call. So it prepares without the microphone, and takes
+     * it when the recording starts, which only [microphone] does. Both callbacks run on the thread that records,
+     * before its first and after its last sample.
+     */
+    private val recorder = object : JavaAudioDeviceModule.AudioRecordStateCallback {
+        override fun onWebRtcAudioRecordStart() {
+            device?.setAudioRecordEnabled(true)
+        }
+
+        override fun onWebRtcAudioRecordStop() {
+            device?.setAudioRecordEnabled(false)
+        }
+    }
+
+    /** The recorder tells on its own threads, also after the microphone was turned off. */
+    private val errors = object : JavaAudioDeviceModule.AudioRecordErrorCallback {
+        override fun onWebRtcAudioRecordInitError(message: String) = lost()
+
+        override fun onWebRtcAudioRecordStartError(
+            code: JavaAudioDeviceModule.AudioRecordStartErrorCode,
+            message: String,
+        ) = lost()
+
+        override fun onWebRtcAudioRecordError(message: String) = lost()
+
+        private fun lost() {
+            main.post { if (active === lease && track?.enabled() == true) loseMic?.invoke() }
+        }
+    }
+
     private val monitor = object : ConnectivityManager.NetworkCallback() {
         var previous: Network? = null
 
@@ -108,6 +147,8 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
     }
     private var previousMode: Int? = null
     private var factory: PeerConnectionFactory? = null
+
+    @Volatile private var device: JavaAudioDeviceModule? = null
     private var source: AudioSource? = null
     private var track: AudioTrack? = null
     private var socket: WebSocket? = null
@@ -148,7 +189,11 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
             audio.mode = AudioManager.MODE_IN_COMMUNICATION
             route.open()
             networks.registerDefaultNetworkCallback(monitor, main)
-            factory = PeerConnectionFactory.builder().createPeerConnectionFactory()
+            val device = JavaAudioDeviceModule.builder(context).setAudioRecordErrorCallback(errors)
+                .setAudioRecordStateCallback(recorder).createAudioDeviceModule()
+            this.device = device
+            device.setAudioRecordEnabled(false)
+            factory = PeerConnectionFactory.builder().setAudioDeviceModule(device).createPeerConnectionFactory()
             updateGrant(grant)
             main.postDelayed(levels, LEVEL_MILLIS)
         } catch (_: RuntimeException) {
@@ -367,6 +412,7 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
         active = null
         failed = null
         pauseMic = null
+        loseMic = null
         main.removeCallbacks(renewal)
         main.removeCallbacks(levels)
         track?.setEnabled(false)
@@ -374,6 +420,8 @@ internal class VoiceMediaEngine(private val context: Context, private val socket
         releaseMic()
         factory?.dispose()
         factory = null
+        device?.release()
+        device = null
         current = null
         runCatching { networks.unregisterNetworkCallback(monitor) }
         route.close()

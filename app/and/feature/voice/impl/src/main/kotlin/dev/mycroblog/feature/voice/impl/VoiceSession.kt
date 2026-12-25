@@ -340,6 +340,12 @@ class VoiceSession internal constructor(
         call = current
         with(current) {
             media.interrupted { if (call === current && capturing) microphone(false) }
+            media.unrecorded {
+                if (call === current && capturing) {
+                    microphone(false)
+                    failure = TimelineFailure.Unexpected
+                }
+            }
             scope.launch { media.sound.collect { sound = it } }
             media.process(processing)
             media.start(session, entry.grant.json, { recipient, signal ->
