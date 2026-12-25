@@ -541,7 +541,13 @@ check_ios_test() {
 # scripts/my.sh, which the task starts.
 check_ios_test_flow() {
   [[ -d "$IOS/Mycroblog.xcodeproj" ]] || check_ios_generate
-  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" -only-testing:MycroblogUITests
+  # IOS_FLOW_ONLY names the flows to run, each as <class>/<test>; without it, every flow.
+  local only=(-only-testing:MycroblogUITests) flow
+  if [[ -n "${IOS_FLOW_ONLY-}" ]]; then
+    only=()
+    for flow in $IOS_FLOW_ONLY; do only+=("-only-testing:MycroblogUITests/$flow"); done
+  fi
+  local args=(-project "$IOS/Mycroblog.xcodeproj" -scheme Mycroblog -derivedDataPath "$IOS_BUILD/app" "${only[@]}"
     ${IOS_SIGNING[@]+"${IOS_SIGNING[@]}"}) url
   IOS_TEST_PHASE=build
   ios_test_layer flow "${args[@]}" || fail "the UI-flow tests do not build: fix the errors above."
