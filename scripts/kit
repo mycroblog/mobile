@@ -20,9 +20,10 @@ Usage: scripts/kit <command> [arguments]
   ctx <n>             Print the context of an issue: its body, its milestone, the issues of mobile and my and the my
                       commits it depends on and their state, and the ADRs of this repository it cites, as local paths.
   quick               Check the offline UI and model on this host without recording a full check.
-  check               Run the checks whose files this working tree changes (ADR-0012 §3): a check runs when the
+  check [area...]     Run the checks whose files this working tree changes (ADR-0012 §3): a check runs when the
                       files it reads differ from origin/main and from every run that passed on this Mac, in any
                       worktree; the pinned tools and the documents are always checked. CI checks everything.
+                      With areas (ios, android, relay), only the checks of those: for a role of one area.
   areas <base> <head> Print the affected areas (ios, android, relay, swift-client, kotlin-client) one per line.
   pr open [--refs]    Run `check` unless this commit passed it already, push the branch and open its pull request.
                       The branch is <type>/<issue>-<slug>;
@@ -159,9 +160,19 @@ cmd_areas() {
 cmd_check() {
   need task "install go-task: asdf plugin add task && asdf install task (CONTRIBUTING.md)"
   need node "install Node.js with asdf install nodejs (CONTRIBUTING.md)"
-  local plan task unit set phase first=() after=() failed=0 logs
+  local plan task unit set phase first=() after=() failed=0 logs area only=""
+  for area in "$@"; do
+    case "$area" in
+      ios) only+="ios-|swift-client|" ;;
+      android) only+="android|kotlin-client|" ;;
+      relay) only+="relay|" ;;
+      *) die "check takes no area $area: ios, android or relay, or none for every check." ;;
+    esac
+  done
   plan="$(cd "$ROOT" && node scripts/check/steps.mjs plan)" ||
     die "could not tell which checks to run: git fetch origin if there is no origin/main, then check again."
+  # The checks of the named areas alone, for a role that shares the worktree with the roles of the other areas.
+  [[ -z "$only" ]] || plan="$(awk -v only="^(${only%|})" '$2 ~ only' <<<"$plan")"
   local IOS_PACKAGES="" IOS_TEST_LAYERS="" ANDROID_INTEGRATION=""
   while read -r task unit _ set phase; do
     [[ -n "$task" ]] || continue
@@ -211,8 +222,8 @@ cmd_check() {
       die "checks failed: fix what each failing task above reports, then run scripts/kit check again."
     passed "$task"
   done
-  # A clean commit that passed is not checked again by pr open.
-  [[ -z "$(git -C "$ROOT" status --porcelain)" ]] &&
+  # A clean commit that passed every check is not checked again by pr open.
+  [[ -z "$only" && -z "$(git -C "$ROOT" status --porcelain)" ]] &&
     printf '%s %s\n' "$(git -C "$ROOT" rev-parse HEAD)" "$(git -C "$ROOT" merge-base origin/main HEAD)" >"$(checked_file)"
   return 0
 }
@@ -396,7 +407,7 @@ case "${1:-help}" in
     else
       (cd "$ROOT" && task android:quick)
     fi ;;
-  check) cmd_check ;;
+  check) shift; cmd_check "$@" ;;
   areas) shift; cmd_areas "$@" ;;
   pr)
     case "${2:-}" in

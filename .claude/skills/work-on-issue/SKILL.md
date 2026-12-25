@@ -28,7 +28,8 @@ Given an epic or a milestone, you are the orchestrator. Before building:
 3. A spike: answer its question with the platform advisors and throwaway code on an unmerged `spike/<issue>-<slug>`
    branch; report with `/comment-issue` on the issue; write the conclusion into the ADR the issue names with `/adr`.
    The pull request carries only the ADR change.
-4. Build: yourself for one small issue; otherwise up to four subagents at once.
+4. Build: yourself for one small issue; otherwise up to four subagents at once. Every role works in the worktree of
+   the pull request, whose path you give it: each app is built in one place, once.
    - Before a decision or code that relies on how iOS or Android behaves, ask `ios-platform-advisor` or
      `android-platform-advisor`. Never rely on memory for an OS fact.
    - A feature for both apps: the API generation first, then `swift-developer` and `kotlin-developer` in parallel,
