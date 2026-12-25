@@ -2,6 +2,7 @@ package dev.mycroblog.feature.timeline.impl
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.text.TextRange
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.ArticlePreview
@@ -12,6 +13,7 @@ import dev.mycroblog.core.model.DraftAction
 import dev.mycroblog.core.model.DraftConflict
 import dev.mycroblog.core.model.DraftMedia
 import dev.mycroblog.core.model.DraftPage
+import dev.mycroblog.core.model.EventPoll
 import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.OutgoingPost
 import dev.mycroblog.core.model.PickerEmoji
@@ -308,6 +310,48 @@ class ComposeViewModelTest {
             editor.send()
             assertEquals("fr", outbox.sent.single().language)
         }
+    }
+
+    @Test
+    fun pastedImagesWaitForEachOtherAndKeepWhatIsTypedMeanwhile() = editing { editor ->
+        val copied = CompletableDeferred<Unit>()
+        outbox.importing = {
+            copied.await()
+            DraftMedia(it, "image/png")
+        }
+        editor.paste(listOf("content://1", "content://2"), Any())
+        editor.paste(listOf("content://3"), Any())
+        editor.type("Look")
+        copied.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("content://1", "content://2", "content://3"), editor.draft?.media?.map { it.id })
+        assertEquals("Look", editor.draft?.text)
+        assertEquals("Look", editor.body.text.toString())
+        editor.paste(listOf("content://4", "content://5"), Any())
+        advanceUntilIdle()
+        assertEquals(4, editor.draft?.media?.size)
+        assertEquals(R.string.compose_max, editor.notice)
+    }
+
+    @Test
+    fun imagesPastedBesideAPollLeaveTheDraftAsItIs() = editing { editor ->
+        editor.edit(checkNotNull(editor.draft).copy(poll = EventPoll(listOf("a", "b"), 86400, false, false)))
+        val before = editor.draft
+        editor.paste(listOf("content://1"), Any())
+        advanceUntilIdle()
+        assertEquals(before, editor.draft)
+        assertEquals(R.string.compose_poll_media, editor.notice)
+    }
+
+    @Test
+    fun imagesPastedIntoAnArticleGoIntoItsTextAtTheCursor() = editing { editor ->
+        editor.edit(checkNotNull(editor.draft).copy(article = ArticleDraft("Title"), text = "AB"))
+        editor.body.edit { selection = TextRange(1) }
+        editor.paste(listOf("content://1", "content://2"), Any())
+        advanceUntilIdle()
+        val image = "\n\n![](media:image)\n\n"
+        assertEquals("A$image${image}B", editor.draft?.text)
+        assertEquals(emptyList<DraftMedia>(), editor.draft?.media)
     }
 
     private class FakeOutbox : PostOutbox {

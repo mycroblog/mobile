@@ -25,7 +25,9 @@ internal fun rememberImageReceiver(paste: (images: List<String>, grant: Any) -> 
     val current by rememberUpdatedState(paste)
     return remember(resolver) {
         ReceiveContentListener { content ->
-            if (content.source == TransferableContent.Source.DragAndDrop) return@ReceiveContentListener content
+            if (content.source == TransferableContent.Source.DragAndDrop || content.clipEntry.clipData.holdsText()) {
+                return@ReceiveContentListener content
+            }
             val images = mutableListOf<String>()
             val rest = content.consume { item ->
                 val image = item.image(resolver::getType)
@@ -38,9 +40,12 @@ internal fun rememberImageReceiver(paste: (images: List<String>, grant: Any) -> 
     }
 }
 
-/** The image that this item is, by the [type] its provider gives, or null when it is something else or holds text. */
+/** Whether any item is text. It is then pasted as text, without the images of it that come along. */
+internal fun ClipData.holdsText(): Boolean = (0 until itemCount).any { !getItemAt(it).text.isNullOrEmpty() }
+
+/** The image that this item is, by the [type] its provider gives, or null when it is something else. */
 internal fun ClipData.Item.image(type: (Uri) -> String?): Uri? {
-    val image = uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && text.isNullOrEmpty() } ?: return null
+    val image = uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT } ?: return null
     val mime = try {
         type(image)
     } catch (_: Exception) {
