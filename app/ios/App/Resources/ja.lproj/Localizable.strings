@@ -181,6 +181,9 @@
 "Bold" = "太字";
 "Bookmark" = "ブックマーク";
 "Bookmarked" = "ブックマーク済み";
+"Boosted" = "ブースト済み";
+"Favourited" = "お気に入りに登録済み";
+"Reacted" = "リアクション済み";
 "Bookmarks" = "ブックマーク";
 "Boost awaiting approval." = "ブーストの承認待ちです。";
 "Boost" = "ブースト";
@@ -954,6 +957,8 @@
 "Standard" = "標準";
 "Extra Large" = "特大";
 "Posts look like this at the text size you choose." = "選んだ文字サイズでは、投稿がこのように表示されます。";
+"Compact Posts" = "投稿をコンパクトに表示";
+"Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them." = "投稿の下に操作の列を表示しません。操作するには、投稿を左右にスワイプするか、長押しします。";
 "Tabs and Menu" = "タブとメニュー";
 "Take Photo" = "写真を撮る";
 "Target Reached" = "目標達成";

@@ -164,6 +164,9 @@
 "Bold" = "Fett";
 "Bookmark" = "Lesezeichen setzen";
 "Bookmarked" = "Mit Lesezeichen";
+"Boosted" = "Geboostet";
+"Favourited" = "Favorisiert";
+"Reacted" = "Reagiert";
 "Bookmarks" = "Lesezeichen";
 "Boost awaiting approval." = "Boost wartet auf Genehmigung.";
 "Boost" = "Boosten";
@@ -935,6 +938,8 @@
 "Standard" = "Standard";
 "Extra Large" = "Sehr groß";
 "Posts look like this at the text size you choose." = "So sehen Beiträge in der gewählten Textgröße aus.";
+"Compact Posts" = "Kompakte Beiträge";
+"Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them." = "Beiträge erscheinen ohne ihre Aktionsleiste. Wische über einen Beitrag oder halte ihn gedrückt, um die Aktionen zu erreichen.";
 "Tabs and Menu" = "Tabs und Menü";
 "Take Photo" = "Foto aufnehmen";
 "Target Reached" = "Ziel erreicht";

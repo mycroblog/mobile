@@ -8,6 +8,7 @@ struct ThreadScreen: View {
     @State private var revealedFilter: String?
     @Environment(\.socialModel) private var socialModel
     @Environment(\.posting) private var posting
+    @Environment(\.compactPosts) private var compactPosts
     /// The replies of the reader that the server does not have yet.
     @State private var pending: [QueuedPost] = []
     /// Opens a post of the thread over it.
@@ -90,9 +91,15 @@ struct ThreadScreen: View {
         item.timelineItem.post.filterLabel == nil ? model.openedContentWarnings.contains(item.id) : !folded(item)
     }
 
+    /// The posts before and after the opened one follow the choice of the reader. The opened one keeps its row of
+    /// actions and its counts.
+    private func isCompact(_ item: ThreadItem) -> Bool { compactPosts && item.entry.role != .focus }
+
     private var list: some View {
         let rows = ThreadRow.rows(
             of: model.items, isOpen: expanded, isMediaShown: { model.shownMedia.contains($0.id) })
+        // As the posts below get their actions: only as the account that reads this thread.
+        let acts = socialModel?.account.context == model.context
         return PostList(ids: rows.map(\.id), saved: savedPosition, focus: model.postID, save: savePosition) {
             geometry, remember in
             if case .failed(let error, let retryAt) = model.status {
@@ -114,6 +121,7 @@ struct ThreadScreen: View {
                 VStack(spacing: 0) {
                     row(entry, remember: remember)
                         .padding(.horizontal)
+                        .revealsPostActions(entry.id, enabled: isCompact(entry.item) && acts)
                     if entry.part.isLast {
                         Divider()
                         replies(to: entry.item)
@@ -168,7 +176,8 @@ struct ThreadScreen: View {
                 open(id)
             },
             rowIdentifier: "thread-post-\(item.id)",
-            part: entry.part
+            part: entry.part,
+            isCompact: isCompact(item)
         )
         .equatable()
         .accessibilityValue(item.entry.depth > 0 ? Text("Reply, level \(item.entry.depth)") : Text(verbatim: ""))

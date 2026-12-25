@@ -163,6 +163,9 @@
 "Bold" = "Gras";
 "Bookmark" = "Ajouter aux marque-pages";
 "Bookmarked" = "Dans mes marque-pages";
+"Boosted" = "Boostée";
+"Favourited" = "Ajoutée aux favoris";
+"Reacted" = "Réaction ajoutée";
 "Bookmarks" = "Marque-pages";
 "Boost awaiting approval." = "Boost en attente d’approbation.";
 "Boost" = "Booster";
@@ -934,6 +937,8 @@
 "Standard" = "Standard";
 "Extra Large" = "Très grande";
 "Posts look like this at the text size you choose." = "Voici à quoi ressemblent les publications avec la taille choisie.";
+"Compact Posts" = "Publications compactes";
+"Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them." = "Les publications s’affichent sans leur rangée d’actions. Balayez une publication ou maintenez le doigt dessus pour y accéder.";
 "Tabs and Menu" = "Onglets et menu";
 "Take Photo" = "Prendre une photo";
 "Target Reached" = "Objectif atteint";

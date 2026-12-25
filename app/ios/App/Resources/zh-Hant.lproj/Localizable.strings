@@ -181,6 +181,9 @@
 "Bold" = "粗體";
 "Bookmark" = "書籤";
 "Bookmarked" = "已加入書籤";
+"Boosted" = "已轉發";
+"Favourited" = "已加入最愛";
+"Reacted" = "已表情回應";
 "Bookmarks" = "書籤";
 "Boost awaiting approval." = "轉發正在等待核准。";
 "Boost" = "轉發";
@@ -954,6 +957,8 @@
 "Standard" = "標準";
 "Extra Large" = "特大";
 "Posts look like this at the text size you choose." = "貼文會以您選擇的文字大小這樣顯示。";
+"Compact Posts" = "精簡顯示貼文";
+"Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them." = "貼文不再顯示操作列。左右滑動貼文或按住貼文，即可使用這些操作。";
 "Tabs and Menu" = "標籤頁與選單";
 "Take Photo" = "拍照";
 "Target Reached" = "已達成目標";

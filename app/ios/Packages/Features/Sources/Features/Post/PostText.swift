@@ -275,6 +275,7 @@ private struct ContentTable: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .scrollsSidewaysInPost()
         .font(.body)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width

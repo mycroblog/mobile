@@ -257,6 +257,8 @@ struct PostList<Rows: View>: View {
     @Environment(\.tabReselection) private var tabReselection
     @State private var geometry = PostListGeometry()
     @State private var position = ScrollPosition(idType: String.self)
+    /// The compact rows that move aside for their actions (#246).
+    @State private var swipes = SwipeRows()
 
     var body: some View {
         // The rows take the visible height from the layout. Written to state from the observed geometry, it would lay
@@ -272,6 +274,7 @@ struct PostList<Rows: View>: View {
                 rows(geometry, remember)
             }
             .scrollTargetLayout()
+            .dismissesSwipedRow(of: swipes)
             .readableColumn()
         }
         .scrollPosition($position)
@@ -288,9 +291,13 @@ struct PostList<Rows: View>: View {
         .onScrollPhaseChange { _, phase, context in
             let offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
             switch phase {
-            case .animating: geometry.beginAnimation(from: offset)
+            case .animating:
+                geometry.beginAnimation(from: offset)
+                swipes.scrolled()
             case .tracking: geometry.beginInteraction(moved: false)
-            case .interacting, .decelerating: geometry.beginInteraction(moved: true)
+            case .interacting, .decelerating:
+                geometry.beginInteraction(moved: true)
+                swipes.scrolled()
             case .idle:
                 geometry.endInteraction(
                     firstID: ids.first, isThread: focus != nil, finalOffset: offset, onTop: pinToTop, save: save)
@@ -298,7 +305,10 @@ struct PostList<Rows: View>: View {
             }
         }
         .onAppear { geometry.appear(saved: saved(), focus: focus, ids: ids) }
-        .onDisappear { geometry.disappear() }
+        .onDisappear {
+            geometry.disappear()
+            swipes.closeAll()
+        }
         .onChange(of: ids) { geometry.contentChanged(ids: ids, focus: focus) }
         .onChange(of: jump) { showTop() }
         .onChange(of: tabReselection) {
@@ -316,6 +326,12 @@ struct PostList<Rows: View>: View {
                 case .offset(let y): position.scrollTo(y: y)
                 }
             }
+        }
+        .environment(\.swipeRows, swipes)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: { width in
+            swipes.listWidth = width
         }
     }
 

@@ -37,10 +37,16 @@ extension Notification.Name {
     }
 }
 
+/// Whether the lists of posts show their posts without the row of actions, on this device (#246).
+enum CompactPosts {
+    static let key = "display.compactPosts"
+}
+
 struct DisplaySettings: View {
     @AppStorage("display.scheme") private var scheme = "system"
     @AppStorage("display.motion") private var motion = "system"
     @AppStorage(TextSize.key, store: TextSize.defaults) private var textSize = TextSize.system
+    @AppStorage(CompactPosts.key) private var compactPosts = false
 
     var body: some View {
         Section("On This Device") {
@@ -58,6 +64,12 @@ struct DisplaySettings: View {
                 Text("Extra Large").tag(TextSize.extraLarge)
             }.menuRowSeparator()
             SamplePost().menuRowSeparator()
+            Toggle(isOn: $compactPosts) {
+                Text("Compact Posts")
+                Text("Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them.")
+            }
+            .accessibilityIdentifier("compact-posts")
+            .menuRowSeparator()
             Picker("Appearance", selection: $scheme) {
                 Text("System").tag("system")
                 Text("Light").tag("light")
@@ -101,6 +113,7 @@ struct ReaderDisplay: ViewModifier {
     let session: ReaderSession
     @AppStorage("display.scheme") private var scheme = "system"
     @AppStorage("display.motion") private var motion = "system"
+    @AppStorage(CompactPosts.key) private var compactPosts = false
     @AppStorage(TextSize.key, store: TextSize.defaults) private var textSize = TextSize.system
     @Environment(\.accessibilityReduceMotion) private var systemMotion
     @Environment(\.scenePhase) private var phase
@@ -118,6 +131,7 @@ struct ReaderDisplay: ViewModifier {
                 }
             }
             .environment(\.reduceAppMotion, reduce)
+            .environment(\.compactPosts, compactPosts)
             .environment(\.displayOptions, active)
             .environment(\.timeZone, active.zone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent)
             // With motion reduced in the system, the screens change as the system changes them. It does not know of the
