@@ -162,6 +162,8 @@ targets:
       - path: Share/Sources/ShareInput.swift
       - path: Share/Tests
       - path: Packages/Features/Tests/FeaturesUnitTests/StubLookup.swift
+      - path: Packages/Features/Tests/FeaturesUnitTests/StubSocial.swift
+      - path: Packages/Features/Tests/FeaturesUnitTests/StubFeeds.swift
     dependencies:
       - target: Mycroblog
       - package: Features

@@ -52,6 +52,8 @@
     <string name="tools_large">Large</string>
     <string name="tools_extra_large">Extra large</string>
     <string name="tools_text_size_sample">Posts look like this at the text size you choose.</string>
+    <string name="tools_compact_posts">Compact posts</string>
+    <string name="tools_compact_posts_hint">Leaves the row of actions out of the posts in lists. Swipe a post sideways for its actions.</string>
     <string name="tools_about">About this server</string>
     <string name="tools_public">Server information</string>
     <string name="server_finances_web">Server finances</string>

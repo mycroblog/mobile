@@ -53,7 +53,9 @@ import dev.mycroblog.core.designsystem.LoadingState
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.compactPosts
 import dev.mycroblog.core.designsystem.post.PostItem
+import dev.mycroblog.core.designsystem.post.PostSwipe
 import dev.mycroblog.core.designsystem.readingColumn
 import dev.mycroblog.core.model.PostLink
 import dev.mycroblog.core.model.PostVisibility
@@ -65,6 +67,7 @@ import dev.mycroblog.core.social.InlineActions
 import dev.mycroblog.core.social.OpenConversation
 import dev.mycroblog.core.social.PostOverflow
 import dev.mycroblog.core.social.SocialViewModel
+import dev.mycroblog.core.social.postSwipe
 import kotlinx.coroutines.flow.flowOf
 
 /** The thread's screen with its ViewModel. */
@@ -108,6 +111,7 @@ internal fun ThreadRoute(
     }
     // Not the post itself: a change of it draws only its own row again.
     val focusId = focus?.id
+    val compact = compactPosts
     PostMenuDialogs(context, focus?.post, stored.loaded || uiState.gone, social, routes)
     ThreadScreen(
         uiState = uiState,
@@ -147,6 +151,23 @@ internal fun ThreadRoute(
                     menu = { saving ->
                         if (focused && readable) PostMenu(context, item.post, routes, saving) else PostOverflow(saving)
                     },
+                    compact = compact && !focused,
+                )
+            }
+        },
+        compact = compact,
+        swipe = if (context.accountId == null) {
+            null
+        } else {
+            { item, contentOpen ->
+                val post = item.post.post
+                val readable = post.filterLabel == null || contentOpen
+                postSwipe(
+                    context,
+                    post,
+                    onQuote = if (readable) ({ onQuote(post.id, post.visibility) }) else null,
+                    onReply = { onReply(post.id) },
+                    model = social,
                 )
             }
         },
@@ -184,6 +205,9 @@ internal fun ThreadRoute(
  * The thread of a post: the posts it replies to, the post, emphasized with its full time, and the replies, each at
  * its reply depth; pull to refresh reads it again. A post that is gone says so, with a way [onBack]. It holds no state
  * but the list's scroll, which starts once at the post opened.
+ *
+ * In a [compact] thread (#246) the posts around the opened one have no row of actions: a [swipe] reveals theirs. The
+ * opened post keeps its row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -205,6 +229,8 @@ fun ThreadScreen(
     onProfile: ((String) -> Unit)? = null,
     onOpenLink: ((PostLink) -> Unit)? = null,
     onUp: (() -> Unit)? = null,
+    compact: Boolean = false,
+    swipe: (@Composable (ThreadPost, contentOpen: Boolean) -> PostSwipe)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -253,6 +279,8 @@ fun ThreadScreen(
                         inlineActions,
                         onProfile,
                         onOpenLink,
+                        compact,
+                        swipe,
                     )
                 }
             }
@@ -275,6 +303,8 @@ private fun ThreadPosts(
     inlineActions: (@Composable (ThreadPost, Boolean) -> Unit)?,
     onProfile: ((String) -> Unit)?,
     onOpenLink: ((PostLink) -> Unit)?,
+    compact: Boolean,
+    swipe: (@Composable (ThreadPost, Boolean) -> PostSwipe)?,
 ) {
     val listState = rememberLazyListState()
     // The list starts once at the post opened, once the thread above it is known; after that it keeps its scroll.
@@ -320,6 +350,8 @@ private fun ThreadPosts(
                         onOpenMedia = onOpenMedia,
                         onVote = onVote.takeIf { ownId != item.post.post.accountId },
                         onOpenVoice = onOpenVoice,
+                        compact = compact,
+                        swipe = swipe,
                     )
                     pending(item.id)
                     HorizontalDivider()
@@ -344,9 +376,14 @@ private fun ThreadItem(
     onOpenMedia: (String, Int) -> Unit,
     onVote: ((ThreadPost, List<Int>) -> Unit)?,
     onOpenVoice: ((String) -> Unit)?,
+    compact: Boolean,
+    swipe: (@Composable (ThreadPost, Boolean) -> PostSwipe)?,
 ) {
     val id = item.id
     val focused = item.role == ThreadRole.FOCUS
+    // The opened post keeps its row of actions and its counts.
+    val compactRow = compact && !focused
+    val revealed = if (compactRow) swipe?.invoke(item, contentOpen) else null
     val depth = item.depth.coerceAtMost(maxDepth)
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     val post = @Composable {
@@ -381,6 +418,8 @@ private fun ThreadItem(
             focused = focused,
             // The real depth, not the capped indent.
             replyLevel = if (item.role == ThreadRole.DESCENDANT) item.depth else 0,
+            compact = compactRow,
+            swipe = revealed,
         )
     }
     if (focused) {

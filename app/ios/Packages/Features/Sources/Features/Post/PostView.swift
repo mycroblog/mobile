@@ -23,6 +23,9 @@ struct PostView: View {
     var rowIdentifier: String?
     /// What of the post this row shows: a long article is many rows.
     var part: PostPart = .whole
+    /// Whether the row leaves out its row of actions and the counts (#246). The row around it keeps the actions
+    /// behind its edges, and the post says beside its time what the reader did.
+    var isCompact = false
 
     private func related(_ id: String) {
         if let openRelated { openRelated(id) } else { openSocial?.open(.thread(id)) }
@@ -33,6 +36,8 @@ struct PostView: View {
     @Environment(\.socialModel) private var socialModel
     @Environment(\.postPresenter) private var postPresenter
     @Environment(\.openMedia) private var openMedia
+    @Environment(\.posting) private var posting
+    @Environment(\.postRowHost) private var rowHost
     @Namespace private var previews
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 44
@@ -58,6 +63,19 @@ struct PostView: View {
     private var isMediaHidden: Bool { item.isMediaHidden && !isMediaShown }
 
     private var canReadBody: Bool { post.article == nil || (isFocused && (!post.isSensitive || isMediaShown)) }
+
+    /// The actions of a compact post, which a signed-in reader reaches behind the edges of its row, with a long press
+    /// and with VoiceOver.
+    private var commands: PostCommands? {
+        guard isCompact, part == .whole, let socialModel, let postPresenter else { return nil }
+        return PostCommands(
+            model: socialModel, presenter: postPresenter, item: item, open: related,
+            contentVisible: !isContentHidden, posting: posting, openSocial: openSocial,
+            openURL: OpenURLAction { url in
+                openLink(url)
+                return .handled
+            })
+    }
 
     /// The avatar beside the author, or above at the accessibility text sizes, where the names need the width.
     private var avatarLayout: AnyLayout {
@@ -93,7 +111,7 @@ struct PostView: View {
                 } else if let socialModel, let postPresenter {
                     SocialPostControls(
                         model: socialModel, presenter: postPresenter, item: item, open: related,
-                        contentVisible: !isContentHidden
+                        contentVisible: !isContentHidden, showsActions: !isCompact
                     )
                     .id("controls-\(post.id)")
                 } else if !isContentHidden, !post.reactions.isEmpty {
@@ -109,6 +127,7 @@ struct PostView: View {
             )
             .contentShape(Rectangle())
             .motionRegion()
+            .preference(key: PostCommandsKey.self, value: commands)
             .onDisappear { revealedFilter = nil }
         }
     }
@@ -155,7 +174,7 @@ struct PostView: View {
             if part == .whole { closing }
         }
         .padding(.top, 12)
-        .padding(.bottom, part == .opening || hasActionsBelow ? 4 : 12)
+        .padding(.bottom, part == .opening || hasActionsBelow || commands != nil ? 4 : 12)
         .contentShape(Rectangle())
         .onTapGesture { open?() }
         .accessibilityElement(children: .combine)
@@ -167,6 +186,17 @@ struct PostView: View {
         }
         .accessibilityHint(open == nil ? Text(verbatim: "") : Text("Opens the post and its replies."))
         .accessibilityActions {
+            if let commands {
+                ForEach(commands.trailingActions + commands.leadingActions) { action in
+                    if action.available {
+                        Button {
+                            perform(action.kind, with: commands)
+                        } label: {
+                            Text(verbatim: action.title)
+                        }
+                    }
+                }
+            }
             if !isContentHidden, !isMediaHidden, openMedia != nil {
                 ForEach(post.media.indices, id: \.self) { index in
                     Button {
@@ -199,6 +229,16 @@ struct PostView: View {
     }
 
     private var hasActionsBelow: Bool { !isContentHidden && (socialModel != nil || !post.reactions.isEmpty) }
+
+    /// Does an action of a compact post for VoiceOver, which reaches none of them with a swipe. The row around the
+    /// post has the place that the share sheet and the menu come out of.
+    private func perform(_ kind: PostSwipeAction.Kind, with commands: PostCommands) {
+        switch kind {
+        case .share: if let link = commands.shareLink { rowHost?.menu.share(link) }
+        case .more: rowHost?.menu.open()
+        default: commands.perform(kind)
+        }
+    }
 
     /// The place in the media viewer of an image of the text.
     private func viewerIndex(of image: ContentImage) -> Int {
@@ -239,7 +279,7 @@ struct PostView: View {
         if isFocused {
             fullTime
         }
-        if socialModel == nil {
+        if socialModel == nil, !isCompact {
             PostCountsView(counts: post.counts)
         }
     }
@@ -302,7 +342,10 @@ struct PostView: View {
 
     private var time: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            PostAge(date: post.createdAt)
+            HStack(spacing: 4) {
+                if let marks = commands?.marks, !marks.isEmpty { PostMarks(marks: marks) }
+                PostAge(date: post.createdAt)
+            }
             if post.isEdited { Text("Edited") }
         }
         .font(.subheadline)
@@ -375,6 +418,21 @@ struct PostAge: View {
                 Text(date, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
             }
         }
+    }
+}
+
+/// What the reader did with a compact post, which shows no row of actions to say it.
+private struct PostMarks: View {
+    let marks: [PostMark]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(marks, id: \.self) { mark in
+                Image(systemName: mark.symbol).accessibilityLabel(Text(mark.title))
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Color.accentColor)
     }
 }
 
@@ -542,5 +600,6 @@ extension PostView: Equatable {
     nonisolated static func == (one: Self, other: Self) -> Bool {
         one.item == other.item && one.isContentOpen == other.isContentOpen && one.isMediaShown == other.isMediaShown
             && one.isFocused == other.isFocused && one.rowIdentifier == other.rowIdentifier && one.part == other.part
+            && one.isCompact == other.isCompact
     }
 }

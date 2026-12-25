@@ -24,6 +24,8 @@ export const STEPS = [
   ['operation', 'tap', '<label> | --id <id> | --at <x>,<y>', 'Tap an element by its label or id, or a point of the screenshot. The app is searched first, then the system UI over it.'],
   ['operation', 'type', '<text> [--into <label> | --into-id <id>]', 'Type text into the focused field, or into the named field after focusing it.'],
   ['operation', 'scroll', '<up|down|left|right> [--in <label>]', 'Scroll in that direction. --in uses the nearest scrollable container of the named item.'],
+  ['operation', 'swipe', '<left|right> <label> | --id <id> | --at <x>,<y>', 'Swipe across an element by its label or id, or from a point of the screenshot, as a user swipes a list row. left moves the finger from right to left. Across an element it travels 60% of the element\'s width along its vertical middle; from a point, 240 pt (iOS) or dp (Android). It stays 40 pt or dp from the left and right screen edges, where a swipe is the system\'s. Unlike scroll, it acts on the element itself, not on its container.'],
+  ['operation', 'press', '<label> | --id <id> | --at <x>,<y>', 'Touch and hold an element by its label or id, or a point of the screenshot, for one second, then lift.'],
   ['operation', 'back', '', 'Go back: the system back on Android, the navigation bar back button (else an edge swipe) on iOS.'],
   ['input', 'open', '<url>', 'Open a link (custom scheme or https) as the system would.'],
   ['input', 'share', '<text or url> --to <app name>', 'Share into an app through the system share sheet.'],

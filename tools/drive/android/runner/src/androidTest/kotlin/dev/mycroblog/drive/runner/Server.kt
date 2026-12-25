@@ -6,7 +6,10 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Base64
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +19,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.json.JSONException
 import org.json.JSONObject
@@ -102,13 +106,15 @@ class Server {
         when (op) {
             "look" -> {}
             "home" -> device.pressHome()
-            "tap", "type", "scroll", "back" -> {
+            "tap", "type", "scroll", "swipe", "press", "back" -> {
                 requireRunning(app)
                 if (op != "back") before = tree.read().toString()
                 when (op) {
                     "tap" -> tap(request, app)
                     "type" -> type(request, app)
                     "scroll" -> scroll(request, app)
+                    "swipe" -> swipe(request, app)
+                    "press" -> press(request, app)
                     "back" -> device.pressBack()
                 }
             }
@@ -171,6 +177,95 @@ class Server {
             else -> device.swipe(left, y, right, y, SWIPE_STEPS)
         }
         if (!moved) fail("scroll: the device rejected the swipe")
+    }
+
+    /**
+     * Drags a finger across the element of `label` or `id`, centered on what is visible of it and on its vertical
+     * middle, or from the point `x`, `y`. `left` moves the finger from right to left.
+     */
+    private fun swipe(request: JSONObject, app: String) {
+        val direction = request.optString("direction")
+        if (direction != "left" && direction != "right") fail("swipe needs a direction: left or right")
+        val sign = if (direction == "left") -1 else 1
+        val density = instrumentation.context.resources.displayMetrics.density
+        val display = Rect(0, 0, device.displayWidth, device.displayHeight)
+        val margin = (EDGE_MARGIN_DP * density).roundToInt()
+        val lane = Rect(display.left + margin, display.top, display.right - margin, display.bottom)
+        val from: Int
+        val to: Int
+        val y: Int
+        if (request.has("x") && request.has("y")) {
+            from = request.getDouble("x").roundToInt()
+            y = request.getDouble("y").roundToInt()
+            if (!lane.contains(from, y)) {
+                fail(
+                    "swipe: the point is off the screen or within $EDGE_MARGIN_DP dp of its left or right edge, " +
+                        "where a swipe is the system's",
+                )
+            }
+            to = (from + sign * (REACH_DP * density).roundToInt()).coerceIn(lane.left, lane.right)
+        } else {
+            val bounds = find(request, app) ?: fail("swipe needs a label, an id, or x and y")
+            val visible = Rect(bounds)
+            if (!visible.intersect(display)) fail("swipe: the element is off the screen: scroll to it first")
+            val room = Rect(visible)
+            val distance = if (room.intersect(lane)) minOf((bounds.width() * TRAVEL).roundToInt(), room.width()) else 0
+            from = room.centerX() - sign * distance / 2
+            to = room.centerX() + sign * distance / 2
+            y = visible.centerY()
+        }
+        val distance = abs(to - from) / density
+        if (distance < SHORTEST_SWIPE_DP) fail("swipe: there is too little room to swipe $direction there")
+        val millis = (distance / SWIPE_DP_PER_SECOND * 1000).toLong()
+        if (!touch(from, to, y, millis)) fail("swipe: the device rejected the swipe")
+    }
+
+    /** Holds a finger on the element of `label` or `id`, or on the point `x`, `y`. */
+    private fun press(request: JSONObject, app: String) {
+        val x: Int
+        val y: Int
+        if (request.has("x") && request.has("y")) {
+            x = request.getDouble("x").roundToInt()
+            y = request.getDouble("y").roundToInt()
+        } else {
+            val bounds = find(request, app) ?: fail("press needs a label, an id, or x and y")
+            x = bounds.exactCenterX().roundToInt()
+            y = bounds.exactCenterY().roundToInt()
+        }
+        if (!touch(x, x, y, PRESS_MS)) fail("press: the device rejected the touch")
+    }
+
+    /**
+     * Puts a finger down at [fromX], moves it to [toX] along [y] in [millis] by the clock, and lifts it. The steps of
+     * `UiDevice.swipe` each wait for the system, so their number does not say how long a gesture takes.
+     */
+    private fun touch(fromX: Int, toX: Int, y: Int, millis: Long): Boolean {
+        val down = SystemClock.uptimeMillis()
+        val finger = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_FINGER
+        }
+        fun send(action: Int, x: Float): Boolean {
+            val at = MotionEvent.PointerCoords().apply {
+                this.x = x
+                this.y = y.toFloat()
+                pressure = 1f
+                size = 1f
+            }
+            val event = MotionEvent.obtain(
+                down, SystemClock.uptimeMillis(), action, 1, arrayOf(finger), arrayOf(at), 0, 0, 1f, 1f, 0, 0,
+                InputDevice.SOURCE_TOUCHSCREEN, 0,
+            )
+            return automation.injectInputEvent(event, true).also { event.recycle() }
+        }
+        var sent = send(MotionEvent.ACTION_DOWN, fromX.toFloat())
+        while (sent) {
+            Thread.sleep(TOUCH_STEP_MS)
+            val elapsed = SystemClock.uptimeMillis() - down
+            if (elapsed >= millis) break
+            sent = send(MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * elapsed.toFloat() / millis)
+        }
+        return send(MotionEvent.ACTION_UP, toX.toFloat()) && sent
     }
 
     /** The bounds of the element that `label` or `id` names, searched in [app] first; null when neither is given. */
@@ -262,6 +357,17 @@ class Server {
         const val CHANGE_TIMEOUT_MS = 1_000L
         const val POLL_MS = 100L
         const val SWIPE_STEPS = 40
+
+        // A swipe stays this far from the left and right edges of the screen (nearer, it is the system's back gesture).
+        // Across an element it travels this part of the element's width, from a point this far. Below the shortest
+        // travel it is none.
+        const val EDGE_MARGIN_DP = 40
+        const val TRAVEL = 0.6
+        const val REACH_DP = 240
+        const val SHORTEST_SWIPE_DP = 32
+        const val SWIPE_DP_PER_SECOND = 600
+        const val PRESS_MS = 1_000L
+        const val TOUCH_STEP_MS = 8L
         val IOS_ONLY = setOf("launch", "activate", "orientation", "open", "share", "resize")
     }
 }

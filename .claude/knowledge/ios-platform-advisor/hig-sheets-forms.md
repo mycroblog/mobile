@@ -8,3 +8,5 @@
 - Managing accounts: require an account only if needed, explain why in the sign-in view, delay sign-in, name the auth method; nothing on account switchers, sign-out confirmation or expired sessions (undocumented) [https://developer.apple.com/design/human-interface-guidelines/managing-accounts, checked 2026-11-29]
 - SubmitLabel cases: continue, done, go, join, next, return, route, search, send [https://developer.apple.com/documentation/swiftui/submitlabel, checked 2026-11-27]
 - `AccessibilityNotification.Announcement` posts a string for assistive apps, with optional speech priority [https://developer.apple.com/documentation/accessibility/accessibilitynotification/announcement, checked 2026-11-27]
+- Toggle label with two Texts: first is the title, second the subtitle (not for button style) [https://developer.apple.com/documentation/swiftui/toggle, checked 2026-12-25]
+- accessibilityActions(_:) (16+) documents no count limit and nothing on disabled buttons in it [https://developer.apple.com/documentation/swiftui/view/accessibilityactions(_:), checked 2026-12-25]

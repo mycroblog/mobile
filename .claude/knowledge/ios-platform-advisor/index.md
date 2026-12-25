@@ -21,10 +21,10 @@ How iOS, iPadOS, iPhone Duo behave.
 | `urlsession-transport.md` | urlsession 1.4.0: streaming, backpressure, timeouts |
 | `layout-check-apis.md` | Idiom, orientation, screen size APIs; alternatives; swift-format |
 | `testing-and-tooling.md` | Snapshots, xcresulttool, test flags, ATS |
-| `hig-sheets-forms.md` | HIG for sheets, text fields, data entry; SubmitLabel, accessibility announcements |
-| `rich-text-and-media.md` | HTML to text, links, inline images, row accessibility, Reduce Motion, video frames |
+| `hig-sheets-forms.md` | HIG sheets, fields; SubmitLabel, announcements |
+| `rich-text-and-media.md` | HTML, links, images, accessibility, video frames |
 | `timeline-and-storage.md` | GRDB, DB location, ScrollPosition, refreshable, UserDefaults, privacy manifest |
-| `swiftui-text-and-links.md` | Text + deprecation, Text interpolation, AttributedString attributes, baselineOffset, SFSafariViewController |
+| `swiftui-text-and-links.md` | Text, AttributedString, SFSafariViewController |
 | `scroll-grdb-api.md` | onScrollGeometryChange, onGeometryChange, GRDB API, AsyncImage cache |
 | `lazy-stacks.md` | LazyVStack estimates, subview splitting, prefetch, ScrollPosition write-back, performance |
 | `split-view-and-media.md` | Split view, zoom and pan, AVKit, audio session |
@@ -45,6 +45,7 @@ How iOS, iPadOS, iPhone Duo behave.
 | `screen-transitions.md` | Tabs, push, swipe back, sheets, Reduce Motion |
 | `zoom-transition.md` | Zoom transition, covers, dismissal, sourceID |
 | `gestures-and-scrolling.md` | Row gestures, ScrollView, root transaction |
+| `recognizers-and-edges.md` | Hosted recognizers, edge swipes, haptics |
 | `menus.md` | Menu and UIMenu: updates while open, HIG |
 | `list-separators.md` | Row separator leading edge |
 | `emoji-and-color-fonts.md` | Emoji fonts, search, App Review |

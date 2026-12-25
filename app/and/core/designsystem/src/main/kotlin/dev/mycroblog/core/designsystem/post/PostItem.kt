@@ -40,12 +40,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.Avatar
+import dev.mycroblog.core.designsystem.LocalRevealedRow
 import dev.mycroblog.core.designsystem.MotionImage
 import dev.mycroblog.core.designsystem.R
 import dev.mycroblog.core.designsystem.relativeTime
@@ -84,7 +87,11 @@ import dev.mycroblog.core.model.inApp
  *
  * A poll can be answered with [onVote], and a voice room is entered with [onOpenVoice]. The focused article shows its
  * body in [article]. A mention or a hashtag in the text opens with [onOpenLink]; every other link, and all without
- * it, opens through the LocalUriHandler. The counts stand beside the [inlineActions], which draw them; without any, they have their line.
+ * it, opens through the LocalUriHandler. The counts stand beside the [inlineActions], which draw them; without any,
+ * they have their line.
+ *
+ * A [compact] post (#246) has neither the counts nor a row of actions: its [inlineActions] draw what is left of them,
+ * and its actions come out with a [swipe] while its content is shown. Without a [swipe] it has none.
  */
 @Composable
 fun PostItem(
@@ -105,6 +112,8 @@ fun PostItem(
     onOpenVoice: ((String) -> Unit)? = null,
     onOpenLink: ((PostLink) -> Unit)? = null,
     article: (@Composable () -> Unit)? = null,
+    compact: Boolean = false,
+    swipe: PostSwipe? = null,
 ) {
     val filter = post.post.filterLabel
     // The stored CW choice is independent of each visit's filter reveal. The thread manages
@@ -121,67 +130,79 @@ fun PostItem(
         }
         return
     }
+    val warning = post.contentWarning
+    val shown = warning == null || expanded
     dev.mycroblog.core.designsystem.MotionRegion(post.id, modifier) { input ->
         val openLabel = stringResource(R.string.post_open_thread)
         val level = if (replyLevel > 0) stringResource(R.string.post_reply_level, replyLevel) else null
-        Column(
-            modifier = input
-                .fillMaxWidth()
-                .then(if (onOpen != null) Modifier.openOnTap(onOpen) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val open = onOpen?.let { OpenAction(openLabel, it) }
-            post.boostedBy?.let { BoostedBy(it) }
-            Header(post, open, focused, level, onProfile)
-            val warning = post.contentWarning
-            if (warning != null) {
-                ContentWarning(warning, post, expanded, toggle)
-            } else if (filter != null) {
-                OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_less)) }
+        val body: @Composable (Modifier, RowSemantics?) -> Unit = { row, more ->
+            Column(
+                modifier = row.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val open = onOpen?.let { OpenAction(openLabel, it) }
+                post.boostedBy?.let { BoostedBy(it) }
+                Header(post, open, focused, level, onProfile, more, swipe?.marks.orEmpty().takeIf { compact }.orEmpty())
+                if (warning != null) {
+                    ContentWarning(warning, post, expanded, toggle)
+                } else if (filter != null) {
+                    OutlinedButton(onClick = toggle) { Text(stringResource(R.string.post_show_less)) }
+                }
+                if (shown) {
+                    val articleSummary = post.post.article
+                    if (articleSummary != null) {
+                        ArticleHeading(articleSummary, open.takeIf { article == null })
+                    } else if (post.content.isNotEmpty()) {
+                        WithLinks(post, onOpenLink) { Content(post, open, more) }
+                    }
+                    post.post.poll?.let { PollBlock(it, onVote) }
+                    post.post.voiceRoom?.let { VoiceRoomRow(it, onOpenVoice) }
+                    post.post.card?.let { card ->
+                        PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
+                    }
+                    post.post.quote?.let { QuotePreview(it, onOpenQuote) }
+                    if (post.hasUnshownContent) UnshownContent(post.url)
+                    if (post.media.isNotEmpty()) {
+                        MediaGrid(
+                            media = post.media,
+                            sensitive = post.post.sensitive,
+                            covered = post.post.sensitive && !mediaShown,
+                            onToggle = onToggleMedia,
+                            onOpen = onOpenMedia,
+                        )
+                    }
+                    article?.let { WithLinks(post, onOpenLink, it) }
+                    if (post.omittedMediaCount > 0) {
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.post_omitted_media,
+                                post.omittedMediaCount,
+                                post.omittedMediaCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (focused) FullTime(post.createdAt)
+                if (!compact && (inlineActions == null || !shown)) Counts(post)
+                if (shown) {
+                    if (inlineActions == null) ReactionChips(post.post) else inlineActions()
+                }
             }
-            if (warning == null || expanded) {
-                val articleSummary = post.post.article
-                if (articleSummary != null) {
-                    ArticleHeading(articleSummary, open.takeIf { article == null })
-                } else if (post.content.isNotEmpty()) {
-                    WithLinks(post, onOpenLink) { Content(post, open) }
-                }
-                post.post.poll?.let { PollBlock(it, onVote) }
-                post.post.voiceRoom?.let { VoiceRoomRow(it, onOpenVoice) }
-                post.post.card?.let { card ->
-                    PostLinkPreview(card, post.post.sensitive, mediaShown, onToggleMedia)
-                }
-                post.post.quote?.let { QuotePreview(it, onOpenQuote) }
-                if (post.hasUnshownContent) UnshownContent(post.url)
-                if (post.media.isNotEmpty()) {
-                    MediaGrid(
-                        media = post.media,
-                        sensitive = post.post.sensitive,
-                        covered = post.post.sensitive && !mediaShown,
-                        onToggle = onToggleMedia,
-                        onOpen = onOpenMedia,
-                    )
-                }
-                article?.let { WithLinks(post, onOpenLink, it) }
-                if (post.omittedMediaCount > 0) {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.post_omitted_media,
-                            post.omittedMediaCount,
-                            post.omittedMediaCount,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        }
+        // A post whose content is hidden has no actions, as its row of actions is hidden with it.
+        val revealing = swipe.takeIf { compact && shown }
+        if (revealing != null) {
+            SwipeRow(post.id, revealing, onOpen, input.fillMaxWidth()) { row, tap, press, more ->
+                body(Modifier.fillMaxWidth().then(row).onTaps(tap, press), more)
             }
-            if (focused) FullTime(post.createdAt)
-            val shown = warning == null || expanded
-            if (inlineActions == null || !shown) Counts(post)
-            if (shown) {
-                if (inlineActions == null) ReactionChips(post.post) else inlineActions()
-            }
+        } else {
+            // The touch that closes the revealed row of the list does not open the post it is on.
+            val rows = LocalRevealedRow.current
+            val taps = if (onOpen != null) Modifier.onTaps({ if (rows?.closing != true) onOpen() }) else Modifier
+            val tag = if (compact) Modifier.testTag("compact-post-${post.id}") else Modifier
+            body(input.fillMaxWidth().then(tag).then(taps), null)
         }
     }
 }
@@ -195,22 +216,25 @@ internal class OpenAction(val label: String, private val onOpen: () -> Unit) {
 }
 
 /**
- * A tap anywhere on a post that no link or button in it takes, with the ripple of a press. It adds no semantics, so
- * that the header and the content stay elements of their own; they carry the action for accessibility services.
+ * A tap anywhere on a post that no link or button in it takes, with the ripple of a press, and a long press at a point
+ * of it where the post has one. It adds no semantics, so that the header and the content stay elements of their own;
+ * they carry the actions for accessibility services.
  */
 @Composable
-private fun Modifier.openOnTap(onOpen: () -> Unit): Modifier {
+private fun Modifier.onTaps(onTap: () -> Unit, onLongPress: ((Offset) -> Unit)? = null): Modifier {
     val interactions = remember { MutableInteractionSource() }
-    val current by rememberUpdatedState(onOpen)
-    return indication(interactions, ripple()).pointerInput(Unit) {
+    val tap by rememberUpdatedState(onTap)
+    val press by rememberUpdatedState(onLongPress)
+    return indication(interactions, ripple()).pointerInput(onLongPress != null) {
         detectTapGestures(
+            onLongPress = if (press == null) null else ({ point -> press?.invoke(point) }),
             onPress = { offset ->
-                val press = PressInteraction.Press(offset)
-                interactions.emit(press)
+                val pressed = PressInteraction.Press(offset)
+                interactions.emit(pressed)
                 val released = tryAwaitRelease()
-                interactions.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                interactions.emit(if (released) PressInteraction.Release(pressed) else PressInteraction.Cancel(pressed))
             },
-            onTap = { current() },
+            onTap = { tap() },
         )
     }
 }
@@ -260,12 +284,21 @@ private fun String.aroundName(name: List<ContentRun>): List<ContentRun> {
 private const val NAME_SLOT = "\u0000"
 
 @Composable
-private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, level: String?, onProfile: (() -> Unit)?) {
+private fun Header(
+    post: TimelinePost,
+    open: OpenAction?,
+    focused: Boolean,
+    level: String?,
+    onProfile: (() -> Unit)?,
+    more: RowSemantics?,
+    marks: List<PostMark>,
+) {
     val author = post.author
     Row(
         modifier = Modifier.semantics(mergeDescendants = true) {
             open?.let { onClick(it.label) { it.run() } }
             level?.let { stateDescription = it }
+            offer(more)
         },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -302,12 +335,25 @@ private fun Header(post: TimelinePost, open: OpenAction?, focused: Boolean, leve
         Column(horizontalAlignment = Alignment.End) {
             // The focused post shows its full time under its content instead.
             if (!focused) {
-                Text(
-                    relativeTime(post.createdAt),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val time = @Composable {
+                    Text(
+                        relativeTime(post.createdAt),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (marks.isEmpty()) {
+                    time()
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Marks(marks, post.id)
+                        time()
+                    }
+                }
             }
             if (post.edited) {
                 Text(
@@ -385,7 +431,7 @@ private fun WithLinks(post: TimelinePost, onOpenLink: ((PostLink) -> Unit)?, con
 }
 
 @Composable
-private fun Content(post: TimelinePost, open: OpenAction?) {
+private fun Content(post: TimelinePost, open: OpenAction?, more: RowSemantics?) {
     val colors = postTextColors()
     val openLink = LocalOpenLink.current
     val text = remember(post.content, colors, openLink) { postAnnotatedString(post.content, colors, openLink) }
@@ -393,7 +439,10 @@ private fun Content(post: TimelinePost, open: OpenAction?) {
     // paragraph aligns to the start of its own direction: a right-to-left paragraph to the right.
     Text(
         text = text,
-        modifier = Modifier.fillMaxWidth().semantics { open?.let { onClick(it.label) { it.run() } } },
+        modifier = Modifier.fillMaxWidth().semantics {
+            open?.let { onClick(it.label) { it.run() } }
+            offer(more)
+        },
         // Each paragraph takes the direction of its own words, whatever the layout's direction.
         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
         inlineContent = rememberEmojiContent(post.post.emojis),

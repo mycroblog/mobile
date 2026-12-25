@@ -13,6 +13,9 @@ struct FeedPostRow: View {
     let remember: (String) -> Void
     let open: ((String) -> Void)?
     @Environment(\.openSocial) private var openSocial
+    @Environment(\.compactPosts) private var compact
+    @Environment(\.socialModel) private var social
+    @Environment(\.postPresenter) private var presenter
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,12 +47,14 @@ struct FeedPostRow: View {
                         remember(item.id)
                         open?(id)
                     },
-                    rowIdentifier: "timeline-entry-\(item.id)"
+                    rowIdentifier: "timeline-entry-\(item.id)", isCompact: compact
                 )
                 .equatable()
             }
             .padding(.horizontal)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Where the row has no actions, nothing is behind it.
+            .revealsPostActions(item.id, enabled: compact && social != nil && presenter != nil)
             Divider()
         }
     }

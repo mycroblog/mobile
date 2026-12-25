@@ -26,3 +26,13 @@
 - On my, revoking an access token ends its refresh token, and a used refresh token is accepted again: a 401 that a
   refresh fixes is made by replacing the access token in the test's vault (#44, 2026-11-29).
 - A handle in a formatted UI string is wrapped in U+2066..U+2069: match with the marks removed (#44, 2026-11-29).
+- A row that takes its model from `hiltViewModel()` (a `FeedPost` with actions, `InlineActions`) is not composed on
+  the JVM: it asks the activity for Hilt whatever `LocalViewModelStoreOwner` holds. Compose `PostItem` with the
+  `internal` `Actions` and `postSwipe(model =)` of `:core:social` and a `SocialViewModel` made by hand (#246,
+  2026-12-25).
+- `FeedPane` and `PublicTimelineRoute` on the JVM draw rows without actions (no `LocalReaderActions`): they show a
+  list as a signed-out reader has it, under a display setting given by `LocalDeviceDisplay` (#246, 2026-12-25).
+- A tap sent to the screen under an open `DropdownMenu` does not close it and reaches the row below: close a menu by
+  choosing an item, or read its items from the `menu` slot of `Actions` (#246, 2026-12-25).
+- A drag that no one takes ends as a click on a clickable: show that a row has no swipe by the nodes that are
+  absent, not by `onOpen` (#246, 2026-12-25).

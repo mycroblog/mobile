@@ -1,7 +1,7 @@
 // The iOS Simulator side of the app-driving tool: simctl and devicectl for the device, the XCUITest runner of
 // tools/drive/ios for the screen, and idb for the iPhone Duo hinge, which no public Apple tool can set (ADR-0011 §3).
 import path from 'node:path';
-import { StepError, need, oneOf, parseData, parseSize, runnerOf, scroll, target } from './common.mjs';
+import { StepError, need, oneOf, parseData, parseSize, press, runnerOf, scroll, swipe, target } from './common.mjs';
 
 const DEVICES = { phone: 'iPhone 18 Pro', duo: 'iPhone Duo', ipad: 'iPad Air 11-inch (M4)' };
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right', 'upside-down'];
@@ -216,6 +216,10 @@ const steps = {
   },
 
   scroll,
+
+  swipe,
+
+  press,
 
   back: (ctx) => ctx.runner.call('back'),
 

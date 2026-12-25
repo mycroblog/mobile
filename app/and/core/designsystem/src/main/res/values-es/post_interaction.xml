@@ -13,4 +13,8 @@
     <string name="quote_media">Archivos adjuntos: %1$d</string>
     <string name="quote_open">Abrir publicación citada</string>
     <string name="post_open_profile">Abrir perfil</string>
+    <string name="post_mark_boosted">Impulsada</string>
+    <string name="post_mark_favourited">En favoritos</string>
+    <string name="post_mark_bookmarked">Con marcador</string>
+    <string name="post_mark_reacted">Con tu reacción</string>
 </resources>

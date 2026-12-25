@@ -52,6 +52,8 @@
     <string name="tools_large">大</string>
     <string name="tools_extra_large">特大</string>
     <string name="tools_text_size_sample">貼文會以您選擇的文字大小這樣顯示。</string>
+    <string name="tools_compact_posts">精簡顯示貼文</string>
+    <string name="tools_compact_posts_hint">清單中的貼文不顯示操作列。左右滑動貼文即可進行操作。</string>
     <string name="tools_about">關於這個伺服器</string>
     <string name="tools_public">伺服器資訊</string>
     <string name="server_finances_web">伺服器收支</string>

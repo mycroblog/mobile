@@ -181,6 +181,9 @@
 "Bold" = "粗体";
 "Bookmark" = "加入书签";
 "Bookmarked" = "已加书签";
+"Boosted" = "已转发";
+"Favourited" = "已喜欢";
+"Reacted" = "已回应";
 "Bookmarks" = "书签";
 "Boost awaiting approval." = "转发正在等待批准。";
 "Boost" = "转发";
@@ -954,6 +957,8 @@
 "Standard" = "标准";
 "Extra Large" = "特大";
 "Posts look like this at the text size you choose." = "帖子会以您选择的文字大小这样显示。";
+"Compact Posts" = "紧凑显示帖子";
+"Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them." = "帖子不再显示操作栏。左右轻扫帖子或长按帖子，即可使用这些操作。";
 "Tabs and Menu" = "标签页与菜单";
 "Take Photo" = "拍照";
 "Target Reached" = "目标已达成";

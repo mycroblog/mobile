@@ -8,6 +8,8 @@ import Foundation
 /// what the screen shows before the network answers.
 @MainActor final class StubPostSource: AppData.PostSource {
     var threads: [String: [String]]
+    /// The posts before each post, oldest first.
+    var ancestors: [String: [String]] = [:]
     private(set) var requests = 0
     private var failures: [TimelineLoadError]
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -35,10 +37,11 @@ import Foundation
     @MainActor func context(of id: String, in context: ReaderContext) async throws -> ThreadContext {
         try await answer()
         guard let replies = threads[id] else { throw TimelineLoadError.notFound }
+        let before = ancestors[id] ?? []
         return ThreadContext(
-            posts: replies.map { Self.post($0, replyingTo: id) },
+            posts: before.map { Self.post($0) } + replies.map { Self.post($0, replyingTo: id) },
             accounts: [Self.author],
-            ancestorIDs: [],
+            ancestorIDs: before,
             descendantIDs: replies
         )
     }

@@ -13,4 +13,8 @@
     <string name="quote_media">Pièces jointes : %1$d</string>
     <string name="quote_open">Ouvrir la publication citée</string>
     <string name="post_open_profile">Ouvrir le profil</string>
+    <string name="post_mark_boosted">Boosté</string>
+    <string name="post_mark_favourited">Dans les favoris</string>
+    <string name="post_mark_bookmarked">Dans les marque-pages</string>
+    <string name="post_mark_reacted">Réaction ajoutée</string>
 </resources>

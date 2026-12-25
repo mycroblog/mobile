@@ -53,6 +53,7 @@ import dev.mycroblog.core.designsystem.PersonRow
 import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.ReadingPlace
 import dev.mycroblog.core.designsystem.StateMessage
+import dev.mycroblog.core.designsystem.compactPosts
 import dev.mycroblog.core.designsystem.failureMessage
 import dev.mycroblog.core.designsystem.pageFooter
 import dev.mycroblog.core.designsystem.post.PostItem
@@ -148,16 +149,18 @@ fun FeedPost(
     offersActions: Boolean = true,
 ) {
     val actions = LocalReaderActions.current.takeIf { offersActions }
+    val compact = compactPosts
+    val offered = actions != null && context?.accountId != null && actions.account?.context == context &&
+        actions.account?.needsSignIn == false
     val controls: (@Composable () -> Unit)? =
-        if (actions != null && context?.accountId != null && actions.account?.context == context &&
-            actions.account?.needsSignIn == false
-        ) {
+        if (offered) {
             {
                 InlineActions(
                     context,
                     item.post,
                     onQuote = { actions.quote(item.post) },
                     onReply = { actions.compose(item.post.id) },
+                    compact = compact,
                 )
             }
         } else {
@@ -165,6 +168,18 @@ fun FeedPost(
         }
     // The row that offers the actions also votes, with the same model.
     val model = if (controls == null) null else hiltViewModel<SocialViewModel>()
+    // A compact row offers with a swipe what its row of actions would.
+    val swipe = if (compact && offered && model != null) {
+        postSwipe(
+            context,
+            item.post,
+            onQuote = { actions.quote(item.post) },
+            onReply = { actions.compose(item.post.id) },
+            model = model,
+        )
+    } else {
+        null
+    }
     Column {
         PostItem(
             item, contentOpen, onToggleContent, mediaShown, onToggleMedia,
@@ -184,6 +199,8 @@ fun FeedPost(
             },
             onOpenVoice = actions?.voice?.takeIf { controls != null },
             onOpenLink = if (controls != null && actions != null) actions::open else null,
+            compact = compact,
+            swipe = swipe,
         )
     }
     if (showDivider) HorizontalDivider()

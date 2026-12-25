@@ -13,4 +13,8 @@
     <string name="quote_media">附件：%1$d</string>
     <string name="quote_open">開啟引用的貼文</string>
     <string name="post_open_profile">開啟個人檔案</string>
+    <string name="post_mark_boosted">已轉發</string>
+    <string name="post_mark_favourited">已加入最愛</string>
+    <string name="post_mark_bookmarked">已加入書籤</string>
+    <string name="post_mark_reacted">已回應</string>
 </resources>

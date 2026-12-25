@@ -111,8 +111,9 @@ task check
 
 It runs every check, each area in parallel, and names each one that fails with what to do. When they pass, it runs the
 iOS tests on one simulator. `task --list` lists the checks of each area, such as `task docs:check`.
-`scripts/kit check` runs only the areas that the branch changes from `origin/main` reach ([ADR-0012](docs/adr/0012-work-resources.md)
-§3).
+`scripts/kit check` runs only the checks that the working tree changes ([ADR-0012](docs/adr/0012-work-resources.md)
+§3): a check runs when the files it reads, with those of what it depends on, differ from `origin/main` and from every
+run that passed on this Mac, in any worktree. It says which checks have nothing new to check.
 
 On this Mac, one compile (xcodebuild, Gradle) and one booted simulator or emulator run at a time, across every check and
 `scripts/drive` ([ADR-0012](docs/adr/0012-work-resources.md) §2): a check waits for its seat, and says who holds it.

@@ -20,6 +20,10 @@ final class StubSocial: SocialService {
     var outbox: (any SocialOutbox)?
     /// What the server answers to a read of a profile.
     var readProfile: () async throws -> AccountProfile = { throw TimelineLoadError.unreachable }
+    /// The actions on posts that reached the server, by their names.
+    var postActions: [String] = []
+    /// The post as the server answers it to an action on it.
+    var changedPost: (Post, PostAction) -> Post = { post, _ in post }
 
     static let account = SignedInAccount(
         origin: URL(string: "https://example.org")!, accountID: "me", username: "me", displayName: "Me")
@@ -60,7 +64,9 @@ final class StubSocial: SocialService {
     }
 
     @MainActor func changePost(_ post: Post, action: PostAction) async throws -> PostPage {
-        PostPage(posts: [post], accounts: [Self.person("author")], entryIDs: [post.id], nextCursor: nil)
+        postActions.append(String(describing: action))
+        let post = changedPost(post, action)
+        return PostPage(posts: [post], accounts: [Self.person("author")], entryIDs: [post.id], nextCursor: nil)
     }
 
     @MainActor func updateCommunity(_ action: CommunityAction, key: String) async throws {

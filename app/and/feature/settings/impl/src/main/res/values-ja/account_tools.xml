@@ -53,6 +53,8 @@
     <string name="tools_large">大</string>
     <string name="tools_extra_large">特大</string>
     <string name="tools_text_size_sample">選んだ文字サイズでは、投稿がこのように表示されます。</string>
+    <string name="tools_compact_posts">コンパクト表示</string>
+    <string name="tools_compact_posts_hint">一覧の投稿からアクションの行を省きます。投稿を左右にスワイプすると操作できます。</string>
     <string name="tools_about">このサーバーについて</string>
     <string name="tools_public">サーバー情報</string>
     <string name="server_finances_web">サーバーの収支</string>

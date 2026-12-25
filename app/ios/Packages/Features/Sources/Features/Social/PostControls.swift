@@ -1,6 +1,5 @@
 import Domain
 import SwiftUI
-import UIKit
 
 /// The same actions on the list and in the thread, always targeting the original post. The presenter of the screen holds
 /// everything that the reader would miss when the list makes the row again.
@@ -10,6 +9,8 @@ struct SocialPostControls: View {
     let item: TimelineItem
     let open: (String) -> Void
     let contentVisible: Bool
+    /// Whether the row of actions shows. A compact row keeps them behind its edges, and all the rest here.
+    var showsActions = true
     @Environment(\.posting) private var posting
     @ScaledMetric private var targetSize: CGFloat = 44
     /// How far a target reaches past its icon on both sides. The icon itself stays in line with the text of the post.
@@ -17,16 +18,17 @@ struct SocialPostControls: View {
     @Environment(\.openSocial) private var openSocial
     @Environment(\.openURL) private var openURL
 
+    private var commands: PostCommands {
+        PostCommands(
+            model: model, presenter: presenter, item: item, open: open, contentVisible: contentVisible,
+            posting: posting, openSocial: openSocial, openURL: openURL)
+    }
     private var work: PostWork { presenter.work(on: item.post.id) }
     private var worker: PostWorker { PostWorker(model: model, item: item, work: work) }
     private var post: Post { worker.post }
     private var updating: Bool { work.updating }
-    private var writer: Posting? {
-        posting.flatMap { $0.account.context == model.account.context ? $0 : nil }
-    }
-    private var pending: PendingSocialItem? { model.pending(.favourite(post, enabled: true)) }
-    private var favourite: Bool { pending?.enabled ?? (post.actions?.favourited == true) }
-    private var boosted: Bool { post.actions?.boosted == true || post.actions?.pendingBoost == true }
+    private var pending: PendingSocialItem? { commands.pending }
+    private var boosted: Bool { commands.boosted }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -46,22 +48,24 @@ struct SocialPostControls: View {
                 PostReactions(post: post, send: worker.act)
                     .disabled(updating || pending != nil)
             }
-            HStack(alignment: .bottom, spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) { buttons }
-                    ReactionLayout { buttons }
+            if showsActions {
+                HStack(alignment: .bottom, spacing: 0) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 0) { buttons }
+                        ReactionLayout { buttons }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Outside of the choice of a layout, which would take an open menu away with the one it leaves.
+                    menu
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Outside of the choice of a layout, which would take an open menu away with the one it leaves.
-                menu
+                .buttonStyle(.borderless)
+                .labelStyle(.iconOnly)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .disabled(updating)
+                // The targets are taller than the room the row takes: they reach into the margins above and below it.
+                .padding(.vertical, -5)
             }
-            .buttonStyle(.borderless)
-            .labelStyle(.iconOnly)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .disabled(updating)
-            // The targets are taller than the room the row takes: they reach into the margins above and below it.
-            .padding(.vertical, -5)
             if post.actions?.approval == "pending" { Text("Waiting for the author to approve your reply.") }
             if post.actions?.approval == "rejected" { Text("The author declined your reply.") }
             if post.actions?.pendingBoost == true {
@@ -74,7 +78,8 @@ struct SocialPostControls: View {
             if let error = work.error { Text(verbatim: error).foregroundStyle(.red) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 4)
+        // Without the row of actions, what is left ends the post, or nothing does.
+        .padding(.bottom, showsActions ? 4 : 8)
         .onChange(of: item.post) { work.forget() }
     }
 
@@ -107,71 +112,38 @@ struct SocialPostControls: View {
 
     /// What answers the post, by its weight: a reply, passing it on, then the lighter ones. The rest is in the menu.
     @ViewBuilder private var buttons: some View {
-        let mayReply =
-            writer != nil && post.actions?.allowsReply != false && post.unshownParts?.contains(.eventBoard) != true
-        action("Reply", "arrowshape.turn.up.left", count: post.counts.replies, allowed: mayReply) {
-            writer?.open(item, false)
+        let commands = commands
+        let favourite = commands.favourite
+        action("Reply", "arrowshape.turn.up.left", count: post.counts.replies, allowed: commands.mayReply) {
+            commands.reply()
         }
         .accessibilityIdentifier("reply-\(post.id)")
         action(
             boosted ? "Undo Boost" : "Boost", "arrow.2.squarepath", count: post.counts.boosts, active: boosted,
-            allowed: boosted || post.canBoost(by: model.account.accountID)
+            allowed: commands.mayBoost
         ) {
-            worker.act(boosted ? .unboost : .boost)
+            commands.toggleBoost()
         }
         action(
             favourite ? "Remove Favourite" : "Favourite", favourite ? "star.fill" : "star",
             count: post.counts.favourites, active: favourite
         ) {
-            worker.perform { try await model.favourite(post, enabled: !favourite) }
+            commands.toggleFavourite()
         }.disabled(pending != nil)
-        action("React", "face.smiling", active: post.actions?.reaction != nil) { ask(.react) }
+        action("React", "face.smiling", active: commands.reacted) { commands.react() }
             .accessibilityIdentifier("react-\(post.id)")
             .disabled(pending != nil)
     }
 
     private var menu: some View {
-        ActionMenu(
-            label: String(localized: "More Actions"), identifier: "more-\(post.id)",
-            groups: PostMenu(
-                post: post, author: item.author, viewerID: model.account.accountID, contentVisible: contentVisible,
-                writes: writer != nil, pending: pending != nil, mutesServers: model.mutesServers
-            ).groups,
-            choose: choose
+        let commands = commands
+        return ActionMenu(
+            label: String(localized: "More Actions"), identifier: "more-\(post.id)", groups: commands.menu,
+            choose: commands.choose
         )
         .frame(width: max(targetSize, 44), height: max(targetSize, 44))
         .padding(.trailing, -targetMargin)
     }
-
-    private func choose(_ choice: PostChoice) {
-        switch choice {
-        case .quote: writer?.openQuote(item)
-        case .bookmark(let on): worker.act(on ? .bookmark : .unbookmark)
-        case .profile: openSocial?.open(.profile(item.author.id))
-        case .share: break
-        case .copyLink: UIPasteboard.general.url = post.url
-        case .original: if let url = post.url { openURL(url) }
-        case .unreact: worker.act(.unreact)
-        case .reactions: ask(.details(.reactions))
-        case .muteThread(let on): worker.act(on ? .muteThread : .unmuteThread)
-        case .translation: ask(.details(.translation))
-        case .history: ask(.details(.history))
-        case .policy: ask(.details(.policy))
-        case .pin(let on): worker.act(on ? .pin : .unpin)
-        case .quotes: ask(.details(.quotes))
-        case .quoted(let id): open(id)
-        case .editArticle: worker.perform { writer?.present(try await model.client.articleSource(post)) }
-        case .edit: ask(.edit)
-        case .redraft: ask(.redraft)
-        case .delete: ask(.delete)
-        case .muteAuthor: ask(.muteAuthor)
-        case .muteServer(let server): ask(.muteServer(server))
-        case .blockAuthor: ask(.blockAuthor)
-        case .report: ask(.report)
-        }
-    }
-
-    private func ask(_ kind: PostPresenter.Request.Kind) { presenter.present(kind, for: item, open: open) }
 }
 
 /// Does what the reader chose with a post, and keeps how it went with the screen.

@@ -518,7 +518,8 @@ struct PostComposerTests {
     }
 }
 
-private final class RecordingOutbox: PostOutbox {
+/// Keeps the draft of each context and the posts that were sent.
+final class RecordingOutbox: PostOutbox {
     let failing = Mutex(false)
     let sent = Mutex<[PostDraft]>([])
     private let saved = Mutex<[ReaderContext: PostDraft]>([:])

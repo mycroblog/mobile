@@ -52,6 +52,8 @@
     <string name="tools_large">Groß</string>
     <string name="tools_extra_large">Sehr groß</string>
     <string name="tools_text_size_sample">So sehen Beiträge in der gewählten Textgröße aus.</string>
+    <string name="tools_compact_posts">Kompakte Beiträge</string>
+    <string name="tools_compact_posts_hint">Blendet die Aktionszeile der Beiträge in Listen aus. Wische einen Beitrag zur Seite, um seine Aktionen zu erreichen.</string>
     <string name="tools_about">Über diesen Server</string>
     <string name="tools_public">Serverinformationen</string>
     <string name="server_finances_web">Finanzen des Servers</string>

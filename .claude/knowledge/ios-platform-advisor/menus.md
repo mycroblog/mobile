@@ -7,3 +7,4 @@
 - A view reading `@Environment` depends on all EnvironmentValues and reruns when the value it reads changes; an `@Observable` array read makes every row depend on the whole array [https://developer.apple.com/videos/play/wwdc2025/306/, checked 2026-12-22]
 - `.equatable()` skips the child update when the new view value equals the old [https://developer.apple.com/documentation/swiftui/view/equatable(), checked 2026-12-22]
 - HIG: mind menu length, group with separators, use submenus sparingly, one level, about five items at most; long is fine for user-generated lists; no numeric cap on a menu [https://developer.apple.com/design/human-interface-guidelines/menus, checked 2026-12-22]
+- contextMenu docs and iOS 18 to 26.2 notes say nothing about an open menu when its view updates or leaves [https://developer.apple.com/documentation/swiftui/view/contextmenu(menuitems:), checked 2026-12-25]

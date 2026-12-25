@@ -13,4 +13,8 @@
     <string name="quote_media">Anhänge: %1$d</string>
     <string name="quote_open">Zitierten Beitrag öffnen</string>
     <string name="post_open_profile">Profil öffnen</string>
+    <string name="post_mark_boosted">Geboostet</string>
+    <string name="post_mark_favourited">Favorisiert</string>
+    <string name="post_mark_bookmarked">Lesezeichen gesetzt</string>
+    <string name="post_mark_reacted">Reagiert</string>
 </resources>

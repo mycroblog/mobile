@@ -13,3 +13,8 @@
 - my gives a spent refresh token its unused successor again (my ADR-0090 §18): count `/oauth/token` requests (`TokenRequests`) to show one refresh (#44, 2026-11-29)
 - The local my's issuer is its localhost origin under 127.0.0.1 too, so discovery rightly refuses that origin: two servers need two my (#44, 2026-11-29)
 - `scripts/drive` cannot pass launch arguments: read the labels of a seam's state from `print(app.debugDescription)` in one flow run (#44, 2026-11-29)
+- `#expect(list.allSatisfy(\.flag))` does not compile ("call can throw" in the macro): pass the closure `{ $0.flag }` (#246, 2026-12-25)
+- A hosted test (ReaderTests) tells a row of actions by the UIKit control named `more-<post>` under its window; the identifiers of SwiftUI controls are not in the views (#246, 2026-12-25)
+- A hosted screen shows the actions of a post only when its model's context is that of the SocialModel's account (#246, 2026-12-25)
+- Stubs of FeaturesUnitTests reach ReaderTests through `sources` in project.yml; `eventually` stays in Waiting.swift, which is not shared: ReaderTests has its own (#246, 2026-12-25)
+- A flow sets a setting of the device for one launch with `-<defaults key> YES`; the flow that changes it in the settings puts it back in `addTeardownBlock`, as every other flow reads what the device keeps (#246, 2026-12-25)

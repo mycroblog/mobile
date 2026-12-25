@@ -13,4 +13,8 @@
     <string name="quote_media">添付ファイル %1$d 件</string>
     <string name="quote_open">引用元の投稿を開く</string>
     <string name="post_open_profile">プロフィールを開く</string>
+    <string name="post_mark_boosted">ブースト済み</string>
+    <string name="post_mark_favourited">お気に入り済み</string>
+    <string name="post_mark_bookmarked">ブックマーク済み</string>
+    <string name="post_mark_reacted">リアクション済み</string>
 </resources>

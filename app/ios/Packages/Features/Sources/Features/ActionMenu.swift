@@ -21,7 +21,10 @@ nonisolated struct ActionMenuItem<Choice: Hashable>: Equatable {
 struct ActionMenu<Choice: Hashable>: UIViewRepresentable {
     let label: String
     var symbol = "ellipsis"
+    var textStyle = UIFont.TextStyle.subheadline
     var identifier: String?
+    /// With one, the menu shows no button and takes no touch: it lies behind a view and opens when asked.
+    var opener: ActionMenuOpener?
     let groups: [[ActionMenuItem<Choice>]]
     let choose: (Choice) -> Void
 
@@ -35,14 +38,21 @@ struct ActionMenu<Choice: Hashable>: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIButton {
         var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(systemName: symbol)
-        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .subheadline)
-        configuration.baseForegroundColor = .secondaryLabel
+        if opener == nil {
+            configuration.image = UIImage(systemName: symbol)
+            configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: textStyle)
+            configuration.baseForegroundColor = .secondaryLabel
+        }
         configuration.contentInsets = .zero
-        let button = UIButton(configuration: configuration, primaryAction: nil)
+        let button = MenuButton(configuration: configuration, primaryAction: nil)
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = label
         button.accessibilityIdentifier = identifier
+        if let opener {
+            button.takesTouches = false
+            button.isAccessibilityElement = false
+            opener.button = button
+        }
         return button
     }
 
@@ -77,6 +87,36 @@ struct ActionMenu<Choice: Hashable>: UIViewRepresentable {
         }
         action.accessibilityIdentifier = item.identifier
         return action
+    }
+}
+
+/// Opens a menu that lies behind a view, and shares from there.
+final class ActionMenuOpener {
+    fileprivate weak var button: MenuButton?
+
+    /// Opens the menu at `place` of the view it lies behind, or at its middle.
+    func open(at place: CGPoint? = nil) {
+        button?.attachment = place
+        button?.performPrimaryAction()
+    }
+
+    func share(_ link: URL) {
+        if let button { Features.share(link, from: button) }
+    }
+}
+
+/// A button whose menu can come out of another place than its middle, and which can leave every touch to the views
+/// around it.
+private final class MenuButton: UIButton {
+    var attachment: CGPoint?
+    var takesTouches = true
+
+    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
+        attachment ?? super.menuAttachmentPoint(for: configuration)
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        takesTouches && super.point(inside: point, with: event)
     }
 }
 

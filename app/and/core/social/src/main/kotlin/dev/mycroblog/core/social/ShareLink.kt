@@ -22,15 +22,20 @@ import dev.mycroblog.core.designsystem.MenuAction
 @Composable
 fun linkActions(url: String?): List<MenuAction> {
     val context = LocalContext.current
-    val uri = url?.toUri() ?: return emptyList()
-    if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrEmpty() || uri.userInfo != null) return emptyList()
+    val link = webLink(url) ?: return emptyList()
     return listOf(
-        MenuAction(stringResource(R.string.social_copy_link), Icons.Outlined.ContentCopy) { context.copyLink(url) },
+        MenuAction(stringResource(R.string.social_copy_link), Icons.Outlined.ContentCopy) { context.copyLink(link) },
         MenuAction(stringResource(R.string.social_open_link), Icons.AutoMirrored.Outlined.OpenInNew) {
-            context.openLink(url)
+            context.openLink(link)
         },
-        MenuAction(stringResource(R.string.social_share), Icons.Outlined.Share) { context.shareLink(url) },
+        MenuAction(stringResource(R.string.social_share), Icons.Outlined.Share) { context.shareLink(link) },
     )
+}
+
+/** The [url] when it is a web address that a person can copy, open and share. */
+internal fun webLink(url: String?): String? {
+    val uri = url?.toUri() ?: return null
+    return url.takeUnless { uri.scheme !in setOf("http", "https") || uri.host.isNullOrEmpty() || uri.userInfo != null }
 }
 
 @Composable

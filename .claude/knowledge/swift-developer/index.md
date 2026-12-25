@@ -4,6 +4,7 @@ What the swift-developer role has learned in this repository. Read this page, th
 
 - `decisions.md`: one line per decision or correction: `- <what to do> - <why> (<issue or PR>, <date>)`.
 - `decisions-auth.md`: the same, for signing in and accounts.
+- `decisions-posts.md`: the same, for the rows of posts and their actions.
 
 ## Rules for a line
 
