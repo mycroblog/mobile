@@ -25,4 +25,5 @@
     <string name="compose_queue_error">無法更新寄件匣。</string>
     <string name="compose_attach_error">無法附加檔案。請選擇圖片、影片或音訊檔。</string>
     <string name="compose_max">一則貼文最多可加入四個附件。</string>
+    <string name="compose_poll_media">含有投票的貼文無法加入媒體。</string>
 </resources>

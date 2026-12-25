@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -272,6 +275,7 @@ private fun ComposeFields(view: ComposeViewModel, draft: PostDraft, enabled: Boo
     if (view.autoSaved) Hint(stringResource(R.string.compose_autosaved))
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolean, requester: FocusRequester) {
     var warning by rememberSaveable { mutableStateOf(draft.spoilerText.isNotEmpty()) }
@@ -305,12 +309,11 @@ private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolea
     }
     val remaining = view.defaults.remaining(draft)
     OutlinedTextField(
-        value = view.body,
-        onValueChange = view::type,
+        state = view.body,
         label = {
             Text(stringResource(if (draft.article == null) R.string.compose_body else R.string.compose_article_body))
         },
-        minLines = if (draft.article == null) 5 else 12,
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = if (draft.article == null) 5 else 12),
         supportingText = {
             when {
                 draft.article != null -> Text(stringResource(R.string.drafts_markdown))
@@ -318,7 +321,8 @@ private fun BodyFields(view: ComposeViewModel, draft: PostDraft, enabled: Boolea
             }
         },
         isError = remaining != null && remaining < 0,
-        modifier = Modifier.fillMaxWidth().focusRequester(requester),
+        modifier = Modifier.fillMaxWidth().focusRequester(requester)
+            .contentReceiver(rememberImageReceiver(view::paste)),
         enabled = enabled,
     )
 }
@@ -343,7 +347,7 @@ private fun Toolbar(
         uri?.let { view.attach(listOf(it.toString())) }
     }
     val inline = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { view.insertImage(it.toString()) }
+        uri?.let { view.insertImages(listOf(it.toString())) }
     }
     val audio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { view.attach(listOf(it.toString())) }
@@ -359,10 +363,10 @@ private fun Toolbar(
         ) {
             if (article) {
                 Tool(Icons.Outlined.FormatBold, R.string.compose_bold, enabled) {
-                    view.type(view.body.wrapped("**", "**"))
+                    view.wrap("**", "**")
                 }
                 Tool(Icons.Outlined.Link, R.string.compose_link, enabled) {
-                    view.type(view.body.wrapped("[", "](https://)"))
+                    view.wrap("[", "](https://)")
                 }
                 Tool(Icons.Outlined.Image, R.string.drafts_image, enabled && view.work == null) {
                     inline.launch(images)

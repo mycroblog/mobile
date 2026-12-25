@@ -25,4 +25,5 @@
     <string name="compose_queue_error">Impossible de mettre à jour la boîte d’envoi.</string>
     <string name="compose_attach_error">Impossible de joindre le fichier. Choisissez une image, une vidéo ou un fichier audio.</string>
     <string name="compose_max">Une publication peut contenir jusqu’à quatre pièces jointes.</string>
+    <string name="compose_poll_media">Impossible d’ajouter un média à une publication avec sondage.</string>
 </resources>

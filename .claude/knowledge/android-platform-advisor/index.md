@@ -9,7 +9,7 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `background-and-push.md` | WorkManager, foreground services, user-initiated transfers, FCM |
 | `fcm-delivery.md` | FCM priority, ttl, collapse keys, AndroidConfigV2 |
 | `auth-app-links.md` | assetlinks.json, App Links, Auth Tab, Custom Tabs for OAuth |
-| `auth-testing-and-storage.md` | Auth Tab result codes, Play images and Chrome, adb reverse, UI Automator on web content, security-crypto deprecation |
+| `auth-testing-and-storage.md` | Auth Tab results, Play images, adb reverse, UI Automator on web, security-crypto |
 | `auth-tab-api.md` | AuthTabIntent 1.10.0, launchMode, dialogs |
 | `keystore-and-backup.md` | Keystore AES-GCM, StrongBox, AtomicFile, dataExtractionRules exclusion |
 | `data-and-di.md` | Room, Paging, Hilt, DI |
@@ -19,8 +19,8 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
 | `nav-rail-and-bar.md` | NavigationRail, NavigationBarItem |
 | `test-layers.md` | Robolectric SDK support, Roborazzi setup and output dirs, dynamic color under Robolectric |
 | `test-instrumented-jvm.md` | androidTest, Compose, Hilt, androidx.test, Ktor JVM, Gradle Test inputs |
-| `lint-and-format.md` | ktlint CLI and Gradle, Android Lint DSL, lint on JVM modules |
-| `layout-by-window.md` | Window size classes, lint checks on orientation and screen size, containerSize |
+| `lint-and-format.md` | ktlint, Android Lint DSL, lint on JVM |
+| `layout-by-window.md` | Window size classes, orientation lint, containerSize |
 | `network-and-text-input.md` | Ktor engines and timeouts, cleartext config, INTERNET, state-based TextField, UI state saving |
 | `local-network.md` | ACCESS_LOCAL_NETWORK |
 | `ui-automation.md` | UiAutomation windows, Compose a11y node info, runner shell commands |
@@ -51,3 +51,4 @@ How Android and Jetpack behave for this app. Read this file, then the files of t
   it to the table. Add, merge, or delete lines; never rewrite a file.
 | `localization.md` | Resource qualifiers, localeFilters, language splits, plurals |
 | `store-release.md` | Screenshots, demo mode, data disclosure, developer verification |
+| `rich-content-paste.md` | Image paste, URI grants |

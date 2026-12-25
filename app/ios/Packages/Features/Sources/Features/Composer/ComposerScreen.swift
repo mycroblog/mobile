@@ -9,11 +9,13 @@ struct ComposerScreen: View {
     var emoji = EmojiCatalog()
 
     private enum Field: Hashable {
-        case body, warning, title, summary, tags
+        case warning, title, summary, tags
         case description(String)
     }
 
     @FocusState private var field: Field?
+    /// Whether the keyboard writes the body, which is not a field of SwiftUI.
+    @State private var writing = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.timeZone) private var timeZone
     @State private var previewRequest = 0
@@ -86,23 +88,23 @@ struct ComposerScreen: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(model.draft.editingArticleID == nil ? LocalizedStringKey("Post") : "Save Changes") {
-                        field = nil
+                        hideKeyboard()
                         model.send()
                     }
                     .disabled(!model.canSend || uploadingImage)
                 }
             }
-            .sheet(isPresented: $pickingEmoji, onDismiss: { field = .body }) {
+            .sheet(isPresented: $pickingEmoji, onDismiss: { writing = true }) {
                 if let client {
                     EmojiPicker(client: client, catalog: emoji) { value in
                         insert(prefix: value, at: emojiSelection)
                     }
                 }
             }
-            .sheet(isPresented: $options, onDismiss: { if !model.isFinished { field = .body } }) {
+            .sheet(isPresented: $options, onDismiss: { if !model.isFinished { writing = true } }) {
                 settings
             }
-            .sheet(isPresented: $editingPoll, onDismiss: { field = .body }) {
+            .sheet(isPresented: $editingPoll, onDismiss: { writing = true }) {
                 NavigationStack {
                     AlignedForm { PollEditor(poll: $model.draft.poll) }
                         .navigationTitle("Poll")
@@ -121,9 +123,9 @@ struct ComposerScreen: View {
                 showingWarning = !model.draft.spoilerText.isEmpty
                 if let date = model.draft.scheduledAt, date > .now { publishAt = date }
                 await Task.yield()
-                guard field == nil, !Task.isCancelled else { return }
+                guard field == nil, !writing, !Task.isCancelled else { return }
                 selection = TextSelection(insertionPoint: model.draft.text.endIndex)
-                field = .body
+                writing = true
             }
             .onChange(of: model.isFinished) {
                 if model.isFinished {
@@ -166,20 +168,27 @@ struct ComposerScreen: View {
         .onChange(of: inlineImage) { _, selected in
             guard let selected else { return }
             inlineImage = nil
-            uploadInlineImage {
-                guard let image = try await selected.loadTransferable(type: PickedMedia.self) else {
-                    throw CocoaError(.fileReadUnknown)
+            uploadInlineImages([
+                {
+                    guard let image = try await selected.loadTransferable(type: PickedMedia.self) else {
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    return image.url
                 }
-                return image.url
-            }
+            ])
         }
     }
 
     /// Whether the draft changes something the server already has, which deleting the draft leaves as it is.
     private var changesPublished: Bool { model.draft.editingArticleID != nil || model.draft.serverID != nil }
 
-    private func close() {
+    private func hideKeyboard() {
         field = nil
+        writing = false
+    }
+
+    private func close() {
+        hideKeyboard()
         model.cancelImport()
         if model.hasContent {
             closing = true
@@ -290,31 +299,21 @@ struct ComposerScreen: View {
         return model.draft.replyTo == nil ? "What’s happening?" : "Write a reply…"
     }
 
-    /// The editor is as high as its text, so that the screen scrolls as a whole and follows the cursor.
     private var editor: some View {
-        Text(verbatim: model.draft.text + "\n")
-            .font(.title3)
-            .padding(.horizontal, 5).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: textHeight, alignment: .topLeading)
-            .hidden()
-            .overlay {
-                TextEditor(text: $model.draft.text, selection: $selection)
-                    .font(.title3)
-                    .scrollContentBackground(.hidden)
-                    .scrollDisabled(true)
-                    .focused($field, equals: .body)
-                    .accessibilityLabel("Post text")
-                    .accessibilityIdentifier("post-text")
+        PostTextView(
+            text: $model.draft.text, selection: $selection, isFocused: $writing, minHeight: textHeight,
+            canPasteImages: model.draft.article == nil ? model.canAttach : client != nil && !uploadingImage,
+            pasteImages: paste
+        )
+        .overlay(alignment: .topLeading) {
+            if model.draft.text.isEmpty {
+                Text(prompt)
+                    .font(.title3).foregroundStyle(.secondary)
+                    .padding(.horizontal, 5).padding(.vertical, 8)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
-            .overlay(alignment: .topLeading) {
-                if model.draft.text.isEmpty {
-                    Text(prompt)
-                        .font(.title3).foregroundStyle(.secondary)
-                        .padding(.horizontal, 5).padding(.vertical, 8)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, -5)
+        }
+        .padding(.horizontal, -5)
     }
 
     private var warning: some View {
@@ -324,7 +323,7 @@ struct ComposerScreen: View {
             if model.draft.spoilerText.isEmpty {
                 Button("Close", systemImage: "xmark.circle.fill") {
                     showingWarning = false
-                    field = .body
+                    writing = true
                 }.labelStyle(.iconOnly)
             }
         }
@@ -341,7 +340,7 @@ struct ComposerScreen: View {
                         if client != nil {
                             Button("Add Emoji", systemImage: "face.smiling") {
                                 emojiSelection = selection
-                                field = nil
+                                hideKeyboard()
                                 pickingEmoji = true
                             }
                         }
@@ -358,7 +357,7 @@ struct ComposerScreen: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(ComposerIconStyle())
                 Button("Post Options", systemImage: "slider.horizontal.3") {
-                    field = nil
+                    hideKeyboard()
                     options = true
                 }
                 .labelStyle(.iconOnly)
@@ -373,8 +372,8 @@ struct ComposerScreen: View {
                         .accessibilityIdentifier("post-remaining")
                         .padding(.horizontal, 6)
                 }
-                if field != nil {
-                    Button("Hide Keyboard", systemImage: "keyboard.chevron.compact.down") { field = nil }
+                if field != nil || writing {
+                    Button("Hide Keyboard", systemImage: "keyboard.chevron.compact.down", action: hideKeyboard)
                         .labelStyle(.iconOnly).buttonStyle(ComposerIconStyle())
                 }
             }
@@ -537,7 +536,7 @@ struct ComposerScreen: View {
                     Label("Insert Image", systemImage: "photo")
                 }.disabled(uploadingImage)
                 TakePhotoButton { jpeg in
-                    uploadInlineImage { try await CameraPhoto.write(jpeg) }
+                    uploadInlineImages([{ try await CameraPhoto.write(jpeg) }])
                 }.disabled(uploadingImage)
                 Spacer()
                 if let client {
@@ -562,7 +561,7 @@ struct ComposerScreen: View {
     @ViewBuilder private var pollSummary: some View {
         if let poll = model.draft.poll {
             Button {
-                field = nil
+                hideKeyboard()
                 editingPoll = true
             } label: {
                 Label("Poll", systemImage: "chart.bar")
@@ -638,19 +637,29 @@ struct ComposerScreen: View {
         return AttachmentMove(earlier: step(index - 1), later: step(index + 1))
     }
 
-    private func uploadInlineImage(_ load: @escaping @MainActor () async throws -> URL) {
+    /// Attaches the images to a post, and puts them into the text of an article.
+    private func paste(_ images: [NSItemProvider]) {
+        if model.draft.article != nil { return uploadInlineImages(images.map(PastedImage.load)) }
+        // Only the images that have room are read.
+        let loads = images.prefix(model.attachmentRoom).map(PastedImage.load)
+        model.importMedia(loads.map { load in { try await ImportedMedia.convert(load(), temporary: true) } })
+    }
+
+    private func uploadInlineImages(_ loads: [@MainActor () async throws -> URL]) {
         guard let client, !uploadingImage else { return }
         uploadingImage = true
         Task {
             defer { uploadingImage = false }
+            var uploaded: [String] = []
             do {
-                let url = try await load()
-                let file = try ImportedMedia(url: url, temporary: true)
-                defer { file.release() }
-                let id = try await client.articleImage(file.url, mime: file.mimeType)
-                guard model.draft.article != nil, !model.isFinished else { return }
-                insert(prefix: "![", suffix: "](media:\(id))")
+                for load in loads {
+                    let file = try await ImportedMedia.convert(load(), temporary: true)
+                    defer { file.release() }
+                    uploaded.append(try await client.articleImage(file.url, mime: file.mimeType))
+                }
             } catch { model.errorMessage = socialError(error) }
+            guard !uploaded.isEmpty, model.draft.article != nil, !model.isFinished else { return }
+            insert(prefix: "![", suffix: "](media:" + uploaded.joined(separator: ")\n\n![](media:") + ")")
         }
     }
 

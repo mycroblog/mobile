@@ -25,4 +25,5 @@
     <string name="compose_queue_error">No se pudo actualizar la bandeja de salida.</string>
     <string name="compose_attach_error">No se pudo adjuntar el archivo. Elige una imagen, un video o un archivo de audio.</string>
     <string name="compose_max">Una publicación puede tener hasta cuatro archivos adjuntos.</string>
+    <string name="compose_poll_media">No se pueden añadir archivos multimedia a una publicación con encuesta.</string>
 </resources>

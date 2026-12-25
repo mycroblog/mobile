@@ -25,4 +25,5 @@
     <string name="compose_queue_error">Der Postausgang konnte nicht aktualisiert werden.</string>
     <string name="compose_attach_error">Die Datei konnte nicht angehängt werden. Wähle ein Bild, ein Video oder eine Audiodatei.</string>
     <string name="compose_max">Ein Beitrag kann bis zu vier Anhänge haben.</string>
+    <string name="compose_poll_media">Einem Beitrag mit Umfrage können keine Medien hinzugefügt werden.</string>
 </resources>

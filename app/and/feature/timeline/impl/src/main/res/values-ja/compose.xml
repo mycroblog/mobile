@@ -26,4 +26,5 @@
     <string name="compose_queue_error">送信トレイを更新できませんでした。</string>
     <string name="compose_attach_error">ファイルを添付できませんでした。画像、動画、音声のいずれかを選んでください。</string>
     <string name="compose_max">1件の投稿に添付できるファイルは4件までです。</string>
+    <string name="compose_poll_media">投票のある投稿にはメディアを追加できません。</string>
 </resources>
