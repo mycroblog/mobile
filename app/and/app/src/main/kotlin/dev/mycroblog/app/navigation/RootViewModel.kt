@@ -163,6 +163,11 @@ class RootViewModel @Inject constructor(
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    private var launched = false
+
+    /** Whether the app starts, asked once: this lives through a change of configuration, and not through the process. */
+    fun launching(): Boolean = !launched.also { launched = true }
+
     /** The keys of the contexts that a finished sign-in shows at the first destination: the accounts signed in to. */
     val showingHome: StateFlow<Set<String>> = saved.getStateFlow(HOME, arrayListOf<String>())
         .map { it.toSet() }

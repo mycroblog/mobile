@@ -29,6 +29,8 @@ public final class ReaderSession {
         }
     }
 
+    /// Names this launch of the app, which a scene that the system restores was not shown in.
+    let launch = UUID().uuidString
     let voiceCalls = VoiceCalls()
     let navigationPreferences = NavigationPreferences()
     let displayPreferences = DisplayPreferences()
