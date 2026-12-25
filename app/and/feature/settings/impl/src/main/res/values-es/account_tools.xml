@@ -52,6 +52,8 @@
     <string name="tools_large">Grande</string>
     <string name="tools_extra_large">Muy grande</string>
     <string name="tools_text_size_sample">Así se ven las publicaciones con el tamaño de texto que elijas.</string>
+    <string name="tools_compact_posts">Publicaciones compactas</string>
+    <string name="tools_compact_posts_hint">Oculta la fila de acciones de las publicaciones en las listas. Desliza una publicación hacia un lado para ver sus acciones.</string>
     <string name="tools_about">Acerca de este servidor</string>
     <string name="tools_public">Información del servidor</string>
     <string name="server_finances_web">Finanzas del servidor</string>

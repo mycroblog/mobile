@@ -13,4 +13,9 @@
     <string name="quote_media">Attachments: %1$d</string>
     <string name="quote_open">Open quoted post</string>
     <string name="post_open_profile">Open profile</string>
+    <!-- What the reader did with a post, as a compact row marks it beside its time (#246). -->
+    <string name="post_mark_boosted">Boosted</string>
+    <string name="post_mark_favourited">Favourited</string>
+    <string name="post_mark_bookmarked">Bookmarked</string>
+    <string name="post_mark_reacted">Reacted</string>
 </resources>

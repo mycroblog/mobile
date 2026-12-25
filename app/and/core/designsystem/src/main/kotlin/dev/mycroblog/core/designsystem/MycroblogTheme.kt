@@ -55,6 +55,10 @@ class DeviceDisplay(context: Context) {
     )
         private set
 
+    /** Whether the lists of posts leave out the row of actions, which come out with a swipe (#246). */
+    var compactPosts by mutableStateOf(store.getBoolean("compact-posts", false))
+        private set
+
     fun choose(value: Appearance) {
         appearance = value
         store.edit { putString("theme", value.name) }
@@ -69,9 +73,18 @@ class DeviceDisplay(context: Context) {
         textSize = value
         store.edit { putString("text-size", value.name) }
     }
+
+    fun chooseCompactPosts(value: Boolean) {
+        compactPosts = value
+        store.edit { putBoolean("compact-posts", value) }
+    }
 }
 
 val LocalDeviceDisplay = staticCompositionLocalOf<DeviceDisplay?> { null }
+
+/** Whether the lists of posts are compact on this device. */
+val compactPosts: Boolean
+    @Composable get() = LocalDeviceDisplay.current?.compactPosts == true
 
 /** The Material 3 theme of the app: the dynamic colors of the wallpaper, which every supported version has. */
 @Composable

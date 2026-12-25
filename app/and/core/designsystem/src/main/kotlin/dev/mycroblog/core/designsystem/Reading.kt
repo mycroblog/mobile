@@ -10,7 +10,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -38,19 +46,38 @@ fun ReadingList(
     content: LazyListScope.() -> Unit,
 ) {
     val padding = remember(contentPadding) { ReadingPadding(contentPadding) }
-    LazyColumn(
-        modifier = modifier.layout { measurable, constraints ->
-            // Known before the list is measured, which is when it reads its padding.
-            padding.side = if (constraints.hasBoundedWidth) sideOf(constraints.maxWidth.toDp()) else 0.dp
-            val list = measurable.measure(constraints)
-            layout(list.width, list.height) { list.place(0, 0) }
-        },
-        state = state,
-        contentPadding = padding,
-        verticalArrangement = verticalArrangement,
-        content = content,
-    )
+    // A scroll closes the row whose actions a swipe revealed.
+    val revealed = remember { RevealedRow() }
+    LaunchedEffect(state, revealed) {
+        snapshotFlow { state.isScrollInProgress }.collect { scrolling -> if (scrolling) revealed.id = null }
+    }
+    CompositionLocalProvider(LocalRevealedRow provides revealed) {
+        LazyColumn(
+            modifier = modifier.layout { measurable, constraints ->
+                // Known before the list is measured, which is when it reads its padding.
+                padding.side = if (constraints.hasBoundedWidth) sideOf(constraints.maxWidth.toDp()) else 0.dp
+                val list = measurable.measure(constraints)
+                layout(list.width, list.height) { list.place(0, 0) }
+            },
+            state = state,
+            contentPadding = padding,
+            verticalArrangement = verticalArrangement,
+            content = content,
+        )
+    }
 }
+
+/**
+ * The one row of a list whose actions a swipe revealed, by its [id]. Revealing another row, a touch on another row, or a
+ * scroll of the list closes it.
+ */
+@Stable
+class RevealedRow {
+    var id: String? by mutableStateOf(null)
+}
+
+/** The revealed row of the list around a row. A row outside of a list keeps its own. */
+val LocalRevealedRow = staticCompositionLocalOf<RevealedRow?> { null }
 
 private fun sideOf(width: Dp): Dp = ((width - ReadingWidth) / 2).coerceAtLeast(0.dp)
 

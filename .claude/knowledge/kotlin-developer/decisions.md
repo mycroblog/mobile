@@ -14,3 +14,4 @@
 - The bar's More item reopens what it showed last: showing the More list forgets the destination opened from it, or Back to Home from the list leaves More reopening that destination (#44, 2026-11-29)
 - Give each section of the account settings a `Section<T>` of `AccountToolsViewModel` and draw it in `SectionScreen`: it holds the load, the optimistic changes and the open forms, so a failure keeps what was typed and a rotation cancels nothing; `:core:data` returns typed models and the screen words them (#78, 2026-12-22)
 - Give a bar that stays over several screens (the call bar) its own place in the root layout, above the navigation bar, and never draw it over content: it covered the headers of the screens under it (#78, 2026-12-22)
+- Build an action of a post once, as a `RowAction` in `offers()` of `core/social/InlineActions.kt`: the row of actions, the swipe of a compact row and their menu take it from there, so they cannot differ (#246, 2026-12-25)

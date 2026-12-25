@@ -13,4 +13,8 @@
     <string name="quote_media">Anexos: %1$d</string>
     <string name="quote_open">Abrir post citado</string>
     <string name="post_open_profile">Abrir perfil</string>
+    <string name="post_mark_boosted">Impulsionado</string>
+    <string name="post_mark_favourited">Favoritado</string>
+    <string name="post_mark_bookmarked">Salvo</string>
+    <string name="post_mark_reacted">Com sua reação</string>
 </resources>

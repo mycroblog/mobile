@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.mycroblog.core.designsystem.Appearance
@@ -49,7 +50,14 @@ internal fun DisplaySettings() {
             onChoose = display::choose,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        SamplePost()
+        SwitchRow(
+            title = stringResource(R.string.tools_compact_posts),
+            checked = display.compactPosts,
+            modifier = Modifier.testTag("compact-posts"),
+            supporting = stringResource(R.string.tools_compact_posts_hint),
+            onChange = display::chooseCompactPosts,
+        )
+        SamplePost(display.compactPosts)
         SectionHeader(stringResource(R.string.tools_theme))
         Segments(Appearance.entries, display.appearance, display::choose) { choice ->
             stringResource(
@@ -73,9 +81,9 @@ internal fun DisplaySettings() {
     }
 }
 
-/** A post in the chosen text size, as a timeline shows it. */
+/** A post in the chosen text size, as a timeline shows it: [compact] without its counts. */
 @Composable
-private fun SamplePost() {
+private fun SamplePost(compact: Boolean) {
     val text = stringResource(R.string.tools_text_size_sample)
     val post = remember(text) {
         val author = Account("sample", listOf(TextRun("mycroblog")), "@mycroblog", null, emptyList(), null)
@@ -97,7 +105,14 @@ private fun SamplePost() {
         TimelinePost(record.id, null, author, record)
     }
     OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        PostItem(post, contentOpen = false, onToggleContent = {}, mediaShown = false, onToggleMedia = {})
+        PostItem(
+            post,
+            contentOpen = false,
+            onToggleContent = {},
+            mediaShown = false,
+            onToggleMedia = {},
+            compact = compact,
+        )
     }
 }
 
