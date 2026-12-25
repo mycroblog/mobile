@@ -148,6 +148,10 @@ final class Driver {
             case "right": app.swipeLeft()
             default: app.swipeRight()
             }
+        case "swipe":
+            try swipe(request, in: running(), appID)
+        case "press":
+            try press(request, in: running(), appID)
         case "back":
             try back(running())
         case "home":
@@ -218,7 +222,7 @@ final class Driver {
         return String(line[..<end.lowerBound]) + "."
     }
 
-    private func number(_ value: Any?) -> Double? {
+    func number(_ value: Any?) -> Double? {
         (value as? NSNumber)?.doubleValue
     }
 

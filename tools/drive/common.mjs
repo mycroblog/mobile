@@ -80,6 +80,20 @@ export function runnerOf(deps, name) {
   };
 }
 
+// A swipe and a long press name what they act on as a tap does. The runner finds it and chooses the path.
+export async function swipe(ctx, [direction, ...rest], flags) {
+  oneOf(direction, ['left', 'right'], 'swipe');
+  const t = target(rest, flags, 'swipe');
+  if (!t) need(undefined, 'a label, --id <id> or --at <x>,<y> after the direction', 'swipe');
+  return ctx.runner.call('swipe', { direction, ...t });
+}
+
+export async function press(ctx, positional, flags) {
+  const t = target(positional, flags, 'press');
+  if (!t) need(undefined, 'a label, --id <id> or --at <x>,<y>', 'press');
+  return ctx.runner.call('press', t);
+}
+
 // The target may be a tiny label inside a row. Only its nearest scrollable ancestor can supply swipe bounds.
 // Resolve it on the settled accessibility tree on both platforms, including the container itself if named.
 export async function scroll(ctx, [direction], flags) {

@@ -65,7 +65,7 @@ async function run(argv, opts) {
 }
 
 test('every step of ADR-0011 §3 exists on both OSes, with --help', async () => {
-  const changes = ['tap', 'type', 'scroll', 'back', 'open', 'share', 'notify', 'fold', 'unfold', 'half-open', 'rotate',
+  const changes = ['tap', 'type', 'scroll', 'swipe', 'press', 'back', 'open', 'share', 'notify', 'fold', 'unfold', 'half-open', 'rotate',
     'resize', 'appearance', 'text-size', 'rtl', 'background', 'foreground', 'kill'];
   for (const name of changes) assert.ok(STEPS.some((s) => s.name === name), name);
   for (const s of STEPS) {
@@ -153,6 +153,16 @@ test('without a session a step says how to start one', async () => {
 test('bad arguments are refused with the fix', async () => {
   assert.match((await run(['ios', 'rotate', 'sideways'], { state: IOS })).err, /rotate takes one of portrait, landscape-left/);
   assert.match((await run(['ios', 'tap'], { state: IOS })).err, /tap needs a label, --id <id> or --at <x>,<y>/);
+  for (const os of ['ios', 'android']) {
+    const state = { ...IOS, ...AND };
+    assert.match((await run([os, 'swipe', 'Row'], { state })).err, /swipe takes one of left, right, not "Row"/);
+    assert.match((await run([os, 'swipe'], { state })).err, /swipe takes one of left, right, not ""/);
+    assert.match((await run([os, 'swipe', 'left'], { state })).err, /swipe needs a label, --id <id> or --at <x>,<y> after the direction/);
+    assert.match((await run([os, 'swipe', 'left', '--at', '12'], { state })).err, /--at takes <x>,<y>, not "12"/);
+    assert.match((await run([os, 'press'], { state })).err, /press needs a label, --id <id> or --at <x>,<y>/);
+    assert.match((await run([os, 'press', '--at', 'here'], { state })).err, /--at takes <x>,<y>, not "here"/);
+    assert.equal((await run([os, 'press', '--id'], { state })).calls.send.length, 0, 'nothing is sent without a target');
+  }
   assert.match((await run(['ios', 'fold'], { state: IOS })).err, /start --device duo/);
   assert.match((await run(['android', 'fold'], { state: AND })).err, /start --device fold/);
   assert.match((await run(['ios', 'resize', '800x600'], { state: IOS })).err, /start --device ipad/);
@@ -166,6 +176,12 @@ const IOS_CASES = [
   [['tap', '--at', '12,34'], IOS, [], [{ op: 'tap', x: 12, y: 34 }]],
   [['type', 'two words', '--into', 'Title'], IOS, [], [{ op: 'type', text: 'two words', label: 'Title' }]],
   [['scroll', 'down'], IOS, [], [{ op: 'scroll', direction: 'down' }]],
+  [['swipe', 'left', 'A post'], IOS, [], [{ op: 'swipe', direction: 'left', label: 'A post' }]],
+  [['swipe', 'right', '--id', 'post-7'], IOS, [], [{ op: 'swipe', direction: 'right', id: 'post-7' }]],
+  [['swipe', 'left', '--at', '300,420.5'], IOS, [], [{ op: 'swipe', direction: 'left', x: 300, y: 420.5 }]],
+  [['press', 'A post'], IOS, [], [{ op: 'press', label: 'A post' }]],
+  [['press', '--id', 'post-7'], IOS, [], [{ op: 'press', id: 'post-7' }]],
+  [['press', '--at', '12,34'], IOS, [], [{ op: 'press', x: 12, y: 34 }]],
   [['back'], IOS, [], [{ op: 'back' }]],
   [['open', 'demo://post/1'], IOS, [], [{ op: 'open', url: 'demo://post/1' }]],
   [['share', 'https://example.com/', '--to', 'Demo'], IOS, [], [{ op: 'share', url: 'https://example.com/', target: 'Demo' }]],
@@ -189,6 +205,12 @@ const ANDROID_CASES = [
   [['tap', '--id', 'send'], AND, [], [{ op: 'tap', id: 'send' }]],
   [['type', 'two words'], AND, [], [{ op: 'type', text: 'two words' }]],
   [['scroll', 'up'], AND, [], [{ op: 'scroll', direction: 'up' }]],
+  [['swipe', 'right', 'A post'], AND, [], [{ op: 'swipe', direction: 'right', label: 'A post' }]],
+  [['swipe', 'left', '--id', 'post'], AND, [], [{ op: 'swipe', direction: 'left', id: 'post' }]],
+  [['swipe', 'right', '--at', '300,900'], AND, [], [{ op: 'swipe', direction: 'right', x: 300, y: 900 }]],
+  [['press', 'A post'], AND, [], [{ op: 'press', label: 'A post' }]],
+  [['press', '--id', 'post'], AND, [], [{ op: 'press', id: 'post' }]],
+  [['press', '--at', '540,1200'], AND, [], [{ op: 'press', x: 540, y: 1200 }]],
   [['back'], AND, [], [{ op: 'back' }]],
   [['open', 'https://demo.example/post/1'], AND, [
     "shell pm set-app-links --package 'dev.demo' 2 'demo.example'",
@@ -395,6 +417,18 @@ test('the iPad can background, then only the original suspended process can be k
   assert.equal(f.code, 1);
   assert.match(f.err, /changed process/);
   assert.ok(!f.calls.sh.some((line) => line.startsWith('kill ')));
+});
+
+test('a swipe or a long press on an element that is not there fails with what is on the screen instead', async () => {
+  const send = (r) => ({ ok: false, error: `no element with label "${r.label}"`, tree: SCREEN, screenshot: PNG });
+  for (const os of ['ios', 'android']) {
+    for (const argv of [['swipe', 'left', 'Gone'], ['press', 'Gone']]) {
+      const f = await run([os, ...argv], { state: { ...IOS, ...AND }, send });
+      assert.equal(f.code, 1);
+      assert.match(f.err, /^drive: no element with label "Gone"\nOn the screen instead:\nScreen\n.*Button "Compose"/s);
+      assert.match(f.err, new RegExp(`screenshot: /state/shots/.+-${os}-${argv[0]}\\.png\n$`));
+    }
+  }
 });
 
 test('a new iPad session resets the remembered window when launching the app', async () => {
