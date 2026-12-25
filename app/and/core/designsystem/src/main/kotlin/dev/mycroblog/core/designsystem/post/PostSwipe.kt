@@ -124,24 +124,13 @@ internal fun SemanticsPropertyReceiver.offer(row: RowSemantics?) {
     }
 }
 
-/** Whether the touch on a row began while another row was revealed: it closes that one, and its tap does no more. */
-internal class TouchElsewhere {
-    var closed = false
-}
-
-/** Has a touch that starts on the row [id] close the revealed row of the list when that is another one. */
-internal fun Modifier.closingRevealed(rows: RevealedRow?, id: String, touch: TouchElsewhere): Modifier =
-    if (rows == null) {
-        this
-    } else {
-        pointerInput(rows, id) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                touch.closed = rows.id != null && rows.id != id
-                if (touch.closed) rows.id = null
-            }
-        }
+/** Tells the list that a touch starts on the row [id], so that the list does not close it when it is revealed. */
+private fun Modifier.touchedRow(rows: RevealedRow, id: String): Modifier = pointerInput(rows, id) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        rows.touched = id
     }
+}
 
 /** What a swipe revealed of a row. */
 private enum class Reveal { Trailing, Closed, Leading }
@@ -167,7 +156,6 @@ internal fun SwipeRow(
     val reduce by rememberUpdatedState(LocalReduceMotion.current)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val rows = LocalRevealedRow.current ?: remember { RevealedRow() }
-    val touch = remember { TouchElsewhere() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var menuOpen by remember(id) { mutableStateOf(false) }
     var menuAt by remember(id) { mutableStateOf(IntOffset.Zero) }
@@ -276,7 +264,7 @@ internal fun SwipeRow(
             .clipToBounds()
             .testTag("compact-post-$id")
             .onSizeChanged { size = it }
-            .closingRevealed(rows, id, touch)
+            .touchedRow(rows, id)
             .anchoredDraggable(
                 state = state,
                 orientation = Orientation.Horizontal,
@@ -303,7 +291,7 @@ internal fun SwipeRow(
             Modifier.offset { IntOffset(state.shift.roundToInt(), 0) },
             {
                 when {
-                    touch.closed -> Unit
+                    rows.closing -> Unit
                     state.shift != 0f -> close()
                     else -> onOpen?.invoke()
                 }

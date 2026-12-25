@@ -191,24 +191,18 @@ fun PostItem(
                 }
             }
         }
-        when {
-            !compact -> body(input.fillMaxWidth().then(if (onOpen != null) Modifier.onTaps(onOpen) else Modifier), null)
-
-            // A post whose content is hidden has no actions, as its row of actions is hidden with it.
-            swipe != null && shown -> SwipeRow(post.id, swipe, onOpen, input.fillMaxWidth()) { row, tap, press, more ->
+        // A post whose content is hidden has no actions, as its row of actions is hidden with it.
+        val revealing = swipe.takeIf { compact && shown }
+        if (revealing != null) {
+            SwipeRow(post.id, revealing, onOpen, input.fillMaxWidth()) { row, tap, press, more ->
                 body(Modifier.fillMaxWidth().then(row).onTaps(tap, press), more)
             }
-
-            else -> {
-                val rows = LocalRevealedRow.current
-                val touch = remember { TouchElsewhere() }
-                val taps = if (onOpen != null) Modifier.onTaps({ if (!touch.closed) onOpen() }) else Modifier
-                body(
-                    input.fillMaxWidth().testTag("compact-post-${post.id}").closingRevealed(rows, post.id, touch)
-                        .then(taps),
-                    null,
-                )
-            }
+        } else {
+            // The touch that closes the revealed row of the list does not open the post it is on.
+            val rows = LocalRevealedRow.current
+            val taps = if (onOpen != null) Modifier.onTaps({ if (rows?.closing != true) onOpen() }) else Modifier
+            val tag = if (compact) Modifier.testTag("compact-post-${post.id}") else Modifier
+            body(input.fillMaxWidth().then(tag).then(taps), null)
         }
     }
 }

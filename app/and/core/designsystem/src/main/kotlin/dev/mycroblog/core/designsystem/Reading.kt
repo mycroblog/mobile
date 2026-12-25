@@ -1,5 +1,7 @@
 package dev.mycroblog.core.designsystem
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -46,7 +50,7 @@ fun ReadingList(
     content: LazyListScope.() -> Unit,
 ) {
     val padding = remember(contentPadding) { ReadingPadding(contentPadding) }
-    // A scroll closes the row whose actions a swipe revealed.
+    // A scroll, and a touch anywhere else in the list, closes the row whose actions a swipe revealed.
     val revealed = remember { RevealedRow() }
     LaunchedEffect(state, revealed) {
         snapshotFlow { state.isScrollInProgress }.collect { scrolling -> if (scrolling) revealed.id = null }
@@ -58,7 +62,7 @@ fun ReadingList(
                 padding.side = if (constraints.hasBoundedWidth) sideOf(constraints.maxWidth.toDp()) else 0.dp
                 val list = measurable.measure(constraints)
                 layout(list.width, list.height) { list.place(0, 0) }
-            },
+            }.closingRevealed(revealed),
             state = state,
             contentPadding = padding,
             verticalArrangement = verticalArrangement,
@@ -68,12 +72,34 @@ fun ReadingList(
 }
 
 /**
- * The one row of a list whose actions a swipe revealed, by its [id]. Revealing another row, a touch on another row, or a
- * scroll of the list closes it.
+ * The one row of a list whose actions a swipe revealed, by its [id]. Revealing another row, a touch anywhere else in
+ * the list, or a scroll of the list closes it.
  */
 @Stable
 class RevealedRow {
     var id: String? by mutableStateOf(null)
+
+    /** The row that the touch going on started on, which the row says itself. */
+    internal var touched: String? = null
+
+    /** The touch going on closed the revealed row. That is all a tap of it does to the row it is on. */
+    var closing: Boolean = false
+        internal set
+}
+
+/**
+ * Has a touch that starts anywhere in the list but on its revealed row close that row. The touch is left to what it is
+ * on: a scroll, a link or a button still takes it.
+ */
+private fun Modifier.closingRevealed(rows: RevealedRow): Modifier = pointerInput(rows) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        rows.touched = null
+        // The rows are told of a touch after the list and before its main pass: by then the one it is on has said so.
+        awaitPointerEvent(PointerEventPass.Main)
+        rows.closing = rows.id != null && rows.touched != rows.id
+        if (rows.closing) rows.id = null
+    }
 }
 
 /** The revealed row of the list around a row. A row outside of a list keeps its own. */
