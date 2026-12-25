@@ -12,6 +12,7 @@ import dev.mycroblog.core.model.RoomEvent
 import dev.mycroblog.core.model.RoomExit
 import dev.mycroblog.core.model.RoomGrant
 import dev.mycroblog.core.model.RoomJoin
+import dev.mycroblog.core.model.RoomMember
 import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.VoiceFailure
 import dev.mycroblog.core.model.VoiceMediaFactory
@@ -117,6 +118,9 @@ class VoiceSession internal constructor(
     var processing by mutableStateOf(VoiceProcessing())
         private set
     private var interrupted by mutableStateOf(false)
+
+    /** Whether the microphone of [person] is on, or null while no state of the call told it. */
+    internal fun microphone(person: RoomMember): Boolean? = if (connected) person.id in live else null
 
     /** The room is not left, and its connection is made again. */
     val reconnecting get() = connected && (interrupted || sound.reconnecting)

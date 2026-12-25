@@ -68,9 +68,10 @@ struct VoiceControls: View {
             if model.startingToSpeak {
                 Button {
                 } label: {
-                    ProgressView()
+                    ProgressView().accessibilityHidden(true)
                 }
                 .accessibilityLabel("Become a Speaker")
+                .accessibilityValue("In progress")
                 .disabled(true)
             } else if me?.speaker == true {
                 Button(

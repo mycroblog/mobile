@@ -394,7 +394,6 @@ struct VoiceCallTests {
         let calls = VoiceCalls()
         let (api, engine) = (TestVoiceService(), TestVoiceMedia())
         let call = try await joined(api, engine, calls: calls)
-        #expect(call.unmuted.isEmpty)
         call.receive(
             .state(room(speaker: true, sessions: true, microphones: ["peer": true])), session: "session")
         #expect(call.unmuted == ["peer"])
@@ -407,6 +406,19 @@ struct VoiceCallTests {
             .state(room(speaker: true, sessions: true, microphones: ["peer": true])), session: "session")
         #expect(call.unmuted == ["peer"])
         call.stop(notify: false)
+    }
+
+    @Test func noMicrophoneIsToldBeforeTheFirstState() async throws {
+        let calls = VoiceCalls()
+        let (api, engine) = (TestVoiceService(), TestVoiceMedia())
+        let call = VoiceModel(service: api, account: account, calls: calls, factory: { engine })
+        try await call.enter { entry() }
+        let state = room(speaker: true, sessions: true, microphones: ["peer": true])
+        #expect(state.people.map { call.microphone(of: $0) } == [nil, nil])
+        call.receive(.state(state), session: "session")
+        #expect(state.people.map { call.microphone(of: $0) } == [false, true])
+        call.stop(notify: false)
+        #expect(calls.current == nil)
     }
 
     @Test func aStateWithoutMicrophonesKeepsWhatTheEventsTold() async throws {

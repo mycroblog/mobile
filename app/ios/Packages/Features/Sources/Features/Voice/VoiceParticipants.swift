@@ -29,17 +29,13 @@ private struct SpeakerTile: View {
     let model: VoiceModel
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 72
 
-    private var unmuted: Bool {
-        member.id == model.account.accountID ? model.mic : model.unmuted.contains(member.id)
-    }
-
     var body: some View {
         VStack(spacing: 4) {
             Avatar(url: member.account.avatar)
                 .frame(width: size, height: size)
                 .modifier(TalkingRing(talking: model.talking.contains(member.id)))
                 .overlay(alignment: .bottomTrailing) {
-                    if model.join != nil {
+                    if let unmuted = model.microphone(of: member) {
                         Image(systemName: unmuted ? "mic.fill" : "mic.slash.fill")
                             .font(.caption)
                             .padding(5)

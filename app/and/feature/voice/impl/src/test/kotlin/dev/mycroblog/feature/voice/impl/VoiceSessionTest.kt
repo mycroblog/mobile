@@ -534,12 +534,15 @@ class VoiceSessionTest {
 
     @Test
     fun aStateSetsTheMicrophonesAndALaterEventChangesThem() = runTest {
+        api.sendState = false
         val session = active.start(user.context, "room", null)
         runCurrent()
-        assertTrue(session.live.isEmpty())
+        val (me, peer) = api.told(speaker = true).people
+        assertEquals(null, session.microphone(peer))
         val state = RoomEvent.State(api.told(speaker = true, microphones = setOf("peer")))
         api.emit(state)
         assertEquals(setOf("peer"), session.live)
+        assertEquals(listOf(false, true), listOf(me, peer).map(session::microphone))
         api.emit(RoomEvent.Microphone("peer", false))
         assertTrue(session.live.isEmpty())
         // What changed while the stream was away comes with its first state.
