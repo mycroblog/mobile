@@ -71,6 +71,9 @@ interface VoiceMedia {
     /** Called before audio is suspended for a transient interruption. */
     fun interrupted(action: () -> Unit)
 
+    /** Called when an active capture turns out to record nothing, or stops by an error. */
+    fun unrecorded(action: () -> Unit)
+
     /** Returns whether capture is active. A refused unmute leaves the call listening. */
     fun microphone(enabled: Boolean): Boolean
 
