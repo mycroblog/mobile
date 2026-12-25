@@ -1,6 +1,6 @@
 # Swipe to reveal on a row (checked 2026-12-25; foundation/ui 1.13.0, material3 1.5.0)
 
-F = https://dl.google.com/android/maven2/androidx/compose/foundation/foundation-android/1.13.0/foundation-android-1.13.0-sources.jar
+F = <https://dl.google.com/android/maven2/androidx/compose/foundation/foundation-android/1.13.0/foundation-android-1.13.0-sources.jar>
 
 - `AnchoredDraggableState(initialValue[, anchors])` + `Modifier.anchoredDraggable(state, orientation, ..., flingBehavior)` are current; threshold constructors, `confirmValueChange`, `settle(velocity)`, `progress`, `startDragImmediately` deprecated; thresholds go to `AnchoredDraggableDefaults.flingBehavior(state, positionalThreshold, animationSpec)` [F AnchoredDraggable.kt]
 - anchoredDraggable without `reverseDirection` reverses in RTL when horizontal; `Modifier.offset { }` also mirrors -> keep anchors and offset logical [F; foundation-layout 1.13.0 Offset.kt]
