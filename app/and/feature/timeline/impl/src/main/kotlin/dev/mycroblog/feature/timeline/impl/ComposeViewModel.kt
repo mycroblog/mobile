@@ -1,11 +1,14 @@
 package dev.mycroblog.feature.timeline.impl
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.insert
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -43,6 +46,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -114,6 +118,9 @@ class ComposeViewModel @AssistedInject constructor(
 
     /** Whether the autosave has started its request, so that its answer says what the server holds. */
     private var saving = false
+
+    /** Holds pasted content while its images are copied: the right to read them can end with the content object. */
+    private val grants = mutableListOf<Any>()
     private var requestKey = UUID.randomUUID().toString()
 
     /** What the editor started from, or null when it opened with a draft that was kept earlier. */
@@ -129,9 +136,8 @@ class ComposeViewModel @AssistedInject constructor(
     val language: String?
         get() = draft?.language.chosenLanguage() ?: if (editing) null else defaults.language
 
-    /** The text of the draft with its cursor. */
-    var body by mutableStateOf(TextFieldValue())
-        private set
+    /** The text field of the draft's text. [draft] follows it, and [takeText] makes it do so at once. */
+    val body = TextFieldState()
     private var replyId by mutableStateOf(key.replyId)
     val replying get() = replyId != null
 
@@ -196,6 +202,7 @@ class ComposeViewModel @AssistedInject constructor(
 
     init {
         load()
+        viewModelScope.launch { snapshotFlow { body.text.toString() }.collect { takeText() } }
     }
 
     fun load() {
@@ -338,7 +345,9 @@ class ComposeViewModel @AssistedInject constructor(
     private fun start(value: PostDraft, from: PostDraft?, target: TimelinePost? = null) {
         original = from
         draft = value
-        body = TextFieldValue(value.text, TextRange(value.text.length))
+        body.setTextAndPlaceCursorAtEnd(value.text)
+        // Undo must not bring back what the field held before this draft.
+        body.undoState.clearHistory()
         if (value.quotedStatusId != null) findQuote(target)
     }
 
@@ -433,23 +442,36 @@ class ComposeViewModel @AssistedInject constructor(
         }
     }
 
-    /** The text field changed: its text, or only its cursor. */
-    fun type(value: TextFieldValue) {
-        val current = draft ?: return
-        if (finishing || closed) return
-        body = value
-        if (value.text != current.text) edit(current.copy(text = value.text))
+    /** Brings what the field holds into the draft. Whatever sends, saves or compares the draft calls this first. */
+    private fun takeText() {
+        draft?.let(::edit)
     }
 
     /** Puts [text] in the place of the selection. */
-    fun insert(text: String) = type(body.inserted(text))
+    fun insert(text: String) = write { inserted(text) }
 
+    /** Puts the selection between [before] and [after]. */
+    fun wrap(before: String, after: String) = write { wrapped(before, after) }
+
+    private fun write(change: TextFieldState.() -> Unit) {
+        if (draft == null || finishing || closed) return
+        body.change()
+        takeText()
+    }
+
+    /**
+     * Replaces the draft with [value], a changed copy of [draft]. Its text goes into the field only where it differs from
+     * that of [draft]: the field can already hold newer typing than the copy.
+     */
     fun edit(value: PostDraft) {
-        if (finishing || closed || value == draft) return
-        if (value.text != body.text) body = TextFieldValue(value.text, TextRange(value.text.length))
+        if (finishing || closed) return
+        val typed = body.text.toString()
+        val next = if (value.text == draft?.text) value.copy(text = typed) else value
+        if (next == draft) return
+        if (next.text != typed) body.setTextAndPlaceCursorAtEnd(next.text)
         requestKey = UUID.randomUUID().toString()
         preview = null
-        draft = value
+        draft = next
         keep()
         scheduleAutosave()
     }
@@ -494,7 +516,25 @@ class ComposeViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Adds pasted [images] in their order: to the attachments of a post, or into the text of an article. They wait for
+     * the work that runs. [grant] is what the right to read them lasts with, and is held until they are copied.
+     */
+    fun paste(images: List<String>, grant: Any) {
+        grants += grant
+        viewModelScope.launch {
+            while (true) (work ?: break).join()
+            when {
+                draft?.article != null -> insertImages(images)
+                draft?.poll != null -> notice = R.string.compose_poll_media
+                else -> attach(images)
+            }
+            work?.join()
+        }.invokeOnCompletion { grants.removeAll { it === grant } }
+    }
+
     fun previewArticle() = wait(R.string.drafts_failed) {
+        takeText()
         preview = server.preview(context, checkNotNull(draft))
     }
 
@@ -502,9 +542,12 @@ class ComposeViewModel @AssistedInject constructor(
         preview = null
     }
 
-    fun insertImage(uri: String) = wait(R.string.compose_attach_error) {
-        val id = server.insertImage(context, outbox.importMedia(context, uri))
-        insert("\n\n![](media:$id)\n\n")
+    /** Puts the images of [uris] into the text at the cursor, in their order. */
+    fun insertImages(uris: List<String>) = wait(R.string.compose_attach_error) {
+        for (uri in uris) {
+            val id = server.insertImage(context, outbox.importMedia(context, uri))
+            insert("\n\n![](media:$id)\n\n")
+        }
     }
 
     /** Drops the changes and continues with the draft as the server has it. */
@@ -553,6 +596,9 @@ class ComposeViewModel @AssistedInject constructor(
         autosave = viewModelScope.launch {
             delay(AUTOSAVE_PAUSE)
             previous?.join()
+            // Typing that the draft did not have yet cancels this save and starts the pause again.
+            takeText()
+            ensureActive()
             saving = true
             try {
                 saveOnServer(checkNotNull(draft))
@@ -599,6 +645,7 @@ class ComposeViewModel @AssistedInject constructor(
     /** Closes the editor at once when it holds nothing, and asks what to do with it otherwise. */
     fun close() {
         if (finishing || closed) return
+        takeText()
         if (!changed) {
             loading?.cancel()
             work?.cancel()
@@ -637,6 +684,7 @@ class ComposeViewModel @AssistedInject constructor(
 
     /** Sends the draft: publishes it, schedules it, or replaces the post that it edits. */
     fun send() {
+        takeText()
         problem?.let {
             notice = it.message
             return
@@ -676,6 +724,7 @@ class ComposeViewModel @AssistedInject constructor(
     /** Ends the editor with one local write. A send and the last keystroke must not race and bring the draft back. */
     private fun finish(@StringRes message: Int, block: suspend () -> Unit) {
         if (finishing || closed || draft == null) return
+        takeText()
         finishing = true
         loading?.cancel()
         work?.cancel()
@@ -713,17 +762,20 @@ internal fun PostDraft.savedAs(sent: PostDraft, stored: ServerDraft): PostDraft 
     },
 )
 
-/** The field with [text] in the place of the selection, and the cursor after it. */
-internal fun TextFieldValue.inserted(text: String): TextFieldValue = TextFieldValue(
-    this.text.replaceRange(selection.min, selection.max, text),
-    TextRange(selection.min + text.length),
-)
+/** Puts [text] in the place of the selection, and the cursor after it. */
+internal fun TextFieldState.inserted(text: String) = edit {
+    val start = selection.min
+    replace(start, selection.max, text)
+    selection = TextRange(start + text.length)
+}
 
-/** The field with the selection between [before] and [after], and still selected. */
-internal fun TextFieldValue.wrapped(before: String, after: String): TextFieldValue = TextFieldValue(
-    text.replaceRange(selection.min, selection.max, before + text.substring(selection.min, selection.max) + after),
-    TextRange(selection.min + before.length, selection.max + before.length),
-)
+/** Puts the selection between [before] and [after], and keeps it selected. */
+internal fun TextFieldState.wrapped(before: String, after: String) = edit {
+    val (start, end) = selection.min to selection.max
+    insert(end, after)
+    insert(start, before)
+    selection = TextRange(start + before.length, end + before.length)
+}
 
 /** Local and unlisted have different audiences. A reply can narrow either one to followers or mentions. */
 internal fun replyAudiences(original: PostVisibility): List<PostVisibility> = original.audiences()

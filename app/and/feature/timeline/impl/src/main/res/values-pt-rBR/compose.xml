@@ -25,4 +25,5 @@
     <string name="compose_queue_error">Não foi possível atualizar a caixa de saída.</string>
     <string name="compose_attach_error">Não foi possível anexar o arquivo. Escolha uma imagem, um vídeo ou um arquivo de áudio.</string>
     <string name="compose_max">Um post pode ter até quatro anexos.</string>
+    <string name="compose_poll_media">Não é possível adicionar mídia a um post com enquete.</string>
 </resources>

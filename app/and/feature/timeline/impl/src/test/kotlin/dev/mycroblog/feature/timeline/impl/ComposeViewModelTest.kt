@@ -1,6 +1,7 @@
 package dev.mycroblog.feature.timeline.impl
 
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import dev.mycroblog.core.model.Accounts
 import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.ArticlePreview
@@ -83,10 +84,16 @@ class ComposeViewModelTest {
         }
     }
 
+    /** Types [text] into the field, which tells the editor as the running app does. */
+    private fun ComposeViewModel.type(text: String) {
+        body.setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
     @Test
     fun aNewPostOpensBeforeTheServerAnswersAndTakesItsDefaultsLater() = editing { editor ->
         assertEquals(PostVisibility.PRIVATE, editor.draft?.visibility)
-        editor.type(TextFieldValue("Hello"))
+        editor.type("Hello")
         composer.answer.complete(PostingDefaults(visibility = PostVisibility.UNLISTED, language = "ja"))
         assertEquals("Hello", editor.draft?.text)
         assertEquals(PostVisibility.UNLISTED, editor.draft?.visibility)
@@ -99,7 +106,7 @@ class ComposeViewModelTest {
         assertTrue(editor.board)
         assertFalse(editor.mayWriteArticle)
         assertEquals("party", editor.draft?.eventId)
-        editor.type(TextFieldValue("Bring cake"))
+        editor.type("Bring cake")
         assertEquals("Bring cake", outbox.drafts["board:party:null"]?.text)
         editor.send()
         assertTrue(editor.closed)
@@ -132,7 +139,7 @@ class ComposeViewModelTest {
     @Test
     fun closingWithTextAsksAndKeepsOrDeletesTheDraft() {
         editing { editor ->
-            editor.type(TextFieldValue("Hello"))
+            editor.type("Hello")
             editor.close()
             assertEquals(Leaving.DRAFT, editor.leaving)
             assertFalse(editor.closed)
@@ -141,7 +148,7 @@ class ComposeViewModelTest {
             assertEquals("Hello", outbox.drafts[null]?.text)
         }
         editing { editor ->
-            assertEquals("Hello", editor.body.text)
+            assertEquals("Hello", editor.body.text.toString())
             editor.close()
             editor.leave(keep = false)
             assertTrue(editor.closed)
@@ -154,7 +161,7 @@ class ComposeViewModelTest {
         editor.send()
         assertEquals(DraftProblem.EMPTY.message, editor.notice)
         assertTrue(outbox.queue.isEmpty())
-        editor.type(TextFieldValue("Hello"))
+        editor.type("Hello")
         editor.send()
         assertTrue(editor.closed)
         assertEquals("Hello" to Delivery(), outbox.queue.single())
@@ -162,7 +169,7 @@ class ComposeViewModelTest {
 
     @Test
     fun aRequestThatNeverEndsHoldsUpNeitherSendingNorLeaving() = editing { editor ->
-        editor.type(TextFieldValue("Hello"))
+        editor.type("Hello")
         outbox.importing = { awaitCancellation() }
         editor.attach(listOf("content://photo"))
         assertTrue(editor.work != null)
@@ -200,7 +207,7 @@ class ComposeViewModelTest {
         assertTrue(editor.autoSaved)
         assertEquals("stored", editor.draft?.serverDraftId)
         assertEquals("v1", editor.draft?.serverVersion)
-        editor.type(TextFieldValue("Body, longer"))
+        editor.type("Body, longer")
         assertFalse(editor.autoSaved)
         advanceUntilIdle()
         assertEquals("v2", editor.draft?.serverVersion)
@@ -225,7 +232,7 @@ class ComposeViewModelTest {
             ServerDraft("draft", PostDraft("Old", serverVersion = "v1", serverDraftId = "draft"), null, 0, null, null)
         server.read = { stored }
         editing(ComposeKey(origin, "me", serverDraftId = "draft")) { editor ->
-            editor.type(TextFieldValue("New"))
+            editor.type("New")
             advanceUntilIdle()
             assertTrue(server.saved.isEmpty())
             editor.close()
@@ -240,8 +247,8 @@ class ComposeViewModelTest {
         server.source = PostDraft("Old", visibility = PostVisibility.PUBLIC, editedPostId = "post")
         editing(ComposeKey(origin, "me", editPostId = "post")) { editor ->
             assertTrue(editor.editing)
-            assertEquals("Old", editor.body.text)
-            editor.type(TextFieldValue("New"))
+            assertEquals("Old", editor.body.text.toString())
+            editor.type("New")
             editor.close()
             assertEquals(Leaving.CHANGES, editor.leaving)
             editor.stay()

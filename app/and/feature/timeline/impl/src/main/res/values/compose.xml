@@ -26,4 +26,5 @@
     <string name="compose_queue_error">Could not update the outbox.</string>
     <string name="compose_attach_error">Could not attach the file. Choose an image, video or audio file.</string>
     <string name="compose_max">A post can have up to four attachments.</string>
+    <string name="compose_poll_media">Media can’t be added to a post with a poll.</string>
 </resources>

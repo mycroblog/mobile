@@ -1,9 +1,9 @@
 package dev.mycroblog.feature.timeline.impl
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntSize
 import dev.mycroblog.core.designsystem.languageChoices
 import dev.mycroblog.core.model.ArticleDraft
@@ -94,9 +94,10 @@ class ComposerFunctionsTest {
     @Test
     fun attachmentsMoveAndTextWraps() {
         assertEquals(listOf("b", "a", "c"), listOf("a", "b", "c").moved(0, 1))
-        val field = TextFieldValue("one two", TextRange(4, 7))
-        assertEquals(TextFieldValue("one **two**", TextRange(6, 9)), field.wrapped("**", "**"))
-        assertEquals(TextFieldValue("one !", TextRange(5)), field.inserted("!"))
+        fun changed(change: TextFieldState.() -> Unit) =
+            TextFieldState("one two", TextRange(4, 7)).apply(change).let { it.text.toString() to it.selection }
+        assertEquals("one **two**" to TextRange(6, 9), changed { wrapped("**", "**") })
+        assertEquals("one !" to TextRange(5), changed { inserted("!") })
         assertEquals("hello @bob@there.example", "@bob hello @bob@there.example".withoutRecipient("@bob"))
     }
 
