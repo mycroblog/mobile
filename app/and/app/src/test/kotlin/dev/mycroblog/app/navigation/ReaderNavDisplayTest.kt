@@ -16,7 +16,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import dev.mycroblog.core.designsystem.LocalReduceMotion
@@ -61,6 +63,25 @@ class ReaderNavDisplayTest {
     }
 
     @Test
+    fun anOpenScreenFollowsWhatTheRootHandsItAndKeepsItsState() {
+        var offer by mutableStateOf<String?>("offer")
+        var opened = 0
+        compose.setContent {
+            val provider = entryProvider<String> { listEntry(offer) { ++opened } }
+            val entries = rememberDecoratedNavEntries(
+                backStack = listOf("list"),
+                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+                entryProvider = rememberCurrentEntries(provider),
+            )
+            ReaderNavDisplay(entries, switched = { false }, onBack = {})
+        }
+        compose.onNodeWithText("offer").assertExists()
+        compose.runOnIdle { offer = null }
+        compose.onNodeWithText("offer").assertDoesNotExist()
+        compose.onNodeWithText("visit 1").assertExists()
+    }
+
+    @Test
     @Config(qualifiers = "w1280dp-h800dp")
     fun aWideWindowShowsAThreadOverItsListAndBackReturnsToThePlaceInIt() {
         val stack = mutableStateListOf("list")
@@ -92,5 +113,14 @@ class ReaderNavDisplayTest {
         compose.runOnIdle { stack.removeAt(stack.lastIndex) }
         compose.onNodeWithText("row 40").assertIsDisplayed()
         compose.runOnIdle { assertEquals(40 to 7, rows.firstVisibleItemIndex to rows.firstVisibleItemScrollOffset) }
+    }
+
+    /** As the features do: outside the root, where a value is the one of the call. */
+    private fun EntryProviderScope<String>.listEntry(offer: String?, open: () -> Int) {
+        entry("list") {
+            val visit = rememberSaveable { open() }
+            Text("visit $visit")
+            if (offer != null) Text(offer)
+        }
     }
 }
