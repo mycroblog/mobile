@@ -92,6 +92,31 @@ class NavigationLayoutTest {
     }
 
     @Test
+    fun aLaunchOpensTheFirstPlaceUnlessAScreenIsOpen() {
+        fun restored(more: Boolean = false) = RootNavigationState(
+            TopLevelDestination.entries.associateWith { NavBackStack<NavKey>(it.key) },
+            NavBackStack<NavKey>(MoreKey),
+            mutableStateOf(TopLevelDestination.HOME),
+            mutableStateOf(more),
+            mutableStateOf(null),
+            mutableStateOf(true),
+            mutableStateOf(resolve(NavigationOrder(listOf("local", "home"), listOf("settings")))),
+        )
+        for (more in listOf(false, true)) {
+            val state = restored(more)
+            state.launch()
+            assertEquals(TopLevelDestination.LOCAL, state.selected)
+            assertFalse(state.showingMore)
+            assertFalse(state.switched)
+        }
+        val reading = restored()
+        reading.navigate(ProfileFeedKey(SocialKind.FOLLOW_REQUESTS))
+        reading.launch()
+        assertEquals(TopLevelDestination.HOME, reading.selected)
+        assertEquals(2, reading.shownStacks.last().size)
+    }
+
+    @Test
     fun movingBetweenDestinationsIsToldFromMovingInOneAndLeavesTheirBarsAsTheyAre() {
         val layout = resolve()
         val state = RootNavigationState(

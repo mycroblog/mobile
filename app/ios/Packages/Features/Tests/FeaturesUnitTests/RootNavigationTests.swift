@@ -173,6 +173,20 @@ struct RootNavigationTests {
         #expect(order.layout(compact: true, offered: [], metadata: server, signedIn: false).bar == [.events])
     }
 
+    @Test func aLaunchOpensTheFirstPlaceUnlessAScreenIsOpen() {
+        let layout = NavigationLayout(bar: [.localTimeline, .home], menu: [.settings, .events])
+        let home = RootNavigation(selection: .destination(.home), overflowDestination: .events)
+        let launched = home.launched(in: layout, hasOpenScreen: false)
+        #expect(launched.selection == .destination(.localTimeline))
+        #expect(launched.overflowDestination == .events)
+        #expect(home.launched(in: layout, hasOpenScreen: true) == home)
+        #expect(
+            RootNavigation(selection: .overflowList).launched(in: layout, hasOpenScreen: false).selection
+                == .destination(.localTimeline))
+        let allInMenu = NavigationLayout(bar: [], menu: [.localTimeline, .home])
+        #expect(home.launched(in: allInMenu, hasOpenScreen: false).overflowDestination == .localTimeline)
+    }
+
     @Test func theLastReaderCanBeMovedIntoMoreOrHiddenWhileOpen() {
         let allInMore = NavigationLayout(bar: [], menu: [.localTimeline, .notifications, .settings])
         var window = RootNavigation(selection: .destination(.localTimeline)).resolved(in: allInMore)

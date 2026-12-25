@@ -11,6 +11,8 @@ import SwiftUI
 public struct RootView: View {
     @SceneStorage("RootView.socialPaths") private var socialPaths = SocialPaths()
     @SceneStorage("RootView.navigation") private var savedNavigation: String?
+    /// The launch of the app that `savedNavigation` was last shown in.
+    @SceneStorage("RootView.launch") private var shownLaunch = ""
     @State private var switchingAccounts = false
     @State private var accountChoice: AccountChoice?
     @Environment(\.scenePhase) private var scenePhase
@@ -76,10 +78,29 @@ public struct RootView: View {
     private var navigation: RootNavigation {
         get {
             let order = layout
-            let saved = savedNavigation.flatMap(RootNavigation.init(rawValue:))
-            return (saved ?? RootNavigation(selection: .destination(order.first))).resolved(in: order)
+            let start = RootNavigation(selection: .destination(order.first))
+            guard let saved = savedNavigation.flatMap(RootNavigation.init(rawValue:)) else {
+                return start.resolved(in: order)
+            }
+            if shownLaunch == session.launch { return saved.resolved(in: order) }
+            return saved.launched(in: order, hasOpenScreen: hasOpenScreen(over: saved.selection))
         }
-        nonmutating set { savedNavigation = newValue.rawValue }
+        nonmutating set {
+            savedNavigation = newValue.rawValue
+            shownLaunch = session.launch
+        }
+    }
+
+    private func hasOpenScreen(over selection: RootSelection) -> Bool {
+        guard let context = shownContext, case .destination(let destination) = selection else { return false }
+        return readerNavigation(destination, in: context)?.isOpen == true
+            || !socialPaths[context, destination].isEmpty
+    }
+
+    /// Keeps where this launch opened, so that closing the screen it restored does not move the window.
+    private func settleLaunch() {
+        guard shownLaunch != session.launch else { return }
+        if savedNavigation != nil { navigation = navigation } else { shownLaunch = session.launch }
     }
 
     private func badge(_ destination: TopLevelDestination) -> Int {
@@ -383,6 +404,7 @@ public struct RootView: View {
             isLookingUpAServer = !isClosed
         }
         .onChange(of: shownContext, initial: true) { openStartScreen() }
+        .onAppear(perform: settleLaunch)
         .onAppear(perform: restoreServerLookup)
         .onAppear(perform: dropRemovedContexts)
         .onChange(of: openScreens) { _, open in if let shownContext { window.screens.keep(open, in: shownContext) } }

@@ -28,6 +28,15 @@ struct RootNavigation: Hashable, Sendable, RawRepresentable {
         return resolved
     }
 
+    /// Where a launch of the app opens a window that shows this: at the first place of the order, unless a screen is
+    /// open over the destination, which the person returns to.
+    func launched(in layout: NavigationLayout, hasOpenScreen: Bool) -> Self {
+        let restored = resolved(in: layout)
+        if hasOpenScreen, restored.selection == selection { return restored }
+        return Self(selection: .destination(layout.first), overflowDestination: overflowDestination)
+            .resolved(in: layout)
+    }
+
     func tab(in layout: NavigationLayout) -> RootSelection {
         let current = resolved(in: layout)
         if case .destination(let value) = current.selection, layout.bar.contains(value) { return .destination(value) }

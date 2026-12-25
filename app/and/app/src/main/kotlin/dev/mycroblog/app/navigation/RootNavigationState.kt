@@ -159,6 +159,15 @@ class RootNavigationState(
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
+    /**
+     * Opens the first destination when the app starts, unless a screen that was open over another one is restored, which
+     * the reader returns to.
+     */
+    fun launch() {
+        if (showingMore || stacks.getValue(selected).size == 1) select(layout.start)
+        switched = false
+    }
+
     /** Opens the first available destination after choosing a server or signing in. */
     fun showStart() {
         val stack = stacks.getValue(selected)
@@ -203,10 +212,15 @@ class RootNavigationState(
 
 /**
  * The root's navigation state, saved across configuration changes and process death as keys, for the navigation bar's
- * layout when [barLayout] and the rail's otherwise, using the resolved [layout].
+ * layout when [barLayout] and the rail's otherwise, using the resolved [layout]. The app starts with it when
+ * [launching] says so, which is asked once.
  */
 @Composable
-fun rememberRootNavigationState(barLayout: Boolean, layout: NavigationLayout): RootNavigationState {
+fun rememberRootNavigationState(
+    barLayout: Boolean,
+    layout: NavigationLayout,
+    launching: () -> Boolean,
+): RootNavigationState {
     val stacks = TopLevelDestination.entries.associateWith { rememberNavBackStack(it.key) }
     val moreStack = rememberNavBackStack(MoreKey)
     val selected = rememberSaveable { mutableStateOf(layout.start) }
@@ -216,5 +230,6 @@ fun rememberRootNavigationState(barLayout: Boolean, layout: NavigationLayout): R
     val layoutState = rememberUpdatedState(layout)
     return remember {
         RootNavigationState(stacks, moreStack, selected, showingMore, moreDestination, bar, layoutState)
+            .apply { if (launching()) launch() }
     }
 }

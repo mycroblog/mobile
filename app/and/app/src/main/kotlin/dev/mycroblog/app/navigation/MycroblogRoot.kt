@@ -246,6 +246,7 @@ private fun ContextRoot(
     val state = rememberRootNavigationState(
         barLayout = !windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
         layout = layout,
+        launching = viewModel::launching,
     )
     var waitingForServer by rememberSaveable { mutableStateOf(shown.navigation == null && shown.context != null) }
     LaunchedEffect(layout, state.barLayout, shown.navigation != null) {
@@ -464,6 +465,7 @@ private fun ContextRoot(
             }
         })
     }
+    val currentEntries = rememberCurrentEntries(entryProvider)
     // Each back stack keeps the saved state and the ViewModels of its entries while another one is shown.
     val entries = (state.stacks.values + listOf(state.moreStack)).associateWith { stack ->
         rememberDecoratedNavEntries(
@@ -473,7 +475,7 @@ private fun ContextRoot(
                 rememberViewModelStoreNavEntryDecorator(),
                 rowDialogs,
             ),
-            entryProvider = entryProvider,
+            entryProvider = currentEntries,
         )
     }
 

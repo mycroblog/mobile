@@ -5,11 +5,23 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import dev.mycroblog.core.designsystem.LocalReduceMotion
+
+/**
+ * An entry provider whose entries show what [provider] gives now. A back stack keeps the entries of its keys for as long
+ * as the keys are the same, and with them every value that the provider had when it made them.
+ */
+@Composable
+internal fun <T : Any> rememberCurrentEntries(provider: (T) -> NavEntry<T>): (T) -> NavEntry<T> {
+    val current = rememberUpdatedState(provider)
+    return remember { { key -> NavEntry(navEntry = current.value(key)) { current.value(it).Content() } } }
+}
 
 /**
  * The screens of [entries], moving by their relation: [switched] tells a move to another destination from one deeper or
