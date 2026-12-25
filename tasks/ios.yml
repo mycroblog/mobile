@@ -57,7 +57,13 @@ tasks:
     desc: Lint the Swift, refuse a layout by device or a dependency against the direction, build each package on its own, and build the app
     platforms: [darwin]
     failfast: false
-    deps: [lint, layout, dependencies, imports, packages, build]
+    deps: [static, packages, build]
+
+  static:
+    desc: Check the Swift without building it - its format, the layout rule, the dependency direction and the imports
+    platforms: [darwin]
+    failfast: false
+    deps: [lint, layout, dependencies, imports]
 
   lint:
     desc: Fail when the hand-written Swift is not formatted as .swift-format says (swift format lint), naming task ios:format

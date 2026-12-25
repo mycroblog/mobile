@@ -27,14 +27,20 @@ run_cleanups() {
 }
 trap run_cleanups EXIT
 
+# Every check says how long it took, so that a slow one is seen where it runs.
+CHECK="${1:-}"
+report_time() { printf 'time: %s took %s s\n' "$CHECK" "$SECONDS" >&2; }
+on_exit report_time
+
 # Runs the rest under the compile seat, described by $1, and gives the seat back after. A check that holds the device
 # seat may compile; one that holds the compile seat never waits for the device (take_device), so none wait in a circle.
 compiling() {
-  local what="$1" status=0 start=$SECONDS
+  local what="$1" status=0 start=$SECONDS taken
   shift
   "$SLOT" take compile $$ "$what"
+  taken=$SECONDS
   COMPILING=1 "$@" || status=$?
-  printf 'compile: %s took %s s (including seat wait)\n' "$what" "$(( SECONDS - start ))" >&2
+  printf 'compile: %s took %s s, after %s s of waiting for the seat\n' "$what" "$(( SECONDS - taken ))" "$(( taken - start ))" >&2
   "$SLOT" release compile $$ || true
   return "$status"
 }
@@ -43,7 +49,9 @@ compiling() {
 # check waits for the device while it holds the compile seat (ADR-0012 §2).
 take_device() {
   [[ -z "${COMPILING:-}" ]] || fail "a check waited for the device seat while it held the compile seat ($1): compile first, then take the device (ADR-0012 §2)."
+  local start=$SECONDS
   "$SLOT" take device $$ "$1"
+  (( SECONDS - start < 2 )) || printf 'device: %s waited %s s for the seat\n' "$1" "$(( SECONDS - start ))" >&2
 }
 
 # Records the booted device <ios:UDID|android:SERIAL> on the device seat, so a taker of a stale seat shuts it down.
@@ -278,7 +286,8 @@ ios_xcodebuild() {
 # package outside its dependencies then fails to build, in a clean build and in an incremental one alike.
 check_ios_packages() {
   local failed=0 pkg
-  for pkg in $(ios_packages); do
+  # IOS_PACKAGES names the packages to build, for scripts/kit check; without it, every package.
+  for pkg in ${IOS_PACKAGES-$(ios_packages)}; do
     (cd "$IOS/Packages/$pkg" && ios_xcodebuild -scheme "$pkg" -derivedDataPath "$IOS_BUILD/packages/$pkg" -quiet) || {
       printf 'check: the package %s does not build on its own: fix the errors above; an unresolved module means it imports a package it does not declare (ADR-0009 §7).\n' "$pkg" >&2
       failed=1
@@ -464,12 +473,17 @@ ios_test_layer() {
 # The unit test target of each package that has one, as <package>:<target>.
 IOS_UNIT_TESTS=(API:APITests AppData:AppDataTests Domain:DomainTests Features:FeaturesUnitTests)
 
+# Whether the layer $1 is to be built and run: IOS_TEST_LAYERS names the layers, for scripts/kit check; without it,
+# every layer.
+ios_layer_wanted() { [[ -z "${IOS_TEST_LAYERS+set}" || " $IOS_TEST_LAYERS " == *" $1 "* ]]; }
+
 # The unit tests of each package of IOS_UNIT_TESTS, each as the layer unit-<package>: the logic, and the tests against
 # shared/fixtures.
 ios_test_unit() {
   local failed=0 entry pkg target
   for entry in "${IOS_UNIT_TESTS[@]}"; do
     pkg="${entry%%:*}" target="${entry#*:}"
+    ios_layer_wanted "unit-$pkg" || continue
     (cd "$IOS/Packages/$pkg" && ios_test_layer "unit-$pkg" -scheme "$pkg" -derivedDataPath "$IOS_BUILD/packages/$pkg" \
       -only-testing:"$target") || failed=1
   done
@@ -488,13 +502,15 @@ ios_test_integration() {
     url="$("$ROOT/scripts/my.sh" url)" || fail "no local my answers: start it with task my:up (task ios:test does)."
   for entry in "${IOS_INTEGRATION_TESTS[@]}"; do
     pkg="${entry%%:*}" target="${entry#*:}"
+    ios_layer_wanted "integration-$pkg" || continue
     # The scheme's unit build includes all its integration targets, too.
-    if [[ "$IOS_TEST_PHASE" == build && " ${IOS_UNIT_TESTS[*]}" == *" $pkg:"* ]]; then continue; fi
+    if [[ "$IOS_TEST_PHASE" == build && " ${IOS_UNIT_TESTS[*]}" == *" $pkg:"* ]] && ios_layer_wanted "unit-$pkg"; then continue; fi
     (cd "$IOS/Packages/$pkg" && TEST_RUNNER_MY_URL="$url" ios_test_layer "integration-$pkg" -scheme "$pkg" \
       -derivedDataPath "$IOS_BUILD/packages/$pkg" -only-testing:"$target") || failed=1
   done
   (( failed == 0 )) || fail "integration tests failed against $url"
   [[ "${1:-}" != packages ]] || return 0
+  ios_layer_wanted integration-keychain || return 0
   # The real-store reader tests and the app-hosted Keychain tests share a scheme.
   [[ "$IOS_TEST_PHASE" == build ]] && check_ios_generate
   TEST_RUNNER_MY_URL="$url" ios_test_layer integration-keychain -project "$IOS/Mycroblog.xcodeproj" \
@@ -505,6 +521,13 @@ ios_test_integration() {
 
 # The unit and integration tests: built first, then run on one simulator under the device seat.
 check_ios_test() {
+  local layer known=" integration-keychain" entry
+  for entry in "${IOS_UNIT_TESTS[@]}"; do known+=" unit-${entry%%:*}"; done
+  for entry in "${IOS_INTEGRATION_TESTS[@]}"; do known+=" integration-${entry%%:*}"; done
+  for layer in ${IOS_TEST_LAYERS-}; do
+    [[ "$known " == *" $layer "* ]] ||
+      fail "no layer $layer of the iOS tests: the layers are$known. A new test target of a package goes in IOS_UNIT_TESTS or IOS_INTEGRATION_TESTS of scripts/check/run.sh."
+  done
   IOS_TEST_PHASE=build
   ios_test_unit
   ios_test_integration
@@ -948,7 +971,10 @@ check_android_resources() {
 
 check_android_test() {
   need_android_sdk "${ANDROID_SDK_PACKAGES[@]}"
-  local url="${MY_URL:-}" tasks=(:core:model:test :core:api:test testDebugUnitTest :core:api:integrationTest :core:data:integrationTest)
+  local url="${MY_URL:-}" tasks=(:core:model:test :core:api:test testDebugUnitTest) module
+  # ANDROID_INTEGRATION names the modules whose integration tests run, for scripts/kit check; without it, both. Gradle
+  # cannot see the server they talk to, so it runs them whenever they are asked for.
+  for module in ${ANDROID_INTEGRATION-:core:api :core:data}; do tasks+=("$module:integrationTest"); done
   [[ -n "$url" ]] || url="$("$ROOT/scripts/my.sh" url)"
   MY_URL="$url" android_gradle "$@" "${tasks[@]}" --continue ||
     fail "Android verification failed. See each failing Gradle task above: assembleDebug/lint belong to android:check, test and integrationTest tasks to android:test."
