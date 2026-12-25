@@ -1,0 +1,9 @@
+# Paste
+
+- SDK 27.3: `pasteDestination(for:action:validator:)`, `copyable`, `cuttable` are iOS 27.0+, not 26; the system enables Paste when the view in focus provides a destination [https://developer.apple.com/documentation/swiftui/view/pastedestination(for:action:validator:), checked 2026-12-26]
+- SDK 27.3 swiftinterface: `onPasteCommand(of: [UTType])` is iOS 27.0+ there, while its web page lists macOS only [https://developer.apple.com/documentation/swiftui/view/onpastecommand(of:perform:)-9s227, checked 2026-12-26]
+- UIPasteboard: content of another app read without user intent (a system control, Command-V) notifies the person; `types`, `hasImages`, `hasStrings`, `numberOfItems`, `canLoadObject` do not; `itemProviders` is not in that list [https://developer.apple.com/documentation/uikit/uipasteboard, checked 2026-12-26]
+- iOS 16+: a programmatic paste raises an approval alert; UIPasteControl pastes without it [https://developer.apple.com/documentation/uikit/uipastecontrol, checked 2026-12-26]
+- A responder returning false from canPerformAction does not stop a responder further up from enabling the command -> disable nothing for others [https://developer.apple.com/documentation/uikit/uiresponder/canperformaction(_:withsender:), checked 2026-12-26]
+- UITextView has an implicit paste configuration: plain strings only unless allowsEditingTextAttributes, which adds attributed strings and images; a custom pasteConfiguration pairs with UITextPasteDelegate, whose item results may be set asynchronously (SDK 27.3 UITextPasteDelegate.h) [https://developer.apple.com/documentation/uikit/uitextpastedelegate, checked 2026-12-26]
+- NSItemProvider.loadFileRepresentation's temporary file is deleted when the completion handler returns -> copy inside it [https://developer.apple.com/documentation/foundation/nsitemprovider/loadfilerepresentation(fortypeidentifier:completionhandler:), checked 2026-12-26]
