@@ -195,6 +195,18 @@ public final class TimelineModel {
         await work.value
     }
 
+    /// Reads the newest posts for a reader who pulled the list, and gives the posts the store holds then. ``items`` may
+    /// follow a little later. A list that is made again cancels its pull, but not this.
+    public func pull() async -> [TimelineItem] {
+        await Task {
+            await refresh()
+            do {
+                for try await snapshot in sync.store.observe(timeline, in: context) { return snapshot.items }
+            } catch {}
+            return items
+        }.value
+    }
+
     /// Reads the page older than the last post; used at the end of the list, and to try a page that failed again. The
     /// sync puts it in line with a refresh.
     public func loadOlder() async {

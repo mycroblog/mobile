@@ -45,6 +45,16 @@ struct TimelineModelTests {
         #expect(await eventually { model.items.map(\.id) == Array(postIDs(100).prefix(shown.count + 2)) })
     }
 
+    /// The screen can be behind the store when the pull ends, or have left it.
+    @Test func aPullGivesThePostsItRead() async throws {
+        let model = try Self.model(StubTimelineSource(list: ["p2", "p1"]))
+
+        let read = await model.pull()
+
+        #expect(read.map(\.id) == ["p2", "p1"])
+        #expect(model.items.isEmpty)
+    }
+
     @Test func aTooManyRequestsFailureHoldsTheRetryUntilRetryAfter() async throws {
         let source = StubTimelineSource(list: ["p1"], failures: [.rateLimited(retryAfter: 30)])
         let model = try Self.model(source)

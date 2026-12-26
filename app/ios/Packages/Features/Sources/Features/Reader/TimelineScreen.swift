@@ -12,8 +12,9 @@ struct TimelineScreen: View {
 
     @Environment(\.displayOptions) private var display
     @Environment(\.socialModel) private var social
-    @State private var presented: String?
+    @State private var newPosts = NewPosts()
     @State private var jump = 0
+    @State private var pulled = PulledList()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openSocial) private var openSocial
     @Environment(\.keptScreen) private var kept
@@ -32,16 +33,14 @@ struct TimelineScreen: View {
             .onChange(of: scenePhase.isOnScreen) { _, onScreen in
                 if onScreen { Task { await model.refreshIfStale() } }
             }
-            .onChange(of: matches.first?.id, initial: true) { _, current in
-                if presented == nil || !matches.contains(where: { $0.id == presented })
-                    || (display.autoInsert && model.savedPosition == nil)
-                {
-                    presented = current
+            .onChange(of: matches.first?.id, initial: true) {
+                updateNewPosts {
+                    $0.change(to: $1, follow: display.autoInsert && model.savedPosition == nil)
                 }
             }
-            .onChange(of: display.autoInsert) { _, auto in if auto { presented = matches.first?.id } }
+            .onChange(of: display.autoInsert) { _, auto in if auto { updateNewPosts { $0.reach($1) } } }
             .onChange(of: model.savedPosition) { _, position in
-                if position == nil && display.autoInsert { presented = matches.first?.id }
+                if position == nil && display.autoInsert { updateNewPosts { $0.reach($1) } }
             }
     }
 
@@ -124,12 +123,14 @@ struct TimelineScreen: View {
 
     private var list: some View {
         let items = matches
-        let waiting = items.firstIndex { $0.id == presented } ?? 0
+        let waiting = newPosts.waiting(in: items.map(\.id))
         let visible = display.autoInsert ? items[...] : items.dropFirst(waiting)
         return PostList(
-            ids: visible.map(\.id), saved: { model.savedPosition }, jump: jump,
-            onTop: { presented = matches.first?.id },
+            ids: visible.map(\.id), saved: { model.savedPosition }, jump: jump, pulled: pulled,
+            onTop: { updateNewPosts { $0.reach($1) } },
             save: { position in
+                // A list that rests a little below its top is on the newest post all the same.
+                if let position, position.anchorID == matches.first?.id { updateNewPosts { $0.reach($1) } }
                 model.save(position: position)
                 // The timeline keeps the place of the last window alone.
                 kept.keep(position, in: model.timeline.rawValue)
@@ -178,7 +179,23 @@ struct TimelineScreen: View {
                 .buttonStyle(.borderedProminent)
             }
         }
-        .refreshable { await model.refresh() }
+        .refreshable {
+            let first = visible.first?.id
+            let read = await model.pull()
+            let newest = read.first { display.accepts($0.post.language) }?.id
+            updateNewPosts { posts, _ in posts.pulled(from: first, to: newest) }
+        }
+    }
+
+    /// Changes what is new above the reader, for the IDs of the list, and ends a pull whose posts are in it by now. It
+    /// writes only a change, and that once: a write makes the screen again.
+    private func updateNewPosts(_ change: (inout NewPosts, [String]) -> Void) {
+        let ids = matches.map(\.id)
+        var next = newPosts
+        change(&next, ids)
+        let first = next.settle(in: ids)
+        if next != newPosts { newPosts = next }
+        if let first { pulled = PulledList(count: pulled.count + 1, first: first) }
     }
 
     private func retry() {

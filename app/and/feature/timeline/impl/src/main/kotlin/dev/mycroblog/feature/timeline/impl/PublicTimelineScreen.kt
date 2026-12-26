@@ -107,7 +107,8 @@ internal fun PublicTimelineRoute(
     val context = uiState.context
     val accepted = remember(uiState, options) {
         val posts = uiState.posts.filter { options.accepts(it.post.language) }
-        uiState.copy(posts = posts, hidden = uiState.posts.size - posts.size)
+        val pulled = uiState.pulled?.run { copy(read = read.filter { options.accepts(it.post.language) }) }
+        uiState.copy(posts = posts, hidden = uiState.posts.size - posts.size, pulled = pulled)
     }
     PublicTimelineScreen(
         title = title,
@@ -122,7 +123,8 @@ internal fun PublicTimelineRoute(
         uiState = accepted,
         onReload = viewModel::reload,
         onLanguages = onLanguages,
-        onRefresh = viewModel::refresh,
+        onRefresh = viewModel::pull,
+        onPulled = viewModel::onPulled,
         onLoadOlder = viewModel::loadOlder,
         onRetryOlder = viewModel::retryOlder,
         onPositionRestored = viewModel::onPositionRestored,
@@ -168,6 +170,7 @@ fun PublicTimelineScreen(
     onReload: () -> Unit = {},
     onLanguages: () -> Unit = {},
     onReading: (List<String>) -> Unit = {},
+    onPulled: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val refreshFailure = uiState.refreshFailure?.takeIf { uiState.posts.isNotEmpty() }
@@ -238,6 +241,7 @@ fun PublicTimelineScreen(
                             onPositionRestored,
                             onScrolled,
                             onReading,
+                            onPulled,
                             onToggleContent,
                             onToggleMedia,
                             onOpenPost,
@@ -263,6 +267,7 @@ private fun Posts(
     onPositionRestored: () -> Unit,
     onScrolled: (String, Int) -> Unit,
     onReading: (List<String>) -> Unit,
+    onPulled: () -> Unit,
     onToggleContent: (String) -> Unit,
     onToggleMedia: (String) -> Unit,
     onOpenPost: (TimelinePost) -> Unit,
@@ -280,11 +285,14 @@ private fun Posts(
     val atTop by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
+    // Read here, so that the button goes away as soon as the reader scrolls to the newest post.
+    val reached by remember(listState, first) { derivedStateOf { listState.topKey() == first } }
+    val seen = waiting == 0 || reached
     // A list that scrolls would take the row of an open menu or picker away.
     val busy = LocalRowDialogs.current?.busy == true
     SideEffect {
-        if (waiting == 0) presented = first
-        if (waiting > 0 && auto && !busy && atTop && uiState.positionReady && !listState.isScrollInProgress) {
+        if (seen) presented = first
+        if (!seen && auto && !busy && atTop && uiState.positionReady && !listState.isScrollInProgress) {
             listState.requestScrollToItem(0)
             presented = first
         }
@@ -296,6 +304,15 @@ private fun Posts(
         first?.let { onScrolled(it, 0) }
     }
     OnTabReselected { showNewest() }
+    val scrolling = listState.isScrollInProgress
+    LaunchedEffect(uiState.pulled, uiState.posts, scrolling, busy) {
+        val pulled = uiState.pulled ?: return@LaunchedEffect
+        val newest = pulled.read.firstOrNull()?.id
+        val held = newest == null || uiState.posts.any { it.id == newest }
+        if (!held || scrolling || busy) return@LaunchedEffect
+        if (listState.staysAtTop(visible.posts, pulled.before)) showNewest()
+        onPulled()
+    }
     RestorePosition(visible, listState, onPositionRestored)
     ReadingPlace(listState, onReading)
     // The position is saved as the post at the top and the offset from it, once the list stops moving.
@@ -358,6 +375,20 @@ private fun Posts(
             }
         }
     }
+}
+
+/** The key of the row at the top, as last laid out. */
+private fun LazyListState.topKey(): Any? =
+    layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }?.key
+
+/**
+ * Whether the reader has not left the top since the posts [before] were all there were: the posts that arrived push the
+ * first one down, which leaves the reader at the start of it.
+ */
+private fun LazyListState.staysAtTop(posts: List<TimelinePost>, before: Set<String>): Boolean {
+    val top = posts.indexOfFirst { it.id == topKey() }
+    if (top < 0 || posts.take(top).any { it.id in before }) return false
+    return posts[top].id !in before || firstVisibleItemScrollOffset == 0
 }
 
 /** Asks for the next page while one is due. Every answer and every change of what is shown asks the question again. */

@@ -28,6 +28,8 @@ final class PostListGeometry {
     @ObservationIgnored private var alignedOffset: CGFloat?
     @ObservationIgnored private var locating = false
     @ObservationIgnored private var lastOffset: CGFloat?
+    /// The first post of a pulled list, while the scroll has to end before the list may go to its top.
+    @ObservationIgnored private var pulledFrom: String?
     private(set) var revision = 0
 
     func position(at id: String) -> ReadingPosition? {
@@ -70,8 +72,39 @@ final class PostListGeometry {
         invalidate()
     }
 
+    var isAtTop: Bool { offset <= 1 }
+
+    /// Whether the list goes to its top now that posts came in above `old`, its posts until now: a reader who was
+    /// there, and not at a place to keep, stays there.
+    func arrived(over old: [String], ids: [String]) -> Bool {
+        guard isAtTop, anchor == nil, let first = old.first, let start = ids.firstIndex(of: first), start > 0 else {
+            return false
+        }
+        return pulled(from: first, ids: ids)
+    }
+
+    /// Whether a list that began with `first` when it was pulled goes to its top now that it holds `ids`. A list that
+    /// still scrolls decides at the end of it (``finishPull(ids:)``).
+    func pulled(from first: String, ids: [String]) -> Bool {
+        pulledFrom = first
+        return interacting ? false : finishPull(ids: ids)
+    }
+
+    /// The posts that arrived push the first one down, which leaves the reader at the start of it. A reader who is
+    /// further down scrolled there during the refresh, and stays.
+    func finishPull(ids: [String]) -> Bool {
+        guard let first = pulledFrom else { return false }
+        pulledFrom = nil
+        guard active else { return false }
+        guard let top, let start = ids.firstIndex(of: first), let shown = ids.firstIndex(of: top.anchorID) else {
+            return isAtTop
+        }
+        return shown < start || (shown == start && top.offset <= 1)
+    }
+
     func disappear() {
         active = false
+        pulledFrom = nil
         animatingFrom = nil
         reachedTopDuringAnimation = false
         interacting = false
@@ -198,7 +231,8 @@ final class PostListGeometry {
         }
         scrolled = false
         guard let top else { return }
-        remember(!isThread && top.anchorID == firstID && top.offset <= 0.5 ? nil : top)
+        let atTop = (finalOffset ?? offset) <= 1 || (top.anchorID == firstID && top.offset <= 0.5)
+        remember(!isThread && atTop ? nil : top)
         save(anchor)
     }
 }
@@ -217,6 +251,12 @@ extension View {
 
 extension EnvironmentValues {
     @Entry var tabReselection = 0
+}
+
+/// Changes when a pull to refresh ended and its posts are in the list, which began with `first` when it was pulled.
+struct PulledList: Equatable {
+    var count = 0
+    var first = ""
 }
 
 enum TabListAnchor: Hashable {
@@ -250,6 +290,7 @@ struct PostList<Rows: View>: View {
     let saved: () -> ReadingPosition?
     var focus: String?
     var jump = 0
+    var pulled = PulledList()
     var onTop: () -> Void = {}
     let save: (ReadingPosition?) -> Void
     @ViewBuilder let rows: (PostListGeometry, @escaping (String) -> Void) -> Rows
@@ -301,6 +342,7 @@ struct PostList<Rows: View>: View {
             case .idle:
                 geometry.endInteraction(
                     firstID: ids.first, isThread: focus != nil, finalOffset: offset, onTop: pinToTop, save: save)
+                if geometry.finishPull(ids: ids) { showTop() }
             @unknown default: break
             }
         }
@@ -309,8 +351,14 @@ struct PostList<Rows: View>: View {
             geometry.disappear()
             swipes.closeAll()
         }
-        .onChange(of: ids) { geometry.contentChanged(ids: ids, focus: focus) }
+        .onChange(of: ids) { old, ids in
+            geometry.contentChanged(ids: ids, focus: focus)
+            if focus == nil, geometry.arrived(over: old, ids: ids) { showTop() }
+        }
         .onChange(of: jump) { showTop() }
+        .onChange(of: pulled) {
+            if geometry.pulled(from: pulled.first, ids: ids) { showTop() }
+        }
         .onChange(of: tabReselection) {
             if focus == nil { showTop() }
         }
@@ -350,8 +398,14 @@ struct PostList<Rows: View>: View {
         }
     }
 
+    /// Keeps the place of the post that the reader opens. At its top the list has none to keep: it follows the newest.
     private func remember(_ id: String) {
         guard let place = geometry.position(at: id) else { return }
+        if focus == nil && geometry.isAtTop {
+            geometry.remember(nil)
+            save(nil)
+            return
+        }
         geometry.remember(place)
         save(place)
     }
