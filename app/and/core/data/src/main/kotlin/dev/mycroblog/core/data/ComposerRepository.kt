@@ -14,6 +14,7 @@ import dev.mycroblog.core.api.models.InteractionPolicy
 import dev.mycroblog.core.api.models.Permission
 import dev.mycroblog.core.api.models.Visibility
 import dev.mycroblog.core.api.queryValue
+import dev.mycroblog.core.model.ArticleDraft
 import dev.mycroblog.core.model.ComposerSource
 import dev.mycroblog.core.model.DraftPolicy
 import dev.mycroblog.core.model.EventPoll
@@ -159,22 +160,31 @@ class ComposerRepository @Inject constructor(
         val api = StatusesClient(it)
         val uuid = UUID.fromString(id)
         val current = api.getStatus(uuid).socialResult()
-        require(
-            current.account.id.toString() == reader.accountId && current.eventBoard == null && current.article == null,
-        )
+        require(current.account.id.toString() == reader.accountId)
         require((current.omittedMediaCount ?: 0) == 0 && current.boost == null)
         val source = api.getStatusSource(uuid).socialResult()
+        val article = source.article
+        // An article that this app read as a post would come back without its title.
+        require((current.article == null) == (article == null))
+        val board = current.eventBoard?.eventId?.toString()
         val draft = PostDraft(
             text = source.text,
             spoilerText = source.spoilerText,
             language = source.language,
             visibility = checkNotNull(current.visibility.model()),
             sensitive = current.sensitive,
-            media = current.mediaAttachments.map { item ->
-                item.draft()
+            media = if (article ==
+                null
+            ) {
+                current.mediaAttachments.map { item -> item.draft() }
+            } else {
+                article.cover(current)
             },
+            eventId = board,
+            article = article?.let { a -> ArticleDraft(a.title, a.summary, a.tags.joinToString(" ")) },
             quotedStatusId = current.quote?.quotedStatus?.id?.toString(),
-            policy = current.interactionPolicy?.draft(),
+            // The board of an event decides who may answer.
+            policy = current.interactionPolicy?.draft().takeIf { board == null },
             poll = current.poll?.let { p ->
                 val duration = p.expiresAt?.minus(current.createdAt)?.inWholeSeconds ?: 86400L
                 EventPoll(

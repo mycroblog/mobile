@@ -257,7 +257,7 @@ private fun ownActions(
 private fun deleteActions(post: PostRecord, ask: (PostDialog) -> Unit): List<MenuAction> = listOfNotNull(
     MenuAction(stringResource(R.string.compose_redraft), Icons.Outlined.EditNote, destructive = true) {
         ask(PostDialog.REDRAFT)
-    }.takeIf { post.eventId == null && post.article == null && post.omittedMediaCount == 0 },
+    }.takeIf { post.omittedMediaCount == 0 },
     MenuAction(stringResource(R.string.action_delete), Icons.Outlined.Delete, destructive = true) {
         ask(PostDialog.DELETE)
     },

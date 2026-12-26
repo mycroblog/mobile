@@ -10,6 +10,7 @@ import dev.mycroblog.core.api.client.NetworkError
 import dev.mycroblog.core.api.client.NetworkResult
 import dev.mycroblog.core.api.client.StatusesClient
 import dev.mycroblog.core.api.models.ArticlePreviewRequest
+import dev.mycroblog.core.api.models.ArticleSource
 import dev.mycroblog.core.api.models.Draft
 import dev.mycroblog.core.api.models.DraftArticleInput
 import dev.mycroblog.core.api.models.DraftPoll
@@ -20,6 +21,7 @@ import dev.mycroblog.core.api.models.InteractionAudience
 import dev.mycroblog.core.api.models.InteractionPolicyChange
 import dev.mycroblog.core.api.models.InteractionRule
 import dev.mycroblog.core.api.models.MediaAttachment
+import dev.mycroblog.core.api.models.Status
 import dev.mycroblog.core.api.models.StatusMediaItem
 import dev.mycroblog.core.api.models.Visibility
 import dev.mycroblog.core.api.queryValue
@@ -73,6 +75,10 @@ private fun DraftRule.request() =
 internal fun DraftPolicy.request() = InteractionPolicyChange(reply?.request(), boost?.request(), quote?.request())
 
 private fun StatusMediaItem.model() = DraftMedia(id.toString(), "media", description.orEmpty(), id.toString())
+
+/** The cover of an article as a draft holds it, with the picture that [status] shows of it. */
+internal fun ArticleSource.cover(status: Status): List<DraftMedia> =
+    listOfNotNull(cover?.model()?.copy(preview = status.article?.cover?.previewUrl?.toString()))
 
 internal fun Draft.model(etag: String? = null): ServerDraft {
     val data = PostDraft(
@@ -378,7 +384,7 @@ class DraftRepository @Inject constructor(
             media = if (article == null) {
                 current.mediaAttachments.map { it.draft() }
             } else {
-                listOfNotNull(article.cover?.model()?.copy(preview = current.article?.cover?.previewUrl?.toString()))
+                article.cover(current)
             },
             editedPostId = id,
         )
