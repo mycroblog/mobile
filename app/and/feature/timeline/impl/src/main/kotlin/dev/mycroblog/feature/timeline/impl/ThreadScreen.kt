@@ -65,8 +65,8 @@ import dev.mycroblog.core.model.ThreadPost
 import dev.mycroblog.core.model.ThreadRole
 import dev.mycroblog.core.social.InlineActions
 import dev.mycroblog.core.social.OpenConversation
-import dev.mycroblog.core.social.PostOverflow
 import dev.mycroblog.core.social.SocialViewModel
+import dev.mycroblog.core.social.postMenu
 import dev.mycroblog.core.social.postSwipe
 import kotlinx.coroutines.flow.flowOf
 
@@ -78,10 +78,8 @@ internal fun ThreadRoute(
     onReply: (String) -> Unit,
     onCompose: (dev.mycroblog.feature.timeline.api.ComposeKey) -> Unit,
     onQuote: (String, PostVisibility?) -> Unit,
-    onEdit: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenHashtag: (String) -> Unit,
-    onOpenBoard: (String) -> Unit,
     onOpenVoice: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (postId: String, index: Int) -> Unit,
@@ -106,13 +104,9 @@ internal fun ThreadRoute(
     if (context.accountId != null && focus?.post?.post?.visibility == PostVisibility.DIRECT) {
         OpenConversation(context, remember(stored.posts) { stored.posts.mapTo(mutableSetOf()) { it.id } }, social)
     }
-    val routes = remember(onOpenProfile, onOpenBoard, onOpenPost, onEdit, onCompose) {
-        PostRoutes(onOpenProfile, onOpenBoard, onOpenPost, onEdit, onCompose)
-    }
     // Not the post itself: a change of it draws only its own row again.
     val focusId = focus?.id
     val compact = compactPosts
-    PostMenuDialogs(context, focus?.post, stored.loaded || uiState.gone, social, routes)
     ThreadScreen(
         uiState = uiState,
         compose = {
@@ -148,9 +142,7 @@ internal fun ThreadRoute(
                     post,
                     onQuote = if (readable) ({ onQuote(post.id, post.visibility) }) else null,
                     onReply = { onReply(post.id) },
-                    menu = { saving ->
-                        if (focused && readable) PostMenu(context, item.post, routes, saving) else PostOverflow(saving)
-                    },
+                    menu = postMenu(context, item.post, contentOpen),
                     compact = compact && !focused,
                 )
             }
@@ -168,6 +160,7 @@ internal fun ThreadRoute(
                     onQuote = if (readable) ({ onQuote(post.id, post.visibility) }) else null,
                     onReply = { onReply(post.id) },
                     model = social,
+                    menu = postMenu(context, item.post, contentOpen),
                 )
             }
         },

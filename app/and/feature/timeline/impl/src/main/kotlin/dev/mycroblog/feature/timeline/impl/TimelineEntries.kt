@@ -7,7 +7,6 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ServerAddress
-import dev.mycroblog.feature.events.api.EventBoardKey
 import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.settings.api.AccountSection
 import dev.mycroblog.feature.settings.api.AccountSectionKey
@@ -81,7 +80,6 @@ fun EntryProviderScope<NavKey>.timelineEntries(
                 creationCallback = { factory -> factory.create(key) },
             ),
             onOpenVoice = { navigate(VoiceRoomKey(it)) },
-            onOpenBoard = { navigate(EventBoardKey(it)) },
             onOpenProfile = { navigate(AccountProfileKey(it)) },
             onOpenHashtag = { navigate(dev.mycroblog.feature.search.api.HashtagKey(it)) },
             onOpenPost = { postId -> navigate(ThreadKey(key.context, postId)) },
@@ -89,7 +87,6 @@ fun EntryProviderScope<NavKey>.timelineEntries(
             onBack = back,
             context = key.context,
             onReply = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, id)) } },
-            onEdit = { id -> key.accountId?.let { navigate(ComposeKey(key.origin, it, editPostId = id)) } },
             onQuote = { id, visibility ->
                 key.accountId?.let {
                     navigate(ComposeKey(key.origin, it, quotedStatusId = id, quotedVisibility = visibility))

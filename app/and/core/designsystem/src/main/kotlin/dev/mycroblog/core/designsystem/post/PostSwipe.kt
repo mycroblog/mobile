@@ -100,13 +100,15 @@ enum class PostMark(internal val key: String, internal val icon: ImageVector, in
 
 /**
  * The actions of a compact post (#246), which has no row of them. A swipe towards the start reveals the [trailing]
- * ones, and a swipe towards the end the [leading] ones and the button of the [menu], which a long press opens too. The
+ * ones, and a swipe towards the end the [leading] ones and the button of the [menu], which a long press opens too and
+ * which is made only while it is open. A post [hasMenu] when that holds anything. The
  * reader reveals them, then taps one: no swipe performs any. The [marks] stand beside the time of the post.
  */
 class PostSwipe(
     val trailing: List<RowAction>,
     val leading: List<RowAction>,
-    val menu: List<List<MenuAction>>,
+    val hasMenu: Boolean,
+    val menu: @Composable () -> List<List<MenuAction>>,
     val marks: List<PostMark>,
 )
 
@@ -159,7 +161,7 @@ internal fun SwipeRow(
     var size by remember { mutableStateOf(IntSize.Zero) }
     var menuOpen by remember(id) { mutableStateOf(false) }
     var menuAt by remember(id) { mutableStateOf(IntOffset.Zero) }
-    val hasMenu = swipe.menu.any { it.isNotEmpty() }
+    val hasMenu = swipe.hasMenu
 
     val leadingCount = swipe.leading.size + 1
     val (leadingWidth, trailingWidth) = with(LocalDensity.current) {

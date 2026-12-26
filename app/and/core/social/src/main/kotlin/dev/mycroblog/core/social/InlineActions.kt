@@ -62,7 +62,7 @@ import dev.mycroblog.core.model.SocialAction
 
 /**
  * What a signed-in reader does with a post, with how often others did it, by its weight: a reply, passing it on, then
- * the lighter answers. Quoting and saving are in the [menu], to which the screen may add what else it offers. An action
+ * the lighter answers. Quoting and saving are in the menu, with what else [menu] adds to them. An action
  * that the post does not allow, or not yet, keeps its place, dimmed, so that each one stays where the reader expects it.
  *
  * A [compact] post (#246) has only its reactions here: its row offers the actions of [postSwipe].
@@ -73,14 +73,14 @@ fun InlineActions(
     post: PostRecord,
     onQuote: (() -> Unit)? = null,
     onReply: (() -> Unit)? = null,
-    menu: @Composable (List<MenuAction>) -> Unit = { PostOverflow(it) },
+    menu: MenuGroups? = null,
     compact: Boolean = false,
 ) {
     if (context?.accountId == null) {
         ReactionChips(post)
         return
     }
-    Actions(context, post, hiltViewModel(), onQuote, onReply, menu, compact)
+    Actions(context, post, hiltViewModel(), onQuote, onReply, { PostOverflow(it, menu) }, compact)
 }
 
 @Composable
@@ -117,6 +117,7 @@ fun postSwipe(
     onQuote: (() -> Unit)? = null,
     onReply: (() -> Unit)? = null,
     model: SocialViewModel = hiltViewModel(),
+    menu: MenuGroups? = null,
 ): PostSwipe {
     val offers = offers(context, post, model, onQuote, onReply)
     val app = LocalContext.current
@@ -128,7 +129,8 @@ fun postSwipe(
     return PostSwipe(
         trailing = listOf(offers.reply, offers.boost, offers.favourite, offers.react),
         leading = listOf(offers.quote, offers.bookmark, share),
-        menu = listOf(offers.saving),
+        hasMenu = menu != null || offers.saving.isNotEmpty(),
+        menu = { menu?.invoke(offers.saving) ?: listOf(offers.saving) },
         marks = listOfNotNull(
             PostMark.BOOSTED.takeIf { offers.boost.active },
             PostMark.FAVOURITED.takeIf { offers.favourite.active },
@@ -236,11 +238,12 @@ fun pendingAction(
     return remember(queue, target) { derivedStateOf { find(queue.value) } }
 }
 
-/** The menu at the end of a post's actions, with a button of their size. */
+/** The menu at the end of a post's actions, with a button of their size: [saving], and what [menu] adds to it. */
 @Composable
-fun PostOverflow(vararg groups: List<MenuAction>) {
+private fun PostOverflow(saving: List<MenuAction>, menu: MenuGroups? = null) {
+    if (menu == null && saving.isEmpty()) return
     val label = stringResource(DesignR.string.menu_more)
-    OverflowMenu(*groups, label = label, button = { open ->
+    OverflowMenu({ menu?.invoke(saving) ?: listOf(saving) }, label = label, button = { open ->
         PostAction(Icons.Filled.MoreHoriz, label, Modifier.offset(x = TARGET_MARGIN), onClick = open)
     })
 }

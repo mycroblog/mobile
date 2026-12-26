@@ -43,23 +43,33 @@ fun OverflowMenu(
     },
 ) {
     val shown = groups.filter { it.isNotEmpty() }
-    if (shown.isEmpty()) return
+    if (shown.isNotEmpty()) OverflowMenu({ shown }, modifier, label, button)
+}
+
+/** The same with [groups] that are made only while the menu is open, for a row of a list with many of them. */
+@Composable
+fun OverflowMenu(
+    groups: @Composable () -> List<List<MenuAction>>,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.menu_more),
+    button: @Composable (open: () -> Unit) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         button { open = true }
-        ActionMenu(open, shown) { open = false }
+        ActionMenu(open, groups) { open = false }
     }
 }
 
 /**
  * The menu of an [OverflowMenu] without its button, below whatever it is placed in: the actions in [groups], parted by
- * dividers. Choosing one closes it.
+ * dividers and made only while it is open. Choosing one closes it.
  */
 @Composable
-fun ActionMenu(expanded: Boolean, groups: List<List<MenuAction>>, onDismiss: () -> Unit) {
+fun ActionMenu(expanded: Boolean, groups: @Composable () -> List<List<MenuAction>>, onDismiss: () -> Unit) {
     if (expanded) LocalRowDialogs.current?.HoldMenu()
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        groups.filter { it.isNotEmpty() }.forEachIndexed { index, group ->
+        groups().filter { it.isNotEmpty() }.forEachIndexed { index, group ->
             if (index > 0) HorizontalDivider()
             group.forEach { action ->
                 MenuItem(action) {
