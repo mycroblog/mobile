@@ -174,6 +174,21 @@ class NotificationRepository @Inject constructor(
         .map { StoredNotifications(it?.loaded == true, it?.nextCursor != null, it?.unread ?: 0) }
         .distinctUntilChanged()
 
+    override fun unread(): Flow<Map<String, Int>> = dao.unreadNotifications()
+        .map { rows -> rows.associate { it.context to it.unread } }.distinctUntilChanged()
+
+    /** Reads how many notifications of an account are unread that no stream follows. The last count stays without an answer. */
+    suspend fun refreshUnread(context: ReaderContext) =
+        contextClient(engine, accounts, context).use { it.refreshUnread(context, dao, accounts) }
+
+    /** Takes what a push says is unread of an account. The one that is shown has its stream, which knows better. */
+    suspend fun pushed(context: ReaderContext, unread: Int) {
+        if (accounts?.shown?.first()?.context == context) return
+        accounts.writeForContext(context) {
+            dao.readNotifications(context.key, emptyList(), null, unread.coerceAtLeast(0))
+        }
+    }
+
     /** A push can arrive before the stream or the first page. Resolve it in the same cache as the list. */
     suspend fun resolve(context: ReaderContext, id: String): NotificationItem? {
         val outcome = fetchOne(context, id)

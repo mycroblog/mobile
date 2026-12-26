@@ -2,4 +2,9 @@
     <string name="reader_switch_account">アカウントを切り替える</string>
     <string name="reader_reply">返信</string>
     <string name="reader_new_post">新規投稿</string>
+    <string name="reader_unread_elsewhere">別のアカウントに未読の通知があります</string>
+    <plurals name="notification_count">
+        <item quantity="other">未読の通知%1$d件</item>
+    </plurals>
+    <string name="notification_many">99+</string>
 </resources>

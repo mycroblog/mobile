@@ -2,4 +2,9 @@
     <string name="reader_switch_account">切換帳號</string>
     <string name="reader_reply">回覆</string>
     <string name="reader_new_post">新貼文</string>
+    <string name="reader_unread_elsewhere">其他帳號有未讀通知</string>
+    <plurals name="notification_count">
+        <item quantity="other">%1$d 則未讀通知</item>
+    </plurals>
+    <string name="notification_many">99+</string>
 </resources>

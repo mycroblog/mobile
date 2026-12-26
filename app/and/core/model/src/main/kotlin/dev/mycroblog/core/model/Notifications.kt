@@ -66,6 +66,9 @@ interface Notifications {
 
     fun state(context: ReaderContext): Flow<StoredNotifications>
 
+    /** How many notifications are unread, by the key of each context that was counted. */
+    fun unread(): Flow<Map<String, Int>>
+
     suspend fun refresh(context: ReaderContext): TimelineLoad
 
     suspend fun loadOlder(context: ReaderContext): TimelineLoad

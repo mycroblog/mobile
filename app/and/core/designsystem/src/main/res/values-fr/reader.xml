@@ -2,4 +2,11 @@
     <string name="reader_switch_account">Changer de compte</string>
     <string name="reader_reply">Répondre</string>
     <string name="reader_new_post">Nouvelle publication</string>
+    <string name="reader_unread_elsewhere">Notifications non lues sur un autre compte</string>
+    <plurals name="notification_count">
+        <item quantity="one">%1$d notification non lue</item>
+        <item quantity="many">%1$d de notifications non lues</item>
+        <item quantity="other">%1$d notifications non lues</item>
+    </plurals>
+    <string name="notification_many">99+</string>
 </resources>

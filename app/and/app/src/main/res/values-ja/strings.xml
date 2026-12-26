@@ -5,10 +5,6 @@
     <string name="destination_local">ローカル</string>
     <string name="destination_federated">連合</string>
     <string name="destination_notifications">通知</string>
-    <plurals name="notification_count">
-        <item quantity="other">未読の通知%1$d件</item>
-    </plurals>
-    <string name="notification_many">99+</string>
     <string name="destination_search">検索</string>
     <string name="destination_messages">メッセージ</string>
     <string name="destination_profile">プロフィール</string>

@@ -177,6 +177,25 @@ class NotificationRepositoryTest {
     }
 
     @Test
+    fun eachAccountHasItsOwnUnreadCountFromTheServerOrAPush() = runBlocking<Unit> {
+        notifications.refresh(context)
+        notifications.refreshUnread(other)
+        assertEquals(mapOf(context.key to 37, other.key to 37), notifications.unread().first())
+        assertTrue(notifications.items(other).first().isEmpty())
+        assertFalse(notifications.state(other).first().loaded)
+
+        notifications.pushed(other, 5)
+        assertEquals(mapOf(context.key to 37, other.key to 5), notifications.unread().first())
+
+        // Without an answer the last count stays.
+        refused += "/api/v1/notifications/marker"
+        notifications.refreshUnread(other)
+        assertEquals(5, notifications.unread().first()[other.key])
+        notifications.pushed(other, 0)
+        assertEquals(0, notifications.unread().first()[other.key])
+    }
+
+    @Test
     fun liveNotificationsReuseTimelineRecordsAndSurviveCachePruning() = runBlocking<Unit> {
         notifications.refresh(context)
         val message = item(4, "favourite")

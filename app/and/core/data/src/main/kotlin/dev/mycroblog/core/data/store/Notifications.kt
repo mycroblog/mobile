@@ -43,3 +43,6 @@ data class NotificationRow(
     val actor: String?,
     @Embedded val status: TimelineRow?,
 )
+
+/** How many notifications of a context are unread. */
+data class UnreadRow(val context: String, val unread: Int)
