@@ -152,7 +152,6 @@ public struct RootView: View {
                     path: readerPath(stack, of: destination, in: source.context), switchAccounts: openAccounts
                 )
             }
-            .equatable()
             .id(source.context)
         } else {
             let path = socialPath(for: destination)
@@ -166,7 +165,6 @@ public struct RootView: View {
                     .navigationDestination(for: SocialRoute.self, destination: socialDestination)
                 }
             }
-            .equatable()
             .id(shownContext)
         }
     }
@@ -194,7 +192,6 @@ public struct RootView: View {
                 .navigationDestination(for: SocialRoute.self, destination: menuDestination)
             }
         }
-        .equatable()
         .id(shownContext)
     }
 
@@ -913,18 +910,44 @@ private struct TracksWindow: ViewModifier {
 
 /// Content that is made again only when `value` changes, which holds everything it takes from the root. Changing the
 /// account makes the root several times in one update, and SwiftUI drops the third update of a navigation stack in one.
-private struct UpdatesOnChange<Value: Equatable, Content: View>: View, Equatable {
-    let value: Value
-    let content: () -> Content
+///
+/// It compares the value itself: SwiftUI also made an `equatable()` view that holds a closure again for an equal value,
+/// in some runs of the app and not in others (#256).
+private struct UpdatesOnChange<Value: Equatable, Content: View>: View {
+    private let value: Value
+    private let content: () -> Content
+    @State private var kept = KeptContent<Value, Content>()
 
     init(of value: Value, @ViewBuilder content: @escaping () -> Content) {
         self.value = value
         self.content = content
     }
 
-    var body: some View { content() }
+    var body: some View { MadeContent(kept: kept, revision: kept.update(value, content)) }
+}
 
-    static func == (one: Self, other: Self) -> Bool { one.value == other.value }
+private final class KeptContent<Value: Equatable, Content: View> {
+    private var value: Value?
+    private var revision = 0
+    private(set) var content: (() -> Content)?
+
+    /// Keeps the content, and returns a number that changes with the value.
+    func update(_ value: Value, _ content: @escaping () -> Content) -> Int {
+        self.content = content
+        if self.value != value {
+            self.value = value
+            revision += 1
+        }
+        return revision
+    }
+}
+
+/// Its fields are the same bits until the revision changes, so SwiftUI leaves it as it is.
+private struct MadeContent<Value: Equatable, Content: View>: View {
+    let kept: KeptContent<Value, Content>
+    let revision: Int
+
+    var body: some View { kept.content?() }
 }
 
 private struct ReaderInputs: Equatable {

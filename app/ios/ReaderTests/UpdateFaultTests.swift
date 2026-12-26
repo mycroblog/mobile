@@ -97,12 +97,12 @@ private struct Repeating: View {
     }
 }
 
-/// A scene that makes its root again twice more for each change of the context, as its own storage does.
+/// A scene that makes its root again several times more for each change of the context, as its own storage does and as a
+/// busy app adds to the frame.
 private struct RemadeRoot: View {
     let session: ReaderSession
     @State private var context: ReaderContext?
-    @State private var first = 0
-    @State private var second = 0
+    @State private var again = 0
 
     var body: some View {
         RootView(
@@ -114,9 +114,9 @@ private struct RemadeRoot: View {
             }
         )
         .environment(\.scenePhase, .active)
-        .onChange(of: context) { first += 1 }
-        .onChange(of: first) { second += 1 }
-        .background { Text("\(first) \(second)").hidden() }
+        .onChange(of: context) { again += 1 }
+        .onChange(of: again) { if !again.isMultiple(of: 6) { again += 1 } }
+        .background { Text("\(again)").hidden() }
     }
 }
 
