@@ -47,6 +47,28 @@ struct NewPostsTests {
         #expect(!list(offset: 600, oldAt: -240).pulled(from: "old", ids: ids), "the reader is at an older post")
     }
 
+    @Test func postsThatArriveAtTheTopKeepTheListThere() {
+        let old = ["old", "older"]
+        let ids = ["new", "old", "older"]
+        #expect(list(offset: 0, oldAt: 60).arrived(over: old, ids: ids))
+        #expect(!list(offset: 40, oldAt: 20).arrived(over: old, ids: ids), "the reader left the top")
+        #expect(!list(offset: 0, oldAt: 60).arrived(over: old, ids: old + ["oldest"]), "an older page came")
+        #expect(!list(offset: 0, oldAt: 60).arrived(over: old, ids: ["older"]), "the first post went away")
+        let kept = list(offset: 0, oldAt: 60)
+        kept.remember(ReadingPosition(anchorID: "older"))
+        #expect(!kept.arrived(over: old, ids: ids), "a place to keep wins")
+    }
+
+    @Test func postsThatArriveUnderAFingerAtTheTopShowWhenItLetsGo() {
+        let ids = ["new", "old", "older"]
+        let geometry = list(offset: 0, oldAt: 60)
+        geometry.beginInteraction(moved: true)
+        #expect(!geometry.arrived(over: ["old", "older"], ids: ids))
+        geometry.viewport(top: 60, height: 500, offset: 200, contentHeight: 2200)
+        geometry.endInteraction(firstID: "new", isThread: false) { _ in }
+        #expect(geometry.finishPull(ids: ids))
+    }
+
     @Test func aPullWaitsForTheScrollToEnd() {
         let ids = ["new", "old", "older"]
         let geometry = list(offset: 0, oldAt: 60)
