@@ -2,19 +2,34 @@ import Domain
 import SwiftUI
 
 struct AccountSwitcherButton: View {
-    let account: SignedInAccount?
+    let session: ReaderSession
     let context: ReaderContext?
     let open: () -> Void
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var dotSize: CGFloat = 10
 
     var body: some View {
+        let account = session.account(of: context)
+        let unreadElsewhere = session.hasUnreadElsewhere(than: context)
         Button(action: open) {
             HStack(spacing: 3) {
-                if let account {
-                    let side = min(iconSize, 34)
-                    AccountAvatar(account: account).frame(width: side, height: side)
-                } else {
-                    Image(systemName: "person.crop.circle").font(.title2)
+                Group {
+                    if let account {
+                        let side = min(iconSize, 34)
+                        AccountAvatar(account: account).frame(width: side, height: side)
+                    } else {
+                        Image(systemName: "person.crop.circle").font(.title2)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    // No number: it would read as the count of the account that is shown.
+                    if unreadElsewhere {
+                        let side = min(dotSize, 12)
+                        Circle().fill(.red).frame(width: side, height: side)
+                            .padding(1.5)
+                            .background(.background, in: Circle())
+                            .offset(x: 2, y: -2)
+                    }
                 }
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
             }
@@ -22,7 +37,13 @@ struct AccountSwitcherButton: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Switch Account")
-        .accessibilityValue(Text(verbatim: account?.address ?? context?.host ?? ""))
+        .accessibilityValue(
+            Text(
+                verbatim: [
+                    account?.address ?? context?.host,
+                    unreadElsewhere ? String(localized: "Unread notifications on another account") : nil,
+                ].compactMap { $0 }.joined(separator: ", "))
+        )
         .accessibilityIdentifier("switch-account")
     }
 }
@@ -45,7 +66,9 @@ struct AccountSwitcher: View {
                             Button {
                                 select(.show(account.context))
                             } label: {
-                                AccountIdentity(account: account, isShown: context == account.context)
+                                AccountIdentity(
+                                    account: account, isShown: context == account.context,
+                                    unread: account.needsSignIn ? 0 : session.unreadCounts[account.context, default: 0])
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(context == account.context ? .isSelected : [])
@@ -136,6 +159,7 @@ struct AccountSwitcher: View {
 struct AccountIdentity: View {
     let account: SignedInAccount
     let isShown: Bool
+    let unread: Int
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
 
     var body: some View {
@@ -151,6 +175,15 @@ struct AccountIdentity: View {
                 }
             }
             Spacer()
+            if unread > 0 {
+                Text(unread, format: .number)
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(.red, in: Capsule())
+                    .fixedSize()
+                    .accessibilityLabel("\(unread) unread notifications")
+            }
             if isShown {
                 Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
             }

@@ -37,6 +37,8 @@ data class ReceivedPush(
     val notificationId: String?,
     val title: String?,
     val type: String? = null,
+    /** How many notifications of the account are unread now, when the message says so. */
+    val unread: Int? = null,
 )
 
 @Singleton
@@ -65,7 +67,13 @@ class PushRepository @Inject constructor(
         if (data["quiet"] == "true") return null
         val (account, subscription) = registered(data["registration"] ?: return null) ?: return null
         val payload = runCatching { WebPush.decode(subscription.open(data)) }.getOrNull()
-        return ReceivedPush(account, payload?.notificationId, payload?.title?.takeIf { it.isNotBlank() }, payload?.type)
+        return ReceivedPush(
+            account,
+            payload?.notificationId,
+            payload?.title?.takeIf { it.isNotBlank() },
+            payload?.type,
+            payload?.unread,
+        )
     }
 
     /** What a quiet message tells to be read, for the registration that it names. */

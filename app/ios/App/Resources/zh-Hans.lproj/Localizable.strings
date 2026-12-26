@@ -1075,6 +1075,7 @@
 "Unmute %@?" = "取消静音 %@？";
 "Unpin from Profile" = "取消在个人资料中置顶";
 "Unread" = "未读";
+"Unread notifications on another account" = "其他账号有未读通知";
 "Unschedule" = "取消定时";
 "Unsent · %@" = "未发送 · %@";
 "Unsent" = "未发送";
@@ -1330,3 +1331,4 @@
 "Medium-Dark Skin Tone" = "中深肤色";
 "Dark Skin Tone" = "深肤色";
 "%lld results" = "%lld 个结果";
+"%lld unread notifications" = "%lld 条未读通知";

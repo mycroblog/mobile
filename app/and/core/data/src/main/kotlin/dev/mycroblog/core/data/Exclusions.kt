@@ -229,7 +229,7 @@ internal suspend fun HttpClient.refreshExclusions(
 }
 
 /** The server counts no unread notification that a block or a mute hides. The next refresh brings what fails here. */
-internal suspend fun HttpClient.refreshUnread(context: ReaderContext, dao: TimelineDao, accounts: AccountRepository) {
+internal suspend fun HttpClient.refreshUnread(context: ReaderContext, dao: TimelineDao, accounts: AccountRepository?) {
     dao.journal.asking { asked ->
         val marker = (NotificationsClient(this).getNotificationMarker() as? NetworkResult.Success)?.data ?: return
         val unread = marker.unreadCount.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()

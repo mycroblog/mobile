@@ -4,11 +4,6 @@
     <string name="destination_local">Lokal</string>
     <string name="destination_federated">Föderiert</string>
     <string name="destination_notifications">Benachrichtigungen</string>
-    <plurals name="notification_count">
-        <item quantity="one">%1$d ungelesene Benachrichtigung</item>
-        <item quantity="other">%1$d ungelesene Benachrichtigungen</item>
-    </plurals>
-    <string name="notification_many">99+</string>
     <string name="destination_search">Suche</string>
     <string name="destination_messages">Nachrichten</string>
     <string name="destination_profile">Profil</string>

@@ -29,7 +29,8 @@ struct MycroblogApp: App {
             accountManager: accounts, outbox: outbox)
         session.postingUnavailable = outbox == nil
         session.makeVoiceMedia = { VoiceMediaEngine() }
-        let badge = UnreadBadge(accounts: accounts) { count in
+        let badge = UnreadBadge(accounts: accounts) { [weak session] count, each in
+            await session?.countedUnread(each)
             try? await UNUserNotificationCenter.current().setBadgeCount(count)
         }
         session.showUnread = { counts in Task { await badge.update(counts) } }
@@ -151,6 +152,7 @@ private final class TransferDelegate: NSObject, UIApplicationDelegate, UNUserNot
         withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .list, .sound])
+        Task { @MainActor in await badge?.arrived() }
     }
 
     private func open(_ tap: NotificationTap) {

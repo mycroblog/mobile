@@ -1075,6 +1075,7 @@
 "Unmute %@?" = "要解除 %@ 的靜音嗎？";
 "Unpin from Profile" = "從個人檔案取消釘選";
 "Unread" = "未讀";
+"Unread notifications on another account" = "其他帳號有未讀通知";
 "Unschedule" = "取消排程";
 "Unsent · %@" = "未傳送 · %@";
 "Unsent" = "未傳送";
@@ -1330,3 +1331,4 @@
 "Medium-Dark Skin Tone" = "中深膚色";
 "Dark Skin Tone" = "深膚色";
 "%lld results" = "%lld 筆結果";
+"%lld unread notifications" = "%lld 則未讀通知";

@@ -4,12 +4,6 @@
     <string name="destination_local">Local</string>
     <string name="destination_federated">Federada</string>
     <string name="destination_notifications">Notificaciones</string>
-    <plurals name="notification_count">
-        <item quantity="one">%1$d notificación sin leer</item>
-        <item quantity="many">%1$d de notificaciones sin leer</item>
-        <item quantity="other">%1$d notificaciones sin leer</item>
-    </plurals>
-    <string name="notification_many">99+</string>
     <string name="destination_search">Buscar</string>
     <string name="destination_messages">Mensajes</string>
     <string name="destination_profile">Perfil</string>

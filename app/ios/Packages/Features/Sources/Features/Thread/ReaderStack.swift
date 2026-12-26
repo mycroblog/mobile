@@ -77,7 +77,7 @@ struct ReaderListScreen: View {
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     AccountSwitcherButton(
-                        account: session.account(of: source.context), context: source.context, open: switchAccounts)
+                        session: session, context: source.context, open: switchAccounts)
                 }
             }
             .task(id: scenePhase.isOnScreen ? publicTimeline.map(ObjectIdentifier.init) : nil) {

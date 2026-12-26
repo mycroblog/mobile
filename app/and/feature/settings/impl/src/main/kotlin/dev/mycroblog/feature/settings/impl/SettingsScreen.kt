@@ -67,8 +67,10 @@ import dev.mycroblog.core.designsystem.Avatar
 import dev.mycroblog.core.designsystem.NavigateUpButton
 import dev.mycroblog.core.designsystem.ReadingList
 import dev.mycroblog.core.designsystem.SectionHeader
+import dev.mycroblog.core.designsystem.UnreadBadge
 import dev.mycroblog.core.designsystem.rememberTabListState
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.Notifications
 import dev.mycroblog.core.model.ReaderContext
 import dev.mycroblog.core.model.ReaderSource
 import dev.mycroblog.core.model.ServerAddress
@@ -94,6 +96,8 @@ data class SettingsUiState(
     val server: String? = null,
     val reader: dev.mycroblog.core.model.ReaderContext? = null,
     val loaded: Boolean = false,
+    /** How many notifications are unread, by the key of the context of each account. */
+    val unread: Map<String, Int> = emptyMap(),
 )
 
 /** Where signing an account out is. */
@@ -101,18 +105,24 @@ enum class SignOutStatus { Idle, InProgress, Failed, Done }
 
 /** The state of the settings: the accounts, and switching to one or signing one out. */
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val accounts: Accounts, readers: ReaderSource) : ViewModel() {
-    val uiState: StateFlow<SettingsUiState> = combine(accounts.accounts, accounts.shown, readers.reader) {
-            list,
-            shown,
-            reader,
-        ->
+class SettingsViewModel @Inject constructor(
+    private val accounts: Accounts,
+    readers: ReaderSource,
+    notifications: Notifications,
+) : ViewModel() {
+    val uiState: StateFlow<SettingsUiState> = combine(
+        accounts.accounts,
+        accounts.shown,
+        readers.reader,
+        notifications.unread(),
+    ) { list, shown, reader, unread ->
         SettingsUiState(
             accounts = list,
             loaded = true,
             shownKey = (shown as? ShownContext.SignedIn)?.account?.context?.key,
             server = reader?.server?.host,
             reader = reader?.context,
+            unread = unread,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
@@ -253,6 +263,7 @@ fun AccountSwitcher(
                 AccountRow(
                     account = account,
                     shown = account.context.key == uiState.shownKey,
+                    unread = if (account.needsSignIn) 0 else uiState.unread.getOrDefault(account.context.key, 0),
                     onClick = {
                         onDismiss()
                         if (account.needsSignIn) {
@@ -346,9 +357,15 @@ fun AccountSwitcher(
     }
 }
 
-/** An account: its name and handle, marked when it is the one shown, and a menu with "Sign out". */
+/** An account: its name and handle, how many of its notifications are unread, marked when it is the one shown, and a menu with "Sign out". */
 @Composable
-private fun AccountRow(account: SignedInAccount, shown: Boolean, onClick: () -> Unit, onSignOut: () -> Unit) {
+internal fun AccountRow(
+    account: SignedInAccount,
+    shown: Boolean,
+    unread: Int,
+    onClick: () -> Unit,
+    onSignOut: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
         leadingContent = {
@@ -368,7 +385,8 @@ private fun AccountRow(account: SignedInAccount, shown: Boolean, onClick: () -> 
             )
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (unread > 0) UnreadBadge(unread)
                 if (shown) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 Box {
                     // The list item lowers the minimum touch target of its trailing content by its padding, which is not

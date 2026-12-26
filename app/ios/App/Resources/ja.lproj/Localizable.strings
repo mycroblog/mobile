@@ -1075,6 +1075,7 @@
 "Unmute %@?" = "%@のミュートを解除しますか？";
 "Unpin from Profile" = "プロフィールの固定を解除";
 "Unread" = "未読";
+"Unread notifications on another account" = "別のアカウントに未読の通知があります";
 "Unschedule" = "予約を取り消す";
 "Unsent · %@" = "未送信 · %@";
 "Unsent" = "未送信";
@@ -1330,3 +1331,4 @@
 "Medium-Dark Skin Tone" = "やや濃い肌の色";
 "Dark Skin Tone" = "濃い肌の色";
 "%lld results" = "%lld件の結果";
+"%lld unread notifications" = "未読の通知%lld件";

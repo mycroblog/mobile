@@ -29,7 +29,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,8 +62,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -93,8 +90,10 @@ import dev.mycroblog.app.R
 import dev.mycroblog.core.designsystem.AccountAccess
 import dev.mycroblog.core.designsystem.LocalInCall
 import dev.mycroblog.core.designsystem.LocalReaderActions
+import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.core.designsystem.ReaderActions
 import dev.mycroblog.core.designsystem.RowDialogHost
+import dev.mycroblog.core.designsystem.UnreadBadge
 import dev.mycroblog.core.model.LoginLink
 import dev.mycroblog.core.model.ServerAddress
 import dev.mycroblog.core.model.ShownContext
@@ -171,7 +170,10 @@ fun MycroblogRoot(
     }
     val lifecycle = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepPruned() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch { viewModel.countUnread() }
+            viewModel.keepPruned()
+        }
     }
     val shown = current ?: return
     val display = displays ?: return
@@ -493,6 +495,7 @@ private fun ContextRoot(
     Box(Modifier.fillMaxSize()) {
         var under by remember { mutableIntStateOf(0) }
         var switching by rememberSaveable(key) { mutableStateOf(false) }
+        val unreadElsewhere = viewModel.unreadElsewhere.collectAsStateWithLifecycle()
         val actions = remember(state, account) {
             ReaderActions(
                 account = account,
@@ -511,6 +514,7 @@ private fun ContextRoot(
                 hashtag = { state.navigate(HashtagKey(it)) },
                 voice = { state.navigate(VoiceRoomKey(it)) },
                 reselected = state.reselections,
+                unreadElsewhere = { unreadElsewhere.value },
             )
         }
         val call = viewModel.voice.current?.takeIf { it.joined }
@@ -754,15 +758,13 @@ private fun BadgedIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, un
         val plural = if (destination == TopLevelDestination.MESSAGES) {
             R.plurals.message_count
         } else {
-            R.plurals.notification_count
+            DesignR.plurals.notification_count
         }
         pluralStringResource(plural, count, count)
     }.joinToString()
     BadgedBox(
         badge = {
-            Badge(Modifier.clearAndSetSemantics { contentDescription = label }) {
-                Text(if (total > 99) stringResource(R.string.notification_many) else total.toString())
-            }
+            UnreadBadge(total, label)
         },
     ) { Icon(icon, contentDescription = null) }
 }

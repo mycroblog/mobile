@@ -1,5 +1,8 @@
 package dev.mycroblog.core.designsystem
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -8,15 +11,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -37,6 +43,8 @@ class ReaderActions(
     val hashtag: (String) -> Unit,
     val voice: (String) -> Unit,
     val reselected: Flow<Unit>,
+    /** Whether an account that is not shown has unread notifications. Only what shows it reads it. */
+    val unreadElsewhere: () -> Boolean = { false },
 ) {
     fun open(link: PostLink) = when (link) {
         is PostLink.Profile -> profile(link.accountId)
@@ -77,19 +85,35 @@ fun ComposeButton(reply: Boolean = false, onClick: () -> Unit) {
 fun ReaderControls() {
     val actions = LocalReaderActions.current ?: return
     val account = actions.account
-    val label = stringResource(R.string.reader_switch_account) + account?.let { ", " + it.handle }.orEmpty()
+    val unreadElsewhere = actions.unreadElsewhere()
+    val label = listOfNotNull(
+        stringResource(R.string.reader_switch_account),
+        account?.handle,
+        if (unreadElsewhere) stringResource(R.string.reader_unread_elsewhere) else null,
+    ).joinToString()
     IconButton(onClick = actions.switchAccount, modifier = Modifier.testTag("switch-account")) {
         val avatar = account?.avatar
-        if (avatar.isNullOrBlank()) {
-            Icon(Icons.Outlined.AccountCircle, label)
-        } else {
-            MotionImage(
-                model = avatar,
-                contentDescription = label,
-                modifier = Modifier.size(32.dp).clip(CircleShape),
-                contentScale = ContentScale.Crop,
-                error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.AccountCircle),
-            )
+        Box {
+            if (avatar.isNullOrBlank()) {
+                Icon(Icons.Outlined.AccountCircle, label)
+            } else {
+                MotionImage(
+                    model = avatar,
+                    contentDescription = label,
+                    modifier = Modifier.size(32.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                    error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.AccountCircle),
+                )
+            }
+            // No number: it would read as the count of the account that is shown. The ring sets it off from a picture.
+            if (unreadElsewhere) {
+                Badge(
+                    Modifier.align(Alignment.TopEnd)
+                        .background(MaterialTheme.colorScheme.surface, CircleShape)
+                        .padding(1.5.dp)
+                        .testTag("unread-elsewhere"),
+                )
+            }
         }
     }
 }

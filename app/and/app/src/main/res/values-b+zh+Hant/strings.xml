@@ -4,10 +4,6 @@
     <string name="destination_local">本站</string>
     <string name="destination_federated">聯邦</string>
     <string name="destination_notifications">通知</string>
-    <plurals name="notification_count">
-        <item quantity="other">%1$d 則未讀通知</item>
-    </plurals>
-    <string name="notification_many">99+</string>
     <string name="destination_search">搜尋</string>
     <string name="destination_messages">訊息</string>
     <string name="destination_profile">個人檔案</string>

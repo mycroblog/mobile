@@ -28,6 +28,9 @@ public struct UnreadCounts: Sendable {
         try write(Entry(count: entry.count + 1, added: id), of: account)
     }
 
+    /// The unread notifications of `account`, or nil when they were never counted.
+    public func count(of account: SignedInAccount) -> Int? { entry(of: account)?.count }
+
     /// The unread notifications of `accounts` together, or nil when none of them was ever counted.
     public func total(of accounts: [SignedInAccount]) -> Int? {
         let counts = accounts.filter { !$0.needsSignIn }.compactMap { entry(of: $0)?.count }

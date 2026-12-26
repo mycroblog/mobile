@@ -351,6 +351,9 @@ abstract class TimelineDao {
     @Query("SELECT * FROM notification_states WHERE context = :context")
     abstract fun observeNotifications(context: String): Flow<NotificationStateEntity?>
 
+    @Query("SELECT context, unread FROM notification_states")
+    abstract fun unreadNotifications(): Flow<List<UnreadRow>>
+
     @Query("SELECT * FROM notification_states WHERE context = :context")
     abstract suspend fun notificationState(context: String): NotificationStateEntity?
 

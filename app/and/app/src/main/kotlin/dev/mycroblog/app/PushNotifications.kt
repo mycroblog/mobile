@@ -107,7 +107,12 @@ class PushNotifications @Inject constructor(@param:ApplicationContext private va
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .addTag(registrationId)
             .setInputData(
-                workDataOf(REGISTRATION to registrationId, NOTIFICATION to received.notificationId, TAG to tag),
+                workDataOf(
+                    REGISTRATION to registrationId,
+                    NOTIFICATION to received.notificationId,
+                    TAG to tag,
+                    COUNTED to (received.unread != null),
+                ),
             )
             .build()
         work.enqueue(request).await()
@@ -231,6 +236,9 @@ class PushNotifications @Inject constructor(@param:ApplicationContext private va
         const val ACCOUNT = "account"
         const val NOTIFICATION = "notification_id"
         internal const val TAG = "tag"
+
+        /** Whether the message told how many notifications are unread. */
+        internal const val COUNTED = "counted"
         private const val TITLE = "server_title"
         private const val ID = 1
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

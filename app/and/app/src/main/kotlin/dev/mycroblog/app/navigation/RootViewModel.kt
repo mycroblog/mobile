@@ -29,9 +29,12 @@ import dev.mycroblog.feature.voice.impl.ActiveVoice
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -197,6 +200,20 @@ class RootViewModel @Inject constructor(
         }
     }
 
+    /** Whether an account that is not shown has unread notifications. */
+    val unreadElsewhere: StateFlow<Boolean> = combine(others(), notifications.unread()) { others, unread ->
+        others.any { unread.getOrDefault(it.key, 0) > 0 }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Counts the unread notifications of the accounts that are not shown, which have no stream. */
+    suspend fun countUnread() = others().collectLatest { others ->
+        coroutineScope { others.forEach { launch { notifications.refreshUnread(it) } } }
+    }
+
+    private fun others() = combine(accounts.accounts, accounts.shown) { list, shown ->
+        list.besides(shown.context)
+    }.distinctUntilChanged()
+
     /** Cuts the store when the app comes to the front, and while it stays there. */
     suspend fun keepPruned() = sync.keepPruned()
 
@@ -302,3 +319,7 @@ class RootViewModel @Inject constructor(
         const val HOME = "showingHome"
     }
 }
+
+/** The contexts of the accounts that have a count of their own to show while [shown] is on the screen. */
+internal fun List<SignedInAccount>.besides(shown: ReaderContext?): List<ReaderContext> =
+    filter { !it.needsSignIn && it.context != shown }.map { it.context }

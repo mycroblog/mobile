@@ -30,6 +30,8 @@ class PushService : FirebaseMessagingService() {
 
     @Inject lateinit var push: PushRepository
 
+    @Inject lateinit var repository: NotificationRepository
+
     // The relay sends HTTP v1 message.token. The Firebase 26 APIs onRegistered and register use message.fid instead.
     override fun onNewToken(token: String) = notifications.synchronize()
 
@@ -37,11 +39,20 @@ class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val registration = message.data["registration"] ?: return
         runBlocking {
-            push.read(message.data)?.let { return@runBlocking notifications.read(registration, it::covers) }
+            push.read(message.data)?.let { read ->
+                notifications.read(registration, read::covers)
+                count(registration, read.unread)
+                return@runBlocking
+            }
             val received = push.receive(message.data) ?: return@runBlocking
             notifications.post(registration, received)
+            count(registration, received.unread)
             if (push.account(registration) == null) notifications.cancel(registration)
         }
+    }
+
+    private suspend fun count(registration: String, unread: Int?) {
+        if (unread != null) push.account(registration)?.let { repository.pushed(it.context, unread) }
     }
 }
 
@@ -86,6 +97,7 @@ class PushDetailWorker @AssistedInject constructor(
             return Result.success()
         }
         val outcome = if (id != null) {
+            if (!inputData.getBoolean(PushNotifications.COUNTED, false)) repository.refreshUnread(account.context)
             repository.fetchOne(account.context, id)
         } else {
             repository.refresh(account.context)

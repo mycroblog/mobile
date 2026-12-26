@@ -32,6 +32,8 @@ data class WebPushPayload(
     val title: String,
     val type: String? = null,
     val lang: String? = null,
+    /** How many notifications are unread now, this one included. An older server does not say. */
+    @SerialName("unread_count") val unread: Int? = null,
 )
 
 /** What was read on another device: everything up to [lastReadId], and [ids]. */
@@ -40,6 +42,8 @@ data class ReadElsewhere(
     private val type: String,
     @SerialName("last_read_id") private val lastReadId: String? = null,
     private val ids: List<String> = emptyList(),
+    /** How many are left unread. */
+    @SerialName("unread_count") val unread: Int? = null,
 ) {
     init {
         require(type == "notifications_read")
