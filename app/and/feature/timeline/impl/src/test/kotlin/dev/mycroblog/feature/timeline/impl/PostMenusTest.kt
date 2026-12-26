@@ -37,6 +37,7 @@ import dev.mycroblog.core.designsystem.ReaderActions
 import dev.mycroblog.core.designsystem.RowDialogHost
 import dev.mycroblog.core.model.Account
 import dev.mycroblog.core.model.Accounts
+import dev.mycroblog.core.model.Article
 import dev.mycroblog.core.model.PendingAction
 import dev.mycroblog.core.model.PostContentParser
 import dev.mycroblog.core.model.PostCounts
@@ -217,5 +218,16 @@ class PostMenusTest {
         compose.onNodeWithText("Delete post").performClick()
         compose.runOnIdle { assertEquals(listOf("DELETE post"), sent) }
         compose.onAllNodes(isPopup()).assertCountEquals(0)
+    }
+
+    @Test
+    fun theReadersOwnPostOfAnEventAndArticleAreRedraftedUnlessPartOfThemIsUnknown() {
+        show(post("me") { copy(eventId = "event") })
+        open()
+        compose.onNodeWithText("Delete and redraft").assertExists()
+        shown = post("me") { copy(article = Article("Title", "")) }
+        compose.onNodeWithText("Delete and redraft").assertExists()
+        shown = post("me") { copy(omittedMediaCount = 1) }
+        compose.onNodeWithText("Delete and redraft").assertDoesNotExist()
     }
 }

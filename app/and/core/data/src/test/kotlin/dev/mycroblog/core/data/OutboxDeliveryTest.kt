@@ -34,6 +34,8 @@ import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -52,7 +54,7 @@ class OutboxDeliveryTest {
 
     private class Call(val name: String, val key: String?, val version: String?, val body: String)
 
-    private val account = SignedInAccount("https://example.social", "user", "alice", "Alice")
+    private val account = SignedInAccount("https://example.social", FakeMy.id(99), "alice", "Alice")
     private val context = account.context
     private val queue = Room.inMemoryDatabaseBuilder<OutboxDatabase>().setDriver(BundledSQLiteDriver()).build()
     private val cache = inMemoryStore()
@@ -371,6 +373,44 @@ class OutboxDeliveryTest {
         // The answers of this server tell nothing new.
         assertEquals("ja", composer.defaults(context).language)
         assertEquals("und", accounts.posting(context)?.language)
+    }
+
+    /** Redrafts the reader's own post with [more] in its status and its source. */
+    private suspend fun redrafted(more: String, source: String): Pair<String?, PostDraft> {
+        val own = my.answered(1).toString().replaceFirst("{", "{$more,").let(Json::parseToJsonElement).jsonObject
+        val author = JsonObject(own.getValue("account").jsonObject + ("id" to JsonPrimitive(context.accountId)))
+        answers["GET /statuses/id"] = { json(JsonObject(own + ("account" to author)).toString()) }
+        answers["GET /statuses/id/source"] = {
+            json("""{"id":"${FakeMy.id(1)}","text":"Body","spoiler_text":"","language":"fr"$source}""")
+        }
+        return ComposerRepository(accounts, engine).redraft(context, FakeMy.id(1))
+    }
+
+    @Test
+    fun anArticleIsRedraftedWithEverythingItsAuthorWrote() = runBlocking<Unit> {
+        val (reply, draft) = redrafted(
+            """"article":{"title":"Title","summary":"In short","reading_minutes":1,"content":"<p>Body</p>"}""",
+            ",\"article\":{\"title\":\"Title\",\"summary\":\"In short\",\"tags\":[\"one\",\"two\"]," +
+                "\"cover\":{\"id\":\"${FakeMy.id(9)}\",\"description\":\"A cover\"}}",
+        )
+        assertNull(reply)
+        assertEquals(ArticleDraft("Title", "In short", "one two"), draft.article)
+        assertEquals("Body" to "fr", draft.text to draft.language)
+        assertEquals(listOf(FakeMy.id(9) to "A cover"), draft.media.map { it.remoteId to it.description })
+        assertNull(draft.editedPostId)
+        assertTrue(writes().isEmpty())
+    }
+
+    @Test
+    fun aPostOfAnEventIsRedraftedForItsBoard() = runBlocking<Unit> {
+        val (reply, draft) = redrafted(
+            """"in_reply_to_id":"${FakeMy.id(2)}","event_board":{"event_id":"${FakeMy.id(7)}"}""",
+            "",
+        )
+        assertEquals(FakeMy.id(2), reply)
+        assertEquals(FakeMy.id(7), draft.eventId)
+        assertNull(draft.article)
+        assertNull(draft.policy)
     }
 
     @Test
