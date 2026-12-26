@@ -1,17 +1,18 @@
 import API
 import Domain
 
-/// The number on the app icon: the unread notifications of all signed-in accounts. The app follows those of the accounts
-/// it shows. The others are read from the server when the app comes to the front, and grow with each push in between.
+/// How many notifications of each signed-in account are unread. Their sum is the number on the app icon, and the account
+/// switcher tells which account they belong to. The app follows those of the accounts it shows. The others are read from the server when the app comes to the front, and grow with each push in between.
 public actor UnreadBadge {
     private let accounts: @Sendable () -> [SignedInAccount]
     private let count: @Sendable (SignedInAccount) async throws -> Int
     private let counts: UnreadCounts
-    private let show: @Sendable (Int) async -> Void
+    private let show: @Sendable (Int, [ReaderContext: Int]) async -> Void
     private var shown: [ReaderContext: Int] = [:]
 
     public init(
-        accounts: AccountManager, counts: UnreadCounts = UnreadCounts(), show: @escaping @Sendable (Int) async -> Void
+        accounts: AccountManager, counts: UnreadCounts = UnreadCounts(),
+        show: @escaping @Sendable (Int, [ReaderContext: Int]) async -> Void
     ) {
         self.init(
             accounts: { accounts.accounts() },
@@ -19,11 +20,12 @@ public actor UnreadBadge {
             counts: counts, show: show)
     }
 
-    /// `count` asks the server how many notifications of an account are unread.
+    /// `count` asks the server how many notifications of an account are unread. `show` takes them all together, and those
+    /// of each account.
     init(
         accounts: @escaping @Sendable () -> [SignedInAccount],
         count: @escaping @Sendable (SignedInAccount) async throws -> Int,
-        counts: UnreadCounts, show: @escaping @Sendable (Int) async -> Void
+        counts: UnreadCounts, show: @escaping @Sendable (Int, [ReaderContext: Int]) async -> Void
     ) {
         self.accounts = accounts
         self.count = count
@@ -49,10 +51,15 @@ public actor UnreadBadge {
         await publish()
     }
 
+    /// A notification arrived while the app is in front. The extension has counted it.
+    public func arrived() async {
+        await publish()
+    }
+
     /// Takes what a message says is unread of `account`. A window that shows the account tells its own count next.
     public func receive(_ unread: Int, of account: SignedInAccount) async {
         try? counts.save(unread, of: account)
-        await show(counts.total(of: accounts()) ?? 0)
+        await tell(accounts())
     }
 
     private func read(_ account: SignedInAccount) async {
@@ -68,6 +75,13 @@ public actor UnreadBadge {
             if let count = shown[account.context] { try? counts.save(count, of: account) }
         }
         counts.prune(keeping: accounts)
-        await show(counts.total(of: accounts) ?? 0)
+        await tell(accounts)
+    }
+
+    private func tell(_ accounts: [SignedInAccount]) async {
+        let each = accounts.filter { !$0.needsSignIn }.compactMap { account in
+            counts.count(of: account).map { (account.context, $0) }
+        }
+        await show(counts.total(of: accounts) ?? 0, Dictionary(each) { $1 })
     }
 }

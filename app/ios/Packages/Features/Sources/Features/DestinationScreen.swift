@@ -63,7 +63,7 @@ struct DestinationScreen: View {
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     AccountSwitcherButton(
-                        account: session.account(of: context), context: context, open: actions.switchAccounts)
+                        session: session, context: context, open: actions.switchAccounts)
                 }
             }
         }

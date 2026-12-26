@@ -14,6 +14,7 @@ struct UnreadBadgeTests {
         let server = Mutex<[String: Int]>([:])
         let asked = Mutex<[String]>([])
         let icon = Mutex<Int?>(nil)
+        let each = Mutex<[ReaderContext: Int]>([:])
         let folder = FileManager.default.temporaryDirectory.appending(path: "Badge-\(UUID().uuidString)")
         var counts: UnreadCounts { UnreadCounts(directory: folder) }
 
@@ -27,7 +28,11 @@ struct UnreadBadgeTests {
                     }
                     return count
                 },
-                counts: counts, show: { count in self.icon.withLock { $0 = count } })
+                counts: counts,
+                show: { count, each in
+                    self.icon.withLock { $0 = count }
+                    self.each.withLock { $0 = each }
+                })
         }
 
         deinit { try? FileManager.default.removeItem(at: folder) }
@@ -80,6 +85,27 @@ struct UnreadBadgeTests {
         #expect(world.icon.withLock { $0 } == 1)
         await badge.refresh()
         #expect(world.icon.withLock { $0 } == 0)
+    }
+
+    @Test func eachAccountIsToldApart() async throws {
+        let world = World()
+        var expired = AccountDirectoryTests.account("expired")
+        expired.needsSignIn = true
+        world.accounts.withLock { [expired] in $0 = [one, two, expired] }
+        world.server.withLock { $0 = ["two": 5] }
+        try world.counts.save(9, of: expired)
+        let badge = world.badge()
+        await badge.update([one.context: 2])
+        #expect(world.each.withLock { $0 } == [one.context: 2])
+        await badge.refresh()
+        #expect(world.each.withLock { $0 } == [one.context: 2, two.context: 5])
+
+        // The extension counts a push while the app is in front.
+        try world.counts.add("n1", of: two)
+        await badge.arrived()
+        #expect(world.each.withLock { $0 } == [one.context: 2, two.context: 6])
+        await badge.receive(0, of: two)
+        #expect(world.each.withLock { $0 } == [one.context: 2, two.context: 0])
     }
 
     @Test func signingOutTakesTheAccountsPartAway() async throws {

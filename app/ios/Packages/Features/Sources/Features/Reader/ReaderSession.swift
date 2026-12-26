@@ -120,6 +120,18 @@ public final class ReaderSession {
     public var pushTopicsChanged: (() -> Void)?
     /// Shows how many notifications of the accounts on the screen wait to be read, outside the app.
     public var showUnread: (([ReaderContext: Int]) -> Void)?
+    /// How many notifications of each signed-in account are unread, as far as they were counted.
+    private(set) var unreadCounts: [ReaderContext: Int] = [:]
+
+    public func countedUnread(_ counts: [ReaderContext: Int]) {
+        if counts != unreadCounts { unreadCounts = counts }
+    }
+
+    /// Whether an account other than the one of `context` has unread notifications.
+    func hasUnreadElsewhere(than context: ReaderContext?) -> Bool {
+        accounts.contains { $0.context != context && !$0.needsSignIn && unreadCounts[$0.context, default: 0] > 0 }
+    }
+
     /// Told which stored notifications of an account are read, to take them away outside the app.
     public var showRead: ((Set<String>, ReaderContext) -> Void)?
     /// What the user decided about notifications, or nil in a build that receives none.

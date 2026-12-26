@@ -38,6 +38,21 @@ import Testing
             #expect(await eventually { model.account.startsVoiceRooms == true })
         }
 
+        @Test func onlyTheUnreadNotificationsOfAnotherAccountMarkTheSwitcher() {
+            let (one, two) = (Self.account("one"), Self.account("two"))
+            var expired = Self.account("expired")
+            expired.needsSignIn = true
+            let session = session(ChangingAccounts([one, two, expired]))
+            #expect(!session.hasUnreadElsewhere(than: one.context))
+            session.countedUnread([one.context: 3, two.context: 0, expired.context: 4])
+            #expect(!session.hasUnreadElsewhere(than: one.context))
+            #expect(session.hasUnreadElsewhere(than: two.context))
+            #expect(session.hasUnreadElsewhere(than: nil))
+            session.countedUnread([one.context: 0, two.context: 1])
+            #expect(session.hasUnreadElsewhere(than: one.context))
+            #expect(!session.hasUnreadElsewhere(than: two.context))
+        }
+
         @Test func theBadgeFollowsTheAccountsThatAreShown() async throws {
             let (one, two) = (Self.account("one"), Self.account("two"))
             let session = session(ChangingAccounts([one, two]))

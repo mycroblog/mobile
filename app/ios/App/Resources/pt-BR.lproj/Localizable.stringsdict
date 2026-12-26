@@ -280,6 +280,24 @@
 			<string>%lld resultados</string>
 		</dict>
 	</dict>
+	<key>%lld unread notifications</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>many</key>
+			<string>%lld de notificações não lidas</string>
+			<key>one</key>
+			<string>%lld notificação não lida</string>
+			<key>other</key>
+			<string>%lld notificações não lidas</string>
+		</dict>
+	</dict>
 	<key>%lld unsent posts</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
