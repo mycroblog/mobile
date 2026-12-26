@@ -6,6 +6,7 @@ struct AccountSwitcherButton: View {
     let context: ReaderContext?
     let open: () -> Void
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var dotSize: CGFloat = 10
 
     var body: some View {
         let account = session.account(of: context)
@@ -23,7 +24,8 @@ struct AccountSwitcherButton: View {
                 .overlay(alignment: .topTrailing) {
                     // No number: it would read as the count of the account that is shown.
                     if unreadElsewhere {
-                        Circle().fill(.red).frame(width: 10, height: 10)
+                        let side = min(dotSize, 12)
+                        Circle().fill(.red).frame(width: side, height: side)
                             .padding(1.5)
                             .background(.background, in: Circle())
                             .offset(x: 2, y: -2)
