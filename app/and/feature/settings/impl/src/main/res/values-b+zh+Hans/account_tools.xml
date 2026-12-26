@@ -52,6 +52,7 @@
     <string name="tools_large">大</string>
     <string name="tools_extra_large">特大</string>
     <string name="tools_text_size_sample">帖子会以您选择的文字大小这样显示。</string>
+    <string name="tools_pictures">帖子中的图片和视频</string>
     <string name="tools_compact_posts">紧凑显示帖子</string>
     <string name="tools_compact_posts_hint">列表中的帖子不显示操作栏。左右滑动帖子即可进行操作。</string>
     <string name="tools_about">关于此服务器</string>
