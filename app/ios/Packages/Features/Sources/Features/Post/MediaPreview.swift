@@ -149,7 +149,7 @@ struct MediaGrid: View {
     /// What is drawn as wide as the post.
     var rest: [MediaAttachment] { pictureSize == .small ? media.filter { !$0.isPicture } : media }
 
-    @ViewBuilder private func tile(_ attachment: MediaAttachment, pixels: CGFloat = 1000) -> some View {
+    @ViewBuilder private func tile(_ attachment: MediaAttachment, pixels: Int = 1000) -> some View {
         if !isHidden, let open, let index = media.firstIndex(of: attachment) {
             Button {
                 open(index)
@@ -197,7 +197,7 @@ struct MediaGrid: View {
 private struct MediaTile: View {
     let attachment: MediaAttachment
     let isHidden: Bool
-    let pixels: CGFloat
+    let pixels: Int
 
     var body: some View {
         // The tile takes the size it is given; the image fills it in an overlay, so its own size never widens the tile.
