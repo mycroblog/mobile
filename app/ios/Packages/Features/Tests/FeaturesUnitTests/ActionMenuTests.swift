@@ -54,6 +54,18 @@ import Testing
         #expect(!choices(items(post, mutesServers: false)).contains(.muteServer("other.example")))
     }
 
+    @Test func offersTheHistoryOfAnEditedPostAndTheBoardOfAnEvent() {
+        #expect(!choices(items(post)).contains(.history))
+        var edited = post
+        edited.editedAt = .now
+        #expect(choices(items(edited)).contains(.history))
+
+        #expect(!choices(items(post)).contains(.board("e")))
+        var onBoard = post
+        onBoard.eventID = "e"
+        for viewer in ["me", "a"] { #expect(choices(items(onBoard, viewer: viewer)).contains(.board("e"))) }
+    }
+
     @Test func theMenuOfAProfileFollowsTheRelationship() {
         func choices(_ relationship: Relationship) -> [ProfileChoice] {
             ProfileMenu(relationship: relationship, server: nil, pending: false).groups.joined().map(\.choice)

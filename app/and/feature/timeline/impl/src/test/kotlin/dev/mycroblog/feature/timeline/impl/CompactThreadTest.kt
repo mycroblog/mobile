@@ -92,8 +92,9 @@ class CompactThreadTest {
         return PostSwipe(
             trailing.map(::action),
             leading.map(::action),
-            listOf(listOf(MenuAction("Mute") { done += "mute $id" })),
-            listOf(PostMark.BOOSTED),
+            hasMenu = true,
+            menu = { listOf(listOf(MenuAction("Mute") { done += "mute $id" })) },
+            marks = listOf(PostMark.BOOSTED),
         )
     }
 

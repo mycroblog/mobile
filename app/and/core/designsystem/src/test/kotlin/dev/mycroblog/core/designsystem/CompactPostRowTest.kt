@@ -134,7 +134,7 @@ class CompactPostRowTest {
         fun action(key: String) =
             RowAction(key, label(key), Icons.Outlined.StarBorder, key in taken, key !in refused) { done += "$key $id" }
         val entries = listOf(listOf(MenuAction("Mute") { done += "mute $id" }), listOf(MenuAction("Report") {}))
-        return PostSwipe(trailing.map(::action), leading.map(::action), if (menu) entries else emptyList(), marks)
+        return PostSwipe(trailing.map(::action), leading.map(::action), menu, { entries }, marks)
     }
 
     @Composable

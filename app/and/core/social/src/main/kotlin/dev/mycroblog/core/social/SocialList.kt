@@ -152,6 +152,7 @@ fun FeedPost(
     val compact = compactPosts
     val offered = actions != null && context?.accountId != null && actions.account?.context == context &&
         actions.account?.needsSignIn == false
+    val menu = if (offered) postMenu(context, item, contentOpen) else null
     val controls: (@Composable () -> Unit)? =
         if (offered) {
             {
@@ -160,6 +161,7 @@ fun FeedPost(
                     item.post,
                     onQuote = { actions.quote(item.post) },
                     onReply = { actions.compose(item.post.id) },
+                    menu = menu,
                     compact = compact,
                 )
             }
@@ -176,6 +178,7 @@ fun FeedPost(
             onQuote = { actions.quote(item.post) },
             onReply = { actions.compose(item.post.id) },
             model = model,
+            menu = menu,
         )
     } else {
         null

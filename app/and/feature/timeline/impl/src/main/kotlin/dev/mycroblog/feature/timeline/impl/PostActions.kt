@@ -19,24 +19,25 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation3.runtime.NavKey
 import dev.mycroblog.core.designsystem.ConfirmDialog
 import dev.mycroblog.core.designsystem.MenuAction
+import dev.mycroblog.core.designsystem.R as DesignR
 import dev.mycroblog.core.designsystem.RowDialog
 import dev.mycroblog.core.designsystem.rowDialogKind
 import dev.mycroblog.core.designsystem.rowDialogs
@@ -49,84 +50,98 @@ import dev.mycroblog.core.model.ReportTarget
 import dev.mycroblog.core.model.SocialAction
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.social.AccountMuteDialog
-import dev.mycroblog.core.social.PostOverflow
+import dev.mycroblog.core.social.LocalPostMenu
+import dev.mycroblog.core.social.PostMenu
 import dev.mycroblog.core.social.SocialViewModel
 import dev.mycroblog.core.social.muteServerAction
 import dev.mycroblog.core.social.reportAction
+import dev.mycroblog.feature.events.api.EventBoardKey
+import dev.mycroblog.feature.profile.api.AccountProfileKey
 import dev.mycroblog.feature.timeline.api.ComposeKey
+import dev.mycroblog.feature.timeline.api.ThreadKey
 import kotlinx.serialization.Serializable
 
-/** Where the menu of a post leads. */
-internal class PostRoutes(
-    val profile: (String) -> Unit,
-    val board: (String) -> Unit,
-    val open: (String) -> Unit,
-    val edit: (String) -> Unit,
-    val compose: (ComposeKey) -> Unit,
-)
+/** Where the menu of a post leads the [reader]. */
+internal class PostRoutes(private val reader: ReaderContext, private val navigate: (NavKey) -> Unit) {
+    fun profile(id: String) = navigate(AccountProfileKey(id))
+    fun board(event: String) = navigate(EventBoardKey(event))
+    fun open(id: String) = navigate(ThreadKey(reader, id))
+    fun edit(id: String) {
+        reader.accountId?.let { navigate(ComposeKey(reader.origin, it, editPostId = id)) }
+    }
+    fun compose(key: ComposeKey) = navigate(key)
+}
 
 /** A dialog that the menu opened. */
 @Serializable
 private enum class PostDialog { POLICY, REDRAFT, DELETE, MUTE, BLOCK }
 
-private val PostQuestion = rowDialogKind<PostDialog>("post")
-private val PostSheet = rowDialogKind<PostDetail>("post detail")
+/** The post as it was when the menu opened something about it, which stays also when the post leaves its list. */
+@Serializable
+private data class Asking(val context: ReaderContext, val item: TimelinePost, val dialog: PostDialog)
 
-/** What the menu of the opened post opens. The [post] is kept while something is open, also when it is deleted. */
-@Composable
-internal fun PostMenuDialogs(
-    context: ReaderContext,
-    post: TimelinePost?,
-    loaded: Boolean,
-    model: SocialViewModel,
-    routes: PostRoutes,
-) {
-    var last by remember { mutableStateOf(post) }
-    SideEffect { if (post != null) last = post }
-    val known = post ?: last
-    RowDialog(PostQuestion) { kind, close ->
-        Known(known, loaded, close) { PostDialogs(context, it, kind, model, routes, close) }
-    }
-    RowDialog(PostSheet) { kind, close ->
-        Known(known, loaded, close) { DetailSheet(context, model, it, kind, routes, close) }
-    }
-}
+@Serializable
+private data class Reading(val context: ReaderContext, val item: TimelinePost, val detail: PostDetail)
 
+/** The state of a screen has no room for an article, and nothing that the menu opens shows the content of the post. */
+private fun TimelinePost.outline() = copy(
+    post = post.copy(
+        contentWarning = null,
+        content = emptyList(),
+        media = emptyList(),
+        article = null,
+        quote = null,
+        card = null,
+    ),
+)
+
+private val PostQuestion = rowDialogKind<Asking>("post")
+private val PostSheet = rowDialogKind<Reading>("post detail")
+
+/** Gives every post of the screen [content] its menu, and shows over the screen what the menu opens. */
 @Composable
-private fun Known(
-    post: TimelinePost?,
-    loaded: Boolean,
-    close: () -> Unit,
-    content: @Composable (TimelinePost) -> Unit,
-) {
-    if (post != null) {
-        content(post)
-    } else if (loaded) {
-        LaunchedEffect(Unit) { close() }
+fun PostMenus(navigate: (NavKey) -> Unit, content: @Composable () -> Unit) {
+    val lead by rememberUpdatedState(navigate)
+    val menu = remember {
+        PostMenu { context, item, saving -> menuGroups(context, item, PostRoutes(context) { lead(it) }, saving) }
     }
+    RowDialog(PostQuestion) { about, close ->
+        val routes = PostRoutes(about.context) { lead(it) }
+        PostDialogs(about.context, about.item, about.dialog, hiltViewModel(), routes, close)
+    }
+    RowDialog(PostSheet) { about, close ->
+        val routes = PostRoutes(about.context) { lead(it) }
+        DetailSheet(about.context, hiltViewModel(), about.item, about.detail, routes, close)
+    }
+    CompositionLocalProvider(LocalPostMenu provides menu, content = content)
 }
 
 /** What an editor of this app can send back without losing a part of the post. */
 internal val PostRecord.editable: Boolean get() = article != null || (poll == null && omittedMediaCount == 0)
 
-/** Everything about the opened post that is not in its row of icons, after the actions [saving] or quoting it. */
+/** Everything about a post that is not in its row of icons, after the actions [saving] or quoting it. */
 @Composable
-internal fun PostMenu(
+private fun menuGroups(
     context: ReaderContext,
     item: TimelinePost,
     routes: PostRoutes,
     saving: List<MenuAction>,
     model: SocialViewModel = hiltViewModel(),
-) {
+): List<List<MenuAction>> {
     val post = item.post
     val own = post.accountId == context.accountId
     val dialogs = rowDialogs()
-    val ask = { kind: PostDialog -> dialogs.open(PostQuestion, kind) }
+    val ask = { kind: PostDialog -> dialogs.open(PostQuestion, Asking(context, item.outline(), kind)) }
     fun act(kind: ActionKind) = model.act(context, SocialAction(kind, post.id))
-    PostOverflow(
-        saving,
+    val profile = MenuAction(stringResource(DesignR.string.post_open_profile), Icons.Outlined.Person) {
+        routes.profile(post.accountId)
+    }
+    return listOf(
+        saving + profile,
         post.url?.let { linkActions(it) }.orEmpty(),
-        aboutActions(post, own, routes, { dialogs.open(PostSheet, it) }) { act(ActionKind.UNREACT) },
+        aboutActions(post, own, routes, {
+            dialogs.open(PostSheet, Reading(context, item.outline(), it))
+        }) { act(ActionKind.UNREACT) },
         if (own) ownActions(post, routes, ::act, ask) else otherActions(post, ::act),
         if (own) deleteActions(post, ask) else authorActions(context, item, ask),
     )
@@ -192,9 +207,7 @@ private fun aboutActions(
             detail(PostDetail.REACTIONS)
         },
     )
-    // The row of reactions holds only the most common ones, which can leave out the reader's own.
-    val reaction = post.reaction
-    if (reaction != null && post.reactions.none { it.me }) {
+    post.reaction?.let { reaction ->
         add(MenuAction(stringResource(R.string.post_unreact, reaction), onClick = unreact))
     }
     if (own && post.eventId == null) {
@@ -279,7 +292,7 @@ private fun PostDialogs(
             model.act(context, SocialAction(ActionKind.POLICY, post.id, kind, rule = rule))
         }
 
-        PostDialog.REDRAFT -> RedraftDialog(context, post.id, routes.compose, close)
+        PostDialog.REDRAFT -> RedraftDialog(context, post.id, routes::compose, close)
 
         PostDialog.DELETE -> ConfirmDialog(
             title = stringResource(R.string.action_delete_question),
