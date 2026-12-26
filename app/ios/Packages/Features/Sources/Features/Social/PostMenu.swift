@@ -6,6 +6,7 @@ nonisolated enum PostChoice: Hashable {
     case quote
     case bookmark(Bool)
     case profile, share, copyLink, original
+    case board(String)
     case unreact, reactions
     case muteThread(Bool)
     case translation, history, policy
@@ -83,12 +84,17 @@ struct PostMenu {
         }
         if contentVisible {
             items.append(Item(choice: .translation, title: String(localized: "Translate"), symbol: "translate"))
-            items.append(
-                Item(
-                    choice: .history, title: String(localized: "Edit History"),
-                    symbol: "clock.arrow.circlepath"))
+            if post.isEdited {
+                items.append(
+                    Item(
+                        choice: .history, title: String(localized: "Edit History"),
+                        symbol: "clock.arrow.circlepath"))
+            }
         }
-        guard post.eventID == nil else { return items }
+        if let event = post.eventID {
+            items.append(Item(choice: .board(event), title: String(localized: "Event Board"), symbol: "calendar"))
+            return items
+        }
         if own {
             if post.actions?.rules != nil {
                 items.append(

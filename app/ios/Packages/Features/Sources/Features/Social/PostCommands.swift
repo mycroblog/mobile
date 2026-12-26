@@ -70,6 +70,7 @@ struct PostCommands {
         case .quote: writer?.openQuote(item)
         case .bookmark(let on): worker.act(on ? .bookmark : .unbookmark)
         case .profile: openSocial?.open(.profile(item.author.id))
+        case .board(let event): openSocial?.open(.eventPart(event, .board))
         case .share: break
         case .copyLink: UIPasteboard.general.url = post.url
         case .original: if let url = post.url { openURL(url) }
