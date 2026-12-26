@@ -39,7 +39,7 @@ struct CommunityScreen: View {
             ListMemberPicker(model: model, list: id)
         case .tags:
             StoredList(
-                model: model, kind: .tags, empty: "No followed hashtags.", symbol: "number",
+                model: model, kind: .tags, empty: "No Followed Hashtags", symbol: "number",
                 load: { try await model.client.followedTags() }
             ) { (tag: FollowedTag) in
                 NavigationLink(value: SocialRoute.hashtag(tag.name)) { EmojiText("#" + tag.name) }
@@ -63,7 +63,7 @@ struct CommunityScreen: View {
         case .filters: KeywordFiltersScreen(model: model)
         case .announcements:
             StoredList(
-                model: model, kind: .announcements, updates: .announcements, empty: "No announcements.",
+                model: model, kind: .announcements, updates: .announcements, empty: "No Announcements",
                 symbol: "megaphone", load: { try await model.client.announcements() }
             ) { (announcement: ServerAnnouncement) in
                 AnnouncementRow(model: model, announcement: announcement)
@@ -71,7 +71,8 @@ struct CommunityScreen: View {
                 .toolbar { link(.announcementHistory, "Announcement History", "clock.arrow.circlepath") }
         case .announcementHistory:
             CommunityList(
-                model: model, updates: .announcements, stored: StoredRows(.announcementHistory),
+                model: model, updates: .announcements, empty: "No Announcements", symbol: "megaphone",
+                stored: StoredRows(.announcementHistory),
                 load: { try await model.client.announcementHistory(cursor: $0) }
             ) { item in
                 NavigationLink(value: SocialRoute.community(.announcement(item.id))) {
@@ -96,7 +97,8 @@ struct CommunityScreen: View {
         case .moderation: ModerationScreen(model: model)
         case .reports:
             CommunityList(
-                model: model, stored: StoredRows(.reports), load: { try await model.client.reports(cursor: $0) }
+                model: model, symbol: "flag", stored: StoredRows(.reports),
+                load: { try await model.client.reports(cursor: $0) }
             ) { report in
                 ReportRow(report: report)
             }.navigationTitle("My Reports")
@@ -178,16 +180,13 @@ struct StoredList<Item: Codable & Equatable & Identifiable & Sendable, Row: View
         AlignedList {
             ForEach(items.items) { item in row(item).keepsRow(item.id) }
             if items.items.isEmpty {
-                Group {
-                    if let error = items.error {
-                        FailureView(message: error) { await refresh() }
-                    } else if items.loaded {
-                        ContentUnavailableView(empty, systemImage: symbol)
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
+                if let error = items.error {
+                    FailureView(message: error) { await refresh() }.listState()
+                } else if items.loaded {
+                    EmptyList(title: empty, symbol: symbol)
+                } else {
+                    ProgressView().listState()
                 }
-                .listRowSeparator(.hidden)
             }
         }
         .keepsPlace(in: kind.rawValue, rows: items.items.map(\.id), loaded: items.loaded)
@@ -210,6 +209,8 @@ struct CommunityList<Item: Codable & Equatable & Identifiable & Sendable, Row: V
     let model: SocialModel
     let updates: SocialRefresh?
     let hidden: Set<Item.ID>
+    let empty: LocalizedStringKey
+    let symbol: String
     let stored: StoredRows<Item>
     let load: (String?) async throws -> ItemsPage<Item>
     let row: (Item) -> Row
@@ -218,12 +219,15 @@ struct CommunityList<Item: Codable & Equatable & Identifiable & Sendable, Row: V
 
     init(
         model: SocialModel, updates: SocialRefresh? = nil, hidden: Set<Item.ID> = [],
+        empty: LocalizedStringKey = "Nothing to Show", symbol: String = "tray",
         rows: PagedRows<Item> = PagedRows(), stored: StoredRows<Item>,
         load: @escaping (String?) async throws -> ItemsPage<Item>, @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.model = model
         self.updates = updates
         self.hidden = hidden
+        self.empty = empty
+        self.symbol = symbol
         self.stored = stored
         self.load = load
         self.row = row
@@ -234,7 +238,7 @@ struct CommunityList<Item: Codable & Equatable & Identifiable & Sendable, Row: V
         let shown = rows.items.filter { !hidden.contains($0.id) }
         AlignedList {
             ForEach(shown) { item in row(item).keepsRow(item.id) }
-            PageFooter(rows: rows, empty: "Nothing to show.", isEmpty: shown.isEmpty, load: fetch)
+            PageFooter(rows: rows, empty: empty, symbol: symbol, isEmpty: shown.isEmpty, load: fetch)
         }
         .keepsPlace(in: stored.name, rows: shown.map(\.id), loaded: rows.pages > 0, pages: rows.pages)
         .task {
@@ -291,7 +295,7 @@ private struct RequestList: View {
         // An answered request leaves at once, also when it was answered from the inbox or its own screen.
         CommunityList(
             model: model, updates: kind == .notifications ? .notificationRequests : nil, hidden: model.answered,
-            stored: kind.stored, load: load
+            symbol: kind == .notifications ? "bell" : "bubble.left.and.bubble.right", stored: kind.stored, load: load
         ) { request in
             RequestRow(model: model, kind: kind, request: request)
         }

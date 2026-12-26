@@ -114,7 +114,7 @@ private struct VoiceRoomList: View {
                     Text("History").tag(true)
                 }
                 .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
+                .listFilter()
                 .id(TabListAnchor.start)
                 if !lobby.query.history { tagField }
             }
@@ -175,24 +175,17 @@ private struct VoiceRoomList: View {
         }
     }
 
-    @ViewBuilder private var footer: some View {
-        if lobby.rows.items.isEmpty, lobby.rows.pages > 0, lobby.rows.error == nil, lobby.rows.cursor == nil {
-            ContentUnavailableView {
-                Label(emptyTitle, systemImage: "headphones")
-            } description: {
-                if !lobby.query.history, lobby.query.tag.isEmpty, account.startsVoiceRooms != false {
-                    Text("Start a room to talk with others.")
-                }
-            }
-            .listRowSeparator(.hidden)
-        } else {
-            PageFooter(rows: lobby.rows, empty: "No Rooms") { more in await lobby.load(more: more) }
-        }
+    private var footer: some View {
+        let mayStart = !lobby.query.history && lobby.query.tag.isEmpty && account.startsVoiceRooms != false
+        return PageFooter(
+            rows: lobby.rows, empty: emptyTitle, symbol: "headphones",
+            message: mayStart ? "Start a room to talk with others." : nil, place: .below
+        ) { more in await lobby.load(more: more) }
     }
 
     private var emptyTitle: LocalizedStringKey {
-        if lobby.query.history { return "You have not hosted a room yet." }
-        return lobby.query.tag.isEmpty ? "No Rooms" : "No rooms with this hashtag."
+        if lobby.query.history { return "You Have Not Hosted a Room Yet" }
+        return lobby.query.tag.isEmpty ? "No Rooms" : "No Rooms with This Hashtag"
     }
 }
 

@@ -42,7 +42,9 @@ struct ListMemberPicker: View {
         AlignedList {
             Section {
                 ForEach(people.items) { account in row(account) }
-                PageFooter(rows: people, empty: query.isEmpty ? "No accounts to show." : "No results.", load: load)
+                PageFooter(
+                    rows: people, empty: query.isEmpty ? "No Accounts to Show" : "No Results",
+                    symbol: query.isEmpty ? "person.2" : "magnifyingglass", load: load)
             } footer: {
                 Text("You can add only accounts you follow.")
             }
@@ -160,11 +162,13 @@ struct ProfileMemberships: View {
                 ).disabled(busy)
             }
             if busy {
-                ProgressView()
+                ProgressView().listState(lists.isEmpty ? .whole : .inline)
             } else if let failure {
                 SocialFailure(message: failure) { Task { await load() } }
             } else if lists.isEmpty {
-                Text("Create a list in Lists to add this account.")
+                EmptyList(
+                    title: "No Lists Yet", symbol: "list.bullet", message: "Create a list in Lists to add this account."
+                )
             }
         }
         .navigationTitle("Manage Lists")

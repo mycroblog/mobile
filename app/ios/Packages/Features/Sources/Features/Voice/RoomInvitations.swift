@@ -20,7 +20,7 @@ struct RoomInvitations: View {
                     Text("Speaker").tag(true)
                 }
                 .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
+                .listFilter()
                 if search.request.text.isEmpty { invited } else { found }
             }
             .listStyle(.plain)
@@ -84,10 +84,10 @@ struct RoomInvitations: View {
                     Button("Revoke Invitation", systemImage: "xmark", role: .destructive) { revoking = invitation }
                 }
             }
-            PageFooter(rows: model.invites, empty: "Nobody is invited yet. Search for a name to invite someone.") {
-                more in
-                await model.loadInvites(more: more)
-            }
+            PageFooter(
+                rows: model.invites, empty: "Nobody Is Invited Yet", symbol: "person.badge.plus",
+                message: "Search for a name to invite someone.", place: .below
+            ) { more in await model.loadInvites(more: more) }
         }
     }
 }

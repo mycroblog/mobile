@@ -57,4 +57,5 @@ How iOS, iPadOS, iPhone Duo behave.
 | `localization.md` | Catalogs, bundles |
 | `readable-width.md` | List width, fold |
 | `urlprotocol-and-shots.md` | URLProtocol, simulator files, shot tests |
-| `paste.md` | Paste, pasteboard privacy, item providers |
+| `paste.md` | Paste, privacy, providers |
+| `empty-states.md` | Empty states |

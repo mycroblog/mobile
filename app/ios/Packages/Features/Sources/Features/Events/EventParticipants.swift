@@ -44,7 +44,7 @@ private struct EventPeopleList: View {
         AlignedList {
             if let error = detail.error { Text(verbatim: error).foregroundStyle(.red) }
             ForEach(rows.items) { row($0) }
-            PageFooter(rows: rows, empty: "No participants to show.", load: load)
+            PageFooter(rows: rows, empty: "No Participants to Show", symbol: "person.2", load: load)
         }
         .listStyle(.plain)
         .confirmationDialog(
@@ -170,9 +170,9 @@ struct EventCandidatesScreen: View {
             if let error = detail.error { Text(verbatim: error).foregroundStyle(.red) }
             if let failure { SocialFailure(message: failure) { Task { await load() } } }
             if loading && candidates.isEmpty {
-                ProgressView()
+                ProgressView().listState(.below)
             } else if candidates.isEmpty && failure == nil {
-                Text("No date poll for this event.")
+                EmptyList(title: "No Date Poll for This Event", symbol: "calendar", place: .below)
             }
             if managing && candidates.count < 20 {
                 Section {

@@ -399,33 +399,35 @@ struct SocialList<Header: View>: View {
     /// A page the server filtered to nothing is not the end: the next one follows while the list is empty.
     @ViewBuilder private var footer: some View {
         if let error = results.error, results.entries.isEmpty, results.cursor == nil {
-            FailureView(message: error) { await results.load(feed, using: model) }
-                .listRowSeparator(.hidden)
-        } else if results.error != nil || results.cursor != nil || (results.entries.isEmpty && results.pages == 0) {
+            FailureView(message: error) { await results.load(feed, using: model) }.listState(statePlace)
+        } else if results.entries.isEmpty, results.pages == 0, results.error == nil {
+            ProgressView().listState(statePlace)
+        } else if results.error != nil || results.cursor != nil {
             OlderPages(
-                hasOlder: results.cursor != nil, loading: results.loading || results.pages == 0,
+                hasOlder: results.cursor != nil, loading: results.loading,
                 failure: results.error, page: results.cursor
             ) {
                 await results.load(feed, using: model, more: results.error == nil || results.retryMore)
             }
         } else if results.entries.isEmpty {
-            ContentUnavailableView(emptyMessage, systemImage: emptySymbol)
-                .listRowSeparator(.hidden)
+            EmptyList(title: emptyMessage, symbol: emptySymbol, place: statePlace)
         }
     }
 
+    private var statePlace: ListStatePlace { Header.self == EmptyView.self ? .whole : .inline }
+
     private var emptyMessage: LocalizedStringKey {
         switch feed {
-        case .bookmarks: "No bookmarks yet."
-        case .favourites: "No favourites yet."
-        case .conversations: "No messages yet."
-        case .accountPosts, .hashtag, .list: "No posts to show."
-        case .eventBoard: "No board posts yet."
-        case .followers, .following, .members: "No accounts to show."
-        case .blocks: "No blocked accounts."
-        case .mutes: "No muted accounts."
-        case .followRequests: "No follow requests."
-        case .accounts, .followedAccounts, .posts, .tags: "No results."
+        case .bookmarks: "No Bookmarks Yet"
+        case .favourites: "No Favourites Yet"
+        case .conversations: "No Messages Yet"
+        case .accountPosts, .hashtag, .list: "No Posts to Show"
+        case .eventBoard: "No Board Posts Yet"
+        case .followers, .following, .members: "No Accounts to Show"
+        case .blocks: "No Blocked Accounts"
+        case .mutes: "No Muted Accounts"
+        case .followRequests: "No Follow Requests"
+        case .accounts, .followedAccounts, .posts, .tags: "No Results"
         }
     }
 

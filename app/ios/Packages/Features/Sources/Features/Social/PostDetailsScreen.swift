@@ -74,9 +74,9 @@ struct PostDetailsScreen: View {
             if entries.isEmpty, let error {
                 SocialFailure(message: error) { Task { await load() } }
             } else if entries.isEmpty, loading {
-                ProgressView().frame(maxWidth: .infinity)
+                ProgressView().listState(.below)
             } else if entries.isEmpty, loaded {
-                Text("Nothing to show").foregroundStyle(.secondary)
+                EmptyList(title: "Nothing to Show", symbol: "tray", place: .below)
             } else if !entries.isEmpty {
                 OlderPages(
                     hasOlder: cursor != nil, loading: loading, failure: error, page: entries.count
