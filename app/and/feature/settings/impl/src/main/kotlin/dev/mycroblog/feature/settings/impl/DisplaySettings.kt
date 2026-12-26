@@ -18,6 +18,7 @@ import dev.mycroblog.core.designsystem.Appearance
 import dev.mycroblog.core.designsystem.ChoiceField
 import dev.mycroblog.core.designsystem.LocalDeviceDisplay
 import dev.mycroblog.core.designsystem.Motion
+import dev.mycroblog.core.designsystem.PictureSize
 import dev.mycroblog.core.designsystem.SectionHeader
 import dev.mycroblog.core.designsystem.TextSize
 import dev.mycroblog.core.designsystem.post.PostItem
@@ -58,6 +59,15 @@ internal fun DisplaySettings() {
             onChange = display::chooseCompactPosts,
         )
         SamplePost(display.compactPosts)
+        SectionHeader(stringResource(R.string.tools_pictures))
+        Segments(PictureSize.entries, display.pictureSize, display::choose) { choice ->
+            stringResource(
+                when (choice) {
+                    PictureSize.LARGE -> R.string.tools_large
+                    PictureSize.SMALL -> R.string.tools_small
+                },
+            )
+        }
         SectionHeader(stringResource(R.string.tools_theme))
         Segments(Appearance.entries, display.appearance, display::choose) { choice ->
             stringResource(

@@ -42,11 +42,22 @@ enum CompactPosts {
     static let key = "display.compactPosts"
 }
 
+/// How large the images, GIFs and videos of a post are drawn, on this device (#262).
+enum PictureSize: String {
+    /// As wide as the post.
+    case large
+    /// A small tile each, in one row.
+    case small
+
+    static let key = "display.pictureSize"
+}
+
 struct DisplaySettings: View {
     @AppStorage("display.scheme") private var scheme = "system"
     @AppStorage("display.motion") private var motion = "system"
     @AppStorage(TextSize.key, store: TextSize.defaults) private var textSize = TextSize.system
     @AppStorage(CompactPosts.key) private var compactPosts = false
+    @AppStorage(PictureSize.key) private var pictureSize = PictureSize.large
 
     var body: some View {
         Section("On This Device") {
@@ -69,6 +80,12 @@ struct DisplaySettings: View {
                 Text("Posts show without their row of actions. Swipe a post, or touch and hold it, to reach them.")
             }
             .accessibilityIdentifier("compact-posts")
+            .menuRowSeparator()
+            Picker("Images and Videos in Posts", selection: $pictureSize) {
+                Text("Large").tag(PictureSize.large)
+                Text("Small").tag(PictureSize.small)
+            }
+            .accessibilityIdentifier("picture-size")
             .menuRowSeparator()
             Picker("Appearance", selection: $scheme) {
                 Text("System").tag("system")
@@ -114,6 +131,7 @@ struct ReaderDisplay: ViewModifier {
     @AppStorage("display.scheme") private var scheme = "system"
     @AppStorage("display.motion") private var motion = "system"
     @AppStorage(CompactPosts.key) private var compactPosts = false
+    @AppStorage(PictureSize.key) private var pictureSize = PictureSize.large
     @AppStorage(TextSize.key, store: TextSize.defaults) private var textSize = TextSize.system
     @Environment(\.accessibilityReduceMotion) private var systemMotion
     @Environment(\.scenePhase) private var phase
@@ -132,6 +150,7 @@ struct ReaderDisplay: ViewModifier {
             }
             .environment(\.reduceAppMotion, reduce)
             .environment(\.compactPosts, compactPosts)
+            .environment(\.pictureSize, pictureSize)
             .environment(\.displayOptions, active)
             .environment(\.timeZone, active.zone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent)
             // With motion reduced in the system, the screens change as the system changes them. It does not know of the

@@ -24,6 +24,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.mycroblog.core.designsystem.LocalDeviceDisplay
+import dev.mycroblog.core.designsystem.PictureSize
 import dev.mycroblog.core.designsystem.R
 import dev.mycroblog.core.model.Media
 import dev.mycroblog.core.model.MediaType
@@ -57,7 +60,8 @@ import kotlin.math.roundToInt
  * The previews of a post's media: one at its own shape, more two by two, as wide as the post and as high as their
  * shape makes them, but never higher than fits a window with the post. While [covered], each shows only its BlurHash,
  * and one button shows them all ([onToggle]); once shown, [sensitive] media have a button that hides them again. A tap
- * on a medium shown opens it full screen ([onOpen], with its index).
+ * on a medium shown opens it full screen ([onOpen], with its index). Where the reader chose small pictures (#262), each
+ * image, GIF and video is a small tile instead, and the button stands below them.
  */
 @Composable
 internal fun MediaGrid(
@@ -84,39 +88,26 @@ internal fun MediaGrid(
     } else {
         Modifier
     }
-    Box(coveredSemantics) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (media.size == 1) {
-                val ratio = (media.single().aspectRatio ?: DEFAULT_RATIO).coerceIn(MIN_RATIO, MAX_RATIO)
-                MediaPreview(
-                    media.single(),
-                    covered,
-                    Modifier.previewShape(ratio),
-                    open?.let { { it(0) } },
-                )
-            } else {
-                media.chunked(2).forEachIndexed { rowIndex, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEachIndexed { column, item ->
-                            val index = rowIndex * 2 + column
-                            MediaPreview(
-                                item,
-                                covered,
-                                Modifier.weight(1f).aspectRatio(DEFAULT_RATIO),
-                                open?.let { { it(index) } },
-                            )
-                        }
-                        if (row.size == 1) Box(Modifier.weight(1f))
-                    }
-                }
-            }
+    val small = LocalDeviceDisplay.current?.pictureSize == PictureSize.SMALL
+    // Sounds and files are never small.
+    val (tiles, rest) = media.withIndex().partition { small && it.value.type in Pictures }
+    val hide = stringResource(R.string.post_hide_media)
+    if (tiles.isNotEmpty()) {
+        Column(coveredSemantics, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SmallTiles(tiles, covered, open)
+            if (rest.isNotEmpty()) LargePreviews(rest, covered, open)
+            // Over a tile, a button would take its place. Below them it stays where it is as it is tapped.
+            if (covered || sensitive) TextButton(onToggle) { Text(if (covered) showLabel else hide) }
         }
+        return
+    }
+    Box(coveredSemantics) {
+        LargePreviews(rest, covered, open)
         if (covered) {
             FilledTonalButton(onClick = onToggle, modifier = Modifier.align(Alignment.Center)) {
                 Text(showLabel)
             }
         } else if (sensitive) {
-            val hide = stringResource(R.string.post_hide_media)
             FilledTonalIconButton(
                 onClick = onToggle,
                 modifier = Modifier.align(Alignment.TopStart).padding(4.dp).semantics { contentDescription = hide },
@@ -127,6 +118,54 @@ internal fun MediaGrid(
     }
 }
 
+/** The [media], with their places in the post, as wide as the post: one at its own shape, more two by two. */
+@Composable
+private fun LargePreviews(media: List<IndexedValue<Media>>, covered: Boolean, open: ((Int) -> Unit)?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val single = media.singleOrNull()
+        if (single != null) {
+            val ratio = (single.value.aspectRatio ?: DEFAULT_RATIO).coerceIn(MIN_RATIO, MAX_RATIO)
+            MediaPreview(single.value, covered, Modifier.previewShape(ratio), open?.let { { it(single.index) } })
+        } else {
+            media.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { (index, item) ->
+                        MediaPreview(
+                            item,
+                            covered,
+                            Modifier.weight(1f).aspectRatio(DEFAULT_RATIO),
+                            open?.let { { it(index) } },
+                        )
+                    }
+                    if (row.size == 1) Box(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** The [media] as small tiles, four to a row. A row with fewer keeps the size of its tiles and starts with the text. */
+@Composable
+private fun SmallTiles(media: List<IndexedValue<Media>>, covered: Boolean, open: ((Int) -> Unit)?) {
+    media.chunked(TILES_ACROSS).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            row.forEach { (index, item) ->
+                MediaPreview(
+                    item,
+                    covered,
+                    Modifier.weight(1f).aspectRatio(TILE_RATIO),
+                    open?.let { { it(index) } },
+                    small = true,
+                )
+            }
+            repeat(TILES_ACROSS - row.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private val Pictures = setOf(MediaType.IMAGE, MediaType.GIFV, MediaType.VIDEO)
+private const val TILES_ACROSS = 4
+private const val TILE_RATIO = 4f / 3f
 private const val DEFAULT_RATIO = 16f / 9f
 private const val MIN_RATIO = 3f / 4f
 private const val MAX_RATIO = 2f
@@ -143,14 +182,20 @@ private fun Modifier.previewShape(ratio: Float) = layout { measurable, constrain
 }
 
 @Composable
-private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onOpen: (() -> Unit)?) {
+private fun MediaPreview(
+    media: Media,
+    covered: Boolean,
+    modifier: Modifier,
+    onOpen: (() -> Unit)?,
+    small: Boolean = false,
+) {
     val label = media.label()
     val kind = media.kindLabel()
     val blurhash = rememberBlurhashPainter(media.blurhash)
     val openLabel = stringResource(R.string.post_open_media)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(if (small) 8.dp else 12.dp))
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Image
@@ -168,7 +213,7 @@ private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onO
         if (blurhash != null) {
             Image(blurhash, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            MediaPlaceholder(media.type, kind, description = null)
+            MediaPlaceholder(media.type, kind.takeUnless { small }, description = null)
         }
         if (!covered) {
             var failed by remember(media.preview) { mutableStateOf(media.preview == null) }
@@ -183,12 +228,19 @@ private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onO
                 )
             }
             // A medium with no picture names its kind and shows its description as text.
-            if (failed) MediaPlaceholder(media.type, kind, media.description, scrim = blurhash != null)
+            if (failed) {
+                MediaPlaceholder(
+                    media.type,
+                    kind.takeUnless { small },
+                    media.description.takeUnless { small },
+                    scrim = blurhash != null,
+                )
+            }
             if (!failed && (media.type == MediaType.VIDEO || media.type == MediaType.GIFV)) {
                 Icon(
                     Icons.Filled.PlayCircle,
                     contentDescription = null,
-                    modifier = Modifier.align(Alignment.Center).size(48.dp),
+                    modifier = Modifier.align(Alignment.Center).size(if (small) 28.dp else 48.dp),
                     tint = MaterialTheme.colorScheme.inverseOnSurface,
                 )
             }
@@ -197,11 +249,12 @@ private fun MediaPreview(media: Media, covered: Boolean, modifier: Modifier, onO
 }
 
 /**
- * The box of a medium with no picture to show: an icon, the name of its [kind], and its [description] when it has one.
+ * The box of a medium with no picture to show: an icon, the name of its [kind] where there is room, and its
+ * [description] when it has one.
  * Over a BlurHash ([scrim]) it is translucent.
  */
 @Composable
-private fun MediaPlaceholder(type: MediaType, kind: String, description: String?, scrim: Boolean = false) {
+private fun MediaPlaceholder(type: MediaType, kind: String?, description: String?, scrim: Boolean = false) {
     val background = MaterialTheme.colorScheme.surfaceVariant.let { if (scrim) it.copy(alpha = SCRIM_ALPHA) else it }
     Box(Modifier.fillMaxSize().background(background).padding(8.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -216,7 +269,13 @@ private fun MediaPlaceholder(type: MediaType, kind: String, description: String?
                 modifier = Modifier.size(32.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(kind, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (kind != null) {
+                Text(
+                    kind,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (description != null) {
                 Text(
                     text = description,

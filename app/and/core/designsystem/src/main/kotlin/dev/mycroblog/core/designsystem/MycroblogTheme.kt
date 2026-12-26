@@ -59,6 +59,17 @@ class DeviceDisplay(context: Context) {
     var compactPosts by mutableStateOf(store.getBoolean("compact-posts", false))
         private set
 
+    /** How large the images, GIFs and videos of a post are drawn (#262). */
+    var pictureSize by mutableStateOf(
+        PictureSize.entries.firstOrNull { it.name == store.getString("picture-size", null) } ?: PictureSize.LARGE,
+    )
+        private set
+
+    fun choose(value: PictureSize) {
+        pictureSize = value
+        store.edit { putString("picture-size", value.name) }
+    }
+
     fun choose(value: Appearance) {
         appearance = value
         store.edit { putString("theme", value.name) }
@@ -79,6 +90,9 @@ class DeviceDisplay(context: Context) {
         store.edit { putBoolean("compact-posts", value) }
     }
 }
+
+/** [LARGE] is as wide as the post, and [SMALL] a small tile for each, in one row. */
+enum class PictureSize { LARGE, SMALL }
 
 val LocalDeviceDisplay = staticCompositionLocalOf<DeviceDisplay?> { null }
 
