@@ -160,6 +160,7 @@ struct RowAction<Item: Sendable> {
 struct SettingsRows<Item: Identifiable & Sendable, Header: View, Row: View>: View where Item.ID: Sendable {
     let rows: PagedRows<Item>
     let empty: LocalizedStringKey
+    let symbol: String
     var browser: URL?
     var action: RowAction<Item>?
     let load: (String?) async throws -> ItemsPage<Item>
@@ -179,7 +180,7 @@ struct SettingsRows<Item: Identifiable & Sendable, Header: View, Row: View>: Vie
                             row(item).menuRowSeparator()
                         }
                     }
-                    PageFooter(rows: rows, empty: empty, load: fetch)
+                    PageFooter(rows: rows, empty: empty, symbol: symbol, place: .below, load: fetch)
                 }
                 if let browser { ManageInBrowser(url: browser) }
             }
@@ -205,11 +206,13 @@ struct SettingsRows<Item: Identifiable & Sendable, Header: View, Row: View>: Vie
 
 extension SettingsRows where Header == EmptyView {
     init(
-        rows: PagedRows<Item>, empty: LocalizedStringKey, browser: URL? = nil, action: RowAction<Item>? = nil,
+        rows: PagedRows<Item>, empty: LocalizedStringKey, symbol: String, browser: URL? = nil,
+        action: RowAction<Item>? = nil,
         load: @escaping (String?) async throws -> ItemsPage<Item>, @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.init(
-            rows: rows, empty: empty, browser: browser, action: action, load: load, header: { EmptyView() }, row: row)
+            rows: rows, empty: empty, symbol: symbol, browser: browser, action: action, load: load,
+            header: { EmptyView() }, row: row)
     }
 }
 

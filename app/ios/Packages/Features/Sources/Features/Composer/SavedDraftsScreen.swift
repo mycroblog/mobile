@@ -22,6 +22,7 @@ struct SavedDraftsScreen: View {
                         Text("Scheduled").tag(true)
                     }
                     .pickerStyle(.segmented)
+                    .listFilter()
                 } header: {
                     HandleText(address: account.address)
                         .textCase(nil)
@@ -61,7 +62,9 @@ struct SavedDraftsScreen: View {
                         }
                     }
                 }
-                PageFooter(rows: rows, empty: scheduled ? "No scheduled posts" : "No drafts", load: load)
+                PageFooter(
+                    rows: rows, empty: scheduled ? "No Scheduled Posts" : "No Drafts",
+                    symbol: scheduled ? "calendar.badge.clock" : "doc", place: .below, load: load)
             }
             .disabled(loading)
             .overlay { if loading { ProgressView() } }

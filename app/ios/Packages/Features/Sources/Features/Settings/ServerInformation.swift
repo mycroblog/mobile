@@ -47,8 +47,10 @@ struct SupportersScreen: View {
     var body: some View {
         let signedIn = session.account(of: context)?.needsSignIn == false
         if server.offersSupporters(signedIn: signedIn), let source = session.information(in: context) {
-            SettingsRows(rows: rows, empty: "No supporters to show.", load: { try await source.supporters(cursor: $0) })
-            { account in
+            SettingsRows(
+                rows: rows, empty: "No Supporters to Show", symbol: "heart",
+                load: { try await source.supporters(cursor: $0) }
+            ) { account in
                 if signedIn, let openSocial {
                     PersonRow(account: account, open: { openSocial.open(.profile(account.id)) })
                 } else {
@@ -68,7 +70,7 @@ private struct DomainRestrictionsScreen: View {
 
     var body: some View {
         SettingsRows(
-            rows: rows, empty: "This server restricts no other servers.",
+            rows: rows, empty: "This Server Restricts No Other Servers", symbol: "network",
             load: { try await source.domainRestrictions(cursor: $0) }
         ) { restriction in
             VStack(alignment: .leading, spacing: 2) {

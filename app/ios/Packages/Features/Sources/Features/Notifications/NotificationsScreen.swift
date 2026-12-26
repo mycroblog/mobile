@@ -57,11 +57,9 @@ struct NotificationsScreen: View {
                 }.feedRowSeparator()
             }
             if groups.isEmpty, model.status == .idle, model.snapshot.wasLoaded, !model.snapshot.hasOlder {
-                ContentUnavailableView(mentions ? "No Mentions" : "No Notifications", systemImage: "bell")
-                    .feedRowSeparator()
+                EmptyList(title: mentions ? "No Mentions" : "No Notifications", symbol: "bell", place: .below)
             } else if groups.isEmpty, model.status == .refreshing {
-                ProgressView("Loading notifications…")
-                    .feedRowSeparator()
+                ProgressView("Loading notifications…").listState(.below)
             }
             ForEach(groups) { group in
                 if expanded.contains(group.id) {

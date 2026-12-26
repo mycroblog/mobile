@@ -11,7 +11,7 @@ struct OwnEmojiScreen: View {
 
     var body: some View {
         SettingsRows(
-            rows: rows, empty: "You have not made any emoji.", browser: browser, load: page
+            rows: rows, empty: "You Have Not Made Any Emoji", symbol: "face.smiling", browser: browser, load: page
         ) {
             if let quota { EmojiQuotaSection(quota: quota) }
         } row: { emoji in
@@ -266,7 +266,7 @@ struct EmojiRequestsScreen: View {
 
     var body: some View {
         SettingsRows(
-            rows: rows, empty: "You have not requested any emoji.", browser: browser,
+            rows: rows, empty: "You Have Not Requested Any Emoji", symbol: "face.smiling", browser: browser,
             action: RowAction(
                 title: "Withdraw", symbol: "arrow.uturn.backward",
                 question: { Text("Withdraw the request for :\($0.shortcode):?") },
@@ -343,9 +343,9 @@ struct EmojiDirectoryScreen: View {
                 }
             }
             if emojis.isEmpty {
-                Text("This server has no custom emoji.").foregroundStyle(.secondary)
+                EmptyList(title: "This Server Has No Custom Emoji", symbol: "face.smiling")
             } else if groups.isEmpty {
-                ContentUnavailableView.search(text: query)
+                ContentUnavailableView.search(text: query).listState()
             }
         }
         .navigationTitle("Emoji directory")

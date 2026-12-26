@@ -272,7 +272,7 @@ struct SubscriptionsScreen: View {
 
     var body: some View {
         SettingsRows(
-            rows: rows, empty: "You are not subscribed to anyone.",
+            rows: rows, empty: "You Are Not Subscribed to Anyone", symbol: "bell",
             action: RowAction(
                 title: "Unsubscribe", symbol: "bell.slash",
                 question: { Text("Stop notifications about new posts from \(HandleText.breakable($0.handle ?? ""))?") },

@@ -57,9 +57,9 @@ private enum EventScope: CaseIterable {
 
     var empty: LocalizedStringKey {
         switch self {
-        case .upcoming: "No upcoming events."
-        case .past: "No past events."
-        case .organizing: "You are not organizing an upcoming event."
+        case .upcoming: "No Upcoming Events"
+        case .past: "No Past Events"
+        case .organizing: "You Are Not Organizing an Upcoming Event"
         }
     }
 
@@ -90,6 +90,7 @@ private struct EventList: View {
                 ForEach(EventScope.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented)
+            .listFilter()
             .id(TabListAnchor.start)
             ForEach(rows.items) { event in
                 NavigationLink(value: SocialRoute.event(event.id)) {
@@ -104,8 +105,9 @@ private struct EventList: View {
                 }
                 .keepsRow(event.id)
             }
-            PageFooter(rows: rows, empty: scope.empty, load: load)
+            PageFooter(rows: rows, empty: scope.empty, symbol: "calendar", place: .below, load: load)
         }
+        .listStyle(.plain)
         .scrollOnTabReselection(to: TabListAnchor.start)
         .keepsPlace(in: stored.name, rows: rows.items.map(\.id), loaded: rows.pages > 0, pages: rows.pages)
         .task {
@@ -129,17 +131,23 @@ private struct EventList: View {
     }
 }
 
-/// The end of a paged list: the next page comes by itself, a failure waits for Try Again.
+/// The end of a paged list: the next page comes by itself, a failure waits for Try Again. A list without rows says why
+/// in their place.
 struct PageFooter<Item: Identifiable & Sendable>: View {
     let rows: PagedRows<Item>
     let empty: LocalizedStringKey
+    let symbol: String
+    var message: LocalizedStringKey?
+    var place = ListStatePlace.whole
     /// Whether the screen shows no row, when it hides some of those it has.
     var isEmpty: Bool?
     let load: (Bool) async -> Void
 
     var body: some View {
         if let error = rows.error, rows.items.isEmpty, rows.cursor == nil {
-            FailureView(message: error) { await load(false) }
+            FailureView(message: error) { await load(false) }.listState(place)
+        } else if rows.items.isEmpty, rows.pages == 0, rows.error == nil {
+            ProgressView().listState(place)
         } else if rows.error != nil || rows.cursor != nil || rows.pages == 0 {
             OlderPages(
                 hasOlder: rows.cursor != nil, loading: rows.loading || rows.pages == 0, failure: rows.error,
@@ -148,7 +156,7 @@ struct PageFooter<Item: Identifiable & Sendable>: View {
                 await load(rows.error == nil || rows.retryMore)
             }
         } else if isEmpty ?? rows.items.isEmpty {
-            Text(empty).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            EmptyList(title: empty, symbol: symbol, message: message, place: place)
         }
     }
 }

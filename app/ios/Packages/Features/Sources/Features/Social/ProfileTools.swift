@@ -79,7 +79,7 @@ struct AccountSuggestions: View {
                 ForEach(rows.items) { account in
                     SocialAccountRow(model: model, feed: .accounts(""), account: account)
                 }
-                PageFooter(rows: rows, empty: "No suggestions right now.", load: load)
+                PageFooter(rows: rows, empty: "No Suggestions Right Now", symbol: "person.2", place: .below, load: load)
             }
         }
         .listStyle(.plain)

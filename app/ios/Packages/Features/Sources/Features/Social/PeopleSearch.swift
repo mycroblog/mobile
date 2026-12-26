@@ -59,11 +59,11 @@ struct PeopleSearchResults<Row: View>: View {
         if let error = search.error {
             SocialFailure(message: error) { search.retry() }
         } else if search.results.isEmpty, !search.answered.isEmpty, !search.loading {
-            ContentUnavailableView.search(text: search.answered)
+            ContentUnavailableView.search(text: search.answered).listState(.below)
         }
         ForEach(search.results) { row($0) }
         if search.loading, search.results.isEmpty {
-            ProgressView().frame(maxWidth: .infinity)
+            ProgressView().listState(.below)
         }
     }
 }

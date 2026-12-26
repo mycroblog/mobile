@@ -34,7 +34,7 @@ struct NotificationRequestScreen: View {
                     NotificationSummary(item: item)
                 }
             }
-            PageFooter(rows: rows, empty: "No Notifications", load: load)
+            PageFooter(rows: rows, empty: "No Notifications", symbol: "bell", place: .below, load: load)
         }
         .navigationTitle("Notification Request")
         .task(id: id) {

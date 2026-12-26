@@ -139,7 +139,7 @@ struct MutedDomainsScreen: View {
 
     var body: some View {
         SettingsRows(
-            rows: rows, empty: "No muted servers.",
+            rows: rows, empty: "No Muted Servers", symbol: "speaker.slash",
             action: RowAction(
                 title: "Unmute", symbol: "speaker.wave.2",
                 question: { Text("Unmute \(HandleText.breakable($0.domain))?") },

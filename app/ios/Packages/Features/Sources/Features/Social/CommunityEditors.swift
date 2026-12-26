@@ -9,7 +9,7 @@ struct AccountListsScreen: View {
 
     var body: some View {
         StoredList(
-            model: model, kind: .lists, empty: "No lists yet.", symbol: "list.bullet",
+            model: model, kind: .lists, empty: "No Lists Yet", symbol: "list.bullet",
             load: { try await model.client.lists() }
         ) { (list: AccountList) in
             NavigationLink(value: SocialRoute.community(.list(list.id))) {
@@ -128,7 +128,7 @@ struct KeywordFiltersScreen: View {
 
     var body: some View {
         StoredList(
-            model: model, kind: .filters, empty: "No filters yet.", symbol: "text.magnifyingglass",
+            model: model, kind: .filters, empty: "No Filters Yet", symbol: "text.magnifyingglass",
             load: { try await model.client.filters() }
         ) { (filter: KeywordRule) in
             Button {

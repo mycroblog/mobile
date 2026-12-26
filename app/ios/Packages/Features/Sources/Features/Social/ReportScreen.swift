@@ -138,7 +138,7 @@ struct ReportScreen: View {
             } else if hasMore {
                 Button("Load More Posts") { Task { await loadPosts() } }
             } else if posts.isEmpty {
-                Text("No posts to show.").foregroundStyle(.secondary)
+                Text("No Posts to Show").foregroundStyle(.secondary)
             }
         }
     }

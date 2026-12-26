@@ -38,6 +38,81 @@ struct OlderPages: View {
     }
 }
 
+/// Where the state of a list stands: nothing in it, not loaded yet, or not readable.
+enum ListStatePlace {
+    /// In the middle of the list, which has nothing else.
+    case whole
+    /// In the middle of what is left below a filter or a few rows.
+    case below
+    /// Right after a longer header, which leaves no room to count on.
+    case inline
+
+    /// The part of the height of the list that it takes at least.
+    fileprivate var share: CGFloat {
+        switch self {
+        case .whole: 0.85
+        case .below: 0.6
+        case .inline: 0
+        }
+    }
+}
+
+extension View {
+    /// Shows this as the state of a whole list, in place of its rows. It looks the same in every kind of list: at the
+    /// same height, without a line and without the card of a grouped list. A section inside a form says that it is
+    /// empty with a line of secondary text instead.
+    func listState(_ place: ListStatePlace = .whole) -> some View { modifier(ListState(place: place)) }
+
+    /// A filter above the rows of a list, without a line and without the card of a grouped list.
+    func listFilter() -> some View {
+        listRowSeparator(.hidden).listRowBackground(Color.clear)
+    }
+}
+
+/// The height of what shows of a list. Only the state of the list reads it: it changes with every step of a scroll that
+/// collapses the title of the screen, and must not make the rows again.
+@Observable
+final class ListHeight {
+    var value: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    @Entry var listHeight: ListHeight?
+}
+
+private struct ListState: ViewModifier {
+    let place: ListStatePlace
+    @Environment(\.listHeight) private var list
+    /// A list of posts tells its height with this instead.
+    @Environment(\.visibleHeight) private var visibleHeight
+
+    func body(content: Content) -> some View {
+        let height = list?.value ?? (visibleHeight.isFinite ? visibleHeight : 0)
+        content
+            // Text that needs more room than this makes the row taller.
+            .frame(maxWidth: .infinity, minHeight: height * place.share)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
+
+/// What a list says that holds nothing, and the way on when there is one.
+struct EmptyList: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var message: LocalizedStringKey?
+    var place = ListStatePlace.whole
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: symbol)
+        } description: {
+            if let message { Text(message) }
+        }
+        .listState(place)
+    }
+}
+
 /// A screen that has nothing to show because its first load failed.
 struct FailureView: View {
     let message: String

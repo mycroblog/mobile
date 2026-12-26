@@ -10,7 +10,7 @@ extension View {
 }
 
 /// The column that the reader reads in.
-enum ReadableWidth {
+nonisolated enum ReadableWidth {
     /// The widest that it runs at the standard text size.
     static let standard: CGFloat = 640
     /// The least margin worth setting: a list has about as much of its own.
@@ -33,17 +33,41 @@ private struct ReadableColumn: ViewModifier {
     }
 }
 
+/// The room that a list has, as its view is laid out: the width leaves out the insets of the safe area.
+nonisolated struct ListRoom: Equatable {
+    var width: CGFloat = 0
+    var leading: CGFloat = 0
+    var trailing: CGFloat = 0
+
+    /// The margins that centre a column of `column` in the safe area, or nil for those of the list. A list measures the
+    /// margins it is given from the edges of its view, so that they hold the insets too: without them its rows run under
+    /// a sidebar (#265).
+    func margins(of column: CGFloat) -> (leading: CGFloat, trailing: CGFloat)? {
+        ReadableWidth.margin(of: column, in: width).map { ($0 + leading, $0 + trailing) }
+    }
+}
+
 private struct ReadableMargins: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var width = ReadableWidth.standard
-    @State private var container: CGFloat = 0
+    @State private var room = ListRoom()
+    @State private var height = ListHeight()
 
     func body(content: Content) -> some View {
+        let margins = room.margins(of: width)
         content
-            .contentMargins(.horizontal, ReadableWidth.margin(of: width, in: container), for: .scrollContent)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.width
+            .contentMargins(.leading, margins?.leading, for: .scrollContent)
+            .contentMargins(.trailing, margins?.trailing, for: .scrollContent)
+            .onGeometryChange(for: ListRoom.self) {
+                ListRoom(
+                    width: $0.size.width, leading: $0.safeAreaInsets.leading, trailing: $0.safeAreaInsets.trailing)
             } action: {
-                container = $0
+                room = $0
             }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: { [height] in
+                height.value = $0
+            }
+            .environment(\.listHeight, height)
     }
 }
