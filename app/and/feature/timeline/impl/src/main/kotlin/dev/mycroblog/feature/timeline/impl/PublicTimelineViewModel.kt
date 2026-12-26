@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,6 +56,9 @@ abstract class PublicTimelineViewModel(
     private var refreshJob: Job? = null
     private var olderJob: Job? = null
 
+    /** The IDs of the posts that were there when the reader pulled the list, until the refresh ends. */
+    private var pulledOver: Set<String>? = null
+
     /** The route owns the subscription. A retained back stack keeps the state but no open stream. */
     suspend fun observe() {
         accounts.shown.map { shown ->
@@ -78,6 +82,7 @@ abstract class PublicTimelineViewModel(
                 } finally {
                     refreshJob?.cancel()
                     olderJob?.cancel()
+                    pulledOver = null
                     state.update { it.copy(refreshing = false, loadingOlder = false) }
                 }
             }
@@ -130,6 +135,23 @@ abstract class PublicTimelineViewModel(
         held?.close()
     }
 
+    /** Loads the newest posts for a reader who pulled the list, which then shows them ([PublicTimelineUiState.pulled]). */
+    fun pull() {
+        val posts = state.value.posts
+        val before = posts.mapTo(mutableSetOf()) { it.id }
+        if (isBlocked()) {
+            state.update { it.copy(pulled = PulledPosts(posts, before)) }
+            return
+        }
+        pulledOver = before
+        refresh()
+    }
+
+    /** The list showed what the pull read. */
+    fun onPulled() {
+        state.update { it.copy(pulled = null) }
+    }
+
     /** Loads the newest posts, as on open and on pull to refresh. */
     fun refresh() {
         val readerContext = context ?: return
@@ -137,7 +159,10 @@ abstract class PublicTimelineViewModel(
         state.update { it.copy(refreshing = true, refreshFailure = null) }
         refreshJob = viewModelScope.launch {
             val load = sync.refresh(readerContext, timeline)
-            state.update { it.copy(refreshing = false, refreshFailure = load.failure()) }
+            val pulled = pulledOver?.let { PulledPosts(repository.posts(readerContext, timeline).first(), it) }
+            pulledOver = null
+            val failure = load.failure()
+            state.update { it.copy(refreshing = false, refreshFailure = failure, pulled = pulled ?: it.pulled) }
         }
     }
 

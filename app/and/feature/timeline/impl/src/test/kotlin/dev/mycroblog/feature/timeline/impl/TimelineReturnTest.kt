@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import dev.mycroblog.core.designsystem.LocalReaderOptions
 import dev.mycroblog.core.designsystem.MenuAction
 import dev.mycroblog.core.designsystem.OverflowMenu
@@ -41,6 +43,7 @@ import dev.mycroblog.core.model.TimelineLoader
 import dev.mycroblog.core.model.TimelinePosition
 import dev.mycroblog.core.model.TimelinePost
 import dev.mycroblog.core.model.TimelineStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -69,6 +72,7 @@ class TimelineReturnTest {
     private var shown by mutableStateOf(true)
     private var menu by mutableStateOf(false)
     private var options by mutableStateOf(DisplayOptions())
+    private var onRefresh: suspend () -> Unit = {}
 
     private fun posts(range: IntProgression) = range.map { number ->
         val record = PostRecord(
@@ -101,7 +105,11 @@ class TimelineReturnTest {
                 onRefresh: (TimelineLoad) -> Unit,
             ) = awaitCancellation()
 
-            override suspend fun refresh(context: ReaderContext, timeline: Timeline) = TimelineLoad.Loaded
+            override suspend fun refresh(context: ReaderContext, timeline: Timeline): TimelineLoad {
+                onRefresh()
+                return TimelineLoad.Loaded
+            }
+
             override suspend fun loadOlder(context: ReaderContext, timeline: Timeline) = awaitCancellation()
             override suspend fun reload(context: ReaderContext, timeline: Timeline) = awaitCancellation()
         }
@@ -192,6 +200,67 @@ class TimelineReturnTest {
         compose.onNodeWithText("3 new posts").assertIsDisplayed()
         post(100).assertIsDisplayed()
         post(103).assertDoesNotExist()
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+    }
+
+    private fun pull() {
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+    }
+
+    private fun newPosts() = compose.onNodeWithText("new post", substring = true)
+
+    @Test
+    fun theButtonGoesAwayWhenTheReaderScrollsToTheNewestPost() {
+        store.posts.tryEmit(posts(100 downTo 1))
+        open()
+        scrollTo(40)
+        store.posts.tryEmit(posts(103 downTo 1))
+        compose.waitForIdle()
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+        scrollTo(1)
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+        // The list comes to rest within the newest post, a little below its top.
+        compose.onNode(hasScrollToIndexAction()).performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 60f, durationMillis = 1_000)
+        }
+        compose.waitForIdle()
+        post(103).assertExists().assertIsNotDisplayed()
+        newPosts().assertDoesNotExist()
+    }
+
+    @Test
+    fun aPullShowsThePostsHeldBackAndThoseItReads() {
+        options = DisplayOptions(autoInsert = false)
+        store.posts.tryEmit(posts(100 downTo 1))
+        open()
+        store.posts.tryEmit(posts(103 downTo 1))
+        compose.waitForIdle()
+        compose.onNodeWithText("3 new posts").assertIsDisplayed()
+        onRefresh = { store.posts.emit(posts(105 downTo 1)) }
+        pull()
+        post(105).assertIsDisplayed()
+        newPosts().assertDoesNotExist()
+        store.posts.tryEmit(posts(106 downTo 1))
+        compose.waitForIdle()
+        compose.onNodeWithText("1 new post").assertIsDisplayed()
+        post(106).assertDoesNotExist()
+    }
+
+    @Test
+    fun aReaderWhoScrollsDownDuringARefreshStaysThere() {
+        options = DisplayOptions(autoInsert = false)
+        store.posts.tryEmit(posts(100 downTo 1))
+        open()
+        val answer = CompletableDeferred<Unit>()
+        onRefresh = { answer.await() }
+        pull()
+        scrollTo(40)
+        post(60).assertIsDisplayed()
+        store.posts.tryEmit(posts(103 downTo 1))
+        answer.complete(Unit)
+        compose.waitForIdle()
+        post(60).assertIsDisplayed()
         compose.onNodeWithText("3 new posts").assertIsDisplayed()
     }
 

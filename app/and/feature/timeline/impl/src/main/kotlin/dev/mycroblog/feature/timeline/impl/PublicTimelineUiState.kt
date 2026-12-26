@@ -6,6 +6,14 @@ import dev.mycroblog.core.model.TimelineFailure
 import dev.mycroblog.core.model.TimelinePosition
 import dev.mycroblog.core.model.TimelinePost
 
+/** What a pull to refresh read, for the list that was pulled. */
+data class PulledPosts(
+    /** The posts that the store held after it, newest first. */
+    val read: List<TimelinePost>,
+    /** The IDs of the posts that were there before it. */
+    val before: Set<String>,
+)
+
 /** What a public timeline's screen shows, all of it read from the store and the state of its loads. */
 data class PublicTimelineUiState(
     /** The server read, or null before one is chosen. */
@@ -28,6 +36,8 @@ data class PublicTimelineUiState(
     val refreshing: Boolean = false,
     /** Whether an older page is being loaded. */
     val loadingOlder: Boolean = false,
+    /** What the last pull to refresh read, until the list showed it. [posts] may follow a little later. */
+    val pulled: PulledPosts? = null,
     /** Why the last refresh failed, until the next one starts. */
     val refreshFailure: TimelineFailure? = null,
     /** Why the last older page failed, until it is tried again. */
